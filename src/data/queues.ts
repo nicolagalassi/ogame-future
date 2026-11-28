@@ -18,6 +18,8 @@ export interface QueueItem {
   level: number;
   /** End time, ms since epoch (server clock). */
   end: number;
+  /** The second shipyard (the game's "Cantiere Spaziale Mecha"), a queue of its own beside the first. */
+  mecha?: true;
 }
 
 export interface QueueSnapshot {
@@ -32,11 +34,11 @@ export const QUEUE_MIN_INTERVAL_MS = 60_000;
 /** Order used for stripes and tooltips. */
 export const QUEUE_KINDS: QueueKind[] = ['building', 'lfbuilding', 'research', 'lfresearch', 'ship'];
 
-const SELECTORS: [QueueKind, string][] = [
+const SELECTORS: [QueueKind, string, boolean?][] = [
   ['building', 'building'],
   ['research', 'research'],
   ['ship', 'ship'],
-  ['ship', 'ship_2nd'],
+  ['ship', 'ship_2nd', true],
   ['lfbuilding', 'lifeformBuilding'],
   ['lfresearch', 'lifeformResearch'],
 ];
@@ -46,25 +48,31 @@ export function parseProductionQueue(html: string, ids: number[], now: number): 
   const bodies: Record<string, QueueItem[]> = {};
   for (const id of ids) {
     const items: QueueItem[] = [];
-    for (const [kind, cls] of SELECTORS) {
+    const seen = new Set<Element>();
+    for (const [kind, cls, mecha] of SELECTORS) {
       const time = doc.querySelector(`time.${cls}${id}`);
-      if (!time) continue;
+      // One element of the game is one queue, even if it carried both shipyards' classes.
+      if (!time || seen.has(time)) continue;
+      seen.add(time);
       const details = time.closest('.productionDetails');
       const name = details?.querySelector('.productionName')?.childNodes[0]?.textContent?.trim() ?? '';
       const level = Number(details?.querySelector('.productionLevel')?.textContent?.replace(/\D/g, '') || 0);
       const end = Number(time.getAttribute('data-end')) * 1000;
-      if (Number.isFinite(end) && end > 0) items.push({ kind, name, level, end });
+      if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level, end, mecha } : { kind, name, level, end });
     }
     bodies[String(id)] = items;
   }
   return { at: now, bodies };
 }
 
-/** Kinds still running at `now`, in display order. */
+/** i18n key naming the queue: "Cantiere" or, for the second shipyard, "Mecha". */
+export const queueKindKey = (i: QueueItem): string => (i.mecha ? 'queue.shipMecha' : `queue.${i.kind}`);
+
 /** "Metal Mine → 31" or "42.171× Light Laser". */
 export const queueLabel = (i: QueueItem, locale: string): string =>
   i.kind === 'ship' ? `${i.level ? `${i.level.toLocaleString(locale)}× ` : ''}${i.name}` : `${i.name}${i.level ? ` → ${i.level}` : ''}`;
 
+/** Kinds still running at `now`, in display order. */
 export function activeItems(items: QueueItem[] | undefined, now: number): QueueItem[] {
   return (items ?? [])
     .filter((i) => i.end > now)

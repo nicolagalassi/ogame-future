@@ -18,7 +18,7 @@ const IAS = 45;
 import { icon } from '../../core/icons';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
-import { formatUnits, groupInt, groupWhileTyping } from '../../core/format';
+import { formatEnd, formatUnits, groupInt, groupWhileTyping } from '../../core/format';
 import { levelsOf, readTechDetails, readTechList, type TechDetails } from '../../data/tech-details';
 import {
   isLevelled,
@@ -209,6 +209,15 @@ function chip(doc: Document, icon: string, text: string, title: string, cls = ''
   c.innerHTML = icon;
   c.append(el(doc, 'span', '', text));
   c.title = title;
+  return c;
+}
+
+/** The build time, followed by the hour it would end if started now (read when the panel is drawn). */
+function timeChip(o: { doc: Document; t: TechOptions['t']; locale: string }, text: string, totalMs: number, title: string): HTMLElement {
+  const now = Date.now();
+  const end = now + totalMs;
+  const c = chip(o.doc, ICON.time, `${text} → ${formatEnd(end, now, o.locale)}`, title);
+  c.title = `${title}\n${o.t('tech.endIfNow', { time: new Date(end).toLocaleString(o.locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}`;
   return c;
 }
 
@@ -420,12 +429,13 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
       };
       const row = el(doc, 'div', 'fut-tp-chips');
       if (details.durationMs) {
+        const range = to > start.level;
         row.append(
-          chip(
-            doc,
-            ICON.time,
-            to > start.level ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
-            to > start.level ? t('tech.timeHint', { level: to, from: start.level, to }) : t('tech.time'),
+          timeChip(
+            o,
+            range ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
+            range ? sumMs : ms(to),
+            range ? t('tech.timeHint', { level: to, from: start.level, to }) : t('tech.time'),
           ),
         );
       }
@@ -499,7 +509,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         cols: [{ cost: one }, { cost: total, cls: 'fut-tp-sum' }, { cost: gap, short: true }],
       };
       const row = el(doc, 'div', 'fut-tp-chips');
-      if (details.durationMs) row.append(chip(doc, ICON.time, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, t('tech.time')));
+      if (details.durationMs) row.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t('tech.time')));
       row.append(...chips);
       // Solar satellite on a planet short of energy: how many bring it back above zero.
       if (details.id === SATELLITE) {

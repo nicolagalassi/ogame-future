@@ -33,6 +33,18 @@ describe('production queue', () => {
     expect(activeItems(q.bodies['2'], 1_000_000)).toEqual([]); // already finished
   });
 
+  it('tells the second shipyard apart and reads one element of the game once', () => {
+    const html = `<div class="productionDetails"><span class="productionName">Incrociatore da Battaglia</span><time class="ship1" data-end="3600"></time></div>
+      <div class="productionDetails"><span class="productionName">Caccia Leggero</span><time class="ship_2nd1" data-end="7200"></time></div>
+      <div class="productionDetails"><span class="productionName">Cannone Gauss</span><time class="ship2 ship_2nd2" data-end="900"></time></div>`;
+    const q = parseProductionQueue(html, [1, 2], 0);
+    expect(q.bodies['1']).toEqual([
+      { kind: 'ship', name: 'Incrociatore da Battaglia', level: 0, end: 3_600_000 },
+      { kind: 'ship', name: 'Caccia Leggero', level: 0, end: 7_200_000, mecha: true },
+    ]);
+    expect(q.bodies['2']).toEqual([{ kind: 'ship', name: 'Cannone Gauss', level: 0, end: 900_000 }]);
+  });
+
   it('reads at page load but not again within a minute, and never sends cp', async () => {
     const calls: string[] = [];
     const guard = new NetworkGuard(async (url) => {
