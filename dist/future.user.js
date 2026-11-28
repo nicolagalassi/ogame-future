@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.191
+// @version      0.3.192
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2794,7 +2794,8 @@
     "ptre.what.api_galaxy_import_infos": "pianeti e lune della galassia",
     "ptre.what.api_galaxy_get_infos": "pianeti del giocatore",
     "ptre.astro": "Astrofisica {level} ({n} pianeti)",
-    "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre"
+    "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre",
+    "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre"
   };
 
   // src/i18n/en.json
@@ -3968,7 +3969,8 @@
     "ptre.what.api_galaxy_import_infos": "galaxy planets and moons",
     "ptre.what.api_galaxy_get_infos": "player's planets",
     "ptre.astro": "Astrophysics {level} ({n} planets)",
-    "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one"
+    "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one",
+    "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one"
   };
 
   // src/i18n/fr.json
@@ -5142,7 +5144,8 @@
     "ptre.what.api_galaxy_import_infos": "planètes et lunes de la galaxie",
     "ptre.what.api_galaxy_get_infos": "planètes du joueur",
     "ptre.astro": "Astrophysique {level} ({n} planètes)",
-    "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère"
+    "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère",
+    "ptre.astroSpyHint": "Vu dans un rapport d'espionnage le {date} : au plus {n} planètes avec la planète mère"
   };
 
   // src/i18n/de.json
@@ -6316,7 +6319,8 @@
     "ptre.what.api_galaxy_import_infos": "Planeten und Monde der Galaxie",
     "ptre.what.api_galaxy_get_infos": "Planeten des Spielers",
     "ptre.astro": "Astrophysik {level} ({n} Planeten)",
-    "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten"
+    "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
+    "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten"
   };
 
   // src/core/i18n.ts
@@ -6794,6 +6798,10 @@
   var PLANETS_AT_KEY = "ptre.planetsAt";
   var PLANETS_EVERY = 36e5;
   var ASTRO_KEY = "ptre.astro";
+  function noteAstro(db, playerId, level2, at, spy = false) {
+    if (!playerId || !(level2 > 0) || !(at > 0) || (db[String(playerId)]?.at ?? 0) >= at) return null;
+    return { ...db, [String(playerId)]: { level: level2, at, ...spy ? { spy: true } : {} } };
+  }
   var coloniesFor = (astro) => Math.ceil(Math.max(0, astro) / 2);
   async function ptrePlayerPlanets(deps, playerId) {
     const now = deps.now?.() ?? Date.now();
@@ -6805,10 +6813,8 @@
     const list = r.ok && Array.isArray(r.data?.galaxy_array) ? r.data.galaxy_array : [];
     const level2 = Number(r.data?.last_astro_level_seen);
     const seenAt = Number(r.data?.last_astro_level_seen_timestamp) * 1e3;
-    if (r.ok && level2 > 0 && seenAt > 0) {
-      const astro = deps.store.get(ASTRO_KEY, {});
-      if ((astro[String(playerId)]?.at ?? 0) < seenAt) deps.store.set(ASTRO_KEY, { ...astro, [String(playerId)]: { level: level2, at: seenAt } });
-    }
+    const astro = r.ok ? noteAstro(deps.store.get(ASTRO_KEY, {}), playerId, level2, seenAt) : null;
+    if (astro) deps.store.set(ASTRO_KEY, astro);
     return r.ok ? list.map((p) => ({ coords: String(p?.coords ?? ""), playerId: Number(p?.player_id), moon: Number(p?.moon?.id) > 0, at: Number(p?.timestamp_ig) })) : null;
   }
 
@@ -8639,7 +8645,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const astro = store.get(ASTRO_KEY, {})[String(id)];
     if (astro) {
       const a = h(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
-      a.title = t("ptre.astroHint", { date: new Date(astro.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" }), n: coloniesFor(astro.level) + 1 });
+      a.title = t(astro.spy ? "ptre.astroSpyHint" : "ptre.astroHint", { date: new Date(astro.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" }), n: coloniesFor(astro.level) + 1 });
       count2.append(a);
     }
     foot.append(count2, h(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
@@ -9828,6 +9834,11 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     }
   }
   var SIZES = { huge: 0, big: 1, normal: 2 };
+  function astroOf(techs) {
+    const v = techs && typeof techs === "object" ? techs["124"] : null;
+    const level2 = Number(v && typeof v === "object" ? v.level : v);
+    return level2 > 0 ? level2 : null;
+  }
   function readMessage(msg, ownPlayerId2) {
     const raw = msg.querySelector(".rawMessageData");
     const id = msg.getAttribute("data-msg-id");
@@ -9890,7 +9901,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
         fleetValue: hiddenFleet ? -1 : int2(d.rawFleetvalue),
         defValue: hiddenDef ? -1 : int2(d.rawDefensevalue),
         attacked: int2(d.rawAttacking) === 1,
-        apiKey: d.rawHashcode ?? ""
+        apiKey: d.rawHashcode ?? "",
+        astro: astroOf(json2(d.rawResearch, null))
       };
     }
     if (d.rawResult !== void 0 && d.rawFleets !== void 0) return spyingOnly(readCombat(id, at, d, ownPlayerId2));
@@ -11321,6 +11333,13 @@ td.spark-cell { width: 90px; }
       const board = store.get(SPY_BOARD_KEY, {});
       if (rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get(SPY_DISMISSED_KEY, {}))) store.set(SPY_BOARD_KEY, board);
     }
+    let astro = store.get(ASTRO_KEY, {});
+    let astroChanged = false;
+    for (const s of spies) {
+      const next = !s.counter && s.astro ? noteAstro(astro, s.playerId, s.astro, s.at, true) : null;
+      if (next) [astro, astroChanged] = [next, true];
+    }
+    if (astroChanged) store.set(ASTRO_KEY, astro);
     if (o.ptre && counters.length) sendCounterSpies(store, o.ptre, counters);
     if (o.spy) mountSpyPanel({ doc, store, t, locale, spy: o.spy, now: o.now });
     if (archive && archiveChanged) store.set(ARCHIVE_KEY, archive);
