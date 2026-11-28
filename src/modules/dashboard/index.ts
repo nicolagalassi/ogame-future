@@ -16,7 +16,9 @@ import { maxTemperatureOf, type PlanetListEntry } from '../../data/planet-list';
 import type { Store } from '../../core/storage';
 import type { Score } from '../../data/score';
 import { formatEnd, formatUnits } from '../../core/format';
-import { accountAlerts, bodyRows, msu, summarize } from '../../engines/account';
+import { accountAlerts, bodyRows, msu, summarize, type AlertContext } from '../../engines/account';
+import { estimateResources } from '../../engines/resources';
+import { lessReserved, PLAN_KEY, planLines, planLineText, QUEUED_KEY, readyItems, reservedFor, type Plan, type PlanItem, type Queued } from '../../engines/planner';
 import { activeItems, QUEUE_KINDS, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
 import { remaining } from '../planet-menu';
 import { amortizationPlan, DEFAULT_RATES, INVEST_KINDS, lfBuildingsMissing, lfSlotsMissing, type AmortStep, type InvestKind, type Rates } from '../../engines/roi';
@@ -378,7 +380,8 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   const { t } = o;
   const rows = bodyRows(o.snapshot, o.entries, o.now, o.queues ?? null);
   const sum = summarize(rows);
-  const alerts = accountAlerts(rows, o.snapshot, o.entries);
+  const order = buildOrder(ctx, 15);
+  const alerts = accountAlerts(rows, o.snapshot, o.entries, alertContext(ctx, order));
   const plural = new Intl.PluralRules(o.locale);
 
   // The account's figures, each printed once on one line under the tabs (the board's score strip).
@@ -407,7 +410,7 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   prod.append(h('h3', '', t('dash.production')));
   // Income tracks, like a board game's: 20 cells on one scale for all three, the pawn on today's income,
   // an outline where the next investment would take it.
-  const next = groupSteps(buildOrder(ctx, 15))[0];
+  const next = groupSteps(order)[0];
   const nextGain = next ? next.steps.reduce((g, st) => ({ metal: g.metal + st.gain.metal, crystal: g.crystal + st.gain.crystal, deuterium: g.deuterium + st.gain.deuterium }), { metal: 0, crystal: 0, deuterium: 0 }) : null;
   const scaleTop = niceCeil(Math.max(1, sum.perHour.metal, sum.perHour.crystal, sum.perHour.deuterium) * 24 * 1.15);
   const CELLS = 20;
@@ -449,7 +452,7 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     prod.append(h('h4', '', t('dash.tab.lifeforms')), lf);
   }
 
-  const movesCard = buildOrderCard(ctx);
+  const movesCard = buildOrderCard(ctx, order);
 
   const checks = h('div', 'card');
   checks.append(h('h3', '', t('dash.checks')));
@@ -460,7 +463,23 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     const text = h('div', '');
     text.append(h('strong', '', t(plural.select(a.count) === 'one' ? `${a.key}.one` : a.key, { count: a.count })));
     const named = a.names.map((n, i) => (a.moons[i] ? `${n} ${t('dash.moon').toLowerCase()}` : n));
-    text.append(h('span', '', named.slice(0, 6).join(', ') + (named.length > 6 ? ` +${named.length - 6}` : '')));
+    const extra = a.details ?? a.msu?.map((v) => `${fmt(v)} MSU`);
+    if (extra) {
+      // One line per body when the alert says what about it.
+      const list = h('ul', 'alert-list');
+      named.slice(0, 4).forEach((n, i) => {
+        const li = h('li');
+        li.append(h('b', '', n), document.createTextNode(` · ${extra[i]}`));
+        li.title = `${n} · ${extra[i]}`;
+        list.append(li);
+      });
+      if (named.length > 4) {
+        const more = h('li', 'more', `+${named.length - 4}`);
+        more.title = named.slice(4).map((n, i) => `${n} · ${extra[i + 4]}`).join('\n');
+        list.append(more);
+      }
+      text.append(list);
+    } else text.append(h('span', '', named.slice(0, 6).join(', ') + (named.length > 6 ? ` +${named.length - 6}` : '')));
     item.append(text);
     checks.append(item);
   }
@@ -833,7 +852,37 @@ function groupLine(ctx: Ctx, g: StepGroup, i: number, numbered: boolean): HTMLEl
 }
 
 /** Summary card: the first 5 investments; the title opens their own tab. */
-function buildOrderCard(ctx: Ctx): HTMLElement {
+/** Investments listed on the summary's card. */
+const MOVES_SHOWN = 5;
+
+/**
+ * What the to-check card needs beyond the rows: the plan items the resources on a body already pay
+ * for, and the planets with something worth building (in the plan, or among the best investments shown).
+ */
+function alertContext(ctx: Ctx, order: AmortStep[]): AlertContext {
+  const { o } = ctx;
+  const plan = o.store?.get<Plan>(PLAN_KEY, {}) ?? {};
+  const queued = o.store?.get<Queued>(QUEUED_KEY, {}) ?? {};
+  const text = (items: PlanItem[]) => planLines(items).map((l) => planLineText(l, o.t, o.locale)).join(', ');
+  const ready = new Map<number, string>();
+  const todo = new Map<number, string>();
+  for (const b of ctx.bodies) {
+    const items = plan[String(b.id)] ?? [];
+    if (!items.length) continue;
+    // Resources held for levels queued in the game are not free for the plan.
+    const go = readyItems(items, lessReserved(estimateResources(b, o.now), reservedFor(queued, b.id)));
+    if (go.length) ready.set(b.id, text(go));
+    if (b.type === 'planet') todo.set(b.id, `${o.t('dash.todoPlan')} ${text(items.slice(0, 1))}`);
+  }
+  // The investments the card beside shows, not the whole list behind it.
+  for (const s of groupSteps(order).slice(0, MOVES_SHOWN).flatMap((g) => g.steps)) {
+    if (!s.planetId || (s.kind !== 'mine' && s.kind !== 'lfBuilding') || todo.has(s.planetId)) continue;
+    todo.set(s.planetId, `${ctx.name(s.id)} ${s.from} → ${s.to}`);
+  }
+  return { ready, todo };
+}
+
+function buildOrderCard(ctx: Ctx, order: AmortStep[]): HTMLElement {
   const { o } = ctx;
   const { t, doc } = o;
   const s = h('div', 'card');
@@ -848,7 +897,7 @@ function buildOrderCard(ctx: Ctx): HTMLElement {
   });
   head.append(go);
   s.append(head);
-  const groups = groupSteps(buildOrder(ctx, 15)).slice(0, 5);
+  const groups = groupSteps(order).slice(0, MOVES_SHOWN);
   if (!groups.length) s.append(h('p', 'hint', t('dash.movesNone')));
   groups.forEach((g, i) => s.append(groupLine(ctx, g, i, false)));
   return s;

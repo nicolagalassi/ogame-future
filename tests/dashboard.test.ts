@@ -62,6 +62,31 @@ describe('account engine', () => {
   });
 });
 
+describe('to-check alerts on a grown account', () => {
+  it('lists what is ready first, keeps idle planets only with something to do, and flags stock left lying', () => {
+    const entries = readPlanetList(document);
+    const rows = bodyRows(SNAPSHOT, entries, 0);
+    const plain = accountAlerts(rows, SNAPSHOT, entries, { todo: new Map() });
+    // Nothing worth building on planet 1: idle is no longer news.
+    expect(plain.map((a) => a.key)).not.toContain('alert.idle');
+    // The moon holds far more than three days of an average planet's production; planet 1 is full, so it is not listed twice.
+    const stock = plain.find((a) => a.key === 'alert.stock')!;
+    expect(stock.moons).toEqual([true]);
+    expect(stock.msu![0]).toBe(292_600_000 + 38_100_000 * 1.5 + 300_900_000 * 3);
+
+    const todo = accountAlerts(rows, SNAPSHOT, entries, { todo: new Map([[1, 'Miniera di metallo 30 → 31']]) });
+    expect(todo.find((a) => a.key === 'alert.idle')!.details).toEqual(['Miniera di metallo 30 → 31']);
+
+    const ready = accountAlerts(rows, SNAPSHOT, entries, { todo: new Map([[1, 'x']]), ready: new Map([[1, 'Miniera di metallo liv. 31']]) });
+    expect(ready[0]).toMatchObject({ level: 'go', key: 'alert.ready', details: ['Miniera di metallo liv. 31'] });
+    // Ready already says it: the same planet is not also listed as idle.
+    expect(ready.map((a) => a.key)).not.toContain('alert.idle');
+    // Stale data is housekeeping, last and quiet.
+    const later = accountAlerts(bodyRows(SNAPSHOT, entries, 2 * 3_600_000), SNAPSHOT, entries, { todo: new Map() });
+    expect(later.at(-1)).toMatchObject({ key: 'alert.stale', level: 'quiet' });
+  });
+});
+
 describe('dashboard panel', () => {
   const open = () =>
     openDashboard({ doc: document, snapshot: SNAPSHOT, entries: readPlanetList(document), score: null, now: 0, locale: 'it', t });
