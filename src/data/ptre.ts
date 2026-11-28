@@ -258,9 +258,18 @@ export async function ptreSendCounterSpies(deps: PtreDeps, reports: Record<strin
 export const PLANETS_AT_KEY = 'ptre.planetsAt';
 const PLANETS_EVERY = 3_600_000;
 
-/** Astrophysics level per player as the team last saw it in a spy report (PTRE), with when (ms). */
+/**
+ * Astrophysics level per player as last seen in a spy report, with when (ms): the team's (PTRE) or one
+ * the player read (`spy`).
+ */
 export const ASTRO_KEY = 'ptre.astro';
-export type PtreAstro = Record<string, { level: number; at: number }>;
+export type PtreAstro = Record<string, { level: number; at: number; spy?: true }>;
+
+/** The level seen at `at`, kept when newer than the one known; null when nothing changes. */
+export function noteAstro(db: PtreAstro, playerId: number, level: number, at: number, spy = false): PtreAstro | null {
+  if (!playerId || !(level > 0) || !(at > 0) || (db[String(playerId)]?.at ?? 0) >= at) return null;
+  return { ...db, [String(playerId)]: { level, at, ...(spy ? { spy: true as const } : {}) } };
+}
 
 /** Colonies an astrophysics level allows (one more every second level), besides the home planet. */
 export const coloniesFor = (astro: number): number => Math.ceil(Math.max(0, astro) / 2);
@@ -280,9 +289,7 @@ export async function ptrePlayerPlanets(deps: PtreDeps, playerId: number): Promi
   const list = r.ok && Array.isArray(r.data?.galaxy_array) ? (r.data.galaxy_array as { coords?: unknown; player_id?: unknown; moon?: { id?: unknown } | null; timestamp_ig?: unknown }[]) : [];
   const level = Number(r.data?.last_astro_level_seen);
   const seenAt = Number(r.data?.last_astro_level_seen_timestamp) * 1000;
-  if (r.ok && level > 0 && seenAt > 0) {
-    const astro = deps.store.get<PtreAstro>(ASTRO_KEY, {});
-    if ((astro[String(playerId)]?.at ?? 0) < seenAt) deps.store.set(ASTRO_KEY, { ...astro, [String(playerId)]: { level, at: seenAt } });
-  }
+  const astro = r.ok ? noteAstro(deps.store.get<PtreAstro>(ASTRO_KEY, {}), playerId, level, seenAt) : null;
+  if (astro) deps.store.set(ASTRO_KEY, astro);
   return r.ok ? list.map((p) => ({ coords: String(p?.coords ?? ''), playerId: Number(p?.player_id), moon: Number(p?.moon?.id) > 0, at: Number(p?.timestamp_ig) })) : null;
 }

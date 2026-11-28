@@ -69,6 +69,8 @@ export interface SpyMessage {
   attacked: boolean;
   /** The report's API key ("sr-…", data-raw-hashcode), for the battle simulators; '' when absent. */
   apiKey: string;
+  /** Astrophysics level when the report shows the research (data-raw-research, as OGLight reads it). */
+  astro?: number | null;
 }
 
 export interface Place {
@@ -185,6 +187,13 @@ function outcome(type: number, d: DOMStringMap, artefacts: number, lfXp: number)
 const SIZES: Record<string, number> = { huge: 0, big: 1, normal: 2 };
 
 /** One `.msg` element of the inbox, or null if it is not a report Future understands. */
+/** Research 124 in a report's research list: a level, or an object with one. */
+function astroOf(techs: Record<string, unknown> | null): number | null {
+  const v = techs && typeof techs === 'object' ? techs['124'] : null;
+  const level = Number(v && typeof v === 'object' ? (v as { level?: unknown }).level : v);
+  return level > 0 ? level : null;
+}
+
 export function readMessage(msg: Element, ownPlayerId: number): ParsedMessage | null {
   const raw = msg.querySelector<HTMLElement>('.rawMessageData');
   const id = msg.getAttribute('data-msg-id');
@@ -251,6 +260,7 @@ export function readMessage(msg: Element, ownPlayerId: number): ParsedMessage | 
       defValue: hiddenDef ? -1 : int(d.rawDefensevalue),
       attacked: int(d.rawAttacking) === 1,
       apiKey: d.rawHashcode ?? '',
+      astro: astroOf(json<Record<string, unknown> | null>(d.rawResearch, null)),
     };
   }
 
