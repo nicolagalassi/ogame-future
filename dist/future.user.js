@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.189
+// @version      0.3.190
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2164,6 +2164,10 @@
     "marks.col.planet": "Pian.",
     "marks.col.moon": "Luna",
     "marks.col.seen": "Visto",
+    "marks.gone": "Non più suoi · {n}",
+    "marks.goneHint": "L'API pubblica li dà ancora a questo giocatore, ma la galassia li ha mostrati vuoti o di un altro giocatore dopo l'ultimo elenco: distrutti, abbandonati o spostati. Spariscono con il prossimo elenco settimanale dell'API.",
+    "marks.goneEmpty": "vuota",
+    "marks.goneTaken": "di un altro",
     "shortcut.nextTarget": "Bersagli: prossima posizione",
     "plan.lacksHere": "qui mancano {n}",
     "plan.clearAll": "Svuota piano",
@@ -2788,7 +2792,7 @@
     "ptre.what.oglight_import_player_activity": "attività",
     "ptre.what.api_galaxy_import_infos": "pianeti e lune della galassia",
     "ptre.what.api_galaxy_get_infos": "pianeti del giocatore",
-    "ptre.astro": "Astrofisica {level} ({n} colonie)",
+    "ptre.astro": "Astrofisica {level} ({n} pianeti)",
     "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre"
   };
 
@@ -3333,6 +3337,10 @@
     "marks.col.planet": "Plan.",
     "marks.col.moon": "Moon",
     "marks.col.seen": "Seen",
+    "marks.gone": "No longer theirs · {n}",
+    "marks.goneHint": "The public API still gives these to this player, but the galaxy has shown them empty or someone else's since its last list: destroyed, abandoned or relocated. They go away with the API's next weekly list.",
+    "marks.goneEmpty": "empty",
+    "marks.goneTaken": "someone else's",
     "shortcut.nextTarget": "Targets: next position",
     "plan.lacksHere": "{n} missing here",
     "plan.clearAll": "Clear plan",
@@ -3957,7 +3965,7 @@
     "ptre.what.oglight_import_player_activity": "activity",
     "ptre.what.api_galaxy_import_infos": "galaxy planets and moons",
     "ptre.what.api_galaxy_get_infos": "player's planets",
-    "ptre.astro": "Astrophysics {level} ({n} colonies)",
+    "ptre.astro": "Astrophysics {level} ({n} planets)",
     "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one"
   };
 
@@ -4502,6 +4510,10 @@
     "marks.col.planet": "Plan.",
     "marks.col.moon": "Lune",
     "marks.col.seen": "Vu",
+    "marks.gone": "Plus à ce joueur · {n}",
+    "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
+    "marks.goneEmpty": "vide",
+    "marks.goneTaken": "à un autre",
     "shortcut.nextTarget": "Cibles : position suivante",
     "plan.lacksHere": "il manque {n} ici",
     "plan.clearAll": "Vider le plan",
@@ -5126,7 +5138,7 @@
     "ptre.what.oglight_import_player_activity": "activité",
     "ptre.what.api_galaxy_import_infos": "planètes et lunes de la galaxie",
     "ptre.what.api_galaxy_get_infos": "planètes du joueur",
-    "ptre.astro": "Astrophysique {level} ({n} colonies)",
+    "ptre.astro": "Astrophysique {level} ({n} planètes)",
     "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère"
   };
 
@@ -5671,6 +5683,10 @@
     "marks.col.planet": "Plan.",
     "marks.col.moon": "Mond",
     "marks.col.seen": "Gesehen",
+    "marks.gone": "Nicht mehr seine · {n}",
+    "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
+    "marks.goneEmpty": "leer",
+    "marks.goneTaken": "anderer Spieler",
     "shortcut.nextTarget": "Ziele: nächste Position",
     "plan.lacksHere": "hier fehlen {n}",
     "plan.clearAll": "Plan leeren",
@@ -6295,7 +6311,7 @@
     "ptre.what.oglight_import_player_activity": "Aktivität",
     "ptre.what.api_galaxy_import_infos": "Planeten und Monde der Galaxie",
     "ptre.what.api_galaxy_get_infos": "Planeten des Spielers",
-    "ptre.astro": "Astrophysik {level} ({n} Kolonien)",
+    "ptre.astro": "Astrophysik {level} ({n} Planeten)",
     "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten"
   };
 
@@ -6924,19 +6940,32 @@
     return all2;
   }
   var coordsValue = (c) => c.split(":").reduce((s, n) => s * 1e3 + Number(n), 0);
+  function lostSince(api) {
+    const listAt = api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
+    return (id, seen2) => !!seen2 && seen2.player !== id && seen2.at > listAt;
+  }
   function planetsOf(id, api, db) {
     const out = /* @__PURE__ */ new Map();
     const apiAt = api?.updated ?? api?.at ?? 0;
-    const listAt = api?.planetsSince ?? apiAt;
+    const lost = lostSince(api);
     for (const p of api?.planets ?? []) {
       const seen2 = db[p.coords];
-      if (seen2 && seen2.player !== id && seen2.at > listAt) continue;
+      if (lost(id, seen2)) continue;
       out.set(p.coords, { coords: p.coords, name: seen2?.player === id ? seen2.name || p.name : p.name, moon: seen2?.player === id && seen2.at > apiAt ? seen2.moon : !!p.moon, seen: seen2?.player === id ? seen2 : null, fresh: false });
     }
     for (const [coords, seen2] of Object.entries(db)) {
       if (seen2.player === id && !out.has(coords)) out.set(coords, { coords, name: seen2.name, moon: seen2.moon, seen: seen2, fresh: true });
     }
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
+  }
+  function gonePlanetsOf(id, api, db) {
+    const lost = lostSince(api);
+    const out = [];
+    for (const p of api?.planets ?? []) {
+      const seen2 = db[p.coords];
+      if (seen2 && lost(id, seen2)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen2 });
+    }
+    return out.sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
   function ageParts(ms) {
     const min = Math.max(0, Math.floor(ms / 6e4));
@@ -8143,6 +8172,11 @@ a.act:hover { background: var(--hover); }
 .age { text-align: right; font: condensed 13px var(--display); }
 .age.fresh { color: var(--fresh); } .age.warm { color: var(--warm); } .age.old { color: var(--old); } .age.none { color: var(--quiet); }
 .st-inactive { color: var(--fresh) !important; } .st-longinactive { color: var(--label) !important; } .st-vacation { color: var(--accent-hi) !important; } .st-banned { color: var(--bad) !important; text-decoration: line-through; }
+/* No longer the player's: a quieter list of its own under the planets. */
+.pl.gone { margin-top: 10px; }
+.pl.gone .cols { display: block; line-height: 24px; }
+.pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
+.pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
 kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface); color: var(--text-2); font: 600 condensed 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: 4px; background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
@@ -8153,6 +8187,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
   .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
   .pl .idx, .pl .pn { display: none; }
   .pl .cols > :first-child, .pl .cols > :nth-child(3) { display: none; }
+  .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
+  .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .score.half { grid-column: span 2; }
   .actions a span { display: none; }
@@ -8565,12 +8601,31 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const count2 = h(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
     const astro = store.get(ASTRO_KEY, {})[String(id)];
     if (astro) {
-      const a = h(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) })}`);
+      const a = h(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
       a.title = t("ptre.astroHint", { date: new Date(astro.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" }), n: coloniesFor(astro.level) + 1 });
       count2.append(a);
     }
     foot.append(count2, h(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
     scroll.append(foot);
+    const gone = gonePlanetsOf(id, data, positions);
+    if (gone.length) {
+      const box = h(doc, "div", "pl gone");
+      const head = h(doc, "div", "cols", t("marks.gone", { n: gone.length }));
+      head.title = t("marks.goneHint");
+      box.append(head);
+      for (const g of gone) {
+        const row = h(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);
+        const pn = h(doc, "span", "pn", g.name);
+        pn.title = g.name;
+        const empty = g.seen.player === 0;
+        const state = h(doc, "span", "cell-r", t(empty ? "marks.goneEmpty" : "marks.goneTaken"));
+        state.title = t("marks.goneHint");
+        row.append(h(doc, "span", "idx"), h(doc, "span", "where"), pn, state, ageCell(doc, t, g.seen, now, locale));
+        row.children[1].append(coordsButton(doc, t, g.coords));
+        box.append(row);
+      }
+      scroll.append(box);
+    }
   }
   function askPtre(ptre, id, name) {
     const key = `${id}|${ptreFrame}`;
