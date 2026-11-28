@@ -14,6 +14,7 @@ import { formatUnits } from '../../core/format';
 import { icon, type IconName } from '../../core/icons';
 import { playerScores, type PlayerScores, type ScoreType } from '../../data/player-api';
 import { splitMilitary } from '../../engines/military';
+import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
 
 export interface PlayerCardOptions {
   doc: Document;
@@ -169,7 +170,9 @@ export async function openPlayerCard(o: PlayerCardOptions, anchor: Element, id: 
     note.className = 'err';
     return;
   }
-  const rank = data.scores.total?.rank;
+  // The API's points, with what the game's highscore showed since in their place.
+  const pts = latestScores(data, o.store.get<SeenRanks>(RANKS_KEY, {})[String(id)]).scores;
+  const rank = pts.total?.rank;
   if (rank) head.append(el(doc, 'span', 'rank', `#${rank.toLocaleString(locale)}`));
   const table = el(doc, 'table');
   const line = (cls: string, glyph: SVGSVGElement | null, label: string, value: string, rankText: string) => {
@@ -184,14 +187,14 @@ export async function openPlayerCard(o: PlayerCardOptions, anchor: Element, id: 
     return tr;
   };
   for (const [key, ico, color] of LOOK) {
-    const v = data.scores[key];
+    const v = pts[key];
     if (!v) continue;
     const g = icon(doc, ico, 12);
     g.style.color = color;
     line('', g, t(`galaxy.score.${key}`), formatUnits(v.points, locale), `#${v.rank.toLocaleString(locale)}`);
     // Military split into fleet and defences, worked out from the other scores (engines/military).
     if (key === 'military') {
-      const split = splitMilitary(data.scores);
+      const split = splitMilitary(pts);
       if (split) for (const [part, points] of [['fleet', split.fleet], ['defence', split.defence]] as const) {
         line('sub', null, t(`galaxy.score.${part}`), formatUnits(points, locale), '').title = t('galaxy.splitHint');
       }

@@ -542,6 +542,7 @@
   "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
   "marks.goneEmpty": "leer",
   "marks.goneTaken": "anderer Spieler",
+  "marks.fromHighscore": "Aus der Rangliste des Spiels, gelesen am {time}: neuer als die API",
   "shortcut.nextTarget": "Ziele: nächste Position",
   "plan.lacksHere": "hier fehlen {n}",
   "plan.clearAll": "Plan leeren",

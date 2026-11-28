@@ -17,6 +17,8 @@ import type { NetworkGuard } from '../../core/guard';
 import { icon } from '../../core/icons';
 import { ensureMarksStyle, flagButton } from '../marks/picker';
 import { attachPlayerCard } from '../player-card';
+import { recordRanks, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
+import { refreshSide } from '../marks/side';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -72,6 +74,11 @@ export function decorateHighscore(o: HighscoreOptions): void {
   const { doc, store, t, locale } = o;
   const hs = readHighscore(doc);
   if (!hs) return;
+  // The points on screen are newer than the API's file: the player sheet and card show them from now on.
+  if (hs.type && hs.rows.length) {
+    store.set(RANKS_KEY, recordRanks(store.get<SeenRanks>(RANKS_KEY, {}), hs.type, hs.rows, o.now?.() ?? Date.now()));
+    refreshSide();
+  }
   const fmt = (n: number) => formatUnits(n, locale);
   const total = hs.category === 'points';
   const now = o.now?.() ?? Date.now();

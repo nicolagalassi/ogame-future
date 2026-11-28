@@ -18,6 +18,7 @@ import { WINDOW_TOKENS } from '../../core/sheet';
  */
 import { splitMilitary } from '../../engines/military';
 import { highscoreHref } from '../../core/game-links';
+import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
 import { ostatsUrl } from '../footer-links';
 import { icon, type IconName } from '../../core/icons';
 import type { NetworkGuard } from '../../core/guard';
@@ -541,9 +542,12 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   const { doc, store, t, locale } = o;
   const known = marks.players[String(id)]?.name || marks.recent.find((r) => r.id === id)?.name || '';
   const data = sheetData.get(id);
+  // The API's points, with what the game's highscore showed since in their place.
+  const live = data ? latestScores(data, store.get<SeenRanks>(RANKS_KEY, {})[String(id)]) : null;
+  const pts = live?.scores ?? {};
   const name = data?.name || known || `#${id}`;
   title.append(h(doc, 'span', 'name', name));
-  const rank = data?.scores.total?.rank;
+  const rank = pts.total?.rank;
   if (rank) {
     const a = h(doc, 'a', 'mono', `#${rank.toLocaleString(locale)}`);
     a.href = highscoreHref(id, rank);
@@ -595,12 +599,14 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     return cell;
   };
   for (const [key, ico, color] of SCORE_LOOK) {
-    const v = data?.scores[key];
-    score(ico, color, t(`galaxy.score.${key}`), v ? formatUnits(v.points, locale) : '—', v ? `#${v.rank.toLocaleString(locale)}` : '');
+    const v = pts[key];
+    const cell = score(ico, color, t(`galaxy.score.${key}`), v ? formatUnits(v.points, locale) : '—', v ? `#${v.rank.toLocaleString(locale)}` : '');
+    const seenAt = live?.fromPage[key];
+    if (seenAt) cell.title = t('marks.fromHighscore', { time: new Date(seenAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) });
   }
   score('fleet', '#C9D4E2', t('marks.ships'), data?.ships ? data.ships.toLocaleString(locale) : '—', '');
   // Military split into fleet and defences, from the other scores (engines/military): an estimate, no rank.
-  const split = data ? splitMilitary(data.scores) : null;
+  const split = data ? splitMilitary(pts) : null;
   if (split) {
     for (const [key, ico, value] of [['fleet', 'fleet', split.fleet], ['defence', 'shield', split.defence]] as const) {
       score(ico, '#FF7A7A', t(`galaxy.score.${key}`), formatUnits(value, locale), t('marks.estimate'), 'half').title = t('galaxy.splitHint');

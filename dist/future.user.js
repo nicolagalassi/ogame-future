@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.190
+// @version      0.3.191
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2168,6 +2168,7 @@
     "marks.goneHint": "L'API pubblica li dà ancora a questo giocatore, ma la galassia li ha mostrati vuoti o di un altro giocatore dopo l'ultimo elenco: distrutti, abbandonati o spostati. Spariscono con il prossimo elenco settimanale dell'API.",
     "marks.goneEmpty": "vuota",
     "marks.goneTaken": "di un altro",
+    "marks.fromHighscore": "Dalla classifica del gioco, letta il {time}: più recente dell'API",
     "shortcut.nextTarget": "Bersagli: prossima posizione",
     "plan.lacksHere": "qui mancano {n}",
     "plan.clearAll": "Svuota piano",
@@ -3341,6 +3342,7 @@
     "marks.goneHint": "The public API still gives these to this player, but the galaxy has shown them empty or someone else's since its last list: destroyed, abandoned or relocated. They go away with the API's next weekly list.",
     "marks.goneEmpty": "empty",
     "marks.goneTaken": "someone else's",
+    "marks.fromHighscore": "From the game's highscore, read on {time}: newer than the API",
     "shortcut.nextTarget": "Targets: next position",
     "plan.lacksHere": "{n} missing here",
     "plan.clearAll": "Clear plan",
@@ -4514,6 +4516,7 @@
     "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
     "marks.goneEmpty": "vide",
     "marks.goneTaken": "à un autre",
+    "marks.fromHighscore": "Du classement du jeu, lu le {time} : plus récent que l'API",
     "shortcut.nextTarget": "Cibles : position suivante",
     "plan.lacksHere": "il manque {n} ici",
     "plan.clearAll": "Vider le plan",
@@ -5687,6 +5690,7 @@
     "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
     "marks.goneEmpty": "leer",
     "marks.goneTaken": "anderer Spieler",
+    "marks.fromHighscore": "Aus der Rangliste des Spiels, gelesen am {time}: neuer als die API",
     "shortcut.nextTarget": "Ziele: nächste Position",
     "plan.lacksHere": "hier fehlen {n}",
     "plan.clearAll": "Plan leeren",
@@ -7584,6 +7588,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return { fleet: military.points - defence, defence };
   }
 
+  // src/engines/live-ranks.ts
+  var RANKS_KEY = "hs.ranks";
+  var KEEP2 = 2e3;
+  function recordRanks(db, type, rows, now) {
+    const next = { ...db };
+    for (const r of rows) {
+      if (!r.playerId || !r.rank) continue;
+      next[String(r.playerId)] = { ...next[String(r.playerId)], [type]: { points: r.score, rank: r.rank, at: now } };
+    }
+    const ids = Object.keys(next);
+    if (ids.length > KEEP2) {
+      const newest = (id) => Math.max(0, ...Object.values(next[id] ?? {}).map((s) => s?.at ?? 0));
+      for (const id of ids.sort((a, b) => newest(b) - newest(a)).slice(KEEP2)) delete next[id];
+    }
+    return next;
+  }
+  function latestScores(api, seen2) {
+    const apiAt = api.updated ?? api.at;
+    const scores = { ...api.scores };
+    const fromPage = {};
+    for (const [key, s] of Object.entries(seen2 ?? {})) {
+      if (!s || s.at <= apiAt) continue;
+      scores[key] = { points: s.points, rank: s.rank };
+      fromPage[key] = s.at;
+    }
+    return { scores, fromPage };
+  }
+
   // src/modules/player-card/index.ts
   var CARD_ID = "fut-player-card";
   var INTENT_MS = 180;
@@ -7715,7 +7747,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       note.className = "err";
       return;
     }
-    const rank = data.scores.total?.rank;
+    const pts = latestScores(data, o.store.get(RANKS_KEY, {})[String(id)]).scores;
+    const rank = pts.total?.rank;
     if (rank) head.append(el(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
     const table = el(doc, "table");
     const line = (cls, glyph2, label, value, rankText) => {
@@ -7730,13 +7763,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       return tr;
     };
     for (const [key, ico, color] of LOOK) {
-      const v = data.scores[key];
+      const v = pts[key];
       if (!v) continue;
       const g = icon(doc, ico, 12);
       g.style.color = color;
       line("", g, t(`galaxy.score.${key}`), formatUnits(v.points, locale), `#${v.rank.toLocaleString(locale)}`);
       if (key === "military") {
-        const split2 = splitMilitary(data.scores);
+        const split2 = splitMilitary(pts);
         if (split2) for (const [part, points] of [["fleet", split2.fleet], ["defence", split2.defence]]) {
           line("sub", null, t(`galaxy.score.${part}`), formatUnits(points, locale), "").title = t("galaxy.splitHint");
         }
@@ -8452,9 +8485,11 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const { doc, store, t, locale } = o;
     const known = marks.players[String(id)]?.name || marks.recent.find((r) => r.id === id)?.name || "";
     const data = sheetData.get(id);
+    const live = data ? latestScores(data, store.get(RANKS_KEY, {})[String(id)]) : null;
+    const pts = live?.scores ?? {};
     const name = data?.name || known || `#${id}`;
     title.append(h(doc, "span", "name", name));
-    const rank = data?.scores.total?.rank;
+    const rank = pts.total?.rank;
     if (rank) {
       const a = h(doc, "a", "mono", `#${rank.toLocaleString(locale)}`);
       a.href = highscoreHref(id, rank);
@@ -8495,11 +8530,13 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       return cell;
     };
     for (const [key, ico, color] of SCORE_LOOK) {
-      const v = data?.scores[key];
-      score(ico, color, t(`galaxy.score.${key}`), v ? formatUnits(v.points, locale) : "—", v ? `#${v.rank.toLocaleString(locale)}` : "");
+      const v = pts[key];
+      const cell = score(ico, color, t(`galaxy.score.${key}`), v ? formatUnits(v.points, locale) : "—", v ? `#${v.rank.toLocaleString(locale)}` : "");
+      const seenAt = live?.fromPage[key];
+      if (seenAt) cell.title = t("marks.fromHighscore", { time: new Date(seenAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
     }
     score("fleet", "#C9D4E2", t("marks.ships"), data?.ships ? data.ships.toLocaleString(locale) : "—", "");
-    const split2 = data ? splitMilitary(data.scores) : null;
+    const split2 = data ? splitMilitary(pts) : null;
     if (split2) {
       for (const [key, ico, value] of [["fleet", "fleet", split2.fleet], ["defence", "shield", split2.defence]]) {
         score(ico, "#FF7A7A", t(`galaxy.score.${key}`), formatUnits(value, locale), t("marks.estimate"), "half").title = t("galaxy.splitHint");
@@ -20926,6 +20963,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/data/highscore.ts
+  var BY_BUTTON = { points: "total", economy: "economy", research: "research", lifeform: "lifeform" };
+  function scoreType(category) {
+    if (BY_BUTTON[category]) return BY_BUTTON[category];
+    if (category === "fleet") return Number(pageWindow().currentType) === 3 ? "military" : null;
+    return null;
+  }
   var int3 = (text) => Number((text ?? "").replace(/[^\d]/g, "")) || 0;
   function readHighscore(doc) {
     const table = doc.getElementById("ranks");
@@ -20945,7 +20988,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         mine: row.classList.contains("myrank")
       });
     }
-    return { category, rows };
+    return { category, type: scoreType(category), rows };
   }
 
   // src/modules/highscore/index.ts
@@ -20988,6 +21031,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const { doc, store, t, locale } = o;
     const hs = readHighscore(doc);
     if (!hs) return;
+    if (hs.type && hs.rows.length) {
+      store.set(RANKS_KEY, recordRanks(store.get(RANKS_KEY, {}), hs.type, hs.rows, o.now?.() ?? Date.now()));
+      refreshSide();
+    }
     const fmt = (n) => formatUnits(n, locale);
     const total = hs.category === "points";
     const now = o.now?.() ?? Date.now();
