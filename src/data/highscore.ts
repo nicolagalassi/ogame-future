@@ -1,6 +1,10 @@
 /**
- * Reads the game's highscore page (component=highscore, players tab). Pure DOM read.
+ * Reads the game's highscore page (component=highscore, players tab). Pure DOM read (and the page's
+ * own `currentType`, to tell the military ranking from its sub-rankings).
  */
+import type { ScoreType } from './player-api';
+import { pageWindow } from './fleet-dispatcher';
+
 export interface HighscoreRow {
   row: HTMLElement;
   playerId: number;
@@ -13,7 +17,19 @@ export interface HighscoreRow {
 export interface Highscore {
   /** Active category button id: points, economy, research, fleet, lifeform, achievement. */
   category: string;
+  /** The public API's score this ranking is, null for the others (achievements, military sub-rankings). */
+  type: ScoreType | null;
   rows: HighscoreRow[];
+}
+
+const BY_BUTTON: Record<string, ScoreType> = { points: 'total', economy: 'economy', research: 'research', lifeform: 'lifeform' };
+
+function scoreType(category: string): ScoreType | null {
+  if (BY_BUTTON[category]) return BY_BUTTON[category]!;
+  // Military points share their button with built, destroyed and lost points and honour: only the
+  // page's own type (3 = military points, as OGLight reads it) tells them apart.
+  if (category === 'fleet') return Number((pageWindow() as Window & { currentType?: unknown }).currentType) === 3 ? 'military' : null;
+  return null;
 }
 
 const int = (text: string | null | undefined) => Number((text ?? '').replace(/[^\d]/g, '')) || 0;
@@ -38,6 +54,6 @@ export function readHighscore(doc: Document): Highscore | null {
       mine: row.classList.contains('myrank'),
     });
   }
-  return { category, rows };
+  return { category, type: scoreType(category), rows };
 }
 

@@ -542,6 +542,7 @@
   "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
   "marks.goneEmpty": "vide",
   "marks.goneTaken": "à un autre",
+  "marks.fromHighscore": "Du classement du jeu, lu le {time} : plus récent que l'API",
   "shortcut.nextTarget": "Cibles : position suivante",
   "plan.lacksHere": "il manque {n} ici",
   "plan.clearAll": "Vider le plan",

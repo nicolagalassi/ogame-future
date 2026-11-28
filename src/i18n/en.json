@@ -542,6 +542,7 @@
   "marks.goneHint": "The public API still gives these to this player, but the galaxy has shown them empty or someone else's since its last list: destroyed, abandoned or relocated. They go away with the API's next weekly list.",
   "marks.goneEmpty": "empty",
   "marks.goneTaken": "someone else's",
+  "marks.fromHighscore": "From the game's highscore, read on {time}: newer than the API",
   "shortcut.nextTarget": "Targets: next position",
   "plan.lacksHere": "{n} missing here",
   "plan.clearAll": "Clear plan",
