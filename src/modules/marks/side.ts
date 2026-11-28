@@ -29,7 +29,7 @@ import { PLAYER_SCORES_KEY, playerScores, type PlayerScores, type ScoreType } fr
 import { statusNames, universePlayers, type UniversePlayers } from '../../data/universe-players';
 import { UNIVERSE_RANKS_KEY, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
-import { ageParts, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
+import { ageParts, gonePlanetsOf, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
 import { FLAG_COLORS, flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
@@ -215,6 +215,11 @@ a.act:hover { background: var(--hover); }
 .age { text-align: right; font: condensed 13px var(--display); }
 .age.fresh { color: var(--fresh); } .age.warm { color: var(--warm); } .age.old { color: var(--old); } .age.none { color: var(--quiet); }
 .st-inactive { color: var(--fresh) !important; } .st-longinactive { color: var(--label) !important; } .st-vacation { color: var(--accent-hi) !important; } .st-banned { color: var(--bad) !important; text-decoration: line-through; }
+/* No longer the player's: a quieter list of its own under the planets. */
+.pl.gone { margin-top: 10px; }
+.pl.gone .cols { display: block; line-height: 24px; }
+.pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
+.pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
 kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface); color: var(--text-2); font: 600 condensed 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: 4px; background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
@@ -225,6 +230,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
   .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
   .pl .idx, .pl .pn { display: none; }
   .pl .cols > :first-child, .pl .cols > :nth-child(3) { display: none; }
+  .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
+  .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .score.half { grid-column: span 2; }
   .actions a span { display: none; }
@@ -706,12 +713,34 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   // planets the player can still have.
   const astro = store.get<PtreAstro>(ASTRO_KEY, {})[String(id)];
   if (astro) {
-    const a = h(doc, 'span', 'astro', ` · ${t('ptre.astro', { level: astro.level, n: coloniesFor(astro.level) })}`);
+    const a = h(doc, 'span', 'astro', ` · ${t('ptre.astro', { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
     a.title = t('ptre.astroHint', { date: new Date(astro.at).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: '2-digit' }), n: coloniesFor(astro.level) + 1 });
     count.append(a);
   }
   foot.append(count, h(doc, 'span', '', t('galaxy.apiAge', { time: new Date(data.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })));
   scroll.append(foot);
+
+  // Planets the API still gives the player but the galaxy has shown empty or someone else's since:
+  // apart, under the list, with the API's name, until the API's next list drops them.
+  const gone = gonePlanetsOf(id, data, positions);
+  if (gone.length) {
+    const box = h(doc, 'div', 'pl gone');
+    const head = h(doc, 'div', 'cols', t('marks.gone', { n: gone.length }));
+    head.title = t('marks.goneHint');
+    box.append(head);
+    for (const g of gone) {
+      const row = h(doc, 'div', `row${g.coords.startsWith(`${here}:`) ? ' active' : ''}`);
+      const pn = h(doc, 'span', 'pn', g.name);
+      pn.title = g.name;
+      const empty = g.seen.player === 0;
+      const state = h(doc, 'span', 'cell-r', t(empty ? 'marks.goneEmpty' : 'marks.goneTaken'));
+      state.title = t('marks.goneHint');
+      row.append(h(doc, 'span', 'idx'), h(doc, 'span', 'where'), pn, state, ageCell(doc, t, g.seen, now, locale));
+      row.children[1]!.append(coordsButton(doc, t, g.coords));
+      box.append(row);
+    }
+    scroll.append(box);
+  }
 }
 
 /** Reads one player's PTRE data for the frame picked, once per page (a click asks again only for a new frame). */

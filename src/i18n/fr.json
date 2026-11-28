@@ -538,6 +538,10 @@
   "marks.col.planet": "Plan.",
   "marks.col.moon": "Lune",
   "marks.col.seen": "Vu",
+  "marks.gone": "Plus à ce joueur · {n}",
+  "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
+  "marks.goneEmpty": "vide",
+  "marks.goneTaken": "à un autre",
   "shortcut.nextTarget": "Cibles : position suivante",
   "plan.lacksHere": "il manque {n} ici",
   "plan.clearAll": "Vider le plan",
@@ -1162,6 +1166,6 @@
   "ptre.what.oglight_import_player_activity": "activité",
   "ptre.what.api_galaxy_import_infos": "planètes et lunes de la galaxie",
   "ptre.what.api_galaxy_get_infos": "planètes du joueur",
-  "ptre.astro": "Astrophysique {level} ({n} colonies)",
+  "ptre.astro": "Astrophysique {level} ({n} planètes)",
   "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère"
 }
