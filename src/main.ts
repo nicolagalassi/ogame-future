@@ -50,7 +50,7 @@ import { mountTouchBar, registerActions, setTouchSettings, switchBodyUrl } from 
 import { nextBody, SETTINGS_KEY as FLEET_SETTINGS_KEY } from './engines/fleet';
 import { watchTechPages } from './modules/tech';
 import { accountResources, openPlanner } from './modules/tech/planner-view';
-import { accountGap, lessReserved, PLAN_KEY, pendingFor, planCount, planStatus, pruneByQueues, QUEUED_KEY, releaseQueued, reservedFor, SENT_KEY, withQueued, type Plan, type Queued, type Shipment } from './engines/planner';
+import { accountGap, lessReserved, PLAN_KEY, pendingFor, planCount, planLines, planLineText, planStatus, pruneByQueues, QUEUED_KEY, releaseQueued, reservedFor, SENT_KEY, withQueued, type Plan, type Queued, type Shipment } from './engines/planner';
 import { estimateResources } from './engines/resources';
 import { entriesIn, JOURNAL_KEY, netRes, periodRange, periodStats, type Journal } from './engines/expeditions';
 import { isMessagesPage, ownPlayerId } from './data/messages';
@@ -221,16 +221,7 @@ async function bootstrap(): Promise<void> {
       const have = stock ? lessReserved(stock, reservedFor(queued, id)) : null;
       const pending = pendingFor(sent, id, here === id ? now : (body?.resourcesAt ?? 0));
       const { state, lack } = planStatus(items, have, pending, now);
-      // Consecutive levels of one technology read as one line.
-      const lines: { name: string; from?: number; to?: number; amount?: number }[] = [];
-      for (const i of items) {
-        const last = lines[lines.length - 1];
-        if (last && last.name === i.name && i.level !== undefined && last.to !== undefined && i.level === last.to + 1) last.to = i.level;
-        else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
-      }
-      const label = (l: (typeof lines)[number]) =>
-        l.amount !== undefined ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t('plan.level', { level: l.from ?? 0 }) : t('plan.levels', { from: l.from ?? 0, to: l.to ?? 0 })}`;
-      out[key] = { state, lack, pending, items: lines.map(label) };
+      out[key] = { state, lack, pending, items: planLines(items).map((l) => planLineText(l, t, locale)) };
     }
     return out;
   };

@@ -13,7 +13,7 @@ import {
   techKind,
   researchNetwork,
 } from '../src/engines/tech';
-import { addToPlan, holdQueued, inPlan, lessReserved, planCount, planMissing, planTotal, prune, queueKindOf, queuedLevel, releaseQueued, removeFromPlan, reservedFor, withQueued, type Plan, type Queued } from '../src/engines/planner';
+import { addToPlan, holdQueued, inPlan, lessReserved, planCount, planLines, planLineText, planMissing, planTotal, prune, readyItems, queueKindOf, queuedLevel, releaseQueued, removeFromPlan, reservedFor, withQueued, type Plan, type Queued } from '../src/engines/planner';
 import { readTechDetails, readTechList } from '../src/data/tech-details';
 import { renderTechPanel, watchTechPages, formatDuration } from '../src/modules/tech';
 import { openPlanner, closePlanner } from '../src/modules/tech/planner-view';
@@ -104,6 +104,16 @@ describe('planner', () => {
     expect(planCount(plan)).toBe(4);
     plan = removeFromPlan(plan, 10, 0);
     expect(planCount(plan)).toBe(3);
+  });
+
+  it('finds the plan items the stock already pays for, in order, and writes levels as ranges', () => {
+    const items = [item(1, 31, 100), item(1, 32, 150), item(2, 20, 10)];
+    expect(readyItems(items, { metal: 260, crystal: 0, deuterium: 0 }).map((x) => x.level)).toEqual([31, 32, 20]);
+    // The next one does not fit: the ones after it wait too, as the plan is an order.
+    expect(readyItems(items, { metal: 200, crystal: 0, deuterium: 0 }).map((x) => x.level)).toEqual([31]);
+    expect(readyItems(items, null)).toEqual([]);
+    const lines = planLines([...items, item(204, undefined, 30, 500)]);
+    expect(lines.map((l) => planLineText(l, t, 'it'))).toEqual(['#1 liv. 31–32', '#2 liv. 20', '#204 ×500']);
   });
 
   it('drops reached levels: buildings on this body, research everywhere', () => {

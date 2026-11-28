@@ -146,21 +146,36 @@ export function summarize(rows: BodyRow[]): AccountSummary {
 }
 
 export interface AccountAlert {
-  level: 'warn' | 'info';
+  /** go: something to do now; warn: production being lost; info: worth a look; quiet: housekeeping. */
+  level: 'go' | 'warn' | 'info' | 'quiet';
   /** i18n key of the title; body lists the bodies concerned. */
-  key: 'alert.missing' | 'alert.full' | 'alert.soonFull' | 'alert.idle' | 'alert.stale';
+  key: 'alert.ready' | 'alert.missing' | 'alert.full' | 'alert.soonFull' | 'alert.stock' | 'alert.idle' | 'alert.stale';
   count: number;
   names: string[];
   /** Per name: whether that body is a moon (a moon shares its planet's name and coordinates). */
   moons: boolean[];
+  /** Per name, when the alert says what about it: what is ready or what there is to do. */
+  details?: string[];
+  /** Per name, for resources sitting there: how much, in MSU. */
+  msu?: number[];
+}
+
+/** What the dashboard knows beyond the rows: the plan and the investments, per body id. */
+export interface AlertContext {
+  /** Bodies whose next plan items the resources there already pay for, with what they are. */
+  ready?: ReadonlyMap<number, string>;
+  /** Planets with something worth building (in the plan or among the best investments), with what. */
+  todo?: ReadonlyMap<number, string>;
 }
 
 /** Hours ahead for the "storage full soon" warning. */
 export const SOON_FULL_HOURS = 6;
 /** Data older than this many minutes counts as stale. */
 export const STALE_MINUTES = 60;
+/** Resources worth collecting: more than this many days of the body's production (moons: of an average planet). */
+export const STOCK_DAYS = 3;
 
-export function accountAlerts(rows: BodyRow[], snapshot: AccountSnapshot | null, entries: PlanetListEntry[]): AccountAlert[] {
+export function accountAlerts(rows: BodyRow[], snapshot: AccountSnapshot | null, entries: PlanetListEntry[], ctx: AlertContext = {}): AccountAlert[] {
   const label = (r: { name: string; coords: string }) => `${r.name} [${r.coords}]`;
   const known = new Set((snapshot?.bodies ?? []).map((b) => b.id));
   const missing = entries.filter((e) => (e.planetId && !known.has(e.planetId)) || (e.moonId && !known.has(e.moonId)));
@@ -171,17 +186,30 @@ export function accountAlerts(rows: BodyRow[], snapshot: AccountSnapshot | null,
   };
   const full = planets.filter((r) => minHours(r) === 0 || (r.fill !== null && KEYS.some((k) => r.fill![k] >= 0.9)));
   const soon = planets.filter((r) => !full.includes(r) && (minHours(r) ?? Infinity) <= SOON_FULL_HOURS);
-  const idle = planets.filter((r) => r.idle === true);
+  // A planet with nothing to build is normal on a grown account: only those with something to do count
+  // (those whose plan is ready are already listed above).
+  const idle = planets.filter((r) => r.idle === true && (!ctx.todo || ctx.todo.has(r.id)) && !ctx.ready?.has(r.id));
   const stale = rows.filter((r) => r.ageMinutes > STALE_MINUTES);
+  const ready = ctx.ready ? rows.filter((r) => ctx.ready!.has(r.id)) : [];
+  // Stock left lying: planets against their own production, moons (and idle mines) against an average planet.
+  const producing = planets.map((r) => msu(r.perHour)).filter((v) => v > 0);
+  const average = producing.length ? producing.reduce((a, b) => a + b, 0) / producing.length : 0;
+  const stock = rows
+    .filter((r) => !full.includes(r))
+    .map((r) => ({ r, value: msu(r.amount), perHour: msu(r.perHour) || average }))
+    .filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS)
+    .sort((a, b) => b.value - a.value);
 
   const out: AccountAlert[] = [];
-  const push = (level: AccountAlert['level'], key: AccountAlert['key'], list: { name: string; coords: string; type?: string }[]) => {
-    if (list.length) out.push({ level, key, count: list.length, names: list.map(label), moons: list.map((r) => r.type === 'moon') });
+  const push = (level: AccountAlert['level'], key: AccountAlert['key'], list: { name: string; coords: string; type?: string }[], extra: Partial<AccountAlert> = {}) => {
+    if (list.length) out.push({ level, key, count: list.length, names: list.map(label), moons: list.map((r) => r.type === 'moon'), ...extra });
   };
+  push('go', 'alert.ready', ready, { details: ready.map((r) => ctx.ready!.get(r.id)!) });
   push('warn', 'alert.missing', missing);
   push('warn', 'alert.full', full);
   push('warn', 'alert.soonFull', soon);
-  push('info', 'alert.idle', idle);
-  push('info', 'alert.stale', stale);
+  push('info', 'alert.stock', stock.map((x) => x.r), { msu: stock.map((x) => x.value) });
+  push('info', 'alert.idle', idle, ctx.todo ? { details: idle.map((r) => ctx.todo!.get(r.id)!) } : {});
+  push('quiet', 'alert.stale', stale);
   return out;
 }

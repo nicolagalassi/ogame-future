@@ -38,6 +38,14 @@ export const DASHBOARD_CSS = `
 .alert div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .alert strong { font: 600 condensed 14px var(--display); color: var(--text); }
 .alert span { color: var(--label); font-size: 12px; }
+.alert.go { box-shadow: inset 0 3px 0 var(--ok); }
+/* Housekeeping (data to refresh): no edge, quieter title, after everything that asks for action. */
+.alert.quiet { box-shadow: none; }
+.alert.quiet strong { color: var(--label); font-size: 13px; }
+.alert-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; color: var(--label); font-size: 12px; }
+.alert-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert-list b { color: var(--text-2); font-weight: 600; }
+.alert-list .more { color: var(--muted); }
 
 .table-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .table-head h3 { margin: 0; }

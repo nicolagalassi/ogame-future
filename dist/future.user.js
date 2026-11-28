@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.188
+// @version      0.3.189
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -1657,7 +1657,7 @@
     "dash.dayShort": "g",
     "dash.daysShort": "g",
     "alert.stale.one": "Dati vecchi più di un'ora su 1 corpo",
-    "alert.idle.one": "1 pianeta senza costruzioni",
+    "alert.idle.one": "1 pianeta fermo con qualcosa da fare",
     "alert.soonFull.one": "1 pianeta pieno entro 6 ore",
     "alert.full.one": "Depositi pieni su 1 pianeta",
     "alert.missing.one": "Dati mancanti su 1 pianeta",
@@ -1672,6 +1672,7 @@
     "dash.msuHint": "Barre in MSU (3:2:1): metallo, cristallo ×1,5, deuterio ×3.",
     "dash.checks": "Da controllare",
     "dash.allGood": "Tutto a posto.",
+    "dash.todoPlan": "piano:",
     "dash.bodiesTable": "Pianeti e lune",
     "dash.showMoons": "Mostra lune",
     "dash.hideMoons": "Nascondi lune",
@@ -1687,7 +1688,11 @@
     "alert.missing": "Dati mancanti su {count} pianeti",
     "alert.full": "Depositi pieni su {count} pianeti",
     "alert.soonFull": "{count} pianeti pieni entro 6 ore",
-    "alert.idle": "{count} pianeti senza costruzioni",
+    "alert.idle": "{count} pianeti fermi con qualcosa da fare",
+    "alert.stock.one": "Risorse da raccogliere su 1 corpo",
+    "alert.stock": "Risorse da raccogliere su {count} corpi",
+    "alert.ready.one": "Pronto da costruire su 1 corpo",
+    "alert.ready": "Pronti da costruire su {count} corpi",
     "alert.stale": "Dati vecchi più di un'ora su {count} corpi",
     "queue.building": "Edificio",
     "queue.research": "Ricerca",
@@ -2821,7 +2826,7 @@
     "dash.dayShort": "d",
     "dash.daysShort": "d",
     "alert.stale.one": "Data older than an hour on 1 body",
-    "alert.idle.one": "1 planet with nothing under construction",
+    "alert.idle.one": "1 idle planet with something to build",
     "alert.soonFull.one": "1 planet full within 6 hours",
     "alert.full.one": "Storage full on 1 planet",
     "alert.missing.one": "Missing data on 1 planet",
@@ -2836,6 +2841,7 @@
     "dash.msuHint": "Bars in MSU (3:2:1): metal, crystal ×1.5, deuterium ×3.",
     "dash.checks": "To check",
     "dash.allGood": "All good.",
+    "dash.todoPlan": "plan:",
     "dash.bodiesTable": "Planets and moons",
     "dash.showMoons": "Show moons",
     "dash.hideMoons": "Hide moons",
@@ -2851,7 +2857,11 @@
     "alert.missing": "Missing data on {count} planets",
     "alert.full": "Storage full on {count} planets",
     "alert.soonFull": "{count} planets full within 6 hours",
-    "alert.idle": "{count} planets with nothing under construction",
+    "alert.idle": "{count} idle planets with something to build",
+    "alert.stock.one": "Resources to collect on 1 body",
+    "alert.stock": "Resources to collect on {count} bodies",
+    "alert.ready.one": "Ready to build on 1 body",
+    "alert.ready": "Ready to build on {count} bodies",
     "alert.stale": "Data older than an hour on {count} bodies",
     "queue.building": "Building",
     "queue.research": "Research",
@@ -3985,7 +3995,7 @@
     "dash.dayShort": "j",
     "dash.daysShort": "j",
     "alert.stale.one": "Données de plus d'une heure sur 1 corps",
-    "alert.idle.one": "1 planète sans construction",
+    "alert.idle.one": "1 planète à l'arrêt avec quelque chose à construire",
     "alert.soonFull.one": "1 planète pleine d'ici 6 heures",
     "alert.full.one": "Hangars pleins sur 1 planète",
     "alert.missing.one": "Données manquantes sur 1 planète",
@@ -4000,6 +4010,7 @@
     "dash.msuHint": "Barres en MSU (3:2:1) : métal, cristal ×1,5, deutérium ×3.",
     "dash.checks": "À vérifier",
     "dash.allGood": "Tout va bien.",
+    "dash.todoPlan": "plan :",
     "dash.bodiesTable": "Planètes et lunes",
     "dash.showMoons": "Afficher les lunes",
     "dash.hideMoons": "Masquer les lunes",
@@ -4015,7 +4026,11 @@
     "alert.missing": "Données manquantes sur {count} planètes",
     "alert.full": "Hangars pleins sur {count} planètes",
     "alert.soonFull": "{count} planètes pleines d'ici 6 heures",
-    "alert.idle": "{count} planètes sans construction",
+    "alert.idle": "{count} planètes à l'arrêt avec quelque chose à construire",
+    "alert.stock.one": "Ressources à récupérer sur 1 corps",
+    "alert.stock": "Ressources à récupérer sur {count} corps",
+    "alert.ready.one": "Prêt à construire sur 1 corps",
+    "alert.ready": "Prêt à construire sur {count} corps",
     "alert.stale": "Données de plus d'une heure sur {count} corps",
     "queue.building": "Bâtiment",
     "queue.research": "Recherche",
@@ -5149,7 +5164,7 @@
     "dash.dayShort": "T",
     "dash.daysShort": "T",
     "alert.stale.one": "Daten älter als eine Stunde auf 1 Körper",
-    "alert.idle.one": "1 Planet ohne Bau",
+    "alert.idle.one": "1 Planet im Leerlauf mit etwas zu bauen",
     "alert.soonFull.one": "1 Planet in 6 Stunden voll",
     "alert.full.one": "Speicher voll auf 1 Planeten",
     "alert.missing.one": "Fehlende Daten auf 1 Planeten",
@@ -5164,6 +5179,7 @@
     "dash.msuHint": "Balken in MSU (3:2:1): Metall, Kristall ×1,5, Deuterium ×3.",
     "dash.checks": "Zu prüfen",
     "dash.allGood": "Alles in Ordnung.",
+    "dash.todoPlan": "Plan:",
     "dash.bodiesTable": "Planeten und Monde",
     "dash.showMoons": "Monde zeigen",
     "dash.hideMoons": "Monde ausblenden",
@@ -5179,7 +5195,11 @@
     "alert.missing": "Fehlende Daten auf {count} Planeten",
     "alert.full": "Speicher voll auf {count} Planeten",
     "alert.soonFull": "{count} Planeten in 6 Stunden voll",
-    "alert.idle": "{count} Planeten ohne Bau",
+    "alert.idle": "{count} Planeten im Leerlauf mit etwas zu bauen",
+    "alert.stock.one": "Rohstoffe abzuholen auf 1 Körper",
+    "alert.stock": "Rohstoffe abzuholen auf {count} Körpern",
+    "alert.ready.one": "Baubereit auf 1 Körper",
+    "alert.ready": "Baubereit auf {count} Körpern",
     "alert.stale": "Daten älter als eine Stunde auf {count} Körpern",
     "queue.building": "Gebäude",
     "queue.research": "Forschung",
@@ -11354,6 +11374,30 @@ td.spark-cell { width: 90px; }
   function planMissing(items, have) {
     return missing(planTotal(items), have);
   }
+  function readyItems(items, have) {
+    if (!have) return [];
+    const out = [];
+    let spent = { ...ZERO_COST };
+    for (const item of items) {
+      spent = addCost(spent, item.cost);
+      const short = missing(spent, have);
+      if (short.metal || short.crystal || short.deuterium) break;
+      out.push(item);
+    }
+    return out;
+  }
+  function planLines(items) {
+    const lines = [];
+    for (const i of items) {
+      const last2 = lines[lines.length - 1];
+      if (last2 && last2.name === i.name && i.level !== void 0 && last2.to !== void 0 && i.level === last2.to + 1) last2.to = i.level;
+      else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
+    }
+    return lines;
+  }
+  function planLineText(l, t, locale) {
+    return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
+  }
   function inPlan(plan, bodyId, id, level2) {
     return (plan[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
   }
@@ -11610,7 +11654,8 @@ td.spark-cell { width: 90px; }
   }
   var SOON_FULL_HOURS = 6;
   var STALE_MINUTES = 60;
-  function accountAlerts(rows, snapshot, entries) {
+  var STOCK_DAYS = 3;
+  function accountAlerts(rows, snapshot, entries, ctx = {}) {
     const label = (r) => `${r.name} [${r.coords}]`;
     const known = new Set((snapshot?.bodies ?? []).map((b) => b.id));
     const missing2 = entries.filter((e) => e.planetId && !known.has(e.planetId) || e.moonId && !known.has(e.moonId));
@@ -11621,17 +11666,23 @@ td.spark-cell { width: 90px; }
     };
     const full = planets.filter((r) => minHours(r) === 0 || r.fill !== null && KEYS3.some((k) => r.fill[k] >= 0.9));
     const soon = planets.filter((r) => !full.includes(r) && (minHours(r) ?? Infinity) <= SOON_FULL_HOURS);
-    const idle = planets.filter((r) => r.idle === true);
+    const idle = planets.filter((r) => r.idle === true && (!ctx.todo || ctx.todo.has(r.id)) && !ctx.ready?.has(r.id));
     const stale = rows.filter((r) => r.ageMinutes > STALE_MINUTES);
+    const ready = ctx.ready ? rows.filter((r) => ctx.ready.has(r.id)) : [];
+    const producing = planets.map((r) => msu2(r.perHour)).filter((v) => v > 0);
+    const average = producing.length ? producing.reduce((a, b) => a + b, 0) / producing.length : 0;
+    const stock2 = rows.filter((r) => !full.includes(r)).map((r) => ({ r, value: msu2(r.amount), perHour: msu2(r.perHour) || average })).filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS).sort((a, b) => b.value - a.value);
     const out = [];
-    const push = (level2, key, list) => {
-      if (list.length) out.push({ level: level2, key, count: list.length, names: list.map(label), moons: list.map((r) => r.type === "moon") });
+    const push = (level2, key, list, extra = {}) => {
+      if (list.length) out.push({ level: level2, key, count: list.length, names: list.map(label), moons: list.map((r) => r.type === "moon"), ...extra });
     };
+    push("go", "alert.ready", ready, { details: ready.map((r) => ctx.ready.get(r.id)) });
     push("warn", "alert.missing", missing2);
     push("warn", "alert.full", full);
     push("warn", "alert.soonFull", soon);
-    push("info", "alert.idle", idle);
-    push("info", "alert.stale", stale);
+    push("info", "alert.stock", stock2.map((x) => x.r), { msu: stock2.map((x) => x.value) });
+    push("info", "alert.idle", idle, ctx.todo ? { details: idle.map((r) => ctx.todo.get(r.id)) } : {});
+    push("quiet", "alert.stale", stale);
     return out;
   }
 
@@ -17141,6 +17192,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .alert div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .alert strong { font: 600 condensed 14px var(--display); color: var(--text); }
 .alert span { color: var(--label); font-size: 12px; }
+.alert.go { box-shadow: inset 0 3px 0 var(--ok); }
+/* Housekeeping (data to refresh): no edge, quieter title, after everything that asks for action. */
+.alert.quiet { box-shadow: none; }
+.alert.quiet strong { color: var(--label); font-size: 13px; }
+.alert-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; color: var(--label); font-size: 12px; }
+.alert-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert-list b { color: var(--text-2); font-weight: 600; }
+.alert-list .more { color: var(--muted); }
 
 .table-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .table-head h3 { margin: 0; }
@@ -17594,7 +17653,8 @@ td.pos { color: var(--ok); }
     const { t } = o;
     const rows = bodyRows(o.snapshot, o.entries, o.now, o.queues ?? null);
     const sum = summarize(rows);
-    const alerts = accountAlerts(rows, o.snapshot, o.entries);
+    const order = buildOrder(ctx, 15);
+    const alerts = accountAlerts(rows, o.snapshot, o.entries, alertContext(ctx, order));
     const plural = new Intl.PluralRules(o.locale);
     const facts = h3("p", "facts");
     const fact = (value, label, title) => {
@@ -17618,7 +17678,7 @@ td.pos { color: var(--ok); }
     const cols = h3("div", "cols");
     const prod = h3("div", "card");
     prod.append(h3("h3", "", t("dash.production")));
-    const next = groupSteps(buildOrder(ctx, 15))[0];
+    const next = groupSteps(order)[0];
     const nextGain = next ? next.steps.reduce((g, st) => ({ metal: g.metal + st.gain.metal, crystal: g.crystal + st.gain.crystal, deuterium: g.deuterium + st.gain.deuterium }), { metal: 0, crystal: 0, deuterium: 0 }) : null;
     const scaleTop = niceCeil(Math.max(1, sum.perHour.metal, sum.perHour.crystal, sum.perHour.deuterium) * 24 * 1.15);
     const CELLS = 20;
@@ -17658,7 +17718,7 @@ td.pos { color: var(--ok); }
       lf.textContent = SPECIES.filter((s) => bySpecies.has(s)).map((s) => `${t(`lf.${s}`)} ${bySpecies.get(s)}`).join(" · ");
       prod.append(h3("h4", "", t("dash.tab.lifeforms")), lf);
     }
-    const movesCard = buildOrderCard(ctx);
+    const movesCard = buildOrderCard(ctx, order);
     const checks = h3("div", "card");
     checks.append(h3("h3", "", t("dash.checks")));
     if (!alerts.length) checks.append(h3("p", "ok", t("dash.allGood")));
@@ -17668,7 +17728,22 @@ td.pos { color: var(--ok); }
       const text = h3("div", "");
       text.append(h3("strong", "", t(plural.select(a.count) === "one" ? `${a.key}.one` : a.key, { count: a.count })));
       const named = a.names.map((n, i) => a.moons[i] ? `${n} ${t("dash.moon").toLowerCase()}` : n);
-      text.append(h3("span", "", named.slice(0, 6).join(", ") + (named.length > 6 ? ` +${named.length - 6}` : "")));
+      const extra = a.details ?? a.msu?.map((v) => `${fmt(v)} MSU`);
+      if (extra) {
+        const list = h3("ul", "alert-list");
+        named.slice(0, 4).forEach((n, i) => {
+          const li = h3("li");
+          li.append(h3("b", "", n), document.createTextNode(` · ${extra[i]}`));
+          li.title = `${n} · ${extra[i]}`;
+          list.append(li);
+        });
+        if (named.length > 4) {
+          const more = h3("li", "more", `+${named.length - 4}`);
+          more.title = named.slice(4).map((n, i) => `${n} · ${extra[i + 4]}`).join("\n");
+          list.append(more);
+        }
+        text.append(list);
+      } else text.append(h3("span", "", named.slice(0, 6).join(", ") + (named.length > 6 ? ` +${named.length - 6}` : "")));
       item.append(text);
       checks.append(item);
     }
@@ -17994,7 +18069,28 @@ td.pos { color: var(--ok); }
     line.append(text, roi);
     return line;
   }
-  function buildOrderCard(ctx) {
+  var MOVES_SHOWN = 5;
+  function alertContext(ctx, order) {
+    const { o } = ctx;
+    const plan = o.store?.get(PLAN_KEY, {}) ?? {};
+    const queued2 = o.store?.get(QUEUED_KEY, {}) ?? {};
+    const text = (items) => planLines(items).map((l) => planLineText(l, o.t, o.locale)).join(", ");
+    const ready = /* @__PURE__ */ new Map();
+    const todo = /* @__PURE__ */ new Map();
+    for (const b of ctx.bodies) {
+      const items = plan[String(b.id)] ?? [];
+      if (!items.length) continue;
+      const go = readyItems(items, lessReserved(estimateResources(b, o.now), reservedFor(queued2, b.id)));
+      if (go.length) ready.set(b.id, text(go));
+      if (b.type === "planet") todo.set(b.id, `${o.t("dash.todoPlan")} ${text(items.slice(0, 1))}`);
+    }
+    for (const s of groupSteps(order).slice(0, MOVES_SHOWN).flatMap((g) => g.steps)) {
+      if (!s.planetId || s.kind !== "mine" && s.kind !== "lfBuilding" || todo.has(s.planetId)) continue;
+      todo.set(s.planetId, `${ctx.name(s.id)} ${s.from} → ${s.to}`);
+    }
+    return { ready, todo };
+  }
+  function buildOrderCard(ctx, order) {
     const { o } = ctx;
     const { t, doc } = o;
     const s = h3("div", "card");
@@ -18009,7 +18105,7 @@ td.pos { color: var(--ok); }
     });
     head.append(go);
     s.append(head);
-    const groups = groupSteps(buildOrder(ctx, 15)).slice(0, 5);
+    const groups = groupSteps(order).slice(0, MOVES_SHOWN);
     if (!groups.length) s.append(h3("p", "hint", t("dash.movesNone")));
     groups.forEach((g, i) => s.append(groupLine(ctx, g, i, false)));
     return s;
@@ -21850,14 +21946,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         const have = stock2 ? lessReserved(stock2, reservedFor(queued2, id)) : null;
         const pending3 = pendingFor(sent, id, here === id ? now : body?.resourcesAt ?? 0);
         const { state, lack } = planStatus(items2, have, pending3, now);
-        const lines = [];
-        for (const i of items2) {
-          const last2 = lines[lines.length - 1];
-          if (last2 && last2.name === i.name && i.level !== void 0 && last2.to !== void 0 && i.level === last2.to + 1) last2.to = i.level;
-          else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
-        }
-        const label = (l) => l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
-        out[key] = { state, lack, pending: pending3, items: lines.map(label) };
+        out[key] = { state, lack, pending: pending3, items: planLines(items2).map((l) => planLineText(l, t, locale)) };
       }
       return out;
     };

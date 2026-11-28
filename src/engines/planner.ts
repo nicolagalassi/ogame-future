@@ -93,6 +93,45 @@ export function planMissing(items: PlanItem[], have: { metal: number; crystal: n
   return missing(planTotal(items), have);
 }
 
+/** The plan's first items, in its order, that the resources free on the body already pay for. */
+export function readyItems(items: PlanItem[], have: Res | null): PlanItem[] {
+  if (!have) return [];
+  const out: PlanItem[] = [];
+  let spent: Cost = { ...ZERO_COST };
+  for (const item of items) {
+    spent = addCost(spent, item.cost);
+    const short = missing(spent, have);
+    if (short.metal || short.crystal || short.deuterium) break;
+    out.push(item);
+  }
+  return out;
+}
+
+/** One line per planned technology: consecutive levels of it read as one ("liv. 46–48"). */
+export interface PlanLine {
+  name: string;
+  from?: number;
+  to?: number;
+  amount?: number;
+}
+
+export function planLines(items: PlanItem[]): PlanLine[] {
+  const lines: PlanLine[] = [];
+  for (const i of items) {
+    const last = lines[lines.length - 1];
+    if (last && last.name === i.name && i.level !== undefined && last.to !== undefined && i.level === last.to + 1) last.to = i.level;
+    else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
+  }
+  return lines;
+}
+
+/** "Miniera di metallo liv. 46–48" or "Caccia leggero ×500". */
+export function planLineText(l: PlanLine, t: (key: string, vars?: Record<string, string | number>) => string, locale: string): string {
+  return l.amount !== undefined
+    ? `${l.name} ×${l.amount.toLocaleString(locale)}`
+    : `${l.name} ${l.from === l.to ? t('plan.level', { level: l.from ?? 0 }) : t('plan.levels', { from: l.from ?? 0, to: l.to ?? 0 })}`;
+}
+
 /** True if this level (or any of them) is already in the body's plan. */
 export function inPlan(plan: Plan, bodyId: number, id: number, level?: number): boolean {
   return (plan[String(bodyId)] ?? []).some((x) => x.id === id && (level === undefined || x.level === level));
