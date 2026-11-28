@@ -68,6 +68,38 @@ describe('dashboard panel', () => {
   const shadow = () => document.getElementById('fut-dashboard')!.shadowRoot!;
   const goTo = (tab: string) => shadow().querySelector<HTMLButtonElement>(`.tab[data-tab="${tab}"]`)!.click();
 
+  it('groups the running queues by body, both shipyards in one card, with the end hour and a scale that ignores months-long ones', () => {
+    const now = new Date(2026, 10, 28, 12, 0).getTime();
+    const hour = 3_600_000;
+    const ids: string[] = [];
+    const queues = {
+      at: now,
+      bodies: {
+        '1': [
+          { kind: 'research' as const, name: '', level: 0, end: now + 193 * 24 * hour },
+          { kind: 'ship' as const, name: 'Incrociatore da Battaglia', level: 0, end: now + 10 * hour },
+          { kind: 'ship' as const, name: 'Incrociatore da Battaglia', level: 0, end: now + 10 * hour, mecha: true as const },
+        ],
+        '2': [{ kind: 'ship' as const, name: 'Cannone Gauss', level: 2568, end: now + 8 * 24 * hour }],
+      },
+    };
+    openDashboard({
+      doc: document, snapshot: SNAPSHOT, entries: readPlanetList(document), score: null, now, locale: 'it', t, queues,
+      bell: (r) => { ids.push(r.id); return document.createElement('button'); },
+    });
+    const cards = [...shadow().querySelectorAll('.qbody')];
+    expect(cards).toHaveLength(2);
+    expect([...cards[0]!.querySelectorAll('.qwhat b')].map((b) => b.textContent)).toEqual(['Cantiere', 'Mecha', 'Ricerca']);
+    expect(cards[0]!.querySelector('.qend')!.textContent).toBe('22:00');
+    expect(cards[1]!.querySelector('.qwhat')!.textContent).toBe('Cantiere 2568× Cannone Gauss');
+    // 10 hours set the scale; the 8-day and 193-day queues run past it.
+    expect(shadow().querySelector('.q-scale')!.textContent).toBe('barre su 12 h');
+    expect(shadow().querySelectorAll('.tape.over')).toHaveLength(2);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids).toContain(`q:1:ship:Incrociatore da Battaglia:0:${Math.round((now + 10 * hour) / 60_000)}`);
+    closeDashboard(document);
+  });
+
   it('opens on the summary in a shadow root, without the old bodies table, and closes with Escape', () => {
     open();
     expect(shadow().querySelector('.tab[aria-pressed="true"]')?.textContent).toBe('Riepilogo');

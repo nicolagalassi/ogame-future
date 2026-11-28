@@ -15,9 +15,9 @@ import type { AccountSnapshot, OwnBody } from '../../data/account-info';
 import { maxTemperatureOf, type PlanetListEntry } from '../../data/planet-list';
 import type { Store } from '../../core/storage';
 import type { Score } from '../../data/score';
-import { formatUnits } from '../../core/format';
+import { formatEnd, formatUnits } from '../../core/format';
 import { accountAlerts, bodyRows, msu, summarize } from '../../engines/account';
-import { activeItems, QUEUE_KINDS, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
+import { activeItems, QUEUE_KINDS, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
 import { remaining } from '../planet-menu';
 import { amortizationPlan, DEFAULT_RATES, INVEST_KINDS, lfBuildingsMissing, lfSlotsMissing, type AmortStep, type InvestKind, type Rates } from '../../engines/roi';
 import type { LfLevels } from '../../data/lf-production';
@@ -305,8 +305,8 @@ function section(parent: HTMLElement, title: string, hint?: string): HTMLElement
   return s;
 }
 
-function bodyLink(doc: Document, b: OwnBody): HTMLElement {
-  const cell = h('td', 'name');
+function bodyLink(doc: Document, b: OwnBody, tag: 'td' | 'div' = 'td'): HTMLElement {
+  const cell = h(tag, 'name');
   const link = h('a', '', b.name);
   if (b.type === 'moon') link.prepend(icon(doc, 'moon', 11, 'moon-ico'));
   link.href = `${doc.location?.origin ?? ''}/game/index.php?page=ingame&component=overview&cp=${b.id}`;
@@ -467,47 +467,53 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   cols.append(prod, movesCard, checks);
   parent.append(cols);
 
-  // Running queues, soonest first, each with a reminder bell.
-  const inQueue: { body: OwnBody; item: QueueItem }[] = [];
-  for (const b of ctx.bodies) for (const item of activeItems(o.queues?.bodies[String(b.id)], o.now)) inQueue.push({ body: b, item });
-  if (inQueue.length) {
-    inQueue.sort((a, b) => a.item.end - b.item.end);
-    // One hour scale for every queue: a bar's length is the time it still needs.
-    const span = Math.max(12, Math.ceil(Math.max(...inQueue.map((q) => (q.item.end - o.now) / 3_600_000)) / 12) * 12);
+  // Running queues, one small card per planet or moon (both shipyards together), soonest first,
+  // each queue with its end time and a reminder bell.
+  const groups = ctx.bodies
+    .map((body) => ({ body, items: activeItems(o.queues?.bodies[String(body.id)], o.now).sort((a, b) => a.end - b.end) }))
+    .filter((g) => g.items.length)
+    .sort((a, b) => a.items[0]!.end - b.items[0]!.end);
+  if (groups.length) {
+    const hoursLeft = (i: QueueItem) => (i.end - o.now) / 3_600_000;
+    // One hour scale for every tape, set by what ends within two days: a research of months would
+    // otherwise squash every other tape to a sliver. Longer queues fill their tape and stay open at the end.
+    const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
+    const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
     const qs = section(parent, t('dash.queuesTitle'), o.bell ? t('dash.queuesHint') : undefined);
-    const wrap = h('div', 'table-wrap');
-    const table = h('table', 'queues');
-    const thead = h('thead');
-    const hr = h('tr');
-    const scaleTh = h('th', 'left');
-    const marks = h('div', 'hours');
-    for (const v of [0, span / 3, (span * 2) / 3, span]) marks.append(h('span', '', v ? `${Math.round(v)} h` : t('dash.now')));
-    scaleTh.append(marks);
-    hr.append(h('th'), h('th'), h('th'), scaleTh, h('th'), h('th'));
-    thead.append(hr);
-    table.append(thead);
-    const tbody = h('tbody');
-    for (const { body: b, item } of inQueue) {
-      const tr = h('tr', b.type === 'moon' ? 'moon' : '');
-      const name = h('td', 'name');
-      name.append(bodyLink(o.doc, b));
-      const what = queueLabel(item, o.locale);
-      const end = h('td', 'num', remaining(item.end, o.now));
-      end.title = new Date(item.end).toLocaleString(o.locale);
-      const bell = h('td', 'acts');
-      if (o.bell) bell.append(o.bell({ id: `q:${b.id}:${item.kind}:${item.name}:${item.level}:${Math.round(item.end / 60_000)}`, label: `${b.name}: ${what}`, at: item.end }));
-      const left = h('td', 'left');
-      const tape = h('div', `tape q-${item.kind}`);
-      const fill = h('i');
-      fill.style.width = `${Math.max(1, Math.min(100, ((item.end - o.now) / 3_600_000 / span) * 100))}%`;
-      tape.append(fill);
-      left.append(tape);
-      tr.append(name, h('td', 'kind', t(`queue.${item.kind}`)), h('td', '', what), left, end, bell);
-      tbody.append(tr);
+    qs.querySelector('h3')?.append(h('small', 'q-scale', t('dash.queuesScale', { h: span })));
+    const grid = h('div', 'qgrid');
+    for (const { body: b, items } of groups) {
+      const card = h('div', `qbody${b.type === 'moon' ? ' moon' : ''}`);
+      card.append(bodyLink(o.doc, b, 'div'));
+      for (const item of items) {
+        const what = queueLabel(item, o.locale);
+        const kind = t(queueKindKey(item));
+        const line = h('div', 'qline');
+        const label = h('span', 'qwhat');
+        label.append(h('b', `q-${item.kind}`, kind));
+        if (what) label.append(document.createTextNode(` ${what}`));
+        label.title = what ? `${kind}: ${what}` : kind;
+        const left = h('span', 'qleft', remaining(item.end, o.now));
+        const end = h('span', 'qend', formatEnd(item.end, o.now, o.locale));
+        end.title = new Date(item.end).toLocaleString(o.locale);
+        const over = hoursLeft(item) > span;
+        const tape = h('div', `tape q-${item.kind}${over ? ' over' : ''}`);
+        const fill = h('i');
+        fill.style.width = `${Math.max(1, Math.min(100, (hoursLeft(item) / span) * 100))}%`;
+        tape.append(fill);
+        line.append(label, left, tape, end);
+        if (o.bell) {
+          // The first shipyard keeps the id it always had, so reminders set before still match.
+          const id = `q:${b.id}:${item.kind}${item.mecha ? ':mecha' : ''}:${item.name}:${item.level}:${Math.round(item.end / 60_000)}`;
+          const bell = o.bell({ id, label: `${b.name}: ${kind}${what ? ` · ${what}` : ''}`, at: item.end });
+          bell.classList.add('qbell');
+          line.append(bell);
+        }
+        card.append(line);
+      }
+      grid.append(card);
     }
-    table.append(tbody);
-    wrap.append(table);
-    qs.append(wrap);
+    qs.append(grid);
   }
 
   // Research: account-wide, one compact list.

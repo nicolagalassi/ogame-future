@@ -11,7 +11,7 @@
 import { icon } from '../../core/icons';
 import type { AccountSnapshot, OwnBody } from '../../data/account-info';
 import type { PlanetListEntry } from '../../data/planet-list';
-import { activeItems, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
+import { activeItems, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
 import { formatUnits } from '../../core/format';
 import { estimateResources, storageFill, totals } from '../../engines/resources';
 import { fleetValue } from '../../engines/account';
@@ -276,7 +276,7 @@ function queueDots(doc: Document, items: QueueItem[], building: HTMLAnchorElemen
   if (!items.length && !building) return null;
   const box = el(doc, 'span', 'fut-queue');
   if (items.length) {
-    box.title = items.map((i) => `${t(`queue.${i.kind}`)}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join('\n');
+    box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join('\n');
     for (const kind of new Set(items.map((i) => i.kind))) box.append(el(doc, 'span', `fut-q fut-q-${kind}`));
   } else {
     box.title = building?.getAttribute('title') || t('planetMenu.building');

@@ -212,16 +212,31 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
 .chart .tip { position: absolute; top: -4px; transform: translateX(-50%); padding: 3px 7px; border-radius: 3px; background: var(--raised); border: 1px solid var(--line); color: var(--text); font: 11px var(--mono); white-space: nowrap; pointer-events: none; }
 .kpi .value.neg, td.neg { color: var(--bad); }
 td.pos { color: var(--ok); }
-table.queues td.kind { color: var(--muted); }
-/* Queues on one hour scale: the tape's length is the time still needed, in the game's queue colour. */
-table.queues td.left, table.queues th.left { width: 38%; }
-.tape { height: 12px; background: var(--line-soft); }
+/* Queues: one small card per planet or moon, its queues soonest first. Tapes on one hour scale:
+   the length is the time still needed, in the game's queue colour; past the scale the tape stays open. */
+.q-scale { margin-left: 8px; color: var(--quiet); font: 400 11px var(--body); }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 2px; }
+.qbody { padding: 7px 10px 8px; background: var(--raised); min-width: 0; }
+.qbody .name { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbody .name a { color: var(--text); text-decoration: none; font: 600 condensed 14px var(--display); }
+@media (hover: hover) and (pointer: fine) { .qbody .name a:hover { color: var(--accent-hi); } }
+.qbody.moon .name a { font-weight: 400; color: var(--text-2); }
+.qline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "what left bell" "tape end bell"; column-gap: 8px; row-gap: 3px; align-items: center; padding: 5px 0; }
+.qline + .qline { border-top: 1px solid var(--line-soft); }
+.qwhat { grid-area: what; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 12px; }
+.qwhat b { font: 600 condensed 12px var(--display); margin-right: 2px; }
+.qleft { grid-area: left; text-align: right; color: var(--text); font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qend { grid-area: end; text-align: right; color: var(--muted); font: condensed 12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qline .tape { grid-area: tape; }
+.qline .qbell { grid-area: bell; }
+.tape { height: 6px; background: var(--line-soft); }
 .tape i { display: block; height: 100%; background: color-mix(in srgb, currentColor 30%, transparent); box-shadow: inset 0 0 0 1px currentColor; }
+.tape.over i { box-shadow: inset 1px 0 0 currentColor, inset 0 1px 0 currentColor, inset 0 -1px 0 currentColor; }
 .tape.q-building { color: var(--q-building); } .tape.q-research { color: var(--q-research); } .tape.q-ship { color: var(--q-ship); }
 .tape.q-lfbuilding { color: var(--q-lfbuilding); } .tape.q-lfresearch { color: var(--q-lfresearch); }
-.hours { display: flex; justify-content: space-between; color: var(--quiet); font: 11px var(--body); }
-table.queues td.acts { width: 1%; text-align: right; }
-.fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; }
+.fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; transition: transform 160ms var(--ease-out); }
+.fut-bell:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .fut-bell, .fut-bell:active { transition: none; transform: none; } }
 .fut-bell:hover, .fut-bell:focus-visible { border-color: var(--accent); color: var(--text); }
 .fut-bell.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 `;

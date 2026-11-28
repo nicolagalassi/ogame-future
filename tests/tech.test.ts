@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
 import {
   discountFrom,
   durationWeight,
@@ -194,6 +195,25 @@ describe('tech panel', () => {
     // The game's cost list and detail lines are hidden, the panel sits in .content.
     expect(document.getElementById('technologydetails')!.classList.contains('fut-tp-on')).toBe(true);
     expect(box.parentElement!.classList.contains('content')).toBe(true);
+  });
+
+  it('prints the hour the build would end if started now, for the range too', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 28, 12, 0));
+    try {
+      const raw = rawCost(1, 31);
+      const html = techPage({ id: 1, built: 30, shown: { metal: raw.metal, crystal: raw.crystal } });
+      const { o } = setup(html);
+      document.getElementById('technologydetails_content')!.innerHTML = html;
+      renderTechPanel(o, readTechDetails(document)!);
+      const time = () => document.querySelector('.fut-tp-chips .fut-tp-chip')!;
+      expect(time().textContent).toBe('2h → 14:00');
+      expect(time().getAttribute('title')).toContain('Fine se avviata adesso');
+      btn(2).click();
+      expect(time().textContent).toMatch(/^\S.* · Σ .* → \d\d:\d\d$/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('finds the right level when one is in construction and applies the discount', () => {

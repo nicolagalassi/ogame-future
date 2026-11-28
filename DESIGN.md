@@ -176,7 +176,7 @@ components:
     padding: "10px 12px"
   queue-tape:
     backgroundColor: "{colors.line-soft}"
-    height: "12px"
+    height: "6px"
   key-figure:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -350,7 +350,7 @@ One rung per step on the board colour, 2px apart: a pawn rung-number disc (in th
 A board-coloured item per finding, its kind printed as a 3px top edge: orange for "act on it". Headline in title type, the named bodies in label grey 12px. The build currently prints the second kind ("worth a look") with the crystal resource blue; that borrows a product-truth colour and is an open defect, not a rule. The informational edge still needs its own token.
 
 ### Queue Tapes
-One hour scale shared by every running queue (0, a third, two thirds, the span), printed in quiet 11px above the tapes. Each tape is a 12px `line-soft` trough; the fill's length is the time still needed, washed at 30% of the game's queue colour with a 1px outline in the full colour.
+One small `raised` tile per planet or moon on the 2px seam (both shipyards, Cantiere and Mecha, in the same tile), tiles ordered by the queue that ends first. Each queue is two lines: kind in its game colour, then what is built, with the time left in 14px figures; under it the tape and the end hour ("19:25", "dom 03:32", "6 dic 23:13") in muted 12px, and the reminder bell. One hour scale is shared by every tape and named once beside the heading ("barre su 24 h"). The queues ending within two days set it, so a months-long research does not squash the rest; a queue past the scale fills its tape and stays open at the right end (no outline there). Each tape is a 6px `line-soft` trough; the fill's length is the time still needed, washed at 30% of the game's queue colour with a 1px outline in the full colour.
 
 ### Level Stepper (tech pages)
 Over the building's picture: `−`, the jump printed large (display 15px, "from → to" with the target level in pawn yellow), `+`, then the plan button. 26px board-coloured keys 2px apart, like a rung track. The plan button is filled pawn yellow to add (the one primary action) and turns to a pawn outline with a tick once the step is in the plan.
@@ -371,7 +371,7 @@ The account's figures (points, rank, stock, fleet, defence) on one wrapping line
 - **Do** divide zones with the 2px seam and tonal steps (`bg` / `raised` / `surface`), and print states as a 3px top edge, 2px underline or 1px outline.
 - **Do** keep pawn yellow to position, selection, focus and the single primary action.
 - **Do** set heads, figures, tabs and buttons in the condensed display stack at weight 600, prose in the system sans, and numbers with tabular numerals.
-- **Do** make every bar's length an exact quantity on a scale shared with its neighbours (20-cell income tracks, one hour scale for queues).
+- **Do** make every bar's length an exact quantity on a scale shared with its neighbours (20-cell income tracks, one hour scale for queues, open-ended past it).
 - **Do** print each figure once with its label beside it in label grey.
 - **Do** show disabled and done as struck through in quiet grey.
 - **Do** honour reduced motion: the window fades instead of rising, press feedback and switch slides are removed.

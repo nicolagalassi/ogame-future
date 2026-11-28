@@ -67,3 +67,17 @@ export function groupWhileTyping(input: HTMLInputElement, locale = 'it'): void {
     if (Number.isFinite(n) && n > 0) input.value = groupInt(n, locale);
   });
 }
+
+/**
+ * When something ends, as short as stays unambiguous: "14:05" today, "sab 14:05" within the week,
+ * "12 dic 14:05" later, with the year when it is not this year's.
+ */
+export function formatEnd(at: number, now: number, locale = 'it'): string {
+  const end = new Date(at);
+  const today = new Date(now);
+  const time = end.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  if (end.toDateString() === today.toDateString()) return time;
+  if (at > now && at - now < 6 * 86_400_000) return `${end.toLocaleDateString(locale, { weekday: 'short' })} ${time}`;
+  const year = end.getFullYear() !== today.getFullYear() ? { year: 'numeric' as const } : {};
+  return `${end.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...year })} ${time}`;
+}
