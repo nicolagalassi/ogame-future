@@ -101,7 +101,7 @@ describe('PTRE targets', () => {
     expect(r.marks.players['7']).toEqual({ flag: 'ptre', name: 'Cy', at: 9 });
   });
 
-  it("the sheet shows the astrophysics level the team saw, with the colonies it allows", async () => {
+  it("the sheet shows the astrophysics level the team saw, with the planets it allows", async () => {
     resetSideCache();
     const store = new Store(new MemoryStore(), 'astro');
     store.set('ptre.astro', { 8: { level: 13, at: Date.UTC(2026, 10, 20) } });
@@ -110,8 +110,30 @@ describe('PTRE targets', () => {
     document.body.innerHTML = '';
     openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 8 });
     const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
-    await vi.waitFor(() => expect(root().querySelector('.foot .astro')?.textContent).toBe(' · Astrofisica 13 (7 colonie)'));
+    await vi.waitFor(() => expect(root().querySelector('.foot .astro')?.textContent).toBe(' · Astrofisica 13 (8 pianeti)'));
     expect(root().querySelector<HTMLElement>('.foot .astro')!.title).toBe('Visto dal team su PTRE il 20/11/26: al massimo 8 pianeti con quello madre');
+    closeSide(document, store);
+  });
+
+  it('the sheet lists apart, with the API name, the planets the galaxy shows gone', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'gone');
+    const at = Date.UTC(2026, 10, 20);
+    store.set('positions', {
+      '1:300:6': { player: 0, name: '', moon: false, debris: 0, act: [null, null], at },
+      '2:5:9': { player: 44, name: 'Theirs', moon: false, debris: 0, act: [null, null], at },
+    });
+    const xml = '<?xml version="1.0"?><playerData id="12" name="Yan" timestamp="1"><positions></positions><planets><planet id="1" name="Home" coords="1:300:4"/><planet id="2" name="Lost" coords="1:300:6"/><planet id="3" name="Taken" coords="2:5:9"/></planets></playerData>';
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), 'http://localhost:3000');
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 12 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelector('.pl.gone')).not.toBeNull());
+    const rows = [...root().querySelectorAll('.pl:not(.gone) .row .coords')].map((b) => b.textContent);
+    expect(rows).toEqual(['1:300:4']);
+    expect(root().querySelector('.pl.gone .cols')!.textContent).toBe('Non più suoi · 2');
+    const gone = [...root().querySelectorAll('.pl.gone .row')].map((r) => [r.querySelector('.coords')!.textContent, r.querySelector('.pn')!.textContent, r.querySelector('.cell-r')!.textContent]);
+    expect(gone).toEqual([['1:300:6', 'Lost', 'vuota'], ['2:5:9', 'Taken', 'di un altro']]);
     closeSide(document, store);
   });
 

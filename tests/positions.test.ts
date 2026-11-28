@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageParts, planetsOf, recordSystem, type Positions, type SeenRow } from '../src/engines/positions';
+import { ageParts, gonePlanetsOf, planetsOf, recordSystem, type Positions, type SeenRow } from '../src/engines/positions';
 import { readActivity } from '../src/data/galaxy';
 
 const row = (position: number, playerId: number | null, extra: Partial<SeenRow> = {}): SeenRow => ({
@@ -73,5 +73,20 @@ describe('planets gone from the galaxy, still in the API', () => {
     expect(planetsOf(5, api(1000), db).map((p) => p.coords)).toEqual(['1:29:8']);
     // A newer list that still names it wins again (recolonised): back until the galaxy shows otherwise.
     expect(planetsOf(5, api(9000), db).map((p) => p.coords)).toEqual(['1:29:8', '4:104:9']);
+  });
+
+  it('lists apart the ones left out, with the API name and what the galaxy showed', () => {
+    const db: Positions = {
+      '4:104:9': { player: 0, name: '', moon: false, debris: 0, act: [null, null], at: 5000 },
+      '2:7:3': { player: 9, name: 'Theirs', moon: false, debris: 0, act: [null, null], at: 5000 },
+      '1:29:8': { player: 5, name: 'Home', moon: false, debris: 0, act: [null, null], at: 5000 },
+    };
+    const api = (planetsSince: number) => ({ at: 6000, planetsSince, planets: [{ coords: '4:104:9', name: 'Gone', moon: {} }, { coords: '1:29:8', name: 'Home', moon: null }, { coords: '2:7:3', name: 'Taken', moon: null }] });
+    expect(gonePlanetsOf(5, api(1000), db).map((g) => [g.coords, g.name, g.moon, g.seen.player])).toEqual([
+      ['2:7:3', 'Taken', false, 9],
+      ['4:104:9', 'Gone', true, 0],
+    ]);
+    expect(gonePlanetsOf(5, api(9000), db)).toEqual([]);
+    expect(gonePlanetsOf(5, null, db)).toEqual([]);
   });
 });

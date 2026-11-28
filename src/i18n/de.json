@@ -538,6 +538,10 @@
   "marks.col.planet": "Plan.",
   "marks.col.moon": "Mond",
   "marks.col.seen": "Gesehen",
+  "marks.gone": "Nicht mehr seine · {n}",
+  "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
+  "marks.goneEmpty": "leer",
+  "marks.goneTaken": "anderer Spieler",
   "shortcut.nextTarget": "Ziele: nächste Position",
   "plan.lacksHere": "hier fehlen {n}",
   "plan.clearAll": "Plan leeren",
@@ -1162,6 +1166,6 @@
   "ptre.what.oglight_import_player_activity": "Aktivität",
   "ptre.what.api_galaxy_import_infos": "Planeten und Monde der Galaxie",
   "ptre.what.api_galaxy_get_infos": "Planeten des Spielers",
-  "ptre.astro": "Astrophysik {level} ({n} Kolonien)",
+  "ptre.astro": "Astrophysik {level} ({n} Planeten)",
   "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten"
 }

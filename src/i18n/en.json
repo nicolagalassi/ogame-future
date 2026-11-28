@@ -538,6 +538,10 @@
   "marks.col.planet": "Plan.",
   "marks.col.moon": "Moon",
   "marks.col.seen": "Seen",
+  "marks.gone": "No longer theirs · {n}",
+  "marks.goneHint": "The public API still gives these to this player, but the galaxy has shown them empty or someone else's since its last list: destroyed, abandoned or relocated. They go away with the API's next weekly list.",
+  "marks.goneEmpty": "empty",
+  "marks.goneTaken": "someone else's",
   "shortcut.nextTarget": "Targets: next position",
   "plan.lacksHere": "{n} missing here",
   "plan.clearAll": "Clear plan",
@@ -1162,6 +1166,6 @@
   "ptre.what.oglight_import_player_activity": "activity",
   "ptre.what.api_galaxy_import_infos": "galaxy planets and moons",
   "ptre.what.api_galaxy_get_infos": "player's planets",
-  "ptre.astro": "Astrophysics {level} ({n} colonies)",
+  "ptre.astro": "Astrophysics {level} ({n} planets)",
   "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one"
 }

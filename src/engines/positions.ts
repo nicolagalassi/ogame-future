@@ -80,29 +80,57 @@ export interface PlanetLine {
 
 export const coordsValue = (c: string): number => c.split(':').reduce((s, n) => s * 1000 + Number(n), 0);
 
+type PlayerApi = { at: number; updated?: number; planetsSince?: number; planets?: { coords: string; name: string; moon: unknown }[] } | null;
+
+/**
+ * The galaxy beats the API until the API's planet list changes (its weekly release): a position seen
+ * empty, or someone else's, after the list last changed is not this player's any more.
+ */
+function lostSince(api: PlayerApi): (id: number, seen: Seen | undefined) => boolean {
+  const listAt = api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
+  return (id, seen) => !!seen && seen.player !== id && seen.at > listAt;
+}
+
 /**
  * A player's planets: the API list, minus the positions the galaxy has shown empty or owned by
  * someone else since that list last changed, plus the ones the galaxy has shown and the API does not list yet. In coordinate order.
  */
-export function planetsOf(
-  id: number,
-  api: { at: number; updated?: number; planetsSince?: number; planets?: { coords: string; name: string; moon: unknown }[] } | null,
-  db: Positions,
-): PlanetLine[] {
+export function planetsOf(id: number, api: PlayerApi, db: Positions): PlanetLine[] {
   const out = new Map<string, PlanetLine>();
   const apiAt = api?.updated ?? api?.at ?? 0;
-  // The galaxy beats the API until the API's planet list changes (its weekly release): a position seen
-  // empty, or someone else's, after the list last changed is not this player's any more.
-  const listAt = api?.planetsSince ?? apiAt;
+  const lost = lostSince(api);
   for (const p of api?.planets ?? []) {
     const seen = db[p.coords];
-    if (seen && seen.player !== id && seen.at > listAt) continue;
+    if (lost(id, seen)) continue;
     out.set(p.coords, { coords: p.coords, name: seen?.player === id ? seen.name || p.name : p.name, moon: seen?.player === id && seen.at > apiAt ? seen.moon : !!p.moon, seen: seen?.player === id ? seen : null, fresh: false });
   }
   for (const [coords, seen] of Object.entries(db)) {
     if (seen.player === id && !out.has(coords)) out.set(coords, { coords, name: seen.name, moon: seen.moon, seen, fresh: true });
   }
   return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
+}
+
+export interface GoneLine {
+  coords: string;
+  /** The planet's name in the API's list. */
+  name: string;
+  moon: boolean;
+  /** What the galaxy showed there: empty (player 0) or someone else's. */
+  seen: Seen;
+}
+
+/**
+ * The planets planetsOf leaves out: the API still gives them to the player, but the galaxy has shown the
+ * position empty (destroyed, abandoned, relocated) or someone else's since. In coordinate order.
+ */
+export function gonePlanetsOf(id: number, api: PlayerApi, db: Positions): GoneLine[] {
+  const lost = lostSince(api);
+  const out: GoneLine[] = [];
+  for (const p of api?.planets ?? []) {
+    const seen = db[p.coords];
+    if (seen && lost(id, seen)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen });
+  }
+  return out.sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
 }
 
 /** Short age of a reading: "5m", "3h", "2g" (the unit letters come from the caller). */
