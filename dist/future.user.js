@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.187
+// @version      0.3.188
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -1692,6 +1692,7 @@
     "queue.building": "Edificio",
     "queue.research": "Ricerca",
     "queue.ship": "Cantiere",
+    "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Edificio forma di vita",
     "queue.lfresearch": "Ricerca forma di vita",
     "dash.queues": "Code attive",
@@ -1836,6 +1837,7 @@
     "tech.res.deuterium": "Deuterio",
     "tech.res.energy": "Energia",
     "tech.time": "Tempo",
+    "tech.endIfNow": "Fine se avviata adesso: {time}",
     "tech.planBtn": "Piano",
     "tech.addOne": "Pianifica liv. {level}",
     "tech.addRange": "Pianifica liv. {from}–{to}",
@@ -2104,6 +2106,7 @@
     "spy.status.outlaw": "fuorilegge",
     "spy.status.admin": "admin",
     "dash.queuesTitle": "Code in corso",
+    "dash.queuesScale": "barre su {h} h",
     "dash.queuesHint": "Campanella: avviso nella pagina quando finisce.",
     "remind.add": "Avvisami quando finisce",
     "remind.remove": "Togli il promemoria",
@@ -2853,6 +2856,7 @@
     "queue.building": "Building",
     "queue.research": "Research",
     "queue.ship": "Shipyard",
+    "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Lifeform building",
     "queue.lfresearch": "Lifeform research",
     "dash.queues": "Active queues",
@@ -2997,6 +3001,7 @@
     "tech.res.deuterium": "Deuterium",
     "tech.res.energy": "Energy",
     "tech.time": "Time",
+    "tech.endIfNow": "Ends, if started now: {time}",
     "tech.planBtn": "Plan",
     "tech.addOne": "Plan lv. {level}",
     "tech.addRange": "Plan lv. {from}–{to}",
@@ -3265,6 +3270,7 @@
     "spy.status.outlaw": "outlaw",
     "spy.status.admin": "admin",
     "dash.queuesTitle": "Running queues",
+    "dash.queuesScale": "bars over {h} h",
     "dash.queuesHint": "Bell: a message on the page when it ends.",
     "remind.add": "Remind me when it ends",
     "remind.remove": "Remove the reminder",
@@ -4014,6 +4020,7 @@
     "queue.building": "Bâtiment",
     "queue.research": "Recherche",
     "queue.ship": "Chantier",
+    "queue.shipMecha": "Mécha",
     "queue.lfbuilding": "Bâtiment forme de vie",
     "queue.lfresearch": "Recherche forme de vie",
     "dash.queues": "Files actives",
@@ -4158,6 +4165,7 @@
     "tech.res.deuterium": "Deutérium",
     "tech.res.energy": "Énergie",
     "tech.time": "Durée",
+    "tech.endIfNow": "Fin si lancé maintenant : {time}",
     "tech.planBtn": "Plan",
     "tech.addOne": "Planifier niv. {level}",
     "tech.addRange": "Planifier niv. {from}–{to}",
@@ -4426,6 +4434,7 @@
     "spy.status.outlaw": "hors-la-loi",
     "spy.status.admin": "admin",
     "dash.queuesTitle": "Files en cours",
+    "dash.queuesScale": "barres sur {h} h",
     "dash.queuesHint": "Cloche : un message sur la page à la fin.",
     "remind.add": "Me prévenir à la fin",
     "remind.remove": "Retirer le rappel",
@@ -5175,6 +5184,7 @@
     "queue.building": "Gebäude",
     "queue.research": "Forschung",
     "queue.ship": "Werft",
+    "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Lebensform-Gebäude",
     "queue.lfresearch": "Lebensform-Forschung",
     "dash.queues": "Aktive Aufträge",
@@ -5319,6 +5329,7 @@
     "tech.res.deuterium": "Deuterium",
     "tech.res.energy": "Energie",
     "tech.time": "Dauer",
+    "tech.endIfNow": "Ende bei Start jetzt: {time}",
     "tech.planBtn": "Plan",
     "tech.addOne": "St. {level} planen",
     "tech.addRange": "St. {from}–{to} planen",
@@ -5587,6 +5598,7 @@
     "spy.status.outlaw": "Geächtet",
     "spy.status.admin": "Admin",
     "dash.queuesTitle": "Laufende Aufträge",
+    "dash.queuesScale": "Balken über {h} h",
     "dash.queuesHint": "Glocke: eine Meldung auf der Seite, wenn es fertig ist.",
     "remind.add": "Erinnere mich, wenn es fertig ist",
     "remind.remove": "Erinnerung entfernen",
@@ -7296,6 +7308,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const n = Math.floor(Number(m[1].replace(",", ".")) * unit);
       if (Number.isFinite(n) && n > 0) input.value = groupInt(n, locale);
     });
+  }
+  function formatEnd(at, now, locale = "it") {
+    const end = new Date(at);
+    const today = new Date(now);
+    const time = end.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    if (end.toDateString() === today.toDateString()) return time;
+    if (at > now && at - now < 6 * 864e5) return `${end.toLocaleDateString(locale, { weekday: "short" })} ${time}`;
+    const year = end.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {};
+    return `${end.toLocaleDateString(locale, { day: "numeric", month: "short", ...year })} ${time}`;
   }
 
   // src/data/galaxy.ts
@@ -9180,7 +9201,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     ["building", "building"],
     ["research", "research"],
     ["ship", "ship"],
-    ["ship", "ship_2nd"],
+    ["ship", "ship_2nd", true],
     ["lfbuilding", "lifeformBuilding"],
     ["lfresearch", "lifeformResearch"]
   ];
@@ -9189,19 +9210,22 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const bodies = {};
     for (const id of ids) {
       const items = [];
-      for (const [kind, cls] of SELECTORS) {
+      const seen2 = /* @__PURE__ */ new Set();
+      for (const [kind, cls, mecha] of SELECTORS) {
         const time = doc.querySelector(`time.${cls}${id}`);
-        if (!time) continue;
+        if (!time || seen2.has(time)) continue;
+        seen2.add(time);
         const details = time.closest(".productionDetails");
         const name = details?.querySelector(".productionName")?.childNodes[0]?.textContent?.trim() ?? "";
         const level2 = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
         const end = Number(time.getAttribute("data-end")) * 1e3;
-        if (Number.isFinite(end) && end > 0) items.push({ kind, name, level: level2, end });
+        if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level: level2, end, mecha } : { kind, name, level: level2, end });
       }
       bodies[String(id)] = items;
     }
     return { at: now, bodies };
   }
+  var queueKindKey = (i) => i.mecha ? "queue.shipMecha" : `queue.${i.kind}`;
   var queueLabel = (i, locale) => i.kind === "ship" ? `${i.level ? `${i.level.toLocaleString(locale)}× ` : ""}${i.name}` : `${i.name}${i.level ? ` → ${i.level}` : ""}`;
   function activeItems(items, now) {
     return (items ?? []).filter((i) => i.end > now).sort((a, b) => QUEUE_KINDS.indexOf(a.kind) - QUEUE_KINDS.indexOf(b.kind));
@@ -16141,7 +16165,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!items.length && !building2) return null;
     const box = el6(doc, "span", "fut-queue");
     if (items.length) {
-      box.title = items.map((i) => `${t(`queue.${i.kind}`)}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
+      box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
       for (const kind of new Set(items.map((i) => i.kind))) box.append(el6(doc, "span", `fut-q fut-q-${kind}`));
     } else {
       box.title = building2?.getAttribute("title") || t("planetMenu.building");
@@ -17291,16 +17315,31 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
 .chart .tip { position: absolute; top: -4px; transform: translateX(-50%); padding: 3px 7px; border-radius: 3px; background: var(--raised); border: 1px solid var(--line); color: var(--text); font: 11px var(--mono); white-space: nowrap; pointer-events: none; }
 .kpi .value.neg, td.neg { color: var(--bad); }
 td.pos { color: var(--ok); }
-table.queues td.kind { color: var(--muted); }
-/* Queues on one hour scale: the tape's length is the time still needed, in the game's queue colour. */
-table.queues td.left, table.queues th.left { width: 38%; }
-.tape { height: 12px; background: var(--line-soft); }
+/* Queues: one small card per planet or moon, its queues soonest first. Tapes on one hour scale:
+   the length is the time still needed, in the game's queue colour; past the scale the tape stays open. */
+.q-scale { margin-left: 8px; color: var(--quiet); font: 400 11px var(--body); }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 2px; }
+.qbody { padding: 7px 10px 8px; background: var(--raised); min-width: 0; }
+.qbody .name { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qbody .name a { color: var(--text); text-decoration: none; font: 600 condensed 14px var(--display); }
+@media (hover: hover) and (pointer: fine) { .qbody .name a:hover { color: var(--accent-hi); } }
+.qbody.moon .name a { font-weight: 400; color: var(--text-2); }
+.qline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "what left bell" "tape end bell"; column-gap: 8px; row-gap: 3px; align-items: center; padding: 5px 0; }
+.qline + .qline { border-top: 1px solid var(--line-soft); }
+.qwhat { grid-area: what; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 12px; }
+.qwhat b { font: 600 condensed 12px var(--display); margin-right: 2px; }
+.qleft { grid-area: left; text-align: right; color: var(--text); font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qend { grid-area: end; text-align: right; color: var(--muted); font: condensed 12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qline .tape { grid-area: tape; }
+.qline .qbell { grid-area: bell; }
+.tape { height: 6px; background: var(--line-soft); }
 .tape i { display: block; height: 100%; background: color-mix(in srgb, currentColor 30%, transparent); box-shadow: inset 0 0 0 1px currentColor; }
+.tape.over i { box-shadow: inset 1px 0 0 currentColor, inset 0 1px 0 currentColor, inset 0 -1px 0 currentColor; }
 .tape.q-building { color: var(--q-building); } .tape.q-research { color: var(--q-research); } .tape.q-ship { color: var(--q-ship); }
 .tape.q-lfbuilding { color: var(--q-lfbuilding); } .tape.q-lfresearch { color: var(--q-lfresearch); }
-.hours { display: flex; justify-content: space-between; color: var(--quiet); font: 11px var(--body); }
-table.queues td.acts { width: 1%; text-align: right; }
-.fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; }
+.fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; transition: transform 160ms var(--ease-out); }
+.fut-bell:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .fut-bell, .fut-bell:active { transition: none; transform: none; } }
 .fut-bell:hover, .fut-bell:focus-visible { border-color: var(--accent); color: var(--text); }
 .fut-bell.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 `;
@@ -17492,8 +17531,8 @@ table.queues td.acts { width: 1%; text-align: right; }
     parent.append(s);
     return s;
   }
-  function bodyLink(doc, b) {
-    const cell = h3("td", "name");
+  function bodyLink(doc, b, tag = "td") {
+    const cell = h3(tag, "name");
     const link = h3("a", "", b.name);
     if (b.type === "moon") link.prepend(icon(doc, "moon", 11, "moon-ico"));
     link.href = `${doc.location?.origin ?? ""}/game/index.php?page=ingame&component=overview&cp=${b.id}`;
@@ -17635,45 +17674,45 @@ table.queues td.acts { width: 1%; text-align: right; }
     }
     cols.append(prod, movesCard, checks);
     parent.append(cols);
-    const inQueue = [];
-    for (const b of ctx.bodies) for (const item of activeItems(o.queues?.bodies[String(b.id)], o.now)) inQueue.push({ body: b, item });
-    if (inQueue.length) {
-      inQueue.sort((a, b) => a.item.end - b.item.end);
-      const span = Math.max(12, Math.ceil(Math.max(...inQueue.map((q2) => (q2.item.end - o.now) / 36e5)) / 12) * 12);
+    const groups = ctx.bodies.map((body) => ({ body, items: activeItems(o.queues?.bodies[String(body.id)], o.now).sort((a, b) => a.end - b.end) })).filter((g) => g.items.length).sort((a, b) => a.items[0].end - b.items[0].end);
+    if (groups.length) {
+      const hoursLeft = (i) => (i.end - o.now) / 36e5;
+      const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
+      const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
       const qs = section(parent, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
-      const wrap = h3("div", "table-wrap");
-      const table = h3("table", "queues");
-      const thead = h3("thead");
-      const hr = h3("tr");
-      const scaleTh = h3("th", "left");
-      const marks = h3("div", "hours");
-      for (const v of [0, span / 3, span * 2 / 3, span]) marks.append(h3("span", "", v ? `${Math.round(v)} h` : t("dash.now")));
-      scaleTh.append(marks);
-      hr.append(h3("th"), h3("th"), h3("th"), scaleTh, h3("th"), h3("th"));
-      thead.append(hr);
-      table.append(thead);
-      const tbody = h3("tbody");
-      for (const { body: b, item } of inQueue) {
-        const tr = h3("tr", b.type === "moon" ? "moon" : "");
-        const name = h3("td", "name");
-        name.append(bodyLink(o.doc, b));
-        const what = queueLabel(item, o.locale);
-        const end = h3("td", "num", remaining(item.end, o.now));
-        end.title = new Date(item.end).toLocaleString(o.locale);
-        const bell = h3("td", "acts");
-        if (o.bell) bell.append(o.bell({ id: `q:${b.id}:${item.kind}:${item.name}:${item.level}:${Math.round(item.end / 6e4)}`, label: `${b.name}: ${what}`, at: item.end }));
-        const left = h3("td", "left");
-        const tape = h3("div", `tape q-${item.kind}`);
-        const fill = h3("i");
-        fill.style.width = `${Math.max(1, Math.min(100, (item.end - o.now) / 36e5 / span * 100))}%`;
-        tape.append(fill);
-        left.append(tape);
-        tr.append(name, h3("td", "kind", t(`queue.${item.kind}`)), h3("td", "", what), left, end, bell);
-        tbody.append(tr);
+      qs.querySelector("h3")?.append(h3("small", "q-scale", t("dash.queuesScale", { h: span })));
+      const grid3 = h3("div", "qgrid");
+      for (const { body: b, items } of groups) {
+        const card = h3("div", `qbody${b.type === "moon" ? " moon" : ""}`);
+        card.append(bodyLink(o.doc, b, "div"));
+        for (const item of items) {
+          const what = queueLabel(item, o.locale);
+          const kind = t(queueKindKey(item));
+          const line = h3("div", "qline");
+          const label = h3("span", "qwhat");
+          label.append(h3("b", `q-${item.kind}`, kind));
+          if (what) label.append(document.createTextNode(` ${what}`));
+          label.title = what ? `${kind}: ${what}` : kind;
+          const left = h3("span", "qleft", remaining(item.end, o.now));
+          const end = h3("span", "qend", formatEnd(item.end, o.now, o.locale));
+          end.title = new Date(item.end).toLocaleString(o.locale);
+          const over = hoursLeft(item) > span;
+          const tape = h3("div", `tape q-${item.kind}${over ? " over" : ""}`);
+          const fill = h3("i");
+          fill.style.width = `${Math.max(1, Math.min(100, hoursLeft(item) / span * 100))}%`;
+          tape.append(fill);
+          line.append(label, left, tape, end);
+          if (o.bell) {
+            const id = `q:${b.id}:${item.kind}${item.mecha ? ":mecha" : ""}:${item.name}:${item.level}:${Math.round(item.end / 6e4)}`;
+            const bell = o.bell({ id, label: `${b.name}: ${kind}${what ? ` · ${what}` : ""}`, at: item.end });
+            bell.classList.add("qbell");
+            line.append(bell);
+          }
+          card.append(line);
+        }
+        grid3.append(card);
       }
-      table.append(tbody);
-      wrap.append(table);
-      qs.append(wrap);
+      qs.append(grid3);
     }
     const research = section(parent, t("dash.research"));
     const grid2 = h3("div", "levels");
@@ -18881,6 +18920,14 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     c.title = title;
     return c;
   }
+  function timeChip(o, text, totalMs, title) {
+    const now = Date.now();
+    const end = now + totalMs;
+    const c = chip(o.doc, ICON.time, `${text} → ${formatEnd(end, now, o.locale)}`, title);
+    c.title = `${title}
+${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}`;
+    return c;
+  }
   function gameChips(doc, details) {
     const out = [];
     const icons = {
@@ -19047,12 +19094,13 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
         };
         const row = el7(doc, "div", "fut-tp-chips");
         if (details.durationMs) {
+          const range2 = to > start.level;
           row.append(
-            chip(
-              doc,
-              ICON.time,
-              to > start.level ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
-              to > start.level ? t("tech.timeHint", { level: to, from: start.level, to }) : t("tech.time")
+            timeChip(
+              o,
+              range2 ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
+              range2 ? sumMs : ms(to),
+              range2 ? t("tech.timeHint", { level: to, from: start.level, to }) : t("tech.time")
             )
           );
         }
@@ -19115,7 +19163,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
           cols: [{ cost: one }, { cost: total, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
         const row = el7(doc, "div", "fut-tp-chips");
-        if (details.durationMs) row.append(chip(doc, ICON.time, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, t("tech.time")));
+        if (details.durationMs) row.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t("tech.time")));
         row.append(...chips);
         if (details.id === SATELLITE) {
           const sat = satelliteChip(o, 0, details.amountInput);
