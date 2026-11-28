@@ -85,6 +85,11 @@ describe('inbox reports', () => {
     expect(spy).toMatchObject({ kind: 'spy', counter: false, loot: 0.5, fleetValue: 0, defValue: 200000, activity: 30 });
     const counter = readMessage(msg('21', { coordinates: '6:109:7', targetplayerid: String(OWN), resources: '-', loot: '-', sourceplayername: 'BOZZY', sourceplanetcoordinates: '6:109:8' }), OWN);
     expect(counter).toMatchObject({ kind: 'spy', counter: true, sourceName: 'BOZZY' });
+    // The research list, when the report shows it: astrophysics (124) for the player sheet.
+    const withAstro = (research: string) => readMessage(msg('23', { coordinates: '1:2:3', targetplayerid: '5', resources: '0', loot: '50', research }), OWN);
+    expect(withAstro('{"124":24,"106":20}')).toMatchObject({ astro: 24 });
+    expect(withAstro('{"124":{"level":13}}')).toMatchObject({ astro: 13 });
+    expect(withAstro('-')).toMatchObject({ astro: null });
     // Deep space (position 16): nothing to show.
     expect(readMessage(msg('22', { coordinates: '5:185:16', targetplayerid: '99999', resources: '0', loot: '75' }), OWN)).toBeNull();
   });
@@ -100,6 +105,21 @@ describe('inbox reports', () => {
     // An attacking fleet destroyed in the first round is still a lost combat.
     const shot = readMessage(msg('32', { messagetype: '48', coords: '2:284:8', shipslost: '{"204":40}' }), OWN);
     expect(shot).toMatchObject({ kind: 'combat', winner: 'lost', lost: { 204: 40 } });
+  });
+});
+
+describe('astrophysics from spy reports', () => {
+  it('keeps the newest level per player for the player sheet, never an older one', () => {
+    const report = (id: string, ts: number, research: string) => msg(id, { coordinates: '1:2:3', targetplayerid: '5', resources: '0', loot: '50', timestamp: String(ts), research });
+    const store = new Store(new MemoryStore(), 'astro');
+    store.set('ptre.astro', { 5: { level: 20, at: 2_000_000 } });
+    document.body.innerHTML = '';
+    document.body.append(report('40', 1000, '{"124":18}'));
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(store.get('ptre.astro', {})).toEqual({ 5: { level: 20, at: 2_000_000 } });
+    document.body.append(report('41', 3000, '{"124":24}'));
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(store.get('ptre.astro', {})).toEqual({ 5: { level: 24, at: 3_000_000, spy: true } });
   });
 });
 
@@ -192,6 +212,7 @@ describe('inbox page, list view', () => {
     const store = new Store(new MemoryStore(), 'test');
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
     expect(Object.keys(store.get('spy.board', {}))).toEqual(['1:476:7']);
+    expect(store.get('ptre.astro', {})).toEqual({});
     // The spy table above the list says it all: no summary on the spy report itself.
     expect(el.querySelector('.fut-msg')).toBeNull();
     // Another report in the list view: the summary goes under the header row and opens it.

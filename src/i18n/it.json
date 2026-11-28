@@ -1168,5 +1168,6 @@
   "ptre.what.api_galaxy_import_infos": "pianeti e lune della galassia",
   "ptre.what.api_galaxy_get_infos": "pianeti del giocatore",
   "ptre.astro": "Astrofisica {level} ({n} pianeti)",
-  "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre"
+  "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre",
+  "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre"
 }

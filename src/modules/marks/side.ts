@@ -715,12 +715,12 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   scroll.append(wrap);
   const foot = h(doc, 'p', 'foot');
   const count = h(doc, 'span', '', t('marks.planets', { n: lines.length, moons: lines.filter((l) => l.moon).length }));
-  // The astrophysics level the team saw in a spy report (PTRE), and the colonies it allows: how many more
-  // planets the player can still have.
+  // The astrophysics level last seen in a spy report (the team's on PTRE, or one read here), and the
+  // planets it allows: how many more the player can still have.
   const astro = store.get<PtreAstro>(ASTRO_KEY, {})[String(id)];
   if (astro) {
     const a = h(doc, 'span', 'astro', ` · ${t('ptre.astro', { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
-    a.title = t('ptre.astroHint', { date: new Date(astro.at).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: '2-digit' }), n: coloniesFor(astro.level) + 1 });
+    a.title = t(astro.spy ? 'ptre.astroSpyHint' : 'ptre.astroHint', { date: new Date(astro.at).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: '2-digit' }), n: coloniesFor(astro.level) + 1 });
     count.append(a);
   }
   foot.append(count, h(doc, 'span', '', t('galaxy.apiAge', { time: new Date(data.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })));

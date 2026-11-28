@@ -20,7 +20,7 @@ import { mountSpyPanel, universeOf, type SpyContext } from './spy-table';
 import { showFreshExpeditions } from './exp-fresh';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { converterLink, SIM_KEY, simTool, type SimTool } from '../../engines/sim-links';
-import { ptreAutoOn, ptreSendCounterSpies, teamKeyOf, type PtreDeps } from '../../data/ptre';
+import { ASTRO_KEY, noteAstro, ptreAutoOn, ptreSendCounterSpies, teamKeyOf, type PtreAstro, type PtreDeps } from '../../data/ptre';
 import { counterSpyPayload } from '../../engines/ptre-galaxy';
 
 
@@ -533,6 +533,14 @@ export function processMessages(o: MessagesOptions): number {
     // Targets the player took off the table stay off until a newer report of them arrives.
     if (rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get<SpyDismissed>(SPY_DISMISSED_KEY, {}))) store.set(SPY_BOARD_KEY, board);
   }
+  // Astrophysics seen in a report (the player's or an alliance member's): the player sheet's planets.
+  let astro = store.get<PtreAstro>(ASTRO_KEY, {});
+  let astroChanged = false;
+  for (const s of spies) {
+    const next = !s.counter && s.astro ? noteAstro(astro, s.playerId, s.astro, s.at, true) : null;
+    if (next) [astro, astroChanged] = [next, true];
+  }
+  if (astroChanged) store.set(ASTRO_KEY, astro);
   if (o.ptre && counters.length) sendCounterSpies(store, o.ptre, counters);
   if (o.spy) mountSpyPanel({ doc, store, t, locale, spy: o.spy, now: o.now });
   if (archive && archiveChanged) store.set(ARCHIVE_KEY, archive);
