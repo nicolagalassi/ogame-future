@@ -225,6 +225,11 @@ export interface FleetSettings {
   /** The destination typed or picked on page 1, and the resources to bring. */
   sendTarget: SendTarget | null;
   sendPick: ResourcePick;
+  /** The cargo tiles lit in Trasporto / Schiera, in the order they were lit: the first is used first. This page only. */
+  sendShips: number[];
+  /** Ships picked by hand on page 1 with nothing else set: Avanti goes to this body's moon (its planet from a moon)
+   * with this mission, as OGLight's default mission. 3 transport, 4 deploy, 0 = off. */
+  defaultMission: 0 | 3 | 4;
   /** Bodies (planet or moon ids) the round passes over: "Ripeti" and "Salta" never open them. */
   skipBodies: number[];
 }
@@ -270,6 +275,9 @@ export const DEFAULT_SETTINGS: FleetSettings = {
   sendMode: null,
   sendTarget: null,
   sendPick: { metal: null, crystal: null, deuterium: null },
+  sendShips: [],
+  // Transport, as OGLight's own default (defaultMission 3 in its options).
+  defaultMission: 3,
   skipBodies: [],
 };
 
@@ -355,19 +363,30 @@ export interface ShipStock {
  * Returns ship id → count (only ids with count > 0).
  */
 export function cargoShipsFor(amount: number, stock: ShipStock[], main: number, second: number): Record<number, number> {
-  const out: Record<number, number> = {};
+  return cargoMix(amount, [main, second], stock).ships;
+}
+
+/**
+ * Cargo ships for `amount`, kind after kind in the given order (main / second ship, or the tiles the player
+ * lit in Trasporto / Schiera): each kind covers what the ones before it could not, never fewer than
+ * `minimum` of it (picked by hand), never more than there are. `missing`: ships of the last kind that
+ * can carry still needed for the rest (0 = all covered).
+ */
+export function cargoMix(amount: number, order: readonly number[], stock: ShipStock[], minimum: Record<number, number> = {}): { ships: Record<number, number>; missing: number } {
+  const ships: Record<number, number> = {};
   let left = Math.max(0, amount);
-  for (const id of [main, second]) {
-    if (!id || left <= 0) continue;
+  let lastCapacity = 0;
+  for (const id of new Set(order)) {
     const s = stock.find((x) => x.id === id);
-    if (!s || s.available <= 0 || s.capacity <= 0) continue;
-    const n = Math.min(s.available, Math.ceil(left / s.capacity));
-    if (n > 0) {
-      out[id] = (out[id] ?? 0) + n;
-      left -= n * s.capacity;
-    }
+    if (!id || !s) continue;
+    if (s.capacity > 0) lastCapacity = s.capacity;
+    const need = s.capacity > 0 ? Math.ceil(left / s.capacity) : 0;
+    const n = Math.min(Math.max(0, s.available), Math.max(need, minimum[id] ?? 0));
+    if (n <= 0) continue;
+    ships[id] = n;
+    left -= n * s.capacity;
   }
-  return out;
+  return { ships, missing: left > 0 && lastCapacity > 0 ? Math.ceil(left / lastCapacity) : 0 };
 }
 
 /**

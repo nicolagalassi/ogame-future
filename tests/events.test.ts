@@ -92,6 +92,19 @@ describe('event list per body', () => {
     expect(raidsByPlace(parseEventRows(box, 0), 550_000).get('4:4:4|p')).toEqual({ going: 0, first: null, back: 2 });
   });
 
+  it('a reading that lands after the game drew its own table keeps the page\'s rows', async () => {
+    const doc = document.implementation.createHTMLDocument();
+    const store = new Store(new MemoryStore(), 'race');
+    // The answer is stale (no own fleet); meanwhile the game drew its table with an own attack.
+    const guard = new NetworkGuard(async () => {
+      doc.body.innerHTML = table([row({ mission: 1, side: 'friendly', at: 999, from: '1:2:3', to: '4:4:4' })]);
+      return new Response(table([]));
+    }, 'https://s1-it.ogame.gameforge.com');
+    const events = await loadEventsOnPageLoad({ guard, store, doc, offset: 0, now: () => 1_000 });
+    expect(events.list.map((e) => [e.mission, e.side])).toEqual([[1, 'own']]);
+    expect(store.get<Events | null>(EVENTS_KEY, null)!.list).toHaveLength(1);
+  });
+
   it('reads the page table when the game shows it, else once at load through the guard, not again within 10 s', async () => {
     const calls: string[] = [];
     const guard = new NetworkGuard(async (url) => {

@@ -20,7 +20,7 @@ import { prepareDelivery, prepareDeploy, prepareExpedition, prepareSend, prepare
 import { applyFood } from '../src/modules/fleet/index';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl } from '../src/modules/fleet/repeat';
-import { DEFAULT_SETTINGS, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
+import { DEFAULT_SETTINGS, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
 import { halfSpeedSteps, type FleetDispatcher } from '../src/data/fleet-dispatcher';
 
 const reserve = (ships: Record<string, number>, res = { metal: 0, crystal: 0, deuterium: 0 }) => ({ ships, resources: res });
@@ -731,7 +731,8 @@ describe('plain Trasporto / Schiera', () => {
     doc.querySelector<HTMLButtonElement>('.fut-fpick')!.click();
     [...doc.querySelectorAll<HTMLButtonElement>('.fut-fmenu .fut-fbtn')].find((b) => b.getAttribute('aria-label')?.startsWith('Colonia ('))!.click();
     expect(saved().sendTarget).toEqual({ galaxy: 5, system: 186, position: 8, type: 3 });
-    expect(doc.querySelectorAll('.fut-fcl').length).toBe(2);
+    // Small and large cargo, pathfinder, recycler.
+    expect([...doc.querySelectorAll<HTMLElement>('.fut-fcl')].map((b) => b.dataset.ship)).toEqual(['202', '203', '219', '209']);
     // Pressed again: off, panel gone, what was typed is kept.
     tTile().click();
     expect(doc.querySelector('.fut-fsend')).toBeNull();
@@ -1321,5 +1322,173 @@ describe('touch bar settings key', () => {
     await Promise.resolve();
     expect(document.querySelector(`#${TOUCH_ID} > .gear`)).toBeNull();
     setTouchSettings(document, null);
+  });
+});
+
+describe('cargo mix in Trasporto / Schiera', () => {
+  const stock = [
+    { id: 203, available: 10, capacity: 25_000 },
+    { id: 219, available: 4, capacity: 10_000 },
+    { id: 202, available: 100, capacity: 5_000 },
+  ];
+
+  it('fills kind after kind in the order lit, with the hand-picked minimum, and says what is missing', () => {
+    expect(cargoMix(300_000, [203, 219, 202], stock)).toEqual({ ships: { 203: 10, 219: 4, 202: 2 }, missing: 0 });
+    expect(cargoMix(30_000, [219, 203], stock)).toEqual({ ships: { 219: 3 }, missing: 0 });
+    // Never fewer than picked by hand: 6 large cargo, though 2 would do.
+    expect(cargoMix(40_000, [203], stock, { 203: 6 })).toEqual({ ships: { 203: 6 }, missing: 0 });
+    // Not enough: the ships of the last kind still needed.
+    expect(cargoMix(400_000, [203, 219], stock)).toEqual({ ships: { 203: 10, 219: 4 }, missing: 11 });
+    expect(cargoMix(0, [203], stock)).toEqual({ ships: {}, missing: 0 });
+    expect(cargoMix(10_000, [], stock)).toEqual({ ships: {}, missing: 0 });
+  });
+
+  it('prepareSend mixes the tiles and keeps the ships picked by hand across tiles', () => {
+    const target = { galaxy: 1, system: 2, position: 3, type: 1 };
+    const pick = { metal: 150_000, crystal: 50_000, deuterium: null };
+    const fd = fakeDispatcher({ shipsToSend: [{ id: 210, number: 3 }] });
+    // Small cargo first (all 50 = 25k), large cargo for the rest (175k = 88).
+    const r = prepareSend(fd, fleetPage(), DEFAULT_SETTINGS, target, pick, 'transport', [202, 203]);
+    expect(fd.selected).toEqual({ 210: 3, 202: 50, 203: 88 });
+    expect(r).toMatchObject({ ok: true, ships: 141, missing: 0 });
+    // The next tile starts again from the probes picked by hand, not from what the last one selected.
+    prepareSend(fd, fleetPage(), DEFAULT_SETTINGS, target, pick, 'transport', [203]);
+    expect(fd.selected).toEqual({ 210: 3, 203: 100 });
+  });
+});
+
+describe('cargo tiles, default mission and the planet list as destination', () => {
+  const bodies = [
+    { planetId: 1, moonId: 11, name: 'Casa', coords: '5:185:8' },
+    { planetId: 2, moonId: 12, name: 'Colonia', coords: '5:186:8' },
+  ];
+  const page = () => {
+    const doc = fleetPage();
+    doc.body.insertAdjacentHTML('beforeend', `<div id="planetbarcomponent"><div id="planetList">
+      <div class="smallplanet"><a class="planetlink active" href="?page=ingame&cp=1">Casa</a><a class="moonlink" href="?page=ingame&cp=11">L</a></div>
+      <div class="smallplanet"><a class="planetlink" href="?page=ingame&cp=2">Colonia</a><a class="moonlink" href="?page=ingame&cp=12">L</a></div>
+    </div></div>`);
+    doc.getElementById('fleet2')!.insertAdjacentHTML('beforeend', '<select id="slbox"><option value="-">-</option><option value="5#186#8#1#Colonia">Colonia</option><option value="5#186#8#3#Luna">Luna</option></select>');
+    return doc;
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  /** Clicks a planet-list link; true when Future took the click (the planet did not open). */
+  const clickBody = (doc: Document, id: number, init: MouseEventInit = {}) => {
+    const link = [...doc.querySelectorAll<HTMLAnchorElement>('#planetList a')].find((a) => a.getAttribute('href')!.endsWith(`cp=${id}`))!;
+    // The game's own handler, reached only when Future let the click through (it stops a click it takes).
+    let reached = false;
+    const game = (e: Event) => {
+      reached = true;
+      e.preventDefault();
+    };
+    doc.addEventListener('click', game);
+    const open = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    doc.removeEventListener('click', game);
+    return !reached && !open;
+  };
+  const win = window as unknown as { fleetDispatcher?: unknown };
+  const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch';
+
+  it('lights the cargo tiles in order: a mix, re-prepared on each click; the last put out clears them', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher();
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'mix');
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    const tileOf = (id: number) => doc.querySelector<HTMLButtonElement>(`.fut-fcl[data-ship="${id}"]`)!;
+    tileOf(202).click();
+    tileOf(203).click();
+    await tick();
+    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendShips).toEqual([202, 203]);
+    expect([tileOf(202).querySelector('.ord')?.textContent, tileOf(203).querySelector('.ord')?.textContent]).toEqual(['1', '2']);
+    expect(tileOf(203).getAttribute('aria-pressed')).toBe('true');
+    // 150k + 50k + deuterium 20k (less the fuel): small cargo first, large for the rest.
+    expect(fd.selected[202]).toBe(50);
+    expect(fd.selected[203]).toBeGreaterThan(80);
+    expect(fd.mission).toBe(3);
+    tileOf(202).click();
+    tileOf(203).click();
+    await tick();
+    expect(fd.selected).toEqual({});
+    expect(doc.querySelectorAll('.fut-fcl .ord')).toHaveLength(0);
+    delete win.fleetDispatcher;
+  });
+
+  it('ships picked by hand go to the moon with the default mission; a click on another body sets it instead', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher();
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'def');
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    // No ships yet: the list opens planets as usual.
+    expect(clickBody(doc, 2)).toBe(false);
+    expect(doc.getElementById('planetList')!.classList.contains('fut-fpickdest')).toBe(false);
+    // The player picks ships on the game's tiles.
+    fd.selectShip(203, 10);
+    doc.querySelector('#technologies li')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    expect(fd.targetPlanet).toMatchObject({ galaxy: 5, system: 185, position: 8, type: 3 });
+    expect(fd.mission).toBe(3);
+    expect(doc.querySelector('#planetList a[href$="cp=11"]')!.classList.contains('fut-fpicked')).toBe(true);
+    expect(doc.getElementById('planetList')!.classList.contains('fut-fpickdest')).toBe(true);
+    // Another body of the list: the destination, the mission stays; the frame moves.
+    expect(clickBody(doc, 2)).toBe(true);
+    expect(fd.targetPlanet).toMatchObject({ galaxy: 5, system: 186, position: 8, type: 1 });
+    expect(fd.mission).toBe(3);
+    expect(doc.querySelector('#planetList a[href$="cp=2"]')!.classList.contains('fut-fpicked')).toBe(true);
+    expect(doc.querySelector('#planetList a[href$="cp=11"]')!.classList.contains('fut-fpicked')).toBe(false);
+    // Ctrl-click and the body itself open the planet as usual.
+    expect(clickBody(doc, 12, { ctrlKey: true })).toBe(false);
+    expect(clickBody(doc, 1)).toBe(false);
+    // Page 2: the game's own shortcut list takes the body, its change fires as when the player picks it.
+    fd.currentPage = 'fleet2';
+    let changed = 0;
+    doc.getElementById('slbox')!.addEventListener('change', () => (changed += 1));
+    expect(clickBody(doc, 12)).toBe(true);
+    expect((doc.getElementById('slbox') as HTMLSelectElement).value).toBe('5#186#8#3#Luna');
+    expect(changed).toBe(1);
+    delete win.fleetDispatcher;
+  });
+
+  it('no default mission over a target the page was opened with, or when switched off', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    for (const [link, settings] of [[`${href}&galaxy=4&system=2&position=9&mission=1`, {}], [href, { defaultMission: 0 }]] as const) {
+      const doc = page();
+      const fd = fakeDispatcher();
+      win.fleetDispatcher = fd;
+      const store = new Store(new MemoryStore(), 'nodef');
+      store.set('fleet.settings', settings);
+      renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href: link });
+      fd.selectShip(203, 10);
+      doc.querySelector('#technologies li')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await tick();
+      expect(fd.targetPlanet).toMatchObject({ galaxy: 5, system: 185, position: 8, type: 1 });
+      expect(fd.mission).toBe(0);
+      // Opened towards a target (an attack from the spy table): the list opens planets as usual.
+      // Default mission off: ships picked by hand still take a body of the list as destination.
+      expect(clickBody(doc, 2)).toBe(link === href);
+    }
+    delete win.fleetDispatcher;
+  });
+
+  it('never over a fleet a Future action prepared: after Spedizione the list opens planets as usual', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher();
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'exp');
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    fd.selectShip(203, 10);
+    doc.querySelector('#technologies li')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.expedition"]')!.click();
+    await tick();
+    expect(clickBody(doc, 2)).toBe(false);
+    expect(doc.getElementById('planetList')!.classList.contains('fut-fpickdest')).toBe(false);
+    delete win.fleetDispatcher;
   });
 });

@@ -56,6 +56,13 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
   la pagina flotta accende quella modalità con le coordinate e mette il cursore sul metallo (una volta per pagina).
   Modalità, coordinate e risorse valgono solo per la pagina aperta: refresh o cambio corpo ripartono puliti. La vecchia coppia trasporto/schieramento
   verso la luna principale (con le riserve) è la "Raccolta spedizioni", funzione secondaria (C, V).
+- Flotta (2026-11-29, 0.3.196): le tessere da carico sono CL, CP, Pathfinder e Riciclatrice e si accendono in
+  ordine (la prima si usa per prima, le altre coprono il resto; navi scelte a mano restano). Missione di default
+  come OGLight (`defaultMission`: Trasporto, Schieramento o spenta, nelle impostazioni flotta): navi scelte a mano
+  e nient'altro → luna del pianeta (pianeta dalla luna). Con navi scelte a mano o T/S acceso, un clic su un altro
+  corpo del menu pianeti è la destinazione (Ctrl/Cmd/Maiusc/Alt lo aprono; mai dopo un'azione di Future o su una
+  pagina aperta con un bersaglio); pagina 2 tramite il menu scorciatoie del gioco (`#slbox`). Area grigia, regola 12
+  di `docs/OGLIGHT-RULES.md`.
   Icone della barra piene, niente neon.
 - Regole per corpo (2026-11-06): navi, risorse, portale (lune) sono regole separate, ognuna con
   un interruttore globale (barra flotta; il portale anche nel dialogo del salto); cibo = "ignora

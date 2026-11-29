@@ -56,6 +56,7 @@ import { estimateResources } from './engines/resources';
 import { entriesIn, JOURNAL_KEY, netRes, periodRange, periodStats, type Journal } from './engines/expeditions';
 import { isMessagesPage, ownPlayerId } from './data/messages';
 import { watchMessages } from './modules/messages';
+import { mountSpyPanel } from './modules/messages/spy-table';
 import { openJournal } from './modules/messages/journal-view';
 import { isHighscorePage, watchHighscore } from './modules/highscore';
 import { bellButton, clockOffset, startReminders, watchEventList } from './modules/reminders';
@@ -251,6 +252,7 @@ async function bootstrap(): Promise<void> {
   };
   /** Redraws the inbox panels after a choice in the settings (set once the inbox is watched). */
   let refreshInbox: (() => void) | null = null;
+  let refreshSpyTable: (() => void) | null = null;
   let refreshFleet: (() => void) | null = null;
   // Planet menu facts the settings show (whether the side view fits, colonies); updated by the menu.
   let menuCtx = { colonies: '' };
@@ -526,14 +528,15 @@ async function bootstrap(): Promise<void> {
   // The same table, per planet and moon: enemies landing and own fleets follow what the player opened
   // (a DOM read, no call).
   // The spy table marks the targets the player's own attacks are flying to: it follows the same list.
+  // Only the table is drawn again (stored data, no call): never the whole inbox, whose reading can talk to PTRE.
   void eventsLoad.then(() => {
     draw();
-    refreshInbox?.();
+    refreshSpyTable?.();
   });
   watchPageEvents(document, reminders.offset, (list) => {
     store.set(EVENTS_KEY, { readAt: Date.now(), list } satisfies Events);
     draw();
-    refreshInbox?.();
+    refreshSpyTable?.();
   });
 
   // Project Orion: one-time copy of what the Orion Calculator userscript kept in this page's
@@ -561,15 +564,15 @@ async function bootstrap(): Promise<void> {
       doc: document, store, t, locale,
       // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
       sim: {
-        server: pageMeta('ogame-universe').split('.')[0] ?? '',
-        lang: pageMeta('ogame-ui-language') || pageMeta('ogame-language'),
+      server: pageMeta('ogame-universe').split('.')[0] ?? '',
+      lang: pageMeta('ogame-ui-language') || pageMeta('ogame-language'),
         tool: () => simTool(store.get<string>(SIM_KEY, 'osims')),
         player: () => ({
           coords: '0:0:0',
-          researches: snapshot?.researches ?? {},
-          classId: Number(pageMeta('ogame-player-characterclass-id')) || 0,
-          allianceClass: Number(pageMeta('ogame-allianceclass-id')) || 0,
-          lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null) ?? undefined,
+        researches: snapshot?.researches ?? {},
+        classId: Number(pageMeta('ogame-player-characterclass-id')) || 0,
+        allianceClass: Number(pageMeta('ogame-allianceclass-id')) || 0,
+        lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null) ?? undefined,
         }),
       },
     });
@@ -578,24 +581,27 @@ async function bootstrap(): Promise<void> {
   if (isHighscorePage(document)) watchHighscore({ doc: document, store, locale, t, guard });
 
   // Inbox: a summary on each report; expedition reports go into the journal.
-  if (isMessagesPage(document))
-    refreshInbox = watchMessages({
-      doc: document, store, playerId: ownPlayerId(document), locale, t,
-      // "Diario oggi" in the toolbar follows the reports as they are read.
-      onJournal: () => draw(),
-      ptre: ptreDeps,
-      spy: {
-        bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === 'moon' })),
+  if (isMessagesPage(document)) {
+    const spy = {
+      bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === 'moon' })),
         researches: snapshot?.researches ?? {},
         classId: Number(pageMeta('ogame-player-characterclass-id')) || 0,
         server: pageMeta('ogame-universe').split('.')[0] ?? '',
         lang: pageMeta('ogame-ui-language') || pageMeta('ogame-language'),
         allianceClass: Number(pageMeta('ogame-allianceclass-id')) || 0,
         lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null),
-        // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
-        ptre: (apiKey: string) => ptreSaveSpyReport(ptreDeps, apiKey),
-      },
+      // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
+      ptre: (apiKey: string) => ptreSaveSpyReport(ptreDeps, apiKey),
+    };
+    refreshInbox = watchMessages({
+      doc: document, store, playerId: ownPlayerId(document), locale, t,
+      // "Diario oggi" in the toolbar follows the reports as they are read.
+      onJournal: () => draw(),
+      ptre: ptreDeps,
+      spy,
     });
+    refreshSpyTable = () => mountSpyPanel({ doc: document, store, t, locale, spy });
+  }
 
   // Fleet page helpers: reserves and fleetsave, on the game's own form.
   if (isFleetDispatch(document) && currentId) {

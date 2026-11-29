@@ -17,7 +17,8 @@ export interface PlanetListEntry {
   construction: { planet: HTMLAnchorElement | null; moon: HTMLAnchorElement | null };
 }
 
-const idFromLink = (a: HTMLAnchorElement | null): number | null => {
+/** The planet or moon id a planet-list link opens (its `cp`), or null. */
+export const idFromLink = (a: HTMLAnchorElement | null): number | null => {
   const href = a?.getAttribute('href');
   if (!href) return null;
   const cp = new URLSearchParams(href.split('?')[1] ?? '').get('cp');

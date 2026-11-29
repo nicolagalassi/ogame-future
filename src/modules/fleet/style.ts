@@ -157,7 +157,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
 .fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
 
-/* Their panel: destination over resources, labels in one column; CL / CP on the right, as tall as both rows. */
+/* Their panel: destination over resources, labels in one column; the cargo tiles on the right, as tall as both rows. */
 .fut-fsend {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px;
   padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
@@ -203,7 +203,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-ffoot { align-items: center; }
 /* Resources reserve next to the game's resource field (page 2). */
 .fut-fkeepres { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; background: rgba(13, 21, 34, 0.88); color: #F5B547; font: 700 10px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; }
-/* CL / CP: the game's ship pictures, short name in the corner, cargo needed along the bottom. */
+/* Cargo tiles (CL, CP, Pathfinder, Recycler): the game's ship pictures, short name in the corner, ships going along the bottom. */
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
 .fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: 6px; background: var(--tile); color: var(--hi); }
 .fut-fcl .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
@@ -215,6 +215,16 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-fcl.short .n { color: var(--warn); }
 .fut-fcl.none { border-style: dashed; }
 .fut-fcl.none .pic { opacity: 0.3; filter: grayscale(1); }
+/* Lit tiles: framed in the accent, their place in the mix in the top-right corner (1 used first). */
+.fut-fcl { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-fcl:active { transform: scale(0.97); }
+.fut-fcl[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-fcl[aria-pressed="true"] .pic { opacity: 1; }
+.fut-fcl .ord { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--accent); color: var(--on-accent);
+  font-size: 10px; font-style: normal; font-weight: 700; line-height: 14px; text-align: center; }
+/* The planet list picks the destination (ships chosen): a crosshair on the other bodies, a dashed yellow frame (the bar's accent) on the one picked. */
+#planetList.fut-fpickdest a.planetlink:not(.active), #planetList.fut-fpickdest a.moonlink:not(.active) { cursor: crosshair; }
+#planetbarcomponent #planetList a.fut-fpicked { outline: 2px dashed #F2D04A; outline-offset: -3px; }
 
 /* Fingers: bigger targets, no key letters. */
 @media (pointer: coarse) {

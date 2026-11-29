@@ -310,6 +310,8 @@ export function openSettings(o: SettingsOptions): void {
       row(t('fleet.mainShip'), t('settings.mainShipHint'), select(cargo, String(f.mainShip), (v) => set({ mainShip: Number(v) }))),
       row(t('fleet.secondShip'), t('settings.secondShipHint'), select([['0', t('fleet.none')], ...cargo], String(f.secondShip), (v) => set({ secondShip: Number(v) }))),
       row(t('fleet.speed'), t('settings.speedHint'), select(speeds, String(nearestSpeed(f.transportSpeed, half)), (v) => set({ transportSpeed: Number(v) }))),
+      // OGLight's default mission: ships picked by hand go to the twin body with it (3 transport, 4 deploy, 0 off).
+      row(t('fleet.defaultMission'), t('settings.defaultMissionHint'), select([['3', t('mission.3')], ['4', t('mission.4')], ['0', t('fleet.none')]], String(f.defaultMission), (v) => set({ defaultMission: Number(v) as FleetSettings['defaultMission'] }))),
       group(t('fleet.favTitle'), fleetGlyph('collect')),
       row(t('fleet.favTransport'), t('settings.favHint'), dest(f.favTransport ?? null, (id) => set({ favTransport: id }))),
       row(t('fleet.favDeploy'), t('settings.favHint'), dest(f.favDeploy ?? null, (id) => set({ favDeploy: id }))),
