@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.195
+// @version      0.3.196
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -914,6 +914,9 @@
     sendMode: null,
     sendTarget: null,
     sendPick: { metal: null, crystal: null, deuterium: null },
+    sendShips: [],
+    // Transport, as OGLight's own default (defaultMission 3 in its options).
+    defaultMission: 3,
     skipBodies: []
   };
   function settingsFrom(stored) {
@@ -931,11 +934,6 @@
     room -= crystal;
     const metal = Math.min(want("metal", onPlanet2.metal), room);
     return { metal, crystal, deuterium };
-  }
-  function cargoCount(amount, othersCapacity, capacity, available, already = 0) {
-    if (capacity <= 0) return Math.min(available, already);
-    const need = Math.ceil(Math.max(0, amount - othersCapacity) / capacity);
-    return Math.min(available, Math.max(need, already));
   }
   function resolveSend(t, origin) {
     return { galaxy: t.galaxy ?? origin.galaxy, system: t.system ?? origin.system, position: t.position, type: t.type };
@@ -958,19 +956,23 @@
   }
   var CARGO_SHIPS = [203, 202, 219, 209, 210];
   function cargoShipsFor(amount, stock2, main2, second) {
-    const out = {};
+    return cargoMix(amount, [main2, second], stock2).ships;
+  }
+  function cargoMix(amount, order, stock2, minimum = {}) {
+    const ships = {};
     let left = Math.max(0, amount);
-    for (const id of [main2, second]) {
-      if (!id || left <= 0) continue;
+    let lastCapacity = 0;
+    for (const id of new Set(order)) {
       const s = stock2.find((x) => x.id === id);
-      if (!s || s.available <= 0 || s.capacity <= 0) continue;
-      const n = Math.min(s.available, Math.ceil(left / s.capacity));
-      if (n > 0) {
-        out[id] = (out[id] ?? 0) + n;
-        left -= n * s.capacity;
-      }
+      if (!id || !s) continue;
+      if (s.capacity > 0) lastCapacity = s.capacity;
+      const need = s.capacity > 0 ? Math.ceil(left / s.capacity) : 0;
+      const n = Math.min(Math.max(0, s.available), Math.max(need, minimum[id] ?? 0));
+      if (n <= 0) continue;
+      ships[id] = n;
+      left -= n * s.capacity;
     }
-    return out;
+    return { ships, missing: left > 0 && lastCapacity > 0 ? Math.ceil(left / lastCapacity) : 0 };
   }
   function cargoLoad(onPlanet2, reserve, fuel, capacity, order = GAME_ORDER) {
     const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
@@ -1753,6 +1755,7 @@
     "fleet.typeDebris": "Campo detriti",
     "fleet.mission": "Missione",
     "fleet.speed": "Velocità",
+    "fleet.defaultMission": "Missione di default",
     "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti, come in PrOGect. Senza posizione il fleetsave è spento.",
     "fleet.save": "Salva",
     "fleet.saved": "Salvato.",
@@ -2314,6 +2317,7 @@
     "settings.mainShipHint": "La nave da carico usata per prima da Trasporto, Schiera e Su luna.",
     "settings.secondShipHint": "Copre quello che la prima non riesce a portare.",
     "settings.speedHint": "Velocità di Trasporto, Schiera e Su luna.",
+    "settings.defaultMissionHint": "Scegli navi a mano senza altro: la flotta va sulla luna di questo pianeta (sul pianeta da una luna) con questa missione, come in OGLight. Con navi scelte, un clic su un tuo pianeta o luna nel menu lo imposta come destinazione.",
     "settings.favHint": "Dove Accentra porta flotta e risorse in eccesso, con i limiti delle riserve.",
     "settings.expValueHint": "Vuoto = calcolato; 50% = metà del calcolato; un numero = carico fisso.",
     "settings.extrasHint": "Aggiunge una sonda e un pathfinder, come OGLight.",
@@ -2429,10 +2433,15 @@
     "fleet.send.res": "Risorse",
     "fleet.send.small": "CL",
     "fleet.send.large": "CP",
+    "fleet.send.pathfinder": "Path",
+    "fleet.send.recycler": "Rici",
     "fleet.send.cargoWith": "Prepara con",
-    "fleet.send.cargoHint": "seleziona i cargo che servono per le risorse scelte, imposta destinazione e missione e carica",
-    "fleet.send.onTransport": "Trasporto: scrivi destinazione e risorse, poi CL o CP",
-    "fleet.send.onDeploy": "Schiera: scegli le navi, destinazione e risorse, poi CL o CP",
+    "fleet.send.cargoHint": "accendi una o più navi: la prima si usa per prima, le altre coprono il resto; ogni clic riprepara la flotta (destinazione, missione, carico)",
+    "fleet.send.noneLit": "Nessuna nave da carico accesa: restano solo le navi scelte a mano",
+    "fleet.pickedDest": "Destinazione: {body} · {mission}. Premi Avanti",
+    "fleet.defaultAimed": "Missione di default: {mission} verso {body}. Clicca un altro tuo pianeta nel menu per cambiarla",
+    "fleet.send.onTransport": "Trasporto: scrivi destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico",
+    "fleet.send.onDeploy": "Schiera: scegli le navi, destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico",
     "fleet.ok.cargoShort": "{ships} navi, {cargo} risorse caricate: mancano {missing} cargo per il resto",
     "fleet.err.noCargoShip": "Nessun cargo di questo tipo su questo corpo",
     "fleet.send.max": "tutto",
@@ -2931,6 +2940,7 @@
     "fleet.typeDebris": "Debris field",
     "fleet.mission": "Mission",
     "fleet.speed": "Speed",
+    "fleet.defaultMission": "Default mission",
     "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's, as in PrOGect. No position = fleetsave off.",
     "fleet.save": "Save",
     "fleet.saved": "Saved.",
@@ -3492,6 +3502,7 @@
     "settings.mainShipHint": "The cargo ship Transport, Deploy and To moon use first.",
     "settings.secondShipHint": "Carries what the first one cannot.",
     "settings.speedHint": "Speed of Transport, Deploy and To moon.",
+    "settings.defaultMissionHint": "Pick ships by hand and nothing else: the fleet goes to this planet’s moon (to the planet from a moon) with this mission, as in OGLight. With ships picked, a click on one of your planets or moons in the menu sets it as destination.",
     "settings.favHint": "Where the Expedition collection brings the spare fleet and resources, within the reserves.",
     "settings.expValueHint": "Empty = calculated; 50% = half of it; a number = fixed cargo.",
     "settings.extrasHint": "Adds one probe and one pathfinder, like OGLight.",
@@ -3607,10 +3618,15 @@
     "fleet.send.res": "Resources",
     "fleet.send.small": "SC",
     "fleet.send.large": "LC",
+    "fleet.send.pathfinder": "PF",
+    "fleet.send.recycler": "Rec",
     "fleet.send.cargoWith": "Prepare with",
-    "fleet.send.cargoHint": "selects the cargo ships the chosen resources need, sets destination and mission, loads",
-    "fleet.send.onTransport": "Transport: type destination and resources, then SC or LC",
-    "fleet.send.onDeploy": "Deploy: pick the ships, destination and resources, then SC or LC",
+    "fleet.send.cargoHint": "light one or more ships: the first is used first, the others cover the rest; each click prepares the fleet again (destination, mission, cargo)",
+    "fleet.send.noneLit": "No cargo ship lit: only the ships picked by hand stay",
+    "fleet.pickedDest": "Destination: {body} · {mission}. Press Continue",
+    "fleet.defaultAimed": "Default mission: {mission} to {body}. Click another of your planets in the menu to change it",
+    "fleet.send.onTransport": "Transport: type destination and resources (or click one of your planets in the menu), then light the cargo ships",
+    "fleet.send.onDeploy": "Deploy: pick the ships, destination and resources (or click one of your planets in the menu), then light the cargo ships",
     "fleet.ok.cargoShort": "{ships} ships, {cargo} resources loaded: {missing} more cargo ships needed for the rest",
     "fleet.err.noCargoShip": "No cargo ship of this kind on this body",
     "fleet.send.max": "all",
@@ -4109,6 +4125,7 @@
     "fleet.typeDebris": "Champ de débris",
     "fleet.mission": "Mission",
     "fleet.speed": "Vitesse",
+    "fleet.defaultMission": "Mission par défaut",
     "fleet.fleetsaveHint": "Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs vaisseaux, ressources et porte de saut. Galaxie et système vides = ceux de la planète de départ. Sans position, fleetsave désactivé.",
     "fleet.save": "Enregistrer",
     "fleet.saved": "Enregistré.",
@@ -4670,6 +4687,7 @@
     "settings.mainShipHint": "Le transporteur utilisé d’abord par Transport, Stationner et Vers la lune.",
     "settings.secondShipHint": "Porte ce que le premier ne peut pas.",
     "settings.speedHint": "Vitesse de Transport, Stationner et Vers la lune.",
+    "settings.defaultMissionHint": "Choisissez des vaisseaux à la main sans rien d’autre : la flotte va sur la lune de cette planète (sur la planète depuis une lune) avec cette mission, comme dans OGLight. Avec des vaisseaux choisis, un clic sur une de vos planètes ou lunes dans le menu la fixe comme destination.",
     "settings.favHint": "Où la Collecte des expéditions amène la flotte et les ressources en trop, dans les limites des réserves.",
     "settings.expValueHint": "Vide = calculé ; 50% = la moitié ; un nombre = chargement fixe.",
     "settings.extrasHint": "Ajoute une sonde et un éclaireur, comme OGLight.",
@@ -4785,10 +4803,15 @@
     "fleet.send.res": "Ressources",
     "fleet.send.small": "PT",
     "fleet.send.large": "GT",
+    "fleet.send.pathfinder": "Écl",
+    "fleet.send.recycler": "Rec",
     "fleet.send.cargoWith": "Préparer avec",
-    "fleet.send.cargoHint": "sélectionne les transporteurs nécessaires aux ressources choisies, règle destination et mission, charge",
-    "fleet.send.onTransport": "Transport : saisissez destination et ressources, puis PT ou GT",
-    "fleet.send.onDeploy": "Stationner : choisissez les vaisseaux, destination et ressources, puis PT ou GT",
+    "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
+    "fleet.send.noneLit": "Aucun transporteur allumé : seuls les vaisseaux choisis à la main restent",
+    "fleet.pickedDest": "Destination : {body} · {mission}. Appuyez sur Continuer",
+    "fleet.defaultAimed": "Mission par défaut : {mission} vers {body}. Cliquez une autre de vos planètes dans le menu pour la changer",
+    "fleet.send.onTransport": "Transport : saisissez destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs",
+    "fleet.send.onDeploy": "Stationner : choisissez les vaisseaux, destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs",
     "fleet.ok.cargoShort": "{ships} vaisseaux, {cargo} ressources chargées : il manque {missing} transporteurs pour le reste",
     "fleet.err.noCargoShip": "Aucun transporteur de ce type sur ce corps",
     "fleet.send.max": "tout",
@@ -5287,6 +5310,7 @@
     "fleet.typeDebris": "Trümmerfeld",
     "fleet.mission": "Auftrag",
     "fleet.speed": "Geschwindigkeit",
+    "fleet.defaultMission": "Standardauftrag",
     "fleet.fleetsaveHint": "Er hat eigene Schiffe und Rohstoffe zum Behalten und ignoriert die Schalter für Schiffe, Rohstoffe und Sprungtor. Galaxie und System leer = die des Startplaneten. Ohne Position ist Fleetsave aus.",
     "fleet.save": "Speichern",
     "fleet.saved": "Gespeichert.",
@@ -5848,6 +5872,7 @@
     "settings.mainShipHint": "Der Transporter, den Transport, Stationieren und Zum Mond zuerst nutzen.",
     "settings.secondShipHint": "Trägt, was der erste nicht schafft.",
     "settings.speedHint": "Geschwindigkeit von Transport, Stationieren und Zum Mond.",
+    "settings.defaultMissionHint": "Schiffe von Hand wählen und sonst nichts: die Flotte fliegt zum Mond dieses Planeten (vom Mond zum Planeten) mit diesem Auftrag, wie in OGLight. Mit gewählten Schiffen setzt ein Klick auf einen deiner Planeten oder Monde im Menü das Ziel.",
     "settings.favHint": "Wohin die Expeditionssammlung überschüssige Flotte und Rohstoffe bringt, innerhalb der Reserven.",
     "settings.expValueHint": "Leer = berechnet; 50% = die Hälfte; eine Zahl = feste Ladung.",
     "settings.extrasHint": "Fügt eine Spionagesonde und einen Pathfinder hinzu, wie OGLight.",
@@ -5963,10 +5988,15 @@
     "fleet.send.res": "Rohstoffe",
     "fleet.send.small": "KT",
     "fleet.send.large": "GT",
+    "fleet.send.pathfinder": "PF",
+    "fleet.send.recycler": "Rec",
     "fleet.send.cargoWith": "Vorbereiten mit",
-    "fleet.send.cargoHint": "wählt die für die Rohstoffe nötigen Frachter, setzt Ziel und Auftrag und belädt",
-    "fleet.send.onTransport": "Transport: Ziel und Rohstoffe eingeben, dann KT oder GT",
-    "fleet.send.onDeploy": "Stationieren: Schiffe, Ziel und Rohstoffe wählen, dann KT oder GT",
+    "fleet.send.cargoHint": "ein oder mehrere Schiffe einschalten: das erste wird zuerst genutzt, die anderen decken den Rest; jeder Klick bereitet die Flotte neu vor (Ziel, Auftrag, Ladung)",
+    "fleet.send.noneLit": "Kein Frachter eingeschaltet: nur die von Hand gewählten Schiffe bleiben",
+    "fleet.pickedDest": "Ziel: {body} · {mission}. Weiter drücken",
+    "fleet.defaultAimed": "Standardauftrag: {mission} nach {body}. Klicke einen anderen deiner Planeten im Menü, um es zu ändern",
+    "fleet.send.onTransport": "Transport: Ziel und Rohstoffe eingeben (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten",
+    "fleet.send.onDeploy": "Stationieren: Schiffe, Ziel und Rohstoffe wählen (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten",
     "fleet.ok.cargoShort": "{ships} Schiffe, {cargo} Rohstoffe geladen: es fehlen {missing} Frachter für den Rest",
     "fleet.err.noCargoShip": "Keine Frachter dieser Art auf diesem Körper",
     "fleet.send.max": "alles",
@@ -10408,8 +10438,8 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
 #fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; }
 #fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
-#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 12px; padding: 0 2px; border-radius: 6px; box-sizing: border-box;
-  background: #FFF4F1; color: #5A1408; font: 700 9px/12px Verdana, Arial, sans-serif; text-align: center; }
+#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 13px; padding: 0 2px; border-radius: 7px; box-sizing: border-box;
+  background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
 .fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
 .fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
 #fut-spypanel .fut-sp-sim { color: var(--sim); }
@@ -10556,6 +10586,8 @@ td.spark-cell { width: 90px; }
 
   // src/modules/messages/spy-table.ts
   var SPY_PANEL_ID = "fut-spypanel";
+  var CHIP_ORDER = ["vacation", "banned", "admin", "noob", "strong", "outlaw", "inactive", "longinactive", "honorableTarget"];
+  var chipRank = (s) => CHIP_ORDER.includes(s) ? CHIP_ORDER.indexOf(s) : CHIP_ORDER.length;
   var VIEW_KEY2 = "spy.view";
   var SPY_SHARED_KEY = "spy.shared";
   var COLS = ["age", "act", "coords", "target", "loot", "fleet", "def"];
@@ -10815,11 +10847,12 @@ td.spark-cell { width: 90px; }
           const name = el8("a", "fut-sp-name overlay", e.playerName || "?");
           name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
           name.dataset.overlayTitle = t("spy.report");
-          const chips = e.statuses.filter((x) => x !== "active").map((st) => t(`spy.status.${st}`));
+          const statuses = e.statuses.filter((x) => x !== "active").sort((a, b) => chipRank(a) - chipRank(b));
+          const chips = statuses.map((st) => t(`spy.status.${st}`));
           if (e.shared) chips.push(t("spy.shared"));
           name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
           line1.append(name);
-          for (const st of e.statuses.filter((x) => x !== "active")) line1.append(el8("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+          for (const st of statuses) line1.append(el8("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
           if (e.shared) {
             const ally = el8("span", "fut-sp-st st-shared", t("spy.shared"));
             ally.title = t("spy.sharedHint");
@@ -12154,12 +12187,14 @@ td.spark-cell { width: 90px; }
     ourSelection.set(fd, selectionKey(fd));
     return total;
   }
+  var handPicked = /* @__PURE__ */ new WeakMap();
   function clearOurSelection(fd) {
     const key = selectionKey(fd);
     if (!key || key !== ourSelection.get(fd)) return false;
     fd.resetShips();
     fd.resetCargo();
     ourSelection.delete(fd);
+    handPicked.delete(fd);
     fd.refresh();
     return true;
   }
@@ -12280,22 +12315,27 @@ td.spark-cell { width: 90px; }
     if (!key || key === ourSelection.get(fd)) return null;
     return Object.fromEntries((fd.shipsToSend ?? []).filter((s) => s.number > 0).map((s) => [s.id, s.number]));
   }
-  function prepareSend(fd, doc, settings, target, pick, mission, cargoShip, keep = {}, keepRes = { metal: 0, crystal: 0, deuterium: 0 }) {
+  function prepareSend(fd, doc, settings, target, pick, mission, cargoShips, keep = {}, keepRes = { metal: 0, crystal: 0, deuterium: 0 }) {
+    const order = [...new Set(typeof cargoShips === "number" ? [cargoShips] : cargoShips)];
     const all2 = onPlanet(fd);
     const here = { metal: Math.max(0, all2.metal - keepRes.metal), crystal: Math.max(0, all2.crystal - keepRes.crystal), deuterium: Math.max(0, all2.deuterium - keepRes.deuterium) };
     const wanted = pickedLoad(here, pick, 0, Number.MAX_SAFE_INTEGER);
     const amount = wanted.metal + wanted.crystal + wanted.deuterium;
-    const manual = playerSelection(fd) ?? {};
-    const already = manual[cargoShip] ?? 0;
-    delete manual[cargoShip];
-    const othersCapacity = Object.entries(manual).reduce((sum, [id, n2]) => sum + n2 * shipCapacity(fd, Number(id)), 0);
-    const available = Math.max(0, (shipsOnPlanet(fd)[String(cargoShip)] ?? 0) - (keep[String(cargoShip)] ?? 0));
-    const capacity = shipCapacity(fd, cargoShip);
-    if (!available && !Object.keys(manual).length) return { ok: false, reason: "fleet.err.noCargoShip", ships: 0, cargo: 0, missing: 0 };
+    const picked2 = playerSelection(fd);
+    if (picked2) handPicked.set(fd, picked2);
+    const manual = { ...picked2 ?? handPicked.get(fd) ?? {} };
+    const minimum = {};
+    for (const id of order) {
+      if (manual[id]) minimum[id] = manual[id];
+      delete manual[id];
+    }
+    const othersCapacity = Object.entries(manual).reduce((sum, [id, n]) => sum + n * shipCapacity(fd, Number(id)), 0);
+    const have = shipsOnPlanet(fd);
+    const stock2 = order.map((id) => ({ id, available: Math.max(0, (have[String(id)] ?? 0) - (keep[String(id)] ?? 0)), capacity: shipCapacity(fd, id) }));
+    if (!stock2.some((x) => x.available > 0) && !Object.keys(manual).length) return { ok: false, reason: "fleet.err.noCargoShip", ships: 0, cargo: 0, missing: 0 };
     if (mission === "transport" && amount <= 0) return { ok: false, reason: "fleet.err.nothingPicked", ships: 0, cargo: 0, missing: 0 };
-    const n = cargoCount(amount, othersCapacity, capacity, available, already);
-    const needed = capacity > 0 ? Math.ceil(Math.max(0, amount - othersCapacity) / capacity) : 0;
-    const count2 = selectShips(fd, { ...manual, [cargoShip]: n });
+    const mix = cargoMix(Math.max(0, amount - othersCapacity), order, stock2, minimum);
+    const count2 = selectShips(fd, { ...manual, ...mix.ships });
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     const code = mission === "transport" ? TRANSPORT : DEPLOY;
@@ -12308,11 +12348,15 @@ td.spark-cell { width: 90px; }
       fd.cargoDeuterium = load.deuterium;
       cargo = load.metal + load.crystal + load.deuterium;
     }
-    return { ...finish(fd, code, count2, cargo), missing: Math.max(0, needed - n) };
+    return { ...finish(fd, code, count2, cargo), missing: mix.missing };
   }
   function aimSend(fd, doc, target, mission) {
     setTarget(fd, doc, target);
-    fd.mission = mission === "transport" ? TRANSPORT : DEPLOY;
+    if (mission) fd.mission = mission === "transport" ? TRANSPORT : DEPLOY;
+    fd.refresh();
+  }
+  function pickedByHand(fd) {
+    return playerSelection(fd) !== null;
   }
   function snapshotFleet(fd) {
     return {
@@ -12606,6 +12650,16 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-fcl.short .n { color: var(--warn); }
 .fut-fcl.none { border-style: dashed; }
 .fut-fcl.none .pic { opacity: 0.3; filter: grayscale(1); }
+/* Lit tiles: framed in the accent, their place in the mix in the top-right corner (1 used first). */
+.fut-fcl { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-fcl:active { transform: scale(0.97); }
+.fut-fcl[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-fcl[aria-pressed="true"] .pic { opacity: 1; }
+.fut-fcl .ord { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--accent); color: var(--on-accent);
+  font-size: 10px; font-style: normal; font-weight: 700; line-height: 14px; text-align: center; }
+/* The planet list picks the destination (ships chosen): a crosshair on the other bodies, a dashed yellow frame (the bar's accent) on the one picked. */
+#planetList.fut-fpickdest a.planetlink:not(.active), #planetList.fut-fpickdest a.moonlink:not(.active) { cursor: crosshair; }
+#planetbarcomponent #planetList a.fut-fpicked { outline: 2px dashed #F2D04A; outline-offset: -3px; }
 
 /* Fingers: bigger targets, no key letters. */
 @media (pointer: coarse) {
@@ -14135,7 +14189,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const b = o.bodies.find((x) => x.coords === `${r.galaxy}:${r.system}:${r.position}`);
     return { ...r, name: b?.name };
   }
-  var SEND_CARGO = [202, 203];
+  var SEND_CARGO = [202, 203, 219, 209];
+  var SEND_SHORT = { 202: "fleet.send.small", 203: "fleet.send.large", 219: "fleet.send.pathfinder", 209: "fleet.send.recycler" };
   function sendPanel(o, peek, onCargo, onTarget) {
     const { doc, t } = o;
     const settings = loadSettings(o.store);
@@ -14264,18 +14319,23 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     res.append(all2, clear);
     const cargoBox = el5(doc, "span", "fut-fcargo");
     const counts = /* @__PURE__ */ new Map();
+    const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
       const b = el5(doc, "button", "fut-fcl");
       b.type = "button";
-      const short = t(id === 202 ? "fleet.send.small" : "fleet.send.large");
+      b.dataset.ship = String(id);
+      const short = t(SEND_SHORT[id]);
       const full = t(`ship.${id}`);
-      b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}`);
+      const place2 = lit.indexOf(id);
+      b.setAttribute("aria-pressed", String(place2 >= 0));
+      b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}${place2 >= 0 ? `, ${place2 + 1}` : ""}`);
       const n = el5(doc, "small", "n");
       const pic = el5(doc, "img", "pic");
       pic.src = SHIP_ICONS[id] ?? "";
       pic.alt = "";
       pic.addEventListener("error", () => pic.remove());
       b.append(pic, el5(doc, "b", "", short), n);
+      if (place2 >= 0) b.append(el5(doc, "i", "ord", String(place2 + 1)));
       counts.set(id, n);
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
       b.addEventListener("click", (e) => {
@@ -14286,18 +14346,22 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     }
     const recount = () => {
       const fd = getDispatcher();
+      if (!fd) {
+        for (const n of counts.values()) n.textContent = "";
+        return;
+      }
+      const have = shipsOnPlanet(fd);
+      const w = pickedLoad({ metal: fd.metalOnPlanet, crystal: fd.crystalOnPlanet, deuterium: fd.deuteriumOnPlanet }, readPick(), 0, Number.MAX_SAFE_INTEGER);
+      const amount = w.metal + w.crystal + w.deuterium;
+      const stock2 = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacity(fd, id) }));
+      const mix = cargoMix(amount, lit, stock2);
       for (const [id, n] of counts) {
-        if (!fd) {
-          n.textContent = "";
-          continue;
-        }
-        const have = shipsOnPlanet(fd)[String(id)] ?? 0;
-        const cap = shipCapacity(fd, id);
-        const w = pickedLoad({ metal: fd.metalOnPlanet, crystal: fd.crystalOnPlanet, deuterium: fd.deuteriumOnPlanet }, readPick(), 0, Number.MAX_SAFE_INTEGER);
-        const need = cap > 0 ? Math.ceil((w.metal + w.crystal + w.deuterium) / cap) : 0;
-        n.textContent = have ? `×${Math.min(need, have).toLocaleString(o.locale)}` : "0";
-        n.parentElement?.classList.toggle("short", need > have);
-        n.parentElement?.classList.toggle("none", !have);
+        const here = have[String(id)] ?? 0;
+        const alone = cargoMix(amount, [id], stock2);
+        const going = lit.includes(id) ? mix.ships[id] ?? 0 : alone.ships[id] ?? 0;
+        n.textContent = here ? `×${going.toLocaleString(o.locale)}` : "0";
+        n.parentElement?.classList.toggle("short", lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
+        n.parentElement?.classList.toggle("none", !here);
       }
     };
     for (const [k, input] of inputs) {
@@ -14350,6 +14414,110 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (!mode || !(g > 0) || !(sys > 0) || !(pos >= 1 && pos <= 17)) return null;
     return { mode, target: { galaxy: g, system: sys, position: pos, type: p.get("type") === "3" ? 3 : 1 } };
   }
+  function pageHasTarget(href) {
+    try {
+      const p = new URL(href).searchParams;
+      return ["galaxy", "system", "position", "mission", "futmode"].some((k) => p.has(k));
+    } catch {
+      return false;
+    }
+  }
+  var shipsChosen = (fd) => (fd.shipsToSend ?? []).some((s) => s.number > 0);
+  function bodyLink(doc, id) {
+    return Array.from(doc.querySelectorAll("#planetList a.planetlink, #planetList a.moonlink")).find((a) => idFromLink(a) === id) ?? null;
+  }
+  function markPicked(doc, id) {
+    doc.querySelectorAll("#planetList a.fut-fpicked").forEach((a) => a.classList.remove("fut-fpicked"));
+    if (id !== null) bodyLink(doc, id)?.classList.add("fut-fpicked");
+  }
+  function pickArmed(o, fd) {
+    if (!fd) return false;
+    if (fd.currentPage === "fleet2") return true;
+    return fd.currentPage === "fleet1" && (Boolean(loadSettings(o.store).sendMode) || shipsChosen(fd));
+  }
+  function showPickArmed(o) {
+    o.doc.getElementById("planetList")?.classList.toggle("fut-fpickdest", pickArmed(o, getDispatcher()));
+  }
+  function watchPlanetPick(o) {
+    const { doc } = o;
+    if (doc.documentElement.dataset.futPlanetPick) return;
+    doc.documentElement.dataset.futPlanetPick = "1";
+    doc.addEventListener(
+      "click",
+      (e) => {
+        const now = pageState.get(doc)?.o ?? o;
+        const node = e.target;
+        const link = node?.closest?.("#planetList a.planetlink, #planetList a.moonlink");
+        if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (node?.closest('.fut-flights, [role="button"], button')) return;
+        const id = idFromLink(link);
+        const fd = getDispatcher();
+        if (id === null || id === now.bodyId || !fd || !pickArmed(now, fd)) return;
+        const target = bodyTarget(now.bodies, id);
+        if (!target) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        pickDestination(now, fd, id, target);
+      },
+      true
+    );
+    doc.addEventListener("click", () => (doc.defaultView ?? globalThis).setTimeout(() => showPickArmed(pageState.get(doc)?.o ?? o), 0));
+  }
+  function pickDestination(o, fd, id, target) {
+    const { doc, t } = o;
+    const say = (msg, err = false) => pageState.get(doc)?.say?.(msg, err);
+    const where = `${target.name ?? ""} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${t("fleet.typeMoon")}` : ""}`.trim();
+    if (fd.currentPage === "fleet2") {
+      const box = doc.getElementById("slbox");
+      const option = Array.from(box?.options ?? []).find((x) => x.value.startsWith(`${target.galaxy}#${target.system}#${target.position}#${target.type}#`));
+      if (!box || !option) return;
+      box.value = option.value;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      markPicked(doc, id);
+      return;
+    }
+    const settings = loadSettings(o.store);
+    if (settings.sendMode) {
+      o.store.set(SETTINGS_KEY, { ...settings, sendTarget: { galaxy: target.galaxy, system: target.system, position: target.position, type: target.type === 3 ? 3 : 1 } });
+      renderFleetTools(o);
+    } else {
+      const keep = fd.mission === 3 || fd.mission === 4;
+      const mission = keep ? null : settings.defaultMission === 4 ? "deploy" : settings.defaultMission === 3 ? "transport" : null;
+      aimSend(fd, doc, target, mission);
+    }
+    markPicked(doc, id);
+    say(t("fleet.pickedDest", { body: where, mission: fd.mission ? t(`mission.${fd.mission}`) : "–" }));
+  }
+  function watchDefaultMission(o, href) {
+    const { doc } = o;
+    const list = doc.querySelector("#fleet1 #technologies");
+    if (!list || list.dataset.futDefMission) return;
+    list.dataset.futDefMission = "1";
+    const check = () => {
+      const now = pageState.get(doc)?.o ?? o;
+      const fd = getDispatcher();
+      showPickArmed(now);
+      const settings = loadSettings(now.store);
+      if (!fd || fd.currentPage !== "fleet1" || !settings.defaultMission || settings.sendMode || pageHasTarget(href) || pageState.get(doc)?.active) return;
+      if (!pickedByHand(fd)) return;
+      const c = fd.currentPlanet;
+      const tp = fd.targetPlanet;
+      if (tp.galaxy !== c.galaxy || tp.system !== c.system || tp.position !== c.position || (tp.type ?? 1) !== (c.type ?? 1)) return;
+      const twin = twinTarget(now.bodies, now.bodyId);
+      const target = twin ? sendTargetOf(now, twin, c) : null;
+      if (!twin || !target) return;
+      const here = now.bodies.find((b) => b.planetId === now.bodyId || b.moonId === now.bodyId);
+      const twinId = here ? here.moonId === now.bodyId ? here.planetId : here.moonId : null;
+      aimSend(fd, doc, target, settings.defaultMission === 4 ? "deploy" : "transport");
+      markPicked(doc, twinId);
+      pageState.get(doc)?.say?.(now.t("fleet.defaultAimed", { mission: now.t(`mission.${settings.defaultMission}`), body: `${target.name ?? ""} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${now.t("fleet.typeMoon")}` : ""}`.trim() }));
+    };
+    const later = () => (doc.defaultView ?? globalThis).setTimeout(check, 0);
+    for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later);
+    doc.addEventListener("click", (e) => {
+      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later();
+    });
+  }
   function skipSwitch(o, out, redraw) {
     const { doc, t } = o;
     const skipped = loadSettings(o.store).skipBodies.includes(o.bodyId);
@@ -14375,7 +14543,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const navigate = o.navigate ?? ((url) => doc.location.assign(url));
     if (!doc.documentElement.dataset.futSendPage) {
       doc.documentElement.dataset.futSendPage = "1";
-      o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null } });
+      o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
     }
     const link = readMissionLink(href);
     let focusRes = false;
@@ -14404,7 +14572,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     state.o = o;
     pageState.set(doc, state);
     const out = readout(doc, t("fleet.readyHint"));
-    const say = out.say;
+    state.say = out.say;
+    const say = (msg, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
     const report = (r, okKey, vars = {}) => r.ok ? say(t(okKey, { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), ...vars })) : say(t(r.reason ?? "fleet.err.noShips"), true);
     const expUniverse = () => ({
       economySpeed: universeSpeed(doc),
@@ -14530,7 +14699,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const now = loadSettings(o.store);
       const next = now.sendMode === mode ? null : mode;
       const sendTarget = next && !now.sendTarget ? twinTarget(o.bodies, o.bodyId) : now.sendTarget;
-      o.store.set(SETTINGS_KEY, { ...now, sendMode: next, sendTarget });
+      o.store.set(SETTINGS_KEY, { ...now, sendMode: next, sendTarget, sendShips: [] });
       const fd = getDispatcher();
       if (fd && next) clearOurSelection(fd);
       redraw();
@@ -14547,7 +14716,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (target) aimSend(fd, doc, target, now.sendMode);
       });
     }
-    function sendWith(ship) {
+    function toggleCargo(ship) {
+      const now = loadSettings(o.store);
+      const order = now.sendShips.includes(ship) ? now.sendShips.filter((x) => x !== ship) : [...now.sendShips, ship];
+      o.store.set(SETTINGS_KEY, { ...now, sendShips: order });
+      redraw();
+      doc.querySelector(`.fut-fsend .fut-fcl[data-ship="${ship}"]`)?.focus();
+      sendWith(order);
+    }
+    function sendWith(order) {
       withDispatcher((fd) => {
         const now = loadSettings(o.store);
         if (!now.sendMode) return;
@@ -14557,7 +14734,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type)
           return say(t("fleet.err.sameBody"), true);
         begin(now.sendMode);
-        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, ship, profile.reserve.ships, profile.reserve.resources);
+        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, profile.reserve.ships, profile.reserve.resources);
+        if (!order.length && !r.ok) {
+          clearOurSelection(fd);
+          return say(t("fleet.send.noneLit"));
+        }
         if (r.ok && r.missing > 0)
           return say(t("fleet.ok.cargoShort", { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), missing: r.missing.toLocaleString(o.locale) }), true);
         report(r, "fleet.ok.cargo");
@@ -14750,7 +14931,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       bottom.append(out.box);
       bar.append(top);
       if (settings.sendMode) {
-        bar.append(sendPanel(o, out.peek, sendWith, aim));
+        bar.append(sendPanel(o, out.peek, toggleCargo, aim));
         aim();
       }
       if (focusRes) doc.querySelector(".fut-fsend .fut-fresin.metal input")?.focus();
@@ -14867,9 +15048,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         speedBar.addEventListener("click", () => setTimeout(offerSpeed, 0));
       }
     }
+    if (fleet1 || fleet2) {
+      watchPlanetPick(o);
+      showPickArmed(o);
+    }
+    if (fleet1) watchDefaultMission(o, href);
     registerActions(doc, o.store, t, {});
     void whenDispatcherReady().then((fd) => {
       if (!fd) return;
+      showPickArmed(o);
       applyFood(o.store, fd);
       const ships = readShipsInfo(fd);
       if (ships) o.store.set(SHIPS_INFO_KEY, ships);
@@ -15235,6 +15422,8 @@ input.field { width: 190px; }
         row(t("fleet.mainShip"), t("settings.mainShipHint"), select(cargo, String(f.mainShip), (v) => set({ mainShip: Number(v) }))),
         row(t("fleet.secondShip"), t("settings.secondShipHint"), select([["0", t("fleet.none")], ...cargo], String(f.secondShip), (v) => set({ secondShip: Number(v) }))),
         row(t("fleet.speed"), t("settings.speedHint"), select(speeds, String(nearestSpeed(f.transportSpeed, half)), (v) => set({ transportSpeed: Number(v) }))),
+        // OGLight's default mission: ships picked by hand go to the twin body with it (3 transport, 4 deploy, 0 off).
+        row(t("fleet.defaultMission"), t("settings.defaultMissionHint"), select([["3", t("mission.3")], ["4", t("mission.4")], ["0", t("fleet.none")]], String(f.defaultMission), (v) => set({ defaultMission: Number(v) }))),
         group(t("fleet.favTitle"), fleetGlyph("collect")),
         row(t("fleet.favTransport"), t("settings.favHint"), dest(f.favTransport ?? null, (id) => set({ favTransport: id }))),
         row(t("fleet.favDeploy"), t("settings.favHint"), dest(f.favDeploy ?? null, (id) => set({ favDeploy: id }))),
@@ -17801,7 +17990,7 @@ td.pos { color: var(--ok); }
     parent.append(s);
     return s;
   }
-  function bodyLink(doc, b, tag = "td") {
+  function bodyLink2(doc, b, tag = "td") {
     const cell = h3(tag, "name");
     const link = h3("a", "", b.name);
     if (b.type === "moon") link.prepend(icon(doc, "moon", 11, "moon-ico"));
@@ -17837,7 +18026,7 @@ td.pos { color: var(--ok); }
     const tbody = h3("tbody");
     for (const b of bodies) {
       const tr = h3("tr", b.type);
-      tr.append(bodyLink(doc, b));
+      tr.append(bodyLink2(doc, b));
       for (const id of ids) tr.append(levelCell(level(b, id), opts.units ? -1 : max.get(id), opts.units ? count : void 0));
       for (const e of opts.extra ?? []) tr.append(h3("td", `num mono ${e.cls ?? ""}`, e.value(b)));
       tbody.append(tr);
@@ -17970,7 +18159,7 @@ td.pos { color: var(--ok); }
       const grid3 = h3("div", "qgrid");
       for (const { body: b, items } of groups) {
         const card = h3("div", `qbody${b.type === "moon" ? " moon" : ""}`);
-        card.append(bodyLink(o.doc, b, "div"));
+        card.append(bodyLink2(o.doc, b, "div"));
         for (const item of items) {
           const what = queueLabel(item, o.locale);
           const kind = t(queueKindKey(item));
