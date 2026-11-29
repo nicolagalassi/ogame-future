@@ -470,6 +470,8 @@
   "spy.col.def": "Défense",
   "spy.attackHint": "Attaquer depuis {name} : ouvre la page Flotte avec la cible remplie ; vous choisissez les vaisseaux (les liens des pillages ajoutent aussi les transporteurs)",
   "spy.attack": "Attaquer",
+  "spy.raidGoing": "En vol : {n} de vos attaques, la première arrive à {time}",
+  "spy.raidBack": "Attaqué : {n} de vos flottes sur le retour",
   "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands ou {small} petits transporteurs",
   "msg.spy.counterPill": "Espionné",
   "msg.combat.netHint": "butin moins pertes",

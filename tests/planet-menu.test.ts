@@ -355,7 +355,9 @@ describe('fleets in flight on the planet menu', () => {
     renderPlanetMenu({ doc: document, entries, snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), events });
     expect(e.moonLink!.classList.contains('fut-attack')).toBe(true);
     expect(e.planetLink!.classList.contains('fut-spy')).toBe(true);
-    expect(e.planetLink!.querySelector('.fut-threat')!.getAttribute('aria-label')).toMatch(/^Spionaggio in arrivo alle /);
+    // Only the red: no symbol drawn on the skin; the time stays for screen readers.
+    expect(e.planetLink!.querySelector('.fut-threat')!.textContent).toMatch(/^Spionaggio in arrivo alle /);
+    expect(e.planetLink!.querySelector('.fut-threat svg')).toBeNull();
     const chips = [...e.element.querySelectorAll('.fut-flights .fut-fl')];
     expect(chips.map((c) => `${(c as HTMLElement).dataset.way}${c.textContent}`)).toEqual(['out2', 'back']);
     // Expedition in its colour (blue), the transport in Accentra's green.

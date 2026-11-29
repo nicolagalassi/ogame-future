@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.194
+// @version      0.3.195
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2105,6 +2105,8 @@
     "spy.col.def": "Difesa",
     "spy.attackHint": "Attacca da {name}: apre la pagina Flotta con il bersaglio già inserito; le navi le scegli tu (i link delle razzie mettono anche i cargo)",
     "spy.attack": "Attacca",
+    "spy.raidGoing": "In volo: {n} attacchi tuoi, il primo arriva alle {time}",
+    "spy.raidBack": "Attaccato: {n} flotte tue in rientro",
     "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti o {small} leggeri",
     "msg.spy.counterPill": "Spiato",
     "msg.combat.netHint": "bottino meno perdite",
@@ -3281,6 +3283,8 @@
     "spy.col.def": "Defence",
     "spy.attackHint": "Attack from {name}: opens the Fleet page with the target filled in; you pick the ships (the raid links add the cargo ships too)",
     "spy.attack": "Attack",
+    "spy.raidGoing": "In flight: {n} of your attacks, the first lands at {time}",
+    "spy.raidBack": "Hit: {n} of your fleets flying home",
     "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large or {small} small cargo",
     "msg.spy.counterPill": "Spied on",
     "msg.combat.netHint": "loot minus losses",
@@ -4457,6 +4461,8 @@
     "spy.col.def": "Défense",
     "spy.attackHint": "Attaquer depuis {name} : ouvre la page Flotte avec la cible remplie ; vous choisissez les vaisseaux (les liens des pillages ajoutent aussi les transporteurs)",
     "spy.attack": "Attaquer",
+    "spy.raidGoing": "En vol : {n} de vos attaques, la première arrive à {time}",
+    "spy.raidBack": "Attaqué : {n} de vos flottes sur le retour",
     "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands ou {small} petits transporteurs",
     "msg.spy.counterPill": "Espionné",
     "msg.combat.netHint": "butin moins pertes",
@@ -5633,6 +5639,8 @@
     "spy.col.def": "Verteid.",
     "spy.attackHint": "Von {name} angreifen: öffnet die Flottenseite mit dem Ziel; die Schiffe wählst du (die Raid-Links tragen auch die Transporter ein)",
     "spy.attack": "Angreifen",
+    "spy.raidGoing": "Unterwegs: {n} deiner Angriffe, der erste landet um {time}",
+    "spy.raidBack": "Angegriffen: {n} deiner Flotten auf dem Rückflug",
     "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große oder {small} kleine Transporter",
     "msg.spy.counterPill": "Ausspioniert",
     "msg.combat.netHint": "Beute minus Verluste",
@@ -9522,6 +9530,31 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     }
     return out;
   }
+  var RAID_MISSIONS = [1, 2, 9];
+  function raidsByPlace(list, now) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const e of list) {
+      if (e.side !== "own" || e.arrival <= now || e.to.type === "debris" || !RAID_MISSIONS.includes(e.mission)) continue;
+      const to = placeKey(e.to);
+      const key = `${e.mission}|${placeKey(e.from)}|${to}|${e.ships}`;
+      const g = groups.get(key) ?? { to, out: [], back: 0 };
+      if (e.back) g.back += 1;
+      else g.out.push(e.arrival);
+      groups.set(key, g);
+    }
+    const out = /* @__PURE__ */ new Map();
+    for (const g of groups.values()) {
+      const r = out.get(g.to) ?? { going: 0, first: null, back: 0 };
+      if (g.out.length) {
+        r.going += g.out.length;
+        const first = Math.min(...g.out);
+        r.first = r.first === null ? first : Math.min(r.first, first);
+      }
+      r.back += Math.max(0, g.back - g.out.length);
+      out.set(g.to, r);
+    }
+    return out;
+  }
   function watchPageEvents(doc, offset, onRead) {
     let last2 = "";
     const read = () => {
@@ -10345,7 +10378,10 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-h.sortBy { color: var(--on-accent); }
 [aria-sort="ascending"] > .fut-sp-h .fut-sp-sort { transform: rotate(180deg); }
 .fut-sp-who { display: flex; align-items: center; gap: 4px; }
-#fut-spypanel a.fut-sp-name { min-width: 0; color: var(--name); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+/* Name, then the status chips on one clipped line: a chip that does not fit wraps out of sight, the name
+   keeps its room (only a name longer than the whole cell is cut, its tooltip lists the chips too). */
+.fut-sp-wholine { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: 4px; row-gap: 10px; flex: 0 1 auto; min-width: 0; height: 18px; overflow: hidden; }
+#fut-spypanel a.fut-sp-name { flex: 0 1 auto; min-width: 0; max-width: 100%; line-height: 18px; color: var(--name); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 #fut-spypanel a.fut-sp-name:hover, #fut-spypanel a.fut-sp-name:focus-visible { color: var(--hi); text-decoration: underline; }
 #fut-spypanel .fut-sp-who .fut-mk-flag { flex: none; min-width: 20px; min-height: 20px; margin-left: auto; }
 .fut-sp-st { flex: none; padding: 0 5px; border-radius: 8px; background: var(--chip); font-size: 11px; line-height: 15px; color: var(--txt); }
@@ -10366,6 +10402,16 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 #fut-spypanel .fut-sp-attack { color: var(--attack); }
 #fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); }
+/* An own attack in flight there (event list): the sword filled while it goes, outlined while it flies home;
+   the row carries a red edge so the targets being hit stand out in a long table. */
+#fut-spypanel .fut-sp-attack { position: relative; }
+#fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
+#fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; }
+#fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
+#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 12px; padding: 0 2px; border-radius: 6px; box-sizing: border-box;
+  background: #FFF4F1; color: #5A1408; font: 700 9px/12px Verdana, Arial, sans-serif; text-align: center; }
+.fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
+.fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
 #fut-spypanel .fut-sp-sim { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
@@ -10594,7 +10640,8 @@ td.spark-cell { width: 90px; }
     if (!COLS.includes(view2.sort)) view2.sort = "loot";
     view2.cols = columnOrder(view2.cols);
     const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length];
-    const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
+    const raids = [...raidsByPlace(o.store.get(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
+    const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
     if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
     const focus = doc.activeElement?.closest(`#${SPY_PANEL_ID}`) ? doc.activeElement.dataset.focus : void 0;
     const panel = renderPanel(o, board, view2);
@@ -10641,6 +10688,8 @@ td.spark-cell { width: 90px; }
     const here = Number(meta("id")) > 0 ? { id: Number(meta("id")), name: meta("name"), coords: meta("coordinates"), moon: meta("type") === "moon" } : null;
     const baseName = (b) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || "";
     const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${spy.ptre ? 130 : 104}px`;
+    const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
+    const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const panel = el8("div", "fut-sp");
     panel.id = SPY_PANEL_ID;
     const head = el8("div", "fut-sp-head");
@@ -10733,7 +10782,10 @@ td.spark-cell { width: 90px; }
     rows.forEach((r, index) => {
       const e = r.entry;
       const [g, s, p] = e.coords.split(":");
-      const row = line(defended(r) ? "defended" : "");
+      const raid = raids.get(`${e.coords}|${e.moon ? "m" : "p"}`);
+      const raidState = raid?.going ? "going" : raid?.back ? "back" : "";
+      const raidText = !raid ? "" : raid.going ? t("spy.raidGoing", { n: raid.going, time: clock2(raid.first) }) : raid.back ? t("spy.raidBack", { n: raid.back }) : "";
+      const row = line([defended(r) ? "defended" : "", raidState ? `raid-${raidState}` : ""].filter(Boolean).join(" "));
       const open2 = expanded.has(e.key);
       const from = here ?? r.base;
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
@@ -10759,18 +10811,21 @@ td.spark-cell { width: 90px; }
         },
         target: () => {
           const c = el8("div", "fut-sp-c fut-sp-who");
+          const line1 = el8("span", "fut-sp-wholine");
           const name = el8("a", "fut-sp-name overlay", e.playerName || "?");
           name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
           name.dataset.overlayTitle = t("spy.report");
-          name.title = t("spy.reportHint", { name: e.playerName || "?" });
-          c.append(name);
-          for (const st of e.statuses.filter((x) => x !== "active")) c.append(el8("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+          const chips = e.statuses.filter((x) => x !== "active").map((st) => t(`spy.status.${st}`));
+          if (e.shared) chips.push(t("spy.shared"));
+          name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
+          line1.append(name);
+          for (const st of e.statuses.filter((x) => x !== "active")) line1.append(el8("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
           if (e.shared) {
             const ally = el8("span", "fut-sp-st st-shared", t("spy.shared"));
             ally.title = t("spy.sharedHint");
-            c.append(ally);
+            line1.append(ally);
           }
-          c.append(flagButton({ doc, store, t }, e.playerId, e.playerName));
+          c.append(line1, flagButton({ doc, store, t }, e.playerId, e.playerName));
           return c;
         },
         loot: () => {
@@ -10805,9 +10860,19 @@ td.spark-cell { width: 90px; }
       acts.append(more);
       if (from) {
         const base3 = from;
-        acts.append(iconButton3("fut-sp-attack", "sword", t("spy.attackHint", { name: baseName(base3) }), () => {
+        const hint = t("spy.attackHint", { name: baseName(base3) });
+        const sword = iconButton3(`fut-sp-attack${raidState ? ` ${raidState}` : ""}`, "sword", raidText ? `${raidText} · ${hint}` : hint, () => {
           doc.location.assign(attackUrl(0, 203));
-        }));
+        });
+        if (raid?.going && raid.going > 1) sword.append(el8("span", "fut-sp-raidn", String(raid.going)));
+        acts.append(sword);
+      } else if (raidState) {
+        const mark = el8("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        mark.title = raidText;
+        mark.setAttribute("role", "img");
+        mark.setAttribute("aria-label", raidText);
+        mark.append(icon(doc, "sword", 14));
+        acts.append(mark);
       }
       if (e.apiKey) {
         const key = e.apiKey;
@@ -16055,7 +16120,7 @@ ${L} a.moonlink .fut-res { width: 32px; }
 ${L} .fut-nomoon { flex-shrink: 0; width: ${MOON_W}px; border-left: 1px solid var(--line); background: var(--surface); }
 
 /* An enemy landing here (data/events): the planet or moon tile lights up red, as OGLight does; an attack
-   strongly, an espionage a little softer. Sword or eye over the skin, the time in its tooltip. Both layouts. */
+   strongly, an espionage a little softer. Only the colour (Nicola, 2026-11-29). Both layouts. */
 /* Only in Future's side-by-side menu: in the game's own layout the moon link is placed absolutely. */
 ${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
 #planetbarcomponent #planetList a.fut-attack {
@@ -16064,11 +16129,8 @@ ${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
   background: rgba(239, 106, 96, 0.14) !important; box-shadow: inset 0 0 0 2px rgba(239, 106, 96, 0.85), inset 0 0 12px rgba(239, 106, 96, 0.35) !important; }
 #planetbarcomponent #planetList a.active.fut-attack, #planetbarcomponent #planetList a.active.fut-spy {
   box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px rgba(239, 106, 96, 0.6) !important; }
-#planetbarcomponent .fut-threat {
-  position: absolute; left: 5px; top: calc(50% - 8px); z-index: 3; display: inline-flex; align-items: center; justify-content: center;
-  width: 16px; height: 16px; border-radius: 50%; background: ${STATE_COLORS.bad}; color: #1A0505; pointer-events: auto; }
-#planetbarcomponent .fut-threat svg { width: 11px; height: 11px; stroke-width: 2.4; }
-#planetbarcomponent a.moonlink .fut-threat { left: 3px; top: 6px; }
+/* The arrival time, for screen readers only: nothing is drawn over the skin. */
+#planetbarcomponent .fut-threat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Skin that failed to load (game CDN 502): a plain sphere keeps the row's shape. */
 ${L} img.fut-noskin { visibility: hidden; }
@@ -16622,21 +16684,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!ev || ev.attack === null && ev.spy === null) return;
     const { doc, t } = o;
     link.classList.add(ev.attack !== null ? "fut-attack" : "fut-spy");
-    const badge = el6(doc, "span", "fut-threat");
     const lines = [];
-    if (ev.attack !== null) {
-      badge.append(icon(doc, "sword", 12));
-      lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
-    }
-    if (ev.spy !== null) {
-      if (ev.attack === null) badge.append(icon(doc, "eye", 12));
-      lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
-    }
-    badge.title = lines.join("\n");
-    badge.setAttribute("role", "button");
-    badge.setAttribute("aria-label", lines.join(". "));
-    detailsOnTap(doc, badge, () => link.querySelector(".planet-name")?.textContent?.trim() || link.querySelector("img")?.getAttribute("alt") || "", () => lines);
-    link.append(badge);
+    if (ev.attack !== null) lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
+    if (ev.spy !== null) lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
+    link.append(el6(doc, "span", "fut-threat", lines.join(". ")));
   }
   function flightChips(doc, planet, moon, o) {
     const groups = [planet?.own ?? [], moon?.own ?? []];
@@ -22402,10 +22453,14 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       store.set(FLIGHTS_KEY, { readAt: Date.now(), list: list2 });
       draw();
     });
-    void eventsLoad.then(() => draw());
+    void eventsLoad.then(() => {
+      draw();
+      refreshInbox?.();
+    });
     watchPageEvents(document, reminders.offset, (list2) => {
       store.set(EVENTS_KEY, { readAt: Date.now(), list: list2 });
       draw();
+      refreshInbox?.();
     });
     if (!store.get(IMPORTED_KEY, false)) {
       try {

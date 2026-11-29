@@ -575,8 +575,9 @@ function detailsOnTap(doc: Document, node: HTMLElement, title: () => string, lin
 
 /**
  * An enemy landing on this planet or moon: the tile lights up red (attack, or espionage a little softer),
- * as Nicola reports OGLight does. Painted from the list read when the page loaded: it shows on the player's next page,
- * never by itself (no timer, no alarm: AGENTS.md §1.3, §1.4).
+ * as Nicola reports OGLight does. Only the red, no symbol on it (Nicola, 2026-11-29); the arrival time stays
+ * for screen readers in a hidden line. Painted from the list read when the page loaded: it shows on the
+ * player's next page, never by itself (no timer, no alarm: AGENTS.md §1.3, §1.4).
  */
 function markThreat(link: HTMLElement | null, ev: BodyEvents | undefined, o: PlanetMenuOptions): void {
   if (!link) return;
@@ -585,21 +586,10 @@ function markThreat(link: HTMLElement | null, ev: BodyEvents | undefined, o: Pla
   if (!ev || (ev.attack === null && ev.spy === null)) return;
   const { doc, t } = o;
   link.classList.add(ev.attack !== null ? 'fut-attack' : 'fut-spy');
-  const badge = el(doc, 'span', 'fut-threat');
   const lines: string[] = [];
-  if (ev.attack !== null) {
-    badge.append(icon(doc, 'sword', 12));
-    lines.push(t('threat.attack', { time: clock(ev.attack, o.locale) }));
-  }
-  if (ev.spy !== null) {
-    if (ev.attack === null) badge.append(icon(doc, 'eye', 12));
-    lines.push(t('threat.spy', { time: clock(ev.spy, o.locale) }));
-  }
-  badge.title = lines.join('\n');
-  badge.setAttribute('role', 'button');
-  badge.setAttribute('aria-label', lines.join('. '));
-  detailsOnTap(doc, badge, () => link.querySelector('.planet-name')?.textContent?.trim() || link.querySelector('img')?.getAttribute('alt') || '', () => lines);
-  link.append(badge);
+  if (ev.attack !== null) lines.push(t('threat.attack', { time: clock(ev.attack, o.locale) }));
+  if (ev.spy !== null) lines.push(t('threat.spy', { time: clock(ev.spy, o.locale) }));
+  link.append(el(doc, 'span', 'fut-threat', lines.join('. ')));
 }
 
 /**

@@ -6,6 +6,7 @@ import { MemoryStore, Store } from '../src/core/storage';
 import { converterLink, SIM_KEY, simLink, simPrefill } from '../src/engines/sim-links';
 import { columnOrder, mountSpyPanel, moveColumn, SPY_PANEL_ID, SPY_SHARED_KEY, universeOf } from '../src/modules/messages/spy-table';
 import { SPY_BOARD_KEY } from '../src/engines/raids';
+import { EVENTS_KEY } from '../src/data/events';
 import { translator } from '../src/core/i18n';
 
 const XML = '<?xml version="1.0"?><serverData><galaxies>7</galaxies><systems>299</systems><donutGalaxy>0</donutGalaxy><donutSystem>1</donutSystem><speedFleetWar>3</speedFleetWar><speedFleetPeaceful>6</speedFleetPeaceful></serverData>';
@@ -100,6 +101,38 @@ describe('spy panel in the inbox', () => {
     document.querySelector('[data-subtab-id="20"]')!.classList.remove('active');
     mountSpyPanel(o);
     expect(document.getElementById(SPY_PANEL_ID)).toBeNull();
+  });
+});
+
+describe('own attacks in the spy table', () => {
+  it('lights the sword of a target an own attack is flying to, with the count; redraws when the event list lands', () => {
+    document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'x');
+    const entry = (coords: string, moon: boolean, name: string) => ({ key: `${coords}${moon ? 'm' : ''}`, id: coords, at: 1000, coords, moon, playerId: 5, playerName: name, statuses: ['inactive', 'vacation'], activity: 60, res: { metal: 1e6, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0 });
+    store.set(SPY_BOARD_KEY, { a: entry('1:476:11', false, 'Bob'), b: entry('1:476:12', true, 'Carla') });
+    const o = { doc: document, store, t: translator('it'), locale: 'it', now: () => 61_000, spy: { bases: [{ id: 1, name: 'Home', coords: '1:473:7', moon: false }], researches: {}, classId: 0, server: 's808-en', lang: 'it' } };
+    mountSpyPanel(o);
+    expect(document.querySelectorAll('.fut-sp-attack.going, .fut-sp-attack.back')).toHaveLength(0);
+    const place = (coords: string, type: 'planet' | 'moon') => ({ coords, type });
+    store.set(EVENTS_KEY, { readAt: 61_000, list: [
+      { mission: 1, side: 'own', back: false, arrival: 120_000, from: place('1:473:7', 'planet'), to: place('1:476:11', 'planet'), ships: 30 },
+      { mission: 1, side: 'own', back: false, arrival: 90_000, from: place('1:473:7', 'planet'), to: place('1:476:11', 'planet'), ships: 10 },
+      { mission: 1, side: 'own', back: true, arrival: 200_000, from: place('1:473:7', 'planet'), to: place('1:476:12', 'moon'), ships: 8 },
+    ] });
+    mountSpyPanel(o);
+    const rows = [...document.querySelectorAll<HTMLElement>('.fut-sp-list .fut-sp-row')];
+    const bob = rows.find((r) => r.textContent?.includes('Bob'))!;
+    const carla = rows.find((r) => r.textContent?.includes('Carla'))!;
+    expect(bob.classList.contains('raid-going')).toBe(true);
+    const sword = bob.querySelector<HTMLButtonElement>('.fut-sp-attack')!;
+    expect(sword.classList.contains('going')).toBe(true);
+    expect(sword.querySelector('.fut-sp-raidn')?.textContent).toBe('2');
+    expect(sword.title).toMatch(/^In volo: 2 attacchi tuoi, il primo arriva alle /);
+    expect(carla.querySelector('.fut-sp-attack')!.classList.contains('back')).toBe(true);
+    // The name comes first; the status chips sit after it and its tooltip lists them too.
+    const line = bob.querySelector('.fut-sp-wholine')!;
+    expect(line.firstElementChild?.classList.contains('fut-sp-name')).toBe(true);
+    expect(line.querySelector<HTMLElement>('.fut-sp-name')!.title).toContain('i · v');
   });
 });
 

@@ -197,6 +197,47 @@ export function eventsByBody(list: FleetEvent[], now: number, own: Set<string>):
   return out;
 }
 
+/** Own missions that hit a target: attack, ACS attack, moon destruction. */
+export const RAID_MISSIONS = [1, 2, 9] as const;
+
+export interface RaidFlight {
+  /** Own attacks still on their way there, and the first to land (local ms; null when none is going). */
+  going: number;
+  first: number | null;
+  /** Attacks that already landed there and are flying home. */
+  back: number;
+}
+
+/**
+ * The player's own attacks per target (key `coords|p` or `coords|m`, as `placeKey`), for the spy table:
+ * which targets are being hit now. The same fleet has an outbound and a return row while it is going:
+ * counted once, like `eventsByBody`. Read from the stored list only: no call.
+ */
+export function raidsByPlace(list: FleetEvent[], now: number): Map<string, RaidFlight> {
+  const groups = new Map<string, { to: string; out: number[]; back: number }>();
+  for (const e of list) {
+    if (e.side !== 'own' || e.arrival <= now || e.to.type === 'debris' || !(RAID_MISSIONS as readonly number[]).includes(e.mission)) continue;
+    const to = placeKey(e.to);
+    const key = `${e.mission}|${placeKey(e.from)}|${to}|${e.ships}`;
+    const g = groups.get(key) ?? { to, out: [], back: 0 };
+    if (e.back) g.back += 1;
+    else g.out.push(e.arrival);
+    groups.set(key, g);
+  }
+  const out = new Map<string, RaidFlight>();
+  for (const g of groups.values()) {
+    const r = out.get(g.to) ?? { going: 0, first: null, back: 0 };
+    if (g.out.length) {
+      r.going += g.out.length;
+      const first = Math.min(...g.out);
+      r.first = r.first === null ? first : Math.min(r.first, first);
+    }
+    r.back += Math.max(0, g.back - g.out.length);
+    out.set(g.to, r);
+  }
+  return out;
+}
+
 /**
  * Follows the event table the game shows when the player opens it, and calls `onRead` when its fleets
  * changed. Reacts to the page only: the observer reads the DOM, it never calls the server.

@@ -210,7 +210,10 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-h.sortBy { color: var(--on-accent); }
 [aria-sort="ascending"] > .fut-sp-h .fut-sp-sort { transform: rotate(180deg); }
 .fut-sp-who { display: flex; align-items: center; gap: 4px; }
-#fut-spypanel a.fut-sp-name { min-width: 0; color: var(--name); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+/* Name, then the status chips on one clipped line: a chip that does not fit wraps out of sight, the name
+   keeps its room (only a name longer than the whole cell is cut, its tooltip lists the chips too). */
+.fut-sp-wholine { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: 4px; row-gap: 10px; flex: 0 1 auto; min-width: 0; height: 18px; overflow: hidden; }
+#fut-spypanel a.fut-sp-name { flex: 0 1 auto; min-width: 0; max-width: 100%; line-height: 18px; color: var(--name); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 #fut-spypanel a.fut-sp-name:hover, #fut-spypanel a.fut-sp-name:focus-visible { color: var(--hi); text-decoration: underline; }
 #fut-spypanel .fut-sp-who .fut-mk-flag { flex: none; min-width: 20px; min-height: 20px; margin-left: auto; }
 .fut-sp-st { flex: none; padding: 0 5px; border-radius: 8px; background: var(--chip); font-size: 11px; line-height: 15px; color: var(--txt); }
@@ -231,6 +234,16 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 #fut-spypanel .fut-sp-attack { color: var(--attack); }
 #fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); }
+/* An own attack in flight there (event list): the sword filled while it goes, outlined while it flies home;
+   the row carries a red edge so the targets being hit stand out in a long table. */
+#fut-spypanel .fut-sp-attack { position: relative; }
+#fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
+#fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; }
+#fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
+#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 12px; padding: 0 2px; border-radius: 6px; box-sizing: border-box;
+  background: #FFF4F1; color: #5A1408; font: 700 9px/12px Verdana, Arial, sans-serif; text-align: center; }
+.fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
+.fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
 #fut-spypanel .fut-sp-sim { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
