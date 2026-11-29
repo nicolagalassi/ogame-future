@@ -74,6 +74,7 @@
   "queue.shipMecha": "Mécha",
   "queue.lfbuilding": "Bâtiment forme de vie",
   "queue.lfresearch": "Recherche forme de vie",
+  "queue.endsAt": "Se termine {time}",
   "dash.queues": "Files actives",
   "dash.queuesNone": "aucune construction",
   "dash.queuesUnknown": "pas encore lues",

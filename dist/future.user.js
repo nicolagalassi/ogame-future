@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.193
+// @version      0.3.194
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -1709,6 +1709,7 @@
     "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Edificio forma di vita",
     "queue.lfresearch": "Ricerca forma di vita",
+    "queue.endsAt": "Finisce {time}",
     "dash.queues": "Code attive",
     "dash.queuesNone": "nessuna costruzione in corso",
     "dash.queuesUnknown": "non ancora lette",
@@ -2884,6 +2885,7 @@
     "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Lifeform building",
     "queue.lfresearch": "Lifeform research",
+    "queue.endsAt": "Ends {time}",
     "dash.queues": "Active queues",
     "dash.queuesNone": "nothing under construction",
     "dash.queuesUnknown": "not read yet",
@@ -4059,6 +4061,7 @@
     "queue.shipMecha": "Mécha",
     "queue.lfbuilding": "Bâtiment forme de vie",
     "queue.lfresearch": "Recherche forme de vie",
+    "queue.endsAt": "Se termine {time}",
     "dash.queues": "Files actives",
     "dash.queuesNone": "aucune construction",
     "dash.queuesUnknown": "pas encore lues",
@@ -5234,6 +5237,7 @@
     "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Lebensform-Gebäude",
     "queue.lfresearch": "Lebensform-Forschung",
+    "queue.endsAt": "Endet {time}",
     "dash.queues": "Aktive Aufträge",
     "dash.queuesNone": "kein Bau im Gange",
     "dash.queuesUnknown": "noch nicht gelesen",
@@ -9166,6 +9170,36 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const draw = () => drawPing(doc, t, pageTiming(win2?.performance), locale);
     if (doc.readyState === "complete") draw();
     else win2?.addEventListener("load", () => win2.setTimeout(draw, 0), { once: true });
+  }
+
+  // src/modules/queue-ends/index.ts
+  var QUEUE_END_CLASS = "fut-qend";
+  var BOXES = '[id^="productionbox"][id$="component"]';
+  function markQueueEnds(doc, t, locale, offset, now = Date.now()) {
+    for (const time of Array.from(doc.querySelectorAll(`${BOXES} time.countdown[data-end]`))) {
+      const end = Number(time.dataset.end) * 1e3 - offset;
+      const next = time.nextElementSibling;
+      const old = next instanceof HTMLElement && next.classList.contains(QUEUE_END_CLASS) ? next : null;
+      if (!Number.isFinite(end) || end <= now) {
+        old?.remove();
+        continue;
+      }
+      if (old?.dataset.end === time.dataset.end) continue;
+      const label = old ?? doc.createElement("span");
+      label.className = QUEUE_END_CLASS;
+      label.dataset.end = time.dataset.end;
+      label.textContent = `→ ${formatEnd(end, now, locale)}`;
+      label.title = t("queue.endsAt", { time: new Date(end).toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) });
+      label.style.cssText = "margin-left: 6px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;";
+      if (!old) time.after(label);
+    }
+  }
+  function watchQueueEnds(doc, t, locale, offset) {
+    markQueueEnds(doc, t, locale, offset);
+    const boxes = Array.from(doc.querySelectorAll(BOXES));
+    if (!boxes.length) return;
+    const observer = new MutationObserver(() => markQueueEnds(doc, t, locale, offset));
+    for (const box of boxes) observer.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-end"] });
   }
 
   // src/data/import-export.ts
@@ -22355,6 +22389,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     drawDock();
     addFooterLinks(document);
     showPing(document, t, locale);
+    watchQueueEnds(document, t, locale, clockOffset(document, Date.now()));
     onSideNavigate(highlightPosition);
     restoreSide(side);
     registerActions(document, store, t, { "targets.next": () => void nextInSide(document) });

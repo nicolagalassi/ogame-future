@@ -74,6 +74,7 @@
   "queue.shipMecha": "Mecha",
   "queue.lfbuilding": "Edificio forma di vita",
   "queue.lfresearch": "Ricerca forma di vita",
+  "queue.endsAt": "Finisce {time}",
   "dash.queues": "Code attive",
   "dash.queuesNone": "nessuna costruzione in corso",
   "dash.queuesUnknown": "non ancora lette",

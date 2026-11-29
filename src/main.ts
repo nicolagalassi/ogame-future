@@ -24,6 +24,7 @@ import { nextInSide, onSideNavigate, openSide, refreshSide, restoreSide, toggleS
 import { renderDock } from './modules/dock';
 import { addFooterLinks } from './modules/footer-links';
 import { showPing } from './modules/ping';
+import { watchQueueEnds } from './modules/queue-ends';
 import { fetchImportExport, forgetImportExportRead, importExportOncePerSession } from './data/import-export';
 import { isTraderPage, markMerchant } from './modules/merchant';
 import { loadMarks, MARKS_KEY, migrateOld, type Marks } from './engines/marks';
@@ -505,6 +506,8 @@ async function bootstrap(): Promise<void> {
   addFooterLinks(document);
   // The game's ping next to its clock, from this page's own load timing (no request).
   showPing(document, t, locale);
+  // The hour each running construction ends, beside the game's countdown (read from the page, no request).
+  watchQueueEnds(document, t, locale, clockOffset(document, Date.now()));
   onSideNavigate(highlightPosition);
   restoreSide(side);
   registerActions(document, store, t, { 'targets.next': () => void nextInSide(document) });
