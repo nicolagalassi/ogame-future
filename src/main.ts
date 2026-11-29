@@ -467,8 +467,8 @@ async function bootstrap(): Promise<void> {
       if (id) location.assign(switchBodyUrl(location.href, id));
     };
     registerActions(document, store, t, { 'planet.prev': () => go(true), 'planet.next': () => go(false) });
-    // Jump gate dialog: keeps reserve 1 of this moon at home.
-    watchJumpgate(document, store, currentId, t);
+    // Jump gate dialog: keeps the moon's gate reserve at home; its button opens this moon's Regole, where it is set.
+    watchJumpgate(document, store, currentId, t, () => openFutureSettings('bodies'));
   }
 
   // Building, research, shipyard and defence pages: cost panel and construction plan.

@@ -558,8 +558,10 @@ describe('shortcuts, last fleet and jump gate', () => {
     </table><a id="sendall"></a></form></div>`;
     const store = new Map<string, unknown>([['fleet.profiles', { '7': { reserve: { ships: { '203': 30 }, resources: { metal: 0, crystal: 0, deuterium: 0 } }, save: null } }]]);
     const s = { get: <T,>(k: string, d: T) => (store.has(k) ? (store.get(k) as T) : d), set: (k: string, v: unknown) => void store.set(k, v) };
-    expect(applyJumpgateReserve(document, s as never, 7, (k) => k)).toBe(30);
-    expect(applyJumpgateReserve(document, s as never, 7, (k) => k)).toBe(30);
+    let opened = 0;
+    const openRules = () => (opened += 1);
+    expect(applyJumpgateReserve(document, s as never, 7, (k) => k, openRules)).toBe(30);
+    expect(applyJumpgateReserve(document, s as never, 7, (k) => k, openRules)).toBe(30);
     const input = document.getElementById('ship_203') as HTMLInputElement;
     expect(input.getAttribute('rel')).toBe('70');
     expect(input.value).toBe('70');
@@ -568,17 +570,17 @@ describe('shortcuts, last fleet and jump gate', () => {
     (document.querySelector('.fut-jgbar button') as HTMLButtonElement).click();
     expect(input.getAttribute('rel')).toBe('100');
     expect((store.get('fleet.settings') as { gateOn: boolean }).gateOn).toBe(false);
-    // The pen opens the rule on the ship rows: a new number is saved and applied at once.
+    // On again: what stays home is printed under the ship, no field to type in (the rule is set in Regole).
     (document.querySelector('.fut-jgbar button') as HTMLButtonElement).click();
-    document.querySelectorAll<HTMLButtonElement>('.fut-jgbar button')[1]!.click();
-    const field = document.querySelector<HTMLInputElement>('.fut-jgkeep input')!;
-    expect(field.value).toBe('30');
-    field.value = '45';
-    field.dispatchEvent(new Event('change'));
-    expect((store.get('fleet.profiles') as Record<string, { gate: Record<string, number> }>)['7']!.gate).toEqual({ '203': 45 });
-    expect(input.getAttribute('rel')).toBe('55');
-    document.querySelectorAll<HTMLButtonElement>('.fut-jgbar button')[1]!.click();
+    expect(input.getAttribute('rel')).toBe('70');
+    expect(document.querySelector('.fut-jgkeep')!.textContent).toBe(`−${(30).toLocaleString()}`);
     expect(document.querySelector('.fut-jgkeep input')).toBeNull();
+    // The second button opens this moon's Regole, where the gate reserve is set; nothing changes here.
+    const rules = document.querySelectorAll<HTMLButtonElement>('.fut-jgbar button')[1]!;
+    expect(rules.getAttribute('aria-label')).toBe('fleet.jumpgateEdit');
+    rules.click();
+    expect(opened).toBe(1);
+    expect(input.getAttribute('rel')).toBe('70');
   });
 });
 
