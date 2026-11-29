@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.200
+// @version      0.3.201
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -771,25 +771,36 @@
     return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
   }
   function dayTotals(entries, orion, [from, to]) {
-    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0 });
+    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
+    const KEYS5 = ["metal", "crystal", "deuterium"];
     const byDay2 = /* @__PURE__ */ new Map();
     const at = (t) => {
       const key = dayStart(t);
       let d = byDay2.get(key);
-      if (!d) byDay2.set(key, d = { list: [], orion: 0 });
+      if (!d) byDay2.set(key, d = { list: [], orion: 0, orionRes: { metal: 0, crystal: 0, deuterium: 0 } });
       return d;
     };
     for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
-    for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion += o.msu;
+    for (const o of orion) {
+      if (o.at < from || o.at >= to) continue;
+      const d = at(o.at);
+      d.orion += o.msu;
+      for (const k of KEYS5) d.orionRes[k] += o.res[k];
+    }
     const sum = blank2(0);
     const days2 = [...byDay2.entries()].sort((a, b) => b[0] - a[0]).map(([day, d]) => {
       const row = blank2(day);
-      row.expedition = periodStats(d.list.filter((e) => e.kind === "expedition")).netMsu;
-      row.raid = raidStats(d.list).netMsu;
+      const exp = periodStats(d.list.filter((e) => e.kind === "expedition"));
+      const raid = raidStats(d.list);
+      row.expedition = exp.netMsu;
+      row.raid = raid.netMsu;
       row.artefacts = periodStats(d.list.filter((e) => e.kind === "discovery")).artefacts;
       row.orion = d.orion;
       row.total = row.expedition + row.raid + row.orion;
+      const expRes = netRes(exp);
+      for (const k of KEYS5) row.res[k] = expRes[k] + raid.res[k] - raid.lostValue[k] + d.orionRes[k];
       for (const k of ["expedition", "raid", "orion", "artefacts", "total"]) sum[k] += row[k];
+      for (const k of KEYS5) sum.res[k] += row.res[k];
       return row;
     });
     return { days: days2, sum };
@@ -1422,6 +1433,16 @@
     return t;
   }
   var balance = (t) => t.gain + t.gotMsu - t.lostMsu - t.fuelMsu;
+  function balanceRes(t) {
+    const units = (u) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
+    const got = units(t.got);
+    const lost = units(t.lost);
+    return {
+      metal: t.res.metal + got.metal - lost.metal,
+      crystal: t.res.crystal + got.crystal - lost.crystal,
+      deuterium: t.res.deuterium + got.deuterium - lost.deuterium - t.fuel
+    };
+  }
   function shipMatcher(names) {
     const list = names.filter(([, n]) => n).sort((a, b) => b[1].length - a[1].length);
     return (text) => {
@@ -2260,6 +2281,7 @@
     "exp.totalSub": "Spedizioni, raid e Orion in MSU; gli artefatti a parte, non hanno valore in MSU",
     "exp.totalOrion": "Orion",
     "exp.total": "Totale",
+    "exp.totalMsu": "Totale MSU",
     "exp.artefacts": "Artefatti",
     "exp.artefactsAvg": "Artefatti a missione",
     "fleet.jumpgateKept": "Restano qui {count} navi",
@@ -3451,6 +3473,7 @@
     "exp.totalSub": "Expeditions, raids and Orion in MSU; artefacts apart, they have no MSU value",
     "exp.totalOrion": "Orion",
     "exp.total": "Total",
+    "exp.totalMsu": "Total MSU",
     "exp.artefacts": "Artefacts",
     "exp.artefactsAvg": "Artefacts per mission",
     "fleet.jumpgateKept": "{count} ships stay here",
@@ -4642,6 +4665,7 @@
     "exp.totalSub": "Expéditions, raids et Orion en MSU ; les artefacts à part, ils n’ont pas de valeur en MSU",
     "exp.totalOrion": "Orion",
     "exp.total": "Total",
+    "exp.totalMsu": "Total MSU",
     "exp.artefacts": "Artefacts",
     "exp.artefactsAvg": "Artefacts par mission",
     "fleet.jumpgateKept": "{count} vaisseaux restent ici",
@@ -5833,6 +5857,7 @@
     "exp.totalSub": "Expeditionen, Raids und Orion in MSU; Artefakte separat, sie haben keinen MSU-Wert",
     "exp.totalOrion": "Orion",
     "exp.total": "Gesamt",
+    "exp.totalMsu": "Gesamt MSU",
     "exp.artefacts": "Artefakte",
     "exp.artefactsAvg": "Artefakte pro Mission",
     "fleet.jumpgateKept": "{count} Schiffe bleiben hier",
@@ -10626,6 +10651,7 @@ th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
 /* Totale tab: the sum of each column as the last line, set apart by a rule. */
 table.totals tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700; color: var(--text); }
+table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: 2px; background: var(--accent); opacity: 0.55; }
@@ -21078,7 +21104,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const totalView = (journal, hasRaids, hasAnomalies) => {
       const range = periodRange(period, o.now);
-      const orionMsu = hasAnomalies ? (({ events, shipOf }) => events.map((ev) => ({ at: ev.at, msu: balance(orionTotals([ev], shipOf)) })))(orionData(doc, store, locale, o.now)) : [];
+      const orionMsu = hasAnomalies ? (({ events, shipOf }) => events.map((ev) => {
+        const one = orionTotals([ev], shipOf);
+        return { at: ev.at, msu: balance(one), res: balanceRes(one) };
+      }))(orionData(doc, store, locale, o.now)) : [];
       const { days: days2, sum } = dayTotals(Object.values(journal), orionMsu, range);
       if (!days2.length) return [h6("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
@@ -21105,12 +21134,19 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         top.append(p);
       }
       hero.append(top);
+      const keys = h6("div", "mix-keys");
+      for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
+        const key = h6("span", `mix-key ${cls}`);
+        key.append(svg2(resIconSvg(k, 15)), h6("span", "mk-l", t(`msg.res.${k}`)), h6("b", sum.res[k] < 0 ? "neg" : "", sign(sum.res[k])));
+        keys.append(key);
+      }
+      hero.append(keys);
       const card = h6("div", "card");
       card.append(h6("h3", "", t("exp.byDay")));
       const scroll = h6("div", "scroll");
       const table = h6("table", "totals");
       const hr = h6("tr");
-      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("exp.total")]) hr.append(h6("th", "", label));
+      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h6("th", "", label));
       table.append(hr);
       const line = (first, row, cls = "") => {
         const tr = h6("tr", cls);
@@ -21119,6 +21155,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const n = row[c.key];
           tr.append(h6("td", c.key === "artefacts" ? n ? "pos" : "" : n < 0 ? "neg" : "", c.key === "artefacts" ? n.toLocaleString(locale) : n ? sign(n) : "—"));
         }
+        for (const [k, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) tr.append(h6("td", row.res[k] < 0 ? "neg" : c, sign(row.res[k])));
         tr.append(h6("td", row.total < 0 ? "neg" : "hi", sign(row.total)));
         return tr;
       };
