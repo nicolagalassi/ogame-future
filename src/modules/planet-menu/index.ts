@@ -506,7 +506,7 @@ export function watchPlanetBar(doc: Document, redraw: () => void): void {
 
 /** The fleet bar's icon for an own mission, and its colour (core/sheet MISSION_TONES) where it has one. */
 const MISSION_LOOK: Record<number, { icon: FleetIcon; tone?: keyof typeof MISSION_TONES }> = {
-  1: { icon: 'ships' }, 2: { icon: 'ships' }, 3: { icon: 'transport', tone: 'collect' }, 4: { icon: 'deploy', tone: 'collect' },
+  1: { icon: 'ships' }, 2: { icon: 'ships' }, 3: { icon: 'transport', tone: 'transport' }, 4: { icon: 'deploy', tone: 'deploy' },
   5: { icon: 'reserve' }, 6: { icon: 'spy' }, 7: { icon: 'planet' }, 8: { icon: 'cargo' }, 9: { icon: 'ships' },
   15: { icon: 'expedition', tone: 'expedition' }, 18: { icon: 'expedition', tone: 'expedition' },
 };
