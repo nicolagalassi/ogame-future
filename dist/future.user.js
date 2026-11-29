@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.192
+// @version      0.3.193
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -788,6 +788,15 @@
   }
 
   // src/engines/fleet.ts
+  var GENERAL_CLASS = 2;
+  function speedSteps(half) {
+    const step = half ? 5 : 10;
+    return Array.from({ length: 100 / step }, (_, i) => (i + 1) * step);
+  }
+  function nearestSpeed(percent, half) {
+    const step = half ? 5 : 10;
+    return Math.max(step, Math.min(100, Math.round(percent / step) * step));
+  }
   var EMPTY_RESERVE = { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 0 } };
   var PROFILES_KEY = "fleet.profiles";
   function profileFor(profiles, bodyId) {
@@ -7923,6 +7932,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
 
   // src/data/fleet-dispatcher.ts
+  function halfSpeedSteps(doc, fd) {
+    if (typeof fd?.useHalfSteps === "boolean") return fd.useHalfSteps;
+    return doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute("content") === String(GENERAL_CLASS);
+  }
   function pageWindow() {
     return typeof unsafeWindow !== "undefined" && unsafeWindow || window;
   }
@@ -12004,8 +12017,8 @@ td.spark-cell { width: 90px; }
   function onPlanet(fd) {
     return { metal: fd.metalOnPlanet, crystal: fd.crystalOnPlanet, deuterium: fd.deuteriumOnPlanet };
   }
-  function setSpeedBar(fd, percent) {
-    const step = Math.max(1, Math.min(10, Math.round(percent / 10)));
+  function setSpeedBar(fd, doc, percent) {
+    const step = nearestSpeed(percent, halfSpeedSteps(doc, fd)) / 10;
     fd.speedPercent = step;
     const $ = pageWindow().jQuery;
     try {
@@ -12075,7 +12088,7 @@ td.spark-cell { width: 90px; }
     const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
     const count2 = selectShips(fd, ships);
     setTarget(fd, doc, target);
-    setSpeedBar(fd, settings.transportSpeed);
+    setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = TRANSPORT;
     const cargo = count2 > 0 ? loadCargo(fd, profile, settings.loadOrder) : 0;
     return finish(fd, TRANSPORT, count2, cargo);
@@ -12084,7 +12097,7 @@ td.spark-cell { width: 90px; }
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
     const count2 = selectShips(fd, ships);
     setTarget(fd, doc, target);
-    setSpeedBar(fd, settings.transportSpeed);
+    setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = DEPLOY;
     const cargo = count2 > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : 0;
     return finish(fd, DEPLOY, count2, cargo);
@@ -12094,7 +12107,7 @@ td.spark-cell { width: 90px; }
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
     const count2 = selectShips(fd, ships);
     setTarget(fd, doc, resolveTarget(save, fd.currentPlanet));
-    setSpeedBar(fd, save.speed);
+    setSpeedBar(fd, doc, save.speed);
     fd.mission = save.mission;
     const cargo = count2 > 0 ? loadCargo(fd, profile) : 0;
     return finish(fd, save.mission, count2, cargo);
@@ -12107,7 +12120,7 @@ td.spark-cell { width: 90px; }
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
     const count2 = selectShips(fd, cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip));
     setTarget(fd, doc, target);
-    setSpeedBar(fd, settings.transportSpeed);
+    setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = TRANSPORT;
     let cargo = 0;
     if (count2 > 0) {
@@ -12142,7 +12155,7 @@ td.spark-cell { width: 90px; }
     const here = fd.currentPlanet;
     const system = expeditionSystem(here.system, settings.expeditionSpread, { systems: universe.systems ?? 499, donut: universe.donutSystem ?? true }, rand);
     setTarget(fd, doc, { galaxy: here.galaxy, system, position: 16, type: 1 });
-    setSpeedBar(fd, 100);
+    setSpeedBar(fd, doc, 100);
     fd.expeditionTime = 1;
     const $ = pageWindow().jQuery;
     try {
@@ -12157,7 +12170,7 @@ td.spark-cell { width: 90px; }
     for (const [id, n] of Object.entries(last2.ships)) ships[Number(id)] = Math.min(n, left[Number(id)] ?? 0);
     const count2 = selectShips(fd, ships);
     setTarget(fd, doc, last2.target);
-    setSpeedBar(fd, last2.speed);
+    setSpeedBar(fd, doc, last2.speed);
     return finish(fd, last2.mission, count2, 0);
   }
   function selectionKey(fd) {
@@ -12185,7 +12198,7 @@ td.spark-cell { width: 90px; }
     const needed = capacity > 0 ? Math.ceil(Math.max(0, amount - othersCapacity) / capacity) : 0;
     const count2 = selectShips(fd, { ...manual, [cargoShip]: n });
     setTarget(fd, doc, target);
-    setSpeedBar(fd, settings.transportSpeed);
+    setSpeedBar(fd, doc, settings.transportSpeed);
     const code = mission === "transport" ? TRANSPORT : DEPLOY;
     fd.mission = code;
     let cargo = 0;
@@ -12220,7 +12233,7 @@ td.spark-cell { width: 90px; }
     const dest = Number(p.get("futdest"));
     const speed = Number(p.get("futspeed"));
     const state = { mode, first, dest: Number.isFinite(dest) && dest > 0 ? dest : null };
-    if (Number.isInteger(speed) && speed >= 10 && speed <= 100) state.speed = speed;
+    if (Number.isInteger(speed) && speed >= 5 && speed <= 100 && speed % 5 === 0) state.speed = speed;
     return state;
   }
   function repeatUrl(base3, cp, state) {
@@ -13499,11 +13512,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       String(profile.save?.type ?? 1)
     );
     const [misWrap, misSel] = selectField(doc, t("fleet.mission"), FLEETSAVE_MISSIONS.map((m) => [String(m), t(`mission.${m}`)]), String(profile.save?.mission ?? 6));
+    const half = halfSpeedSteps(doc, getDispatcher());
     const [spdWrap, spdSel] = selectField(
       doc,
       t("fleet.speed"),
-      Array.from({ length: 10 }, (_, i) => [String((i + 1) * 10), `${(i + 1) * 10}%`]),
-      String(profile.save?.speed ?? 10)
+      speedSteps(half).map((v) => [String(v), `${v}%`]),
+      String(nearestSpeed(profile.save?.speed ?? 10, half))
     );
     saveGrid.append(gWrap, sWrap, pWrap, typeWrap, misWrap, spdWrap);
     const saveShips = shipFields(o, profile.saveReserve.ships);
@@ -15083,7 +15097,8 @@ input.field { width: 190px; }
       const ships = store.get(SHIPS_INFO_KEY, {});
       const shipName2 = (id) => ships[String(id)]?.name || (t(`ship.${id}`) !== `ship.${id}` ? t(`ship.${id}`) : `#${id}`);
       const cargo = CARGO_SHIPS.map((id) => [String(id), shipName2(id)]);
-      const speeds = Array.from({ length: 10 }, (_, i) => [String((i + 1) * 10), `${(i + 1) * 10}%`]);
+      const half = halfSpeedSteps(o.doc);
+      const speeds = speedSteps(half).map((v) => [String(v), `${v}%`]);
       const dest = (current3, onPick) => {
         const box = el8("span", "control");
         box.append(bodyPicker(o.doc, { bodies: o.bodies ?? [], current: current3, moonWord: t("fleet.typeMoon"), none: t("fleet.none"), label: t("fleet.none"), onPick }));
@@ -15120,7 +15135,7 @@ input.field { width: 190px; }
         group(t("fleet.transportTitle"), fleetGlyph("transport")),
         row(t("fleet.mainShip"), t("settings.mainShipHint"), select(cargo, String(f.mainShip), (v) => set({ mainShip: Number(v) }))),
         row(t("fleet.secondShip"), t("settings.secondShipHint"), select([["0", t("fleet.none")], ...cargo], String(f.secondShip), (v) => set({ secondShip: Number(v) }))),
-        row(t("fleet.speed"), t("settings.speedHint"), select(speeds, String(f.transportSpeed), (v) => set({ transportSpeed: Number(v) }))),
+        row(t("fleet.speed"), t("settings.speedHint"), select(speeds, String(nearestSpeed(f.transportSpeed, half)), (v) => set({ transportSpeed: Number(v) }))),
         group(t("fleet.favTitle"), fleetGlyph("collect")),
         row(t("fleet.favTransport"), t("settings.favHint"), dest(f.favTransport ?? null, (id) => set({ favTransport: id }))),
         row(t("fleet.favDeploy"), t("settings.favHint"), dest(f.favDeploy ?? null, (id) => set({ favDeploy: id }))),
