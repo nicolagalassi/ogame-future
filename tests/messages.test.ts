@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
-import { byDay, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
+import { byDay, dayTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
 import { processMessages } from '../src/modules/messages';
 import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -262,7 +262,8 @@ describe('inbox page', () => {
 
     openJournal({ doc: document, store, now: 1793891482000 + 3600_000, locale: 'it', t });
     const root = document.getElementById('fut-journal')!.shadowRoot!;
-    (root.querySelectorAll('.tab')[4] as HTMLElement).click();
+    // The last 7 days (the tabs: kinds, Totale, then the periods).
+    [...root.querySelectorAll<HTMLElement>('.tab')].find((b) => b.textContent === '7 giorni')!.click();
     expect(root.textContent).toContain('Diario spedizioni');
     expect(root.textContent).toContain('Navi trovate');
     closeJournal(document);
@@ -425,6 +426,48 @@ describe('journal as a statement', () => {
     expect(root.querySelector('.col.on')).not.toBeNull();
     root.querySelector<HTMLButtonElement>('.card-head .act')!.click();
     expect(outs()).toEqual(['Risorse', 'Ritardo', 'Niente']);
+    closeJournal(document);
+  });
+});
+
+describe('journal: the day\'s total of every source', () => {
+  const at = (d: number, h: number) => new Date(2026, 10, d, h, 30).getTime();
+  const base = { coords: '1:1:16', size: 2, ships: {}, lost: {}, depletion: 0, lfXp: 0, artefacts: 0 };
+  const res = (r: Record<string, number>) => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0, ...r });
+  const entries = [
+    { ...base, kind: 'expedition', at: at(11, 9), result: 'resource', res: res({ metal: 1000 }) },
+    { ...base, kind: 'raid', at: at(11, 10), result: 'resource', res: res({ crystal: 2000 }), lost: { 204: 1 } },
+    { ...base, kind: 'discovery', at: at(11, 11), result: 'artefact', res: res({}), artefacts: 3 },
+    { ...base, kind: 'expedition', at: at(10, 9), result: 'resource', res: res({ deuterium: 100 }) },
+  ] as never[];
+
+  it('sums expeditions, raids and Orion in MSU per day, artefacts apart, most recent day first', () => {
+    const { days, sum } = dayTotals(entries, [{ at: at(11, 20), msu: 500 }, { at: at(9, 8), msu: -200 }], [new Date(2026, 10, 10).getTime(), Infinity]);
+    // Light fighter lost: 3k metal + 1k crystal = 4.5k MSU; the raid brought 3k MSU.
+    expect(days.map((d) => d.day)).toEqual([new Date(2026, 10, 11).getTime(), new Date(2026, 10, 10).getTime()]);
+    expect(days[0]).toMatchObject({ expedition: 1000, raid: 3000 - 4500, orion: 500, artefacts: 3, total: 1000 - 1500 + 500 });
+    expect(days[1]).toMatchObject({ expedition: 300, raid: 0, orion: 0, artefacts: 0, total: 300 });
+    // Orion of the 9th is outside the period.
+    expect(sum).toMatchObject({ expedition: 1300, raid: -1500, orion: 500, artefacts: 3, total: 300 });
+  });
+
+  it('opens on the Totale tab with the net and a line per day plus the sum', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'tot');
+    store.set(JOURNAL_KEY, Object.fromEntries(entries.map((e, i) => [String(i), e])));
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now: at(11, 22), locale: 'it', t, kind: 'total' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    expect(root.querySelector('.tab[aria-pressed="true"]')!.textContent).toBe('Totale');
+    // No Orion here: expeditions 1,3k plus raids −1,5k.
+    expect(root.querySelector('.hero-v')!.textContent).toBe('−200MSU');
+    const heads = [...root.querySelectorAll('table.totals th')].map((x) => x.textContent);
+    expect(heads).toEqual(['Giorno', 'Spedizioni', 'Raid', 'Artefatti', 'Totale']);
+    const rows = [...root.querySelectorAll('table.totals tr')].slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]!.classList.contains('sum')).toBe(true);
+    expect(rows[2]!.lastElementChild!.textContent).toBe('−200');
+    expect(rows[0]!.children[2]!.classList.contains('neg')).toBe(true);
     closeJournal(document);
   });
 });

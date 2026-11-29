@@ -378,6 +378,8 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
+/* Totale tab: the sum of each column as the last line, set apart by a rule. */
+table.totals tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700; color: var(--text); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: 2px; background: var(--accent); opacity: 0.55; }
