@@ -4,12 +4,12 @@ import { WINDOW_TOKENS } from '../../core/sheet';
  * OGLight's limiter does. We lower each ship's maximum (the game's `rel` attribute) and
  * the game's "all ships" button by the rule; the jump is still the player's click on
  * the game's own button. No request of ours. A small switch in the dialog turns the rule
- * on or off (a setting of ours, not a game action).
+ * on or off (a setting of ours, not a game action); the rule itself is set in the moon's Regole, the
+ * one place for every reserve (Nicola, 2026-11-29: the fields in the dialog were removed).
  */
 import type { Store } from '../../core/storage';
-import { parseAmount, profileFor, PROFILES_KEY, SETTINGS_KEY } from '../../engines/fleet';
+import { profileFor, SETTINGS_KEY } from '../../engines/fleet';
 import { iconSvg } from './icons';
-import { groupInt, groupWhileTyping } from '../../core/format';
 import { pageWindow } from '../../data/fleet-dispatcher';
 import { loadProfiles, loadSettings } from './index';
 
@@ -19,8 +19,6 @@ const STYLE = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-jgkeep, .fut-jgbar { ${WINDOW_TOKENS} }
 .fut-jgkeep { color: #FF9A6B; font: 11px Arial, sans-serif; text-align: right; }
-.fut-jgkeep input { box-sizing: border-box; display: block; width: 100%; max-width: 84px; margin: 2px 0 0 auto; height: 20px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg); color: var(--text); font: 11px Arial, sans-serif; text-align: right; }
-.fut-jgkeep input:focus { outline: none; border-color: var(--accent); }
 .fut-jgbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 4px 0; font: 11px Arial, sans-serif; color: var(--label); }
 .fut-jgbar > span { margin-right: auto; }
 .fut-jgbar button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--bg); color: var(--muted); font: 11px Arial, sans-serif; cursor: pointer; }
@@ -31,13 +29,9 @@ const STYLE = `
 .fut-jgbar button[aria-checked="true"] { border-color: #1F5A68; color: var(--text); }
 .fut-jgbar button[aria-checked="true"] .track { background: var(--accent); }
 .fut-jgbar button[aria-checked="true"] .track::after { transform: translateX(8px); background: #06222A; }
-.fut-jgbar button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
 `;
 
-/** Whether the gate's rule is being edited in the dialog (ships to keep, one field per ship). */
-let editing = false;
-
-export function applyJumpgateReserve(doc: Document, store: Store, bodyId: number, t: T): number {
+export function applyJumpgateReserve(doc: Document, store: Store, bodyId: number, t: T, onOpenRules?: () => void): number {
   const gate = doc.getElementById('jumpgate');
   if (!gate || doc.getElementById('jumpgateNotReady')) return 0;
   if (!doc.getElementById('fut-jg-style')) {
@@ -75,41 +69,16 @@ export function applyJumpgateReserve(doc: Document, store: Store, bodyId: number
       row.append(note);
     }
     note.title = t('fleet.jumpgateKeep');
-    if (editing) {
-      // The rule itself, edited where it is used: how many of this ship stay on the moon.
-      const field = doc.createElement('input');
-      field.type = 'text';
-      field.inputMode = 'numeric';
-      field.placeholder = t('fleet.jumpgateStay');
-      field.title = t('fleet.jumpgateKeep');
-      // Thousands grouped as in every other number field (the page's own language).
-      field.value = stored[id] ? groupInt(stored[id], doc.documentElement.lang || 'it') : '';
-      groupWhileTyping(field, doc.documentElement.lang || 'it');
-      field.setAttribute('aria-label', t('fleet.jumpgateKeep'));
-      field.setAttribute('autocomplete', 'off');
-      for (const ev of ['keydown', 'keyup', 'keypress']) field.addEventListener(ev, (e) => e.stopPropagation());
-      field.addEventListener('change', () => {
-        const profiles = loadProfiles(store);
-        const profile = profileFor(profiles, bodyId);
-        const gateRule = { ...profile.gate };
-        const n = parseAmount(field.value);
-        if (n > 0) gateRule[id] = n;
-        else delete gateRule[id];
-        profiles[String(bodyId)] = { ...profile, gate: gateRule };
-        store.set(PROFILES_KEY, profiles);
-        applyJumpgateReserve(doc, store, bodyId, t);
-      });
-      note.replaceChildren(field);
-    } else note.textContent = keep ? `−${keep.toLocaleString()}` : '';
+    note.textContent = keep ? `−${keep.toLocaleString()}` : '';
     all[id] = amount;
   });
   gate.querySelector('#sendall')?.setAttribute('onclick', `setMaxIntInput("#jumpgateForm", ${JSON.stringify(all)})`);
-  switchBar(doc, gate, store, bodyId, t, on, kept);
+  switchBar(doc, gate, store, bodyId, t, on, kept, onOpenRules);
   return kept;
 }
 
-/** "Restano qui N navi", the rule's switch and the pen that opens the rule's fields on the ship rows. */
-function switchBar(doc: Document, gate: HTMLElement, store: Store, bodyId: number, t: T, on: boolean, kept: number): void {
+/** "Restano qui N navi", the rule's switch and the button that opens this moon's Regole (where the rule is set). */
+function switchBar(doc: Document, gate: HTMLElement, store: Store, bodyId: number, t: T, on: boolean, kept: number, onOpenRules?: () => void): void {
   let bar = gate.querySelector<HTMLElement>('.fut-jgbar');
   if (!bar) {
     bar = doc.createElement('div');
@@ -128,31 +97,32 @@ function switchBar(doc: Document, gate: HTMLElement, store: Store, bodyId: numbe
   toggle.addEventListener('click', (e) => {
     e.preventDefault();
     store.set(SETTINGS_KEY, { ...loadSettings(store), gateOn: !loadSettings(store).gateOn });
-    applyJumpgateReserve(doc, store, bodyId, t);
+    applyJumpgateReserve(doc, store, bodyId, t, onOpenRules);
   });
-  const edit = doc.createElement('button');
-  edit.type = 'button';
-  edit.setAttribute('aria-pressed', String(editing));
-  edit.title = t('fleet.jumpgateEdit');
-  edit.setAttribute('aria-label', edit.title);
-  edit.innerHTML = iconSvg('rules', 15);
-  edit.addEventListener('click', (e) => {
-    e.preventDefault();
-    editing = !editing;
-    applyJumpgateReserve(doc, store, bodyId, t);
-  });
-  bar.replaceChildren(label, toggle, edit);
+  bar.replaceChildren(label, toggle);
+  if (onOpenRules) {
+    const rules = doc.createElement('button');
+    rules.type = 'button';
+    rules.title = t('fleet.jumpgateEdit');
+    rules.setAttribute('aria-label', rules.title);
+    rules.innerHTML = iconSvg('rules', 15);
+    rules.addEventListener('click', (e) => {
+      e.preventDefault();
+      onOpenRules();
+    });
+    bar.append(rules);
+  }
 }
 
 /** Wraps the game's initJumpgate (called when the dialog content arrives), like OGLight. */
-export function watchJumpgate(doc: Document, store: Store, bodyId: number, t: T): void {
+export function watchJumpgate(doc: Document, store: Store, bodyId: number, t: T, onOpenRules?: () => void): void {
   const win = pageWindow() as unknown as { initJumpgate?: (...args: unknown[]) => unknown };
   const original = win.initJumpgate;
   if (typeof original !== 'function' || (original as { futHooked?: boolean }).futHooked) return;
   const wrapped = function (this: unknown, ...args: unknown[]) {
     const result = original.apply(this, args);
     try {
-      applyJumpgateReserve(doc, store, bodyId, t);
+      applyJumpgateReserve(doc, store, bodyId, t, onOpenRules);
     } catch {
       /* never break the game's dialog */
     }

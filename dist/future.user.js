@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.196
+// @version      0.3.197
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2379,8 +2379,7 @@
     "settings.totalView": "Totale nel riepilogo",
     "settings.totalViewHint": "La riga di somma sotto i pianeti: in MSU (metallo:cristallo:deuterio 3:2:1) oppure le tre risorse sommate alla pari.",
     "planetMenu.building": "Costruzione in corso",
-    "fleet.jumpgateStay": "restano",
-    "fleet.jumpgateEdit": "Riserva del portale: scegli quante navi restano su questa luna",
+    "fleet.jumpgateEdit": "Riserva del portale: apre le Regole di questa luna, dove scegli quante navi restano",
     "fleet.err.noDefault": "Accentra: nessuna luna principale. Sceglila nelle Impostazioni (ingranaggio) o scegli un corpo nel menu Accentra.",
     "fleet.invert": "Inverti la selezione di questa nave",
     "settings.section.galaxy": "Galassia",
@@ -3566,8 +3565,7 @@
     "settings.totalView": "Sum in the totals",
     "settings.totalViewHint": "The sum row under the planets: in MSU (metal:crystal:deuterium 3:2:1) or the three resources added as equals.",
     "planetMenu.building": "Construction in progress",
-    "fleet.jumpgateStay": "stay",
-    "fleet.jumpgateEdit": "Jump gate reserve: set how many ships stay on this moon",
+    "fleet.jumpgateEdit": "Jump gate reserve: opens this moon’s Rules, where you choose how many ships stay",
     "fleet.err.noDefault": "Expedition collection: no main moon. Choose it in the Settings (gear) or pick a body in the Collection menu.",
     "fleet.invert": "Invert this ship's selection",
     "settings.section.galaxy": "Galaxy",
@@ -4753,8 +4751,7 @@
     "settings.totalView": "Somme dans les totaux",
     "settings.totalViewHint": "La ligne de somme sous les planètes : en MSU (métal:cristal:deutérium 3:2:1) ou les trois ressources additionnées à parts égales.",
     "planetMenu.building": "Construction en cours",
-    "fleet.jumpgateStay": "restent",
-    "fleet.jumpgateEdit": "Réserve de la porte de saut : choisissez combien de vaisseaux restent sur cette lune",
+    "fleet.jumpgateEdit": "Réserve de la porte de saut : ouvre les Règles de cette lune, où vous choisissez combien de vaisseaux restent",
     "fleet.err.noDefault": "Collecte des expéditions : pas de lune principale. Choisissez-la dans les Paramètres (engrenage) ou choisissez un corps dans le menu Collecte.",
     "fleet.invert": "Inverser la sélection de ce vaisseau",
     "settings.section.galaxy": "Galaxie",
@@ -5940,8 +5937,7 @@
     "settings.totalView": "Summe in der Übersicht",
     "settings.totalViewHint": "Die Summenzeile unter den Planeten: in MSU (Metall:Kristall:Deuterium 3:2:1) oder die drei Rohstoffe gleich gewichtet addiert.",
     "planetMenu.building": "Bau läuft",
-    "fleet.jumpgateStay": "bleiben",
-    "fleet.jumpgateEdit": "Sprungtor-Reserve: wie viele Schiffe auf diesem Mond bleiben",
+    "fleet.jumpgateEdit": "Sprungtor-Reserve: öffnet die Regeln dieses Mondes, dort wählst du, wie viele Schiffe bleiben",
     "fleet.err.noDefault": "Expeditionssammlung: kein Hauptmond. In den Einstellungen (Zahnrad) wählen oder im Sammlungsmenü einen Körper wählen.",
     "fleet.invert": "Auswahl dieses Schiffs umkehren",
     "settings.section.galaxy": "Galaxie",
@@ -18963,8 +18959,6 @@ td.pos { color: var(--ok); }
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-jgkeep, .fut-jgbar { ${WINDOW_TOKENS} }
 .fut-jgkeep { color: #FF9A6B; font: 11px Arial, sans-serif; text-align: right; }
-.fut-jgkeep input { box-sizing: border-box; display: block; width: 100%; max-width: 84px; margin: 2px 0 0 auto; height: 20px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--bg); color: var(--text); font: 11px Arial, sans-serif; text-align: right; }
-.fut-jgkeep input:focus { outline: none; border-color: var(--accent); }
 .fut-jgbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 4px 0; font: 11px Arial, sans-serif; color: var(--label); }
 .fut-jgbar > span { margin-right: auto; }
 .fut-jgbar button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--bg); color: var(--muted); font: 11px Arial, sans-serif; cursor: pointer; }
@@ -18975,10 +18969,8 @@ td.pos { color: var(--ok); }
 .fut-jgbar button[aria-checked="true"] { border-color: #1F5A68; color: var(--text); }
 .fut-jgbar button[aria-checked="true"] .track { background: var(--accent); }
 .fut-jgbar button[aria-checked="true"] .track::after { transform: translateX(8px); background: #06222A; }
-.fut-jgbar button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
 `;
-  var editing = false;
-  function applyJumpgateReserve(doc, store, bodyId, t) {
+  function applyJumpgateReserve(doc, store, bodyId, t, onOpenRules) {
     const gate = doc.getElementById("jumpgate");
     if (!gate || doc.getElementById("jumpgateNotReady")) return 0;
     if (!doc.getElementById("fut-jg-style")) {
@@ -19014,37 +19006,14 @@ td.pos { color: var(--ok); }
         row.append(note);
       }
       note.title = t("fleet.jumpgateKeep");
-      if (editing) {
-        const field = doc.createElement("input");
-        field.type = "text";
-        field.inputMode = "numeric";
-        field.placeholder = t("fleet.jumpgateStay");
-        field.title = t("fleet.jumpgateKeep");
-        field.value = stored[id] ? groupInt(stored[id], doc.documentElement.lang || "it") : "";
-        groupWhileTyping(field, doc.documentElement.lang || "it");
-        field.setAttribute("aria-label", t("fleet.jumpgateKeep"));
-        field.setAttribute("autocomplete", "off");
-        for (const ev of ["keydown", "keyup", "keypress"]) field.addEventListener(ev, (e) => e.stopPropagation());
-        field.addEventListener("change", () => {
-          const profiles = loadProfiles(store);
-          const profile = profileFor(profiles, bodyId);
-          const gateRule = { ...profile.gate };
-          const n = parseAmount(field.value);
-          if (n > 0) gateRule[id] = n;
-          else delete gateRule[id];
-          profiles[String(bodyId)] = { ...profile, gate: gateRule };
-          store.set(PROFILES_KEY, profiles);
-          applyJumpgateReserve(doc, store, bodyId, t);
-        });
-        note.replaceChildren(field);
-      } else note.textContent = keep ? `−${keep.toLocaleString()}` : "";
+      note.textContent = keep ? `−${keep.toLocaleString()}` : "";
       all2[id] = amount;
     });
     gate.querySelector("#sendall")?.setAttribute("onclick", `setMaxIntInput("#jumpgateForm", ${JSON.stringify(all2)})`);
-    switchBar(doc, gate, store, bodyId, t, on, kept);
+    switchBar(doc, gate, store, bodyId, t, on, kept, onOpenRules);
     return kept;
   }
-  function switchBar(doc, gate, store, bodyId, t, on, kept) {
+  function switchBar(doc, gate, store, bodyId, t, on, kept, onOpenRules) {
     let bar = gate.querySelector(".fut-jgbar");
     if (!bar) {
       bar = doc.createElement("div");
@@ -19063,29 +19032,30 @@ td.pos { color: var(--ok); }
     toggle.addEventListener("click", (e) => {
       e.preventDefault();
       store.set(SETTINGS_KEY, { ...loadSettings(store), gateOn: !loadSettings(store).gateOn });
-      applyJumpgateReserve(doc, store, bodyId, t);
+      applyJumpgateReserve(doc, store, bodyId, t, onOpenRules);
     });
-    const edit = doc.createElement("button");
-    edit.type = "button";
-    edit.setAttribute("aria-pressed", String(editing));
-    edit.title = t("fleet.jumpgateEdit");
-    edit.setAttribute("aria-label", edit.title);
-    edit.innerHTML = iconSvg("rules", 15);
-    edit.addEventListener("click", (e) => {
-      e.preventDefault();
-      editing = !editing;
-      applyJumpgateReserve(doc, store, bodyId, t);
-    });
-    bar.replaceChildren(label, toggle, edit);
+    bar.replaceChildren(label, toggle);
+    if (onOpenRules) {
+      const rules = doc.createElement("button");
+      rules.type = "button";
+      rules.title = t("fleet.jumpgateEdit");
+      rules.setAttribute("aria-label", rules.title);
+      rules.innerHTML = iconSvg("rules", 15);
+      rules.addEventListener("click", (e) => {
+        e.preventDefault();
+        onOpenRules();
+      });
+      bar.append(rules);
+    }
   }
-  function watchJumpgate(doc, store, bodyId, t) {
+  function watchJumpgate(doc, store, bodyId, t, onOpenRules) {
     const win2 = pageWindow();
     const original = win2.initJumpgate;
     if (typeof original !== "function" || original.futHooked) return;
     const wrapped = function(...args) {
       const result = original.apply(this, args);
       try {
-        applyJumpgateReserve(doc, store, bodyId, t);
+        applyJumpgateReserve(doc, store, bodyId, t, onOpenRules);
       } catch {
       }
       return result;
@@ -22596,7 +22566,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         if (id) location.assign(switchBodyUrl(location.href, id));
       };
       registerActions(document, store, t, { "planet.prev": () => go(true), "planet.next": () => go(false) });
-      watchJumpgate(document, store, currentId, t);
+      watchJumpgate(document, store, currentId, t, () => openFutureSettings("bodies"));
     }
     if (currentId) {
       watchTechPages({
