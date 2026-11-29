@@ -26,6 +26,9 @@ import type { T } from '../../core/i18n';
 import { ensureMarksStyle, flagButton } from '../marks/picker';
 
 export const SPY_PANEL_ID = 'fut-spypanel';
+/** Status chips in the name cell, most telling first (an unknown one after these). */
+const CHIP_ORDER = ['vacation', 'banned', 'admin', 'noob', 'strong', 'outlaw', 'inactive', 'longinactive', 'honorableTarget'];
+const chipRank = (s: string) => (CHIP_ORDER.includes(s) ? CHIP_ORDER.indexOf(s) : CHIP_ORDER.length);
 const VIEW_KEY = 'spy.view';
 /** Settings: show the reports the alliance shared (default yes). */
 export const SPY_SHARED_KEY = 'spy.shared';
@@ -371,11 +374,14 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
         const name = el('a', 'fut-sp-name overlay', e.playerName || '?');
         name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
         name.dataset.overlayTitle = t('spy.report');
-        const chips = e.statuses.filter((x) => x !== 'active').map((st) => t(`spy.status.${st}`));
+        // Most telling first: what forbids or limits an attack (vacation, ban, noob, strong) must never be the
+        // chip that runs out of room; «ally» and the honour marks give way first.
+        const statuses = e.statuses.filter((x) => x !== 'active').sort((a, b) => chipRank(a) - chipRank(b));
+        const chips = statuses.map((st) => t(`spy.status.${st}`));
         if (e.shared) chips.push(t('spy.shared'));
         name.title = [t('spy.reportHint', { name: e.playerName || '?' }), chips.join(' · ')].filter(Boolean).join('\n');
         line1.append(name);
-        for (const st of e.statuses.filter((x) => x !== 'active')) line1.append(el('span', `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+        for (const st of statuses) line1.append(el('span', `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
         if (e.shared) {
           const ally = el('span', 'fut-sp-st st-shared', t('spy.shared'));
           ally.title = t('spy.sharedHint');

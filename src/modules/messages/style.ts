@@ -240,8 +240,8 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
 #fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; }
 #fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
-#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 12px; padding: 0 2px; border-radius: 6px; box-sizing: border-box;
-  background: #FFF4F1; color: #5A1408; font: 700 9px/12px Verdana, Arial, sans-serif; text-align: center; }
+#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 13px; padding: 0 2px; border-radius: 7px; box-sizing: border-box;
+  background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
 .fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
 .fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
 #fut-spypanel .fut-sp-sim { color: var(--sim); }

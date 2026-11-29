@@ -132,7 +132,9 @@ describe('own attacks in the spy table', () => {
     // The name comes first; the status chips sit after it and its tooltip lists them too.
     const line = bob.querySelector('.fut-sp-wholine')!;
     expect(line.firstElementChild?.classList.contains('fut-sp-name')).toBe(true);
-    expect(line.querySelector<HTMLElement>('.fut-sp-name')!.title).toContain('i · v');
+    expect(line.querySelector<HTMLElement>('.fut-sp-name')!.title).toContain('v · i');
+    // Vacation first: it is never the chip that runs out of room.
+    expect([...line.querySelectorAll('.fut-sp-st')].map((c) => c.textContent)).toEqual(['v', 'i']);
   });
 });
 

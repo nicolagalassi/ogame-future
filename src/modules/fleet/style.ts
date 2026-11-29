@@ -215,6 +215,16 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-fcl.short .n { color: var(--warn); }
 .fut-fcl.none { border-style: dashed; }
 .fut-fcl.none .pic { opacity: 0.3; filter: grayscale(1); }
+/* Lit tiles: framed in the accent, their place in the mix in the top-right corner (1 used first). */
+.fut-fcl { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-fcl:active { transform: scale(0.97); }
+.fut-fcl[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-fcl[aria-pressed="true"] .pic { opacity: 1; }
+.fut-fcl .ord { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--accent); color: var(--on-accent);
+  font-size: 10px; font-style: normal; font-weight: 700; line-height: 14px; text-align: center; }
+/* The planet list picks the destination (ships chosen): a crosshair on the other bodies, a dashed yellow frame (the bar's accent) on the one picked. */
+#planetList.fut-fpickdest a.planetlink:not(.active), #planetList.fut-fpickdest a.moonlink:not(.active) { cursor: crosshair; }
+#planetbarcomponent #planetList a.fut-fpicked { outline: 2px dashed #F2D04A; outline-offset: -3px; }
 
 /* Fingers: bigger targets, no key letters. */
 @media (pointer: coarse) {

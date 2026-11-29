@@ -9,7 +9,7 @@
 import {
   EMPTY_RESERVE,
   cargoLoad,
-  cargoCount,
+  cargoMix,
   cargoShipsFor,
   deliveryLoad,
   expeditionFleet,
@@ -119,6 +119,12 @@ function selectShips(fd: FleetDispatcher, ships: Record<number, number>): number
   return total;
 }
 
+/**
+ * The ships the player had picked by hand when a cargo tile first prepared the fleet: the next tile
+ * (a mix: CP, then Pathfinder…) starts again from them, not from the selection our click made.
+ */
+const handPicked = new WeakMap<FleetDispatcher, Record<number, number>>();
+
 /** Clears ships and cargo when they were put there by one of our buttons (not by the player). */
 export function clearOurSelection(fd: FleetDispatcher): boolean {
   const key = selectionKey(fd);
@@ -126,6 +132,7 @@ export function clearOurSelection(fd: FleetDispatcher): boolean {
   fd.resetShips();
   fd.resetCargo();
   ourSelection.delete(fd);
+  handPicked.delete(fd);
   fd.refresh();
   return true;
 }
@@ -306,10 +313,11 @@ function playerSelection(fd: FleetDispatcher): Record<number, number> | null {
 }
 
 /**
- * Plain Trasporto / Schiera towards any coordinates, with the resources the player picked and
- * the cargo ship the player chose (CL / CP): as many of it as the resources need, after what the
- * ships already picked by hand can carry. Ships picked by hand stay (the player chose them). The ships
- * reserve applies to the cargo ships Future adds (`keep`, Nicola 2026-11-26); the resources are the ones picked.
+ * Plain Trasporto / Schiera towards any coordinates, with the resources the player picked and the cargo
+ * ships the player lit, in that order (CP, then Pathfinder…): each kind covers what the ones before it
+ * cannot, after what the ships already picked by hand can carry. Ships picked by hand stay (the player
+ * chose them), also across several tiles. The ships reserve applies to the cargo ships Future adds
+ * (`keep`, Nicola 2026-11-26); the resources are the ones picked.
  */
 export function prepareSend(
   fd: FleetDispatcher,
@@ -318,26 +326,32 @@ export function prepareSend(
   target: Target,
   pick: ResourcePick,
   mission: 'transport' | 'deploy',
-  cargoShip: number,
+  cargoShips: number | readonly number[],
   keep: Record<string, number> = {},
   keepRes: Resources = { metal: 0, crystal: 0, deuterium: 0 },
 ): PrepareResult & { missing: number } {
+  const order = [...new Set(typeof cargoShips === 'number' ? [cargoShips] : cargoShips)];
   // The resources reserve stays home: only what is above it can be picked (Nicola, 2026-11-26).
   const all = onPlanet(fd);
   const here = { metal: Math.max(0, all.metal - keepRes.metal), crystal: Math.max(0, all.crystal - keepRes.crystal), deuterium: Math.max(0, all.deuterium - keepRes.deuterium) };
   const wanted = pickedLoad(here, pick, 0, Number.MAX_SAFE_INTEGER);
   const amount = wanted.metal + wanted.crystal + wanted.deuterium;
-  const manual = playerSelection(fd) ?? {};
-  const already = manual[cargoShip] ?? 0;
-  delete manual[cargoShip];
+  const picked = playerSelection(fd);
+  if (picked) handPicked.set(fd, picked);
+  const manual = { ...(picked ?? handPicked.get(fd) ?? {}) };
+  // Hand-picked ships of a lit kind: at least that many of it; the others keep their room.
+  const minimum: Record<number, number> = {};
+  for (const id of order) {
+    if (manual[id]) minimum[id] = manual[id]!;
+    delete manual[id];
+  }
   const othersCapacity = Object.entries(manual).reduce((sum, [id, n]) => sum + n * shipCapacity(fd, Number(id)), 0);
-  const available = Math.max(0, (shipsOnPlanet(fd)[String(cargoShip)] ?? 0) - (keep[String(cargoShip)] ?? 0));
-  const capacity = shipCapacity(fd, cargoShip);
-  if (!available && !Object.keys(manual).length) return { ok: false, reason: 'fleet.err.noCargoShip', ships: 0, cargo: 0, missing: 0 };
+  const have = shipsOnPlanet(fd);
+  const stock = order.map((id) => ({ id, available: Math.max(0, (have[String(id)] ?? 0) - (keep[String(id)] ?? 0)), capacity: shipCapacity(fd, id) }));
+  if (!stock.some((x) => x.available > 0) && !Object.keys(manual).length) return { ok: false, reason: 'fleet.err.noCargoShip', ships: 0, cargo: 0, missing: 0 };
   if (mission === 'transport' && amount <= 0) return { ok: false, reason: 'fleet.err.nothingPicked', ships: 0, cargo: 0, missing: 0 };
-  const n = cargoCount(amount, othersCapacity, capacity, available, already);
-  const needed = capacity > 0 ? Math.ceil(Math.max(0, amount - othersCapacity) / capacity) : 0;
-  const count = selectShips(fd, { ...manual, [cargoShip]: n });
+  const mix = cargoMix(Math.max(0, amount - othersCapacity), order, stock, minimum);
+  const count = selectShips(fd, { ...manual, ...mix.ships });
   setTarget(fd, doc, target);
   setSpeedBar(fd, doc, settings.transportSpeed);
   const code = mission === 'transport' ? TRANSPORT : DEPLOY;
@@ -350,16 +364,23 @@ export function prepareSend(
     fd.cargoDeuterium = load.deuterium;
     cargo = load.metal + load.crystal + load.deuterium;
   }
-  return { ...finish(fd, code, count, cargo), missing: Math.max(0, needed - n) };
+  return { ...finish(fd, code, count, cargo), missing: mix.missing };
 }
 
 /**
  * Plain Trasporto / Schiera with ships picked by hand: the game's form takes the panel's
  * destination and mission, so "Avanti" opens page 2 on it. Ships and resources stay as they are.
  */
-export function aimSend(fd: FleetDispatcher, doc: Document, target: Target, mission: 'transport' | 'deploy'): void {
+export function aimSend(fd: FleetDispatcher, doc: Document, target: Target, mission: 'transport' | 'deploy' | null): void {
   setTarget(fd, doc, target);
-  fd.mission = mission === 'transport' ? TRANSPORT : DEPLOY;
+  if (mission) fd.mission = mission === 'transport' ? TRANSPORT : DEPLOY;
+  // The game's status bar (mission, destination) follows; its refresh only redraws the page, no request.
+  fd.refresh();
+}
+
+/** Whether the ships picked now are the player's own (by hand), not those one of our buttons selected. */
+export function pickedByHand(fd: FleetDispatcher): boolean {
+  return playerSelection(fd) !== null;
 }
 
 /** What was just sent, to offer it again later. */
