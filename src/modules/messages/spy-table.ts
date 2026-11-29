@@ -19,6 +19,7 @@ import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import type { LfBonuses } from '../../data/bonuses';
 import { dismissSpy, raidWaves, SPY_BOARD_KEY, SPY_DISMISSED_KEY, targetRows, type Base, type SpyBoard, type SpyDismissed, type TargetRow, type Universe } from '../../engines/raids';
 import { teamKeyOf } from '../../data/ptre';
+import { EVENTS_KEY, raidsByPlace, type Events } from '../../data/events';
 import { SIM_KEY, SIM_TOOLS, simLink, simPrefill, simTool } from '../../engines/sim-links';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
@@ -173,7 +174,9 @@ export function mountSpyPanel(o: SpyPanelOptions): void {
   if (!COLS.includes(view.sort)) view.sort = 'loot';
   view.cols = columnOrder(view.cols);
   const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get<Record<string, number>>(PTRE_SENT_KEY, {})).length];
-  const sig = JSON.stringify([Object.values(board).map((e) => e.id), view, prefs, Math.floor((o.now?.() ?? Date.now()) / 60_000)]);
+  // Own attacks in flight (stored event list): the table redraws when that list lands after the page load.
+  const raids = [...raidsByPlace(o.store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
+  const sig = JSON.stringify([Object.values(board).map((e) => e.id), view, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 60_000)]);
   if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
   // Keep the keyboard where it was across the redraw.
   const focus = (doc.activeElement as HTMLElement | null)?.closest(`#${SPY_PANEL_ID}`) ? (doc.activeElement as HTMLElement).dataset.focus : undefined;
@@ -225,6 +228,9 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const here: Base | null = Number(meta('id')) > 0 ? { id: Number(meta('id')), name: meta('name'), coords: meta('coordinates'), moon: meta('type') === 'moon' } : null;
   const baseName = (b: Base) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || '';
   const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${spy.ptre ? 130 : 104}px`;
+  // The player's own attacks on their way to each target, or flying home from it (stored event list, no call).
+  const raids = raidsByPlace(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], now);
+  const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 
   const panel = el('div', 'fut-sp');
   panel.id = SPY_PANEL_ID;
@@ -325,7 +331,10 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   rows.forEach((r, index) => {
     const e = r.entry;
     const [g, s, p] = e.coords.split(':');
-    const row = line(defended(r) ? 'defended' : '');
+    const raid = raids.get(`${e.coords}|${e.moon ? 'm' : 'p'}`);
+    const raidState = raid?.going ? 'going' : raid?.back ? 'back' : '';
+    const raidText = !raid ? '' : raid.going ? t('spy.raidGoing', { n: raid.going, time: clock(raid.first!) }) : raid.back ? t('spy.raidBack', { n: raid.back }) : '';
+    const row = line([defended(r) ? 'defended' : '', raidState ? `raid-${raidState}` : ''].filter(Boolean).join(' '));
     const open = expanded.has(e.key);
     const from = here ?? r.base;
     // The game's Fleet page towards this target, attack mission; `n` ships of `id` only from the raid links.
@@ -356,18 +365,23 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
       target: () => {
         // The name opens the full report in the game's own window.
         const c = el('div', 'fut-sp-c fut-sp-who');
+        // The name comes first and keeps its room: the status chips after it sit on one line that hides
+        // whichever chip does not fit (they wrap onto a clipped second line), never the name (Nicola).
+        const line1 = el('span', 'fut-sp-wholine');
         const name = el('a', 'fut-sp-name overlay', e.playerName || '?');
         name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
         name.dataset.overlayTitle = t('spy.report');
-        name.title = t('spy.reportHint', { name: e.playerName || '?' });
-        c.append(name);
-        for (const st of e.statuses.filter((x) => x !== 'active')) c.append(el('span', `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+        const chips = e.statuses.filter((x) => x !== 'active').map((st) => t(`spy.status.${st}`));
+        if (e.shared) chips.push(t('spy.shared'));
+        name.title = [t('spy.reportHint', { name: e.playerName || '?' }), chips.join(' · ')].filter(Boolean).join('\n');
+        line1.append(name);
+        for (const st of e.statuses.filter((x) => x !== 'active')) line1.append(el('span', `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
         if (e.shared) {
           const ally = el('span', 'fut-sp-st st-shared', t('spy.shared'));
           ally.title = t('spy.sharedHint');
-          c.append(ally);
+          line1.append(ally);
         }
-        c.append(flagButton({ doc, store, t }, e.playerId, e.playerName));
+        c.append(line1, flagButton({ doc, store, t }, e.playerId, e.playerName));
         return c;
       },
       loot: () => {
@@ -399,11 +413,23 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
     more.setAttribute('aria-expanded', String(open));
     more.setAttribute('aria-controls', `fut-sp-w-${index}`);
     acts.append(more);
+    // An own attack flying there: the sword lights up (going) or is outlined (on its way home), the
+    // count and the first landing in its tooltip, so with many targets the player sees which are hit.
     if (from) {
       const base = from;
-      acts.append(iconButton('fut-sp-attack', 'sword', t('spy.attackHint', { name: baseName(base) }), () => {
+      const hint = t('spy.attackHint', { name: baseName(base) });
+      const sword = iconButton(`fut-sp-attack${raidState ? ` ${raidState}` : ''}`, 'sword', raidText ? `${raidText} · ${hint}` : hint, () => {
         doc.location.assign(attackUrl(0, 203));
-      }));
+      });
+      if (raid?.going && raid.going > 1) sword.append(el('span', 'fut-sp-raidn', String(raid.going)));
+      acts.append(sword);
+    } else if (raidState) {
+      const mark = el('span', `fut-sp-ib fut-sp-attack ${raidState}`);
+      mark.title = raidText;
+      mark.setAttribute('role', 'img');
+      mark.setAttribute('aria-label', raidText);
+      mark.append(icon(doc, 'sword', 14));
+      acts.append(mark);
     }
     if (e.apiKey) {
       const key = e.apiKey;

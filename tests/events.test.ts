@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventsByBody, loadEventsOnPageLoad, parseEventRows, EVENT_LIST_PATH, EVENTS_KEY, type Events } from '../src/data/events';
+import { eventsByBody, raidsByPlace, loadEventsOnPageLoad, parseEventRows, EVENT_LIST_PATH, EVENTS_KEY, type Events } from '../src/data/events';
 import { NetworkGuard } from '../src/core/guard';
 import { MemoryStore, Store } from '../src/core/storage';
 import { EVENT_LIST_V12 } from './event-list-v12';
@@ -66,6 +66,30 @@ describe('event list per body', () => {
     const later = eventsByBody(parseEventRows(box, 0), 200_000, own);
     expect(later.get('1:2:3|p')!.own).toContainEqual({ mission: 3, way: 'back', count: 1, first: 300_000 });
     expect(later.has('1:2:3|m')).toBe(false);
+  });
+
+  it('lists the player\'s own attacks per target: going (counted once with their return row) and flying home', () => {
+    const box = document.createElement('div');
+    box.innerHTML = table([
+      // Attack still going: its outbound and return rows.
+      row({ mission: 1, side: 'friendly', at: 500, from: '1:2:3', to: '4:4:4', ships: 30 }),
+      row({ mission: 1, side: 'friendly', back: true, at: 900, from: '1:2:3', to: '4:4:4', ships: 30 }),
+      // A second attack on the same planet, earlier, from the moon.
+      row({ mission: 1, side: 'friendly', at: 400, from: '1:2:3', fromType: 'moon', to: '4:4:4', ships: 12 }),
+      row({ mission: 1, side: 'friendly', back: true, at: 800, from: '1:2:3', fromType: 'moon', to: '4:4:4', ships: 12 }),
+      // An attack on a moon that already landed: only its return row is left.
+      row({ mission: 1, side: 'friendly', back: true, at: 600, from: '1:2:3', to: '5:5:5', toType: 'moon', ships: 8 }),
+      // Not raids: an own espionage, a hostile attack, an attack on a debris field.
+      row({ mission: 6, side: 'friendly', at: 100, from: '1:2:3', to: '6:6:6' }),
+      row({ mission: 1, side: 'hostile', at: 100, from: '9:9:9', to: '1:2:3' }),
+      row({ mission: 1, side: 'friendly', at: 100, from: '1:2:3', to: '7:7:7', toType: 'tf' }),
+    ]);
+    const raids = raidsByPlace(parseEventRows(box, 0), 0);
+    expect(raids.get('4:4:4|p')).toEqual({ going: 2, first: 400_000, back: 0 });
+    expect(raids.get('5:5:5|m')).toEqual({ going: 0, first: null, back: 1 });
+    expect([...raids.keys()].sort()).toEqual(['4:4:4|p', '5:5:5|m']);
+    // Both landed: they are flying home.
+    expect(raidsByPlace(parseEventRows(box, 0), 550_000).get('4:4:4|p')).toEqual({ going: 0, first: null, back: 2 });
   });
 
   it('reads the page table when the game shows it, else once at load through the guard, not again within 10 s', async () => {

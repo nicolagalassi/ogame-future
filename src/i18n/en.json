@@ -470,6 +470,8 @@
   "spy.col.def": "Defence",
   "spy.attackHint": "Attack from {name}: opens the Fleet page with the target filled in; you pick the ships (the raid links add the cargo ships too)",
   "spy.attack": "Attack",
+  "spy.raidGoing": "In flight: {n} of your attacks, the first lands at {time}",
+  "spy.raidBack": "Hit: {n} of your fleets flying home",
   "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large or {small} small cargo",
   "msg.spy.counterPill": "Spied on",
   "msg.combat.netHint": "loot minus losses",

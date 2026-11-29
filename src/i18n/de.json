@@ -470,6 +470,8 @@
   "spy.col.def": "Verteid.",
   "spy.attackHint": "Von {name} angreifen: öffnet die Flottenseite mit dem Ziel; die Schiffe wählst du (die Raid-Links tragen auch die Transporter ein)",
   "spy.attack": "Angreifen",
+  "spy.raidGoing": "Unterwegs: {n} deiner Angriffe, der erste landet um {time}",
+  "spy.raidBack": "Angegriffen: {n} deiner Flotten auf dem Rückflug",
   "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große oder {small} kleine Transporter",
   "msg.spy.counterPill": "Ausspioniert",
   "msg.combat.netHint": "Beute minus Verluste",

@@ -172,7 +172,7 @@ ${L} a.moonlink .fut-res { width: 32px; }
 ${L} .fut-nomoon { flex-shrink: 0; width: ${MOON_W}px; border-left: 1px solid var(--line); background: var(--surface); }
 
 /* An enemy landing here (data/events): the planet or moon tile lights up red, as OGLight does; an attack
-   strongly, an espionage a little softer. Sword or eye over the skin, the time in its tooltip. Both layouts. */
+   strongly, an espionage a little softer. Only the colour (Nicola, 2026-11-29). Both layouts. */
 /* Only in Future's side-by-side menu: in the game's own layout the moon link is placed absolutely. */
 ${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
 #planetbarcomponent #planetList a.fut-attack {
@@ -181,11 +181,8 @@ ${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
   background: rgba(239, 106, 96, 0.14) !important; box-shadow: inset 0 0 0 2px rgba(239, 106, 96, 0.85), inset 0 0 12px rgba(239, 106, 96, 0.35) !important; }
 #planetbarcomponent #planetList a.active.fut-attack, #planetbarcomponent #planetList a.active.fut-spy {
   box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px rgba(239, 106, 96, 0.6) !important; }
-#planetbarcomponent .fut-threat {
-  position: absolute; left: 5px; top: calc(50% - 8px); z-index: 3; display: inline-flex; align-items: center; justify-content: center;
-  width: 16px; height: 16px; border-radius: 50%; background: ${STATE_COLORS.bad}; color: #1A0505; pointer-events: auto; }
-#planetbarcomponent .fut-threat svg { width: 11px; height: 11px; stroke-width: 2.4; }
-#planetbarcomponent a.moonlink .fut-threat { left: 3px; top: 6px; }
+/* The arrival time, for screen readers only: nothing is drawn over the skin. */
+#planetbarcomponent .fut-threat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Skin that failed to load (game CDN 502): a plain sphere keeps the row's shape. */
 ${L} img.fut-noskin { visibility: hidden; }

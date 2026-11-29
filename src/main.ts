@@ -525,10 +525,15 @@ async function bootstrap(): Promise<void> {
   });
   // The same table, per planet and moon: enemies landing and own fleets follow what the player opened
   // (a DOM read, no call).
-  void eventsLoad.then(() => draw());
+  // The spy table marks the targets the player's own attacks are flying to: it follows the same list.
+  void eventsLoad.then(() => {
+    draw();
+    refreshInbox?.();
+  });
   watchPageEvents(document, reminders.offset, (list) => {
     store.set(EVENTS_KEY, { readAt: Date.now(), list } satisfies Events);
     draw();
+    refreshInbox?.();
   });
 
   // Project Orion: one-time copy of what the Orion Calculator userscript kept in this page's
