@@ -74,6 +74,7 @@
   "queue.shipMecha": "Mecha",
   "queue.lfbuilding": "Lebensform-Gebäude",
   "queue.lfresearch": "Lebensform-Forschung",
+  "queue.endsAt": "Endet {time}",
   "dash.queues": "Aktive Aufträge",
   "dash.queuesNone": "kein Bau im Gange",
   "dash.queuesUnknown": "noch nicht gelesen",
