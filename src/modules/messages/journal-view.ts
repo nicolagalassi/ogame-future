@@ -9,7 +9,7 @@ import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
-import { byDay, dedupe, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
+import { byDay, dayTotals, dedupe, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
 import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 import { FOLD_KEY } from './index';
@@ -18,12 +18,13 @@ import type { T } from '../../core/i18n';
 import { JOURNAL_CSS, OUTCOME_COLORS } from './style';
 import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionView } from './orion-view';
 import { followViewport, revealActiveTabs } from '../../core/viewport';
+import { balance, orionTotals } from '../../engines/orion';
 
 export const JOURNAL_ID = 'fut-journal';
 const PERIOD_KEY = 'exp.period';
 const KIND_KEY = 'exp.kind';
-/** Expeditions, discovery missions (artefacts, lifeform XP), imported raids and Orion anomalies: each its own tab. */
-export type Kind = 'expedition' | 'discovery' | 'raid' | 'orion';
+/** Expeditions, discovery missions (artefacts, lifeform XP), imported raids and Orion anomalies, each its own tab, and the total of them all last. */
+export type Kind = 'total' | 'expedition' | 'discovery' | 'raid' | 'orion';
 const PERIODS: Period[] = ['today', 'yesterday', 'week', 'month', 'all'];
 const ORDER: Outcome[] = ['resource', 'darkmatter', 'ship', 'item', 'trader', 'early', 'late', 'pirate', 'alien', 'blackhole', 'nothing', 'artefact', 'lifeform', 'unknown'];
 
@@ -511,6 +512,67 @@ export function openJournal(o: JournalOptions): void {
     return out;
   };
 
+  /**
+   * Totale: what the period brought from every source, in MSU (expeditions, raids, Orion), and day by day with
+   * the sum of each column; artefacts counted apart, never in the total (they have no MSU value). Nicola, 2026-11-29.
+   */
+  const totalView = (journal: Journal, hasRaids: boolean, hasAnomalies: boolean): HTMLElement[] => {
+    const range = periodRange(period, o.now);
+    const orionMsu = hasAnomalies
+      ? (({ events, shipOf }) => events.map((ev) => ({ at: ev.at, msu: balance(orionTotals([ev], shipOf)) })))(orionData(doc, store, locale, o.now))
+      : [];
+    const { days, sum } = dayTotals(Object.values(journal), orionMsu, range);
+    if (!days.length) return [h('p', 'empty', Object.keys(journal).length || hasAnomalies ? t('exp.emptyPeriod') : t('exp.empty'))];
+    const sign = (n: number) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
+    const cols: { key: 'expedition' | 'raid' | 'artefacts' | 'orion'; label: string }[] = [
+      { key: 'expedition', label: t('exp.kind.expedition') },
+      ...(hasRaids ? [{ key: 'raid' as const, label: t('exp.kind.raid') }] : []),
+      ...(hasAnomalies ? [{ key: 'orion' as const, label: t('exp.totalOrion') }] : []),
+      { key: 'artefacts', label: t('exp.artefacts') },
+    ];
+    const hero = h('div', 'card hero');
+    const top = h('div', 'hero-top');
+    const net = h('div', 'hero-net');
+    net.append(h('span', 'hero-k', `${t('exp.totalNet')} · ${t(`exp.period.${period}`)}`));
+    const big = h('b', `hero-v${sum.total < 0 ? ' neg' : ''}`, sign(sum.total));
+    big.append(h('small', '', 'MSU'));
+    net.append(big, h('p', 'hero-sub', t('exp.totalSub')));
+    top.append(net);
+    for (const c of cols) {
+      const p = h('div', 'hero-part');
+      const value = sum[c.key];
+      const v = h('b', `hero-pv${value < 0 ? ' neg' : ''}`, c.key === 'artefacts' ? value.toLocaleString(locale) : sign(value));
+      if (c.key !== 'artefacts') v.append(h('small', '', 'MSU'));
+      p.append(h('span', 'hero-k', c.label), v);
+      top.append(p);
+    }
+    hero.append(top);
+
+    const card = h('div', 'card');
+    card.append(h('h3', '', t('exp.byDay')));
+    const scroll = h('div', 'scroll');
+    const table = h('table', 'totals');
+    const hr = h('tr');
+    for (const label of [t('exp.day'), ...cols.map((c) => c.label), t('exp.total')]) hr.append(h('th', '', label));
+    table.append(hr);
+    const line = (first: string, row: (typeof days)[number], cls = '') => {
+      const tr = h('tr', cls);
+      tr.append(h('td', '', first));
+      for (const c of cols) {
+        const n = row[c.key];
+        tr.append(h('td', c.key === 'artefacts' ? (n ? 'pos' : '') : n < 0 ? 'neg' : '', c.key === 'artefacts' ? n.toLocaleString(locale) : n ? sign(n) : '—'));
+      }
+      tr.append(h('td', row.total < 0 ? 'neg' : 'hi', sign(row.total)));
+      return tr;
+    };
+    for (const d of days) table.append(line(new Date(d.day).toLocaleDateString(locale, { weekday: 'short', day: '2-digit', month: '2-digit' }), d));
+    // The sum of every column, as the last line, when there is more than one day.
+    if (days.length > 1) table.append(line(t('exp.total'), sum, 'sum'));
+    scroll.append(table);
+    card.append(scroll);
+    return [hero, card];
+  };
+
   const draw = () => {
     // Reports recorded twice under different ids by older versions: counted once, and cleaned up.
     const clean = dedupe(store.get<Journal>(JOURNAL_KEY, {}));
@@ -551,10 +613,11 @@ export function openJournal(o: JournalOptions): void {
     }
 
     const kinds = h('div', 'tabs');
-    for (const k of ['expedition', 'discovery', ...(hasRaids ? ['raid'] : []), ...(hasAnomalies ? ['orion'] : [])] as Kind[]) {
+    for (const k of ['expedition', 'discovery', ...(hasRaids ? ['raid'] : []), ...(hasAnomalies ? ['orion'] : []), 'total'] as Kind[]) {
       const n = periodStats(inPeriod.filter((e) => e.kind === k));
       const count = k === 'orion' ? orionCount(store, period, o.now) : k === 'raid' ? raidStats(inPeriod).count : k === 'discovery' ? n.discoveries : n.count;
-      const b = h('button', 'tab', `${t(`exp.kind.${k}`)} · ${count.toLocaleString(locale)}`);
+      // Totale: no count, its own name (the MSU are in the tab itself).
+      const b = h('button', 'tab', k === 'total' ? t('exp.kind.total') : `${t(`exp.kind.${k}`)} · ${count.toLocaleString(locale)}`);
       b.setAttribute('aria-pressed', String(k === kind));
       b.addEventListener('click', () => {
         kind = k;
@@ -569,6 +632,8 @@ export function openJournal(o: JournalOptions): void {
     const parts: HTMLElement[] = [head, kinds, tabs];
     if (kind === 'orion') {
       parts.push(...orionView({ doc, store, t, locale, now: o.now, period, state: orion, redraw: draw, shipGrid }));
+    } else if (kind === 'total') {
+      parts.push(...totalView(journal, hasRaids, hasAnomalies));
     } else if (!entries.length) {
       parts.push(h('p', 'empty', Object.keys(journal).length ? t('exp.emptyPeriod') : t('exp.empty')));
     } else if (kind === 'expedition') {

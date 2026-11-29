@@ -356,6 +356,50 @@ export function valueMix(s: PeriodStats): { metal: number; crystal: number; deut
   return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
 }
 
+/**
+ * One day of the journal's Totale tab: the net of each source in MSU and their sum. Artefacts are counted
+ * apart (they have no MSU value), so they never enter the total.
+ */
+export interface DayTotal {
+  day: number;
+  expedition: number;
+  raid: number;
+  orion: number;
+  artefacts: number;
+  total: number;
+}
+
+/**
+ * Every day of `range` with something in it (most recent first) and the sum of them all: expeditions and raids
+ * from the journal, Orion from its events already valued in MSU (`orion`: rewards + ships − losses − fuel).
+ */
+export function dayTotals(entries: JournalEntry[], orion: { at: number; msu: number }[], [from, to]: [number, number]): { days: DayTotal[]; sum: DayTotal } {
+  const blank = (day: number): DayTotal => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0 });
+  const byDay = new Map<number, { list: JournalEntry[]; orion: number }>();
+  const at = (t: number) => {
+    const key = dayStart(t);
+    let d = byDay.get(key);
+    if (!d) byDay.set(key, (d = { list: [], orion: 0 }));
+    return d;
+  };
+  for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
+  for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion += o.msu;
+  const sum = blank(0);
+  const days = [...byDay.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([day, d]) => {
+      const row = blank(day);
+      row.expedition = periodStats(d.list.filter((e) => e.kind === 'expedition')).netMsu;
+      row.raid = raidStats(d.list).netMsu;
+      row.artefacts = periodStats(d.list.filter((e) => e.kind === 'discovery')).artefacts;
+      row.orion = d.orion;
+      row.total = row.expedition + row.raid + row.orion;
+      for (const k of ['expedition', 'raid', 'orion', 'artefacts', 'total'] as const) sum[k] += row[k];
+      return row;
+    });
+  return { days, sum };
+}
+
 /** Raids: how many, loot and harvested debris together (`debris` = the harvested part), ships lost. */
 export interface RaidStats {
   count: number;

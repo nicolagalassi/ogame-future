@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.199
+// @version      0.3.200
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -769,6 +769,30 @@
   }
   function valueMix(s) {
     return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
+  }
+  function dayTotals(entries, orion, [from, to]) {
+    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0 });
+    const byDay2 = /* @__PURE__ */ new Map();
+    const at = (t) => {
+      const key = dayStart(t);
+      let d = byDay2.get(key);
+      if (!d) byDay2.set(key, d = { list: [], orion: 0 });
+      return d;
+    };
+    for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
+    for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion += o.msu;
+    const sum = blank2(0);
+    const days2 = [...byDay2.entries()].sort((a, b) => b[0] - a[0]).map(([day, d]) => {
+      const row = blank2(day);
+      row.expedition = periodStats(d.list.filter((e) => e.kind === "expedition")).netMsu;
+      row.raid = raidStats(d.list).netMsu;
+      row.artefacts = periodStats(d.list.filter((e) => e.kind === "discovery")).artefacts;
+      row.orion = d.orion;
+      row.total = row.expedition + row.raid + row.orion;
+      for (const k of ["expedition", "raid", "orion", "artefacts", "total"]) sum[k] += row[k];
+      return row;
+    });
+    return { days: days2, sum };
   }
   function raidStats(entries) {
     const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0 };
@@ -2231,6 +2255,11 @@
     "exp.kind.expedition": "Spedizioni",
     "exp.kind.discovery": "Missioni artefatti",
     "exp.kind.raid": "Raid",
+    "exp.kind.total": "Totale",
+    "exp.totalNet": "Netto di tutto",
+    "exp.totalSub": "Spedizioni, raid e Orion in MSU; gli artefatti a parte, non hanno valore in MSU",
+    "exp.totalOrion": "Orion",
+    "exp.total": "Totale",
     "exp.artefacts": "Artefatti",
     "exp.artefactsAvg": "Artefatti a missione",
     "fleet.jumpgateKept": "Restano qui {count} navi",
@@ -3417,6 +3446,11 @@
     "exp.kind.expedition": "Expeditions",
     "exp.kind.discovery": "Discovery missions",
     "exp.kind.raid": "Raids",
+    "exp.kind.total": "Total",
+    "exp.totalNet": "Net of everything",
+    "exp.totalSub": "Expeditions, raids and Orion in MSU; artefacts apart, they have no MSU value",
+    "exp.totalOrion": "Orion",
+    "exp.total": "Total",
     "exp.artefacts": "Artefacts",
     "exp.artefactsAvg": "Artefacts per mission",
     "fleet.jumpgateKept": "{count} ships stay here",
@@ -4603,6 +4637,11 @@
     "exp.kind.expedition": "Expéditions",
     "exp.kind.discovery": "Missions d'exploration",
     "exp.kind.raid": "Raids",
+    "exp.kind.total": "Total",
+    "exp.totalNet": "Net de tout",
+    "exp.totalSub": "Expéditions, raids et Orion en MSU ; les artefacts à part, ils n’ont pas de valeur en MSU",
+    "exp.totalOrion": "Orion",
+    "exp.total": "Total",
     "exp.artefacts": "Artefacts",
     "exp.artefactsAvg": "Artefacts par mission",
     "fleet.jumpgateKept": "{count} vaisseaux restent ici",
@@ -5789,6 +5828,11 @@
     "exp.kind.expedition": "Expeditionen",
     "exp.kind.discovery": "Erkundungsmissionen",
     "exp.kind.raid": "Raids",
+    "exp.kind.total": "Gesamt",
+    "exp.totalNet": "Netto von allem",
+    "exp.totalSub": "Expeditionen, Raids und Orion in MSU; Artefakte separat, sie haben keinen MSU-Wert",
+    "exp.totalOrion": "Orion",
+    "exp.total": "Gesamt",
     "exp.artefacts": "Artefakte",
     "exp.artefactsAvg": "Artefakte pro Mission",
     "fleet.jumpgateKept": "{count} Schiffe bleiben hier",
@@ -10580,6 +10624,8 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
+/* Totale tab: the sum of each column as the last line, set apart by a rule. */
+table.totals tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700; color: var(--text); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: 2px; background: var(--accent); opacity: 0.55; }
@@ -21030,6 +21076,58 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       }
       return out;
     };
+    const totalView = (journal, hasRaids, hasAnomalies) => {
+      const range = periodRange(period, o.now);
+      const orionMsu = hasAnomalies ? (({ events, shipOf }) => events.map((ev) => ({ at: ev.at, msu: balance(orionTotals([ev], shipOf)) })))(orionData(doc, store, locale, o.now)) : [];
+      const { days: days2, sum } = dayTotals(Object.values(journal), orionMsu, range);
+      if (!days2.length) return [h6("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
+      const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
+      const cols = [
+        { key: "expedition", label: t("exp.kind.expedition") },
+        ...hasRaids ? [{ key: "raid", label: t("exp.kind.raid") }] : [],
+        ...hasAnomalies ? [{ key: "orion", label: t("exp.totalOrion") }] : [],
+        { key: "artefacts", label: t("exp.artefacts") }
+      ];
+      const hero = h6("div", "card hero");
+      const top = h6("div", "hero-top");
+      const net = h6("div", "hero-net");
+      net.append(h6("span", "hero-k", `${t("exp.totalNet")} · ${t(`exp.period.${period}`)}`));
+      const big = h6("b", `hero-v${sum.total < 0 ? " neg" : ""}`, sign(sum.total));
+      big.append(h6("small", "", "MSU"));
+      net.append(big, h6("p", "hero-sub", t("exp.totalSub")));
+      top.append(net);
+      for (const c of cols) {
+        const p = h6("div", "hero-part");
+        const value = sum[c.key];
+        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, c.key === "artefacts" ? value.toLocaleString(locale) : sign(value));
+        if (c.key !== "artefacts") v.append(h6("small", "", "MSU"));
+        p.append(h6("span", "hero-k", c.label), v);
+        top.append(p);
+      }
+      hero.append(top);
+      const card = h6("div", "card");
+      card.append(h6("h3", "", t("exp.byDay")));
+      const scroll = h6("div", "scroll");
+      const table = h6("table", "totals");
+      const hr = h6("tr");
+      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("exp.total")]) hr.append(h6("th", "", label));
+      table.append(hr);
+      const line = (first, row, cls = "") => {
+        const tr = h6("tr", cls);
+        tr.append(h6("td", "", first));
+        for (const c of cols) {
+          const n = row[c.key];
+          tr.append(h6("td", c.key === "artefacts" ? n ? "pos" : "" : n < 0 ? "neg" : "", c.key === "artefacts" ? n.toLocaleString(locale) : n ? sign(n) : "—"));
+        }
+        tr.append(h6("td", row.total < 0 ? "neg" : "hi", sign(row.total)));
+        return tr;
+      };
+      for (const d of days2) table.append(line(new Date(d.day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" }), d));
+      if (days2.length > 1) table.append(line(t("exp.total"), sum, "sum"));
+      scroll.append(table);
+      card.append(scroll);
+      return [hero, card];
+    };
     const draw = () => {
       const clean2 = dedupe(store.get(JOURNAL_KEY, {}));
       if (clean2.removed) store.set(JOURNAL_KEY, clean2.journal);
@@ -21066,10 +21164,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         tabs.append(b);
       }
       const kinds = h6("div", "tabs");
-      for (const k of ["expedition", "discovery", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : []]) {
+      for (const k of ["expedition", "discovery", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : [], "total"]) {
         const n = periodStats(inPeriod.filter((e) => e.kind === k));
         const count2 = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
-        const b = h6("button", "tab", `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
+        const b = h6("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
         b.setAttribute("aria-pressed", String(k === kind));
         b.addEventListener("click", () => {
           kind = k;
@@ -21083,6 +21181,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const parts = [head, kinds, tabs];
       if (kind === "orion") {
         parts.push(...orionView({ doc, store, t, locale, now: o.now, period, state: orion, redraw: draw, shipGrid }));
+      } else if (kind === "total") {
+        parts.push(...totalView(journal, hasRaids, hasAnomalies));
       } else if (!entries.length) {
         parts.push(h6("p", "empty", Object.keys(journal).length ? t("exp.emptyPeriod") : t("exp.empty")));
       } else if (kind === "expedition") {
