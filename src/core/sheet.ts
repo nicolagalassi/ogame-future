@@ -12,7 +12,9 @@ export const STATE_COLORS = { accent: '#F2D04A', ok: '#7BC47F', warn: '#F08A3C',
 
 /** One colour per kind of fleet action, the same on the fleet page and the touch bar (Nicola): blue the
  *  expedition as the game, violet the fleetsave (a colour the game does not use), green Accentra. */
-export const MISSION_TONES = { collect: '#6CC04A', expedition: '#4AA3FF', fleetsave: '#A77BFF' };
+// Trasporto and Schieramento in the game's own colours (its mission buttons on fleet page 2: olive green and
+// sea green, a shade lighter to read on the dark tiles); Ultima in orange (Nicola, 2026-11-29).
+export const MISSION_TONES = { collect: '#6CC04A', expedition: '#4AA3FF', fleetsave: '#A77BFF', transport: '#9DB85A', deploy: '#3CB38C', last: '#F0973F' };
 /** `--tone` for each kind, on the elements `sel(kind)` picks. */
 export const toneRules = (sel: (kind: keyof typeof MISSION_TONES) => string): string =>
   (Object.keys(MISSION_TONES) as (keyof typeof MISSION_TONES)[]).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join('\n');

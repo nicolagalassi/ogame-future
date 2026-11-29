@@ -1,4 +1,7 @@
-import { PAGE_TOKENS, toneRules, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { MISSION_TONES, PAGE_TOKENS, toneRules, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+
+/** The action tiles with a colour of their own (every kind in MISSION_TONES). */
+const TONED = Object.keys(MISSION_TONES).map((k) => `.fut-fact[data-mode="${k}"]`).join(', ');
 
 /** Styles for the action bars on the game's fleet page (scoped by fut- class names). */
 export const FLEET_CSS = `
@@ -33,13 +36,14 @@ export const FLEET_CSS = `
 .fut-fact:hover { background: var(--tile-hi); color: var(--ico-hi); }
 .fut-fact:active { transform: translateY(1px); }
 .fut-fact .ico { display: inline-flex; }
-/* Expedition blue, fleetsave violet, Accentra green (core/sheet MISSION_TONES): icon and a bottom line in the
-   colour, the tile faintly tinted; the name stays silver, readable. */
+/* Every action in its colour (core/sheet MISSION_TONES): Trasporto and Schiera as the game's own mission buttons,
+   expedition blue, fleetsave violet, Ultima orange, Accentra green. Icon and a bottom line in the colour, the tile
+   faintly tinted; the name stays silver, readable. */
 ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
-.fut-fact[data-mode="collect"], .fut-fact[data-mode="expedition"], .fut-fact[data-mode="fleetsave"] {
+${TONED} {
   background: color-mix(in srgb, var(--tone) 12%, var(--tile)); box-shadow: inset 0 -2px 0 var(--tone); }
-.fut-fact[data-mode="collect"] .ico, .fut-fact[data-mode="expedition"] .ico, .fut-fact[data-mode="fleetsave"] .ico { color: var(--tone); }
-.fut-fact[data-mode="collect"]:hover, .fut-fact[data-mode="expedition"]:hover, .fut-fact[data-mode="fleetsave"]:hover {
+${TONED.split(', ').map((x) => `${x} .ico`).join(', ')} { color: var(--tone); }
+${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
   background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); }
 /* The name under the icon: what the button does, readable without pointing at it. Every tile is as wide as
    the longest name in the four languages (Stationieren, 59px), so the row reads as one even set. */
@@ -154,8 +158,8 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 
 /* Trasporto / Schiera on: the tile stays lit until pressed again. */
 .fut-fact[aria-pressed="true"], .fut-fact.used { background: var(--tile-hi); box-shadow: inset 0 3px 0 var(--accent); color: var(--ico-hi); }
-.fut-fact[data-mode="collect"].used, .fut-fact[data-mode="expedition"].used, .fut-fact[data-mode="fleetsave"].used,
-.fut-fact[data-mode="collect"][aria-pressed="true"] { box-shadow: inset 0 3px 0 var(--accent), inset 0 -2px 0 var(--tone); }
+${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', ')} {
+  background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); box-shadow: inset 0 3px 0 var(--accent), inset 0 -2px 0 var(--tone); }
 .fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
 .fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
 

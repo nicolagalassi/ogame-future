@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.198
+// @version      0.3.199
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -7042,7 +7042,7 @@
   // src/core/sheet.ts
   var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8" };
   var STATE_COLORS = { accent: "#F2D04A", ok: "#7BC47F", warn: "#F08A3C", bad: "#EF6A60" };
-  var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF" };
+  var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF", transport: "#9DB85A", deploy: "#3CB38C", last: "#F0973F" };
   var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
   var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
   --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
@@ -12441,6 +12441,7 @@ td.spark-cell { width: 90px; }
   }
 
   // src/modules/fleet/style.ts
+  var TONED = Object.keys(MISSION_TONES).map((k) => `.fut-fact[data-mode="${k}"]`).join(", ");
   var FLEET_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fsw, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fcargo, .fut-fcl, .fut-fcaret, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
@@ -12473,13 +12474,14 @@ td.spark-cell { width: 90px; }
 .fut-fact:hover { background: var(--tile-hi); color: var(--ico-hi); }
 .fut-fact:active { transform: translateY(1px); }
 .fut-fact .ico { display: inline-flex; }
-/* Expedition blue, fleetsave violet, Accentra green (core/sheet MISSION_TONES): icon and a bottom line in the
-   colour, the tile faintly tinted; the name stays silver, readable. */
+/* Every action in its colour (core/sheet MISSION_TONES): Trasporto and Schiera as the game's own mission buttons,
+   expedition blue, fleetsave violet, Ultima orange, Accentra green. Icon and a bottom line in the colour, the tile
+   faintly tinted; the name stays silver, readable. */
 ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
-.fut-fact[data-mode="collect"], .fut-fact[data-mode="expedition"], .fut-fact[data-mode="fleetsave"] {
+${TONED} {
   background: color-mix(in srgb, var(--tone) 12%, var(--tile)); box-shadow: inset 0 -2px 0 var(--tone); }
-.fut-fact[data-mode="collect"] .ico, .fut-fact[data-mode="expedition"] .ico, .fut-fact[data-mode="fleetsave"] .ico { color: var(--tone); }
-.fut-fact[data-mode="collect"]:hover, .fut-fact[data-mode="expedition"]:hover, .fut-fact[data-mode="fleetsave"]:hover {
+${TONED.split(", ").map((x) => `${x} .ico`).join(", ")} { color: var(--tone); }
+${TONED.split(", ").map((x) => `${x}:hover`).join(", ")} {
   background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); }
 /* The name under the icon: what the button does, readable without pointing at it. Every tile is as wide as
    the longest name in the four languages (Stationieren, 59px), so the row reads as one even set. */
@@ -12594,8 +12596,8 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 
 /* Trasporto / Schiera on: the tile stays lit until pressed again. */
 .fut-fact[aria-pressed="true"], .fut-fact.used { background: var(--tile-hi); box-shadow: inset 0 3px 0 var(--accent); color: var(--ico-hi); }
-.fut-fact[data-mode="collect"].used, .fut-fact[data-mode="expedition"].used, .fut-fact[data-mode="fleetsave"].used,
-.fut-fact[data-mode="collect"][aria-pressed="true"] { box-shadow: inset 0 3px 0 var(--accent), inset 0 -2px 0 var(--tone); }
+${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", ")} {
+  background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); box-shadow: inset 0 3px 0 var(--accent), inset 0 -2px 0 var(--tone); }
 .fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
 .fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
 
@@ -16814,8 +16816,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   var MISSION_LOOK = {
     1: { icon: "ships" },
     2: { icon: "ships" },
-    3: { icon: "transport", tone: "collect" },
-    4: { icon: "deploy", tone: "collect" },
+    3: { icon: "transport", tone: "transport" },
+    4: { icon: "deploy", tone: "deploy" },
     5: { icon: "reserve" },
     6: { icon: "spy" },
     7: { icon: "planet" },
