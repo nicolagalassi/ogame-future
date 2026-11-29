@@ -4,6 +4,7 @@
  * "Avanti" opens page 2 already filled. Nothing here sends anything: sending stays the
  * game's own button, pressed by the player.
  */
+import { GENERAL_CLASS } from '../engines/fleet';
 
 export interface DispatcherShip {
   id: number;
@@ -26,7 +27,10 @@ export interface FleetDispatcher {
   shipsOnPlanet: DispatcherShip[];
   shipsToSend: DispatcherShip[];
   mission: number;
+  /** 1..10 (10 = 100 %), or 0.5..10 in halves when `useHalfSteps`. */
   speedPercent: number;
+  /** The game's own flag for the General: its speed bar goes in steps of 5 % (speedPercent in halves). */
+  useHalfSteps?: boolean;
   expeditionTime: number;
   cargoMetal: number;
   cargoCrystal: number;
@@ -47,6 +51,15 @@ export interface FleetDispatcher {
   getConsumption(): number;
   refresh(): void;
   focusSubmitFleet1(): void;
+}
+
+/**
+ * Whether the game offers fleet speeds in steps of 5 % (the General): the dispatcher's own flag on the
+ * fleet page, elsewhere the player's class from the page's meta tags.
+ */
+export function halfSpeedSteps(doc: Document, fd?: FleetDispatcher | null): boolean {
+  if (typeof fd?.useHalfSteps === 'boolean') return fd.useHalfSteps;
+  return doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute('content') === String(GENERAL_CLASS);
 }
 
 type PageWindow = Window & { fleetDispatcher?: FleetDispatcher | null; jQuery?: (arg: unknown) => unknown };

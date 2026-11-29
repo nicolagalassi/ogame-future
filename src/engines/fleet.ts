@@ -19,8 +19,23 @@ export interface FleetsaveProfile {
   /** 1 planet, 2 debris field, 3 moon (OGame codes). */
   type: 1 | 2 | 3;
   mission: number;
-  /** 10..100 */
+  /** 10..100, or 5..100 for the General (steps of 5). */
   speed: number;
+}
+
+/** Character class id of the General: the game lets it set the fleet speed in steps of 5 %. */
+export const GENERAL_CLASS = 2;
+
+/** Fleet speeds the game offers, in %: 10..100, or 5..100 in steps of 5 for the General. */
+export function speedSteps(half: boolean): number[] {
+  const step = half ? 5 : 10;
+  return Array.from({ length: 100 / step }, (_, i) => (i + 1) * step);
+}
+
+/** The allowed speed (in %) closest to `percent`: a General's 15 % becomes 20 % for another class. */
+export function nearestSpeed(percent: number, half: boolean): number {
+  const step = half ? 5 : 10;
+  return Math.max(step, Math.min(100, Math.round(percent / step) * step));
 }
 
 export interface FleetProfile {
@@ -172,7 +187,7 @@ export interface FleetSettings {
   mainShip: number;
   /** Cargo ship that covers what the main one cannot (ship id, 0 = none). */
   secondShip: number;
-  /** Speed for transports and deployments, 10..100. */
+  /** Speed for transports and deployments, 10..100 (5..100 for the General). */
   transportSpeed: number;
   /** Favourite destination body id for "Trasporto" and for "Schiera". */
   favTransport: number | null;

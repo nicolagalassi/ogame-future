@@ -55,6 +55,8 @@ import {
   EXPEDITION_MAX_KEY,
   type ExpeditionMaxSeen,
   freeExpeditionSlots,
+  nearestSpeed,
+  speedSteps,
 } from '../../engines/fleet';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
@@ -63,7 +65,7 @@ import { applyPageResources, leftAfterSend } from '../../engines/resources';
 import { applyPageShips, shipsAfterSend } from '../../engines/account';
 import { FLEET_PAGE_SHIPS, originCoords, readShipSlots } from '../../data/fleet-page';
 import { techName, TECH_NAMES_KEY, type TechNames } from '../../data/tech-names';
-import { getDispatcher, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, whenDispatcherReady, type FleetDispatcher } from '../../data/fleet-dispatcher';
+import { getDispatcher, halfSpeedSteps, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, whenDispatcherReady, type FleetDispatcher } from '../../data/fleet-dispatcher';
 import {
   prepareLast,
   snapshotFleet,
@@ -423,11 +425,13 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void): HTMLEle
     String(profile.save?.type ?? 1),
   );
   const [misWrap, misSel] = selectField(doc, t('fleet.mission'), FLEETSAVE_MISSIONS.map((m) => [String(m), t(`mission.${m}`)]), String(profile.save?.mission ?? 6));
+  // Steps of 5 % for the General, as the game's own speed bar.
+  const half = halfSpeedSteps(doc, getDispatcher());
   const [spdWrap, spdSel] = selectField(
     doc,
     t('fleet.speed'),
-    Array.from({ length: 10 }, (_, i) => [String((i + 1) * 10), `${(i + 1) * 10}%`]),
-    String(profile.save?.speed ?? 10),
+    speedSteps(half).map((v) => [String(v), `${v}%`]),
+    String(nearestSpeed(profile.save?.speed ?? 10, half)),
   );
   saveGrid.append(gWrap, sWrap, pWrap, typeWrap, misWrap, spdWrap);
   const saveShips = shipFields(o, profile.saveReserve.ships);
