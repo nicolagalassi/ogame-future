@@ -20,12 +20,31 @@ import { prepareDelivery, prepareDeploy, prepareExpedition, prepareSend, prepare
 import { applyFood } from '../src/modules/fleet/index';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl } from '../src/modules/fleet/repeat';
-import { DEFAULT_SETTINGS, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
-import type { FleetDispatcher } from '../src/data/fleet-dispatcher';
+import { DEFAULT_SETTINGS, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
+import { halfSpeedSteps, type FleetDispatcher } from '../src/data/fleet-dispatcher';
 
 const reserve = (ships: Record<string, number>, res = { metal: 0, crystal: 0, deuterium: 0 }) => ({ ships, resources: res });
 
 describe('fleet engine', () => {
+  it('offers the fleet speeds of the class: steps of 5 % for the General, of 10 % otherwise', () => {
+    expect(speedSteps(false)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+    expect(speedSteps(true)).toHaveLength(20);
+    expect(speedSteps(true).slice(0, 3)).toEqual([5, 10, 15]);
+    expect(nearestSpeed(15, true)).toBe(15);
+    expect(nearestSpeed(15, false)).toBe(20);
+    expect(nearestSpeed(5, false)).toBe(10);
+    expect(nearestSpeed(0, true)).toBe(5);
+    expect(nearestSpeed(140, true)).toBe(100);
+  });
+
+  it('knows the General from the dispatcher flag, else from the page class', () => {
+    const doc = document.implementation.createHTMLDocument('');
+    expect(halfSpeedSteps(doc)).toBe(false);
+    doc.head.innerHTML = '<meta name="ogame-player-characterclass-id" content="2">';
+    expect(halfSpeedSteps(doc)).toBe(true);
+    expect(halfSpeedSteps(doc, { useHalfSteps: false } as FleetDispatcher)).toBe(false);
+  });
+
   it('parses amounts with units and separators', () => {
     expect(parseAmount('1.5M')).toBe(1_500_000);
     expect(parseAmount('250k')).toBe(250_000);
@@ -262,6 +281,15 @@ describe('fleet actions on the game dispatcher', () => {
     expect(r).toMatchObject({ ok: true, ships: 140, cargo: 205_000 });
   });
 
+  it('sets the General a 5 % step, and rounds it to 10 % for the other classes', () => {
+    const general = fakeDispatcher({ useHalfSteps: true });
+    prepareDeploy(general, fleetPage(), profile, { ...DEFAULT_SETTINGS, transportSpeed: 15 }, { galaxy: 1, system: 2, position: 3, type: 3 });
+    expect(general.speedPercent).toBe(1.5);
+    const other = fakeDispatcher({ useHalfSteps: false });
+    prepareDeploy(other, fleetPage(), profile, { ...DEFAULT_SETTINGS, transportSpeed: 15 }, { galaxy: 1, system: 2, position: 3, type: 3 });
+    expect(other.speedPercent).toBe(2);
+  });
+
   it('deploys every ship minus the reserve', () => {
     const fd = fakeDispatcher();
     prepareDeploy(fd, fleetPage(), profile, { ...DEFAULT_SETTINGS, transportSpeed: 50 }, { galaxy: 1, system: 2, position: 3, type: 3 });
@@ -345,6 +373,9 @@ describe('repeat', () => {
     expect(new URL(fast).searchParams.get('futspeed')).toBe('50');
     expect(readRepeatParams(fast)).toEqual({ mode: 'fleetsave', first: 1, dest: null, speed: 50 });
     expect(readRepeatParams(fast.replace('futspeed=50', 'futspeed=7'))).toEqual({ mode: 'fleetsave', first: 1, dest: null });
+    // The General's 5 % steps travel too.
+    expect(readRepeatParams(fast.replace('futspeed=50', 'futspeed=15'))).toEqual({ mode: 'fleetsave', first: 1, dest: null, speed: 15 });
+    expect(readRepeatParams(fast.replace('futspeed=50', 'futspeed=5'))).toEqual({ mode: 'fleetsave', first: 1, dest: null, speed: 5 });
   });
 
   it('goes round the bodies and stops at the first one; expeditions go on from the last to the first', () => {

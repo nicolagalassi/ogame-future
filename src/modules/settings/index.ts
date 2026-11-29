@@ -12,10 +12,10 @@ import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-lin
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SHARED_KEY } from '../messages/spy-table';
 import type { MenuSettings } from '../planet-menu';
-import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, validOrder, type FleetSettings } from '../../engines/fleet';
+import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
 import { BIG_DEBRIS, BIG_DEBRIS_KEY } from '../marks/side';
-import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
+import { halfSpeedSteps, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { iconSvg, type IconName as FleetIcon } from '../fleet/icons';
 import { bodyRulesPanel, RULES_CSS, type FleetBody } from '../fleet';
 import { ACTIONS, assignKey, glyph, keyLabel, keymap, resetKeys, TOUCH_KEY, usableKey, type TouchMode } from '../shortcuts';
@@ -261,7 +261,9 @@ export function openSettings(o: SettingsOptions): void {
     const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
     const shipName = (id: number) => ships[String(id)]?.name || (t(`ship.${id}`) !== `ship.${id}` ? t(`ship.${id}`) : `#${id}`);
     const cargo = CARGO_SHIPS.map((id) => [String(id), shipName(id)] as [string, string]);
-    const speeds = Array.from({ length: 10 }, (_, i) => [String((i + 1) * 10), `${(i + 1) * 10}%`] as [string, string]);
+    // Steps of 5 % for the General, as the game's own speed bar (OGLight does the same).
+    const half = halfSpeedSteps(o.doc);
+    const speeds = speedSteps(half).map((v) => [String(v), `${v}%`] as [string, string]);
     // The same planet / moon list as everywhere else in Future (core/body-picker.ts).
     const dest = (current: number | null, onPick: (id: number | null) => void) => {
       const box = el('span', 'control');
@@ -307,7 +309,7 @@ export function openSettings(o: SettingsOptions): void {
       group(t('fleet.transportTitle'), fleetGlyph('transport')),
       row(t('fleet.mainShip'), t('settings.mainShipHint'), select(cargo, String(f.mainShip), (v) => set({ mainShip: Number(v) }))),
       row(t('fleet.secondShip'), t('settings.secondShipHint'), select([['0', t('fleet.none')], ...cargo], String(f.secondShip), (v) => set({ secondShip: Number(v) }))),
-      row(t('fleet.speed'), t('settings.speedHint'), select(speeds, String(f.transportSpeed), (v) => set({ transportSpeed: Number(v) }))),
+      row(t('fleet.speed'), t('settings.speedHint'), select(speeds, String(nearestSpeed(f.transportSpeed, half)), (v) => set({ transportSpeed: Number(v) }))),
       group(t('fleet.favTitle'), fleetGlyph('collect')),
       row(t('fleet.favTransport'), t('settings.favHint'), dest(f.favTransport ?? null, (id) => set({ favTransport: id }))),
       row(t('fleet.favDeploy'), t('settings.favHint'), dest(f.favDeploy ?? null, (id) => set({ favDeploy: id }))),
