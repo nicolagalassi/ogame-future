@@ -442,13 +442,17 @@ describe('journal: the day\'s total of every source', () => {
   ] as never[];
 
   it('sums expeditions, raids and Orion in MSU per day, artefacts apart, most recent day first', () => {
-    const { days, sum } = dayTotals(entries, [{ at: at(11, 20), msu: 500 }, { at: at(9, 8), msu: -200 }], [new Date(2026, 10, 10).getTime(), Infinity]);
+    const { days, sum } = dayTotals(entries, [{ at: at(11, 20), msu: 500, res: { metal: 500, crystal: 0, deuterium: 0 } }, { at: at(9, 8), msu: -200, res: { metal: -200, crystal: 0, deuterium: 0 } }], [new Date(2026, 10, 10).getTime(), Infinity]);
     // Light fighter lost: 3k metal + 1k crystal = 4.5k MSU; the raid brought 3k MSU.
     expect(days.map((d) => d.day)).toEqual([new Date(2026, 10, 11).getTime(), new Date(2026, 10, 10).getTime()]);
     expect(days[0]).toMatchObject({ expedition: 1000, raid: 3000 - 4500, orion: 500, artefacts: 3, total: 1000 - 1500 + 500 });
     expect(days[1]).toMatchObject({ expedition: 300, raid: 0, orion: 0, artefacts: 0, total: 300 });
     // Orion of the 9th is outside the period.
     expect(sum).toMatchObject({ expedition: 1300, raid: -1500, orion: 500, artefacts: 3, total: 300 });
+    // By resource: the fighter lost comes off the metal and crystal; in MSU it adds up to the total.
+    expect(days[0]!.res).toEqual({ metal: 1000 - 3000 + 500, crystal: 2000 - 1000, deuterium: 0 });
+    expect(sum.res).toEqual({ metal: -1500, crystal: 1000, deuterium: 100 });
+    expect(sum.res.metal + sum.res.crystal * 1.5 + sum.res.deuterium * 3).toBe(sum.total);
   });
 
   it('opens on the Totale tab with the net and a line per day plus the sum', () => {
@@ -462,7 +466,10 @@ describe('journal: the day\'s total of every source', () => {
     // No Orion here: expeditions 1,3k plus raids −1,5k.
     expect(root.querySelector('.hero-v')!.textContent).toBe('−200MSU');
     const heads = [...root.querySelectorAll('table.totals th')].map((x) => x.textContent);
-    expect(heads).toEqual(['Giorno', 'Spedizioni', 'Raid', 'Artefatti', 'Totale']);
+    expect(heads).toEqual(['Giorno', 'Spedizioni', 'Raid', 'Artefatti', 'Metallo', 'Cristallo', 'Deuterio', 'Totale MSU']);
+    // The total by resource under the net: metal in the red (the fighter lost), crystal and deuterium.
+    expect([...root.querySelectorAll('.hero .mix-key b')].map((b) => b.textContent)).toEqual(['−2,0k', '1,0k', '100']);
+    expect(root.querySelector('.hero .mix-key b')!.classList.contains('neg')).toBe(true);
     const rows = [...root.querySelectorAll('table.totals tr')].slice(1);
     expect(rows).toHaveLength(3);
     expect(rows[2]!.classList.contains('sum')).toBe(true);
