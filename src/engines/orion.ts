@@ -614,6 +614,18 @@ export function orionTotals(events: OrionEvent[], shipOf: (text: string) => { id
 /** Rewards + ships received − ships lost − fuel, in MSU (lithium apart). */
 export const balance = (t: OrionTotals): number => t.gain + t.gotMsu - t.lostMsu - t.fuelMsu;
 
+/** The same balance by resource: rewards, plus the ships received at their cost, minus the ships lost and the fuel. */
+export function balanceRes(t: OrionTotals): Res3 {
+  const units = (u: Record<string, number>) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
+  const got = units(t.got);
+  const lost = units(t.lost);
+  return {
+    metal: t.res.metal + got.metal - lost.metal,
+    crystal: t.res.crystal + got.crystal - lost.crystal,
+    deuterium: t.res.deuterium + got.deuterium - lost.deuterium - t.fuel,
+  };
+}
+
 /** Reads "<ship name> <count>" with the names given (longest first, so "Incrociatore da battaglia" is not "Incrociatore"). */
 export function shipMatcher(names: [number, string][]): (text: string) => { id: number; n: number } | null {
   const list = names.filter(([, n]) => n).sort((a, b) => b[1].length - a[1].length);

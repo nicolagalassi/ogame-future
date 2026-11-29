@@ -599,6 +599,7 @@
   "exp.totalSub": "Expeditions, raids and Orion in MSU; artefacts apart, they have no MSU value",
   "exp.totalOrion": "Orion",
   "exp.total": "Total",
+  "exp.totalMsu": "Total MSU",
   "exp.artefacts": "Artefacts",
   "exp.artefactsAvg": "Artefacts per mission",
   "fleet.jumpgateKept": "{count} ships stay here",
