@@ -102,7 +102,10 @@ async function fetchEvents(deps: EventDeps, reason: CallReason): Promise<Events>
   const response = await deps.guard.request(EVENT_LIST_PATH, reason);
   const box = deps.doc.createElement('template');
   box.innerHTML = await response.text();
-  const events = { readAt: now, list: parseEventRows(box.content, deps.offset) };
+  // The game may have drawn its own table while the answer was on its way, and the page watcher already
+  // stored it: the page wins, else this older reading would replace it (seen live: an own attack vanished).
+  const list = readPageEvents(deps.doc, deps.offset) ?? parseEventRows(box.content, deps.offset);
+  const events = { readAt: now, list };
   deps.store.set(EVENTS_KEY, events);
   return events;
 }

@@ -157,7 +157,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
 .fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
 
-/* Their panel: destination over resources, labels in one column; CL / CP on the right, as tall as both rows. */
+/* Their panel: destination over resources, labels in one column; the cargo tiles on the right, as tall as both rows. */
 .fut-fsend {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px;
   padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
@@ -203,7 +203,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-ffoot { align-items: center; }
 /* Resources reserve next to the game's resource field (page 2). */
 .fut-fkeepres { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; background: rgba(13, 21, 34, 0.88); color: #F5B547; font: 700 10px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; }
-/* CL / CP: the game's ship pictures, short name in the corner, cargo needed along the bottom. */
+/* Cargo tiles (CL, CP, Pathfinder, Recycler): the game's ship pictures, short name in the corner, ships going along the bottom. */
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
 .fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: 6px; background: var(--tile); color: var(--hi); }
 .fut-fcl .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }

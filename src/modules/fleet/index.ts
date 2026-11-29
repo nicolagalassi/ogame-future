@@ -124,7 +124,7 @@ export const FLEETSAVE_MISSIONS = [3, 4, 6, 8, 15, 5, 1];
 /** Per page: the round in progress, the options, and the speed (%) Future's last preparation set here. */
 const pageState = new WeakMap<
   Document,
-  { active: RepeatState | null; o: FleetOptions; prepared?: number; rerun?: (mode: FleetMode, dest?: number | null) => void; say?: (msg: string, err?: boolean) => void }
+  { active: RepeatState | null; o: FleetOptions; prepared?: number; rerun?: (mode: FleetMode, dest?: number | null) => void; say?: (msg: string, err?: boolean) => void; send?: (order: number[]) => void }
 >();
 const REPEATABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave', 'plan'];
 /** Rounds that offer "Salta" (nothing worth moving here: on to the next body). */
@@ -1094,8 +1094,8 @@ const SEND_SHORT: Record<number, string> = { 202: 'fleet.send.small', 203: 'flee
 /**
  * Page 1 panel of the plain Trasporto / Schiera, shown while one of the two is on: where to
  * (galaxy, system, position; empty galaxy/system = this body's; the arrow picks an own body),
- * planet or moon, the resources to bring (empty = all, 0 = none), and CL / CP, which prepare
- * the fleet with as many small or large cargo ships as those resources need. Kept between pages.
+ * planet or moon, the resources to bring (empty = all, 0 = none), and the cargo tiles (lit in order), which prepare
+ * the fleet with as many of those ships as the resources need, the first lit first. Kept across redraws of the page.
  */
 function sendPanel(
   o: FleetOptions,
@@ -1357,8 +1357,6 @@ function pageHasTarget(href: string): boolean {
   }
 }
 
-const shipsChosen = (fd: FleetDispatcher) => (fd.shipsToSend ?? []).some((s) => s.number > 0);
-
 /** The planet-list link of a body (planet or moon id), or null. */
 function bodyLink(doc: Document, id: number): HTMLAnchorElement | null {
   return Array.from(doc.querySelectorAll<HTMLAnchorElement>('#planetList a.planetlink, #planetList a.moonlink')).find((a) => idFromLink(a) === id) ?? null;
@@ -1371,13 +1369,15 @@ function markPicked(doc: Document, id: number | null): void {
 }
 
 /**
- * While the planet list picks a destination: ships chosen or Trasporto / Schiera on (page 1), or page 2.
- * Shown by a crosshair on the other bodies of the list.
+ * While the planet list picks a destination: Trasporto / Schiera on, or ships picked by hand on a page opened
+ * without a target. Never over a fleet a Future action prepared (expedition, fleetsave, collection, Ultima: its
+ * round would go on with another mission) nor on a page opened towards a target (galaxy, spy table): there a
+ * click on the list opens the planet as usual. Shown by a crosshair on the other bodies of the list.
  */
 function pickArmed(o: FleetOptions, fd: FleetDispatcher | null): boolean {
-  if (!fd) return false;
-  if (fd.currentPage === 'fleet2') return true;
-  return fd.currentPage === 'fleet1' && (Boolean(loadSettings(o.store).sendMode) || shipsChosen(fd));
+  if (!fd || (fd.currentPage !== 'fleet1' && fd.currentPage !== 'fleet2') || pageState.get(o.doc)?.active) return false;
+  if (loadSettings(o.store).sendMode) return true;
+  return !pageHasTarget(o.href ?? o.doc.location?.href ?? '') && pickedByHand(fd);
 }
 
 function showPickArmed(o: FleetOptions): void {
@@ -1669,7 +1669,7 @@ export function renderFleetTools(o: FleetOptions): void {
         reportRound(prepareDeploy(fd, doc, profile, settings, target));
       }),
     // Plain game actions: destination and resources from the row on page 1, read when pressed.
-    // Plain game actions: a switch that stays on; CL / CP below then prepare the fleet.
+    // Plain game actions: a switch that stays on; the cargo tiles below then prepare the fleet.
     transport: () => toggleSend('transport'),
     deploy: () => toggleSend('deploy'),
     expedition: () =>
@@ -1739,7 +1739,8 @@ export function renderFleetTools(o: FleetOptions): void {
     o.store.set(SETTINGS_KEY, { ...now, sendShips: order });
     redraw();
     doc.querySelector<HTMLElement>(`.fut-fsend .fut-fcl[data-ship="${ship}"]`)?.focus();
-    sendWith(order);
+    // The bar on the page now prepares it (the redraw replaced this one).
+    (pageState.get(doc)?.send ?? sendWith)(order);
   }
   function sendWith(order: number[]): void {
     withDispatcher((fd) => {
@@ -1765,6 +1766,7 @@ export function renderFleetTools(o: FleetOptions): void {
   }
   // The redraw after a new main ship builds a new `run`: the page state keeps the latest one.
   state.rerun = (mode, dest) => run[mode](dest);
+  state.send = sendWith;
   const favRun = {
     collect: () => (settings.favTransport ? run.collect(settings.favTransport) : say(t('fleet.err.noDefault'), true)),
     collectDeploy: () => (settings.favDeploy ? run.collectDeploy(settings.favDeploy) : say(t('fleet.err.noDefault'), true)),

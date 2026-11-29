@@ -100,8 +100,8 @@ function setTarget(fd: FleetDispatcher, doc: Document, target: Target): void {
 }
 
 /**
- * What Future's last button selected (any of them: expedition, fleetsave, collection, CL / CP…), to
- * tell it apart from a selection the player made by hand: only the latter is kept by CL / CP.
+ * What Future's last button selected (any of them: expedition, fleetsave, collection, cargo tiles…), to
+ * tell it apart from a selection the player made by hand: only the latter is kept by the cargo tiles.
  */
 const ourSelection = new WeakMap<FleetDispatcher, string>();
 

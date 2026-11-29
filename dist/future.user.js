@@ -1812,8 +1812,8 @@
     "fleet.btn.expedition": "Spedizione",
     "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Trasporta le risorse sulla luna di questo pianeta, con i cargo necessari",
-    "fleet.tip.transport": "Accende il trasporto: scrivi destinazione e risorse, poi CL o CP mette i cargo giusti. Di nuovo per spegnerlo",
-    "fleet.tip.deploy": "Accende lo schieramento: scegli le navi, destinazione e risorse, poi CL o CP aggiunge i cargo giusti. Di nuovo per spegnerlo",
+    "fleet.tip.transport": "Accende il trasporto: scrivi destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
+    "fleet.tip.deploy": "Accende lo schieramento: scegli le navi, destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
     "fleet.tip.expedition": "Spedizione in posizione 16 di questo sistema, con la nave migliore",
     "fleet.tip.fleetsave": "Prepara il fleetsave di questo pianeta o luna",
     "fleet.ok.cargo": "Pronto: {ships} navi, {cargo} risorse. Premi Avanti e Invia flotta",
@@ -2110,6 +2110,8 @@
     "spy.attack": "Attacca",
     "spy.raidGoing": "In volo: {n} attacchi tuoi, il primo arriva alle {time}",
     "spy.raidBack": "Attaccato: {n} flotte tue in rientro",
+    "spy.raidGoingOne": "In volo: un tuo attacco, arriva alle {time}",
+    "spy.raidBackOne": "Attaccato: una tua flotta in rientro",
     "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti o {small} leggeri",
     "msg.spy.counterPill": "Spiato",
     "msg.combat.netHint": "bottino meno perdite",
@@ -2997,8 +2999,8 @@
     "fleet.btn.expedition": "Expedition",
     "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Transport the resources to this planet's moon with the cargo ships needed",
-    "fleet.tip.transport": "Turns transport on: type destination and resources, then SC or LC adds the right cargo ships. Press again to turn it off",
-    "fleet.tip.deploy": "Turns deploy on: pick the ships, destination and resources, then SC or LC adds the right cargo ships. Press again to turn it off",
+    "fleet.tip.transport": "Turns transport on: type destination and resources (or click one of your planets in the menu), then light the cargo ships, several kinds in order if you like. Press again to turn it off",
+    "fleet.tip.deploy": "Turns deploy on: pick the ships, destination and resources (or click one of your planets in the menu), then light the cargo ships, several kinds in order if you like. Press again to turn it off",
     "fleet.tip.expedition": "Expedition to position 16 of this system with the best ship",
     "fleet.tip.fleetsave": "Prepare this planet or moon's fleetsave",
     "fleet.ok.cargo": "Ready: {ships} ships, {cargo} resources. Press Next and Send fleet",
@@ -3295,6 +3297,8 @@
     "spy.attack": "Attack",
     "spy.raidGoing": "In flight: {n} of your attacks, the first lands at {time}",
     "spy.raidBack": "Hit: {n} of your fleets flying home",
+    "spy.raidGoingOne": "In flight: one of your attacks, it lands at {time}",
+    "spy.raidBackOne": "Hit: one of your fleets flying home",
     "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large or {small} small cargo",
     "msg.spy.counterPill": "Spied on",
     "msg.combat.netHint": "loot minus losses",
@@ -4182,8 +4186,8 @@
     "fleet.btn.expedition": "Expédition",
     "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Transporter les ressources vers la lune de cette planète avec les cargos nécessaires",
-    "fleet.tip.transport": "Active le transport : saisissez destination et ressources, puis PT ou GT ajoute les bons transporteurs. Encore pour le désactiver",
-    "fleet.tip.deploy": "Active le stationnement : choisissez les vaisseaux, destination et ressources, puis PT ou GT ajoute les transporteurs. Encore pour le désactiver",
+    "fleet.tip.transport": "Active le transport : saisissez destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
+    "fleet.tip.deploy": "Active le stationnement : choisissez les vaisseaux, destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
     "fleet.tip.expedition": "Expédition en position 16 de ce système avec le meilleur vaisseau",
     "fleet.tip.fleetsave": "Préparer le fleetsave de cette planète ou lune",
     "fleet.ok.cargo": "Prêt : {ships} vaisseaux, {cargo} ressources. Appuyez sur Suivant puis Envoyer",
@@ -4480,6 +4484,8 @@
     "spy.attack": "Attaquer",
     "spy.raidGoing": "En vol : {n} de vos attaques, la première arrive à {time}",
     "spy.raidBack": "Attaqué : {n} de vos flottes sur le retour",
+    "spy.raidGoingOne": "En vol : une de vos attaques, elle arrive à {time}",
+    "spy.raidBackOne": "Attaqué : une de vos flottes sur le retour",
     "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands ou {small} petits transporteurs",
     "msg.spy.counterPill": "Espionné",
     "msg.combat.netHint": "butin moins pertes",
@@ -5367,8 +5373,8 @@
     "fleet.btn.expedition": "Expedition",
     "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Rohstoffe mit den nötigen Frachtern auf den Mond dieses Planeten bringen",
-    "fleet.tip.transport": "Schaltet Transport ein: Ziel und Rohstoffe eingeben, dann setzt KT oder GT die passenden Frachter. Nochmal zum Ausschalten",
-    "fleet.tip.deploy": "Schaltet Stationieren ein: Schiffe, Ziel und Rohstoffe wählen, dann ergänzt KT oder GT die Frachter. Nochmal zum Ausschalten",
+    "fleet.tip.transport": "Schaltet Transport ein: Ziel und Rohstoffe eingeben (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten",
+    "fleet.tip.deploy": "Schaltet Stationieren ein: Schiffe, Ziel und Rohstoffe wählen (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten",
     "fleet.tip.expedition": "Expedition auf Position 16 dieses Systems mit dem besten Schiff",
     "fleet.tip.fleetsave": "Fleetsave dieses Planeten oder Mondes vorbereiten",
     "fleet.ok.cargo": "Bereit: {ships} Schiffe, {cargo} Rohstoffe. Weiter und Flotte senden drücken",
@@ -5665,6 +5671,8 @@
     "spy.attack": "Angreifen",
     "spy.raidGoing": "Unterwegs: {n} deiner Angriffe, der erste landet um {time}",
     "spy.raidBack": "Angegriffen: {n} deiner Flotten auf dem Rückflug",
+    "spy.raidGoingOne": "Unterwegs: einer deiner Angriffe, er landet um {time}",
+    "spy.raidBackOne": "Angegriffen: eine deiner Flotten auf dem Rückflug",
     "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große oder {small} kleine Transporter",
     "msg.spy.counterPill": "Ausspioniert",
     "msg.combat.netHint": "Beute minus Verluste",
@@ -9492,7 +9500,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const response = await deps.guard.request(EVENT_LIST_PATH, reason);
     const box = deps.doc.createElement("template");
     box.innerHTML = await response.text();
-    const events = { readAt: now, list: parseEventRows(box.content, deps.offset) };
+    const list = readPageEvents(deps.doc, deps.offset) ?? parseEventRows(box.content, deps.offset);
+    const events = { readAt: now, list };
     deps.store.set(EVENTS_KEY, events);
     return events;
   }
@@ -10816,7 +10825,7 @@ td.spark-cell { width: 90px; }
       const [g, s, p] = e.coords.split(":");
       const raid = raids.get(`${e.coords}|${e.moon ? "m" : "p"}`);
       const raidState = raid?.going ? "going" : raid?.back ? "back" : "";
-      const raidText = !raid ? "" : raid.going ? t("spy.raidGoing", { n: raid.going, time: clock2(raid.first) }) : raid.back ? t("spy.raidBack", { n: raid.back }) : "";
+      const raidText = !raid ? "" : raid.going ? t(raid.going === 1 ? "spy.raidGoingOne" : "spy.raidGoing", { n: raid.going, time: clock2(raid.first) }) : raid.back ? t(raid.back === 1 ? "spy.raidBackOne" : "spy.raidBack", { n: raid.back }) : "";
       const row = line([defended(r) ? "defended" : "", raidState ? `raid-${raidState}` : ""].filter(Boolean).join(" "));
       const open2 = expanded.has(e.key);
       const from = here ?? r.base;
@@ -12592,7 +12601,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
 .fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
 
-/* Their panel: destination over resources, labels in one column; CL / CP on the right, as tall as both rows. */
+/* Their panel: destination over resources, labels in one column; the cargo tiles on the right, as tall as both rows. */
 .fut-fsend {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px;
   padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
@@ -12638,7 +12647,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-ffoot { align-items: center; }
 /* Resources reserve next to the game's resource field (page 2). */
 .fut-fkeepres { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; background: rgba(13, 21, 34, 0.88); color: #F5B547; font: 700 10px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; }
-/* CL / CP: the game's ship pictures, short name in the corner, cargo needed along the bottom. */
+/* Cargo tiles (CL, CP, Pathfinder, Recycler): the game's ship pictures, short name in the corner, ships going along the bottom. */
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
 .fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: 6px; background: var(--tile); color: var(--hi); }
 .fut-fcl .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
@@ -14422,7 +14431,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       return false;
     }
   }
-  var shipsChosen = (fd) => (fd.shipsToSend ?? []).some((s) => s.number > 0);
   function bodyLink(doc, id) {
     return Array.from(doc.querySelectorAll("#planetList a.planetlink, #planetList a.moonlink")).find((a) => idFromLink(a) === id) ?? null;
   }
@@ -14431,9 +14439,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (id !== null) bodyLink(doc, id)?.classList.add("fut-fpicked");
   }
   function pickArmed(o, fd) {
-    if (!fd) return false;
-    if (fd.currentPage === "fleet2") return true;
-    return fd.currentPage === "fleet1" && (Boolean(loadSettings(o.store).sendMode) || shipsChosen(fd));
+    if (!fd || fd.currentPage !== "fleet1" && fd.currentPage !== "fleet2" || pageState.get(o.doc)?.active) return false;
+    if (loadSettings(o.store).sendMode) return true;
+    return !pageHasTarget(o.href ?? o.doc.location?.href ?? "") && pickedByHand(fd);
   }
   function showPickArmed(o) {
     o.doc.getElementById("planetList")?.classList.toggle("fut-fpickdest", pickArmed(o, getDispatcher()));
@@ -14661,7 +14669,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         reportRound(prepareDeploy(fd, doc, profile, settings, target));
       }),
       // Plain game actions: destination and resources from the row on page 1, read when pressed.
-      // Plain game actions: a switch that stays on; CL / CP below then prepare the fleet.
+      // Plain game actions: a switch that stays on; the cargo tiles below then prepare the fleet.
       transport: () => toggleSend("transport"),
       deploy: () => toggleSend("deploy"),
       expedition: () => withDispatcher((fd) => {
@@ -14722,7 +14730,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       o.store.set(SETTINGS_KEY, { ...now, sendShips: order });
       redraw();
       doc.querySelector(`.fut-fsend .fut-fcl[data-ship="${ship}"]`)?.focus();
-      sendWith(order);
+      (pageState.get(doc)?.send ?? sendWith)(order);
     }
     function sendWith(order) {
       withDispatcher((fd) => {
@@ -14745,6 +14753,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       });
     }
     state.rerun = (mode, dest) => run[mode](dest);
+    state.send = sendWith;
     const favRun = {
       collect: () => settings.favTransport ? run.collect(settings.favTransport) : say(t("fleet.err.noDefault"), true),
       collectDeploy: () => settings.favDeploy ? run.collectDeploy(settings.favDeploy) : say(t("fleet.err.noDefault"), true)
@@ -22382,6 +22391,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       return gap ? gap.metal + gap.crystal * 1.5 + gap.deuterium * 3 : null;
     };
     let refreshInbox = null;
+    let refreshSpyTable = null;
     let refreshFleet = null;
     let menuCtx = { colonies: "" };
     let carryData = {};
@@ -22644,12 +22654,12 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     });
     void eventsLoad.then(() => {
       draw();
-      refreshInbox?.();
+      refreshSpyTable?.();
     });
     watchPageEvents(document, reminders.offset, (list2) => {
       store.set(EVENTS_KEY, { readAt: Date.now(), list: list2 });
       draw();
-      refreshInbox?.();
+      refreshSpyTable?.();
     });
     if (!store.get(IMPORTED_KEY, false)) {
       try {
@@ -22690,7 +22700,18 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         }
       });
     if (isHighscorePage(document)) watchHighscore({ doc: document, store, locale, t, guard });
-    if (isMessagesPage(document))
+    if (isMessagesPage(document)) {
+      const spy = {
+        bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
+        researches: snapshot?.researches ?? {},
+        classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
+        server: pageMeta("ogame-universe").split(".")[0] ?? "",
+        lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
+        allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
+        lf: store.get(LF_BONUS_KEY, null),
+        // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
+        ptre: (apiKey) => ptreSaveSpyReport(ptreDeps, apiKey)
+      };
       refreshInbox = watchMessages({
         doc: document,
         store,
@@ -22700,18 +22721,10 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         // "Diario oggi" in the toolbar follows the reports as they are read.
         onJournal: () => draw(),
         ptre: ptreDeps,
-        spy: {
-          bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
-          researches: snapshot?.researches ?? {},
-          classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
-          server: pageMeta("ogame-universe").split(".")[0] ?? "",
-          lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
-          allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
-          lf: store.get(LF_BONUS_KEY, null),
-          // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
-          ptre: (apiKey) => ptreSaveSpyReport(ptreDeps, apiKey)
-        }
+        spy
       });
+      refreshSpyTable = () => mountSpyPanel({ doc: document, store, t, locale, spy });
+    }
     if (isFleetDispatch(document) && currentId) {
       const bodies = readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords }));
       const fleet = {

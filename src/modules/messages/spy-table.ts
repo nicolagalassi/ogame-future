@@ -336,7 +336,13 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
     const [g, s, p] = e.coords.split(':');
     const raid = raids.get(`${e.coords}|${e.moon ? 'm' : 'p'}`);
     const raidState = raid?.going ? 'going' : raid?.back ? 'back' : '';
-    const raidText = !raid ? '' : raid.going ? t('spy.raidGoing', { n: raid.going, time: clock(raid.first!) }) : raid.back ? t('spy.raidBack', { n: raid.back }) : '';
+    const raidText = !raid
+      ? ''
+      : raid.going
+        ? t(raid.going === 1 ? 'spy.raidGoingOne' : 'spy.raidGoing', { n: raid.going, time: clock(raid.first!) })
+        : raid.back
+          ? t(raid.back === 1 ? 'spy.raidBackOne' : 'spy.raidBack', { n: raid.back })
+          : '';
     const row = line([defended(r) ? 'defended' : '', raidState ? `raid-${raidState}` : ''].filter(Boolean).join(' '));
     const open = expanded.has(e.key);
     const from = here ?? r.base;

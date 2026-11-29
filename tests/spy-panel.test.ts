@@ -129,6 +129,7 @@ describe('own attacks in the spy table', () => {
     expect(sword.querySelector('.fut-sp-raidn')?.textContent).toBe('2');
     expect(sword.title).toMatch(/^In volo: 2 attacchi tuoi, il primo arriva alle /);
     expect(carla.querySelector('.fut-sp-attack')!.classList.contains('back')).toBe(true);
+    expect(carla.querySelector<HTMLElement>('.fut-sp-attack')!.title).toMatch(/^Attaccato: una tua flotta in rientro/);
     // The name comes first; the status chips sit after it and its tooltip lists them too.
     const line = bob.querySelector('.fut-sp-wholine')!;
     expect(line.firstElementChild?.classList.contains('fut-sp-name')).toBe(true);

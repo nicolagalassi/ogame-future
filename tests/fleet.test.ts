@@ -1468,7 +1468,27 @@ describe('cargo tiles, default mission and the planet list as destination', () =
       await tick();
       expect(fd.targetPlanet).toMatchObject({ galaxy: 5, system: 185, position: 8, type: 1 });
       expect(fd.mission).toBe(0);
+      // Opened towards a target (an attack from the spy table): the list opens planets as usual.
+      // Default mission off: ships picked by hand still take a body of the list as destination.
+      expect(clickBody(doc, 2)).toBe(link === href);
     }
+    delete win.fleetDispatcher;
+  });
+
+  it('never over a fleet a Future action prepared: after Spedizione the list opens planets as usual', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher();
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'exp');
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    fd.selectShip(203, 10);
+    doc.querySelector('#technologies li')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.expedition"]')!.click();
+    await tick();
+    expect(clickBody(doc, 2)).toBe(false);
+    expect(doc.getElementById('planetList')!.classList.contains('fut-fpickdest')).toBe(false);
     delete win.fleetDispatcher;
   });
 });
