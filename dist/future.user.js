@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.197
+// @version      0.3.198
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -12521,8 +12521,10 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
 .fut-finv:hover, .fut-finv:focus-visible { opacity: 1; border-color: var(--line-hover); color: var(--hi); }
 @media (pointer: coarse) { .fut-finv { width: 26px; height: 26px; opacity: 1; } }
 
-/* Editors, pushed to the far end of the first row. */
-.fut-fedit { display: inline-flex; gap: 2px; margin-left: auto; }
+/* Editors, pushed to the far end of the first row: on the tiles' line (not centred on label + tiles, which left
+   them floating half a label too high, Nicola) and as tall as the tiles. */
+.fut-fedit { display: inline-flex; gap: 2px; margin-left: auto; align-self: flex-end; }
+.fut-fedit .fut-ftool { height: 48px; }
 .fut-ftool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 5px;
   background: var(--tile); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ico-hi); cursor: pointer; }
 .fut-ftool .name { font: 600 condensed 12px/1 var(--display); white-space: nowrap; color: var(--hi); }
@@ -12673,6 +12675,7 @@ ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
   .fut-fact kbd { display: none; }
   .fut-fact:has(kbd) .ico { margin: 0; }
   .fut-ftool { min-width: 44px; height: 44px; }
+  .fut-fedit .fut-ftool { height: 52px; }
   .fut-frow { flex-wrap: wrap; }
   .fut-frules { flex-wrap: wrap; gap: 6px; }
   /* Riserve and Giro one under the other: one column of switches beside the labels. */
