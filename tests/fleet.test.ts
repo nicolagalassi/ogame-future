@@ -913,8 +913,10 @@ describe('skip in the expedition round', () => {
     const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch&cp=11&futmode=expedition&futfirst=11';
     const o = { doc, store, bodyId: 11, bodies, t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'it', href, navigate: (u: string) => went.push(u) };
     renderFleetTools(o);
-    const tileEl = doc.querySelector<HTMLButtonElement>('.fut-fskip .fut-fact')!;
+    const tileEl = doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fskip .fut-fgo')!;
     expect(tileEl.getAttribute('aria-label')).toBe('fleet.btn.skip → Terza ☾');
+    // In the round's row, never among the actions above (it pushed the page down a row there).
+    expect(doc.querySelector('.fut-facts .fut-fskip')).toBeNull();
     tileEl.click();
     expect(went[0]).toContain('cp=13');
     expect(went[0]).toContain('futmode=expedition');

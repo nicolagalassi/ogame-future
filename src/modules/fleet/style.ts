@@ -68,7 +68,12 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 .fut-fsecond .fut-fact { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--mute); }
 .fut-fsecond .fut-fact:hover { background: var(--tile); color: var(--ico-hi); }
 .fut-fsecond .fut-fact[data-mode="collect"] { box-shadow: inset 0 -2px 0 var(--tone), inset 0 0 0 1px var(--line-strong); }
+.fut-fskip { display: contents; }
 .fut-fskip[hidden] { display: none; }
+/* Salta: the one action of the round row, printed in the pawn's colour. */
+.fut-fchip.fut-fgo { border-color: var(--accent-line); color: var(--hi); }
+.fut-fchip.fut-fgo .ico { color: var(--accent); opacity: 1; }
+.fut-fchip.fut-fgo kbd { color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fbar[hidden] { display: none; }
 /* Main cargo ship, picked on the ship itself (top right; the game keeps the top left). */
 #fleet1 #technologies li[data-technology] { position: relative; }
