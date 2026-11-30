@@ -653,7 +653,7 @@
   "settings.sharedHint": "Also shows in the spy table the reports shared in Communication, marked «ally».",
   "settings.fold": "Game text folded",
   "settings.foldHint": "Hides the long text of expeditions and transports under the summary; a click on the summary opens it.",
-  "settings.backupHint": "Saves all Future data to a file, or restores it from one.",
+  "settings.backupHint": "Saves all Future data to a file, or restores it from one. Statistics (journal, history, Orion) are merged: what only this device logged stays.",
   "spy.col.actionsName": "Actions",
   "hs.ptreAge": "Difference from PTRE's ranking of {time}",
   "hs.sincePtre": "{n} points since PTRE's ranking of {time}",

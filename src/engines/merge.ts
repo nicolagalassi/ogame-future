@@ -1,0 +1,151 @@
+/**
+ * Two copies of the same account's statistics made one, record by record: what one device logged is
+ * never lost because another device's copy came in (a backup restored, later a sync between devices).
+ * A whole stored value is never replaced by the other copy's when both hold records: expedition and
+ * raid journal, account history and Project Orion's archive, ledger, learned multipliers and ignored
+ * anomalies. Any other key (settings, caches) has no records to join: the incoming copy wins, as before.
+ *
+ * Merging a into b gives what merging b into a gives, and merging twice changes nothing. The transport
+ * (a file today, a sync service later) only moves values; this file decides what they become.
+ *
+ * COMPLIANCE (AGENTS.md §1.9): local data only, no network.
+ */
+import { dayStart, dedupe, JOURNAL_KEY, type Journal } from './expeditions';
+import { HISTORY_KEY, HISTORY_MAX, type History, type HistoryDay } from './history';
+import { ARCHIVE_KEY, IGNORED_KEY, LEDGER_KEY, loadArchive, MULT_KEY, type Archive, type Collection, type Entry, type Fuel, type Ignored, type Ledger, type Mults } from './orion';
+
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+// ---------- expedition and raid journal ----------
+
+/** An OGLight day summary (oglight-import) of expeditions or discoveries, which the player's own reports of that day replace. */
+const summaryOf = (id: string) => id.startsWith('ogl-expe-') || id.startsWith('ogl-disc-');
+/** Reports Future logged itself, by day (its own expeditions and discoveries, not raids). */
+const ownByDay = (j: Journal): Map<number, string[]> => {
+  const out = new Map<number, string[]>();
+  for (const [id, e] of Object.entries(j)) {
+    if (id.startsWith('ogl-') || !isMap(e) || e.kind === 'raid' || !isTime(e.at)) continue;
+    const day = dayStart(e.at);
+    out.set(day, [...(out.get(day) ?? []), id]);
+  }
+  return out;
+};
+
+/**
+ * Every report of either copy once (same message id, or the same report under another id). An OGLight
+ * day summary stays only if a copy holding it also holds every own report of that day: otherwise the
+ * other device logged that day itself and the summary would count its expeditions twice
+ * (the rule of convertOglightStats, which skips days Future already logged).
+ */
+export function mergeJournal(mine: Journal, theirs: Journal): Journal {
+  const all: Journal = { ...theirs, ...mine };
+  const own = ownByDay(all);
+  for (const [id, e] of Object.entries(all)) {
+    if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
+    const reports = own.get(dayStart(e.at));
+    if (reports && ![mine, theirs].some((side) => side[id] && reports.every((r) => side[r]))) delete all[id];
+  }
+  return dedupe(all).journal;
+}
+
+// ---------- account history ----------
+
+/** One entry per day; the later reading of a day wins, a figure it lacks comes from the other (as recordDay). */
+export function mergeHistory(mine: History, theirs: History): History {
+  const days = new Map<string, HistoryDay>();
+  for (const d of [...theirs, ...mine]) {
+    if (!isMap(d) || typeof d.day !== 'string') continue;
+    const prev = days.get(d.day);
+    if (!prev) {
+      days.set(d.day, d);
+      continue;
+    }
+    const [late, early] = (d.at ?? 0) >= (prev.at ?? 0) ? [d, prev] : [prev, d];
+    days.set(d.day, { ...late, prodDay: late.prodDay || early.prodDay || 0, fleet: late.fleet || early.fleet || 0 });
+  }
+  return [...days.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(-HISTORY_MAX);
+}
+
+// ---------- Project Orion ----------
+
+const seenAt = (e: Entry) => Math.max(e.lastSeen || 0, e.endedAt || 0);
+const collectionKey = (c: Collection) => `${c.at}|${c.wave}`;
+const fuelKey = (f: Fuel) => `${f.at}|${f.coords}|${f.deut}|${f.mission}`;
+
+/**
+ * One anomaly seen by two devices. The later look decides its state (the missions tab reopens an anomaly
+ * it lists again, syncArchive), every collection either device recorded is kept once, and nothing known
+ * on one side is blanked by the other (its own coordinates, the first sighting, the possible rewards).
+ */
+export function mergeEntry(a: Entry, b: Entry): Entry {
+  const [late, early] = seenAt(a) > seenAt(b) || (seenAt(a) === seenAt(b) && a.collections.length >= b.collections.length) ? [a, b] : [b, a];
+  const collections = new Map<string, Collection>();
+  for (const c of [...early.collections, ...late.collections]) collections.set(collectionKey(c), c);
+  const firsts = [a.firstSeen, b.firstSeen].filter((t) => t > 0);
+  const located = late.located ? late : early.located ? early : null;
+  const out: Entry = {
+    ...early,
+    ...late,
+    wave: Math.max(a.wave || 0, b.wave || 0),
+    firstSeen: firsts.length ? Math.min(...firsts) : 0,
+    collections: [...collections.values()].sort((x, y) => x.at - y.at),
+  };
+  if (located) {
+    out.coords = located.coords;
+    out.located = true;
+  }
+  // An anomaly that ended with a collection is collected (as syncArchive settles it).
+  if (out.status === 'expired' && out.collections.length) out.status = 'collected';
+  return out;
+}
+
+/** Anomalies by the game's id, battles by their report's id, fuel by every figure of the fleet sent. */
+export function mergeArchive(mine: Archive, theirs: Archive): Archive {
+  const entries: Record<string, Entry> = { ...theirs.entries };
+  for (const [id, e] of Object.entries(mine.entries)) entries[id] = entries[id] ? mergeEntry(e, entries[id]) : e;
+  const fuel = new Map<string, Fuel>();
+  for (const f of [...mine.fuel, ...theirs.fuel]) if (!fuel.has(fuelKey(f))) fuel.set(fuelKey(f), f);
+  return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles } };
+}
+
+/** The anomalies under way: per coordinates, the later reading wins. */
+export function mergeLedger(mine: Ledger, theirs: Ledger): Ledger {
+  const out: Ledger = { ...theirs };
+  for (const [k, r] of Object.entries(mine)) if (!out[k] || (r?.at ?? 0) >= (out[k].at ?? 0)) out[k] = r;
+  return out;
+}
+
+// ---------- by stored key ----------
+
+type Merger = (mine: unknown, theirs: unknown) => unknown;
+/** Both values hold records of the expected shape, or the one that does stands alone. */
+const both =
+  <T>(valid: (v: unknown) => v is T, join: (mine: T, theirs: T) => T): Merger =>
+  (mine, theirs) => {
+    if (!valid(mine)) return theirs;
+    if (!valid(theirs)) return mine;
+    return join(mine, theirs);
+  };
+const isArchive = (v: unknown): v is Archive => isMap(v) && (v.entries === undefined || isMap(v.entries));
+
+/** The keys whose records are merged (names within one universe and player). */
+export const MERGERS: Record<string, Merger> = {
+  [JOURNAL_KEY]: both((v): v is Journal => isMap(v), mergeJournal),
+  [HISTORY_KEY]: both((v): v is History => Array.isArray(v), mergeHistory),
+  [ARCHIVE_KEY]: both(isArchive, (m, t) => mergeArchive(loadArchive(m), loadArchive(t))),
+  [LEDGER_KEY]: both((v): v is Ledger => isMap(v), mergeLedger),
+  [MULT_KEY]: both((v): v is Mults => isMap(v), (m, t) => ({ ...t, ...m })),
+  [IGNORED_KEY]: both((v): v is Ignored => isMap(v), (m, t) => ({ ...t, ...m })),
+};
+
+const STORED = /^future:[^:]+:\d+:(.+)$/;
+
+/**
+ * The value a stored key (full name, `future:<universe>:<player>:<key>`) gets when another copy brings
+ * `theirs`: the records of both for the keys above, otherwise the incoming value.
+ */
+export function mergeStored(key: string, mine: unknown, theirs: unknown): unknown {
+  const merge = MERGERS[STORED.exec(key)?.[1] ?? ''];
+  return merge && mine !== undefined && mine !== null ? merge(mine, theirs) : theirs;
+}

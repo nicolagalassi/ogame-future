@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.203
+// @version      0.3.204
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -503,7 +503,7 @@
       return null;
     }
   }
-  function importBackup(kv, text) {
+  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs) {
     let file;
     try {
       file = JSON.parse(text);
@@ -513,7 +513,7 @@
     const data = dataOf(file);
     if (!data) throw new Error("backup: not a Future backup");
     const entries = Object.entries(data);
-    for (const [key, value] of entries) kv.set(key, value);
+    for (const [key, value] of entries) kv.set(key, merge(key, kv.get(key, void 0), value));
     return entries.length;
   }
   var backupFileName = (now) => `future-backup-${new Date(now).toISOString().slice(0, 10)}.json`;
@@ -829,303 +829,6 @@
     s.netMsu = msu(s.res) - msu(s.lostValue);
     return s;
   }
-
-  // src/engines/fleet.ts
-  var GENERAL_CLASS = 2;
-  function speedSteps(half) {
-    const step = half ? 5 : 10;
-    return Array.from({ length: 100 / step }, (_, i) => (i + 1) * step);
-  }
-  function nearestSpeed(percent, half) {
-    const step = half ? 5 : 10;
-    return Math.max(step, Math.min(100, Math.round(percent / step) * step));
-  }
-  var EMPTY_RESERVE = { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 0 } };
-  var PROFILES_KEY = "fleet.profiles";
-  function profileFor(profiles, bodyId) {
-    const p = profiles[String(bodyId)] ?? { reserve: structuredClone(EMPTY_RESERVE), save: null };
-    return { ...p, gate: p.gate ?? { ...p.reserve.ships }, saveReserve: p.saveReserve ?? structuredClone(EMPTY_RESERVE) };
-  }
-  function activeProfile(p, s) {
-    return {
-      ...p,
-      reserve: { ships: s.shipsOn ? p.reserve.ships : {}, resources: s.resourcesOn ? p.reserve.resources : { ...EMPTY_RESERVE.resources } },
-      gate: s.gateOn ? p.gate : {}
-    };
-  }
-  var RESERVE_SECTIONS = ["ships", "resources", "gate", "fleetsave"];
-  var positive = (ships) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
-  function sectionValue(p, section2) {
-    switch (section2) {
-      case "ships":
-        return positive(p.reserve.ships);
-      case "resources":
-        return p.reserve.resources;
-      case "gate":
-        return positive(p.gate);
-      case "fleetsave":
-        return { save: p.save, ships: positive(p.saveReserve.ships), resources: p.saveReserve.resources };
-    }
-  }
-  function canonical(v) {
-    if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
-    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
-  }
-  function sectionEmpty(p, section2) {
-    const v = sectionValue(p, section2);
-    if (section2 === "resources") return !Object.values(v).some(Boolean);
-    if (section2 === "fleetsave") return v.save === null && canonical({ ships: v.ships, resources: v.resources }) === canonical({ ships: {}, resources: EMPTY_RESERVE.resources });
-    return Object.keys(v).length === 0;
-  }
-  function sameSection(profiles, fromId, ids, section2) {
-    const mine = canonical(sectionValue(profileFor(profiles, fromId), section2));
-    return ids.filter((id) => id !== fromId && canonical(sectionValue(profileFor(profiles, id), section2)) === mine);
-  }
-  function copySections(profiles, fromId, ids, sections) {
-    const src = structuredClone(profileFor(profiles, fromId));
-    const out = { ...profiles };
-    for (const id of ids) {
-      if (id === fromId) continue;
-      const p = structuredClone(profileFor(profiles, id));
-      if (sections.includes("ships")) p.reserve.ships = { ...src.reserve.ships };
-      if (sections.includes("resources")) p.reserve.resources = { ...src.reserve.resources };
-      if (sections.includes("gate")) p.gate = { ...src.gate };
-      if (sections.includes("fleetsave")) {
-        p.save = structuredClone(src.save);
-        p.saveReserve = structuredClone(src.saveReserve);
-      }
-      out[String(id)] = p;
-    }
-    return out;
-  }
-  function shipsAfterReserve(available, reserve) {
-    const out = {};
-    for (const [id, count2] of Object.entries(available)) {
-      const n = Math.max(0, count2 - (reserve.ships[id] ?? 0));
-      if (n > 0) out[id] = n;
-    }
-    return out;
-  }
-  function resourcesAfterReserve(available, reserve, fuel) {
-    return {
-      metal: Math.max(0, Math.floor(available.metal - reserve.resources.metal)),
-      crystal: Math.max(0, Math.floor(available.crystal - reserve.resources.crystal)),
-      deuterium: Math.max(0, Math.floor(available.deuterium - fuel - reserve.resources.deuterium))
-    };
-  }
-  function resolveTarget(save, origin) {
-    return {
-      galaxy: save.galaxy ?? origin.galaxy,
-      system: save.system ?? origin.system,
-      position: save.position,
-      type: save.type
-    };
-  }
-  function parseAmount(text) {
-    const raw = text.trim().toLowerCase().replace(/\s/g, "");
-    const m = raw.match(/^([\d.,]+)([kmg])?$/);
-    if (!m) return 0;
-    const unit = m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : m[2] === "g" ? 1e9 : 1;
-    let num5 = m[1];
-    num5 = unit === 1 ? num5.replace(/[.,]/g, "") : num5.replace(",", ".");
-    const value = Number(num5) * unit;
-    return Number.isFinite(value) ? Math.floor(value) : 0;
-  }
-  var SETTINGS_KEY = "fleet.settings";
-  var DEFAULT_SETTINGS = {
-    mainShip: 203,
-    secondShip: 202,
-    transportSpeed: 100,
-    favTransport: null,
-    favDeploy: null,
-    expeditionShip: 0,
-    expeditionValue: "",
-    expeditionExtras: true,
-    expeditionBig: 0,
-    repeat: false,
-    expeditionStay: false,
-    expeditionSpread: 0,
-    expeditionSplit: false,
-    shipsOn: true,
-    resourcesOn: true,
-    gateOn: true,
-    ignoreFood: false,
-    // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
-    collectIgnoreShips: false,
-    collectDeployRes: true,
-    loadOrder: ["deuterium", "crystal", "metal"],
-    sendMode: null,
-    sendTarget: null,
-    sendPick: { metal: null, crystal: null, deuterium: null },
-    sendShips: [],
-    // Transport, as OGLight's own default (defaultMission 3 in its options).
-    defaultMission: 3,
-    skipBodies: []
-  };
-  function settingsFrom(stored) {
-    const { reserveOn, ...rest } = stored;
-    const legacy = reserveOn === void 0 ? {} : { shipsOn: reserveOn, resourcesOn: reserveOn };
-    const big = rest.expeditionBig === void 0 && rest.expeditionExtras === false ? { expeditionBig: -1 } : {};
-    return { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
-  }
-  function pickedLoad(onPlanet2, pick, fuel, capacity) {
-    const want = (k, have) => Math.max(0, Math.floor(Math.min(have, pick[k] ?? 0)));
-    let room = Math.max(0, Math.floor(capacity));
-    const deuterium = Math.min(want("deuterium", onPlanet2.deuterium - fuel), room);
-    room -= deuterium;
-    const crystal = Math.min(want("crystal", onPlanet2.crystal), room);
-    room -= crystal;
-    const metal = Math.min(want("metal", onPlanet2.metal), room);
-    return { metal, crystal, deuterium };
-  }
-  function resolveSend(t, origin) {
-    return { galaxy: t.galaxy ?? origin.galaxy, system: t.system ?? origin.system, position: t.position, type: t.type };
-  }
-  function parseCoords(text) {
-    const parts = text.trim().split(/[^\d]+/).filter(Boolean).map(Number);
-    return parts.length === 3 && parts.every((n) => n > 0) ? parts : null;
-  }
-  var DELIVERY_KEY = "plan.delivery";
-  function deliveryLoad(onPlanet2, reserve, fuel, capacity, need) {
-    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
-    let room = Math.max(0, Math.floor(capacity));
-    const take = (a, b) => Math.max(0, Math.floor(Math.min(a, b, room)));
-    const deuterium = take(free.deuterium, Math.ceil(need.deuterium));
-    room -= deuterium;
-    const crystal = take(free.crystal, Math.ceil(need.crystal));
-    room -= crystal;
-    const metal = take(free.metal, Math.ceil(need.metal));
-    return { metal, crystal, deuterium };
-  }
-  var CARGO_SHIPS = [203, 202, 219, 209, 210];
-  function cargoShipsFor(amount, stock2, main2, second) {
-    return cargoMix(amount, [main2, second], stock2).ships;
-  }
-  function cargoMix(amount, order, stock2, minimum = {}) {
-    const ships = {};
-    let left = Math.max(0, amount);
-    let lastCapacity = 0;
-    for (const id of new Set(order)) {
-      const s = stock2.find((x) => x.id === id);
-      if (!id || !s) continue;
-      if (s.capacity > 0) lastCapacity = s.capacity;
-      const need = s.capacity > 0 ? Math.ceil(left / s.capacity) : 0;
-      const n = Math.min(Math.max(0, s.available), Math.max(need, minimum[id] ?? 0));
-      if (n <= 0) continue;
-      ships[id] = n;
-      left -= n * s.capacity;
-    }
-    return { ships, missing: left > 0 && lastCapacity > 0 ? Math.ceil(left / lastCapacity) : 0 };
-  }
-  function cargoLoad(onPlanet2, reserve, fuel, capacity, order = GAME_ORDER) {
-    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
-    let room = Math.max(0, Math.floor(capacity));
-    const out = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const k of validOrder(order)) {
-      out[k] = Math.max(0, Math.floor(Math.min(free[k], room)));
-      room -= out[k];
-    }
-    return out;
-  }
-  var GAME_ORDER = ["deuterium", "crystal", "metal"];
-  var LOAD_ORDERS = [
-    ["deuterium", "crystal", "metal"],
-    ["deuterium", "metal", "crystal"],
-    ["crystal", "deuterium", "metal"],
-    ["crystal", "metal", "deuterium"],
-    ["metal", "crystal", "deuterium"],
-    ["metal", "deuterium", "crystal"]
-  ];
-  function validOrder(order) {
-    const ok = Array.isArray(order) && order.length === 3 && ["metal", "crystal", "deuterium"].every((k) => order.includes(k));
-    return ok ? order : GAME_ORDER;
-  }
-  var EXPEDITION_TABLE = [
-    { topScore: 1e4, base: 10, max: 4e4 },
-    { topScore: 1e5, base: 125, max: 5e5 },
-    { topScore: 1e6, base: 300, max: 12e5 },
-    { topScore: 5e6, base: 450, max: 18e5 },
-    { topScore: 25e6, base: 600, max: 24e5 },
-    { topScore: 5e7, base: 750, max: 3e6 },
-    { topScore: 75e6, base: 900, max: 36e5 },
-    { topScore: 1e8, base: 1050, max: 42e5 },
-    { topScore: Infinity, base: 1250, max: 5e6 }
-  ];
-  function expeditionMax(o) {
-    const row = EXPEDITION_TABLE.find((r) => r.topScore >= (o.topScore ?? Infinity));
-    const factor = (o.characterClass === 3 ? 3 : 2) * o.economySpeed;
-    const bonus = (1 + o.classBooster) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
-    return { base: row.base, max: Math.round(row.max * factor * bonus) };
-  }
-  var EXPEDITION_MAX_KEY = "fleet.expeditionMax";
-  function expeditionTarget(calculated, value) {
-    const v = value.trim();
-    if (!v) return calculated;
-    if (v.endsWith("%")) return Math.round(calculated * (parseAmount(v.slice(0, -1)) || 0) / 100);
-    return parseAmount(v) || calculated;
-  }
-  var EXPEDITION_FACTOR = { 202: 1, 203: 3, 219: 5.75 };
-  var EXPEDITION_FILLERS = [218, 213, 211, 215, 207, 206, 205, 204];
-  function expeditionSystem(system, spread, u, rand = Math.random) {
-    const n = Math.max(0, Math.floor(spread || 0));
-    const size = Math.max(1, u.systems);
-    if (!n) return system;
-    const s = system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n;
-    if (u.donut) return ((s - 1) % size + size) % size + 1;
-    return Math.min(size, Math.max(1, s));
-  }
-  function freeExpeditionSlots(used, max) {
-    return Math.max(1, (max || 0) - (used || 0));
-  }
-  function expeditionShare(available, slots) {
-    if (available <= 0) return 0;
-    return Math.max(1, Math.floor(available / Math.max(1, slots)));
-  }
-  function expeditionFleet(stock2, o) {
-    const avail = (id) => {
-      const n = stock2.find((s) => s.id === id)?.available ?? 0;
-      return o.slots && [219, 203, 202].includes(id) ? expeditionShare(n, o.slots) : n;
-    };
-    const has = (id) => (stock2.find((s) => s.id === id)?.available ?? 0) > 0;
-    const need = (id) => {
-      const s = stock2.find((x) => x.id === id);
-      if (!s || s.capacity <= 0) return Infinity;
-      return Math.max(Math.ceil(o.base / (EXPEDITION_FACTOR[id] ?? 1)), Math.ceil(o.target / s.capacity));
-    };
-    let ship = o.ship;
-    if (!ship) {
-      const options = [219, 203, 202].filter(has);
-      ship = options.find((id) => avail(id) >= need(id)) ?? options.sort((a, b) => {
-        const cap = (id) => avail(id) * stock2.find((x) => x.id === id).capacity;
-        return cap(b) - cap(a);
-      })[0] ?? 0;
-    }
-    const out = {};
-    if (ship && has(ship)) out[ship] = Math.min(avail(ship), need(ship));
-    const big = o.big ?? (o.extras ? 0 : -1);
-    if (big !== -1) {
-      const filler = big > 0 && big !== ship && has(big) ? big : EXPEDITION_FILLERS.find((id) => id !== ship && has(id));
-      if (filler) out[filler] = 1;
-    }
-    if (o.extras) {
-      if (ship !== 210 && has(210)) out[210] = 1;
-      if (ship !== 219 && has(219)) out[219] = 1;
-    }
-    return out;
-  }
-  function nextBody(list, current3, opts = {}) {
-    const isMoon2 = list.some((b) => b.moonId === current3);
-    const ids = list.filter((b) => isMoon2 || opts.onlyWithMoon ? b.moonId !== null : b.planetId !== null).map((b) => isMoon2 ? b.moonId : b.planetId);
-    const i = ids.indexOf(current3);
-    if (i < 0) return null;
-    for (let k = 1; k < ids.length; k++) {
-      const step = opts.backwards ? -k : k;
-      const id = ids[((i + step) % ids.length + ids.length) % ids.length];
-      if (id !== opts.skip && !opts.skipIds?.includes(id)) return id;
-    }
-    return null;
-  }
-  var LAST_FLEET_KEY = "fleet.last";
 
   // src/engines/history.ts
   var HISTORY_KEY = "account.history";
@@ -1546,6 +1249,395 @@
     return Math.ceil(total);
   }
   var shipsFor = (capacity, perShip) => perShip > 0 ? Math.ceil(capacity / perShip) : 0;
+
+  // src/engines/merge.ts
+  var isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var isTime = (v) => typeof v === "number" && Number.isFinite(v);
+  var summaryOf = (id) => id.startsWith("ogl-expe-") || id.startsWith("ogl-disc-");
+  var ownByDay = (j) => {
+    const out = /* @__PURE__ */ new Map();
+    for (const [id, e] of Object.entries(j)) {
+      if (id.startsWith("ogl-") || !isMap(e) || e.kind === "raid" || !isTime(e.at)) continue;
+      const day = dayStart(e.at);
+      out.set(day, [...out.get(day) ?? [], id]);
+    }
+    return out;
+  };
+  function mergeJournal(mine, theirs) {
+    const all2 = { ...theirs, ...mine };
+    const own = ownByDay(all2);
+    for (const [id, e] of Object.entries(all2)) {
+      if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
+      const reports = own.get(dayStart(e.at));
+      if (reports && ![mine, theirs].some((side) => side[id] && reports.every((r) => side[r]))) delete all2[id];
+    }
+    return dedupe(all2).journal;
+  }
+  function mergeHistory(mine, theirs) {
+    const days2 = /* @__PURE__ */ new Map();
+    for (const d of [...theirs, ...mine]) {
+      if (!isMap(d) || typeof d.day !== "string") continue;
+      const prev = days2.get(d.day);
+      if (!prev) {
+        days2.set(d.day, d);
+        continue;
+      }
+      const [late, early] = (d.at ?? 0) >= (prev.at ?? 0) ? [d, prev] : [prev, d];
+      days2.set(d.day, { ...late, prodDay: late.prodDay || early.prodDay || 0, fleet: late.fleet || early.fleet || 0 });
+    }
+    return [...days2.values()].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).slice(-HISTORY_MAX);
+  }
+  var seenAt = (e) => Math.max(e.lastSeen || 0, e.endedAt || 0);
+  var collectionKey = (c) => `${c.at}|${c.wave}`;
+  var fuelKey = (f) => `${f.at}|${f.coords}|${f.deut}|${f.mission}`;
+  function mergeEntry(a, b) {
+    const [late, early] = seenAt(a) > seenAt(b) || seenAt(a) === seenAt(b) && a.collections.length >= b.collections.length ? [a, b] : [b, a];
+    const collections = /* @__PURE__ */ new Map();
+    for (const c of [...early.collections, ...late.collections]) collections.set(collectionKey(c), c);
+    const firsts = [a.firstSeen, b.firstSeen].filter((t) => t > 0);
+    const located = late.located ? late : early.located ? early : null;
+    const out = {
+      ...early,
+      ...late,
+      wave: Math.max(a.wave || 0, b.wave || 0),
+      firstSeen: firsts.length ? Math.min(...firsts) : 0,
+      collections: [...collections.values()].sort((x, y) => x.at - y.at)
+    };
+    if (located) {
+      out.coords = located.coords;
+      out.located = true;
+    }
+    if (out.status === "expired" && out.collections.length) out.status = "collected";
+    return out;
+  }
+  function mergeArchive(mine, theirs) {
+    const entries = { ...theirs.entries };
+    for (const [id, e] of Object.entries(mine.entries)) entries[id] = entries[id] ? mergeEntry(e, entries[id]) : e;
+    const fuel = /* @__PURE__ */ new Map();
+    for (const f of [...mine.fuel, ...theirs.fuel]) if (!fuel.has(fuelKey(f))) fuel.set(fuelKey(f), f);
+    return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles } };
+  }
+  function mergeLedger(mine, theirs) {
+    const out = { ...theirs };
+    for (const [k, r] of Object.entries(mine)) if (!out[k] || (r?.at ?? 0) >= (out[k].at ?? 0)) out[k] = r;
+    return out;
+  }
+  var both = (valid, join) => (mine, theirs) => {
+    if (!valid(mine)) return theirs;
+    if (!valid(theirs)) return mine;
+    return join(mine, theirs);
+  };
+  var isArchive = (v) => isMap(v) && (v.entries === void 0 || isMap(v.entries));
+  var MERGERS = {
+    [JOURNAL_KEY]: both((v) => isMap(v), mergeJournal),
+    [HISTORY_KEY]: both((v) => Array.isArray(v), mergeHistory),
+    [ARCHIVE_KEY]: both(isArchive, (m, t) => mergeArchive(loadArchive(m), loadArchive(t))),
+    [LEDGER_KEY]: both((v) => isMap(v), mergeLedger),
+    [MULT_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
+    [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m }))
+  };
+  var STORED = /^future:[^:]+:\d+:(.+)$/;
+  function mergeStored(key, mine, theirs) {
+    const merge = MERGERS[STORED.exec(key)?.[1] ?? ""];
+    return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
+  }
+
+  // src/engines/fleet.ts
+  var GENERAL_CLASS = 2;
+  function speedSteps(half) {
+    const step = half ? 5 : 10;
+    return Array.from({ length: 100 / step }, (_, i) => (i + 1) * step);
+  }
+  function nearestSpeed(percent, half) {
+    const step = half ? 5 : 10;
+    return Math.max(step, Math.min(100, Math.round(percent / step) * step));
+  }
+  var EMPTY_RESERVE = { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 0 } };
+  var PROFILES_KEY = "fleet.profiles";
+  function profileFor(profiles, bodyId) {
+    const p = profiles[String(bodyId)] ?? { reserve: structuredClone(EMPTY_RESERVE), save: null };
+    return { ...p, gate: p.gate ?? { ...p.reserve.ships }, saveReserve: p.saveReserve ?? structuredClone(EMPTY_RESERVE) };
+  }
+  function activeProfile(p, s) {
+    return {
+      ...p,
+      reserve: { ships: s.shipsOn ? p.reserve.ships : {}, resources: s.resourcesOn ? p.reserve.resources : { ...EMPTY_RESERVE.resources } },
+      gate: s.gateOn ? p.gate : {}
+    };
+  }
+  var RESERVE_SECTIONS = ["ships", "resources", "gate", "fleetsave"];
+  var positive = (ships) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
+  function sectionValue(p, section2) {
+    switch (section2) {
+      case "ships":
+        return positive(p.reserve.ships);
+      case "resources":
+        return p.reserve.resources;
+      case "gate":
+        return positive(p.gate);
+      case "fleetsave":
+        return { save: p.save, ships: positive(p.saveReserve.ships), resources: p.saveReserve.resources };
+    }
+  }
+  function canonical(v) {
+    if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
+    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
+  }
+  function sectionEmpty(p, section2) {
+    const v = sectionValue(p, section2);
+    if (section2 === "resources") return !Object.values(v).some(Boolean);
+    if (section2 === "fleetsave") return v.save === null && canonical({ ships: v.ships, resources: v.resources }) === canonical({ ships: {}, resources: EMPTY_RESERVE.resources });
+    return Object.keys(v).length === 0;
+  }
+  function sameSection(profiles, fromId, ids, section2) {
+    const mine = canonical(sectionValue(profileFor(profiles, fromId), section2));
+    return ids.filter((id) => id !== fromId && canonical(sectionValue(profileFor(profiles, id), section2)) === mine);
+  }
+  function copySections(profiles, fromId, ids, sections) {
+    const src = structuredClone(profileFor(profiles, fromId));
+    const out = { ...profiles };
+    for (const id of ids) {
+      if (id === fromId) continue;
+      const p = structuredClone(profileFor(profiles, id));
+      if (sections.includes("ships")) p.reserve.ships = { ...src.reserve.ships };
+      if (sections.includes("resources")) p.reserve.resources = { ...src.reserve.resources };
+      if (sections.includes("gate")) p.gate = { ...src.gate };
+      if (sections.includes("fleetsave")) {
+        p.save = structuredClone(src.save);
+        p.saveReserve = structuredClone(src.saveReserve);
+      }
+      out[String(id)] = p;
+    }
+    return out;
+  }
+  function shipsAfterReserve(available, reserve) {
+    const out = {};
+    for (const [id, count2] of Object.entries(available)) {
+      const n = Math.max(0, count2 - (reserve.ships[id] ?? 0));
+      if (n > 0) out[id] = n;
+    }
+    return out;
+  }
+  function resourcesAfterReserve(available, reserve, fuel) {
+    return {
+      metal: Math.max(0, Math.floor(available.metal - reserve.resources.metal)),
+      crystal: Math.max(0, Math.floor(available.crystal - reserve.resources.crystal)),
+      deuterium: Math.max(0, Math.floor(available.deuterium - fuel - reserve.resources.deuterium))
+    };
+  }
+  function resolveTarget(save, origin) {
+    return {
+      galaxy: save.galaxy ?? origin.galaxy,
+      system: save.system ?? origin.system,
+      position: save.position,
+      type: save.type
+    };
+  }
+  function parseAmount(text) {
+    const raw = text.trim().toLowerCase().replace(/\s/g, "");
+    const m = raw.match(/^([\d.,]+)([kmg])?$/);
+    if (!m) return 0;
+    const unit = m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : m[2] === "g" ? 1e9 : 1;
+    let num5 = m[1];
+    num5 = unit === 1 ? num5.replace(/[.,]/g, "") : num5.replace(",", ".");
+    const value = Number(num5) * unit;
+    return Number.isFinite(value) ? Math.floor(value) : 0;
+  }
+  var SETTINGS_KEY = "fleet.settings";
+  var DEFAULT_SETTINGS = {
+    mainShip: 203,
+    secondShip: 202,
+    transportSpeed: 100,
+    favTransport: null,
+    favDeploy: null,
+    expeditionShip: 0,
+    expeditionValue: "",
+    expeditionExtras: true,
+    expeditionBig: 0,
+    repeat: false,
+    expeditionStay: false,
+    expeditionSpread: 0,
+    expeditionSplit: false,
+    shipsOn: true,
+    resourcesOn: true,
+    gateOn: true,
+    ignoreFood: false,
+    // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
+    collectIgnoreShips: false,
+    collectDeployRes: true,
+    loadOrder: ["deuterium", "crystal", "metal"],
+    sendMode: null,
+    sendTarget: null,
+    sendPick: { metal: null, crystal: null, deuterium: null },
+    sendShips: [],
+    // Transport, as OGLight's own default (defaultMission 3 in its options).
+    defaultMission: 3,
+    skipBodies: []
+  };
+  function settingsFrom(stored) {
+    const { reserveOn, ...rest } = stored;
+    const legacy = reserveOn === void 0 ? {} : { shipsOn: reserveOn, resourcesOn: reserveOn };
+    const big = rest.expeditionBig === void 0 && rest.expeditionExtras === false ? { expeditionBig: -1 } : {};
+    return { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
+  }
+  function pickedLoad(onPlanet2, pick, fuel, capacity) {
+    const want = (k, have) => Math.max(0, Math.floor(Math.min(have, pick[k] ?? 0)));
+    let room = Math.max(0, Math.floor(capacity));
+    const deuterium = Math.min(want("deuterium", onPlanet2.deuterium - fuel), room);
+    room -= deuterium;
+    const crystal = Math.min(want("crystal", onPlanet2.crystal), room);
+    room -= crystal;
+    const metal = Math.min(want("metal", onPlanet2.metal), room);
+    return { metal, crystal, deuterium };
+  }
+  function resolveSend(t, origin) {
+    return { galaxy: t.galaxy ?? origin.galaxy, system: t.system ?? origin.system, position: t.position, type: t.type };
+  }
+  function parseCoords(text) {
+    const parts = text.trim().split(/[^\d]+/).filter(Boolean).map(Number);
+    return parts.length === 3 && parts.every((n) => n > 0) ? parts : null;
+  }
+  var DELIVERY_KEY = "plan.delivery";
+  function deliveryLoad(onPlanet2, reserve, fuel, capacity, need) {
+    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
+    let room = Math.max(0, Math.floor(capacity));
+    const take = (a, b) => Math.max(0, Math.floor(Math.min(a, b, room)));
+    const deuterium = take(free.deuterium, Math.ceil(need.deuterium));
+    room -= deuterium;
+    const crystal = take(free.crystal, Math.ceil(need.crystal));
+    room -= crystal;
+    const metal = take(free.metal, Math.ceil(need.metal));
+    return { metal, crystal, deuterium };
+  }
+  var CARGO_SHIPS = [203, 202, 219, 209, 210];
+  function cargoShipsFor(amount, stock2, main2, second) {
+    return cargoMix(amount, [main2, second], stock2).ships;
+  }
+  function cargoMix(amount, order, stock2, minimum = {}) {
+    const ships = {};
+    let left = Math.max(0, amount);
+    let lastCapacity = 0;
+    for (const id of new Set(order)) {
+      const s = stock2.find((x) => x.id === id);
+      if (!id || !s) continue;
+      if (s.capacity > 0) lastCapacity = s.capacity;
+      const need = s.capacity > 0 ? Math.ceil(left / s.capacity) : 0;
+      const n = Math.min(Math.max(0, s.available), Math.max(need, minimum[id] ?? 0));
+      if (n <= 0) continue;
+      ships[id] = n;
+      left -= n * s.capacity;
+    }
+    return { ships, missing: left > 0 && lastCapacity > 0 ? Math.ceil(left / lastCapacity) : 0 };
+  }
+  function cargoLoad(onPlanet2, reserve, fuel, capacity, order = GAME_ORDER) {
+    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
+    let room = Math.max(0, Math.floor(capacity));
+    const out = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const k of validOrder(order)) {
+      out[k] = Math.max(0, Math.floor(Math.min(free[k], room)));
+      room -= out[k];
+    }
+    return out;
+  }
+  var GAME_ORDER = ["deuterium", "crystal", "metal"];
+  var LOAD_ORDERS = [
+    ["deuterium", "crystal", "metal"],
+    ["deuterium", "metal", "crystal"],
+    ["crystal", "deuterium", "metal"],
+    ["crystal", "metal", "deuterium"],
+    ["metal", "crystal", "deuterium"],
+    ["metal", "deuterium", "crystal"]
+  ];
+  function validOrder(order) {
+    const ok = Array.isArray(order) && order.length === 3 && ["metal", "crystal", "deuterium"].every((k) => order.includes(k));
+    return ok ? order : GAME_ORDER;
+  }
+  var EXPEDITION_TABLE = [
+    { topScore: 1e4, base: 10, max: 4e4 },
+    { topScore: 1e5, base: 125, max: 5e5 },
+    { topScore: 1e6, base: 300, max: 12e5 },
+    { topScore: 5e6, base: 450, max: 18e5 },
+    { topScore: 25e6, base: 600, max: 24e5 },
+    { topScore: 5e7, base: 750, max: 3e6 },
+    { topScore: 75e6, base: 900, max: 36e5 },
+    { topScore: 1e8, base: 1050, max: 42e5 },
+    { topScore: Infinity, base: 1250, max: 5e6 }
+  ];
+  function expeditionMax(o) {
+    const row = EXPEDITION_TABLE.find((r) => r.topScore >= (o.topScore ?? Infinity));
+    const factor = (o.characterClass === 3 ? 3 : 2) * o.economySpeed;
+    const bonus = (1 + o.classBooster) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
+    return { base: row.base, max: Math.round(row.max * factor * bonus) };
+  }
+  var EXPEDITION_MAX_KEY = "fleet.expeditionMax";
+  function expeditionTarget(calculated, value) {
+    const v = value.trim();
+    if (!v) return calculated;
+    if (v.endsWith("%")) return Math.round(calculated * (parseAmount(v.slice(0, -1)) || 0) / 100);
+    return parseAmount(v) || calculated;
+  }
+  var EXPEDITION_FACTOR = { 202: 1, 203: 3, 219: 5.75 };
+  var EXPEDITION_FILLERS = [218, 213, 211, 215, 207, 206, 205, 204];
+  function expeditionSystem(system, spread, u, rand = Math.random) {
+    const n = Math.max(0, Math.floor(spread || 0));
+    const size = Math.max(1, u.systems);
+    if (!n) return system;
+    const s = system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n;
+    if (u.donut) return ((s - 1) % size + size) % size + 1;
+    return Math.min(size, Math.max(1, s));
+  }
+  function freeExpeditionSlots(used, max) {
+    return Math.max(1, (max || 0) - (used || 0));
+  }
+  function expeditionShare(available, slots) {
+    if (available <= 0) return 0;
+    return Math.max(1, Math.floor(available / Math.max(1, slots)));
+  }
+  function expeditionFleet(stock2, o) {
+    const avail = (id) => {
+      const n = stock2.find((s) => s.id === id)?.available ?? 0;
+      return o.slots && [219, 203, 202].includes(id) ? expeditionShare(n, o.slots) : n;
+    };
+    const has = (id) => (stock2.find((s) => s.id === id)?.available ?? 0) > 0;
+    const need = (id) => {
+      const s = stock2.find((x) => x.id === id);
+      if (!s || s.capacity <= 0) return Infinity;
+      return Math.max(Math.ceil(o.base / (EXPEDITION_FACTOR[id] ?? 1)), Math.ceil(o.target / s.capacity));
+    };
+    let ship = o.ship;
+    if (!ship) {
+      const options = [219, 203, 202].filter(has);
+      ship = options.find((id) => avail(id) >= need(id)) ?? options.sort((a, b) => {
+        const cap = (id) => avail(id) * stock2.find((x) => x.id === id).capacity;
+        return cap(b) - cap(a);
+      })[0] ?? 0;
+    }
+    const out = {};
+    if (ship && has(ship)) out[ship] = Math.min(avail(ship), need(ship));
+    const big = o.big ?? (o.extras ? 0 : -1);
+    if (big !== -1) {
+      const filler = big > 0 && big !== ship && has(big) ? big : EXPEDITION_FILLERS.find((id) => id !== ship && has(id));
+      if (filler) out[filler] = 1;
+    }
+    if (o.extras) {
+      if (ship !== 210 && has(210)) out[210] = 1;
+      if (ship !== 219 && has(219)) out[219] = 1;
+    }
+    return out;
+  }
+  function nextBody(list, current3, opts = {}) {
+    const isMoon2 = list.some((b) => b.moonId === current3);
+    const ids = list.filter((b) => isMoon2 || opts.onlyWithMoon ? b.moonId !== null : b.planetId !== null).map((b) => isMoon2 ? b.moonId : b.planetId);
+    const i = ids.indexOf(current3);
+    if (i < 0) return null;
+    for (let k = 1; k < ids.length; k++) {
+      const step = opts.backwards ? -k : k;
+      const id = ids[((i + step) % ids.length + ids.length) % ids.length];
+      if (id !== opts.skip && !opts.skipIds?.includes(id)) return id;
+    }
+    return null;
+  }
+  var LAST_FLEET_KEY = "fleet.last";
 
   // src/engines/carry-over.ts
   var KEY = /^(future:[^:]+:\d+):(.+)$/;
@@ -2343,7 +2435,7 @@
     "settings.sharedHint": "Mostra nella tabella spiate anche i rapporti condivisi in Comunicazione, segnati con «ally».",
     "settings.fold": "Testo del gioco ripiegato",
     "settings.foldHint": "Nasconde il testo lungo di spedizioni e trasporti sotto il riepilogo; un clic sul riepilogo lo riapre.",
-    "settings.backupHint": "Esporta tutti i dati di Future in un file, o li ripristina da un file.",
+    "settings.backupHint": "Esporta tutti i dati di Future in un file, o li ripristina da un file. Le statistiche (diario, storico, Orion) si uniscono: ciò che ha registrato solo questo dispositivo resta.",
     "spy.col.actionsName": "Azioni",
     "hs.ptreAge": "Differenza dalla classifica PTRE del {time}",
     "hs.sincePtre": "{n} punti dalla classifica PTRE del {time}",
@@ -3544,7 +3636,7 @@
     "settings.sharedHint": "Also shows in the spy table the reports shared in Communication, marked «ally».",
     "settings.fold": "Game text folded",
     "settings.foldHint": "Hides the long text of expeditions and transports under the summary; a click on the summary opens it.",
-    "settings.backupHint": "Saves all Future data to a file, or restores it from one.",
+    "settings.backupHint": "Saves all Future data to a file, or restores it from one. Statistics (journal, history, Orion) are merged: what only this device logged stays.",
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Difference from PTRE's ranking of {time}",
     "hs.sincePtre": "{n} points since PTRE's ranking of {time}",
@@ -4745,7 +4837,7 @@
     "settings.sharedHint": "Affiche aussi dans le tableau les rapports partagés dans Communication, marqués « ally ».",
     "settings.fold": "Texte du jeu replié",
     "settings.foldHint": "Cache le long texte des expéditions et transports sous le résumé ; un clic sur le résumé le rouvre.",
-    "settings.backupHint": "Enregistre toutes les données de Future dans un fichier, ou les restaure.",
+    "settings.backupHint": "Enregistre toutes les données de Future dans un fichier, ou les restaure. Les statistiques (journal, historique, Orion) sont fusionnées : ce que seul cet appareil a enregistré reste.",
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Différence depuis le classement PTRE du {time}",
     "hs.sincePtre": "{n} points depuis le classement PTRE du {time}",
@@ -5946,7 +6038,7 @@
     "settings.sharedHint": "Zeigt in der Tabelle auch die in Kommunikation geteilten Berichte, markiert mit «ally».",
     "settings.fold": "Spieltext eingeklappt",
     "settings.foldHint": "Versteckt den langen Text von Expeditionen und Transporten unter der Zusammenfassung; ein Klick öffnet ihn.",
-    "settings.backupHint": "Speichert alle Future-Daten in einer Datei oder stellt sie wieder her.",
+    "settings.backupHint": "Speichert alle Future-Daten in einer Datei oder stellt sie wieder her. Statistiken (Journal, Verlauf, Orion) werden zusammengeführt: was nur dieses Gerät erfasst hat, bleibt.",
     "spy.col.actionsName": "Aktionen",
     "hs.ptreAge": "Unterschied zur PTRE-Rangliste vom {time}",
     "hs.sincePtre": "{n} Punkte seit der PTRE-Rangliste vom {time}",
@@ -6980,8 +7072,8 @@
     const r = await ptreCall(deps, "api_galaxy_get_infos.php", { player_id: String(playerId) }, {}, "user-browse");
     const list = r.ok && Array.isArray(r.data?.galaxy_array) ? r.data.galaxy_array : [];
     const level2 = Number(r.data?.last_astro_level_seen);
-    const seenAt = Number(r.data?.last_astro_level_seen_timestamp) * 1e3;
-    const astro = r.ok ? noteAstro(deps.store.get(ASTRO_KEY, {}), playerId, level2, seenAt) : null;
+    const seenAt2 = Number(r.data?.last_astro_level_seen_timestamp) * 1e3;
+    const astro = r.ok ? noteAstro(deps.store.get(ASTRO_KEY, {}), playerId, level2, seenAt2) : null;
     if (astro) deps.store.set(ASTRO_KEY, astro);
     return r.ok ? list.map((p) => ({ coords: String(p?.coords ?? ""), playerId: Number(p?.player_id), moon: Number(p?.moon?.id) > 0, at: Number(p?.timestamp_ig) })) : null;
   }
@@ -8711,8 +8803,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     for (const [key, ico, color] of SCORE_LOOK) {
       const v = pts[key];
       const cell = score(ico, color, t(`galaxy.score.${key}`), v ? formatUnits(v.points, locale) : "—", v ? `#${v.rank.toLocaleString(locale)}` : "");
-      const seenAt = live?.fromPage[key];
-      if (seenAt) cell.title = t("marks.fromHighscore", { time: new Date(seenAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
+      const seenAt2 = live?.fromPage[key];
+      if (seenAt2) cell.title = t("marks.fromHighscore", { time: new Date(seenAt2).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
     }
     score("fleet", "#C9D4E2", t("marks.ships"), data?.ships ? data.ships.toLocaleString(locale) : "—", "");
     const split2 = data ? splitMilitary(pts) : null;
@@ -11794,10 +11886,10 @@ td.spark-cell { width: 90px; }
     return (plan[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
   }
   var SENT_KEY = "plan.sent";
-  function pendingFor(list, target, seenAt) {
+  function pendingFor(list, target, seenAt2) {
     const out = { metal: 0, crystal: 0, deuterium: 0, arriveAt: 0 };
     for (const s of list) {
-      if (s.target !== target || s.arriveAt <= seenAt) continue;
+      if (s.target !== target || s.arriveAt <= seenAt2) continue;
       out.metal += s.cargo.metal;
       out.crystal += s.cargo.crystal;
       out.deuterium += s.cargo.deuterium;
@@ -19996,7 +20088,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const body = byId.get(id);
       return body ? estimateResources(body, o.now) : null;
     };
-    const seenAt = (id) => o.current && o.current.id === id ? o.now : byId.get(id)?.resourcesAt ?? 0;
+    const seenAt2 = (id) => o.current && o.current.id === id ? o.now : byId.get(id)?.resourcesAt ?? 0;
     const timeOf = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const icons = techIcons(doc, o.store);
     let confirmClear = false;
@@ -20028,7 +20120,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const draw = () => {
       const plan = o.store.get(PLAN_KEY, {});
       const allSent = o.store.get(SENT_KEY, []);
-      const sent = prunePending(allSent, plan, seenAt);
+      const sent = prunePending(allSent, plan, seenAt2);
       if (sent.length !== allSent.length) o.store.set(SENT_KEY, sent);
       const save = (next) => {
         picked.clear();
@@ -20037,7 +20129,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         draw();
       };
       const queued2 = o.store.get(QUEUED_KEY, {});
-      const pendingOf = (id) => pendingFor(sent, id, seenAt(id));
+      const pendingOf = (id) => pendingFor(sent, id, seenAt2(id));
       const freeOf = (id) => {
         const r = stock2(id);
         return r ? lessReserved(r, reservedFor(queued2, id)) : null;
@@ -22693,7 +22785,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
               json3 = JSON.parse(text);
             } catch {
             }
-            if (!isOglightDb(json3)) return importBackup(gm, text);
+            if (!isOglightDb(json3)) return importBackup(gm, text, mergeStored);
             const out = convertOglight(json3, loadMarks(store.get(MARKS_KEY, null)), store.get(POSITIONS_KEY, {}), Date.now());
             store.set(MARKS_KEY, out.marks);
             store.set(POSITIONS_KEY, out.positions);

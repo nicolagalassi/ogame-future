@@ -653,7 +653,7 @@
   "settings.sharedHint": "Zeigt in der Tabelle auch die in Kommunikation geteilten Berichte, markiert mit «ally».",
   "settings.fold": "Spieltext eingeklappt",
   "settings.foldHint": "Versteckt den langen Text von Expeditionen und Transporten unter der Zusammenfassung; ein Klick öffnet ihn.",
-  "settings.backupHint": "Speichert alle Future-Daten in einer Datei oder stellt sie wieder her.",
+  "settings.backupHint": "Speichert alle Future-Daten in einer Datei oder stellt sie wieder her. Statistiken (Journal, Verlauf, Orion) werden zusammengeführt: was nur dieses Gerät erfasst hat, bleibt.",
   "spy.col.actionsName": "Aktionen",
   "hs.ptreAge": "Unterschied zur PTRE-Rangliste vom {time}",
   "hs.sincePtre": "{n} Punkte seit der PTRE-Rangliste vom {time}",
