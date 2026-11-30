@@ -13,7 +13,7 @@ import {
   techKind,
   researchNetwork,
 } from '../src/engines/tech';
-import { addToPlan, holdQueued, inPlan, lessReserved, planCount, planLines, planLineText, planMissing, planTotal, prune, readyItems, queueKindOf, queuedLevel, releaseQueued, removeFromPlan, reservedFor, withQueued, type Plan, type Queued } from '../src/engines/planner';
+import { addToPlan, copyPlan, holdQueued, inPlan, lessReserved, planCount, planLines, planLineText, planMissing, planTotal, prune, readyItems, queueKindOf, queuedLevel, releaseQueued, removeFromPlan, reservedFor, withQueued, type Plan, type Queued } from '../src/engines/planner';
 import { readTechDetails, readTechList } from '../src/data/tech-details';
 import { renderTechPanel, watchTechPages, formatDuration } from '../src/modules/tech';
 import { openPlanner, closePlanner } from '../src/modules/tech/planner-view';
@@ -331,7 +331,83 @@ describe('plan by technology', () => {
   });
 });
 
+describe('copying a plan to another planet', () => {
+  const c = (metal: number) => ({ metal, crystal: 0, deuterium: 0, energy: 0 });
+  const lv = (id: number, level: number) => ({ id, level, name: String(id), cost: c(id * 10 + level), added: level });
+  const plan = addToPlan({}, 10, [...[1, 2, 3, 4, 5].map((l) => lv(4001, l)), lv(115, 9), lv(13101, 3), { id: 202, amount: 50, name: 'CL', cost: c(2000), added: 9 }]);
+
+  it('skips the levels the target has reached, research, and lifeforms of another species', () => {
+    const r = copyPlan(plan, 10, 20, { levels: { '4001': 2 }, sameSpecies: false });
+    expect(r.added).toBe(4);
+    expect(r.plan['20']!.map((x) => x.level ?? `×${x.amount}`)).toEqual([3, 4, 5, '×50']);
+    // Same cost as on the source, a copy (not the same object); the source is untouched.
+    expect(r.plan['20']![0]!.cost).toEqual(plan['10']![2]!.cost);
+    expect(r.plan['20']![0]!.cost).not.toBe(plan['10']![2]!.cost);
+    expect(r.plan['10']).toBe(plan['10']);
+    // Same species: the lifeform building comes too.
+    expect(copyPlan(plan, 10, 20, { levels: {}, sameSpecies: true }).added).toBe(7);
+  });
+
+  it('copying again adds nothing; picked rows only; never onto itself', () => {
+    const once = copyPlan(plan, 10, 20, { levels: {}, sameSpecies: false }).plan;
+    expect(copyPlan(once, 10, 20, { levels: {}, sameSpecies: false })).toEqual({ plan: once, added: 0 });
+    const some = copyPlan(plan, 10, 30, { levels: {}, sameSpecies: false, only: new Set([0, 1]) });
+    expect(some.plan['30']!.map((x) => x.level)).toEqual([1, 2]);
+    expect(copyPlan(plan, 10, 10, { levels: {}, sameSpecies: true }).added).toBe(0);
+    expect(copyPlan(plan, 99, 20, { levels: {}, sameSpecies: true }).added).toBe(0);
+  });
+});
+
 describe('planner window', () => {
+  it('copy: the targets say what each gains, a click copies there, «Tutti» onto every one', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'test');
+    const c = (metal: number) => ({ metal, crystal: 0, deuterium: 0, energy: 0 });
+    store.set('planner', addToPlan({}, 10, [1, 2, 3].map((level) => ({ id: 4001, level, name: 'Recupero', cost: c(level), added: level }))));
+    const body = (id: number, levels: Record<string, number>) => ({ id, type: 'planet', name: '', coords: '', siblingId: null, production: c(0), resources: c(0), storage: c(0), resourcesAt: 0, levels });
+    openPlanner({
+      doc: document, store, now: 0, locale: 'it', t,
+      snapshot: { fetchedAt: 0, researches: {}, bodies: [body(10, {}), body(20, {}), body(30, {}), body(40, {})] } as never,
+      // Planet 30 already has level 1 (seen on its Orion page), planet 40 all three.
+      seenLevels: { '30': { '4001': 1 }, '40': { '4001': 3 } },
+      entries: [10, 20, 30, 40].map((id, i) => ({ planetId: id, moonId: id === 10 ? 11 : null, name: `P${i}`, coords: `1:2:${i}` }) as never),
+      current: null,
+    });
+    const root = () => document.getElementById('fut-planner')!.shadowRoot!;
+    expect(root().querySelector('.copyrow')).toBeNull();
+    root().querySelector<HTMLButtonElement>('.ib.copy')!.click();
+    // Planets only (not the moon), the source left out.
+    const targets = () => [...root().querySelectorAll<HTMLButtonElement>('.copy-to')];
+    expect(targets().map((b) => [b.dataset.body, b.textContent, b.disabled])).toEqual([['20', 'P1 [1:2:1]+3', false], ['30', 'P2 [1:2:2]+2', false], ['40', 'P3 [1:2:3]✓', true]]);
+    root().querySelector<HTMLButtonElement>('.copy-to[data-body="30"]')!.click();
+    expect(store.get<Record<string, { level: number }[]>>('planner', {})['30']!.map((x) => x.level)).toEqual([2, 3]);
+    // The row closes; open again from the source: 30 gains nothing more, «Tutti» is gone (one target left).
+    expect(root().querySelector('.copyrow')).toBeNull();
+    root().querySelector<HTMLButtonElement>('.group.body[data-body="10"] .ib.copy')!.click();
+    expect(root().querySelector('.copy-to[data-body="30"]')!.hasAttribute('disabled')).toBe(true);
+    expect(root().querySelector('.copy-all')).toBeNull();
+    root().querySelector<HTMLButtonElement>('.copy-to[data-body="20"]')!.click();
+    expect(store.get<Record<string, unknown[]>>('planner', {})['20']).toHaveLength(3);
+    closePlanner(document);
+  });
+
+  it('copy to every planet at once', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'test');
+    const c = (metal: number) => ({ metal, crystal: 0, deuterium: 0, energy: 0 });
+    store.set('planner', addToPlan({}, 10, [{ id: 14, level: 5, name: 'Robot', cost: c(5), added: 1 }]));
+    openPlanner({
+      doc: document, store, now: 0, locale: 'it', t, snapshot: null, current: null,
+      entries: [10, 20, 30].map((id, i) => ({ planetId: id, moonId: null, name: `P${i}`, coords: `1:2:${i}` }) as never),
+    });
+    const root = () => document.getElementById('fut-planner')!.shadowRoot!;
+    root().querySelector<HTMLButtonElement>('.ib.copy')!.click();
+    expect(root().querySelector('.copy-all')!.textContent).toBe('Tutti+2');
+    root().querySelector<HTMLButtonElement>('.copy-all')!.click();
+    expect(Object.keys(store.get('planner', {})).sort()).toEqual(['10', '20', '30']);
+    closePlanner(document);
+  });
+
   it('by planet: one button brings everything, picked rows bring only themselves', () => {
     document.body.innerHTML = '';
     const store = new Store(new MemoryStore(), 'test');

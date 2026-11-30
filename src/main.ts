@@ -369,6 +369,7 @@ async function bootstrap(): Promise<void> {
       href: location.href,
       navigate: (url) => location.assign(url),
       onHelp: () => startGuide(guide, 'planner'),
+      seenLevels: store.get<Record<string, Record<string, number>>>(SEEN_LEVELS_KEY, {}),
     });
     offerGuides(guide, ['planner']);
   };

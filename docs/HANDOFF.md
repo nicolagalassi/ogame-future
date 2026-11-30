@@ -256,6 +256,10 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     Dashboard → Impianti → «Orion» li mostra da `tech.seen` (`withSeenLevels`, il più alto). Coda del gioco
     sconosciuta: `queueKindOf` dà null (niente risorse trattenute). **Da verificare in gioco**: markup delle tessere
     (`#technologies .technology[data-technology]`, `.level[data-value]`) e pannello costi nella scheda.
+    **0.3.203**: piano di costruzione, tasto «copia» su ogni pianeta: copia il piano (o le righe scelte) su altri
+    pianeti (o lune) senza i livelli già fatti lì (ultimo sync alzato da `tech.seen`) né quelli già in piano; ricerca
+    esclusa (vale per l'account), forme di vita solo tra pianeti della stessa specie; costi quelli del pianeta di
+    partenza. `copyPlan` in `engines/planner.ts`.
 
 ## Come si prova senza il gioco
 
