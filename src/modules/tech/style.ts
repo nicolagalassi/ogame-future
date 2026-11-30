@@ -130,6 +130,14 @@ export const PLANNER_CSS = `
 .ib:hover { border-color: var(--accent); color: var(--text); }
 .ib.bring { color: var(--warn); }
 .x:hover { border-color: var(--bad); color: var(--bad); }
+.ib.copy.on { border-color: var(--accent); color: var(--text); }
+.copyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px 8px 14px; border-top: 1px dashed var(--line); }
+.copy-label { color: var(--muted); font-size: 12px; }
+.pchip.copy-to, .pchip.copy-all { padding: 0 8px; font-family: inherit; }
+.pchip.copy-to b, .pchip.copy-all b { color: var(--ok); font: 700 11px var(--mono); }
+.pchip.copy-to:disabled { opacity: 0.45; cursor: default; border-color: var(--line); color: var(--muted); }
+.pchip.copy-to:disabled b { color: var(--muted); }
+.pchip.copy-all { border-color: var(--accent); }
 .sent { display: inline-flex; color: var(--accent); }
 .okmark { display: inline-flex; width: 22px; justify-content: center; color: var(--ok); }
 /* By planet | by technology. */

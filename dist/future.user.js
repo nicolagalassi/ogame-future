@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.202
+// @version      0.3.203
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2430,6 +2430,13 @@
     "plan.pickedOf": "{n} di {of} scelti",
     "plan.pickHint": "Clic: scegli questa riga, il tasto in alto porta solo le righe scelte",
     "plan.removeBody": "Togli tutto il piano di questo corpo",
+    "plan.copy": "Copia il piano su altri pianeti (i livelli già fatti non si copiano)",
+    "plan.copySome": "Copia le {n} righe scelte su altri pianeti",
+    "plan.copyTo": "Copia su:",
+    "plan.copySomeTo": "Copia le {n} righe scelte su:",
+    "plan.copyAdds": "Aggiunge {n} livelli o ordini non ancora fatti né in piano lì",
+    "plan.copyNothing": "Niente da aggiungere: già fatto o già in piano",
+    "plan.copyAll": "Tutti",
     "planetMenu.fleet": "Flotta",
     "planetMenu.fleetHint": "Valore delle navi su questo corpo (costo in risorse, 1:1:1), all’ultimo aggiornamento dei suoi dati",
     "settings.fleetPill": "Valore della flotta",
@@ -3624,6 +3631,13 @@
     "plan.pickedOf": "{n} of {of} picked",
     "plan.pickHint": "Click: pick this row, the button above brings only the picked rows",
     "plan.removeBody": "Remove this body's whole plan",
+    "plan.copy": "Copy the plan to other planets (levels already built are skipped)",
+    "plan.copySome": "Copy the {n} picked rows to other planets",
+    "plan.copyTo": "Copy to:",
+    "plan.copySomeTo": "Copy the {n} picked rows to:",
+    "plan.copyAdds": "Adds {n} levels or orders not yet built or planned there",
+    "plan.copyNothing": "Nothing to add: already built or planned",
+    "plan.copyAll": "All",
     "planetMenu.fleet": "Fleet",
     "planetMenu.fleetHint": "Value of the ships on this body (cost in resources, 1:1:1), as of its last data update",
     "settings.fleetPill": "Fleet value",
@@ -4818,6 +4832,13 @@
     "plan.pickedOf": "{n} sur {of} choisis",
     "plan.pickHint": "Clic : choisit cette ligne, le bouton en haut n'apporte que les lignes choisies",
     "plan.removeBody": "Retirer tout le plan de ce corps",
+    "plan.copy": "Copier le plan sur d'autres planètes (les niveaux déjà faits sont ignorés)",
+    "plan.copySome": "Copier les {n} lignes choisies sur d'autres planètes",
+    "plan.copyTo": "Copier sur :",
+    "plan.copySomeTo": "Copier les {n} lignes choisies sur :",
+    "plan.copyAdds": "Ajoute {n} niveaux ou commandes pas encore faits ni prévus là-bas",
+    "plan.copyNothing": "Rien à ajouter : déjà fait ou déjà prévu",
+    "plan.copyAll": "Toutes",
     "planetMenu.fleet": "Flotte",
     "planetMenu.fleetHint": "Valeur des vaisseaux sur ce corps (coût en ressources, 1:1:1), à la dernière mise à jour de ses données",
     "settings.fleetPill": "Valeur de la flotte",
@@ -6012,6 +6033,13 @@
     "plan.pickedOf": "{n} von {of} gewählt",
     "plan.pickHint": "Klick: wählt diese Zeile, der Knopf oben bringt nur die gewählten Zeilen",
     "plan.removeBody": "Ganzen Plan dieses Körpers entfernen",
+    "plan.copy": "Plan auf andere Planeten kopieren (bereits gebaute Stufen werden übersprungen)",
+    "plan.copySome": "Die {n} gewählten Zeilen auf andere Planeten kopieren",
+    "plan.copyTo": "Kopieren nach:",
+    "plan.copySomeTo": "Die {n} gewählten Zeilen kopieren nach:",
+    "plan.copyAdds": "Fügt {n} Stufen oder Aufträge hinzu, die dort weder gebaut noch geplant sind",
+    "plan.copyNothing": "Nichts hinzuzufügen: schon gebaut oder geplant",
+    "plan.copyAll": "Alle",
     "planetMenu.fleet": "Flotte",
     "planetMenu.fleetHint": "Wert der Schiffe auf diesem Körper (Kosten in Rohstoffen, 1:1:1), Stand der letzten Datenaktualisierung",
     "settings.fleetPill": "Flottenwert",
@@ -7298,6 +7326,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
     fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
     home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
     note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
     chevron: '<path d="M6 9.5l6 6 6-6"/>',
     next: '<path d="M4.5 12h14M13 5.5l6.5 6.5-6.5 6.5"/>',
@@ -11682,6 +11711,20 @@ td.spark-cell { width: 90px; }
     }
     list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
     return { ...plan, [key]: list };
+  }
+  function copyPlan(plan, from, to, o) {
+    if (from === to) return { plan, added: 0 };
+    const there = plan[String(to)] ?? [];
+    const items = (plan[String(from)] ?? []).filter((item, index) => {
+      if (o.only?.size && !o.only.has(index)) return false;
+      if (isResearch(item.id)) return false;
+      if (item.id > 1e4 && !o.sameSpecies) return false;
+      if (item.level === void 0) return !there.some((x) => x.id === item.id && x.level === void 0);
+      if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
+      return !there.some((x) => x.id === item.id && x.level === item.level);
+    });
+    if (!items.length) return { plan, added: 0 };
+    return { plan: addToPlan(plan, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
   }
   function removeFromPlan(plan, bodyId, index) {
     const key = String(bodyId);
@@ -19340,6 +19383,14 @@ td.pos { color: var(--ok); }
 .ib:hover { border-color: var(--accent); color: var(--text); }
 .ib.bring { color: var(--warn); }
 .x:hover { border-color: var(--bad); color: var(--bad); }
+.ib.copy.on { border-color: var(--accent); color: var(--text); }
+.copyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px 8px 14px; border-top: 1px dashed var(--line); }
+.copy-label { color: var(--muted); font-size: 12px; }
+.pchip.copy-to, .pchip.copy-all { padding: 0 8px; font-family: inherit; }
+.pchip.copy-to b, .pchip.copy-all b { color: var(--ok); font: 700 11px var(--mono); }
+.pchip.copy-to:disabled { opacity: 0.45; cursor: default; border-color: var(--line); color: var(--muted); }
+.pchip.copy-to:disabled b { color: var(--muted); }
+.pchip.copy-all { border-color: var(--accent); }
 .sent { display: inline-flex; color: var(--accent); }
 .okmark { display: inline-flex; width: 22px; justify-content: center; color: var(--ok); }
 /* By planet | by technology. */
@@ -19897,6 +19948,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var toggled = /* @__PURE__ */ new Set();
   var view = "body";
   var picked = /* @__PURE__ */ new Map();
+  var copyFrom = null;
   var opened = /* @__PURE__ */ new Set();
   var PLANNER_ID = "fut-planner";
   var keyHandler3 = null;
@@ -20111,6 +20163,54 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       mark.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
       return mark;
     };
+    const copyTargets = (bodyId) => {
+      const moon = o.entries.some((e) => e.moonId === bodyId) || byId.get(bodyId)?.type === "moon";
+      return o.entries.map((e) => moon ? e.moonId : e.planetId).filter((id) => !!id && id !== bodyId);
+    };
+    const levelsOf2 = (bodyId) => {
+      const out = { ...byId.get(bodyId)?.levels ?? {} };
+      for (const [id, v] of Object.entries(o.seenLevels?.[String(bodyId)] ?? {})) out[id] = Math.max(out[id] ?? 0, v);
+      return out;
+    };
+    const copyTo = (plan, from, to, only) => {
+      const a = byId.get(from)?.species ?? 0;
+      const b = byId.get(to)?.species ?? 0;
+      return copyPlan(plan, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
+    };
+    const copyRow = (bodyId, plan, chosen, targets, save) => {
+      const row = h4("div", "copyrow");
+      row.append(h4("span", "copy-label", t(chosen.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen.size })));
+      const chips = h4("div", "pchips");
+      const gains2 = targets.map((id) => ({ id, added: copyTo(plan, bodyId, id, chosen).added }));
+      const done = (next) => {
+        copyFrom = null;
+        save(next);
+      };
+      for (const g of gains2) {
+        const b = h4("button", "pchip copy-to");
+        b.type = "button";
+        b.dataset.body = String(g.id);
+        b.disabled = !g.added;
+        b.append(h4("span", "", labelOf(g.id)), h4("b", "", g.added ? `+${g.added}` : "✓"));
+        b.title = g.added ? t("plan.copyAdds", { n: g.added }) : t("plan.copyNothing");
+        b.addEventListener("click", () => done(copyTo(o.store.get(PLAN_KEY, {}), bodyId, g.id, chosen).plan));
+        chips.append(b);
+      }
+      const useful = gains2.filter((g) => g.added);
+      if (useful.length > 1) {
+        const all2 = h4("button", "pchip copy-all");
+        all2.type = "button";
+        all2.append(h4("span", "", t("plan.copyAll")), h4("b", "", `+${useful.reduce((n, g) => n + g.added, 0)}`));
+        all2.addEventListener("click", () => {
+          let next = o.store.get(PLAN_KEY, {});
+          for (const g of useful) next = copyTo(next, bodyId, g.id, chosen).plan;
+          done(next);
+        });
+        chips.append(all2);
+      }
+      row.append(chips);
+      return row;
+    };
     const bodyTile = (bodyId, plan, haveOf, pendingOf, save, numbers, queued2) => {
       const items = plan[String(bodyId)] ?? [];
       const waiting = queued2[String(bodyId)] ?? [];
@@ -20198,6 +20298,20 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         ok.title = t("plan.readyHere");
         acts.append(ok);
       }
+      const targets = copyTargets(bodyId);
+      if (targets.length && items.length) {
+        const copy = h4("button", `ib copy${copyFrom === bodyId ? " on" : ""}`);
+        copy.type = "button";
+        copy.append(icon(doc, "copy", 13));
+        copy.title = t(chosen.size ? "plan.copySome" : "plan.copy", { n: chosen.size });
+        copy.setAttribute("aria-label", `${copy.title}: ${labelOf(bodyId)}`);
+        copy.setAttribute("aria-expanded", String(copyFrom === bodyId));
+        copy.addEventListener("click", () => {
+          copyFrom = copyFrom === bodyId ? null : bodyId;
+          draw();
+        });
+        acts.append(copy);
+      }
       const remove = h4("button", "x");
       remove.type = "button";
       remove.append(icon(doc, "close", 13));
@@ -20207,6 +20321,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       acts.append(remove);
       top.append(acts);
       tile2.append(top);
+      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan, chosen, targets, save));
       if (open2) {
         const list = h4("div", "grows");
         for (const r of rows) {
@@ -22661,7 +22776,8 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         focus,
         href: location.href,
         navigate: (url) => location.assign(url),
-        onHelp: () => startGuide(guide, "planner")
+        onHelp: () => startGuide(guide, "planner"),
+        seenLevels: store.get(SEEN_LEVELS_KEY, {})
       });
       offerGuides(guide, ["planner"]);
     };

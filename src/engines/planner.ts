@@ -42,6 +42,30 @@ export function addToPlan(plan: Plan, bodyId: number, items: PlanItem[]): Plan {
   return { ...plan, [key]: list };
 }
 
+/**
+ * Copies a body's plan onto another body of the same kind. What the target already has is left out:
+ * levels it has reached (`levels`, built or in construction) and what is already in its own plan.
+ * Research is account-wide and is not copied; lifeform technologies only when both planets have the
+ * same species (`sameSpecies`). The costs are the source's (a lifeform discount may differ a little
+ * there; the cost panel of that planet shows the exact one). `only`: indexes of the source rows picked
+ * (none = all). Returns the plan and how many items were added.
+ */
+export function copyPlan(plan: Plan, from: number, to: number, o: { levels: Record<string, number>; sameSpecies: boolean; only?: ReadonlySet<number> }): { plan: Plan; added: number } {
+  if (from === to) return { plan, added: 0 };
+  const there = plan[String(to)] ?? [];
+  const items = (plan[String(from)] ?? []).filter((item, index) => {
+    if (o.only?.size && !o.only.has(index)) return false;
+    if (isResearch(item.id)) return false;
+    if (item.id > 10000 && !o.sameSpecies) return false;
+    // Ships and defences: once per technology (copying twice does not double the order).
+    if (item.level === undefined) return !there.some((x) => x.id === item.id && x.level === undefined);
+    if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
+    return !there.some((x) => x.id === item.id && x.level === item.level);
+  });
+  if (!items.length) return { plan, added: 0 };
+  return { plan: addToPlan(plan, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
+}
+
 export function removeFromPlan(plan: Plan, bodyId: number, index: number): Plan {
   const key = String(bodyId);
   const list = (plan[key] ?? []).filter((_, i) => i !== index);

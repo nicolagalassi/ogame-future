@@ -13,7 +13,7 @@ import type { AccountSnapshot } from '../../data/account-info';
 import type { PlanetListEntry } from '../../data/planet-list';
 import { formatUnits } from '../../core/format';
 import { estimateResources } from '../../engines/resources';
-import { accountGap, clearBody, groupByTech, PLAN_KEY, planMissing, removeFromPlan, type Plan, type TechGroup, type TechRow } from '../../engines/planner';
+import { accountGap, clearBody, copyPlan, groupByTech, PLAN_KEY, planMissing, removeFromPlan, type Plan, type TechGroup, type TechRow } from '../../engines/planner';
 import { techIconEl, techIcons } from '../../data/tech-icons';
 import type { Cost } from '../../engines/tech';
 import { PLANNER_CSS } from './style';
@@ -29,6 +29,8 @@ const toggled = new Set<number>();
 let view: 'body' | 'tech' = 'body';
 /** Rows picked in the planet view: body id → indexes in its list. Emptied when the plan changes. */
 const picked = new Map<number, Set<number>>();
+/** The body whose plan is being copied (its row of targets open), if any. */
+let copyFrom: number | null = null;
 /** Planets opened onto their rows in the planet view (only those with more than one thing planned). */
 const opened = new Set<number>();
 import type { T } from '../../core/i18n';
@@ -54,6 +56,8 @@ export interface PlannerOptions {
   navigate?: (url: string) => void;
   /** The «?» in the head: this window's own guide (modules/guide). */
   onHelp?: () => void;
+  /** Levels seen on the game's pages per body (built or in construction), fresher than the sync and the only source for Orion. */
+  seenLevels?: Record<string, Record<string, number>>;
 }
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -300,6 +304,58 @@ export function openPlanner(o: PlannerOptions): void {
     return mark;
   };
 
+  /** Where a body's plan can be copied: the other planets (or moons) of the account, in the game's order. */
+  const copyTargets = (bodyId: number): number[] => {
+    const moon = o.entries.some((e) => e.moonId === bodyId) || byId.get(bodyId)?.type === 'moon';
+    return o.entries.map((e) => (moon ? e.moonId : e.planetId)).filter((id): id is number => !!id && id !== bodyId);
+  };
+  /** A body's levels: the last sync, raised by what its pages showed since (built or in construction). */
+  const levelsOf = (bodyId: number): Record<string, number> => {
+    const out: Record<string, number> = { ...(byId.get(bodyId)?.levels ?? {}) };
+    for (const [id, v] of Object.entries(o.seenLevels?.[String(bodyId)] ?? {})) out[id] = Math.max(out[id] ?? 0, v);
+    return out;
+  };
+  const copyTo = (plan: Plan, from: number, to: number, only: ReadonlySet<number>) => {
+    const a = byId.get(from)?.species ?? 0;
+    const b = byId.get(to)?.species ?? 0;
+    return copyPlan(plan, from, to, { levels: levelsOf(to), sameSpecies: !!a && a === b, only });
+  };
+  /** The targets of a copy, each with how much it adds there; «all» copies onto every one that gains something. */
+  const copyRow = (bodyId: number, plan: Plan, chosen: ReadonlySet<number>, targets: number[], save: (p: Plan) => void) => {
+    const row = h('div', 'copyrow');
+    row.append(h('span', 'copy-label', t(chosen.size ? 'plan.copySomeTo' : 'plan.copyTo', { n: chosen.size })));
+    const chips = h('div', 'pchips');
+    const gains = targets.map((id) => ({ id, added: copyTo(plan, bodyId, id, chosen).added }));
+    const done = (next: Plan) => {
+      copyFrom = null;
+      save(next);
+    };
+    for (const g of gains) {
+      const b = h('button', 'pchip copy-to');
+      b.type = 'button';
+      b.dataset.body = String(g.id);
+      b.disabled = !g.added;
+      b.append(h('span', '', labelOf(g.id)), h('b', '', g.added ? `+${g.added}` : '✓'));
+      b.title = g.added ? t('plan.copyAdds', { n: g.added }) : t('plan.copyNothing');
+      b.addEventListener('click', () => done(copyTo(o.store.get<Plan>(PLAN_KEY, {}), bodyId, g.id, chosen).plan));
+      chips.append(b);
+    }
+    const useful = gains.filter((g) => g.added);
+    if (useful.length > 1) {
+      const all = h('button', 'pchip copy-all');
+      all.type = 'button';
+      all.append(h('span', '', t('plan.copyAll')), h('b', '', `+${useful.reduce((n, g) => n + g.added, 0)}`));
+      all.addEventListener('click', () => {
+        let next = o.store.get<Plan>(PLAN_KEY, {});
+        for (const g of useful) next = copyTo(next, bodyId, g.id, chosen).plan;
+        done(next);
+      });
+      chips.append(all);
+    }
+    row.append(chips);
+    return row;
+  };
+
   /**
    * One planet or moon: what its plan costs and one button that carries there everything it lacks.
    * A click on its rows picks them: the button then carries only what those rows need.
@@ -399,6 +455,21 @@ export function openPlanner(o: PlannerOptions): void {
       ok.title = t('plan.readyHere');
       acts.append(ok);
     }
+    // Copy this plan (or the rows picked) to other bodies of the same kind.
+    const targets = copyTargets(bodyId);
+    if (targets.length && items.length) {
+      const copy = h('button', `ib copy${copyFrom === bodyId ? ' on' : ''}`);
+      copy.type = 'button';
+      copy.append(icon(doc, 'copy', 13));
+      copy.title = t(chosen.size ? 'plan.copySome' : 'plan.copy', { n: chosen.size });
+      copy.setAttribute('aria-label', `${copy.title}: ${labelOf(bodyId)}`);
+      copy.setAttribute('aria-expanded', String(copyFrom === bodyId));
+      copy.addEventListener('click', () => {
+        copyFrom = copyFrom === bodyId ? null : bodyId;
+        draw();
+      });
+      acts.append(copy);
+    }
     const remove = h('button', 'x');
     remove.type = 'button';
     remove.append(icon(doc, 'close', 13));
@@ -408,6 +479,7 @@ export function openPlanner(o: PlannerOptions): void {
     acts.append(remove);
     top.append(acts);
     tile.append(top);
+    if (copyFrom === bodyId && targets.length) tile.append(copyRow(bodyId, plan, chosen, targets, save));
 
     // More than one thing planned here: the arrow opens them one per line, each with its own cost.
     if (open) {
