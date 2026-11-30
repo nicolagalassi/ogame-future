@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.204
+// @version      0.3.205
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -1264,14 +1264,20 @@
     return out;
   };
   function mergeJournal(mine, theirs) {
-    const all2 = { ...theirs, ...mine };
+    const all2 = dedupe({ ...theirs, ...mine }).journal;
     const own = ownByDay(all2);
+    const holds = (side) => {
+      const sigs = new Set(Object.values(side).filter(isMap).map(signature).filter(Boolean));
+      return (id) => !!side[id] || sigs.has(signature(all2[id]));
+    };
+    const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
+    const next = { ...all2 };
     for (const [id, e] of Object.entries(all2)) {
       if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
       const reports = own.get(dayStart(e.at));
-      if (reports && ![mine, theirs].some((side) => side[id] && reports.every((r) => side[r]))) delete all2[id];
+      if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
     }
-    return dedupe(all2).journal;
+    return next;
   }
   function mergeHistory(mine, theirs) {
     const days2 = /* @__PURE__ */ new Map();
@@ -1296,9 +1302,14 @@
     for (const c of [...early.collections, ...late.collections]) collections.set(collectionKey(c), c);
     const firsts = [a.firstSeen, b.firstSeen].filter((t) => t > 0);
     const located = late.located ? late : early.located ? early : null;
+    const known = Object.fromEntries(Object.entries(late).filter(([, v]) => v !== "" && v !== 0 && v !== void 0));
     const out = {
       ...early,
-      ...late,
+      ...known,
+      // Its state is the later look's, a running anomaly's endedAt 0 included.
+      status: late.status,
+      endedAt: late.endedAt,
+      lastSeen: Math.max(a.lastSeen || 0, b.lastSeen || 0),
       wave: Math.max(a.wave || 0, b.wave || 0),
       firstSeen: firsts.length ? Math.min(...firsts) : 0,
       collections: [...collections.values()].sort((x, y) => x.at - y.at)

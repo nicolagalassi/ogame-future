@@ -10,7 +10,7 @@
  *
  * COMPLIANCE (AGENTS.md §1.9): local data only, no network.
  */
-import { dayStart, dedupe, JOURNAL_KEY, type Journal } from './expeditions';
+import { dayStart, dedupe, JOURNAL_KEY, signature, type Journal } from './expeditions';
 import { HISTORY_KEY, HISTORY_MAX, type History, type HistoryDay } from './history';
 import { ARCHIVE_KEY, IGNORED_KEY, LEDGER_KEY, loadArchive, MULT_KEY, type Archive, type Collection, type Entry, type Fuel, type Ignored, type Ledger, type Mults } from './orion';
 
@@ -39,14 +39,21 @@ const ownByDay = (j: Journal): Map<number, string[]> => {
  * (the rule of convertOglightStats, which skips days Future already logged).
  */
 export function mergeJournal(mine: Journal, theirs: Journal): Journal {
-  const all: Journal = { ...theirs, ...mine };
+  const all = dedupe({ ...theirs, ...mine }).journal;
   const own = ownByDay(all);
+  // A copy holds a report under its id, or under another id (the same report: same signature).
+  const holds = (side: Journal) => {
+    const sigs = new Set(Object.values(side).filter(isMap).map(signature).filter(Boolean));
+    return (id: string) => !!side[id] || sigs.has(signature(all[id]!));
+  };
+  const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
+  const next = { ...all };
   for (const [id, e] of Object.entries(all)) {
     if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
     const reports = own.get(dayStart(e.at));
-    if (reports && ![mine, theirs].some((side) => side[id] && reports.every((r) => side[r]))) delete all[id];
+    if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
   }
-  return dedupe(all).journal;
+  return next;
 }
 
 // ---------- account history ----------
@@ -84,9 +91,15 @@ export function mergeEntry(a: Entry, b: Entry): Entry {
   for (const c of [...early.collections, ...late.collections]) collections.set(collectionKey(c), c);
   const firsts = [a.firstSeen, b.firstSeen].filter((t) => t > 0);
   const located = late.located ? late : early.located ? early : null;
+  // Never blank what was known (as syncArchive): a copy may hold '' or 0 where the other read the card.
+  const known = Object.fromEntries(Object.entries(late).filter(([, v]) => v !== '' && v !== 0 && v !== undefined));
   const out: Entry = {
     ...early,
-    ...late,
+    ...known,
+    // Its state is the later look's, a running anomaly's endedAt 0 included.
+    status: late.status,
+    endedAt: late.endedAt,
+    lastSeen: Math.max(a.lastSeen || 0, b.lastSeen || 0),
     wave: Math.max(a.wave || 0, b.wave || 0),
     firstSeen: firsts.length ? Math.min(...firsts) : 0,
     collections: [...collections.values()].sort((x, y) => x.at - y.at),

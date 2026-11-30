@@ -44,6 +44,14 @@ describe('journal merge', () => {
     expect(mergeJournal(phone, pc)).toEqual(merged);
   });
 
+  it('a report held under another id still counts as held: the summary stays', () => {
+    const at = new Date(2026, 10, 20, 12).getTime();
+    const pc: Journal = { 'ogl-expe-2026-11-20': summary(at, 40), '101': exp(T0, 10) };
+    const phone: Journal = { '900': exp(T0, 10) };
+    expect(Object.keys(mergeJournal(pc, phone)).sort()).toEqual(['101', 'ogl-expe-2026-11-20']);
+    expect(mergeJournal(phone, pc)).toEqual(mergeJournal(pc, phone));
+  });
+
   it('keeps a summary that already lived with the own reports of its day', () => {
     // Same device: the summary and the reports logged later that day were together already.
     const pc: Journal = { 'ogl-expe-2026-11-20': summary(new Date(2026, 10, 20, 12).getTime(), 40), '101': exp(T0, 10) };
@@ -85,6 +93,20 @@ describe('Orion merge', () => {
     const a = entry('a1', { status: 'expired', endedAt: T0 + 3 * H });
     const b = entry('a1', { lastSeen: T0 + H, collections: [col(T0 + H, 1)] });
     expect(mergeEntry(a, b)).toMatchObject({ status: 'collected', collections: [col(T0 + H, 1)] });
+  });
+
+  it('a copy with blank card figures never blanks what the other read', () => {
+    // syncArchive and the old Orion Calculator's import start entries blank ('' and 0).
+    const read = entry('a1', { lastSeen: T0 });
+    const blank = entry('a1', { name: '', level: 0, stars: 0, mode: '', kind: '', spawnedAt: 0, waves: 0, lastSeen: T0 + H });
+    const merged = mergeEntry(blank, read);
+    expect(merged).toMatchObject({ name: 'Relitto', level: 3, stars: 2, mode: 'PvE', kind: 'res', spawnedAt: T0, waves: 3, lastSeen: T0 + H, status: 'running', endedAt: 0 });
+    expect(mergeEntry(read, blank)).toEqual(merged);
+  });
+
+  it('a running anomaly seen later reopens one the other copy closed, endedAt back to 0', () => {
+    const closed = entry('a1', { status: 'expired', endedAt: T0 + H, lastSeen: T0 });
+    expect(mergeEntry(closed, entry('a1', { lastSeen: T0 + 2 * H }))).toMatchObject({ status: 'running', endedAt: 0 });
   });
 
   it('keeps the coordinates and first sighting known on either side', () => {
