@@ -22,6 +22,19 @@ import { translator } from '../src/core/i18n';
 
 const t = translator('it');
 
+describe('Project Orion control centre', () => {
+  it('4001-4007 are buildings priced base × 1.5^(level − 1), verified in game', () => {
+    for (const id of [4001, 4002, 4003, 4004, 4005, 4006, 4007]) expect(techKind(id)).toBe('building');
+    expect(rawCost(4001, 1)).toEqual({ metal: 75000, crystal: 52500, deuterium: 22500, energy: 0 });
+    // Values read off the game (Orion Addons for OGLight): 4002 level 19 metal, 4007 level 11.
+    expect(rawCost(4002, 19).metal).toBe(77589323);
+    expect(rawCost(4007, 11)).toEqual({ metal: 7352292, crystal: 6487316, deuterium: 3027414, energy: 0 });
+    // Which queue the game uses is not known: nothing is held back for them.
+    expect(queueKindOf(4001)).toBeNull();
+    expect(queueKindOf(11101)).toBe('lfbuilding');
+  });
+});
+
 describe('tech costs', () => {
   it('knows the kind of each id', () => {
     expect(techKind(1)).toBe('building');

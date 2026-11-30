@@ -25,6 +25,8 @@ export function techKind(id: number): TechKind | null {
   if (id < 100) return 'building';
   if (id < 200) return 'research';
   if (id < 600) return 'unit';
+  // Project Orion's control centre (4001-4007): buildings, priced like the scanner.
+  if (id >= 4000 && id < 5000) return 'building';
   const group = Math.floor((id % 1000) / 100);
   return group === 1 ? 'lfBuilding' : 'lfResearch';
 }

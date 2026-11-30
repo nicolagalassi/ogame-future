@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.201
+// @version      0.3.202
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -86,6 +86,13 @@
     408: [5e4, 5e4, 0, 2, 0, 2, 0, 2],
     502: [8e3, 0, 2e3, 2, 0, 2, 0, 2],
     503: [12e3, 2500, 1e4, 2, 0, 2, 0, 2],
+    4001: [75e3, 52500, 22500, 1.5, 0, 2, 0, 2],
+    4002: [52500, 37500, 37500, 1.5, 0, 2, 0, 2],
+    4003: [112500, 37500, 18e3, 1.5, 0, 2, 0, 2],
+    4004: [37500, 67500, 27e3, 1.5, 0, 2, 0, 2],
+    4005: [67500, 37500, 22500, 1.5, 0, 2, 0, 2],
+    4006: [3e4, 37500, 45e3, 1.5, 0, 2, 0, 2],
+    4007: [127500, 112500, 52500, 1.5, 0, 2, 0, 2],
     11101: [7, 2, 0, 1.2, 0, 2, 40, 1.21],
     11102: [5, 2, 0, 1.23, 8, 1.02, 40, 1.25],
     11103: [2e4, 25e3, 1e4, 1.3, 10, 1.08, 16e3, 1.25],
@@ -215,6 +222,7 @@
     if (id < 100) return "building";
     if (id < 200) return "research";
     if (id < 600) return "unit";
+    if (id >= 4e3 && id < 5e3) return "building";
     const group = Math.floor(id % 1e3 / 100);
     return group === 1 ? "lfBuilding" : "lfResearch";
   }
@@ -2078,6 +2086,8 @@
     "dash.average": "Media",
     "dash.planets": "Pianeti",
     "dash.moons": "Lune",
+    "dash.orion": "Orion",
+    "dash.orionNote": "Scanner e Centro controllo: i livelli si leggono dalla pagina Orion (scheda «Centro controllo»), aprila una volta su ogni pianeta.",
     "dash.moon": "Luna",
     "dash.minesHint": "In azzurro il livello più alto dell'account. Produzione dall'ultima lettura di accountInfo.",
     "dash.lfHint": "Ogni pianeta mostra le proprie tecnologie attive: edifici della sua specie e, per ogni slot, la ricerca in uso. Le ricerche in corsivo sono stimate: apri la pagina Ricerca forme di vita del pianeta per leggerle esatte.",
@@ -3270,6 +3280,8 @@
     "dash.average": "Average",
     "dash.planets": "Planets",
     "dash.moons": "Moons",
+    "dash.orion": "Orion",
+    "dash.orionNote": "Scanner and Control centre: levels are read from the Orion page («Control centre» tab); open it once on each planet.",
     "dash.moon": "Moon",
     "dash.minesHint": "Highest level in the account in blue. Production from the last accountInfo reading.",
     "dash.lfHint": "Each planet shows its own active technologies: buildings of its species and, per slot, the research in use. Italic research is a guess: open the planet's Lifeform Research page to read it exactly.",
@@ -4462,6 +4474,8 @@
     "dash.average": "Moyenne",
     "dash.planets": "Planètes",
     "dash.moons": "Lunes",
+    "dash.orion": "Orion",
+    "dash.orionNote": "Scanner et Centre de contrôle : les niveaux sont lus sur la page Orion (onglet « Centre de contrôle »), ouvrez-la une fois sur chaque planète.",
     "dash.moon": "Lune",
     "dash.minesHint": "En bleu, le niveau le plus haut du compte. Production depuis la dernière lecture d'accountInfo.",
     "dash.lfHint": "Chaque planète montre ses propres technologies actives : bâtiments de son espèce et, par emplacement, la recherche utilisée. Les recherches en italique sont estimées : ouvrez la page Recherche formes de vie de la planète pour les lire exactement.",
@@ -5654,6 +5668,8 @@
     "dash.average": "Durchschnitt",
     "dash.planets": "Planeten",
     "dash.moons": "Monde",
+    "dash.orion": "Orion",
+    "dash.orionNote": "Scanner und Kontrollzentrum: Die Stufen werden auf der Orion-Seite gelesen (Reiter „Kontrollzentrum“); einmal auf jedem Planeten öffnen.",
     "dash.moon": "Mond",
     "dash.minesHint": "Blau: höchste Stufe im Account. Produktion aus der letzten accountInfo-Abfrage.",
     "dash.lfHint": "Jeder Planet zeigt seine eigenen aktiven Technologien: Gebäude seiner Spezies und je Slot die genutzte Forschung. Kursive Forschung ist geschätzt: öffne die Lebensform-Forschungsseite des Planeten für den genauen Wert.",
@@ -11846,7 +11862,7 @@ td.spark-cell { width: 90px; }
   function queueKindOf(id) {
     if (id < 100) return "building";
     if (id < 200) return "research";
-    if (id < 1e3) return null;
+    if (id < 5e3) return null;
     return Math.floor(id % 1e3 / 100) === 1 ? "lfbuilding" : "lfresearch";
   }
   function reservedFor(queued2, bodyId) {
@@ -11930,6 +11946,17 @@ td.spark-cell { width: 90px; }
       changed = true;
     }
     return changed;
+  }
+  function withSeenLevels(bodies, seen2, ids) {
+    return bodies.map((b) => {
+      const page = seen2[String(b.id)] ?? {};
+      const levels = { ...b.levels };
+      for (const id of ids) {
+        const v = Math.max(levels[String(id)] ?? 0, page[String(id)] ?? 0);
+        if (v) levels[String(id)] = v;
+      }
+      return { ...b, levels };
+    });
   }
   function shipsAfterSend(onPlanet2, sent) {
     const out = { ...onPlanet2 };
@@ -12047,6 +12074,7 @@ td.spark-cell { width: 90px; }
   var MOON_FACILITIES = [41, 42, 43, 14, 21, 22, 23, 24];
   var RESEARCH = [106, 108, 109, 110, 111, 113, 114, 115, 117, 118, 120, 121, 122, 123, 124, 199];
   var SHIPS = [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 218, 219, 212, 217];
+  var ORION_FACILITIES = [45, 4001, 4002, 4003, 4004, 4005, 4006, 4007];
   var DEFENCES = [401, 402, 403, 404, 405, 406, 407, 408, 502, 503];
   var SPECIES = [1, 2, 3, 4];
   var lfBuildings = (s) => Array.from({ length: 12 }, (_, i) => 1e4 + s * 1e3 + 101 + i);
@@ -12075,6 +12103,13 @@ td.spark-cell { width: 90px; }
     43: "Jump Gate",
     44: "Missile Silo",
     45: "Interstellar Anomaly Scanner",
+    4001: "Intergalactic Recovery Center",
+    4002: "Lithium Electrolysis Lab",
+    4003: "Metal Recycling Line",
+    4004: "Crystal Processing",
+    4005: "Anomaly Analysis Center",
+    4006: "High-Pressure Deuterium Tanks",
+    4007: "Conversion Catalyst",
     106: "Espionage",
     108: "Computer",
     109: "Weapons",
@@ -12158,6 +12193,7 @@ td.spark-cell { width: 90px; }
     43: "Portale iperspaziale",
     44: "Silos missilistico",
     45: "Scanner di anomalie interstellari",
+    4001: "Centro di recupero intergalattico",
     106: "Spionaggio",
     108: "Computer",
     109: "Armi",
@@ -18666,14 +18702,18 @@ td.pos { color: var(--ok); }
     const { t } = ctx.o;
     const planets = ctx.bodies.filter((b) => b.type === "planet");
     const moons = ctx.bodies.filter((b) => b.type === "moon");
-    const scope = moons.length ? facScope : "planet";
+    const scope = moons.length || facScope !== "moon" ? facScope : "planet";
     const s = scopedCard(parent, ctx, t("dash.tab.facilities"), [
       { key: "planet", label: t("dash.planets"), icon: "planet", note: String(planets.length) },
-      { key: "moon", label: t("dash.moons"), icon: "moon", note: String(moons.length), off: !moons.length }
+      { key: "moon", label: t("dash.moons"), icon: "moon", note: String(moons.length), off: !moons.length },
+      { key: "orion", label: t("dash.orion") }
     ], scope, (k) => {
       facScope = k;
     });
-    s.append(scope === "moon" ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: "avg" }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: "avg" }));
+    if (scope === "orion") {
+      s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: "avg" }));
+      s.append(h3("p", "hint", t("dash.orionNote")));
+    } else s.append(scope === "moon" ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: "avg" }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: "avg" }));
   }
   function lifeformsTab(parent, ctx) {
     const { o, name } = ctx;
@@ -19792,10 +19832,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const lists = kind === "research" ? Object.values(snap.bodies) : [snap.bodies[String(bodyId)] ?? []];
     return lists.flat().some((q2) => q2.kind === kind && q2.end > now);
   }
-  function watchTechPages(o) {
+  function syncTechList(o) {
     const { doc } = o;
-    if (!doc.querySelector("#technologies")) return;
     const list = readTechList(doc);
+    if (!list.length) return;
     const levels = levelsOf(list);
     const pruned = prune(loadPlan(o.store), o.bodyId, levels);
     if (pruned.changed) {
@@ -19807,8 +19847,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.store.set(QUEUED_KEY, released.queued);
       o.onPlanChange?.();
     }
-    injectStyle(doc);
     rememberTechIcons(doc, o.store);
+  }
+  function watchTechPages(o) {
+    const { doc } = o;
+    if (!doc.querySelector("#technologies")) return;
+    syncTechList(o);
+    injectStyle(doc);
     doc.addEventListener(
       "click",
       (e) => {
@@ -19842,7 +19887,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       lastRoot = details.root;
       renderTechPanel(o, details);
     };
-    const target = doc.getElementById("technologydetails_wrapper") ?? doc.body;
+    const target = (o.late ? null : doc.getElementById("technologydetails_wrapper")) ?? doc.body;
     new MutationObserver(() => check()).observe(target, { childList: true, subtree: true });
     check();
   }
@@ -22431,16 +22476,18 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     const lfSlots = store.get(LF_SLOTS_KEY, {});
     const seenSlots = readLfSlots(document, techList);
     if (seenSlots && bodyId && rememberLfSlots(lfSlots, bodyId, seenSlots)) store.set(LF_SLOTS_KEY, lfSlots);
-    if (bodyId && techList.length) {
+    const rememberLevels = (list2) => {
+      if (!bodyId || !list2.length) return;
       const seen2 = store.get(SEEN_LEVELS_KEY, {});
       const mine = { ...seen2[String(bodyId)] };
       let changed = false;
-      for (const e of techList) if (mine[String(e.id)] !== e.level) {
+      for (const e of list2) if (mine[String(e.id)] !== e.level) {
         mine[String(e.id)] = e.level;
         changed = true;
       }
       if (changed) store.set(SEEN_LEVELS_KEY, { ...seen2, [String(bodyId)]: mine });
-    }
+    };
+    rememberLevels(techList);
     const seenLocked = readLfLocked(document);
     if (seenLocked && bodyId) {
       const locked = store.get(LF_LOCKED_KEY, {});
@@ -22711,7 +22758,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       watchJumpgate(document, store, currentId, t, () => openFutureSettings("bodies"));
     }
     if (currentId) {
-      watchTechPages({
+      const techOptions = {
         doc: document,
         store,
         bodyId: currentId,
@@ -22729,7 +22776,23 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           const lab = (b) => b.levels[String(LAB)] ?? 0;
           return { here: lab(here), others: planets.filter((b) => b !== here).map(lab), irn: snapshot.researches[String(IRN)] ?? 0 };
         }
-      });
+      };
+      watchTechPages(techOptions);
+      if (isOrionPage(document) && !document.querySelector("#technologies")) {
+        let shown3 = null;
+        let watching2 = false;
+        new MutationObserver(() => {
+          const tiles = document.querySelector("#technologies");
+          if (!tiles || tiles === shown3 || !tiles.querySelector(".technology[data-technology]")) return;
+          shown3 = tiles;
+          const list2 = readTechList(document);
+          if (learnTechNames(techNames, list2)) store.set(TECH_NAMES_KEY, techNames);
+          rememberLevels(list2);
+          if (watching2) syncTechList(techOptions);
+          else watchTechPages({ ...techOptions, late: true });
+          watching2 = true;
+        }).observe(document.body, { childList: true, subtree: true });
+      }
     }
     const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
     drawDock = () => {

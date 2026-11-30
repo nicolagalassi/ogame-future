@@ -47,6 +47,23 @@ export function applyPageShips(snapshot: AccountSnapshot, bodyId: number, ships:
   return changed;
 }
 
+/**
+ * Bodies with the levels seen on the game's pages added for `ids`: accountInfo does not list Project
+ * Orion's buildings, so their levels come from the Orion page. Of the two, the higher wins (a level is
+ * never lost, and the one seen last may be the newer). The stored bodies are not changed.
+ */
+export function withSeenLevels<B extends { id: number; levels: Record<string, number> }>(bodies: readonly B[], seen: Record<string, Record<string, number>>, ids: readonly number[]): B[] {
+  return bodies.map((b) => {
+    const page = seen[String(b.id)] ?? {};
+    const levels = { ...b.levels };
+    for (const id of ids) {
+      const v = Math.max(levels[String(id)] ?? 0, page[String(id)] ?? 0);
+      if (v) levels[String(id)] = v;
+    }
+    return { ...b, levels };
+  });
+}
+
 /** What stays on a body after a fleet the game accepted: the ships here minus those sent (never below zero). */
 export function shipsAfterSend(onPlanet: Record<string, number>, sent: readonly { id: number; number: number }[]): Record<string, number> {
   const out: Record<string, number> = { ...onPlanet };

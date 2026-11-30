@@ -396,6 +396,8 @@
   "dash.average": "Moyenne",
   "dash.planets": "Planètes",
   "dash.moons": "Lunes",
+  "dash.orion": "Orion",
+  "dash.orionNote": "Scanner et Centre de contrôle : les niveaux sont lus sur la page Orion (onglet « Centre de contrôle »), ouvrez-la une fois sur chaque planète.",
   "dash.moon": "Lune",
   "dash.minesHint": "En bleu, le niveau le plus haut du compte. Production depuis la dernière lecture d'accountInfo.",
   "dash.lfHint": "Chaque planète montre ses propres technologies actives : bâtiments de son espèce et, par emplacement, la recherche utilisée. Les recherches en italique sont estimées : ouvrez la page Recherche formes de vie de la planète pour les lire exactement.",

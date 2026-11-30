@@ -56,6 +56,8 @@ export interface TechOptions {
   onPlanChange?: () => void;
   /** Research labs from the last sync: this planet's, the other planets', and the network level. */
   labs?: () => { here: number; others: number[]; irn: number } | null;
+  /** The technology list arrives after the page, inside a tab (Project Orion's control centre). */
+  late?: boolean;
 }
 
 const RES = [
@@ -609,13 +611,14 @@ function queueBusy(doc: Document, store: TechOptions['store'], bodyId: number, k
 }
 
 /**
- * On a technology page: drops the plan's levels already reached, then adds the panel every
- * time the game opens a details panel.
+ * The technology list on the page (again whenever a tab brings a new one, as on Project Orion's
+ * control centre): planned levels already reached leave the plan, built queued levels are released,
+ * and the game's pictures are kept for the plan window.
  */
-export function watchTechPages(o: TechOptions): void {
+export function syncTechList(o: TechOptions): void {
   const { doc } = o;
-  if (!doc.querySelector('#technologies')) return;
   const list = readTechList(doc);
+  if (!list.length) return;
   const levels = levelsOf(list);
   const pruned = prune(loadPlan(o.store), o.bodyId, levels);
   if (pruned.changed) {
@@ -628,9 +631,19 @@ export function watchTechPages(o: TechOptions): void {
     o.store.set(QUEUED_KEY, released.queued);
     o.onPlanChange?.();
   }
-  injectStyle(doc);
   // The game's pictures of these technologies, for the plan window.
   rememberTechIcons(doc, o.store);
+}
+
+/**
+ * On a technology page: drops the plan's levels already reached, then adds the panel every
+ * time the game opens a details panel.
+ */
+export function watchTechPages(o: TechOptions): void {
+  const { doc } = o;
+  if (!doc.querySelector('#technologies')) return;
+  syncTechList(o);
+  injectStyle(doc);
   // "Sviluppa" (in the panel or on the list), also with dark matter: the started level, or
   // the units ordered, leave the plan at once. The page reload after it prunes again.
   doc.addEventListener(
@@ -671,7 +684,8 @@ export function watchTechPages(o: TechOptions): void {
     lastRoot = details.root;
     renderTechPanel(o, details);
   };
-  const target = doc.getElementById('technologydetails_wrapper') ?? doc.body;
+  // On the Orion page the panel lives in a tab the game replaces: the whole page is watched there.
+  const target = (o.late ? null : doc.getElementById('technologydetails_wrapper')) ?? doc.body;
   new MutationObserver(() => check()).observe(target, { childList: true, subtree: true });
   check();
 }
