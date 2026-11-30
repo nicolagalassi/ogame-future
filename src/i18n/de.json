@@ -396,6 +396,8 @@
   "dash.average": "Durchschnitt",
   "dash.planets": "Planeten",
   "dash.moons": "Monde",
+  "dash.orion": "Orion",
+  "dash.orionNote": "Scanner und Kontrollzentrum: Die Stufen werden auf der Orion-Seite gelesen (Reiter „Kontrollzentrum“); einmal auf jedem Planeten öffnen.",
   "dash.moon": "Mond",
   "dash.minesHint": "Blau: höchste Stufe im Account. Produktion aus der letzten accountInfo-Abfrage.",
   "dash.lfHint": "Jeder Planet zeigt seine eigenen aktiven Technologien: Gebäude seiner Spezies und je Slot die genutzte Forschung. Kursive Forschung ist geschätzt: öffne die Lebensform-Forschungsseite des Planeten für den genauen Wert.",

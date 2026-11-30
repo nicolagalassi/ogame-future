@@ -16,7 +16,7 @@ import { maxTemperatureOf, type PlanetListEntry } from '../../data/planet-list';
 import type { Store } from '../../core/storage';
 import type { Score } from '../../data/score';
 import { formatEnd, formatUnits } from '../../core/format';
-import { accountAlerts, bodyRows, msu, summarize, type AlertContext } from '../../engines/account';
+import { accountAlerts, bodyRows, msu, summarize, withSeenLevels, type AlertContext } from '../../engines/account';
 import { estimateResources } from '../../engines/resources';
 import { lessReserved, PLAN_KEY, planLines, planLineText, QUEUED_KEY, readyItems, reservedFor, type Plan, type PlanItem, type Queued } from '../../engines/planner';
 import { activeItems, QUEUE_KINDS, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
@@ -27,7 +27,7 @@ import { changeOver, type History, type HistoryDay } from '../../engines/history
 import type { Reminder } from '../../engines/reminders';
 import { rawCost } from '../../engines/tech';
 import {
-  DEFENCES, MINES, MOON_FACILITIES, PLANET_FACILITIES, RESEARCH, SHIPS, SPECIES, speciesOf, techName, type TechNames,
+  DEFENCES, MINES, MOON_FACILITIES, ORION_FACILITIES, PLANET_FACILITIES, RESEARCH, SHIPS, SPECIES, speciesOf, techName, type TechNames,
 } from '../../data/tech-names';
 import { activeLfBuildings, activeLfResearch, type ActiveTech, type LfLocked, type LfSlots } from '../../data/lf-slots';
 import { SHIP_ICONS, shipIcon } from '../../data/ship-icons';
@@ -76,7 +76,7 @@ let scrapRate = 35;
 /** Ships and defences: planets and moons on separate pages. */
 let unitScope: 'planet' | 'moon' = 'planet';
 /** Strutture: planets or moons. Forme di vita: buildings or research. One page each, switched in the title row (kept while the window lives). */
-let facScope: 'planet' | 'moon' = 'planet';
+let facScope: 'planet' | 'moon' | 'orion' = 'planet';
 let lfScope: 'buildings' | 'research' = 'buildings';
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
@@ -983,13 +983,18 @@ function facilitiesTab(parent: HTMLElement, ctx: Ctx): void {
   const { t } = ctx.o;
   const planets = ctx.bodies.filter((b) => b.type === 'planet');
   const moons = ctx.bodies.filter((b) => b.type === 'moon');
-  // Planets or moons, one at a time (no moons: planets).
-  const scope = moons.length ? facScope : 'planet';
+  // Planets, moons or Project Orion's buildings, one at a time (no moons: planets).
+  const scope = moons.length || facScope !== 'moon' ? facScope : 'planet';
   const s = scopedCard(parent, ctx, t('dash.tab.facilities'), [
     { key: 'planet', label: t('dash.planets'), icon: 'planet', note: String(planets.length) },
     { key: 'moon', label: t('dash.moons'), icon: 'moon', note: String(moons.length), off: !moons.length },
+    { key: 'orion', label: t('dash.orion') },
   ], scope, (k) => { facScope = k; });
-  s.append(scope === 'moon' ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: 'avg' }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: 'avg' }));
+  if (scope === 'orion') {
+    // Scanner and control centre: accountInfo has no levels for them, the Orion page does (visit it once per planet).
+    s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: 'avg' }));
+    s.append(h('p', 'hint', t('dash.orionNote')));
+  } else s.append(scope === 'moon' ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: 'avg' }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: 'avg' }));
 }
 
 function lifeformsTab(parent: HTMLElement, ctx: Ctx): void {

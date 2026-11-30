@@ -49,7 +49,7 @@ import { loadProfiles, renderFleetTools } from './modules/fleet';
 import { watchJumpgate } from './modules/fleet/jumpgate';
 import { mountTouchBar, registerActions, setTouchSettings, switchBodyUrl } from './modules/shortcuts';
 import { nextBody, SETTINGS_KEY as FLEET_SETTINGS_KEY } from './engines/fleet';
-import { watchTechPages } from './modules/tech';
+import { syncTechList, watchTechPages } from './modules/tech';
 import { accountResources, openPlanner } from './modules/tech/planner-view';
 import { accountGap, lessReserved, PLAN_KEY, pendingFor, planCount, planLines, planLineText, planStatus, pruneByQueues, QUEUED_KEY, releaseQueued, reservedFor, SENT_KEY, withQueued, type Plan, type Queued, type Shipment } from './engines/planner';
 import { estimateResources } from './engines/resources';
@@ -172,14 +172,17 @@ async function bootstrap(): Promise<void> {
   const seenSlots = readLfSlots(document, techList);
   if (seenSlots && bodyId && rememberLfSlots(lfSlots, bodyId, seenSlots)) store.set(LF_SLOTS_KEY, lfSlots);
   // How much each species' level adds to its technologies, from the lifeform settings page.
-  // Levels on the technology page opened (built or in construction): the investments tab strikes what is done.
-  if (bodyId && techList.length) {
+  // Levels on the technology page opened (built or in construction): the investments tab strikes what is done,
+  // the dashboard shows Project Orion's buildings from them (accountInfo does not list those).
+  const rememberLevels = (list: typeof techList) => {
+    if (!bodyId || !list.length) return;
     const seen = store.get<Record<string, Record<string, number>>>(SEEN_LEVELS_KEY, {});
     const mine = { ...seen[String(bodyId)] };
     let changed = false;
-    for (const e of techList) if (mine[String(e.id)] !== e.level) { mine[String(e.id)] = e.level; changed = true; }
+    for (const e of list) if (mine[String(e.id)] !== e.level) { mine[String(e.id)] = e.level; changed = true; }
     if (changed) store.set(SEEN_LEVELS_KEY, { ...seen, [String(bodyId)]: mine });
-  }
+  };
+  rememberLevels(techList);
   // Lifeform buildings / research locked by their requirements on this planet, from the same pages.
   const seenLocked = readLfLocked(document);
   if (seenLocked && bodyId) {
@@ -473,7 +476,7 @@ async function bootstrap(): Promise<void> {
 
   // Building, research, shipyard and defence pages: cost panel and construction plan.
   if (currentId) {
-    watchTechPages({ doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(),
+    const techOptions = { doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(),
       // Research network: lab levels from the last sync (no network call here).
       labs: () => {
         const planets = (snapshot?.bodies ?? []).filter((b) => b.type === 'planet');
@@ -481,7 +484,25 @@ async function bootstrap(): Promise<void> {
         if (!snapshot || !here) return null;
         const lab = (b: { levels: Record<string, number> }) => b.levels[String(LAB)] ?? 0;
         return { here: lab(here), others: planets.filter((b) => b !== here).map(lab), irn: snapshot.researches[String(IRN)] ?? 0 };
-      } });
+      } };
+    watchTechPages(techOptions);
+    // Project Orion: the control centre's buildings come with their tab, after the page. Each new list is
+    // read like a technology page (names, levels, plan); the cost panel is set up the first time.
+    if (isOrionPage(document) && !document.querySelector('#technologies')) {
+      let shown: Element | null = null;
+      let watching = false;
+      new MutationObserver(() => {
+        const tiles = document.querySelector('#technologies');
+        if (!tiles || tiles === shown || !tiles.querySelector('.technology[data-technology]')) return;
+        shown = tiles;
+        const list = readTechList(document);
+        if (learnTechNames(techNames, list)) store.set(TECH_NAMES_KEY, techNames);
+        rememberLevels(list);
+        if (watching) syncTechList(techOptions);
+        else watchTechPages({ ...techOptions, late: true });
+        watching = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   // Targets side bar: stays open across pages as the player left it; M = next position of its list.

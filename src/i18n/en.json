@@ -396,6 +396,8 @@
   "dash.average": "Average",
   "dash.planets": "Planets",
   "dash.moons": "Moons",
+  "dash.orion": "Orion",
+  "dash.orionNote": "Scanner and Control centre: levels are read from the Orion page («Control centre» tab); open it once on each planet.",
   "dash.moon": "Moon",
   "dash.minesHint": "Highest level in the account in blue. Production from the last accountInfo reading.",
   "dash.lfHint": "Each planet shows its own active technologies: buildings of its species and, per slot, the research in use. Italic research is a guess: open the planet's Lifeform Research page to read it exactly.",

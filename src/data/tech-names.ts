@@ -12,6 +12,8 @@ export const PLANET_FACILITIES = [14, 15, 21, 31, 33, 34, 36, 44] as const;
 export const MOON_FACILITIES = [41, 42, 43, 14, 21, 22, 23, 24] as const;
 export const RESEARCH = [106, 108, 109, 110, 111, 113, 114, 115, 117, 118, 120, 121, 122, 123, 124, 199] as const;
 export const SHIPS = [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 218, 219, 212, 217] as const;
+/** Project Orion: the anomaly scanner and the control centre's buildings (Orion page, «Centro controllo» tab). */
+export const ORION_FACILITIES = [45, 4001, 4002, 4003, 4004, 4005, 4006, 4007] as const;
 export const DEFENCES = [401, 402, 403, 404, 405, 406, 407, 408, 502, 503] as const;
 
 /** Lifeform species: 1 humans, 2 Rock'tal, 3 Mechas, 4 Kaelesh. Ids are 1s1nn (buildings) and 1s2nn (research). */
@@ -29,6 +31,8 @@ const EN: Record<number, string> = {
   14: 'Robotics Factory', 15: 'Nanite Factory', 21: 'Shipyard', 22: 'Metal Storage', 23: 'Crystal Storage',
   24: 'Deuterium Tank', 31: 'Research Lab', 33: 'Terraformer', 34: 'Alliance Depot', 36: 'Space Dock',
   41: 'Lunar Base', 42: 'Sensor Phalanx', 43: 'Jump Gate', 44: 'Missile Silo', 45: 'Interstellar Anomaly Scanner',
+  4001: 'Intergalactic Recovery Center', 4002: 'Lithium Electrolysis Lab', 4003: 'Metal Recycling Line', 4004: 'Crystal Processing',
+  4005: 'Anomaly Analysis Center', 4006: 'High-Pressure Deuterium Tanks', 4007: 'Conversion Catalyst',
   106: 'Espionage', 108: 'Computer', 109: 'Weapons', 110: 'Shielding', 111: 'Armour', 113: 'Energy',
   114: 'Hyperspace', 115: 'Combustion Drive', 117: 'Impulse Drive', 118: 'Hyperspace Drive', 120: 'Laser',
   121: 'Ion', 122: 'Plasma', 123: 'Intergalactic Research Network', 124: 'Astrophysics', 199: 'Graviton',
@@ -65,6 +69,7 @@ const IT: Record<number, string> = {
   14: 'Fabbrica dei robot', 15: 'Fabbrica di naniti', 21: 'Cantiere spaziale', 22: 'Deposito di metallo', 23: 'Deposito di cristallo',
   24: 'Cisterna di deuterio', 31: 'Laboratorio di ricerca', 33: 'Terraformer', 34: "Deposito dell'alleanza", 36: 'Porto spaziale',
   41: 'Base lunare', 42: 'Falange di sensori', 43: 'Portale iperspaziale', 44: 'Silos missilistico', 45: 'Scanner di anomalie interstellari',
+  4001: 'Centro di recupero intergalattico',
   106: 'Spionaggio', 108: 'Computer', 109: 'Armi', 110: 'Scudi', 111: 'Corazze', 113: 'Energia',
   114: 'Iperspazio', 115: 'Propulsore a combustione', 117: 'Propulsore a impulso', 118: 'Propulsore iperspaziale', 120: 'Laser',
   121: 'Ionica', 122: 'Plasma', 123: 'Rete di ricerca intergalattica', 124: 'Astrofisica', 199: 'Gravitoni',

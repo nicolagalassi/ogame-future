@@ -396,6 +396,8 @@
   "dash.average": "Media",
   "dash.planets": "Pianeti",
   "dash.moons": "Lune",
+  "dash.orion": "Orion",
+  "dash.orionNote": "Scanner e Centro controllo: i livelli si leggono dalla pagina Orion (scheda «Centro controllo»), aprila una volta su ogni pianeta.",
   "dash.moon": "Luna",
   "dash.minesHint": "In azzurro il livello più alto dell'account. Produzione dall'ultima lettura di accountInfo.",
   "dash.lfHint": "Ogni pianeta mostra le proprie tecnologie attive: edifici della sua specie e, per ogni slot, la ricerca in uso. Le ricerche in corsivo sono stimate: apri la pagina Ricerca forme di vita del pianeta per leggerle esatte.",

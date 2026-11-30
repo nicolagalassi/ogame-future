@@ -345,7 +345,8 @@ export type Queued = Record<string, QueuedItem[]>;
 export function queueKindOf(id: number): QueueKind | null {
   if (id < 100) return 'building';
   if (id < 200) return 'research';
-  if (id < 1000) return null;
+  // Units have no levels; the control centre (4001-4007): which queue the game uses is not known yet, so nothing is held back.
+  if (id < 5000) return null;
   return Math.floor((id % 1000) / 100) === 1 ? 'lfbuilding' : 'lfresearch';
 }
 

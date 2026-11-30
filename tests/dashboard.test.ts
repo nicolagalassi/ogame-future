@@ -263,11 +263,16 @@ describe('one page at a time', () => {
   it('Strutture: planets or moons; Forme di vita: buildings or research, switched in the title row', async () => {
     const { root, go } = await setup();
     go('facilities');
-    expect(root().querySelectorAll('.table-head .seg button')).toHaveLength(2);
+    expect(root().querySelectorAll('.table-head .seg button')).toHaveLength(3);
     expect(root().querySelectorAll('table.matrix')).toHaveLength(1);
     root().querySelector<HTMLButtonElement>('.seg button[data-scope="moon"]')!.click();
     expect(root().querySelector('.seg button[data-scope="moon"]')!.getAttribute('aria-pressed')).toBe('true');
     expect(root().querySelectorAll('table.matrix')).toHaveLength(1);
+    // Orion: scanner and the seven control centre buildings, with where their levels come from.
+    root().querySelector<HTMLButtonElement>('.seg button[data-scope="orion"]')!.click();
+    expect(root().querySelectorAll('table.matrix thead th.col')).toHaveLength(8);
+    expect(root().querySelector('.card .hint')!.textContent).toContain('Centro controllo');
+    root().querySelector<HTMLButtonElement>('.seg button[data-scope="planet"]')!.click();
     go('lifeforms');
     expect(root().querySelector('.seg button[data-scope="buildings"]')!.getAttribute('aria-pressed')).toBe('true');
     expect(root().querySelectorAll('table.matrix.lf')).toHaveLength(1);
@@ -294,5 +299,20 @@ describe('one page at a time', () => {
     expect(sum.metal).toBe(Math.floor(60000 * rate / 100));
     expect(metal).toBe(`${(sum.metal / 1000).toFixed(1).replace('.', ',')}k`);
     closeDashboard(document);
+  });
+});
+
+describe('Project Orion levels in the facilities tab', () => {
+  it('levels seen on the Orion page fill in what accountInfo lacks, the higher of the two wins', async () => {
+    const { withSeenLevels } = await import('../src/engines/account');
+    const bodies: { id: number; levels: Record<string, number> }[] = [{ id: 1, levels: { '14': 10, '45': 20 } }, { id: 2, levels: {} }, { id: 3, levels: { '4001': 2 } }];
+    const seen = { '1': { '45': 18, '4001': 3, '4002': 0, '1': 99 }, '2': { '4007': 11 } };
+    const out = withSeenLevels(bodies, seen, [45, 4001, 4002, 4007]);
+    // Planet 1: scanner from the snapshot (higher), recovery centre from the page; other ids untouched.
+    expect(out[0]!.levels).toEqual({ '14': 10, '45': 20, '4001': 3 });
+    expect(out[1]!.levels).toEqual({ '4007': 11 });
+    // Never seen: the snapshot stays as it is; the stored bodies are not changed.
+    expect(out[2]!.levels).toEqual({ '4001': 2 });
+    expect(bodies[0]!.levels).toEqual({ '14': 10, '45': 20 });
   });
 });

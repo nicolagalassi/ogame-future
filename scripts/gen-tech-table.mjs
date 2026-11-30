@@ -10,7 +10,18 @@ const table = Function(`return (${body})`)();
 const rows = [];
 // Techs newer than OGLight's table. 45 Interstellar Anomaly Scanner (Orion, 13.1): 90/45/15 × 1.5^(L-1),
 // checked in game: level 11 = 5189 / 2594 / 864.
-const EXTRA = { 45: { metal: 90, crystal: 45, deut: 15, priceFactor: 1.5 } };
+// Project Orion: the anomaly scanner and the control centre (4001-4007), all ×1.5 per level, verified in game
+// on s808-en by Nicola's Orion Addons for OGLight (ogame-userscripts, MANUAL_FORMULAS).
+const EXTRA = {
+  45: { metal: 90, crystal: 45, deut: 15, priceFactor: 1.5 },
+  4001: { metal: 75000, crystal: 52500, deut: 22500, priceFactor: 1.5 },
+  4002: { metal: 52500, crystal: 37500, deut: 37500, priceFactor: 1.5 },
+  4003: { metal: 112500, crystal: 37500, deut: 18000, priceFactor: 1.5 },
+  4004: { metal: 37500, crystal: 67500, deut: 27000, priceFactor: 1.5 },
+  4005: { metal: 67500, crystal: 37500, deut: 22500, priceFactor: 1.5 },
+  4006: { metal: 30000, crystal: 37500, deut: 45000, priceFactor: 1.5 },
+  4007: { metal: 127500, crystal: 112500, deut: 52500, priceFactor: 1.5 },
+};
 for (const [id, d] of Object.entries({ ...table, ...EXTRA })) {
   const row = [d.metal || 0, d.crystal || 0, d.deut || 0, d.priceFactor || 2, d.energy || 0, d.energyFactor || d.energyIncreaseFactor || 2, d.durationbase || 0, d.durationfactor || 2];
   rows.push(`  ${id}: [${row.join(', ')}],`);
