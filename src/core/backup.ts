@@ -40,14 +40,20 @@ export function backupData(text: string): Record<string, unknown> | null {
   try { return dataOf(JSON.parse(text) as Partial<BackupFile>); } catch { return null; }
 }
 
-/** Writes a backup back. Merges: keys missing from the file stay as they are. Returns the keys written. */
-export function importBackup(kv: KeyValueStore, text: string): number {
+/** What a stored key becomes when the file brings `theirs` (engines/merge joins the statistics record by record). */
+export type MergeValue = (key: string, mine: unknown, theirs: unknown) => unknown;
+
+/**
+ * Writes a backup back. Keys missing from the file stay as they are; a key in both gets what `merge`
+ * makes of the two (by default the file's value). Returns the keys written.
+ */
+export function importBackup(kv: KeyValueStore, text: string, merge: MergeValue = (_key, _mine, theirs) => theirs): number {
   let file: Partial<BackupFile>;
   try { file = JSON.parse(text) as Partial<BackupFile>; } catch { throw new Error('backup: not JSON'); }
   const data = dataOf(file);
   if (!data) throw new Error('backup: not a Future backup');
   const entries = Object.entries(data);
-  for (const [key, value] of entries) kv.set(key, value);
+  for (const [key, value] of entries) kv.set(key, merge(key, kv.get<unknown>(key, undefined), value));
   return entries.length;
 }
 

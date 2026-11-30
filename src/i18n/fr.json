@@ -653,7 +653,7 @@
   "settings.sharedHint": "Affiche aussi dans le tableau les rapports partagés dans Communication, marqués « ally ».",
   "settings.fold": "Texte du jeu replié",
   "settings.foldHint": "Cache le long texte des expéditions et transports sous le résumé ; un clic sur le résumé le rouvre.",
-  "settings.backupHint": "Enregistre toutes les données de Future dans un fichier, ou les restaure.",
+  "settings.backupHint": "Enregistre toutes les données de Future dans un fichier, ou les restaure. Les statistiques (journal, historique, Orion) sont fusionnées : ce que seul cet appareil a enregistré reste.",
   "spy.col.actionsName": "Actions",
   "hs.ptreAge": "Différence depuis le classement PTRE du {time}",
   "hs.sincePtre": "{n} points depuis le classement PTRE du {time}",

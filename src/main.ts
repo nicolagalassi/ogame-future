@@ -6,6 +6,7 @@ import { IRN, LAB } from './engines/tech';
 import { NetworkGuard } from './core/guard';
 import { GMStore, Store, serverNamespace } from './core/storage';
 import { backupData, downloadBackup, exportBackup, importBackup } from './core/backup';
+import { mergeStored } from './engines/merge';
 import { carryOver, carrySources } from './engines/carry-over';
 import { IdleSaver } from './core/idle-saver';
 import { detectLocale, translator } from './core/i18n';
@@ -282,7 +283,8 @@ async function bootstrap(): Promise<void> {
           // OGLight's "Export data" file: converted into this universe's marks and positions.
           let json: unknown = null;
           try { json = JSON.parse(text); } catch { /* not JSON: importBackup says so */ }
-          if (!isOglightDb(json)) return importBackup(gm, text);
+          // Statistics join record by record: what this device logged is never replaced by the file's copy.
+          if (!isOglightDb(json)) return importBackup(gm, text, mergeStored);
           const out = convertOglight(json, loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)), store.get<Positions>(POSITIONS_KEY, {}), Date.now());
           store.set(MARKS_KEY, out.marks);
           store.set(POSITIONS_KEY, out.positions);
