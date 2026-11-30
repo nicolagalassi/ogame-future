@@ -239,8 +239,7 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     e stelle). Future impara il moltiplicatore di ogni tipo e modalità (`orion.mult`) dalle schede con sole risorse e stima
     le altre ricompense (navi) come (budget − risorse) × 0,75; sui combattimenti mostra «se esce basso» (37,5%) e
     nell'archivio segna ogni riscatto alto/basso («esiti bassi» nel Diario); MSU per ora di missione sulle schede dello
-    scanner; chip «Litio +X/h» nel pannello costi dello Scanner (45). **Da fare**: impianti del Centro controllo nel
-    Piano (serve il markup della scheda Centro controllo).
+    scanner; chip «Litio +X/h» nel pannello costi dello Scanner (45). Impianti del Centro controllo: vedi 0.3.202.
     **0.3.81**: nelle ondate il pulsante del simulatore del gioco (`.waveSimButton`, nascosto) è sostituito da OS/OT
     (simulatore scelto nelle impostazioni): `#prefill` con l'ondata NPC come attaccante (JSON del pulsante API
     `.waveApiButton`: ricerche, navi, bonus) e il giocatore come difensore all'anomalia (ricerche dell'ultimo sync,
@@ -251,6 +250,12 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     arrivo (testo del gioco), calcolata dal JSON di ogni ondata (`fleetCapacity`, capacità base × bonus); la più
     grande in CP / CL con la capacità del giocatore letta dalla pagina flotta (`ship.info`). **Da verificare** che il
     gioco usi la capacità base delle navi NPC.
+    **0.3.202**: Centro controllo, id 4001–4007 (costi base × 1,5^(n−1), verificati in gioco dagli Orion Addons
+    di Nicola, repo `ogame-userscripts`): trattati come edifici. Le tessere arrivano con la scheda: `main.ts` le legge
+    quando compaiono (nomi, `tech.seen`, piano) e avvia lì `watchTechPages({ late: true })`. accountInfo non li ha:
+    Dashboard → Impianti → «Orion» li mostra da `tech.seen` (`withSeenLevels`, il più alto). Coda del gioco
+    sconosciuta: `queueKindOf` dà null (niente risorse trattenute). **Da verificare in gioco**: markup delle tessere
+    (`#technologies .technology[data-technology]`, `.level[data-value]`) e pannello costi nella scheda.
 
 ## Come si prova senza il gioco
 
