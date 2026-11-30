@@ -88,6 +88,8 @@ import {
 import { UNIVERSE_RANKS_KEY, type UniverseRanks } from '../../data/universe-ranks';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl, type RepeatState } from './repeat';
 import { FLEET_CSS } from './style';
+import { watchAcs } from './acs';
+import { clockOffset } from '../reminders';
 import { helpButton } from '../../core/tour';
 export { RULES_CSS } from './style';
 import { keyLabel, keymap, registerActions, setTouchNote } from '../shortcuts';
@@ -2124,6 +2126,8 @@ export function renderFleetTools(o: FleetOptions): void {
     if (!fd) return;
     showPickArmed(o);
     applyFood(o.store, fd);
+    // Joining an ACS: how much this fleet delays it, and until when it can still join (as OGLight).
+    if (fleet2) watchAcs(doc, t, o.locale, clockOffset(doc, Date.now()));
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.
     const ships = readShipsInfo(fd);
     if (ships) o.store.set(SHIPS_INFO_KEY, ships);
@@ -2263,7 +2267,7 @@ function recordShipment(o: FleetOptions, fd: FleetDispatcher): void {
   if (!target) return;
   const plan = o.store.get<Plan>(PLAN_KEY, {});
   if (!plan[String(target)]?.length) return;
-  const seconds = Number((fd as { getDuration?: () => number }).getDuration?.()) || 0;
+  const seconds = Number(fd.getDuration?.()) || 0;
   const now = Date.now();
   const list = o.store.get<Shipment[]>(SENT_KEY, []);
   o.store.set(SENT_KEY, [...list, { target, cargo, sentAt: now, arriveAt: now + Math.max(0, seconds) * 1000 }]);

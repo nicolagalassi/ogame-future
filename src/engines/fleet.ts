@@ -597,3 +597,38 @@ export interface LastFleet {
 }
 
 export const LAST_FLEET_KEY = 'fleet.last';
+
+/* ------------------------------------------------------------------ */
+/* Joining an ACS (attacco federato)                                    */
+/* ------------------------------------------------------------------ */
+
+/** A fleet joining an ACS may make it land later by at most 30 % of the flight the ACS still has: the game refuses a later one. */
+export const ACS_MAX_DELAY = 0.3;
+
+export interface AcsTiming {
+  /** How much later the ACS lands with this fleet (ms; 0 when the fleet lands in time). */
+  delay: number;
+  /** The last moment to send this fleet and still join (epoch ms). */
+  sendBy: number;
+  /** Time left until then (ms; negative once it is too late). */
+  spare: number;
+  state: 'onTime' | 'delays' | 'tooLate';
+}
+
+/**
+ * A fleet of `flight` ms joining an ACS that lands at `arrival`, sent at `now` (all on the server's clock):
+ * how much it delays the ACS and whether the game still takes it. Null without a landing time or a flight.
+ */
+export function acsTiming(arrival: number, now: number, flight: number): AcsTiming | null {
+  if (!(arrival > 0) || !(flight > 0)) return null;
+  const left = arrival - now;
+  const sendBy = arrival - flight / (1 + ACS_MAX_DELAY);
+  const state = flight > left * (1 + ACS_MAX_DELAY) ? 'tooLate' : flight > left ? 'delays' : 'onTime';
+  return { delay: Math.max(0, flight - left), sendBy, spare: sendBy - now, state };
+}
+
+/** A span of time as the game writes flight durations: "1:02:03", days as hours. */
+export function clockSpan(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
