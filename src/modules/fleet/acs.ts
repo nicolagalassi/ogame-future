@@ -8,12 +8,14 @@
  * itself every second: no request, no timer of ours (AGENTS.md §1.3), nothing selected or sent.
  */
 import { getDispatcher, unionArrival } from '../../data/fleet-dispatcher';
+import { STATE_COLORS } from '../../core/sheet';
 import { acsTiming, clockSpan, type AcsTiming } from '../../engines/fleet';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 const ROW = 'fut-acs';
-const COLORS: Record<AcsTiming['state'], string> = { onTime: '#38C56E', delays: '#E3BB28', tooLate: '#EF7676' };
+// Future's state colours (yellow is the player's pawn, not a warning).
+const COLORS: Record<AcsTiming['state'], string> = { onTime: STATE_COLORS.ok, delays: STATE_COLORS.warn, tooLate: STATE_COLORS.bad };
 
 /** The value of the line `slot` (0, 1) of the summary, added under the previous one when missing. */
 function row(doc: Document, list: Element, label: string, slot: number): HTMLElement {
@@ -24,6 +26,8 @@ function row(doc: Document, list: Element, label: string, slot: number): HTMLEle
   li.className = ROW;
   const value = doc.createElement('span');
   value.className = 'value';
+  // Figures that tick every second keep their width.
+  value.style.fontVariantNumeric = 'tabular-nums';
   li.append(`${label} `, value);
   const before = rows[slot - 1];
   if (before) before.after(li);
@@ -56,8 +60,9 @@ export function drawAcs(doc: Document, t: T, locale: string, now: number): void 
 }
 
 /**
- * Keeps the lines right on page 2: on every tick of the game's clock (and of the arrival time it writes
- * on the form), and when the player changes the form. Once per page.
+ * Keeps the lines right on page 2: on every tick of the game's clock, on every change the game makes to
+ * its summary (the arrival it rewrites), and when the player changes the form. Once per page. Our own
+ * writes change the summary only when a figure changes, so the redraw they cause settles at once.
  */
 export function watchAcs(doc: Document, t: T, locale: string, offset: number): void {
   const fleet2 = doc.getElementById('fleet2');
@@ -66,7 +71,7 @@ export function watchAcs(doc: Document, t: T, locale: string, offset: number): v
   doc.documentElement.dataset.futAcs = '1';
   const draw = () => drawAcs(doc, t, locale, Date.now() + offset);
   const observer = new win.MutationObserver(draw);
-  for (const tick of doc.querySelectorAll('.OGameClock, #fleet2 #arrivalTime')) observer.observe(tick, { childList: true, characterData: true, subtree: true });
+  for (const tick of doc.querySelectorAll('.OGameClock, #fleet2 #fleetBriefingPart1')) observer.observe(tick, { childList: true, characterData: true, subtree: true });
   for (const type of ['click', 'change', 'keyup']) fleet2.addEventListener(type, () => win.setTimeout(draw, 0));
   draw();
 }

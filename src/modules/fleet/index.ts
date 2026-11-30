@@ -89,7 +89,6 @@ import { UNIVERSE_RANKS_KEY, type UniverseRanks } from '../../data/universe-rank
 import { hookSend, nextInRound, readRepeatParams, repeatUrl, type RepeatState } from './repeat';
 import { FLEET_CSS } from './style';
 import { watchAcs } from './acs';
-import { clockOffset } from '../reminders';
 import { helpButton } from '../../core/tour';
 export { RULES_CSS } from './style';
 import { keyLabel, keymap, registerActions, setTouchNote } from '../shortcuts';
@@ -111,6 +110,8 @@ export interface FleetOptions {
   bodies: FleetBody[];
   t: (key: string, vars?: Record<string, string | number>) => string;
   locale: string;
+  /** Server clock minus this computer's, in ms, read when the page loaded (ACS timings). */
+  offset?: number;
   /** Current URL, and how to open another one (overridable in tests). */
   href?: string;
   navigate?: (url: string) => void;
@@ -2126,8 +2127,6 @@ export function renderFleetTools(o: FleetOptions): void {
     if (!fd) return;
     showPickArmed(o);
     applyFood(o.store, fd);
-    // Joining an ACS: how much this fleet delays it, and until when it can still join (as OGLight).
-    if (fleet2) watchAcs(doc, t, o.locale, clockOffset(doc, Date.now()));
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.
     const ships = readShipsInfo(fd);
     if (ships) o.store.set(SHIPS_INFO_KEY, ships);
@@ -2194,6 +2193,9 @@ export function renderFleetTools(o: FleetOptions): void {
       if (doc.readyState === 'complete') setTimeout(go, 0);
       else doc.defaultView?.addEventListener('load', () => setTimeout(go, 0), { once: true });
     }
+    // Joining an ACS: how much this fleet delays it, and until when it can still join (as OGLight).
+    // Last, so nothing above (the send hook, the round) waits on it.
+    if (fleet2) watchAcs(doc, t, o.locale, o.offset ?? 0);
   });
 }
 

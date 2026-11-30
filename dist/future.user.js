@@ -13104,7 +13104,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
   // src/modules/fleet/acs.ts
   var ROW = "fut-acs";
-  var COLORS2 = { onTime: "#38C56E", delays: "#E3BB28", tooLate: "#EF7676" };
+  var COLORS2 = { onTime: STATE_COLORS.ok, delays: STATE_COLORS.warn, tooLate: STATE_COLORS.bad };
   function row(doc, list, label, slot) {
     const rows = list.querySelectorAll(`.${ROW}`);
     const found = rows[slot]?.querySelector(".value");
@@ -13113,6 +13113,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     li.className = ROW;
     const value = doc.createElement("span");
     value.className = "value";
+    value.style.fontVariantNumeric = "tabular-nums";
     li.append(`${label} `, value);
     const before = rows[slot - 1];
     if (before) before.after(li);
@@ -13147,151 +13148,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
     doc.documentElement.dataset.futAcs = "1";
     const draw = () => drawAcs(doc, t, locale, Date.now() + offset);
     const observer = new win2.MutationObserver(draw);
-    for (const tick of doc.querySelectorAll(".OGameClock, #fleet2 #arrivalTime")) observer.observe(tick, { childList: true, characterData: true, subtree: true });
+    for (const tick of doc.querySelectorAll(".OGameClock, #fleet2 #fleetBriefingPart1")) observer.observe(tick, { childList: true, characterData: true, subtree: true });
     for (const type of ["click", "change", "keyup"]) fleet2.addEventListener(type, () => win2.setTimeout(draw, 0));
     draw();
-  }
-
-  // src/modules/reminders/index.ts
-  var HOST_ID = "fut-reminders";
-  var timer = null;
-  var current = null;
-  function clockOffset(doc, localNow) {
-    const ts = Number(doc.querySelector('meta[name="ogame-timestamp"]')?.getAttribute("content"));
-    return ts ? ts * 1e3 - localNow : 0;
-  }
-  var serverNow = (o) => Date.now() + o.offset;
-  function toastHost(doc) {
-    const existing = doc.getElementById(HOST_ID)?.shadowRoot;
-    if (existing) return existing;
-    const host = doc.createElement("div");
-    host.id = HOST_ID;
-    const root = host.attachShadow({ mode: "open" });
-    const style = doc.createElement("style");
-    style.textContent = `
-.stack { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
-.toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #111B2A; border: 1px solid #4FD1E8;
-  color: #E6EDF5; font: 13px Arial, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
-.toast svg { flex-shrink: 0; margin-top: 1px; color: #4FD1E8; }
-.toast b { display: block; margin-bottom: 2px; }
-.toast span { color: #8A9BB0; font-size: 12px; }
-.toast button { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid #1F2C40; background: #0A111C; color: #E6EDF5; cursor: pointer; font: 12px Arial, sans-serif; }
-.toast button:hover, .toast button:focus-visible { border-color: #4FD1E8; }`;
-    const stack = doc.createElement("div");
-    stack.className = "stack";
-    root.append(style, stack);
-    doc.body.append(host);
-    return root;
-  }
-  function show(o, r, late) {
-    const { doc, t, locale } = o;
-    const stack = toastHost(doc).querySelector(".stack");
-    const box = doc.createElement("div");
-    box.className = "toast";
-    box.setAttribute("role", "alert");
-    const text = doc.createElement("div");
-    const title = doc.createElement("b");
-    title.textContent = r.label;
-    const when = doc.createElement("span");
-    const time = new Date(r.at - o.offset).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-    when.textContent = t(late ? "remind.late" : "remind.now", { time });
-    text.append(title, when);
-    const ok = doc.createElement("button");
-    ok.type = "button";
-    ok.textContent = t("remind.ok");
-    ok.addEventListener("click", () => box.remove());
-    box.append(icon(doc, "bell", 16), text, ok);
-    stack.append(box);
-    desktop(o, r.label, when.textContent ?? "", r.id);
-  }
-  function desktop(o, title, body, tag) {
-    const view2 = o.doc.defaultView;
-    const N = view2?.Notification;
-    if (!N || N.permission !== "granted" || !o.store.get(REMIND_DESKTOP_KEY, false)) return;
-    try {
-      const n = new N(title, { body, tag });
-      n.onclick = () => {
-        view2.focus();
-        n.close();
-      };
-    } catch {
-    }
-  }
-  function startReminders(o, late = true) {
-    current = o;
-    if (timer) clearTimeout(timer);
-    timer = null;
-    const list = o.store.get(REMINDERS_KEY, []);
-    const now = serverNow(o);
-    const due = dueReminders(list, now);
-    for (const r of due) show(o, r, late && now - r.at > 6e4);
-    if (due.length) o.store.set(REMINDERS_KEY, markFired(list, due.map((r) => r.id), now));
-    const next = nextReminder(o.store.get(REMINDERS_KEY, []), now);
-    if (next) timer = setTimeout(() => startReminders(o, false), Math.min(next.at - now + 500, 2 ** 31 - 1));
-  }
-  function toggleFromClick(store, r) {
-    const list = toggleReminder(store.get(REMINDERS_KEY, []), r);
-    store.set(REMINDERS_KEY, list);
-    if (current) startReminders(current, false);
-    return hasReminder(list, r.id);
-  }
-  function bellButton(doc, store, t, r, cls = "fut-bell") {
-    const b = doc.createElement("button");
-    b.type = "button";
-    b.className = cls;
-    b.append(icon(doc, "bell", 12));
-    const paint = (on) => {
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", String(on));
-      b.title = t(on ? "remind.remove" : "remind.add");
-      b.setAttribute("aria-label", `${b.title}: ${r.label}`);
-    };
-    paint(hasReminder(store.get(REMINDERS_KEY, []), r.id));
-    b.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      paint(toggleFromClick(store, r));
-    });
-    return b;
-  }
-  function decorateEventList(o) {
-    const { doc, store, t } = o;
-    for (const row2 of doc.querySelectorAll("#eventContent tr.eventFleet, #eventContent tr.allianceAttack")) {
-      if (row2.querySelector(".fut-bell")) continue;
-      const arrival = Number(row2.dataset.arrivalTime);
-      const cell = row2.querySelector("td.arrivalTime");
-      if (!arrival || !cell) continue;
-      const mission = row2.querySelector("td.missionFleet img")?.getAttribute("title")?.replace(/^.*\|/, "").trim() || "";
-      const dest = row2.querySelector("td.destCoords")?.textContent?.trim() || "";
-      const back = row2.dataset.returnFlight === "true" ? ` ${t("remind.return")}` : "";
-      cell.append(bellButton(doc, store, t, { id: `f:${row2.id || `${arrival}:${dest}`}`, label: `${mission}${back} ${dest}`.trim(), at: arrival * 1e3 }));
-    }
-  }
-  var EVENT_CSS = `
-/* Window tokens (core/sheet.ts) on the bells only, never on the game's event list itself: the game's own
-   (mobile) styles may use variables of the same names, and turned red (Nicola, 2026-11-26). */
-#eventContent .fut-bell { ${WINDOW_TOKENS} }
-#eventContent .fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; padding: 0;
-  border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--muted); cursor: pointer; vertical-align: middle; }
-#eventContent .fut-bell:hover, #eventContent .fut-bell:focus-visible { border-color: var(--accent); color: var(--text); }
-#eventContent .fut-bell.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }`;
-  function watchEventList(o) {
-    if (!o.doc.getElementById("fut-bell-style")) {
-      const style = o.doc.createElement("style");
-      style.id = "fut-bell-style";
-      style.textContent = EVENT_CSS;
-      o.doc.head.append(style);
-    }
-    decorateEventList(o);
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        decorateEventList(o);
-      }, 50);
-    }).observe(o.doc.body, { childList: true, subtree: true });
   }
 
   // src/core/viewport.ts
@@ -13658,7 +13517,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   }
   var runs = /* @__PURE__ */ new Map();
   var installed = null;
-  var current2 = null;
+  var current = null;
   var isField = (n) => {
     const a = n;
     if (!a || typeof a.tagName !== "string") return false;
@@ -13674,16 +13533,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   var WINDOWS = ["fut-tour", "fut-dashboard", "fut-planner", "fut-journal", "fut-settings-window"];
   function registerActions(doc, store, t, list) {
     for (const [id, run] of Object.entries(list)) runs.set(id, run);
-    current2 = { doc, store, t };
+    current = { doc, store, t };
     if (installed !== doc) {
       installed = doc;
       doc.addEventListener(
         "keydown",
         (e) => {
-          if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current2) return;
+          if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current) return;
           if (typing(doc, e) || WINDOWS.some((w) => doc.getElementById(w))) return;
           const k = e.key.toLowerCase();
-          for (const [id, key] of keymap(current2.store)) {
+          for (const [id, key] of keymap(current.store)) {
             const def = ACTIONS.find((a) => a.id === id);
             if (def.touchOnly || key !== k) continue;
             const run = runs.get(id);
@@ -13796,7 +13655,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   var openSettingsFromBar = null;
   function setTouchSettings(doc, open2) {
     openSettingsFromBar = open2;
-    if (current2?.doc === doc) scheduleTouchBar();
+    if (current?.doc === doc) scheduleTouchBar();
   }
   var queued = false;
   function scheduleTouchBar() {
@@ -13804,7 +13663,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     queued = true;
     queueMicrotask(() => {
       queued = false;
-      if (current2) mountTouchBar(current2.doc, current2.store, current2.t);
+      if (current) mountTouchBar(current.doc, current.store, current.t);
     });
   }
   function mountTouchBar(doc, store, t) {
@@ -15552,7 +15411,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if (!fd) return;
       showPickArmed(o);
       applyFood(o.store, fd);
-      if (fleet2) watchAcs(doc, t, o.locale, clockOffset(doc, Date.now()));
       const ships = readShipsInfo(fd);
       if (ships) o.store.set(SHIPS_INFO_KEY, ships);
       try {
@@ -15605,6 +15463,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (doc.readyState === "complete") setTimeout(go, 0);
         else doc.defaultView?.addEventListener("load", () => setTimeout(go, 0), { once: true });
       }
+      if (fleet2) watchAcs(doc, t, o.locale, o.offset ?? 0);
     });
   }
   function holdContinue(doc, maxMs = 8e3) {
@@ -18300,7 +18159,7 @@ td.pos { color: var(--ok); }
 
   // src/modules/dashboard/index.ts
   var TABS = ["summary", "investments", "history", "mines", "facilities", "lifeforms", "ships", "defence", "scrap"];
-  var HOST_ID2 = "fut-dashboard";
+  var HOST_ID = "fut-dashboard";
   var tab = "summary";
   var scrapBody = null;
   var scrapRate = 35;
@@ -18315,7 +18174,7 @@ td.pos { color: var(--ok); }
     return node;
   }
   function closeDashboard(doc) {
-    doc.getElementById(HOST_ID2)?.remove();
+    doc.getElementById(HOST_ID)?.remove();
     if (keyHandler2) doc.removeEventListener("keydown", keyHandler2);
     keyHandler2 = null;
   }
@@ -18383,11 +18242,11 @@ td.pos { color: var(--ok); }
   function openDashboard(o) {
     const { doc, t, locale } = o;
     numLocale = locale;
-    const keepScroll = doc.getElementById(HOST_ID2)?.shadowRoot?.querySelector(".backdrop")?.scrollTop ?? 0;
-    const again = !!doc.getElementById(HOST_ID2);
+    const keepScroll = doc.getElementById(HOST_ID)?.shadowRoot?.querySelector(".backdrop")?.scrollTop ?? 0;
+    const again = !!doc.getElementById(HOST_ID);
     closeDashboard(doc);
     const host = doc.createElement("div");
-    host.id = HOST_ID2;
+    host.id = HOST_ID;
     host.lang = locale;
     const root = host.attachShadow({ mode: "open" });
     const style = h3("style");
@@ -22039,6 +21898,148 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     sync();
   }
 
+  // src/modules/reminders/index.ts
+  var HOST_ID2 = "fut-reminders";
+  var timer = null;
+  var current2 = null;
+  function clockOffset(doc, localNow) {
+    const ts = Number(doc.querySelector('meta[name="ogame-timestamp"]')?.getAttribute("content"));
+    return ts ? ts * 1e3 - localNow : 0;
+  }
+  var serverNow = (o) => Date.now() + o.offset;
+  function toastHost(doc) {
+    const existing = doc.getElementById(HOST_ID2)?.shadowRoot;
+    if (existing) return existing;
+    const host = doc.createElement("div");
+    host.id = HOST_ID2;
+    const root = host.attachShadow({ mode: "open" });
+    const style = doc.createElement("style");
+    style.textContent = `
+.stack { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+.toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #111B2A; border: 1px solid #4FD1E8;
+  color: #E6EDF5; font: 13px Arial, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.toast svg { flex-shrink: 0; margin-top: 1px; color: #4FD1E8; }
+.toast b { display: block; margin-bottom: 2px; }
+.toast span { color: #8A9BB0; font-size: 12px; }
+.toast button { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid #1F2C40; background: #0A111C; color: #E6EDF5; cursor: pointer; font: 12px Arial, sans-serif; }
+.toast button:hover, .toast button:focus-visible { border-color: #4FD1E8; }`;
+    const stack = doc.createElement("div");
+    stack.className = "stack";
+    root.append(style, stack);
+    doc.body.append(host);
+    return root;
+  }
+  function show(o, r, late) {
+    const { doc, t, locale } = o;
+    const stack = toastHost(doc).querySelector(".stack");
+    const box = doc.createElement("div");
+    box.className = "toast";
+    box.setAttribute("role", "alert");
+    const text = doc.createElement("div");
+    const title = doc.createElement("b");
+    title.textContent = r.label;
+    const when = doc.createElement("span");
+    const time = new Date(r.at - o.offset).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    when.textContent = t(late ? "remind.late" : "remind.now", { time });
+    text.append(title, when);
+    const ok = doc.createElement("button");
+    ok.type = "button";
+    ok.textContent = t("remind.ok");
+    ok.addEventListener("click", () => box.remove());
+    box.append(icon(doc, "bell", 16), text, ok);
+    stack.append(box);
+    desktop(o, r.label, when.textContent ?? "", r.id);
+  }
+  function desktop(o, title, body, tag) {
+    const view2 = o.doc.defaultView;
+    const N = view2?.Notification;
+    if (!N || N.permission !== "granted" || !o.store.get(REMIND_DESKTOP_KEY, false)) return;
+    try {
+      const n = new N(title, { body, tag });
+      n.onclick = () => {
+        view2.focus();
+        n.close();
+      };
+    } catch {
+    }
+  }
+  function startReminders(o, late = true) {
+    current2 = o;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const list = o.store.get(REMINDERS_KEY, []);
+    const now = serverNow(o);
+    const due = dueReminders(list, now);
+    for (const r of due) show(o, r, late && now - r.at > 6e4);
+    if (due.length) o.store.set(REMINDERS_KEY, markFired(list, due.map((r) => r.id), now));
+    const next = nextReminder(o.store.get(REMINDERS_KEY, []), now);
+    if (next) timer = setTimeout(() => startReminders(o, false), Math.min(next.at - now + 500, 2 ** 31 - 1));
+  }
+  function toggleFromClick(store, r) {
+    const list = toggleReminder(store.get(REMINDERS_KEY, []), r);
+    store.set(REMINDERS_KEY, list);
+    if (current2) startReminders(current2, false);
+    return hasReminder(list, r.id);
+  }
+  function bellButton(doc, store, t, r, cls = "fut-bell") {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.append(icon(doc, "bell", 12));
+    const paint = (on) => {
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      b.title = t(on ? "remind.remove" : "remind.add");
+      b.setAttribute("aria-label", `${b.title}: ${r.label}`);
+    };
+    paint(hasReminder(store.get(REMINDERS_KEY, []), r.id));
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      paint(toggleFromClick(store, r));
+    });
+    return b;
+  }
+  function decorateEventList(o) {
+    const { doc, store, t } = o;
+    for (const row2 of doc.querySelectorAll("#eventContent tr.eventFleet, #eventContent tr.allianceAttack")) {
+      if (row2.querySelector(".fut-bell")) continue;
+      const arrival = Number(row2.dataset.arrivalTime);
+      const cell = row2.querySelector("td.arrivalTime");
+      if (!arrival || !cell) continue;
+      const mission = row2.querySelector("td.missionFleet img")?.getAttribute("title")?.replace(/^.*\|/, "").trim() || "";
+      const dest = row2.querySelector("td.destCoords")?.textContent?.trim() || "";
+      const back = row2.dataset.returnFlight === "true" ? ` ${t("remind.return")}` : "";
+      cell.append(bellButton(doc, store, t, { id: `f:${row2.id || `${arrival}:${dest}`}`, label: `${mission}${back} ${dest}`.trim(), at: arrival * 1e3 }));
+    }
+  }
+  var EVENT_CSS = `
+/* Window tokens (core/sheet.ts) on the bells only, never on the game's event list itself: the game's own
+   (mobile) styles may use variables of the same names, and turned red (Nicola, 2026-11-26). */
+#eventContent .fut-bell { ${WINDOW_TOKENS} }
+#eventContent .fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; padding: 0;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--muted); cursor: pointer; vertical-align: middle; }
+#eventContent .fut-bell:hover, #eventContent .fut-bell:focus-visible { border-color: var(--accent); color: var(--text); }
+#eventContent .fut-bell.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }`;
+  function watchEventList(o) {
+    if (!o.doc.getElementById("fut-bell-style")) {
+      const style = o.doc.createElement("style");
+      style.id = "fut-bell-style";
+      style.textContent = EVENT_CSS;
+      o.doc.head.append(style);
+    }
+    decorateEventList(o);
+    let queued2 = false;
+    new MutationObserver(() => {
+      if (queued2) return;
+      queued2 = true;
+      setTimeout(() => {
+        queued2 = false;
+        decorateEventList(o);
+      }, 50);
+    }).observe(o.doc.body, { childList: true, subtree: true });
+  }
+
   // src/data/orion.ts
   var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
   var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
@@ -23217,6 +23218,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         bodies,
         t,
         locale,
+        offset: eventDeps.offset,
         onOpenSettings: (s) => openFutureSettings(s ?? "fleet"),
         onHelp: (zone) => startGuide(guide, "fleet", [FLEET_ZONES[zone]])
       };

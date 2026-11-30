@@ -122,6 +122,11 @@ describe('ACS lines on page 2', () => {
     document.querySelector('.OGameClock')!.textContent = '20:00:01';
     await new Promise((r) => setTimeout(r, 0));
     expect(rows()[0]!.querySelector('.value')!.textContent).toMatch(/^\+0:0(4:5\d|5:00)$/);
+    // The game rewrites its summary (slower speed): redrawn from that change too, and it settles.
+    setDispatcher({ ...fd(), unions: { a: { id: 7, time: arrival / 1000 } }, getDuration: () => 35 * 60 });
+    document.getElementById('duration')!.textContent = '0:35:00 h';
+    await new Promise((r) => setTimeout(r, 0));
+    expect(rows()[0]!.querySelector('.value')!.textContent).toBe('fleet.acs.tooLate');
     // The player picks another mission: the lines go at once.
     setDispatcher(fd({ mission: 1 }));
     document.getElementById('fleet2')!.click();
