@@ -88,6 +88,7 @@ import {
 import { UNIVERSE_RANKS_KEY, type UniverseRanks } from '../../data/universe-ranks';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl, type RepeatState } from './repeat';
 import { FLEET_CSS } from './style';
+import { watchAcs } from './acs';
 import { helpButton } from '../../core/tour';
 export { RULES_CSS } from './style';
 import { keyLabel, keymap, registerActions, setTouchNote } from '../shortcuts';
@@ -109,6 +110,8 @@ export interface FleetOptions {
   bodies: FleetBody[];
   t: (key: string, vars?: Record<string, string | number>) => string;
   locale: string;
+  /** Server clock minus this computer's, in ms, read when the page loaded (ACS timings). */
+  offset?: number;
   /** Current URL, and how to open another one (overridable in tests). */
   href?: string;
   navigate?: (url: string) => void;
@@ -2190,6 +2193,9 @@ export function renderFleetTools(o: FleetOptions): void {
       if (doc.readyState === 'complete') setTimeout(go, 0);
       else doc.defaultView?.addEventListener('load', () => setTimeout(go, 0), { once: true });
     }
+    // Joining an ACS: how much this fleet delays it, and until when it can still join (as OGLight).
+    // Last, so nothing above (the send hook, the round) waits on it.
+    if (fleet2) watchAcs(doc, t, o.locale, o.offset ?? 0);
   });
 }
 
@@ -2263,7 +2269,7 @@ function recordShipment(o: FleetOptions, fd: FleetDispatcher): void {
   if (!target) return;
   const plan = o.store.get<Plan>(PLAN_KEY, {});
   if (!plan[String(target)]?.length) return;
-  const seconds = Number((fd as { getDuration?: () => number }).getDuration?.()) || 0;
+  const seconds = Number(fd.getDuration?.()) || 0;
   const now = Date.now();
   const list = o.store.get<Shipment[]>(SENT_KEY, []);
   o.store.set(SENT_KEY, [...list, { target, cargo, sentAt: now, arriveAt: now + Math.max(0, seconds) * 1000 }]);

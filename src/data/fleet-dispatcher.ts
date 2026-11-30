@@ -44,6 +44,11 @@ export interface FleetDispatcher {
   maxExpeditionCount: number;
   fleetHelper: { shipsData?: Record<string, { cargoCapacity?: number; baseCargoCapacity?: number; name?: string; speed?: number }> };
   apiDataJson?: { characterClassId?: number; bonuses?: { characterClassBooster?: Record<string, number> } };
+  /** The ACS picked on page 2 (0: none), and the player's ACS with their landing time (epoch seconds). */
+  union?: number;
+  unions?: Record<string, { id?: number | string; time?: number | string } | null> | { id?: number | string; time?: number | string }[];
+  /** One-way flight to the target at the speed chosen, in seconds. */
+  getDuration?(): number;
   resetShips(): void;
   resetCargo(): void;
   selectShip(id: number, count: number): void;
@@ -92,6 +97,14 @@ export function whenDispatcherReady(win: PageWindow = pageWindow(), timeoutMs = 
     };
     check();
   });
+}
+
+/** When the ACS this form joins lands (epoch ms): mission ACS attack with an ACS picked, otherwise null. */
+export function unionArrival(fd: FleetDispatcher): number | null {
+  if (Number(fd.mission) !== 2 || !Number(fd.union)) return null;
+  const union = Object.values(fd.unions ?? {}).find((u) => Number(u?.id) === Number(fd.union));
+  const time = Number(union?.time);
+  return time > 0 ? time * 1000 : null;
 }
 
 export function shipCapacity(fd: FleetDispatcher, id: number): number {
