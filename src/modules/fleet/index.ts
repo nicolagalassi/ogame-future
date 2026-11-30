@@ -1607,7 +1607,7 @@ export function renderFleetTools(o: FleetOptions): void {
       }
     });
   };
-  // The "Salta" tile, drawn in the page 1 bar; shown while a skippable round is on.
+  // The "Salta" button, drawn in the round's row under the ships; shown while a skippable round is on.
   let drawSkip = () => {};
   let skipTile: HTMLButtonElement | null = null;
   /** The action that prepared the fleet on this page, marked on its button (both collection sends mark the collection's). */
@@ -1645,7 +1645,8 @@ export function renderFleetTools(o: FleetOptions): void {
     const next = r.ok ? null : skipTarget();
     if (next === null) return;
     say(`${t(r.reason ?? 'fleet.err.noShips')} · ${t('fleet.skipOffer', { body: shortLabel(o, next) })}`, true);
-    skipTile?.focus();
+    // Without scrolling: it sits under the ships, and the page must not jump.
+    skipTile?.focus({ preventScroll: true });
   };
 
   const run: Record<FleetMode, (dest?: number | null) => void> = {
@@ -1873,16 +1874,6 @@ export function renderFleetTools(o: FleetOptions): void {
     if (here?.moonId) secondary.append(act('moon', 'fleet.moon', t('fleet.btn.moon'), to(here.moonId), t('fleet.tip.moon'), () => run.moon()));
     secondary.append(collect);
     tiles.append(dest.box);
-    // "Salta → next body", only while a collection round is on.
-    const skipSlot = el(doc, 'span', 'fut-fsecond fut-fskip');
-    drawSkip = () => {
-      const next = skipTarget();
-      skipTile = next === null ? null : act('skip', 'fleet.skip', t('fleet.btn.skip'), to(next), t('fleet.tip.skip'), skip);
-      skipSlot.replaceChildren(...(skipTile ? [skipTile] : []));
-      skipSlot.hidden = !skipTile;
-    };
-    drawSkip();
-    tiles.append(skipSlot);
     // Same actions on their keys and in the touch bar, like OGLight (one key = one prepared fleet, never a send).
     registerActions(doc, o.store, t, {
       ...(here?.moonId ? { 'fleet.moon': () => run.moon() } : {}),
@@ -1947,6 +1938,39 @@ export function renderFleetTools(o: FleetOptions): void {
     rules.append(reserves, round);
     // This body only: the expedition round (Ripeti, Salta) passes over it.
     roundChips.append(skipSwitch(o, rulesOut, redraw));
+    // "Salta → next body", only while a collection round is on: in the round's row, not among the actions
+    // above, where it did not fit beside Impostazioni and pushed the whole page down a row (Nicola).
+    const skipSlot = el(doc, 'span', 'fut-fskip');
+    drawSkip = () => {
+      const next = skipTarget();
+      skipTile = null;
+      if (next !== null) {
+        const b = el(doc, 'button', 'fut-fchip fut-fgo');
+        b.type = 'button';
+        const label = `${t('fleet.btn.skip')} ${to(next)}`;
+        b.setAttribute('aria-label', label);
+        const ico = el(doc, 'span', 'ico');
+        ico.innerHTML = iconSvg('skip', 14);
+        b.append(ico, el(doc, 'b', '', t('fleet.btn.skip')), el(doc, 'span', 'val', to(next)));
+        const key = k('fleet.skip');
+        if (key) {
+          b.title = `${label} [${keyLabel(key)}]`;
+          const cap = el(doc, 'kbd', '', keyLabel(key));
+          cap.setAttribute('aria-hidden', 'true');
+          b.append(cap);
+        }
+        b.addEventListener('click', (e) => {
+          e.preventDefault();
+          skip();
+        });
+        rulesOut.peek(b, label, t('fleet.tip.skip'));
+        skipTile = b;
+      }
+      skipSlot.replaceChildren(...(skipTile ? [skipTile] : []));
+      skipSlot.hidden = !skipTile;
+    };
+    drawSkip();
+    roundChips.append(skipSlot);
 
     // The editors: this body's rules, and Future's general fleet settings.
     const edit = el(doc, 'span', 'fut-fedit');

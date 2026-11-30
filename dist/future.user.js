@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.206
+// @version      0.3.207
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -12798,7 +12798,12 @@ ${TONED.split(", ").map((x) => `${x}:hover`).join(", ")} {
 .fut-fsecond .fut-fact { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--mute); }
 .fut-fsecond .fut-fact:hover { background: var(--tile); color: var(--ico-hi); }
 .fut-fsecond .fut-fact[data-mode="collect"] { box-shadow: inset 0 -2px 0 var(--tone), inset 0 0 0 1px var(--line-strong); }
+.fut-fskip { display: contents; }
 .fut-fskip[hidden] { display: none; }
+/* Salta: the one action of the round row, printed in the pawn's colour. */
+.fut-fchip.fut-fgo { border-color: var(--accent-line); color: var(--hi); }
+.fut-fchip.fut-fgo .ico { color: var(--accent); opacity: 1; }
+.fut-fchip.fut-fgo kbd { color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fbar[hidden] { display: none; }
 /* Main cargo ship, picked on the ship itself (top right; the game keeps the top left). */
 #fleet1 #technologies li[data-technology] { position: relative; }
@@ -14990,7 +14995,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const next = r.ok ? null : skipTarget();
       if (next === null) return;
       say(`${t(r.reason ?? "fleet.err.noShips")} · ${t("fleet.skipOffer", { body: shortLabel(o, next) })}`, true);
-      skipTile?.focus();
+      skipTile?.focus({ preventScroll: true });
     };
     const run = {
       moon: () => withDispatcher((fd) => {
@@ -15195,15 +15200,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if (here?.moonId) secondary.append(act2("moon", "fleet.moon", t("fleet.btn.moon"), to(here.moonId), t("fleet.tip.moon"), () => run.moon()));
       secondary.append(collect);
       tiles.append(dest.box);
-      const skipSlot = el5(doc, "span", "fut-fsecond fut-fskip");
-      drawSkip = () => {
-        const next = skipTarget();
-        skipTile = next === null ? null : act2("skip", "fleet.skip", t("fleet.btn.skip"), to(next), t("fleet.tip.skip"), skip);
-        skipSlot.replaceChildren(...skipTile ? [skipTile] : []);
-        skipSlot.hidden = !skipTile;
-      };
-      drawSkip();
-      tiles.append(skipSlot);
       registerActions(doc, o.store, t, {
         ...here?.moonId ? { "fleet.moon": () => run.moon() } : {},
         "fleet.transport": () => run.transport(),
@@ -15260,6 +15256,37 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       roundChips.append(sw("repeat", t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
       rules.append(reserves, round);
       roundChips.append(skipSwitch(o, rulesOut, redraw));
+      const skipSlot = el5(doc, "span", "fut-fskip");
+      drawSkip = () => {
+        const next = skipTarget();
+        skipTile = null;
+        if (next !== null) {
+          const b = el5(doc, "button", "fut-fchip fut-fgo");
+          b.type = "button";
+          const label = `${t("fleet.btn.skip")} ${to(next)}`;
+          b.setAttribute("aria-label", label);
+          const ico = el5(doc, "span", "ico");
+          ico.innerHTML = iconSvg("skip", 14);
+          b.append(ico, el5(doc, "b", "", t("fleet.btn.skip")), el5(doc, "span", "val", to(next)));
+          const key = k("fleet.skip");
+          if (key) {
+            b.title = `${label} [${keyLabel(key)}]`;
+            const cap2 = el5(doc, "kbd", "", keyLabel(key));
+            cap2.setAttribute("aria-hidden", "true");
+            b.append(cap2);
+          }
+          b.addEventListener("click", (e) => {
+            e.preventDefault();
+            skip();
+          });
+          rulesOut.peek(b, label, t("fleet.tip.skip"));
+          skipTile = b;
+        }
+        skipSlot.replaceChildren(...skipTile ? [skipTile] : []);
+        skipSlot.hidden = !skipTile;
+      };
+      drawSkip();
+      roundChips.append(skipSlot);
       const edit = el5(doc, "span", "fut-fedit");
       const tool = (ico, label, hint, onClick, cls = "", short = "") => {
         const b = el5(doc, "button", `fut-ftool ${cls}`.trim());
