@@ -12,11 +12,13 @@ Stato al 2026-12-01 (0.3.214). Decisioni di Nicola: nome pubblico **Future for O
 
 ## Passi, in ordine
 
-1. **Chiarire l'API pubblica (§6) — bloccante.** Future chiama `players.xml`, `highscore.xml`, `serverData.xml` e
-   `playerData.xml` direttamente sul server dell'universo (`src/data/universe-players.ts`, `universe-ranks.ts`,
-   `server-data.ts`, `player-api.ts`). §6 dice «use the community proxy for API calls» (`https://ogapi.faw-kes.de/`),
-   e la nostra checklist (`docs/API-NOTES.md`) chiede lo stesso. Chiedere a un ToolDev se le API pubbliche per universo
-   vanno anche loro dal proxy e con quale forma di URL. Non inventare l'URL: se serve il proxy, si cambia nel livello data.
+1. **API pubblica (§6): conferma scritta, non bloccante.** Future chiama `players.xml`, `highscore.xml`,
+   `serverData.xml` e `playerData.xml` direttamente sul server dell'universo (`src/data/universe-players.ts`,
+   `universe-ranks.ts`, `server-data.ts`, `player-api.ts`), senza cookie e in cache: come li indica §6 («swap the
+   `sX-XX` part») e come fa OGLight. Il proxy `https://ogapi.faw-kes.de/` «serve» per rapporti e statistiche; non
+   pubblica il formato degli indirizzi (2026-12-01: homepage senza documentazione, percorsi di doc 404). Si chiede
+   comunque conferma al ToolDev nella richiesta. Se chiedesse il proxy: formato e CORS dal gestore
+   (`ogapi@faw-kes.de`), poi guard + livello data + tabella dati del README in una modifica sola.
 2. **Aree grigie: approvazione scritta di un ToolDev** (§3), una per una, elenco sotto.
 3. **Richiesta di toleration** (§5) sul forum OGame Origin («Tool Submission Guidelines»), con la dichiarazione di
    conformità e la bozza sotto. Niente store di estensioni prima della toleration.
@@ -56,7 +58,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | Monetizzazione intatta | da approvare | aree grigie 1, 2 |
 | Niente costi né pubblicità | sì | — |
 | Nessun dato esce senza consenso | sì | tabella «Your data» del README; PTRE con dati del giocatore solo con chiave |
-| API via proxy, in cache | **da chiarire** | passo 1 |
+| API pubbliche dal server dell'universo, in cache | sì, conferma chiesta | passo 1; proxy solo per rapporti/statistiche |
 | Sorgente leggibile, commenti di conformità | sì | `build.mjs` `minify: false`; `constraints.mjs dist` |
 | Aree grigie segnate | sì | `// GRAY AREA` nel codice, tabella sopra |
 | Toleration | **non ancora chiesta** | passo 3 |
@@ -76,5 +78,6 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 > player's data only with the player's team key (sending while playing is off by default).
 >
 > We would like your approval on these points, several of which follow OGLight: [table above].
-> Question: should the universe's public API files (players/highscore/serverData/playerData.xml) go through
-> ogapi.faw-kes.de as well, and with which URL format?
+> Question: Future reads the universe's public API files (players/highscore/serverData/playerData.xml) directly from
+> the universe's own server, without cookies and cached, as §6 lists them and as OGLight does. Is that fine, or should
+> they go through ogapi.faw-kes.de as well (and with which URL format)?
