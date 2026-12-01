@@ -61,6 +61,16 @@ const TILE_CLASS: Record<number, string> = {
   406: 'plasmaCannon', 407: 'shieldDomeSmall', 408: 'shieldDomeLarge', 502: 'missileInterceptor', 503: 'missileInterplanetary',
 };
 
+/**
+ * The technology a game tag names: its tile class (`fighterLight`) or the same word as an attribute of the
+ * game's `<technology-icon>` (`fighterlight`, attributes are lower case). Null when it is not one we know.
+ */
+export function techIdOfTag(tag: string): number | null {
+  const want = tag.toLowerCase();
+  const hit = Object.entries(TILE_CLASS).find(([, name]) => name.toLowerCase() === want);
+  return hit ? Number(hit[0]) : null;
+}
+
 /** Every lifeform technology: species 1–4, buildings 1s101–1s112, research 1s201–1s218. */
 const LF_IDS = [1, 2, 3, 4].flatMap((s) => [...Array.from({ length: 12 }, (_, i) => 10101 + s * 1000 + i), ...Array.from({ length: 18 }, (_, i) => 10201 + s * 1000 + i)]);
 

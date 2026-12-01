@@ -833,7 +833,7 @@
   "orion.warnFree": "Warning: scanning now leaves too little lithium to redeem every anomaly under way. Only {free} is free and one scan costs {cost}.",
   "orion.noneRemembered": "No anomaly under way remembered. If you have some, open the missions overview once.",
   "orion.partial": "cost so far, total not known yet",
-  "orion.empty": "No anomaly recorded yet. Open the Orion missions overview: the anomalies listed there are saved here.",
+  "orion.empty": "No anomaly recorded yet. Open Project Orion's missions overview, or the anomaly reward reports in your inbox: they are saved here.",
   "orion.balance": "Balance",
   "orion.balanceHint": "rewards + ships received − ships lost − fuel (lithium apart)",
   "orion.rewardsK": "Rewards",
@@ -1140,5 +1140,7 @@
   "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee.",
   "welcome.again": "Welcome",
   "welcome.againHint": "See the first-install screen again: the features in short, the guide, Ko-fi.",
-  "welcome.againDo": "Show again"
+  "welcome.againDo": "Show again",
+  "msg.anomaly": "Anomaly",
+  "msg.lithium": "Lithium"
 }

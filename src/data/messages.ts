@@ -3,6 +3,7 @@
  * hidden `.rawMessageData` element (data-raw-* attributes); OGLight (MIT, © 2019 Oz) reads the
  * same attributes. DOM only: no network.
  */
+import { techIdOfTag } from './tech-icons';
 
 export type Res = { metal: number; crystal: number; deuterium: number };
 
@@ -113,7 +114,61 @@ export interface CombatMessage {
   place?: { type?: string; id?: string };
 }
 
-export type ParsedMessage = ExpeditionMessage | SpyMessage | CargoMessage | CombatMessage;
+/**
+ * Project Orion: an anomaly's reward paid out (message 76, «Ricompensa per l'anomalia ricevuta»), whichever
+ * way the player claimed it (lithium or dark matter). The anomaly's coordinates are the text's first link;
+ * the raw data's coordinates are the planet the reward went to.
+ */
+export interface AnomalyRewardMessage {
+  kind: 'anomaly';
+  id: string;
+  at: number;
+  coords: string | null;
+  res: Res & { lithium: number };
+  /** Ships received, by id. */
+  ships: Record<number, number>;
+  /** Anything else received, as "<name> <count>". */
+  other: string[];
+}
+
+export type ParsedMessage = ExpeditionMessage | SpyMessage | CargoMessage | CombatMessage | AnomalyRewardMessage;
+
+/** The game's anomaly reward report. */
+export const ANOMALY_REWARD_TYPE = 76;
+
+/** A loot tile's amount: the raw number in its icon's aria-description ("Metallo: 563314545"), else its text. */
+const lootAmount = (item: Element): number => {
+  const raw = item.querySelector('[aria-description]')?.getAttribute('aria-description') ?? '';
+  const n = /(\d[\d.,]*)\s*$/.exec(raw)?.[1] ?? item.querySelector('.amount')?.textContent ?? '';
+  return Number(n.replace(/\D/g, '')) || 0;
+};
+
+function readAnomalyReward(msg: Element, id: string, at: number): AnomalyRewardMessage {
+  const res = { metal: 0, crystal: 0, deuterium: 0, lithium: 0 };
+  const ships: Record<number, number> = {};
+  const other: string[] = [];
+  for (const item of msg.querySelectorAll('.content-box .loot-item')) {
+    const n = lootAmount(item);
+    if (!n) continue;
+    const resource = item.querySelector('resource-icon');
+    const kind = resource ? (['metal', 'crystal', 'deuterium', 'lithium'] as const).find((k) => resource.classList.contains(k)) : undefined;
+    if (kind) {
+      res[kind] += n;
+      continue;
+    }
+    const tech = item.querySelector('technology-icon');
+    const shipId = tech ? tech.getAttributeNames().map(techIdOfTag).find((x): x is number => x !== null && x >= 200 && x < 300) : undefined;
+    if (shipId) {
+      ships[shipId] = (ships[shipId] ?? 0) + n;
+      continue;
+    }
+    // Not a resource or ship we know (lifeform experience, an item…): kept as read, never dropped.
+    const name = (item.querySelector('.loot-name')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (name) other.push(`${name} ${n}`);
+  }
+  const coords = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector('.msgContent a')?.textContent ?? msg.querySelector('.msgContent')?.textContent ?? '')?.[1] ?? null;
+  return { kind: 'anomaly', id, at, coords, res, ships, other };
+}
 
 const json = <T>(value: string | undefined, fallback: T): T => {
   if (!value || value === '-') return fallback;
@@ -201,6 +256,7 @@ export function readMessage(msg: Element, ownPlayerId: number): ParsedMessage | 
   const d = raw.dataset;
   const type = int(d.rawMessagetype);
   const at = int(d.rawTimestamp || d.rawDatetime) * 1000 || Date.now();
+  if (type === ANOMALY_REWARD_TYPE) return readAnomalyReward(msg, id, at);
 
   if (type === 41 || type === 61 || d.rawExpeditionresult !== undefined) {
     const artefacts = int(d.rawArtifactsfound);

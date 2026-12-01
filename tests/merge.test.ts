@@ -117,8 +117,8 @@ describe('Orion merge', () => {
 
   it('archives: anomalies, battles and fuel of both, nothing counted twice', () => {
     const fuel = { at: T0, coords: '3:100:16', deut: 500, mission: 14 };
-    const pc: Archive = { entries: { a1: entry('a1'), a2: entry('a2') }, fuel: [fuel], battles: { r1: { at: T0, coords: '3:100:16', entry: 'a1', lost: { 204: 3 }, won: true, draw: false } } };
-    const phone: Archive = { entries: { a1: entry('a1', { lastSeen: T0 + H, collections: [col(T0 + H, 1)] }), a3: entry('a3') }, fuel: [fuel, { ...fuel, at: T0 + H }], battles: { r2: { at: T0 + H, coords: '3:100:16', entry: 'a1', lost: {}, won: true, draw: false } } };
+    const pc: Archive = { entries: { a1: entry('a1'), a2: entry('a2') }, fuel: [fuel], battles: { r1: { at: T0, coords: '3:100:16', entry: 'a1', lost: { 204: 3 }, won: true, draw: false } }, rewards: {} };
+    const phone: Archive = { entries: { a1: entry('a1', { lastSeen: T0 + H, collections: [col(T0 + H, 1)] }), a3: entry('a3') }, fuel: [fuel, { ...fuel, at: T0 + H }], battles: { r2: { at: T0 + H, coords: '3:100:16', entry: 'a1', lost: {}, won: true, draw: false } }, rewards: {} };
     const merged = mergeArchive(pc, phone);
     expect(Object.keys(merged.entries).sort()).toEqual(['a1', 'a2', 'a3']);
     expect(merged.entries.a1!.collections).toHaveLength(1);

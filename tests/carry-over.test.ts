@@ -21,6 +21,7 @@ const archive: Archive = {
   },
   fuel: [{ at: NOW - 2 * DAY, coords: '3:120:16', deut: 500, mission: 18 }],
   battles: { b1: { at: NOW - 2 * DAY, coords: '3:120:16', entry: 'a1', lost: {}, won: true, draw: false } },
+  rewards: {},
 };
 
 function backup(): Record<string, unknown> {

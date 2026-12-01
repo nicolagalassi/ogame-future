@@ -833,7 +833,7 @@
   "orion.warnFree": "Achtung: Ein Scan jetzt lässt zu wenig Lithium, um alle laufenden Anomalien einzulösen. Nur {free} sind frei, ein Scan kostet {cost}.",
   "orion.noneRemembered": "Keine laufende Anomalie gespeichert. Falls du welche hast, öffne einmal die Missionsübersicht.",
   "orion.partial": "bisherige Kosten, Gesamt noch unbekannt",
-  "orion.empty": "Noch keine Anomalie gespeichert. Öffne die Orion-Missionsübersicht: die dort gelisteten Anomalien werden hier gespeichert.",
+  "orion.empty": "Noch keine Anomalie erfasst. Öffne die Missionsübersicht von Orion oder im Posteingang die Berichte über Anomalie-Belohnungen: Sie werden hier gespeichert.",
   "orion.balance": "Bilanz",
   "orion.balanceHint": "Belohnungen + erhaltene Schiffe − verlorene Schiffe − Treibstoff (Lithium separat)",
   "orion.rewardsK": "Belohnungen",
@@ -1140,5 +1140,7 @@
   "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren.",
   "welcome.again": "Willkommen",
   "welcome.againHint": "Den Bildschirm der ersten Installation erneut anzeigen: Funktionen in Kürze, Anleitung, Ko-fi.",
-  "welcome.againDo": "Erneut zeigen"
+  "welcome.againDo": "Erneut zeigen",
+  "msg.anomaly": "Anomalie",
+  "msg.lithium": "Lithium"
 }
