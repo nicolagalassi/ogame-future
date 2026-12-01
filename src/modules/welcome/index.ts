@@ -1,6 +1,6 @@
 /**
  * Welcome, once, on the first game page after Future is installed: thanks, what Future does in six lines, the
- * first guide and the donation link (Ko-fi).
+ * first guide and the donation link (Ko-fi). «Chiudi» or Esc close it.
  *
  * COMPLIANCE (AGENTS.md §1.7, §1.8): a card in the middle of the screen with nothing dimmed or blocked around
  * it (the game's banners and ads stay as they are); the donation is an optional link that opens a tab on the
@@ -50,24 +50,26 @@ const CSS = `${CARD_CSS}
 /* The screen's middle, without a veil: the wrapper lets every click through to the page. */
 .center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
 .card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 16px 40px rgba(0, 0, 0, 0.65); }
-.card.docked { position: fixed; max-height: none; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px rgba(0, 0, 0, 0.6); }
+.card:focus { outline: none; }
+/* Docked on a phone: its height is capped from the script (a part of the screen), it scrolls inside. */
+.card.docked { position: fixed; overflow: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+/* The answers stay in reach while the card scrolls. */
+.acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
 .head { display: flex; align-items: center; gap: 14px; }
-.logo { width: 56px; height: 56px; border-radius: 12px; flex: none; }
+.logo { width: 56px; height: 56px; border-radius: 6px; flex: none; }
 .head h3 { font-size: 19px; }
 .sub { margin: 2px 0 0; font: 600 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
-.x { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-  margin: -6px -8px 0 auto; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; flex: none; }
-.x:hover { color: var(--text); background: var(--band-2); }
 .intro { margin: 14px 0 0; }
 ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
-li svg { margin-top: 1px; color: var(--accent); }
-li b { font: 600 13px var(--display); color: var(--text); }
+li svg { margin-top: 1px; color: var(--label); }
+li b { font: 600 14px var(--display); color: var(--text); }
 .support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
 a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
-a.b svg { color: var(--bad); }
-@media (pointer: coarse) { .x { width: 40px; height: 40px; } a.b { line-height: 40px; } }
+@media (pointer: coarse) { a.b { line-height: 40px; } }
+/* Narrow: the guide on its own row, full width, under the other two. */
+@media (max-width: 440px) { .acts .primary { flex: 1 0 100%; } }
 `;
 
 export function closeWelcome(doc: Document): void {
@@ -92,6 +94,9 @@ export function showWelcome(d: WelcomeDeps): void {
   const card = el('div', 'card');
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-labelledby', 'fut-welcome-title');
+  // Focus on the card itself: read out by a screen reader, no ring drawn on a button the player did not touch.
+  card.tabIndex = -1;
+  let unfit = () => {};
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') answer(d.onClose);
@@ -99,6 +104,7 @@ export function showWelcome(d: WelcomeDeps): void {
   const answer = (then: () => void) => {
     d.store.set(WELCOME_KEY, Date.now());
     doc.removeEventListener('keydown', onKey, true);
+    unfit();
     closeWelcome(doc);
     then();
   };
@@ -111,12 +117,7 @@ export function showWelcome(d: WelcomeDeps): void {
   const h = el('h3', '', t('welcome.title'));
   h.id = 'fut-welcome-title';
   titles.append(h, el('p', 'sub', d.version ? `Future for OGame · ${d.version}` : 'Future for OGame'));
-  const x = el('button', 'x');
-  x.type = 'button';
-  x.setAttribute('aria-label', t('welcome.close'));
-  x.append(icon(doc, 'close', 16));
-  x.addEventListener('click', () => answer(d.onClose));
-  head.append(img, titles, x);
+  head.append(img, titles);
 
   const list = el('ul');
   for (const [key, glyph] of FEATURES) {
@@ -152,5 +153,13 @@ export function showWelcome(d: WelcomeDeps): void {
   if (vv && vv.scale < ZOOMED_OUT) {
     card.classList.add('docked');
     followViewport(doc, card, 'bottom');
+    // At most 60% of the screen (in the card's own pixels, the phone's): the top keeps the game's officers (§1.7).
+    const cap = () => {
+      card.style.maxHeight = `${Math.round(vv.height * vv.scale * 0.6)}px`;
+    };
+    cap();
+    vv.addEventListener('resize', cap);
+    unfit = () => vv.removeEventListener('resize', cap);
   }
+  card.focus({ preventScroll: true });
 }

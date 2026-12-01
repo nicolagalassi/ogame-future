@@ -56,14 +56,13 @@ describe('welcome', () => {
     expect(typeof store.get(WELCOME_KEY, null)).toBe('number');
   });
 
-  it('«Chiudi», the cross and Escape close it and let the guide invites follow', () => {
-    for (const how of ['Chiudi', 'x', 'Escape']) {
+  it('«Chiudi» and Escape close it and let the guide invites follow', () => {
+    for (const how of ['Chiudi', 'Escape']) {
       const store = shared();
       markFirstRun(store, true);
       const onClose = vi.fn();
       showWelcome(deps(store, { onClose }));
-      if (how === 'x') root()!.querySelector<HTMLButtonElement>('.x')!.click();
-      else if (how === 'Escape') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (how === 'Escape') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       else button(how).click();
       expect(onClose, how).toHaveBeenCalledOnce();
       expect(root(), how).toBeNull();
