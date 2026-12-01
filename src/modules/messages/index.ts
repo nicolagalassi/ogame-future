@@ -8,7 +8,7 @@ import { icon } from '../../core/icons';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
-import { ARCHIVE_KEY, loadArchive, noteBattle, type Archive } from '../../engines/orion';
+import { ARCHIVE_KEY, loadArchive, noteBattle, noteReward, type Archive } from '../../engines/orion';
 import { readMessage, type ExpeditionMessage, type ParsedMessage, type Res, type SpyMessage } from '../../data/messages';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { shipIcon, shipName } from '../../data/ship-icons';
@@ -279,6 +279,16 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       if (m.depletion > 0) line.depletion(m.depletion);
       return line.box;
     }
+    case 'anomaly': {
+      // Project Orion: what the anomaly paid out (the journal's Orion tab counts it).
+      line.pill(t('msg.anomaly'), 'resource', m.coords ? `[${m.coords}]` : undefined);
+      line.res(m.res, 1, '+');
+      line.ships(m.ships, 'found');
+      if (m.res.lithium) line.note(`${t('msg.lithium')} ${m.res.lithium.toLocaleString(locale)}`, 'muted');
+      for (const text of m.other) line.note(text, 'item');
+      line.value(msu(m.res) + msu(unitsValue(m.ships)));
+      return line.box;
+    }
     case 'spy': {
       if (m.counter) {
         line.pill(t('msg.spy.counterPill'), 'alien');
@@ -490,6 +500,17 @@ export function processMessages(o: MessagesOptions): number {
     if (parsed.kind === 'combat') {
       archive ??= loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
       const next = noteBattle(archive, { id: parsed.id, at: parsed.at, coords: parsed.coords ?? '', targetType: parsed.place?.type, targetId: parsed.place?.id, lost: parsed.lost, won: parsed.winner === 'won', draw: parsed.winner === 'draw' }, now);
+      if (next) {
+        archive = next;
+        archiveChanged = true;
+      }
+    }
+    // Project Orion: a reward paid out, read from its report whichever way it was claimed; kept by the message's
+    // id, so any device that opens the inbox has it (engines/orion noteReward).
+    if (parsed.kind === 'anomaly' && parsed.coords) {
+      archive ??= loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
+      const { lithium, ...res } = parsed.res;
+      const next = noteReward(archive, parsed.id, { at: parsed.at, coords: parsed.coords, ...res, lithium, ships: Object.fromEntries(Object.entries(parsed.ships).map(([k, n]) => [k, n])), other: parsed.other });
       if (next) {
         archive = next;
         archiveChanged = true;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.219
+// @version      0.3.220
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1046,12 +1046,14 @@
     const due = dueList(records, now);
     return Math.min(poolAt(l, due, 0), ...due.map((d) => poolAt(l, due, d.h)));
   }
-  var emptyArchive = () => ({ entries: {}, fuel: [], battles: {} });
+  var emptyArchive = () => ({ entries: {}, fuel: [], battles: {}, rewards: {} });
   function loadArchive(raw) {
-    return { entries: raw?.entries ?? {}, fuel: raw?.fuel ?? [], battles: raw?.battles ?? {} };
+    return { entries: raw?.entries ?? {}, fuel: raw?.fuel ?? [], battles: raw?.battles ?? {}, rewards: raw?.rewards ?? {} };
   }
   function syncArchive(archive, seen2, now) {
     const entries = { ...archive.entries };
+    const reported = reportedEntries(archive, now);
+    const claimed = (e) => e.collections.length > 0 || reported.has(e.id);
     const listed = /* @__PURE__ */ new Set();
     for (const s of seen2) {
       if (!s.id) continue;
@@ -1061,8 +1063,8 @@
       entries[s.id] = { ...old, ...known, ...s.coords ? { located: true } : {}, wave: Math.max(old.wave, s.wave), lastSeen: now, status: "running", endedAt: 0 };
     }
     for (const e of Object.values(entries)) {
-      if (e.status === "running" && !listed.has(e.id)) entries[e.id] = { ...e, status: e.collections.length ? "collected" : "expired", endedAt: now };
-      else if (e.status === "expired" && e.collections.length) entries[e.id] = { ...e, status: "collected" };
+      if (e.status === "running" && !listed.has(e.id)) entries[e.id] = { ...e, status: claimed(e) ? "collected" : "expired", endedAt: now };
+      else if (e.status === "expired" && claimed(e)) entries[e.id] = { ...e, status: "collected" };
     }
     return { ...archive, entries };
   }
@@ -1129,7 +1131,7 @@
       if (entry) {
         const r = collectedOnly(p.rewards, p.before, card ? card.rewards : null);
         const roll = entry.combat ? rollOf(msu(r), entry.possibleMsu ?? 0, p.waves, entry.waves) : void 0;
-        entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ...roll ? { roll } : {} }] };
+        entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, note: true, ...roll ? { roll } : {} }] };
       }
       changed = true;
     }
@@ -1154,16 +1156,48 @@
     if (b.targetType && b.targetType !== "anomaly") return null;
     const byId = b.targetId ? archive.entries[b.targetId] : void 0;
     const entry = byId ?? matchEntry(Object.values(archive.entries).filter((e) => e.located), b.coords, b.at, now);
-    if (!entry) return null;
-    const entries = !entry.located && b.coords ? { ...archive.entries, [entry.id]: { ...entry, coords: b.coords, located: true } } : archive.entries;
+    if (!entry && b.targetType !== "anomaly") return null;
+    const entries = entry && !entry.located && b.coords ? { ...archive.entries, [entry.id]: { ...entry, coords: b.coords, located: true } } : archive.entries;
     const lost = Object.fromEntries(Object.entries(b.lost).map(([k, n]) => [k, n]));
-    return { ...archive, entries, battles: { ...archive.battles, [b.id]: { at: b.at, coords: b.coords, entry: entry.id, lost, won: b.won, draw: b.draw } } };
+    return { ...archive, entries, battles: { ...archive.battles, [b.id]: { at: b.at, coords: b.coords, entry: entry?.id ?? b.targetId ?? "", lost, won: b.won, draw: b.draw } } };
+  }
+  function noteReward(archive, id, r) {
+    if (!id || !r.coords || archive.rewards[id]) return null;
+    if (!(r.metal + r.crystal + r.deuterium + r.lithium) && !Object.keys(r.ships).length && !r.other.length) return null;
+    return { ...archive, rewards: { ...archive.rewards, [id]: r } };
+  }
+  var PAIR_WINDOW = 15 * 6e4;
+  function reportEntry(located, r, now) {
+    return matchEntry(located, r.coords, r.at, now)?.id ?? "";
+  }
+  function reportedEntries(archive, now) {
+    const located = Object.values(archive.entries).filter((e) => e.located);
+    return new Set(Object.values(archive.rewards).map((r) => reportEntry(located, r, now)).filter(Boolean));
+  }
+  function collectionsOf(e, reports) {
+    const notes2 = e.collections.filter((c) => c.note);
+    const used = /* @__PURE__ */ new Set();
+    const out = e.collections.filter((c) => !c.note);
+    for (const r of [...reports].sort((a, b) => a.at - b.at)) {
+      const note = notes2.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
+      if (note) used.add(note);
+      const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
+      const roll = e.combat && note ? rollOf(msu(got), e.possibleMsu ?? 0, note.waves, e.waves) : void 0;
+      out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships, ...roll ? { roll } : {} });
+    }
+    return out;
   }
   function orionEvents(archive, home, now) {
     const entries = Object.values(archive.entries);
     const located = entries.filter((e) => e.located);
     const out = [];
-    for (const e of entries) for (const c of e.collections) out.push({ kind: "collect", at: c.at, entry: e.id, c });
+    const byEntry = /* @__PURE__ */ new Map();
+    for (const r of Object.values(archive.rewards)) {
+      const id = reportEntry(located, r, now);
+      byEntry.set(id, [...byEntry.get(id) ?? [], r]);
+    }
+    for (const e of entries) for (const c of collectionsOf(e, byEntry.get(e.id) ?? [])) out.push({ kind: "collect", at: c.at, entry: e.id, c });
+    for (const r of byEntry.get("") ?? []) out.push({ kind: "collect", at: r.at, entry: "", c: { at: r.at, wave: 0, waves: 0, cost: 0, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ships: r.ships } });
     for (const f of archive.fuel) {
       if (f.mission !== ANOMALY_MISSION && home.has(f.coords)) continue;
       out.push({ kind: "fuel", at: f.at, entry: matchEntry(located, f.coords, f.at, now)?.id ?? "", deut: f.deut });
@@ -1189,6 +1223,11 @@
         if (c.roll) {
           t.rolled++;
           if (c.roll === "low") t.lowRolls++;
+        }
+        for (const [id, n] of Object.entries(c.ships ?? {})) {
+          t.got[id] = (t.got[id] ?? 0) + n;
+          t.gotN += n;
+          t.gotMsu += unitsMsu({ [id]: n });
         }
         for (const text of c.other ?? []) {
           const ship = shipOf(text);
@@ -1286,7 +1325,7 @@
     for (const [k, r] of Object.entries(old.ledger ?? {})) if (!ledger[k] && r?.coords) ledger[k] = r;
     const ignored = { ...cur.ignored };
     for (const k of Object.keys(old.ignored ?? {})) ignored[k] = true;
-    return { archive: { entries, fuel, battles }, ledger, ignored };
+    return { archive: { entries, fuel, battles, rewards: cur.archive.rewards }, ledger, ignored };
   }
   var MULT_KEY = "orion.mult";
   var waveBonus = (waves) => 1 + (Math.max(1, waves) - 1) / 51;
@@ -1397,7 +1436,7 @@
     for (const [id, e] of Object.entries(mine.entries)) entries[id] = entries[id] ? mergeEntry(e, entries[id]) : e;
     const fuel = /* @__PURE__ */ new Map();
     for (const f of [...mine.fuel, ...theirs.fuel]) if (!fuel.has(fuelKey(f))) fuel.set(fuelKey(f), f);
-    return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles } };
+    return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles }, rewards: { ...theirs.rewards ?? {}, ...mine.rewards ?? {} } };
   }
   function mergeLedger(mine, theirs) {
     const out = { ...theirs };
@@ -2300,7 +2339,7 @@
     "orion.warnFree": "Attenzione: scansionare ora lascia troppo poco litio per riscattare le anomalie in corso. Sono liberi solo {free} e una scansione costa {cost}.",
     "orion.noneRemembered": "Nessuna anomalia in corso in memoria. Se ne hai, apri una volta la panoramica delle missioni.",
     "orion.partial": "costo finora, totale non ancora noto",
-    "orion.empty": "Ancora nessuna anomalia registrata. Apri la panoramica delle missioni di Orion: le anomalie elencate vengono salvate qui.",
+    "orion.empty": "Ancora nessuna anomalia registrata. Apri la panoramica delle missioni di Orion, oppure in Posta i rapporti «Ricompensa per l'anomalia ricevuta»: vengono salvati qui.",
     "orion.balance": "Bilancio",
     "orion.balanceHint": "ricompense + navi ricevute − navi perse − carburante (litio a parte)",
     "orion.rewardsK": "Ricompense",
@@ -2607,7 +2646,9 @@
     "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa.",
     "welcome.again": "Benvenuto",
     "welcome.againHint": "Rivedi la schermata della prima installazione: le funzioni in breve, la guida, Ko-fi.",
-    "welcome.againDo": "Rivedi"
+    "welcome.againDo": "Rivedi",
+    "msg.anomaly": "Anomalia",
+    "msg.lithium": "Litio"
   };
 
   // src/i18n/en.json
@@ -3446,7 +3487,7 @@
     "orion.warnFree": "Warning: scanning now leaves too little lithium to redeem every anomaly under way. Only {free} is free and one scan costs {cost}.",
     "orion.noneRemembered": "No anomaly under way remembered. If you have some, open the missions overview once.",
     "orion.partial": "cost so far, total not known yet",
-    "orion.empty": "No anomaly recorded yet. Open the Orion missions overview: the anomalies listed there are saved here.",
+    "orion.empty": "No anomaly recorded yet. Open Project Orion's missions overview, or the anomaly reward reports in your inbox: they are saved here.",
     "orion.balance": "Balance",
     "orion.balanceHint": "rewards + ships received − ships lost − fuel (lithium apart)",
     "orion.rewardsK": "Rewards",
@@ -3753,7 +3794,9 @@
     "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee.",
     "welcome.again": "Welcome",
     "welcome.againHint": "See the first-install screen again: the features in short, the guide, Ko-fi.",
-    "welcome.againDo": "Show again"
+    "welcome.againDo": "Show again",
+    "msg.anomaly": "Anomaly",
+    "msg.lithium": "Lithium"
   };
 
   // src/i18n/fr.json
@@ -4592,7 +4635,7 @@
     "orion.warnFree": "Attention : scanner maintenant laisse trop peu de lithium pour racheter les anomalies en cours. Seuls {free} sont libres et un scan coûte {cost}.",
     "orion.noneRemembered": "Aucune anomalie en cours en mémoire. Si tu en as, ouvre une fois l’aperçu des missions.",
     "orion.partial": "coût jusqu’ici, total pas encore connu",
-    "orion.empty": "Aucune anomalie enregistrée. Ouvre l’aperçu des missions Orion : les anomalies listées sont enregistrées ici.",
+    "orion.empty": "Aucune anomalie enregistrée pour l'instant. Ouvrez l'aperçu des missions d'Orion, ou dans la messagerie les rapports de récompense d'anomalie : ils sont enregistrés ici.",
     "orion.balance": "Bilan",
     "orion.balanceHint": "récompenses + vaisseaux reçus − vaisseaux perdus − carburant (lithium à part)",
     "orion.rewardsK": "Récompenses",
@@ -4899,7 +4942,9 @@
     "settings.donateHint": "Future est gratuit et sans publicité. S'il vous est utile, vous pouvez offrir un café à son développeur.",
     "welcome.again": "Bienvenue",
     "welcome.againHint": "Revoir l'écran de la première installation : les fonctions en bref, le guide, Ko-fi.",
-    "welcome.againDo": "Revoir"
+    "welcome.againDo": "Revoir",
+    "msg.anomaly": "Anomalie",
+    "msg.lithium": "Lithium"
   };
 
   // src/i18n/de.json
@@ -5738,7 +5783,7 @@
     "orion.warnFree": "Achtung: Ein Scan jetzt lässt zu wenig Lithium, um alle laufenden Anomalien einzulösen. Nur {free} sind frei, ein Scan kostet {cost}.",
     "orion.noneRemembered": "Keine laufende Anomalie gespeichert. Falls du welche hast, öffne einmal die Missionsübersicht.",
     "orion.partial": "bisherige Kosten, Gesamt noch unbekannt",
-    "orion.empty": "Noch keine Anomalie gespeichert. Öffne die Orion-Missionsübersicht: die dort gelisteten Anomalien werden hier gespeichert.",
+    "orion.empty": "Noch keine Anomalie erfasst. Öffne die Missionsübersicht von Orion oder im Posteingang die Berichte über Anomalie-Belohnungen: Sie werden hier gespeichert.",
     "orion.balance": "Bilanz",
     "orion.balanceHint": "Belohnungen + erhaltene Schiffe − verlorene Schiffe − Treibstoff (Lithium separat)",
     "orion.rewardsK": "Belohnungen",
@@ -6045,7 +6090,9 @@
     "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren.",
     "welcome.again": "Willkommen",
     "welcome.againHint": "Den Bildschirm der ersten Installation erneut anzeigen: Funktionen in Kürze, Anleitung, Ko-fi.",
-    "welcome.againDo": "Erneut zeigen"
+    "welcome.againDo": "Erneut zeigen",
+    "msg.anomaly": "Anomalie",
+    "msg.lithium": "Lithium"
   };
 
   // src/core/i18n.ts
@@ -9931,7 +9978,175 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     return i;
   }
 
+  // src/data/tech-icons.ts
+  var TECH_ICONS_KEY = "tech.icons";
+  function readTechIcons(doc) {
+    const view2 = doc.defaultView;
+    const out = {};
+    if (!view2) return out;
+    for (const tech of doc.querySelectorAll("#technologies .technology[data-technology]")) {
+      const tile2 = tech.querySelector(".icon");
+      if (!tile2) continue;
+      const cs = view2.getComputedStyle(tile2);
+      const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
+      const w = parseFloat(cs.width);
+      if (url && w > 0) out[tech.dataset.technology] = { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w };
+    }
+    return out;
+  }
+  function rememberTechIcons(doc, store) {
+    const seen2 = readTechIcons(doc);
+    if (!Object.keys(seen2).length) return;
+    const known = store.get(TECH_ICONS_KEY, {});
+    if (Object.entries(seen2).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
+    store.set(TECH_ICONS_KEY, { ...known, ...seen2 });
+  }
+  var TILE_CLASS = {
+    1: "metalMine",
+    2: "crystalMine",
+    3: "deuteriumSynthesizer",
+    4: "solarPlant",
+    12: "fusionPlant",
+    14: "roboticsFactory",
+    15: "naniteFactory",
+    21: "shipyard",
+    22: "metalStorage",
+    23: "crystalStorage",
+    24: "deuteriumStorage",
+    31: "researchLaboratory",
+    33: "terraformer",
+    34: "allianceDepot",
+    36: "repairDock",
+    41: "moonbase",
+    42: "sensorPhalanx",
+    43: "jumpGate",
+    44: "missileSilo",
+    45: "iaScanner",
+    106: "espionageTechnology",
+    108: "computerTechnology",
+    109: "weaponsTechnology",
+    110: "shieldingTechnology",
+    111: "armorTechnology",
+    113: "energyTechnology",
+    114: "hyperspaceTechnology",
+    115: "combustionDriveTechnology",
+    117: "impulseDriveTechnology",
+    118: "hyperspaceDriveTechnology",
+    120: "laserTechnology",
+    121: "ionTechnology",
+    122: "plasmaTechnology",
+    123: "researchNetworkTechnology",
+    124: "astrophysicsTechnology",
+    199: "gravitonTechnology",
+    202: "transporterSmall",
+    203: "transporterLarge",
+    204: "fighterLight",
+    205: "fighterHeavy",
+    206: "cruiser",
+    207: "battleship",
+    208: "colonyShip",
+    209: "recycler",
+    210: "espionageProbe",
+    211: "bomber",
+    212: "solarSatellite",
+    213: "destroyer",
+    214: "deathstar",
+    215: "interceptor",
+    217: "resbuggy",
+    218: "reaper",
+    219: "explorer",
+    401: "rocketLauncher",
+    402: "laserCannonLight",
+    403: "laserCannonHeavy",
+    404: "gaussCannon",
+    405: "ionCannon",
+    406: "plasmaCannon",
+    407: "shieldDomeSmall",
+    408: "shieldDomeLarge",
+    502: "missileInterceptor",
+    503: "missileInterplanetary"
+  };
+  function techIdOfTag(tag) {
+    const want = tag.toLowerCase();
+    const hit = Object.entries(TILE_CLASS).find(([, name]) => name.toLowerCase() === want);
+    return hit ? Number(hit[0]) : null;
+  }
+  var LF_IDS = [1, 2, 3, 4].flatMap((s) => [...Array.from({ length: 12 }, (_, i) => 10101 + s * 1e3 + i), ...Array.from({ length: 18 }, (_, i) => 10201 + s * 1e3 + i)]);
+  function probeTechIcons(doc, ids) {
+    const view2 = doc.defaultView;
+    const out = {};
+    if (!view2 || !doc.body) return out;
+    const box = doc.createElement("div");
+    box.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;";
+    doc.body.append(box);
+    for (const id of ids) {
+      const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
+      if (!cls) continue;
+      const el8 = doc.createElement("div");
+      el8.className = cls;
+      box.append(el8);
+      const cs = view2.getComputedStyle(el8);
+      const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
+      const w = parseFloat(cs.width);
+      const pos = cs.backgroundPosition;
+      if (url && w > 0 && (id === 1 || id === 11101 || !/^0(px|%) 0(px|%)$/.test(pos))) out[id] = { url, pos, size: cs.backgroundSize, w };
+    }
+    box.remove();
+    return out;
+  }
+  function techIcons(doc, store) {
+    const known = store.get(TECH_ICONS_KEY, {});
+    const missing2 = [...Object.keys(TILE_CLASS).map(Number), ...LF_IDS].filter((id) => !known[id]);
+    if (!missing2.length) return known;
+    const found = probeTechIcons(doc, missing2);
+    if (!Object.keys(found).length) return known;
+    const all2 = { ...known, ...found };
+    store.set(TECH_ICONS_KEY, all2);
+    return all2;
+  }
+  function techIconEl(doc, icon2, px, cls = "tico") {
+    const box = doc.createElement("span");
+    box.className = cls;
+    box.style.cssText = `display:inline-block;flex:none;width:${px}px;height:${px}px;overflow:hidden;border-radius:4px;background:#16243A;vertical-align:middle;`;
+    if (!icon2) return box;
+    const tile2 = doc.createElement("span");
+    tile2.style.cssText = `display:block;width:${icon2.w}px;height:${icon2.w}px;background-image:url("${icon2.url}");background-position:${icon2.pos};background-size:${icon2.size};background-repeat:no-repeat;transform:scale(${px / icon2.w});transform-origin:0 0;`;
+    box.append(tile2);
+    return box;
+  }
+
   // src/data/messages.ts
+  var ANOMALY_REWARD_TYPE = 76;
+  var lootAmount = (item) => {
+    const raw = item.querySelector("[aria-description]")?.getAttribute("aria-description") ?? "";
+    const n = /(\d[\d.,]*)\s*$/.exec(raw)?.[1] ?? item.querySelector(".amount")?.textContent ?? "";
+    return Number(n.replace(/\D/g, "")) || 0;
+  };
+  function readAnomalyReward(msg, id, at) {
+    const res = { metal: 0, crystal: 0, deuterium: 0, lithium: 0 };
+    const ships = {};
+    const other = [];
+    for (const item of msg.querySelectorAll(".content-box .loot-item")) {
+      const n = lootAmount(item);
+      if (!n) continue;
+      const resource = item.querySelector("resource-icon");
+      const kind = resource ? ["metal", "crystal", "deuterium", "lithium"].find((k) => resource.classList.contains(k)) : void 0;
+      if (kind) {
+        res[kind] += n;
+        continue;
+      }
+      const tech = item.querySelector("technology-icon");
+      const shipId = tech ? tech.getAttributeNames().map(techIdOfTag).find((x) => x !== null && x >= 200 && x < 300) : void 0;
+      if (shipId) {
+        ships[shipId] = (ships[shipId] ?? 0) + n;
+        continue;
+      }
+      const name = (item.querySelector(".loot-name")?.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (name) other.push(`${name} ${n}`);
+    }
+    const coords = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent a")?.textContent ?? msg.querySelector(".msgContent")?.textContent ?? "")?.[1] ?? null;
+    return { kind: "anomaly", id, at, coords, res, ships, other };
+  }
   var json2 = (value, fallback) => {
     if (!value || value === "-") return fallback;
     try {
@@ -10008,6 +10223,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const d = raw.dataset;
     const type = int2(d.rawMessagetype);
     const at = int2(d.rawTimestamp || d.rawDatetime) * 1e3 || Date.now();
+    if (type === ANOMALY_REWARD_TYPE) return readAnomalyReward(msg, id, at);
     if (type === 41 || type === 61 || d.rawExpeditionresult !== void 0) {
       const artefacts = int2(d.rawArtifactsfound);
       const lfXp = int2(d.rawLifeformgainedexperience);
@@ -11317,6 +11533,15 @@ td.spark-cell { width: 90px; }
         if (m.depletion > 0) line.depletion(m.depletion);
         return line.box;
       }
+      case "anomaly": {
+        line.pill(t("msg.anomaly"), "resource", m.coords ? `[${m.coords}]` : void 0);
+        line.res(m.res, 1, "+");
+        line.ships(m.ships, "found");
+        if (m.res.lithium) line.note(`${t("msg.lithium")} ${m.res.lithium.toLocaleString(locale)}`, "muted");
+        for (const text of m.other) line.note(text, "item");
+        line.value(msu(m.res) + msu(unitsValue(m.ships)));
+        return line.box;
+      }
       case "spy": {
         if (m.counter) {
           line.pill(t("msg.spy.counterPill"), "alien");
@@ -11496,6 +11721,15 @@ td.spark-cell { width: 90px; }
       if (parsed.kind === "combat") {
         archive ?? (archive = loadArchive(store.get(ARCHIVE_KEY, null)));
         const next = noteBattle(archive, { id: parsed.id, at: parsed.at, coords: parsed.coords ?? "", targetType: parsed.place?.type, targetId: parsed.place?.id, lost: parsed.lost, won: parsed.winner === "won", draw: parsed.winner === "draw" }, now);
+        if (next) {
+          archive = next;
+          archiveChanged = true;
+        }
+      }
+      if (parsed.kind === "anomaly" && parsed.coords) {
+        archive ?? (archive = loadArchive(store.get(ARCHIVE_KEY, null)));
+        const { lithium, ...res } = parsed.res;
+        const next = noteReward(archive, parsed.id, { at: parsed.at, coords: parsed.coords, ...res, lithium, ships: Object.fromEntries(Object.entries(parsed.ships).map(([k, n]) => [k, n])), other: parsed.other });
         if (next) {
           archive = next;
           archiveChanged = true;
@@ -17694,138 +17928,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return snapshot.bodies.filter((b) => b.type === "planet" && !lfSlots[String(b.id)] && activeLfResearch(b).length > 0).map((b) => b.id);
   }
 
-  // src/data/tech-icons.ts
-  var TECH_ICONS_KEY = "tech.icons";
-  function readTechIcons(doc) {
-    const view2 = doc.defaultView;
-    const out = {};
-    if (!view2) return out;
-    for (const tech of doc.querySelectorAll("#technologies .technology[data-technology]")) {
-      const tile2 = tech.querySelector(".icon");
-      if (!tile2) continue;
-      const cs = view2.getComputedStyle(tile2);
-      const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
-      const w = parseFloat(cs.width);
-      if (url && w > 0) out[tech.dataset.technology] = { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w };
-    }
-    return out;
-  }
-  function rememberTechIcons(doc, store) {
-    const seen2 = readTechIcons(doc);
-    if (!Object.keys(seen2).length) return;
-    const known = store.get(TECH_ICONS_KEY, {});
-    if (Object.entries(seen2).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
-    store.set(TECH_ICONS_KEY, { ...known, ...seen2 });
-  }
-  var TILE_CLASS = {
-    1: "metalMine",
-    2: "crystalMine",
-    3: "deuteriumSynthesizer",
-    4: "solarPlant",
-    12: "fusionPlant",
-    14: "roboticsFactory",
-    15: "naniteFactory",
-    21: "shipyard",
-    22: "metalStorage",
-    23: "crystalStorage",
-    24: "deuteriumStorage",
-    31: "researchLaboratory",
-    33: "terraformer",
-    34: "allianceDepot",
-    36: "repairDock",
-    41: "moonbase",
-    42: "sensorPhalanx",
-    43: "jumpGate",
-    44: "missileSilo",
-    45: "iaScanner",
-    106: "espionageTechnology",
-    108: "computerTechnology",
-    109: "weaponsTechnology",
-    110: "shieldingTechnology",
-    111: "armorTechnology",
-    113: "energyTechnology",
-    114: "hyperspaceTechnology",
-    115: "combustionDriveTechnology",
-    117: "impulseDriveTechnology",
-    118: "hyperspaceDriveTechnology",
-    120: "laserTechnology",
-    121: "ionTechnology",
-    122: "plasmaTechnology",
-    123: "researchNetworkTechnology",
-    124: "astrophysicsTechnology",
-    199: "gravitonTechnology",
-    202: "transporterSmall",
-    203: "transporterLarge",
-    204: "fighterLight",
-    205: "fighterHeavy",
-    206: "cruiser",
-    207: "battleship",
-    208: "colonyShip",
-    209: "recycler",
-    210: "espionageProbe",
-    211: "bomber",
-    212: "solarSatellite",
-    213: "destroyer",
-    214: "deathstar",
-    215: "interceptor",
-    217: "resbuggy",
-    218: "reaper",
-    219: "explorer",
-    401: "rocketLauncher",
-    402: "laserCannonLight",
-    403: "laserCannonHeavy",
-    404: "gaussCannon",
-    405: "ionCannon",
-    406: "plasmaCannon",
-    407: "shieldDomeSmall",
-    408: "shieldDomeLarge",
-    502: "missileInterceptor",
-    503: "missileInterplanetary"
-  };
-  var LF_IDS = [1, 2, 3, 4].flatMap((s) => [...Array.from({ length: 12 }, (_, i) => 10101 + s * 1e3 + i), ...Array.from({ length: 18 }, (_, i) => 10201 + s * 1e3 + i)]);
-  function probeTechIcons(doc, ids) {
-    const view2 = doc.defaultView;
-    const out = {};
-    if (!view2 || !doc.body) return out;
-    const box = doc.createElement("div");
-    box.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;";
-    doc.body.append(box);
-    for (const id of ids) {
-      const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
-      if (!cls) continue;
-      const el8 = doc.createElement("div");
-      el8.className = cls;
-      box.append(el8);
-      const cs = view2.getComputedStyle(el8);
-      const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
-      const w = parseFloat(cs.width);
-      const pos = cs.backgroundPosition;
-      if (url && w > 0 && (id === 1 || id === 11101 || !/^0(px|%) 0(px|%)$/.test(pos))) out[id] = { url, pos, size: cs.backgroundSize, w };
-    }
-    box.remove();
-    return out;
-  }
-  function techIcons(doc, store) {
-    const known = store.get(TECH_ICONS_KEY, {});
-    const missing2 = [...Object.keys(TILE_CLASS).map(Number), ...LF_IDS].filter((id) => !known[id]);
-    if (!missing2.length) return known;
-    const found = probeTechIcons(doc, missing2);
-    if (!Object.keys(found).length) return known;
-    const all2 = { ...known, ...found };
-    store.set(TECH_ICONS_KEY, all2);
-    return all2;
-  }
-  function techIconEl(doc, icon2, px, cls = "tico") {
-    const box = doc.createElement("span");
-    box.className = cls;
-    box.style.cssText = `display:inline-block;flex:none;width:${px}px;height:${px}px;overflow:hidden;border-radius:4px;background:#16243A;vertical-align:middle;`;
-    if (!icon2) return box;
-    const tile2 = doc.createElement("span");
-    tile2.style.cssText = `display:block;width:${icon2.w}px;height:${icon2.w}px;background-image:url("${icon2.url}");background-position:${icon2.pos};background-size:${icon2.size};background-repeat:no-repeat;transform:scale(${px / icon2.w});transform-origin:0 0;`;
-    box.append(tile2);
-    return box;
-  }
-
   // src/modules/dashboard/style.ts
   var DASHBOARD_CSS = `
 :host { --panel-w: 1120px; }
@@ -20664,7 +20766,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
     const { archive, events, shipOf } = orionData(c.doc, c.store, locale, now);
     const out = [];
-    if (!Object.keys(archive.entries).length && !archive.fuel.length) return [h5("p", "empty", t("orion.empty"))];
+    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h5("p", "empty", t("orion.empty"))];
     const [pFrom, pTo] = periodRange(period, now);
     const single = period === "today" || period === "yesterday";
     const starts = [];

@@ -833,7 +833,7 @@
   "orion.warnFree": "Attenzione: scansionare ora lascia troppo poco litio per riscattare le anomalie in corso. Sono liberi solo {free} e una scansione costa {cost}.",
   "orion.noneRemembered": "Nessuna anomalia in corso in memoria. Se ne hai, apri una volta la panoramica delle missioni.",
   "orion.partial": "costo finora, totale non ancora noto",
-  "orion.empty": "Ancora nessuna anomalia registrata. Apri la panoramica delle missioni di Orion: le anomalie elencate vengono salvate qui.",
+  "orion.empty": "Ancora nessuna anomalia registrata. Apri la panoramica delle missioni di Orion, oppure in Posta i rapporti «Ricompensa per l'anomalia ricevuta»: vengono salvati qui.",
   "orion.balance": "Bilancio",
   "orion.balanceHint": "ricompense + navi ricevute − navi perse − carburante (litio a parte)",
   "orion.rewardsK": "Ricompense",
@@ -1140,5 +1140,7 @@
   "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa.",
   "welcome.again": "Benvenuto",
   "welcome.againHint": "Rivedi la schermata della prima installazione: le funzioni in breve, la guida, Ko-fi.",
-  "welcome.againDo": "Rivedi"
+  "welcome.againDo": "Rivedi",
+  "msg.anomaly": "Anomalia",
+  "msg.lithium": "Litio"
 }

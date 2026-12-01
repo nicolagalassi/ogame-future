@@ -109,7 +109,8 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   const sign = (n: number) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
   const { archive, events, shipOf } = orionData(c.doc, c.store, locale, now);
   const out: HTMLElement[] = [];
-  if (!Object.keys(archive.entries).length && !archive.fuel.length) return [h('p', 'empty', t('orion.empty'))];
+  // A device that only read the reports (never the Orion page) has rewards and battles without anomalies.
+  if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h('p', 'empty', t('orion.empty'))];
 
   // The columns: hours of the day (today / yesterday), else days (7, or the last 30).
   const [pFrom, pTo] = periodRange(period, now);

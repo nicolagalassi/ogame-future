@@ -270,6 +270,27 @@ export interface Collection extends Res3 {
   other: string[];
   /** Combat: the rewards came out whole ('high') or at 37.5% ('low'), against the possible rewards. */
   roll?: 'low' | 'high';
+  /** Ships received, by id (from a reward report; older collections name them in `other`). */
+  ships?: Record<string, number>;
+  /**
+   * A claim seen at its button (lithium paid, waves): what it paid out counts only from its reward report
+   * (orionEvents). Collections without it were written before Future read the reports and count as written.
+   */
+  note?: boolean;
+}
+
+/**
+ * The game's reward report (message 76), by the message's id: what an anomaly really paid out, whichever way
+ * it was claimed (lithium or dark matter), on any device that opens the inbox. It does not say how much
+ * lithium was paid, nor which anomaly beyond its coordinates.
+ */
+export interface RewardReport extends Res3 {
+  at: number;
+  /** The anomaly's coordinates. */
+  coords: string;
+  lithium: number;
+  ships: Record<string, number>;
+  other: string[];
 }
 
 export interface Entry {
@@ -316,12 +337,14 @@ export interface Archive {
   entries: Record<string, Entry>;
   fuel: Fuel[];
   battles: Record<string, Battle>;
+  /** Reward reports by message id. */
+  rewards: Record<string, RewardReport>;
 }
 
-export const emptyArchive = (): Archive => ({ entries: {}, fuel: [], battles: {} });
+export const emptyArchive = (): Archive => ({ entries: {}, fuel: [], battles: {}, rewards: {} });
 
 export function loadArchive(raw: Partial<Archive> | null | undefined): Archive {
-  return { entries: raw?.entries ?? {}, fuel: raw?.fuel ?? [], battles: raw?.battles ?? {} };
+  return { entries: raw?.entries ?? {}, fuel: raw?.fuel ?? [], battles: raw?.battles ?? {}, rewards: raw?.rewards ?? {} };
 }
 
 /** What a mission card says about its anomaly. */
@@ -343,6 +366,8 @@ export interface MissionSeen {
 /** The missions tab: each anomaly listed written down or updated; one no longer listed is closed. */
 export function syncArchive(archive: Archive, seen: MissionSeen[], now: number): Archive {
   const entries = { ...archive.entries };
+  const reported = reportedEntries(archive, now);
+  const claimed = (e: Entry) => e.collections.length > 0 || reported.has(e.id);
   const listed = new Set<string>();
   for (const s of seen) {
     if (!s.id) continue;
@@ -353,9 +378,9 @@ export function syncArchive(archive: Archive, seen: MissionSeen[], now: number):
     entries[s.id] = { ...old, ...known, ...(s.coords ? { located: true } : {}), wave: Math.max(old.wave, s.wave), lastSeen: now, status: 'running', endedAt: 0 } as Entry;
   }
   for (const e of Object.values(entries)) {
-    if (e.status === 'running' && !listed.has(e.id)) entries[e.id] = { ...e, status: e.collections.length ? 'collected' : 'expired', endedAt: now };
-    // Its collection is settled a moment after the card goes.
-    else if (e.status === 'expired' && e.collections.length) entries[e.id] = { ...e, status: 'collected' };
+    if (e.status === 'running' && !listed.has(e.id)) entries[e.id] = { ...e, status: claimed(e) ? 'collected' : 'expired', endedAt: now };
+    // Its collection is settled a moment after the card goes, or its report read later.
+    else if (e.status === 'expired' && claimed(e)) entries[e.id] = { ...e, status: 'collected' };
   }
   return { ...archive, entries };
 }
@@ -469,7 +494,7 @@ export function settle(pending: PendingMap, archive: Archive, cards: Map<string,
     if (entry) {
       const r = collectedOnly(p.rewards, p.before, card ? card.rewards : null);
       const roll = entry.combat ? rollOf(msu(r), entry.possibleMsu ?? 0, p.waves, entry.waves) : undefined;
-      entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ...(roll ? { roll } : {}) }] };
+      entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, note: true, ...(roll ? { roll } : {}) }] };
     }
     changed = true;
   }
@@ -509,10 +534,53 @@ export function noteBattle(archive: Archive, b: { id: string; at: number; coords
   if (b.targetType && b.targetType !== 'anomaly') return null;
   const byId = b.targetId ? archive.entries[b.targetId] : undefined;
   const entry = byId ?? matchEntry(Object.values(archive.entries).filter((e) => e.located), b.coords, b.at, now);
-  if (!entry) return null;
-  const entries = !entry.located && b.coords ? { ...archive.entries, [entry.id]: { ...entry, coords: b.coords, located: true } } : archive.entries;
+  // The report itself says it was fought at an anomaly: kept even where this device never saw that anomaly.
+  if (!entry && b.targetType !== 'anomaly') return null;
+  const entries = entry && !entry.located && b.coords ? { ...archive.entries, [entry.id]: { ...entry, coords: b.coords, located: true } } : archive.entries;
   const lost = Object.fromEntries(Object.entries(b.lost).map(([k, n]) => [k, n]));
-  return { ...archive, entries, battles: { ...archive.battles, [b.id]: { at: b.at, coords: b.coords, entry: entry.id, lost, won: b.won, draw: b.draw } } };
+  return { ...archive, entries, battles: { ...archive.battles, [b.id]: { at: b.at, coords: b.coords, entry: entry?.id ?? b.targetId ?? '', lost, won: b.won, draw: b.draw } } };
+}
+
+// ---------- reward reports ----------
+
+/** A reward report read in the inbox: kept once by its message id (null when known or empty). */
+export function noteReward(archive: Archive, id: string, r: RewardReport): Archive | null {
+  if (!id || !r.coords || archive.rewards[id]) return null;
+  if (!(r.metal + r.crystal + r.deuterium + r.lithium) && !Object.keys(r.ships).length && !r.other.length) return null;
+  return { ...archive, rewards: { ...archive.rewards, [id]: r } };
+}
+
+/** A claim noted at its button and its report are the same payout when this close in time. */
+export const PAIR_WINDOW = 15 * 60_000;
+
+/** The anomaly each report belongs to (by coordinates and time; '' when this device never saw it). */
+function reportEntry(located: Entry[], r: RewardReport, now: number): string {
+  return matchEntry(located, r.coords, r.at, now)?.id ?? '';
+}
+
+/** Anomalies with at least one reward report. */
+export function reportedEntries(archive: Archive, now: number): Set<string> {
+  const located = Object.values(archive.entries).filter((e) => e.located);
+  return new Set(Object.values(archive.rewards).map((r) => reportEntry(located, r, now)).filter(Boolean));
+}
+
+/**
+ * The collections of an anomaly as they count: each reward report, with the lithium paid and the waves of
+ * the claim noted at its button nearest in time (each note used once); notes without a report wait for it;
+ * collections written before the reports were read count as written.
+ */
+function collectionsOf(e: Entry, reports: RewardReport[]): Collection[] {
+  const notes = e.collections.filter((c) => c.note);
+  const used = new Set<Collection>();
+  const out: Collection[] = e.collections.filter((c) => !c.note);
+  for (const r of [...reports].sort((a, b) => a.at - b.at)) {
+    const note = notes.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
+    if (note) used.add(note);
+    const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
+    const roll = e.combat && note ? rollOf(msu(got), e.possibleMsu ?? 0, note.waves, e.waves) : undefined;
+    out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships, ...(roll ? { roll } : {}) });
+  }
+  return out;
 }
 
 // ---------- per period ----------
@@ -527,7 +595,14 @@ export function orionEvents(archive: Archive, home: Set<string>, now: number): O
   const entries = Object.values(archive.entries);
   const located = entries.filter((e) => e.located);
   const out: OrionEvent[] = [];
-  for (const e of entries) for (const c of e.collections) out.push({ kind: 'collect', at: c.at, entry: e.id, c });
+  const byEntry = new Map<string, RewardReport[]>();
+  for (const r of Object.values(archive.rewards)) {
+    const id = reportEntry(located, r, now);
+    byEntry.set(id, [...(byEntry.get(id) ?? []), r]);
+  }
+  for (const e of entries) for (const c of collectionsOf(e, byEntry.get(e.id) ?? [])) out.push({ kind: 'collect', at: c.at, entry: e.id, c });
+  // Reports of anomalies this device never saw: counted, under no anomaly.
+  for (const r of byEntry.get('') ?? []) out.push({ kind: 'collect', at: r.at, entry: '', c: { at: r.at, wave: 0, waves: 0, cost: 0, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ships: r.ships } });
   for (const f of archive.fuel) {
     if (f.mission !== ANOMALY_MISSION && home.has(f.coords)) continue;
     out.push({ kind: 'fuel', at: f.at, entry: matchEntry(located, f.coords, f.at, now)?.id ?? '', deut: f.deut });
@@ -585,6 +660,11 @@ export function orionTotals(events: OrionEvent[], shipOf: (text: string) => { id
       if (c.roll) {
         t.rolled++;
         if (c.roll === 'low') t.lowRolls++;
+      }
+      for (const [id, n] of Object.entries(c.ships ?? {})) {
+        t.got[id] = (t.got[id] ?? 0) + n;
+        t.gotN += n;
+        t.gotMsu += unitsMsu({ [id]: n });
       }
       for (const text of c.other ?? []) {
         const ship = shipOf(text);
@@ -699,7 +779,7 @@ export function importLegacy(cur: { archive: Archive; ledger: Ledger; ignored: I
   for (const [k, r] of Object.entries((old.ledger ?? {}) as Ledger)) if (!ledger[k] && r?.coords) ledger[k] = r;
   const ignored = { ...cur.ignored };
   for (const k of Object.keys((old.ignored ?? {}) as Ignored)) ignored[k] = true;
-  return { archive: { entries, fuel, battles }, ledger, ignored };
+  return { archive: { entries, fuel, battles, rewards: cur.archive.rewards }, ledger, ignored };
 }
 
 // ---------- reward model (reverse-engineered by the community, checked on s808: see docs/ORION-NOTES.md) ----------

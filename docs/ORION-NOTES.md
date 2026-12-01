@@ -49,6 +49,19 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   ricompense possibili della missione e lo segna alto o basso (`roll` nell'archivio, «esiti bassi» nel Diario).
 - Le cifre dello scanner hanno "≈": sono i valori pieni.
 
+## Riscatti dai rapporti (0.3.220)
+
+- Il gioco manda per ogni riscatto il rapporto «Ricompensa per l'anomalia ricevuta» (messaggio **76**): coordinate
+  dell'anomalia nel primo link del testo (`data-raw-coords` è il pianeta di arrivo), risorse e navi nelle tessere
+  `.loot-item` (numero intero in `aria-description`, navi dall'attributo di `<technology-icon>`, es. `fighterlight`).
+  Non dice quanto litio è stato pagato né il tipo di anomalia (**verificato**, rapporto su s284-it, 2026-12-01).
+- Future salva i rapporti per id del messaggio (`orion.archive.rewards`), qualunque sia il modo del riscatto (litio
+  o materia oscura): da lì vengono risorse e navi, su ogni dispositivo che apre la posta. Il clic su «Riscatta» resta
+  solo una nota (`note`) con litio pagato e ondate, accoppiata al rapporto più vicino entro 15 minuti (ipotesi: il
+  rapporto arriva al momento del riscatto). Le raccolte scritte prima dei rapporti contano come erano.
+- Battaglie: un rapporto di combattimento con luogo `anomaly` conta anche dove l'anomalia non è mai stata vista.
+- Detriti riciclati all'anomalia: non ancora (serve un rapporto di riciclaggio fatto lì).
+
 ## Navi come ricompensa
 
 - Una parte del budget va in navi («Navi casuali N»: la pagina dice quante, non quali). Nell'Incontro alieno

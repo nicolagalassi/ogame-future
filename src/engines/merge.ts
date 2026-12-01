@@ -113,13 +113,13 @@ export function mergeEntry(a: Entry, b: Entry): Entry {
   return out;
 }
 
-/** Anomalies by the game's id, battles by their report's id, fuel by every figure of the fleet sent. */
+/** Anomalies by the game's id, battles and reward reports by their message's id, fuel by every figure of the fleet sent. */
 export function mergeArchive(mine: Archive, theirs: Archive): Archive {
   const entries: Record<string, Entry> = { ...theirs.entries };
   for (const [id, e] of Object.entries(mine.entries)) entries[id] = entries[id] ? mergeEntry(e, entries[id]) : e;
   const fuel = new Map<string, Fuel>();
   for (const f of [...mine.fuel, ...theirs.fuel]) if (!fuel.has(fuelKey(f))) fuel.set(fuelKey(f), f);
-  return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles } };
+  return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles }, rewards: { ...(theirs.rewards ?? {}), ...(mine.rewards ?? {}) } };
 }
 
 /** The anomalies under way: per coordinates, the later reading wins. */

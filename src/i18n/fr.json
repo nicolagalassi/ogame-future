@@ -833,7 +833,7 @@
   "orion.warnFree": "Attention : scanner maintenant laisse trop peu de lithium pour racheter les anomalies en cours. Seuls {free} sont libres et un scan coûte {cost}.",
   "orion.noneRemembered": "Aucune anomalie en cours en mémoire. Si tu en as, ouvre une fois l’aperçu des missions.",
   "orion.partial": "coût jusqu’ici, total pas encore connu",
-  "orion.empty": "Aucune anomalie enregistrée. Ouvre l’aperçu des missions Orion : les anomalies listées sont enregistrées ici.",
+  "orion.empty": "Aucune anomalie enregistrée pour l'instant. Ouvrez l'aperçu des missions d'Orion, ou dans la messagerie les rapports de récompense d'anomalie : ils sont enregistrés ici.",
   "orion.balance": "Bilan",
   "orion.balanceHint": "récompenses + vaisseaux reçus − vaisseaux perdus − carburant (lithium à part)",
   "orion.rewardsK": "Récompenses",
@@ -1140,5 +1140,7 @@
   "settings.donateHint": "Future est gratuit et sans publicité. S'il vous est utile, vous pouvez offrir un café à son développeur.",
   "welcome.again": "Bienvenue",
   "welcome.againHint": "Revoir l'écran de la première installation : les fonctions en bref, le guide, Ko-fi.",
-  "welcome.againDo": "Revoir"
+  "welcome.againDo": "Revoir",
+  "msg.anomaly": "Anomalie",
+  "msg.lithium": "Lithium"
 }
