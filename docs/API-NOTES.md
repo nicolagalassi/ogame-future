@@ -32,7 +32,7 @@ https://<sX-XX>.ogame.gameforge.com/api/<file>?toJson=1      # oppure .xml
 | `https://lobby.ogame.gameforge.com/api/servers` | lista server lobby | rara |
 
 **Conformità:**
-- **§6 — instradare via proxy comunità** `https://ogapi.faw-kes.de/` (nessuna chiave privata richiesta).
+- **§6 — file pubblici direttamente dal server dell'universo** (`https://sX-XX.ogame.gameforge.com/api/*.xml`, senza cookie), come li indica §6 e come fa OGLight (tollerato). Il proxy della comunità `https://ogapi.faw-kes.de/` serve per gli endpoint di rapporti e statistiche (Livello 2); non pubblica il formato degli indirizzi (verificato il 2026-12-01: nessuna documentazione, percorsi di doc 404). Domanda di conferma a un ToolDev in `docs/PUBLISHING.md`.
 - **§6 — cache OBBLIGATORIA, niente polling:** aggiornano a intervalli fissi (ora → settimana), rispettali.
 - **§5 — toleration:** una feature che usa **solo** questi dati (o dati incollati a mano) NON richiede
   toleration. Appena si aggiunge scraping dal gioco, serve.
@@ -117,7 +117,7 @@ Nell'ordine:
 1. **Il dato è già in `ogl.db` / `ogl.cache` o nel DOM della pagina aperta?**
    Leggere il DOM aperto NON è una chiamata di background e NON aggiunge attività. → calcola e mostra, fine.
 2. **Idrata una volta al login,** poi tieni lo stato aggiornato leggendo il DOM mentre il player naviga.
-3. **Dati esterni / altri giocatori → API pubblica (Livello 1)** via proxy, con cache che rispetta la cadenza.
+3. **Dati esterni / altri giocatori → API pubblica (Livello 1)** dal server dell'universo, con cache che rispetta la cadenza.
 4. **Riusa l'infra esistente** (`ogl._fetch`, `ogl.cache`, `ogl.db.myPlanets`, capability-probe di
    `externaldataexport`) invece di introdurre nuovi fetch/timer.
 5. **Deve agire sul gioco?** 1 click = 1 azione, flusso UI nativo.
@@ -130,4 +130,4 @@ Nell'ordine:
 - [ ] Nessun probe diretto su liste/coordinate custom (§1.5.1).
 - [ ] Nessuna azione multipla da 1 click (§1.1); nessuna azione schedulata (§1.2).
 - [ ] Se esce dato dalla macchina o si scrapa il gioco: toleration da sottoporre (§5).
-- [ ] Chiamate API pubbliche via proxy e **in cache** (§6).
+- [ ] API pubbliche dal server dell'universo e **in cache**; rapporti/statistiche solo via proxy (§6).
