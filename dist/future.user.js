@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.208
+// @version      0.3.209
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -2796,7 +2796,7 @@
     "orion.lowRolls": "esiti bassi",
     "tech.iasShort": "Litio +{v}/h",
     "tech.ias": "Produzione di litio di questo scanner durante la conversione: {from}/h → {to}/h al livello {level} (formula della community: 15,36 × L × 1,1^L × velocità economica)",
-    "orion.simOpen": "Simula questa ondata in {tool} (nuova scheda): l’ondata attacca, la tua flotta all’anomalia difende; aggiungi le tue navi nel simulatore",
+    "orion.simOpen": "Simula questa ondata in {tool} (nuova scheda): tu attacchi, l’anomalia difende con navi e difese; aggiungi le tue navi nel simulatore",
     "orion.expected": "Previste alla ricerca (intera missione)",
     "orion.nowLabel": "Da riscattare ora:",
     "orion.nowCost": "per {v} di litio",
@@ -4002,7 +4002,7 @@
     "orion.lowRolls": "low rolls",
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithium production of this scanner while converting: {from}/h → {to}/h at level {level} (community formula: 15.36 × L × 1.1^L × economy speed)",
-    "orion.simOpen": "Simulate this wave in {tool} (new tab): the wave attacks, your fleet at the anomaly defends; add your ships in the simulator",
+    "orion.simOpen": "Simulate this wave in {tool} (new tab): you attack, the anomaly defends with its ships and defences; add your ships in the simulator",
     "orion.expected": "Expected when scanned (whole mission)",
     "orion.nowLabel": "To collect now:",
     "orion.nowCost": "for {v} lithium",
@@ -5208,7 +5208,7 @@
     "orion.lowRolls": "tirages bas",
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Production de lithium de ce scanner pendant la conversion : {from}/h → {to}/h au niveau {level} (formule de la communauté : 15,36 × L × 1,1^L × vitesse économique)",
-    "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : la vague attaque, ta flotte à l’anomalie défend ; ajoute tes vaisseaux dans le simulateur",
+    "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : tu attaques, l’anomalie défend avec ses vaisseaux et ses défenses ; ajoute tes vaisseaux dans le simulateur",
     "orion.expected": "Prévu au scan (mission entière)",
     "orion.nowLabel": "À racheter maintenant :",
     "orion.nowCost": "pour {v} de lithium",
@@ -6414,7 +6414,7 @@
     "orion.lowRolls": "niedrige Würfe",
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithiumproduktion dieses Scanners beim Umwandeln: {from}/h → {to}/h auf Stufe {level} (Community-Formel: 15,36 × L × 1,1^L × Wirtschaftsgeschwindigkeit)",
-    "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): die Welle greift an, deine Flotte an der Anomalie verteidigt; füge deine Schiffe im Simulator hinzu",
+    "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): du greifst an, die Anomalie verteidigt mit Schiffen und Verteidigung; füge deine Schiffe im Simulator hinzu",
     "orion.expected": "Beim Scan erwartet (ganze Mission)",
     "orion.nowLabel": "Jetzt einlösbar:",
     "orion.nowCost": "für {v} Lithium",
@@ -10089,20 +10089,34 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     };
     return btoa(JSON.stringify(data));
   }
+  function waveDefences(wave) {
+    const out = {};
+    const d = wave.defenses;
+    if (Array.isArray(d)) {
+      for (const x of d) {
+        const id = String(x?.technologyId ?? x?.id ?? "");
+        if (id) out[id] = x;
+      }
+    } else if (d && typeof d === "object") for (const [id, x] of Object.entries(d)) out[id] = typeof x === "number" ? { amount: x } : x;
+    return out;
+  }
   function waveSimPrefill(server, wave, player) {
     const research = {};
     for (const [id, level2] of Object.entries(wave.researches ?? {})) research[id] = { level: level2 };
     const ships = {};
+    const defence = {};
     const base3 = {};
-    for (const [id, x] of Object.entries(wave.ships ?? {})) {
-      if (!x.amount) continue;
-      ships[id] = { count: x.amount };
+    const add = (id, x, into) => {
+      if (!x?.amount) return;
+      into[id] = { count: x.amount };
       base3[id] = { weapon: x.weapon ?? 0, shield: x.shield ?? 0, armor: x.armor ?? 0, cargo: x.cargo ?? 0, speed: x.speed ?? 0 };
-    }
+    };
+    for (const [id, x] of Object.entries(wave.ships ?? {})) add(id, x, Number(id) >= 400 ? defence : ships);
+    for (const [id, x] of Object.entries(waveDefences(wave))) add(id, x, defence);
     const data = {
       settings: { server },
-      0: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, lifeformBonuses: { BaseStatsBooster: base3, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }],
-      1: [{ planet: planetOf(wave.coords), ...playerSide(player), resources: {}, defence: {} }]
+      0: [{ planet: planetOf(player?.coords ?? "0:0:0"), ...playerSide(player) }],
+      1: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, defence, resources: {}, lifeformBonuses: { BaseStatsBooster: base3, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }]
     };
     return btoa(JSON.stringify(data));
   }
