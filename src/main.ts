@@ -8,6 +8,7 @@ import { GMStore, Store, serverNamespace } from './core/storage';
 import { downloadBackup, importBackup } from './core/backup';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
+import { safely } from './core/safely';
 import { detectLocale, translator } from './core/i18n';
 import { SNAPSHOT_KEY, hydrateAccountOncePerSession, syncAccountOnUserClick, type AccountSnapshot } from './data/account-info';
 import { currentBodyId, currentMaxTemperature, readCurrentEnergy, readCurrentResources, readPlanetList } from './data/planet-list';
@@ -444,16 +445,19 @@ async function bootstrap(): Promise<void> {
       },
     });
   };
-  draw();
-  // The game reloads the planet bar by itself now and then: draw the menu again when it does.
-  watchPlanetBar(document, draw);
+  // Every part below mounts on its own (core/safely): one that fails on this page leaves the others working.
+  safely('menu', () => {
+    draw();
+    // The game reloads the planet bar by itself now and then: draw the menu again when it does.
+    watchPlanetBar(document, draw);
+  });
 
   const currentId = currentBodyId(document);
   const list = readPlanetList(document);
 
   // Keyboard, as in OGLight: I / O = previous / next planet (from a moon: previous / next moon).
   // A normal page change with cp, the same as clicking the planet list.
-  if (currentId) {
+  if (currentId) safely('keys', () => {
     const go = (backwards: boolean) => {
       const id = nextBody(list, currentId, { backwards });
       if (id) location.assign(switchBodyUrl(location.href, id));
@@ -461,10 +465,10 @@ async function bootstrap(): Promise<void> {
     registerActions(document, store, t, { 'planet.prev': () => go(true), 'planet.next': () => go(false) });
     // Jump gate dialog: keeps the moon's gate reserve at home; its button opens this moon's Regole, where it is set.
     watchJumpgate(document, store, currentId, t, () => openFutureSettings('bodies'));
-  }
+  });
 
   // Building, research, shipyard and defence pages: cost panel and construction plan.
-  if (currentId) {
+  if (currentId) safely('tech', () => {
     const techOptions = { doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(),
       // Research network: lab levels from the last sync (no network call here).
       labs: () => {
@@ -475,15 +479,19 @@ async function bootstrap(): Promise<void> {
         return { here: lab(here), others: planets.filter((b) => b !== here).map(lab), irn: snapshot.researches[String(IRN)] ?? 0 };
       } };
     watchTechPages(techOptions);
-    // Project Orion: the control centre's buildings come with their tab, after the page. Each new list is
-    // read like a technology page (names, levels, plan); the cost panel is set up the first time.
-    if (isOrionPage(document) && !document.querySelector('#technologies')) {
-      let shown: Element | null = null;
-      let watching = false;
+    // Project Orion: the control centre's buildings come with their tab, after the page or in place of the
+    // list the page opened with. Each new list is read like a technology page (names, levels, plan); the cost
+    // panel is set up the first time. A list already there at load was read above. A new list is a new first
+    // tile: the game may swap the whole list or only its tiles.
+    if (isOrionPage(document)) {
+      const firstTile = () => document.querySelector('#technologies .technology[data-technology]');
+      let shown = firstTile();
+      // watchTechPages above set itself up as soon as the list was there.
+      let watching = !!document.querySelector('#technologies');
       new MutationObserver(() => {
-        const tiles = document.querySelector('#technologies');
-        if (!tiles || tiles === shown || !tiles.querySelector('.technology[data-technology]')) return;
-        shown = tiles;
+        const tile = firstTile();
+        if (!tile || tile === shown) return;
+        shown = tile;
         const list = readTechList(document);
         if (learnTechNames(techNames, list)) store.set(TECH_NAMES_KEY, techNames);
         rememberLevels(list);
@@ -492,7 +500,7 @@ async function bootstrap(): Promise<void> {
         watching = true;
       }).observe(document.body, { childList: true, subtree: true });
     }
-  }
+  });
 
   // Targets side bar: stays open across pages as the player left it; M = next position of its list.
   const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
@@ -513,28 +521,34 @@ async function bootstrap(): Promise<void> {
       onOpenTargets: (view) => (view ? openSide(side, view) : toggleSide(side)),
     });
   };
-  drawDock();
+  safely('dock', drawDock);
   // Quick links in the game's footer, as OGLight adds its own (ostats.eu).
-  addFooterLinks(document);
+  safely('footer', () => addFooterLinks(document));
   // The game's ping next to its clock, from this page's own load timing (no request).
-  showPing(document, t, locale);
+  safely('ping', () => showPing(document, t, locale));
   // The hour each running construction ends, beside the game's countdown (read from the page, no request).
-  watchQueueEnds(document, t, locale, clockOffset(document, Date.now()));
-  onSideNavigate(highlightPosition);
-  restoreSide(side);
-  registerActions(document, store, t, { 'targets.next': () => void nextInSide(document) });
-  setTouchSettings(document, () => openFutureSettings());
+  safely('queue-ends', () => watchQueueEnds(document, t, locale, clockOffset(document, Date.now())));
+  safely('side', () => {
+    onSideNavigate(highlightPosition);
+    restoreSide(side);
+    registerActions(document, store, t, { 'targets.next': () => void nextInSide(document) });
+    setTouchSettings(document, () => openFutureSettings());
+  });
   const pageMeta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
 
   // Manual reminders: due ones are shown on the page; bells on the game's event list.
   const reminders = { doc: document, store, t, locale, offset: clockOffset(document, Date.now()) };
-  startReminders(reminders);
-  watchEventList(reminders);
-  // Cargo of the fleets in flight, from the event list the game shows: counted in the account totals.
-  watchFlights(document, reminders.offset, (list) => {
-    store.set(FLIGHTS_KEY, { readAt: Date.now(), list } satisfies Flights);
-    draw();
+  safely('reminders', () => {
+    startReminders(reminders);
+    watchEventList(reminders);
   });
+  // Cargo of the fleets in flight, from the event list the game shows: counted in the account totals.
+  safely('flights', () =>
+    watchFlights(document, reminders.offset, (list) => {
+      store.set(FLIGHTS_KEY, { readAt: Date.now(), list } satisfies Flights);
+      draw();
+    }),
+  );
   // The same table, per planet and moon: enemies landing and own fleets follow what the player opened
   // (a DOM read, no call).
   // The spy table marks the targets the player's own attacks are flying to: it follows the same list.
@@ -543,11 +557,13 @@ async function bootstrap(): Promise<void> {
     draw();
     refreshSpyTable?.();
   });
-  watchPageEvents(document, reminders.offset, (list) => {
-    store.set(EVENTS_KEY, { readAt: Date.now(), list } satisfies Events);
-    draw();
-    refreshSpyTable?.();
-  });
+  safely('events', () =>
+    watchPageEvents(document, reminders.offset, (list) => {
+      store.set(EVENTS_KEY, { readAt: Date.now(), list } satisfies Events);
+      draw();
+      refreshSpyTable?.();
+    }),
+  );
 
   // Project Orion: one-time copy of what the Orion Calculator userscript kept in this page's
   // localStorage (same origin, nothing leaves the browser), as Nicola chose; then its pages.
@@ -569,7 +585,7 @@ async function bootstrap(): Promise<void> {
       console.warn(`[${t('app.name')}]`, error);
     }
   }
-  if (isOrionPage(document))
+  if (isOrionPage(document)) safely('orion', () =>
     watchOrion({
       doc: document, store, t, locale,
       // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
@@ -585,13 +601,13 @@ async function bootstrap(): Promise<void> {
         lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null) ?? undefined,
         }),
       },
-    });
+    }));
 
   // Highscore: gap to the player, days to catch up, rival star.
-  if (isHighscorePage(document)) watchHighscore({ doc: document, store, locale, t, guard });
+  if (isHighscorePage(document)) safely('highscore', () => watchHighscore({ doc: document, store, locale, t, guard }));
 
   // Inbox: a summary on each report; expedition reports go into the journal.
-  if (isMessagesPage(document)) {
+  if (isMessagesPage(document)) safely('messages', () => {
     const spy = {
       bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === 'moon' })),
         researches: snapshot?.researches ?? {},
@@ -611,39 +627,43 @@ async function bootstrap(): Promise<void> {
       spy,
     });
     refreshSpyTable = () => mountSpyPanel({ doc: document, store, t, locale, spy });
-  }
+  });
 
   // Fleet page helpers: reserves and fleetsave, on the game's own form.
-  if (isFleetDispatch(document) && currentId) {
+  if (isFleetDispatch(document) && currentId) safely('fleet', () => {
     const bodies = readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords }));
     const fleet = { doc: document, store, bodyId: currentId, bodies, t, locale, offset: eventDeps.offset, onOpenSettings: (s?: 'fleet' | 'bodies') => openFutureSettings(s ?? 'fleet'),
       onHelp: (zone: keyof typeof FLEET_ZONES) => startGuide(guide, 'fleet', [FLEET_ZONES[zone]]) };
     renderFleetTools(fleet);
     refreshFleet = () => renderFleetTools(fleet);
-  }
+  });
 
   // Galaxy view: system summary, marks, debris in MSU, targets and the scores card.
-  if (isGalaxyPage(document)) {
+  if (isGalaxyPage(document)) safely('galaxy', () => {
     const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => (e.planetId ? [e.planetId] : [])));
     watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: refreshSide, onPlayer: (id) => openSide(side, { player: id }) });
     // Touch bar: the game's own galaxy arrows (the keyboard already moves them).
     const arrow = (key: string) => () => document.querySelector<HTMLElement>(`#galaxycomponent .galaxy_icons[onclick*="'${key}'"]`)?.click();
     registerActions(document, store, t, { 'galaxy.left': arrow('ArrowLeft'), 'galaxy.right': arrow('ArrowRight'), 'galaxy.down': arrow('ArrowDown'), 'galaxy.up': arrow('ArrowUp') });
-  }
+  });
 
   // Guides: the one the player asked for on another page (Guide tab), else the first-visit invites of what
   // this page shows. An invite dims and blocks nothing; a guide starts only from a click (modules/guide).
-  const asked = guideFromUrl(location.href);
-  if (asked) {
-    const clean = new URL(location.href);
-    clean.searchParams.delete(GUIDE_PARAM);
-    history.replaceState(history.state, '', clean.toString());
-    startWhenReady(guide, asked);
-  } else offerGuides(guide, ['board', 'fleet', 'galaxy', 'messages', 'tech']);
+  safely('guides', () => {
+    const asked = guideFromUrl(location.href);
+    if (asked) {
+      const clean = new URL(location.href);
+      clean.searchParams.delete(GUIDE_PARAM);
+      history.replaceState(history.state, '', clean.toString());
+      startWhenReady(guide, asked);
+    } else offerGuides(guide, ['board', 'fleet', 'galaxy', 'messages', 'tech']);
+  });
 }
 
+// What fails before the parts mount (storage, the account snapshot) is logged as Future's.
+const start = () => void bootstrap().catch((error: unknown) => console.warn('[Future]', error));
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => void bootstrap(), { once: true });
+  document.addEventListener('DOMContentLoaded', start, { once: true });
 } else {
-  void bootstrap();
+  start();
 }

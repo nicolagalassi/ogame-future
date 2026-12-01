@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.212
+// @version      0.3.213
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -739,7 +739,7 @@
     }
     const lists = new Map(starts.map((s) => [s, []]));
     for (const e of entries) if (e.kind !== "raid") lists.get(dayStart(e.at))?.push(e);
-    return starts.map((start) => ({ start, stats: periodStats(lists.get(start)) }));
+    return starts.map((start2) => ({ start: start2, stats: periodStats(lists.get(start2)) }));
   }
   function raidHours(entries, day) {
     const lists = Array.from({ length: 24 }, () => []);
@@ -751,7 +751,7 @@
     for (let i = 0, d = dayStart(last2); i < n; i++, d = dayStart(d - 1)) starts.unshift(d);
     const lists = new Map(starts.map((s) => [s, []]));
     for (const e of entries) if (e.kind === "raid") lists.get(dayStart(e.at))?.push(e);
-    return starts.map((start) => ({ start, stats: raidStats(lists.get(start)) }));
+    return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
   }
   function raidTargets(entries) {
     const by = /* @__PURE__ */ new Map();
@@ -1062,8 +1062,8 @@
   var MARGIN = 12 * HOUR;
   function matchEntry(entries, coords, at, now) {
     const fits = entries.filter((e) => e.coords === coords && at >= (e.spawnedAt || e.firstSeen || 0) - MARGIN && at <= (e.endedAt || now) + MARGIN);
-    const start = (e) => e.spawnedAt || e.firstSeen;
-    return fits.sort((a, b) => Math.abs(at - start(a)) - Math.abs(at - start(b)))[0] ?? null;
+    const start2 = (e) => e.spawnedAt || e.firstSeen;
+    return fits.sort((a, b) => Math.abs(at - start2(a)) - Math.abs(at - start2(b)))[0] ?? null;
   }
   function noteFuel(archive, f) {
     if (!(f.deut > 0)) return null;
@@ -1376,6 +1376,15 @@
       this.timer = setTimeout(() => this.saveNow(), this.idleMs);
     }
   };
+
+  // src/core/safely.ts
+  function safely(name, mount) {
+    try {
+      mount();
+    } catch (error) {
+      console.warn("[Future]", name, error);
+    }
+  }
 
   // src/i18n/it.json
   var it_default = {
@@ -6042,10 +6051,10 @@
     const seconds = Math.max(0, (now - body.resourcesAt) / 1e3);
     const out = { metal: 0, crystal: 0, deuterium: 0 };
     for (const key of KEYS2) {
-      const start = body.resources[key];
-      const grown = body.type === "planet" ? start + body.production[key] * seconds / 3600 : start;
+      const start2 = body.resources[key];
+      const grown = body.type === "planet" ? start2 + body.production[key] * seconds / 3600 : start2;
       const cap = effectiveStorage(body)[key];
-      out[key] = cap > 0 ? Math.max(start, Math.min(grown, cap)) : grown;
+      out[key] = cap > 0 ? Math.max(start2, Math.min(grown, cap)) : grown;
     }
     return out;
   }
@@ -19476,32 +19485,32 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const chips = gameChips(doc, details);
     learnSatellite(o, details);
     if (isLevelled(details.id)) {
-      const start = startLevel(details, entry?.level, entry?.built);
-      let to = start.level;
+      const start2 = startLevel(details, entry?.level, entry?.built);
+      let to = start2.level;
       const draw = () => {
-        const one = levelCost(details.id, to, start.discount);
-        const total = rangeCost(details.id, start.level, to, start.discount);
+        const one = levelCost(details.id, to, start2.discount);
+        const total = rangeCost(details.id, start2.level, to, start2.discount);
         const have = o.have();
         const gap = missing(total, have ?? { metal: 0, crystal: 0, deuterium: 0 });
         const plan = loadPlan(o.store);
         let planned = true;
-        for (let l = start.level; l <= to; l++) planned && (planned = inPlan(plan, o.bodyId, details.id, l));
-        const ms = (l) => details.durationMs ? scaleDuration(details.id, start.shown, details.durationMs, l) : 0;
+        for (let l = start2.level; l <= to; l++) planned && (planned = inPlan(plan, o.bodyId, details.id, l));
+        const ms = (l) => details.durationMs ? scaleDuration(details.id, start2.shown, details.durationMs, l) : 0;
         let sumMs = 0;
-        for (let l = start.level; l <= to; l++) sumMs += ms(l);
+        for (let l = start2.level; l <= to; l++) sumMs += ms(l);
         const prev = button2(doc, "fut-tp-btn fut-tp-step", ICON.minus, t("tech.prev"), () => {
-          to = Math.max(start.level, to - 1);
+          to = Math.max(start2.level, to - 1);
           draw();
         });
-        prev.disabled = to <= start.level;
+        prev.disabled = to <= start2.level;
         prev.setAttribute("aria-label", t("tech.prev"));
-        const range = button2(doc, "fut-tp-btn fut-tp-range", "", to > start.level ? t("tech.reset") : "", () => {
-          to = start.level;
+        const range = button2(doc, "fut-tp-btn fut-tp-range", "", to > start2.level ? t("tech.reset") : "", () => {
+          to = start2.level;
           draw();
         });
-        range.append(el7(doc, "b", "", String(start.level - 1)), el7(doc, "span", "fut-tp-arrow", "→"), el7(doc, "b", "fut-tp-to", String(to)));
-        range.disabled = to <= start.level;
-        range.setAttribute("aria-label", `${start.level - 1} → ${to}${to > start.level ? ` · ${t("tech.reset")}` : ""}`);
+        range.append(el7(doc, "b", "", String(start2.level - 1)), el7(doc, "span", "fut-tp-arrow", "→"), el7(doc, "b", "fut-tp-to", String(to)));
+        range.disabled = to <= start2.level;
+        range.setAttribute("aria-label", `${start2.level - 1} → ${to}${to > start2.level ? ` · ${t("tech.reset")}` : ""}`);
         const next = button2(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
           to += 1;
           draw();
@@ -19512,15 +19521,15 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const add = button2(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
           let current3 = loadPlan(o.store);
           if (planned) {
-            for (let l = to; l >= start.level; l--) {
+            for (let l = to; l >= start2.level; l--) {
               const idx = (current3[String(o.bodyId)] ?? []).findIndex((x) => x.id === details.id && x.level === l);
               if (idx >= 0) current3 = removeFromPlan(current3, o.bodyId, idx);
             }
           } else {
             const now = Date.now();
             const items = [];
-            for (let l = start.level; l <= to; l++) {
-              items.push({ id: details.id, level: l, name: details.name, cost: levelCost(details.id, l, start.discount), added: now });
+            for (let l = start2.level; l <= to; l++) {
+              items.push({ id: details.id, level: l, name: details.name, cost: levelCost(details.id, l, start2.discount), added: now });
             }
             current3 = addToPlan(current3, o.bodyId, items);
           }
@@ -19529,35 +19538,35 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           draw();
         });
         add.append(el7(doc, "span", "", t("tech.planBtn")));
-        add.title = planned ? `${t("tech.inPlan")} · ${t("tech.removeHint")}` : to > start.level ? t("tech.addRange", { from: start.level, to }) : t("tech.addOne", { level: to });
+        add.title = planned ? `${t("tech.inPlan")} · ${t("tech.removeHint")}` : to > start2.level ? t("tech.addRange", { from: start2.level, to }) : t("tech.addOne", { level: to });
         add.setAttribute("aria-label", add.title);
         add.setAttribute("aria-pressed", String(planned));
         tools.replaceChildren(stepper, add);
-        if (levelLabel) levelLabel.textContent = `${start.level - 1} → ${to}`;
+        if (levelLabel) levelLabel.textContent = `${start2.level - 1} → ${to}`;
         const view2 = {
-          heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start.level - 1, to }), t("tech.colMissing")],
+          heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start2.level - 1, to }), t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
         const row2 = el7(doc, "div", "fut-tp-chips");
         if (details.durationMs) {
-          const range2 = to > start.level;
+          const range2 = to > start2.level;
           row2.append(
             timeChip(
               o,
               range2 ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
               range2 ? sumMs : ms(to),
-              range2 ? t("tech.timeHint", { level: to, from: start.level, to }) : t("tech.time")
+              range2 ? t("tech.timeHint", { level: to, from: start2.level, to }) : t("tech.time")
             )
           );
         }
         if (details.population) {
           const p = details.population;
-          const text = `${to > start.level ? `${t("plan.level", { level: start.level })}: ` : ""}${formatUnits(p.value, locale)}`;
-          row2.append(chip(doc, ICON.pop, text, `${t("tech.population", { level: start.level })}: ${p.value.toLocaleString(locale)}${p.enough ? "" : ` · ${t("tech.populationShort")}`}`, p.enough ? "fut-tp-pop" : "fut-tp-pop fut-tp-lack"));
+          const text = `${to > start2.level ? `${t("plan.level", { level: start2.level })}: ` : ""}${formatUnits(p.value, locale)}`;
+          row2.append(chip(doc, ICON.pop, text, `${t("tech.population", { level: start2.level })}: ${p.value.toLocaleString(locale)}${p.enough ? "" : ` · ${t("tech.populationShort")}`}`, p.enough ? "fut-tp-pop" : "fut-tp-pop fut-tp-lack"));
         }
         row2.append(...chips);
         if (details.energyNeed !== null) {
-          const need = extraConsumption(details.id, start.level, to, details.energyNeed);
+          const need = extraConsumption(details.id, start2.level, to, details.energyNeed);
           const sat = need === null ? null : satelliteChip(o, need, null);
           if (sat) row2.append(sat);
         }
@@ -19565,11 +19574,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         if (net) row2.append(net);
         if (details.id === IAS) {
           const eco = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content")) || 1;
-          const from = iasProduction(start.level - 1, eco);
+          const from = iasProduction(start2.level - 1, eco);
           const gain = iasProduction(to, eco) - from;
           row2.append(chip(doc, "", t("tech.iasShort", { v: formatUnits(gain, locale) }), t("tech.ias", { from: groupInt(from, locale), to: groupInt(from + gain, locale), level: to }), "fut-tp-ias"));
         }
-        if (start.discount > 5e-4) row2.append(chip(doc, "", t("tech.discountShort", { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
+        if (start2.discount > 5e-4) row2.append(chip(doc, "", t("tech.discountShort", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
         box.replaceChildren(grid(o, view2, have !== null), row2);
       };
       draw();
@@ -20936,11 +20945,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const single = period === "today" || period === "yesterday";
       const [from] = periodRange(period, o.now);
       const buckets = single ? raidHours(entries, from) : raidDays(entries, o.now, period === "week" ? 7 : 30);
-      const label = (start, short) => {
-        const d = new Date(start);
+      const label = (start2, short) => {
+        const d = new Date(start2);
         if (single) return short ? d.getHours() % 3 === 0 ? String(d.getHours()) : "" : `${String(d.getHours()).padStart(2, "0")}:00`;
         if (buckets.length <= 7) return d.toLocaleDateString(locale, { weekday: "short", day: "2-digit" });
-        return short ? (buckets.length - 1 - buckets.findIndex((b) => b.start === start)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
+        return short ? (buckets.length - 1 - buckets.findIndex((b) => b.start === start2)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
       };
       if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
       const chartCard = h6("div", "card");
@@ -21039,16 +21048,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         table.append(hr);
         const days2 = buckets.filter((b) => b.stats.count || msu(b.stats.res)).reverse();
         const most = Math.max(1, ...days2.map((d) => d.stats.netMsu));
-        for (const { start, stats } of days2) {
+        for (const { start: start2, stats } of days2) {
           const tr = h6("tr");
-          if (focus === start) tr.className = "on";
+          if (focus === start2) tr.className = "on";
           const spark = h6("td", "spark-cell");
           const sp = h6("i", "spark");
           sp.style.width = `${Math.max(0, stats.netMsu / most * 100)}%`;
           spark.append(sp);
           const lostMsu = msu(stats.lostValue);
           tr.append(
-            h6("td", "", new Date(start).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+            h6("td", "", new Date(start2).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
             h6("td", "", String(stats.count)),
             h6("td", "m", fmt(stats.res.metal)),
             h6("td", "c", fmt(stats.res.crystal)),
@@ -22653,19 +22662,21 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         }
       });
     };
-    draw();
-    watchPlanetBar(document, draw);
+    safely("menu", () => {
+      draw();
+      watchPlanetBar(document, draw);
+    });
     const currentId = currentBodyId(document);
     const list = readPlanetList(document);
-    if (currentId) {
+    if (currentId) safely("keys", () => {
       const go = (backwards) => {
         const id = nextBody(list, currentId, { backwards });
         if (id) location.assign(switchBodyUrl(location.href, id));
       };
       registerActions(document, store, t, { "planet.prev": () => go(true), "planet.next": () => go(false) });
       watchJumpgate(document, store, currentId, t, () => openFutureSettings("bodies"));
-    }
-    if (currentId) {
+    });
+    if (currentId) safely("tech", () => {
       const techOptions = {
         doc: document,
         store,
@@ -22686,13 +22697,14 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         }
       };
       watchTechPages(techOptions);
-      if (isOrionPage(document) && !document.querySelector("#technologies")) {
-        let shown3 = null;
-        let watching2 = false;
+      if (isOrionPage(document)) {
+        const firstTile = () => document.querySelector("#technologies .technology[data-technology]");
+        let shown3 = firstTile();
+        let watching2 = !!document.querySelector("#technologies");
         new MutationObserver(() => {
-          const tiles = document.querySelector("#technologies");
-          if (!tiles || tiles === shown3 || !tiles.querySelector(".technology[data-technology]")) return;
-          shown3 = tiles;
+          const tile2 = firstTile();
+          if (!tile2 || tile2 === shown3) return;
+          shown3 = tile2;
           const list2 = readTechList(document);
           if (learnTechNames(techNames, list2)) store.set(TECH_NAMES_KEY, techNames);
           rememberLevels(list2);
@@ -22701,7 +22713,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           watching2 = true;
         }).observe(document.body, { childList: true, subtree: true });
       }
-    }
+    });
     const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
     drawDock = () => {
       const journal = store.get(JOURNAL_KEY, {});
@@ -22719,31 +22731,41 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         onOpenTargets: (view2) => view2 ? openSide(side, view2) : toggleSide(side)
       });
     };
-    drawDock();
-    addFooterLinks(document);
-    showPing(document, t, locale);
-    watchQueueEnds(document, t, locale, clockOffset(document, Date.now()));
-    onSideNavigate(highlightPosition);
-    restoreSide(side);
-    registerActions(document, store, t, { "targets.next": () => void nextInSide(document) });
-    setTouchSettings(document, () => openFutureSettings());
+    safely("dock", drawDock);
+    safely("footer", () => addFooterLinks(document));
+    safely("ping", () => showPing(document, t, locale));
+    safely("queue-ends", () => watchQueueEnds(document, t, locale, clockOffset(document, Date.now())));
+    safely("side", () => {
+      onSideNavigate(highlightPosition);
+      restoreSide(side);
+      registerActions(document, store, t, { "targets.next": () => void nextInSide(document) });
+      setTouchSettings(document, () => openFutureSettings());
+    });
     const pageMeta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
     const reminders = { doc: document, store, t, locale, offset: clockOffset(document, Date.now()) };
-    startReminders(reminders);
-    watchEventList(reminders);
-    watchFlights(document, reminders.offset, (list2) => {
-      store.set(FLIGHTS_KEY, { readAt: Date.now(), list: list2 });
-      draw();
+    safely("reminders", () => {
+      startReminders(reminders);
+      watchEventList(reminders);
     });
+    safely(
+      "flights",
+      () => watchFlights(document, reminders.offset, (list2) => {
+        store.set(FLIGHTS_KEY, { readAt: Date.now(), list: list2 });
+        draw();
+      })
+    );
     void eventsLoad.then(() => {
       draw();
       refreshSpyTable?.();
     });
-    watchPageEvents(document, reminders.offset, (list2) => {
-      store.set(EVENTS_KEY, { readAt: Date.now(), list: list2 });
-      draw();
-      refreshSpyTable?.();
-    });
+    safely(
+      "events",
+      () => watchPageEvents(document, reminders.offset, (list2) => {
+        store.set(EVENTS_KEY, { readAt: Date.now(), list: list2 });
+        draw();
+        refreshSpyTable?.();
+      })
+    );
     if (!store.get(IMPORTED_KEY, false)) {
       try {
         const read = (key) => {
@@ -22762,28 +22784,27 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         console.warn(`[${t("app.name")}]`, error);
       }
     }
-    if (isOrionPage(document))
-      watchOrion({
-        doc: document,
-        store,
-        t,
-        locale,
-        // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
-        sim: {
-          server: pageMeta("ogame-universe").split(".")[0] ?? "",
-          lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
-          tool: () => simTool(store.get(SIM_KEY, "osims")),
-          player: () => ({
-            coords: "0:0:0",
-            researches: snapshot?.researches ?? {},
-            classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
-            allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
-            lf: store.get(LF_BONUS_KEY, null) ?? void 0
-          })
-        }
-      });
-    if (isHighscorePage(document)) watchHighscore({ doc: document, store, locale, t, guard });
-    if (isMessagesPage(document)) {
+    if (isOrionPage(document)) safely("orion", () => watchOrion({
+      doc: document,
+      store,
+      t,
+      locale,
+      // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
+      sim: {
+        server: pageMeta("ogame-universe").split(".")[0] ?? "",
+        lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
+        tool: () => simTool(store.get(SIM_KEY, "osims")),
+        player: () => ({
+          coords: "0:0:0",
+          researches: snapshot?.researches ?? {},
+          classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
+          allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
+          lf: store.get(LF_BONUS_KEY, null) ?? void 0
+        })
+      }
+    }));
+    if (isHighscorePage(document)) safely("highscore", () => watchHighscore({ doc: document, store, locale, t, guard }));
+    if (isMessagesPage(document)) safely("messages", () => {
       const spy = {
         bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
         researches: snapshot?.researches ?? {},
@@ -22807,8 +22828,8 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         spy
       });
       refreshSpyTable = () => mountSpyPanel({ doc: document, store, t, locale, spy });
-    }
-    if (isFleetDispatch(document) && currentId) {
+    });
+    if (isFleetDispatch(document) && currentId) safely("fleet", () => {
       const bodies = readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords }));
       const fleet = {
         doc: document,
@@ -22823,24 +22844,27 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       };
       renderFleetTools(fleet);
       refreshFleet = () => renderFleetTools(fleet);
-    }
-    if (isGalaxyPage(document)) {
+    });
+    if (isGalaxyPage(document)) safely("galaxy", () => {
       const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => e.planetId ? [e.planetId] : []));
       watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: refreshSide, onPlayer: (id) => openSide(side, { player: id }) });
       const arrow = (key) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
-    }
-    const asked = guideFromUrl(location.href);
-    if (asked) {
-      const clean2 = new URL(location.href);
-      clean2.searchParams.delete(GUIDE_PARAM);
-      history.replaceState(history.state, "", clean2.toString());
-      startWhenReady(guide, asked);
-    } else offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
+    });
+    safely("guides", () => {
+      const asked = guideFromUrl(location.href);
+      if (asked) {
+        const clean2 = new URL(location.href);
+        clean2.searchParams.delete(GUIDE_PARAM);
+        history.replaceState(history.state, "", clean2.toString());
+        startWhenReady(guide, asked);
+      } else offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
+    });
   }
+  var start = () => void bootstrap().catch((error) => console.warn("[Future]", error));
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => void bootstrap(), { once: true });
+    document.addEventListener("DOMContentLoaded", start, { once: true });
   } else {
-    void bootstrap();
+    start();
   }
 })();
