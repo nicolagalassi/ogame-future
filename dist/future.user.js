@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.214
+// @version      0.3.215
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -8212,7 +8212,10 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       win2.galaxy = g;
       win2.system = s;
       win2.loadContentNew(g, s);
-    } else doc.location.assign(galaxyHref(coords));
+      return true;
+    }
+    doc.location.assign(galaxyHref(coords));
+    return false;
   }
   function isSideOpen(doc) {
     return !!doc.getElementById(SIDE_ID);
@@ -8240,12 +8243,19 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
   function refreshSide() {
     if (last && isSideOpen(last.doc)) openSide(last, {});
   }
-  function nextInSide(doc) {
+  var loadingSince = 0;
+  var LOAD_WAIT = 3e3;
+  function galaxyDrawn() {
+    loadingSince = 0;
+    refreshSide();
+  }
+  function nextInSide(doc, now = Date.now()) {
+    if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
     const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
     const target = nextCoords(all2, shownSystem(doc));
     if (!target) return false;
-    showInGalaxy(doc, target);
+    if (showInGalaxy(doc, target)) loadingSince = now;
     return true;
   }
   function openSide(o, change) {
@@ -22851,7 +22861,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (isGalaxyPage(document)) safely("galaxy", () => {
       const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => e.planetId ? [e.planetId] : []));
-      watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: refreshSide, onPlayer: (id) => openSide(side, { player: id }) });
+      watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
       const arrow = (key) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });
