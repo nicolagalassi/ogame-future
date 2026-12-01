@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
-import { ARCHIVE_KEY, emptyArchive, loadArchive, noteBattle, noteReward, orionEvents, orionTotals, PAIR_WINDOW, syncArchive, type Archive, type Entry, type RewardReport } from '../src/engines/orion';
+import { ARCHIVE_KEY, emptyArchive, shownStatus, loadArchive, noteBattle, noteReward, orionEvents, orionTotals, PAIR_WINDOW, syncArchive, type Archive, type Entry, type RewardReport } from '../src/engines/orion';
 import { mergeArchive } from '../src/engines/merge';
 import { processMessages } from '../src/modules/messages';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -129,6 +129,14 @@ describe('Orion collections from the reports', () => {
     const a = noteReward({ ...emptyArchive(), entries: { A: entry() } }, 'r1', report())!;
     expect(syncArchive(a, [], AT + 1).entries.A!.status).toBe('collected');
     expect(syncArchive({ ...emptyArchive(), entries: { A: entry() } }, [], AT + 1).entries.A!.status).toBe('expired');
+  });
+
+  it('the table shows an expired anomaly with a report as collected, without waiting for the Orion page', () => {
+    const e = entry({ status: 'expired', endedAt: AT - 1 });
+    const a = noteReward({ ...emptyArchive(), entries: { A: e } }, 'r1', report())!;
+    expect(shownStatus(e, orionEvents(a, new Set(), AT))).toBe('collected');
+    expect(shownStatus(e, [])).toBe('expired');
+    expect(shownStatus(entry(), orionEvents(a, new Set(), AT))).toBe('running');
   });
 
   it('ignores an empty or coordinate-less report', () => {

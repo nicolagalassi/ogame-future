@@ -9,7 +9,7 @@ import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
 import { dayStart, periodRange, type Period } from '../../engines/expeditions';
-import { ARCHIVE_KEY, balance, emptyArchive, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
+import { ARCHIVE_KEY, balance, emptyArchive, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
 
 export const ORION_CSS = `
@@ -255,7 +255,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   type Row = Entry & { date: number; x: OrionTotals };
   const rows: Row[] = all
     .filter((e) => { const at = e.spawnedAt || e.firstSeen || 0; return at >= from && at < to; })
-    .map((e) => ({ ...e, date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) }))
+    .map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) }))
     .filter((r) => (!q || `${r.name} ${r.coords}`.toLowerCase().includes(q)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
   const COLS: { k: string; label: string; num?: boolean; v: (r: Row) => number | string; show: (r: Row) => string | HTMLElement }[] = [
     { k: 'date', label: t('orion.col.spawned'), num: true, v: (r) => r.date, show: (r) => (r.date ? new Date(r.date).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') },

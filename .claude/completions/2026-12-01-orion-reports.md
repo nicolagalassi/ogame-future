@@ -13,3 +13,8 @@ così passano anche da un PC all'altro; registrare riscatto, flotte perse, detri
 - `modules/messages`: riga «Anomalia» sul rapporto, salvataggio nell'archivio; Diario › Orion non vuoto con soli rapporti.
 - Test: `tests/orion-reports.test.ts` (11). Fixture anonimizzata.
 - Aperto: detriti riciclati (serve un rapporto di riciclaggio all'anomalia); finestra di 15 min da verificare in gioco.
+
+## Stato in tabella (0.3.221)
+
+Diario › Orion: un'anomalia «scaduta» con un riscatto (rapporto letto dopo che era uscita dalla lista) si mostra
+«riscattata» subito (`shownStatus` in engines/orion), senza aspettare la pagina di Orion. Segnalato da Nicola con schermata.

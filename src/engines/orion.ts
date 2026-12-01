@@ -611,6 +611,11 @@ export function orionEvents(archive: Archive, home: Set<string>, now: number): O
   return out;
 }
 
+/** An anomaly with a collection (its report read, maybe after it left the list) is collected, not expired. */
+export function shownStatus(e: Entry, events: OrionEvent[]): Entry['status'] {
+  return e.status === 'expired' && events.some((ev) => ev.kind === 'collect' && ev.entry === e.id) ? 'collected' : e.status;
+}
+
 export interface OrionTotals {
   collections: number;
   waves: number;
