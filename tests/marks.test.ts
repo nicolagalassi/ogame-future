@@ -241,6 +241,40 @@ describe('targets side bar', () => {
     expect(assign).toHaveBeenCalledWith(2, 10);
     closeSide(document, store);
   });
+
+  it('M: the next system after the one on screen, never a planet no longer the player\'s', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'gone');
+    // 1:300:4 was destroyed: seen empty after the API list (listed apart, under the planets).
+    store.set(POSITIONS_KEY, { '1:300:4': { player: 0, name: '', moon: false, debris: 0, act: [null, null], at: Date.now() } });
+    const xml = '<?xml version="1.0"?><playerData id="55" name="Bea" timestamp="1"><positions><position type="0" score="1000">12</position></positions><planets>'
+      + '<planet id="1" name="A" coords="1:100:1"/><planet id="2" name="B" coords="1:300:4"/><planet id="3" name="C" coords="1:400:2"/></planets></playerData>';
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), 'http://localhost:3000');
+    // The galaxy shows the destroyed planet's system.
+    document.body.innerHTML = '<input id="galaxy_input" value="1"><input id="system_input" value="300"><div id="galaxyContent"></div>';
+    const assign = vi.fn();
+    Object.defineProperty(window, 'loadContentNew', { value: assign, configurable: true });
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 55 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelectorAll('.pl.gone .row')).toHaveLength(1));
+    expect(root().querySelectorAll('.pl:not(.gone) .row')).toHaveLength(2);
+    // Before: the gone row was the last active one and M went back to 1:100. Now on to 1:400.
+    expect(nextInSide(document)).toBe(true);
+    expect(assign).toHaveBeenLastCalledWith(1, 400);
+    closeSide(document, store);
+  });
+});
+
+describe('next coordinates for M', () => {
+  it('first after the system on screen, round to the start', async () => {
+    const { nextCoords } = await import('../src/engines/positions');
+    const list = ['1:400:2', '1:100:1', '1:300:4', '1:300:9'];
+    expect(nextCoords(list, '1:300')).toBe('1:400:2');
+    expect(nextCoords(list, '1:250')).toBe('1:300:4');
+    expect(nextCoords(list, '1:400')).toBe('1:100:1');
+    expect(nextCoords(list, null)).toBe('1:100:1');
+    expect(nextCoords([], '1:1')).toBeNull();
+  });
 });
 
 describe('player sheet scores', () => {

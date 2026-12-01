@@ -128,17 +128,30 @@ export interface PtrePlanet {
   at: number;
 }
 
+/** How much later than Future's own reading PTRE's must be to change a position's owner (clocks differ). */
+const PTRE_MARGIN = 10 * 60_000;
+
 /**
- * A player's planets known to the team, into Future's position memory: a position PTRE saw more recently
- * than Future takes PTRE's owner and moon (activity unknown), as OGLight takes them into its own.
+ * A player's planets known to the team, into Future's position memory, without spoiling what the galaxy
+ * showed here. The same owner: only a moon PTRE saw later is added; activity and time stay Future's own.
+ * Another owner, or a position Future saw empty: PTRE's owner only when its reading is at least 10 minutes
+ * newer, marked `ptre` (its activity is unknown). Readings dated in the future (another clock) are left out.
  */
-export function mergePtrePlanets(db: Positions, planets: PtrePlanet[]): Positions | null {
+export function mergePtrePlanets(db: Positions, planets: PtrePlanet[], now = Date.now()): Positions | null {
   let next: Positions | null = null;
   for (const p of planets) {
     const mine = db[p.coords];
-    if (!/^\d+:\d+:\d+$/.test(p.coords) || !(p.playerId > 0) || !(p.at > 0) || (mine && mine.at >= p.at)) continue;
+    if (!/^\d+:\d+:\d+$/.test(p.coords) || !(p.playerId > 0) || !(p.at > 0) || p.at > now + PTRE_MARGIN) continue;
+    if (mine?.player === p.playerId) {
+      if (p.moon && !mine.moon && p.at > mine.at) {
+        next ??= { ...db };
+        next[p.coords] = { ...mine, moon: true };
+      }
+      continue;
+    }
+    if (mine && p.at <= mine.at + PTRE_MARGIN) continue;
     next ??= { ...db };
-    next[p.coords] = { player: p.playerId, name: mine?.player === p.playerId ? mine.name : '', moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at };
+    next[p.coords] = { player: p.playerId, name: '', moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, ptre: true };
   }
   return next;
 }
