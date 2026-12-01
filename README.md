@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/future-logo-320.png" alt="Future" width="160"></p>
+
 # Future for OGame
 
 A userscript that helps you plan and grow your OGame account from inside the game's own pages. Future is not made, run or endorsed by Gameforge or the OGame team.

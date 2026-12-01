@@ -4,6 +4,8 @@ Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for O
 
 ## Nome
 
+- Logo (Nicola, 2026-12-01): `docs/brand/future-logo.png` (originale 1254×1254), `future-logo-320.png` per il README.
+
 - Pubblico: «Future for OGame» (README, descrizioni in quattro lingue nell'intestazione, scheda del forum).
 - `@name Future` e `@namespace` (URL del repo) **non cambiano**: sono l'identità dello script in Tampermonkey. Cambiarli
   può rompere gli aggiornamenti o lasciare indietro i dati salvati (segnalazioni su Greasy Fork, nessuna conferma
@@ -31,7 +33,8 @@ Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for O
 
 Stesso codice dello userscript: `npm run build:extension` scrive `dist/extension/` (non versionata) con
 `future.js` (= `dist/future.user.js`, stessi controlli), `bridge.js`, `manifest.json` (MV3, una cartella per
-tutti e due i browser) e le icone (`src/extension/icons/`, da `icon.svg`).
+tutti e due i browser) e le icone (`src/extension/icons/`, ritagliate dal logo `docs/brand/future-logo.png`: 128 e 48 con
+l'emblema intero, 32 e 16 più strette sulla F perché si legga).
 
 - **Come gira.** Future nel mondo della pagina (`"world": "MAIN"`), come lo userscript: chiama le funzioni del
   gioco. Lì `chrome.storage` non c'è, quindi un ponte nel mondo dell'estensione (`src/extension/bridge.ts`) tiene
