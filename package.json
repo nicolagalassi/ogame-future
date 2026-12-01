@@ -1,8 +1,8 @@
 {
   "name": "ogame-future",
-  "version": "0.3.213",
+  "version": "0.3.214",
   "private": true,
-  "description": "Future: userscript per la gestione e lo sviluppo dell'account OGame",
+  "description": "Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.",
   "license": "MIT",
   "type": "module",
   "scripts": {

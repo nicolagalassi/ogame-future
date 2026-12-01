@@ -37,7 +37,7 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 
 ## Decisioni di Nicola
 
-- Formato userscript (Tampermonkey); estensione più avanti. Nome provvisorio "Future".
+- Formato userscript (Tampermonkey); estensione più avanti. Nome pubblico **Future for OGame** (2026-12-01); `@name Future` resta l'identità in Tampermonkey. Preparativi di pubblicazione: `docs/PUBLISHING.md`.
 - Grafica "ibrido adattivo", poi rifinita con le regole di impeccable (pbakaus/impeccable):
   niente bagliori, strisce laterali, gradienti decorativi, etichette maiuscole, icone a carattere;
   strisce di dati con linee sottili (`gap:1px` / ombre `#1F2C40` su celle `#0D1522`); testo ≥ 10px.

@@ -38,12 +38,12 @@ Controllato da `node scripts/constraints.mjs src` (sorgenti) e `dist` (file pubb
 | Types | Zero errori | `tsc --noEmit` | `npm run check` |
 | Coverage | Righe cambiate in `src/engines/` coperte ≥ 80% | `vitest run --coverage` + `node scripts/constraints.mjs coverage` | `npm run check` |
 | Dependencies | Niente a high o sopra | `node scripts/constraints.mjs audit` (`npm audit`) | pre-push (`npm run check:push`) |
-| Size | `dist/future.user.js` ≤ 1300000 byte | `node scripts/constraints.mjs dist` | `npm run check` |
+| Size | `dist/future.user.js` ≤ 1400000 byte | `node scripts/constraints.mjs dist` | `npm run check` |
 
 Perché questi numeri:
 - **80% delle righe cambiate**: obbliga a un test per ogni calcolo nuovo (ROI, MSU, spedizioni) senza contare le righe di configurazione. Solo `src/engines/`, dove un numero sbagliato toglie fiducia al giocatore; l'interfaccia si controlla in gioco.
 - **high o sopra**: sotto è quasi sempre rumore. È l'unico controllo esterno: lo decide il database delle vulnerabilità di npm, non i nostri test.
-- **1300000 byte**: oggi 1251030 (2026-11-28); circa 4% di margine. Alzato da 1250000 (Nicola, 2026-11-28): code in corso a schede, «Da controllare» utile, pianeti non più suoi, punti dalla classifica e astrofisica dalle proprie spiate avevano riempito il tetto. Prima da 1150000 (Nicola, 2026-11-27): le guide sopra al gioco in quattro lingue (+60 KB, già asciugate e con lo script passato a UTF-8) avevano riempito il tetto; prima ancora da 1050000 (2026-11-25) per il font Barlow incorporato. Superarlo chiede di alzare il tetto qui, con il motivo, o di togliere peso.
+- **1400000 byte**: oggi 1278781 (2026-12-01); circa 9% di margine. Alzato da 1300000 (Nicola, 2026-12-01): verso la pubblicazione, per non fermare ogni funzione nuova sul tetto (le 70 traduzioni inutili erano già state tolte). Prima da 1250000 (Nicola, 2026-11-28): code in corso a schede, «Da controllare» utile, pianeti non più suoi, punti dalla classifica e astrofisica dalle proprie spiate avevano riempito il tetto. Prima da 1150000 (Nicola, 2026-11-27): le guide sopra al gioco in quattro lingue (+60 KB, già asciugate e con lo script passato a UTF-8) avevano riempito il tetto; prima ancora da 1050000 (2026-11-25) per il font Barlow incorporato. Superarlo chiede di alzare il tetto qui, con il motivo, o di togliere peso.
 
 ## Measured, not yet enforced
 
