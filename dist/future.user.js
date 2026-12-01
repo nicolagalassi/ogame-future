@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.209
+// @version      0.3.210
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -496,14 +496,7 @@
     if (!file || file.app !== "future" || file.version !== VERSION || !file.data || typeof file.data !== "object" || Array.isArray(file.data)) return null;
     return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX)));
   }
-  function backupData(text) {
-    try {
-      return dataOf(JSON.parse(text));
-    } catch {
-      return null;
-    }
-  }
-  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs) {
+  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs, only) {
     let file;
     try {
       file = JSON.parse(text);
@@ -512,7 +505,7 @@
     }
     const data = dataOf(file);
     if (!data) throw new Error("backup: not a Future backup");
-    const entries = Object.entries(data);
+    const entries = Object.entries(data).filter(([key]) => !only || only(key));
     for (const [key, value] of entries) kv.set(key, merge(key, kv.get(key, void 0), value));
     return entries.length;
   }
@@ -1348,429 +1341,10 @@
     [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m }))
   };
   var STORED = /^future:[^:]+:\d+:(.+)$/;
+  var isStatsKey = (key) => !!MERGERS[STORED.exec(key)?.[1] ?? ""];
   function mergeStored(key, mine, theirs) {
     const merge = MERGERS[STORED.exec(key)?.[1] ?? ""];
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
-  }
-
-  // src/engines/fleet.ts
-  var GENERAL_CLASS = 2;
-  function speedSteps(half) {
-    const step = half ? 5 : 10;
-    return Array.from({ length: 100 / step }, (_, i) => (i + 1) * step);
-  }
-  function nearestSpeed(percent, half) {
-    const step = half ? 5 : 10;
-    return Math.max(step, Math.min(100, Math.round(percent / step) * step));
-  }
-  var EMPTY_RESERVE = { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 0 } };
-  var PROFILES_KEY = "fleet.profiles";
-  function profileFor(profiles, bodyId) {
-    const p = profiles[String(bodyId)] ?? { reserve: structuredClone(EMPTY_RESERVE), save: null };
-    return { ...p, gate: p.gate ?? { ...p.reserve.ships }, saveReserve: p.saveReserve ?? structuredClone(EMPTY_RESERVE) };
-  }
-  function activeProfile(p, s) {
-    return {
-      ...p,
-      reserve: { ships: s.shipsOn ? p.reserve.ships : {}, resources: s.resourcesOn ? p.reserve.resources : { ...EMPTY_RESERVE.resources } },
-      gate: s.gateOn ? p.gate : {}
-    };
-  }
-  var RESERVE_SECTIONS = ["ships", "resources", "gate", "fleetsave"];
-  var positive = (ships) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
-  function sectionValue(p, section2) {
-    switch (section2) {
-      case "ships":
-        return positive(p.reserve.ships);
-      case "resources":
-        return p.reserve.resources;
-      case "gate":
-        return positive(p.gate);
-      case "fleetsave":
-        return { save: p.save, ships: positive(p.saveReserve.ships), resources: p.saveReserve.resources };
-    }
-  }
-  function canonical(v) {
-    if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
-    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
-  }
-  function sectionEmpty(p, section2) {
-    const v = sectionValue(p, section2);
-    if (section2 === "resources") return !Object.values(v).some(Boolean);
-    if (section2 === "fleetsave") return v.save === null && canonical({ ships: v.ships, resources: v.resources }) === canonical({ ships: {}, resources: EMPTY_RESERVE.resources });
-    return Object.keys(v).length === 0;
-  }
-  function sameSection(profiles, fromId, ids, section2) {
-    const mine = canonical(sectionValue(profileFor(profiles, fromId), section2));
-    return ids.filter((id) => id !== fromId && canonical(sectionValue(profileFor(profiles, id), section2)) === mine);
-  }
-  function copySections(profiles, fromId, ids, sections) {
-    const src = structuredClone(profileFor(profiles, fromId));
-    const out = { ...profiles };
-    for (const id of ids) {
-      if (id === fromId) continue;
-      const p = structuredClone(profileFor(profiles, id));
-      if (sections.includes("ships")) p.reserve.ships = { ...src.reserve.ships };
-      if (sections.includes("resources")) p.reserve.resources = { ...src.reserve.resources };
-      if (sections.includes("gate")) p.gate = { ...src.gate };
-      if (sections.includes("fleetsave")) {
-        p.save = structuredClone(src.save);
-        p.saveReserve = structuredClone(src.saveReserve);
-      }
-      out[String(id)] = p;
-    }
-    return out;
-  }
-  function shipsAfterReserve(available, reserve) {
-    const out = {};
-    for (const [id, count2] of Object.entries(available)) {
-      const n = Math.max(0, count2 - (reserve.ships[id] ?? 0));
-      if (n > 0) out[id] = n;
-    }
-    return out;
-  }
-  function resourcesAfterReserve(available, reserve, fuel) {
-    return {
-      metal: Math.max(0, Math.floor(available.metal - reserve.resources.metal)),
-      crystal: Math.max(0, Math.floor(available.crystal - reserve.resources.crystal)),
-      deuterium: Math.max(0, Math.floor(available.deuterium - fuel - reserve.resources.deuterium))
-    };
-  }
-  function resolveTarget(save, origin) {
-    return {
-      galaxy: save.galaxy ?? origin.galaxy,
-      system: save.system ?? origin.system,
-      position: save.position,
-      type: save.type
-    };
-  }
-  function parseAmount(text) {
-    const raw = text.trim().toLowerCase().replace(/\s/g, "");
-    const m = raw.match(/^([\d.,]+)([kmg])?$/);
-    if (!m) return 0;
-    const unit = m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : m[2] === "g" ? 1e9 : 1;
-    let num5 = m[1];
-    num5 = unit === 1 ? num5.replace(/[.,]/g, "") : num5.replace(",", ".");
-    const value = Number(num5) * unit;
-    return Number.isFinite(value) ? Math.floor(value) : 0;
-  }
-  var SETTINGS_KEY = "fleet.settings";
-  var DEFAULT_SETTINGS = {
-    mainShip: 203,
-    secondShip: 202,
-    transportSpeed: 100,
-    favTransport: null,
-    favDeploy: null,
-    expeditionShip: 0,
-    expeditionValue: "",
-    expeditionExtras: true,
-    expeditionBig: 0,
-    repeat: false,
-    expeditionStay: false,
-    expeditionSpread: 0,
-    expeditionSplit: false,
-    shipsOn: true,
-    resourcesOn: true,
-    gateOn: true,
-    ignoreFood: false,
-    // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
-    collectIgnoreShips: false,
-    collectDeployRes: true,
-    loadOrder: ["deuterium", "crystal", "metal"],
-    sendMode: null,
-    sendTarget: null,
-    sendPick: { metal: null, crystal: null, deuterium: null },
-    sendShips: [],
-    // Transport, as OGLight's own default (defaultMission 3 in its options).
-    defaultMission: 3,
-    skipBodies: []
-  };
-  function settingsFrom(stored) {
-    const { reserveOn, ...rest } = stored;
-    const legacy = reserveOn === void 0 ? {} : { shipsOn: reserveOn, resourcesOn: reserveOn };
-    const big = rest.expeditionBig === void 0 && rest.expeditionExtras === false ? { expeditionBig: -1 } : {};
-    return { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
-  }
-  function pickedLoad(onPlanet2, pick, fuel, capacity) {
-    const want = (k, have) => Math.max(0, Math.floor(Math.min(have, pick[k] ?? 0)));
-    let room = Math.max(0, Math.floor(capacity));
-    const deuterium = Math.min(want("deuterium", onPlanet2.deuterium - fuel), room);
-    room -= deuterium;
-    const crystal = Math.min(want("crystal", onPlanet2.crystal), room);
-    room -= crystal;
-    const metal = Math.min(want("metal", onPlanet2.metal), room);
-    return { metal, crystal, deuterium };
-  }
-  function resolveSend(t, origin) {
-    return { galaxy: t.galaxy ?? origin.galaxy, system: t.system ?? origin.system, position: t.position, type: t.type };
-  }
-  function parseCoords(text) {
-    const parts = text.trim().split(/[^\d]+/).filter(Boolean).map(Number);
-    return parts.length === 3 && parts.every((n) => n > 0) ? parts : null;
-  }
-  var DELIVERY_KEY = "plan.delivery";
-  function deliveryLoad(onPlanet2, reserve, fuel, capacity, need) {
-    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
-    let room = Math.max(0, Math.floor(capacity));
-    const take = (a, b) => Math.max(0, Math.floor(Math.min(a, b, room)));
-    const deuterium = take(free.deuterium, Math.ceil(need.deuterium));
-    room -= deuterium;
-    const crystal = take(free.crystal, Math.ceil(need.crystal));
-    room -= crystal;
-    const metal = take(free.metal, Math.ceil(need.metal));
-    return { metal, crystal, deuterium };
-  }
-  var CARGO_SHIPS = [203, 202, 219, 209, 210];
-  function cargoShipsFor(amount, stock2, main2, second) {
-    return cargoMix(amount, [main2, second], stock2).ships;
-  }
-  function cargoMix(amount, order, stock2, minimum = {}) {
-    const ships = {};
-    let left = Math.max(0, amount);
-    let lastCapacity = 0;
-    for (const id of new Set(order)) {
-      const s = stock2.find((x) => x.id === id);
-      if (!id || !s) continue;
-      if (s.capacity > 0) lastCapacity = s.capacity;
-      const need = s.capacity > 0 ? Math.ceil(left / s.capacity) : 0;
-      const n = Math.min(Math.max(0, s.available), Math.max(need, minimum[id] ?? 0));
-      if (n <= 0) continue;
-      ships[id] = n;
-      left -= n * s.capacity;
-    }
-    return { ships, missing: left > 0 && lastCapacity > 0 ? Math.ceil(left / lastCapacity) : 0 };
-  }
-  function cargoLoad(onPlanet2, reserve, fuel, capacity, order = GAME_ORDER) {
-    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
-    let room = Math.max(0, Math.floor(capacity));
-    const out = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const k of validOrder(order)) {
-      out[k] = Math.max(0, Math.floor(Math.min(free[k], room)));
-      room -= out[k];
-    }
-    return out;
-  }
-  var GAME_ORDER = ["deuterium", "crystal", "metal"];
-  var LOAD_ORDERS = [
-    ["deuterium", "crystal", "metal"],
-    ["deuterium", "metal", "crystal"],
-    ["crystal", "deuterium", "metal"],
-    ["crystal", "metal", "deuterium"],
-    ["metal", "crystal", "deuterium"],
-    ["metal", "deuterium", "crystal"]
-  ];
-  function validOrder(order) {
-    const ok = Array.isArray(order) && order.length === 3 && ["metal", "crystal", "deuterium"].every((k) => order.includes(k));
-    return ok ? order : GAME_ORDER;
-  }
-  var EXPEDITION_TABLE = [
-    { topScore: 1e4, base: 10, max: 4e4 },
-    { topScore: 1e5, base: 125, max: 5e5 },
-    { topScore: 1e6, base: 300, max: 12e5 },
-    { topScore: 5e6, base: 450, max: 18e5 },
-    { topScore: 25e6, base: 600, max: 24e5 },
-    { topScore: 5e7, base: 750, max: 3e6 },
-    { topScore: 75e6, base: 900, max: 36e5 },
-    { topScore: 1e8, base: 1050, max: 42e5 },
-    { topScore: Infinity, base: 1250, max: 5e6 }
-  ];
-  function expeditionMax(o) {
-    const row2 = EXPEDITION_TABLE.find((r) => r.topScore >= (o.topScore ?? Infinity));
-    const factor = (o.characterClass === 3 ? 3 : 2) * o.economySpeed;
-    const classBoost = o.characterClass === 3 ? o.classBooster : 0;
-    const bonus = (1 + classBoost) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
-    return { base: row2.base, max: Math.round(row2.max * factor * bonus) };
-  }
-  var EXPEDITION_MAX_KEY = "fleet.expeditionMax";
-  function expeditionTarget(calculated, value) {
-    const v = value.trim();
-    if (!v) return calculated;
-    if (v.endsWith("%")) return Math.round(calculated * (parseAmount(v.slice(0, -1)) || 0) / 100);
-    return parseAmount(v) || calculated;
-  }
-  var EXPEDITION_FACTOR = { 202: 1, 203: 3, 219: 5.75 };
-  var EXPEDITION_FILLERS = [218, 213, 211, 215, 207, 206, 205, 204];
-  function expeditionSystem(system, spread, u, rand = Math.random) {
-    const n = Math.max(0, Math.floor(spread || 0));
-    const size = Math.max(1, u.systems);
-    if (!n) return system;
-    const s = system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n;
-    if (u.donut) return ((s - 1) % size + size) % size + 1;
-    return Math.min(size, Math.max(1, s));
-  }
-  function freeExpeditionSlots(used, max) {
-    return Math.max(1, (max || 0) - (used || 0));
-  }
-  function expeditionShare(available, slots) {
-    if (available <= 0) return 0;
-    return Math.max(1, Math.floor(available / Math.max(1, slots)));
-  }
-  function expeditionFleet(stock2, o) {
-    const avail = (id) => {
-      const n = stock2.find((s) => s.id === id)?.available ?? 0;
-      return o.slots && [219, 203, 202].includes(id) ? expeditionShare(n, o.slots) : n;
-    };
-    const has = (id) => (stock2.find((s) => s.id === id)?.available ?? 0) > 0;
-    const need = (id) => {
-      const s = stock2.find((x) => x.id === id);
-      if (!s || s.capacity <= 0) return Infinity;
-      return Math.max(Math.ceil(o.base / (EXPEDITION_FACTOR[id] ?? 1)), Math.ceil(o.target / s.capacity));
-    };
-    let ship = o.ship;
-    if (!ship) {
-      const options = [219, 203, 202].filter(has);
-      ship = options.find((id) => avail(id) >= need(id)) ?? options.sort((a, b) => {
-        const cap = (id) => avail(id) * stock2.find((x) => x.id === id).capacity;
-        return cap(b) - cap(a);
-      })[0] ?? 0;
-    }
-    const out = {};
-    if (ship && has(ship)) out[ship] = Math.min(avail(ship), need(ship));
-    const big = o.big ?? (o.extras ? 0 : -1);
-    if (big !== -1) {
-      const filler = big > 0 && big !== ship && has(big) ? big : EXPEDITION_FILLERS.find((id) => id !== ship && has(id));
-      if (filler) out[filler] = 1;
-    }
-    if (o.extras) {
-      if (ship !== 210 && has(210)) out[210] = 1;
-      if (ship !== 219 && has(219)) out[219] = 1;
-    }
-    return out;
-  }
-  function nextBody(list, current3, opts = {}) {
-    const isMoon2 = list.some((b) => b.moonId === current3);
-    const ids = list.filter((b) => isMoon2 || opts.onlyWithMoon ? b.moonId !== null : b.planetId !== null).map((b) => isMoon2 ? b.moonId : b.planetId);
-    const i = ids.indexOf(current3);
-    if (i < 0) return null;
-    for (let k = 1; k < ids.length; k++) {
-      const step = opts.backwards ? -k : k;
-      const id = ids[((i + step) % ids.length + ids.length) % ids.length];
-      if (id !== opts.skip && !opts.skipIds?.includes(id)) return id;
-    }
-    return null;
-  }
-  var LAST_FLEET_KEY = "fleet.last";
-  var ACS_MAX_DELAY = 0.3;
-  function acsTiming(arrival, now, flight) {
-    if (!(arrival > 0) || !(flight > 0)) return null;
-    const left = arrival - now;
-    const sendBy = arrival - flight / (1 + ACS_MAX_DELAY);
-    const state = flight > left * (1 + ACS_MAX_DELAY) ? "tooLate" : flight > left ? "delays" : "onTime";
-    return { delay: Math.max(0, flight - left), sendBy, spare: sendBy - now, state };
-  }
-  function clockSpan(ms) {
-    const s = Math.max(0, Math.floor(ms / 1e3));
-    return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-  }
-
-  // src/engines/carry-over.ts
-  var KEY = /^(future:[^:]+:\d+):(.+)$/;
-  var CARRY_COPY = [
-    "planetMenu.totals",
-    "planetMenu.fleet",
-    "planetMenu.totalView",
-    "planetMenu.gameTips",
-    "keys.map",
-    "keys.touch",
-    "msg.expStyle",
-    "msg.fold",
-    "spy.view",
-    "spy.shared",
-    "galaxy.bigDebris",
-    "exp.kind",
-    "exp.period",
-    "settings.tab",
-    "sim.tool",
-    "remind.desktop",
-    "dash.rates",
-    "dash.investExclude"
-  ];
-  var MARKS_VIEW = "marks.view";
-  var split = (key) => {
-    const m = KEY.exec(key);
-    return m ? [m[1], m[2]] : null;
-  };
-  var universeOf = (ns) => ns.split(":")[1].replace(/\.ogame\.gameforge\.com$/, "");
-  function carrySources(data, current3) {
-    const found = /* @__PURE__ */ new Map();
-    for (const [key, value] of Object.entries(data)) {
-      const parts = split(key);
-      if (!parts || parts[0] === current3) continue;
-      const [ns, sub] = parts;
-      const s = found.get(ns) ?? { ns, universe: universeOf(ns), player: ns.split(":")[2], journal: 0, days: 0 };
-      if (sub === JOURNAL_KEY && value && typeof value === "object") s.journal = Object.keys(value).length;
-      if (sub === HISTORY_KEY && Array.isArray(value)) s.days = value.length;
-      found.set(ns, s);
-    }
-    const brings = (s) => s.journal || s.days || [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, ARCHIVE_KEY].some((k) => `${s.ns}:${k}` in data);
-    return [...found.values()].filter(brings);
-  }
-  function carryOver(data, from, here, now) {
-    var _a;
-    const src = (key) => data[`${from}:${key}`];
-    const tag = `@${universeOf(from)}`;
-    const tagged = (id) => !id || id.endsWith(tag) ? id : `${id}${tag}`;
-    const writes = {};
-    let settings = 0;
-    for (const key of CARRY_COPY) {
-      if (src(key) === void 0) continue;
-      writes[key] = src(key);
-      settings++;
-    }
-    const view2 = src(MARKS_VIEW);
-    if (view2 && typeof view2 === "object") {
-      writes[MARKS_VIEW] = { ...view2, player: null };
-      settings++;
-    }
-    const fleet = src(SETTINGS_KEY);
-    if (fleet && typeof fleet === "object") {
-      writes[SETTINGS_KEY] = { ...settingsFrom(fleet), favTransport: null, favDeploy: null, sendTarget: null, sendMode: null, skipBodies: [] };
-      settings++;
-    }
-    let journal = 0;
-    const oldJournal = src(JOURNAL_KEY);
-    if (oldJournal && typeof oldJournal === "object") {
-      const mine = here(JOURNAL_KEY) ?? {};
-      const next = { ...mine };
-      for (const [id, e] of Object.entries(oldJournal)) {
-        const key = tagged(id);
-        if (!(key in mine)) next[key] = { ...e, coords: null };
-      }
-      const kept = trim(next, now);
-      journal = Object.keys(kept).filter((k) => !(k in mine)).length;
-      if (journal) writes[JOURNAL_KEY] = kept;
-    }
-    let days2 = 0;
-    const oldHistory = src(HISTORY_KEY);
-    if (Array.isArray(oldHistory)) {
-      const mine = here(HISTORY_KEY) ?? [];
-      const have = new Set(mine.map((d) => d.day));
-      const added = oldHistory.filter((d) => d?.day && !have.has(d.day));
-      days2 = added.length;
-      if (days2) writes[HISTORY_KEY] = [...mine, ...added].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).slice(-HISTORY_MAX);
-    }
-    const mults = src(MULT_KEY);
-    if (mults && typeof mults === "object") writes[MULT_KEY] = { ...mults, ...here(MULT_KEY) ?? {} };
-    let orion = 0;
-    const oldArchive = src(ARCHIVE_KEY);
-    if (oldArchive && typeof oldArchive === "object") {
-      const a = loadArchive(oldArchive);
-      const mine = loadArchive(here(ARCHIVE_KEY));
-      const entries = { ...mine.entries };
-      for (const e of Object.values(a.entries)) {
-        const id = tagged(e.id);
-        if (entries[id]) continue;
-        const ended = e.status === "running" ? { status: e.collections.length ? "collected" : "expired", endedAt: e.lastSeen || now } : {};
-        entries[id] = { ...e, ...ended, id, coords: "", located: false };
-        orion++;
-      }
-      const battles = { ...mine.battles };
-      for (const [id, b] of Object.entries(a.battles)) battles[_a = tagged(id)] ?? (battles[_a] = { ...b, entry: tagged(b.entry), coords: "" });
-      const fuelSeen = new Set(mine.fuel.filter((f) => !f.coords).map((f) => `${f.at}|${f.deut}`));
-      const fuel = [...mine.fuel, ...a.fuel.filter((f) => !fuelSeen.has(`${f.at}|${f.deut}`)).map((f) => ({ ...f, coords: "" }))];
-      if (orion || fuel.length > mine.fuel.length || Object.keys(battles).length > Object.keys(mine.battles).length) writes[ARCHIVE_KEY] = { ...mine, entries, battles, fuel };
-    }
-    return { writes, settings, journal, days: days2, orion };
   }
 
   // src/core/idle-saver.ts
@@ -2257,8 +1831,10 @@
     "settings.backupExport": "Esporta",
     "settings.backupImport": "Importa",
     "settings.backupSaved": "Salvati {n} valori nel file",
-    "settings.backupRestored": "Ripristinati {n} valori: ricarica la pagina",
+    "settings.backupRestored": "{n} valori importati: ricarica la pagina",
     "settings.backupBad": "Il file non è un backup di Future",
+    "settings.statsHint": "Il backup di un altro dispositivo: ne prende solo diario, storico e Orion, senza doppi.",
+    "settings.statsJoin": "Unisci statistiche",
     "dash.tab.history": "Storico",
     "dash.historyEmpty": "Lo storico si riempie da solo: un punto al giorno ogni volta che apri la Panoramica. Torna domani per vedere le prime variazioni.",
     "dash.historySpan": "Ultimi {n} g",
@@ -2382,16 +1958,6 @@
     "settings.oglightImport": "Importa export",
     "settings.oglightDone": "Da OGLight: {players} giocatori, {seen} posizioni, {exp} spedizioni e {raids} raid su {days} giorni. Ricarica la pagina.",
     "settings.backupImportHint": "Un backup di Future o il file «Export data» di OGLight (dello stesso universo)",
-    "settings.carry": "Da un altro universo",
-    "settings.carryHint": "Per le fusioni: porta qui impostazioni, diario di spedizioni e raid, storico e Orion. Le impostazioni sostituiscono quelle di qui, le statistiche si sommano. Coordinate, bersagli, piani e regole dei pianeti restano là.",
-    "settings.carryLocal": "Da questo browser",
-    "settings.carryFile": "Da un backup",
-    "settings.carryNone": "In questo browser non c'è un altro universo: scegli un backup.",
-    "settings.carryNoneFile": "Nel backup non c'è un altro universo.",
-    "settings.carrySource": "{universe} · giocatore {player}",
-    "settings.carrySourceHint": "{n} spedizioni e raid, {days} giorni di storico",
-    "settings.carryDo": "Porta qui",
-    "settings.carryDone": "Portati: {settings} impostazioni, {exp} spedizioni e raid, {days} giorni di storico, {orion} anomalie. Ricarica la pagina.",
     "settings.reset.stats": "Azzera le statistiche",
     "settings.reset.statsHint": "Svuota diario di spedizioni e raid, storico di punti e produzione e Orion di questo universo. I rapporti ancora nella posta verranno riletti. Prima fai un Esporta.",
     "settings.reset.settings": "Azzera le impostazioni",
@@ -2464,7 +2030,7 @@
     "settings.sharedHint": "Mostra nella tabella spiate anche i rapporti condivisi in Comunicazione, segnati con «ally».",
     "settings.fold": "Testo del gioco ripiegato",
     "settings.foldHint": "Nasconde il testo lungo di spedizioni e trasporti sotto il riepilogo; un clic sul riepilogo lo riapre.",
-    "settings.backupHint": "Esporta tutti i dati di Future in un file, o li ripristina da un file. Le statistiche (diario, storico, Orion) si uniscono: ciò che ha registrato solo questo dispositivo resta.",
+    "settings.backupHint": "Tutto Future. L'import sostituisce impostazioni e piano; le statistiche si uniscono.",
     "spy.col.actionsName": "Azioni",
     "hs.ptreAge": "Differenza dalla classifica PTRE del {time}",
     "hs.sincePtre": "{n} punti dalla classifica PTRE del {time}",
@@ -3465,6 +3031,8 @@
     "settings.backupSaved": "Saved {n} values to the file",
     "settings.backupRestored": "Restored {n} values: reload the page",
     "settings.backupBad": "The file is not a Future backup",
+    "settings.statsHint": "Another device's backup: only its journal, history and Orion are taken, without doubles.",
+    "settings.statsJoin": "Join statistics",
     "dash.tab.history": "History",
     "dash.historyEmpty": "The history fills itself: one point a day whenever you open the Overview. Come back tomorrow to see the first changes.",
     "dash.historySpan": "Last {n} d",
@@ -3588,16 +3156,6 @@
     "settings.oglightImport": "Import export",
     "settings.oglightDone": "From OGLight: {players} players, {seen} positions, {exp} expeditions and {raids} raids over {days} days. Reload the page.",
     "settings.backupImportHint": "A Future backup or OGLight's “Export data” file (same universe)",
-    "settings.carry": "From another universe",
-    "settings.carryHint": "For server merges: brings over settings, the expedition and raid journal, history and Orion. Settings replace the ones here, statistics add up. Coordinates, targets, plans and body rules stay behind.",
-    "settings.carryLocal": "From this browser",
-    "settings.carryFile": "From a backup",
-    "settings.carryNone": "No other universe in this browser: pick a backup.",
-    "settings.carryNoneFile": "The backup holds no other universe.",
-    "settings.carrySource": "{universe} · player {player}",
-    "settings.carrySourceHint": "{n} expeditions and raids, {days} days of history",
-    "settings.carryDo": "Bring here",
-    "settings.carryDone": "Brought over: {settings} settings, {exp} expeditions and raids, {days} days of history, {orion} anomalies. Reload the page.",
     "settings.reset.stats": "Reset statistics",
     "settings.reset.statsHint": "Empties this universe's expedition and raid journal, points and production history and Orion. Reports still in your inbox will be read again. Export first.",
     "settings.reset.settings": "Reset settings",
@@ -3670,7 +3228,7 @@
     "settings.sharedHint": "Also shows in the spy table the reports shared in Communication, marked «ally».",
     "settings.fold": "Game text folded",
     "settings.foldHint": "Hides the long text of expeditions and transports under the summary; a click on the summary opens it.",
-    "settings.backupHint": "Saves all Future data to a file, or restores it from one. Statistics (journal, history, Orion) are merged: what only this device logged stays.",
+    "settings.backupHint": "All of Future. Importing replaces settings and plan; statistics are joined.",
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Difference from PTRE's ranking of {time}",
     "hs.sincePtre": "{n} points since PTRE's ranking of {time}",
@@ -4671,6 +4229,8 @@
     "settings.backupSaved": "{n} valeurs enregistrées dans le fichier",
     "settings.backupRestored": "{n} valeurs restaurées : rechargez la page",
     "settings.backupBad": "Ce fichier n'est pas une sauvegarde de Future",
+    "settings.statsHint": "La sauvegarde d'un autre appareil : seuls journal, historique et Orion, sans doublons.",
+    "settings.statsJoin": "Fusionner les stats",
     "dash.tab.history": "Historique",
     "dash.historyEmpty": "L'historique se remplit tout seul : un point par jour chaque fois que vous ouvrez la Vue d'ensemble. Revenez demain pour voir les premières variations.",
     "dash.historySpan": "{n} derniers j",
@@ -4794,16 +4354,6 @@
     "settings.oglightImport": "Importer l'export",
     "settings.oglightDone": "Depuis OGLight : {players} joueurs, {seen} positions, {exp} expéditions et {raids} raids sur {days} jours. Rechargez la page.",
     "settings.backupImportHint": "Une sauvegarde Future ou le fichier « Export data » d'OGLight (même univers)",
-    "settings.carry": "Depuis un autre univers",
-    "settings.carryHint": "Pour les fusions : reprend les réglages, le journal des expéditions et raids, l'historique et Orion. Les réglages remplacent ceux d'ici, les statistiques s'additionnent. Coordonnées, cibles, plans et règles des planètes restent là-bas.",
-    "settings.carryLocal": "Depuis ce navigateur",
-    "settings.carryFile": "Depuis une sauvegarde",
-    "settings.carryNone": "Aucun autre univers dans ce navigateur : choisis une sauvegarde.",
-    "settings.carryNoneFile": "La sauvegarde ne contient aucun autre univers.",
-    "settings.carrySource": "{universe} · joueur {player}",
-    "settings.carrySourceHint": "{n} expéditions et raids, {days} jours d'historique",
-    "settings.carryDo": "Amener ici",
-    "settings.carryDone": "Repris : {settings} réglages, {exp} expéditions et raids, {days} jours d'historique, {orion} anomalies. Recharge la page.",
     "settings.reset.stats": "Remettre à zéro les statistiques",
     "settings.reset.statsHint": "Vide le journal des expéditions et raids, l'historique des points et de la production et Orion de cet univers. Les rapports encore dans ta messagerie seront relus. Exporte d'abord.",
     "settings.reset.settings": "Remettre à zéro les réglages",
@@ -4876,7 +4426,7 @@
     "settings.sharedHint": "Affiche aussi dans le tableau les rapports partagés dans Communication, marqués « ally ».",
     "settings.fold": "Texte du jeu replié",
     "settings.foldHint": "Cache le long texte des expéditions et transports sous le résumé ; un clic sur le résumé le rouvre.",
-    "settings.backupHint": "Enregistre toutes les données de Future dans un fichier, ou les restaure. Les statistiques (journal, historique, Orion) sont fusionnées : ce que seul cet appareil a enregistré reste.",
+    "settings.backupHint": "Tout Future. L'import remplace réglages et plan ; les statistiques sont fusionnées.",
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Différence depuis le classement PTRE du {time}",
     "hs.sincePtre": "{n} points depuis le classement PTRE du {time}",
@@ -5877,6 +5427,8 @@
     "settings.backupSaved": "{n} Werte in der Datei gespeichert",
     "settings.backupRestored": "{n} Werte wiederhergestellt: Seite neu laden",
     "settings.backupBad": "Die Datei ist keine Future-Sicherung",
+    "settings.statsHint": "Backup eines anderen Geräts: nur Journal, Verlauf und Orion, ohne Doppelte.",
+    "settings.statsJoin": "Statistiken zusammenführen",
     "dash.tab.history": "Verlauf",
     "dash.historyEmpty": "Der Verlauf füllt sich von selbst: ein Punkt pro Tag, wann immer du die Übersicht öffnest. Komm morgen wieder, um die ersten Änderungen zu sehen.",
     "dash.historySpan": "Letzte {n} T",
@@ -6000,16 +5552,6 @@
     "settings.oglightImport": "Export importieren",
     "settings.oglightDone": "Aus OGLight: {players} Spieler, {seen} Positionen, {exp} Expeditionen und {raids} Raids an {days} Tagen. Seite neu laden.",
     "settings.backupImportHint": "Ein Future-Backup oder die „Export data“-Datei von OGLight (gleiches Universum)",
-    "settings.carry": "Aus einem anderen Universum",
-    "settings.carryHint": "Für Fusionen: übernimmt Einstellungen, Tagebuch der Expeditionen und Raids, Verlauf und Orion. Einstellungen ersetzen die hiesigen, Statistiken werden addiert. Koordinaten, Ziele, Pläne und Regeln der Planeten bleiben dort.",
-    "settings.carryLocal": "Aus diesem Browser",
-    "settings.carryFile": "Aus einem Backup",
-    "settings.carryNone": "Kein anderes Universum in diesem Browser: wähle ein Backup.",
-    "settings.carryNoneFile": "Im Backup ist kein anderes Universum.",
-    "settings.carrySource": "{universe} · Spieler {player}",
-    "settings.carrySourceHint": "{n} Expeditionen und Raids, {days} Tage Verlauf",
-    "settings.carryDo": "Hierher holen",
-    "settings.carryDone": "Übernommen: {settings} Einstellungen, {exp} Expeditionen und Raids, {days} Tage Verlauf, {orion} Anomalien. Lade die Seite neu.",
     "settings.reset.stats": "Statistiken zurücksetzen",
     "settings.reset.statsHint": "Leert das Expeditions- und Raid-Journal, den Punkte- und Produktionsverlauf und Orion dieses Universums. Berichte, die noch im Posteingang liegen, werden erneut gelesen. Vorher exportieren.",
     "settings.reset.settings": "Einstellungen zurücksetzen",
@@ -6082,7 +5624,7 @@
     "settings.sharedHint": "Zeigt in der Tabelle auch die in Kommunikation geteilten Berichte, markiert mit «ally».",
     "settings.fold": "Spieltext eingeklappt",
     "settings.foldHint": "Versteckt den langen Text von Expeditionen und Transporten unter der Zusammenfassung; ein Klick öffnet ihn.",
-    "settings.backupHint": "Speichert alle Future-Daten in einer Datei oder stellt sie wieder her. Statistiken (Journal, Verlauf, Orion) werden zusammengeführt: was nur dieses Gerät erfasst hat, bleibt.",
+    "settings.backupHint": "Ganz Future. Der Import ersetzt Einstellungen und Plan; Statistiken werden zusammengeführt.",
     "spy.col.actionsName": "Aktionen",
     "hs.ptreAge": "Unterschied zur PTRE-Rangliste vom {time}",
     "hs.sincePtre": "{n} Punkte seit der PTRE-Rangliste vom {time}",
@@ -6961,6 +6503,339 @@
     });
     observer.observe(field, { childList: true, characterData: true, subtree: true });
   }
+
+  // src/engines/fleet.ts
+  var GENERAL_CLASS = 2;
+  function speedSteps(half) {
+    const step = half ? 5 : 10;
+    return Array.from({ length: 100 / step }, (_, i) => (i + 1) * step);
+  }
+  function nearestSpeed(percent, half) {
+    const step = half ? 5 : 10;
+    return Math.max(step, Math.min(100, Math.round(percent / step) * step));
+  }
+  var EMPTY_RESERVE = { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 0 } };
+  var PROFILES_KEY = "fleet.profiles";
+  function profileFor(profiles, bodyId) {
+    const p = profiles[String(bodyId)] ?? { reserve: structuredClone(EMPTY_RESERVE), save: null };
+    return { ...p, gate: p.gate ?? { ...p.reserve.ships }, saveReserve: p.saveReserve ?? structuredClone(EMPTY_RESERVE) };
+  }
+  function activeProfile(p, s) {
+    return {
+      ...p,
+      reserve: { ships: s.shipsOn ? p.reserve.ships : {}, resources: s.resourcesOn ? p.reserve.resources : { ...EMPTY_RESERVE.resources } },
+      gate: s.gateOn ? p.gate : {}
+    };
+  }
+  var RESERVE_SECTIONS = ["ships", "resources", "gate", "fleetsave"];
+  var positive = (ships) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
+  function sectionValue(p, section2) {
+    switch (section2) {
+      case "ships":
+        return positive(p.reserve.ships);
+      case "resources":
+        return p.reserve.resources;
+      case "gate":
+        return positive(p.gate);
+      case "fleetsave":
+        return { save: p.save, ships: positive(p.saveReserve.ships), resources: p.saveReserve.resources };
+    }
+  }
+  function canonical(v) {
+    if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
+    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
+  }
+  function sectionEmpty(p, section2) {
+    const v = sectionValue(p, section2);
+    if (section2 === "resources") return !Object.values(v).some(Boolean);
+    if (section2 === "fleetsave") return v.save === null && canonical({ ships: v.ships, resources: v.resources }) === canonical({ ships: {}, resources: EMPTY_RESERVE.resources });
+    return Object.keys(v).length === 0;
+  }
+  function sameSection(profiles, fromId, ids, section2) {
+    const mine = canonical(sectionValue(profileFor(profiles, fromId), section2));
+    return ids.filter((id) => id !== fromId && canonical(sectionValue(profileFor(profiles, id), section2)) === mine);
+  }
+  function copySections(profiles, fromId, ids, sections) {
+    const src = structuredClone(profileFor(profiles, fromId));
+    const out = { ...profiles };
+    for (const id of ids) {
+      if (id === fromId) continue;
+      const p = structuredClone(profileFor(profiles, id));
+      if (sections.includes("ships")) p.reserve.ships = { ...src.reserve.ships };
+      if (sections.includes("resources")) p.reserve.resources = { ...src.reserve.resources };
+      if (sections.includes("gate")) p.gate = { ...src.gate };
+      if (sections.includes("fleetsave")) {
+        p.save = structuredClone(src.save);
+        p.saveReserve = structuredClone(src.saveReserve);
+      }
+      out[String(id)] = p;
+    }
+    return out;
+  }
+  function shipsAfterReserve(available, reserve) {
+    const out = {};
+    for (const [id, count2] of Object.entries(available)) {
+      const n = Math.max(0, count2 - (reserve.ships[id] ?? 0));
+      if (n > 0) out[id] = n;
+    }
+    return out;
+  }
+  function resourcesAfterReserve(available, reserve, fuel) {
+    return {
+      metal: Math.max(0, Math.floor(available.metal - reserve.resources.metal)),
+      crystal: Math.max(0, Math.floor(available.crystal - reserve.resources.crystal)),
+      deuterium: Math.max(0, Math.floor(available.deuterium - fuel - reserve.resources.deuterium))
+    };
+  }
+  function resolveTarget(save, origin) {
+    return {
+      galaxy: save.galaxy ?? origin.galaxy,
+      system: save.system ?? origin.system,
+      position: save.position,
+      type: save.type
+    };
+  }
+  function parseAmount(text) {
+    const raw = text.trim().toLowerCase().replace(/\s/g, "");
+    const m = raw.match(/^([\d.,]+)([kmg])?$/);
+    if (!m) return 0;
+    const unit = m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : m[2] === "g" ? 1e9 : 1;
+    let num5 = m[1];
+    num5 = unit === 1 ? num5.replace(/[.,]/g, "") : num5.replace(",", ".");
+    const value = Number(num5) * unit;
+    return Number.isFinite(value) ? Math.floor(value) : 0;
+  }
+  var SETTINGS_KEY = "fleet.settings";
+  var DEFAULT_SETTINGS = {
+    mainShip: 203,
+    secondShip: 202,
+    transportSpeed: 100,
+    favTransport: null,
+    favDeploy: null,
+    expeditionShip: 0,
+    expeditionValue: "",
+    expeditionExtras: true,
+    expeditionBig: 0,
+    repeat: false,
+    expeditionStay: false,
+    expeditionSpread: 0,
+    expeditionSplit: false,
+    shipsOn: true,
+    resourcesOn: true,
+    gateOn: true,
+    ignoreFood: false,
+    // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
+    collectIgnoreShips: false,
+    collectDeployRes: true,
+    loadOrder: ["deuterium", "crystal", "metal"],
+    sendMode: null,
+    sendTarget: null,
+    sendPick: { metal: null, crystal: null, deuterium: null },
+    sendShips: [],
+    // Transport, as OGLight's own default (defaultMission 3 in its options).
+    defaultMission: 3,
+    skipBodies: []
+  };
+  function settingsFrom(stored) {
+    const { reserveOn, ...rest } = stored;
+    const legacy = reserveOn === void 0 ? {} : { shipsOn: reserveOn, resourcesOn: reserveOn };
+    const big = rest.expeditionBig === void 0 && rest.expeditionExtras === false ? { expeditionBig: -1 } : {};
+    return { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
+  }
+  function pickedLoad(onPlanet2, pick, fuel, capacity) {
+    const want = (k, have) => Math.max(0, Math.floor(Math.min(have, pick[k] ?? 0)));
+    let room = Math.max(0, Math.floor(capacity));
+    const deuterium = Math.min(want("deuterium", onPlanet2.deuterium - fuel), room);
+    room -= deuterium;
+    const crystal = Math.min(want("crystal", onPlanet2.crystal), room);
+    room -= crystal;
+    const metal = Math.min(want("metal", onPlanet2.metal), room);
+    return { metal, crystal, deuterium };
+  }
+  function resolveSend(t, origin) {
+    return { galaxy: t.galaxy ?? origin.galaxy, system: t.system ?? origin.system, position: t.position, type: t.type };
+  }
+  function parseCoords(text) {
+    const parts = text.trim().split(/[^\d]+/).filter(Boolean).map(Number);
+    return parts.length === 3 && parts.every((n) => n > 0) ? parts : null;
+  }
+  var DELIVERY_KEY = "plan.delivery";
+  function deliveryLoad(onPlanet2, reserve, fuel, capacity, need) {
+    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
+    let room = Math.max(0, Math.floor(capacity));
+    const take = (a, b) => Math.max(0, Math.floor(Math.min(a, b, room)));
+    const deuterium = take(free.deuterium, Math.ceil(need.deuterium));
+    room -= deuterium;
+    const crystal = take(free.crystal, Math.ceil(need.crystal));
+    room -= crystal;
+    const metal = take(free.metal, Math.ceil(need.metal));
+    return { metal, crystal, deuterium };
+  }
+  var CARGO_SHIPS = [203, 202, 219, 209, 210];
+  function cargoShipsFor(amount, stock2, main2, second) {
+    return cargoMix(amount, [main2, second], stock2).ships;
+  }
+  function cargoMix(amount, order, stock2, minimum = {}) {
+    const ships = {};
+    let left = Math.max(0, amount);
+    let lastCapacity = 0;
+    for (const id of new Set(order)) {
+      const s = stock2.find((x) => x.id === id);
+      if (!id || !s) continue;
+      if (s.capacity > 0) lastCapacity = s.capacity;
+      const need = s.capacity > 0 ? Math.ceil(left / s.capacity) : 0;
+      const n = Math.min(Math.max(0, s.available), Math.max(need, minimum[id] ?? 0));
+      if (n <= 0) continue;
+      ships[id] = n;
+      left -= n * s.capacity;
+    }
+    return { ships, missing: left > 0 && lastCapacity > 0 ? Math.ceil(left / lastCapacity) : 0 };
+  }
+  function cargoLoad(onPlanet2, reserve, fuel, capacity, order = GAME_ORDER) {
+    const free = resourcesAfterReserve(onPlanet2, reserve, fuel);
+    let room = Math.max(0, Math.floor(capacity));
+    const out = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const k of validOrder(order)) {
+      out[k] = Math.max(0, Math.floor(Math.min(free[k], room)));
+      room -= out[k];
+    }
+    return out;
+  }
+  var GAME_ORDER = ["deuterium", "crystal", "metal"];
+  var LOAD_ORDERS = [
+    ["deuterium", "crystal", "metal"],
+    ["deuterium", "metal", "crystal"],
+    ["crystal", "deuterium", "metal"],
+    ["crystal", "metal", "deuterium"],
+    ["metal", "crystal", "deuterium"],
+    ["metal", "deuterium", "crystal"]
+  ];
+  function validOrder(order) {
+    const ok = Array.isArray(order) && order.length === 3 && ["metal", "crystal", "deuterium"].every((k) => order.includes(k));
+    return ok ? order : GAME_ORDER;
+  }
+  var EXPEDITION_TABLE = [
+    { topScore: 1e4, base: 10, max: 4e4 },
+    { topScore: 1e5, base: 125, max: 5e5 },
+    { topScore: 1e6, base: 300, max: 12e5 },
+    { topScore: 5e6, base: 450, max: 18e5 },
+    { topScore: 25e6, base: 600, max: 24e5 },
+    { topScore: 5e7, base: 750, max: 3e6 },
+    { topScore: 75e6, base: 900, max: 36e5 },
+    { topScore: 1e8, base: 1050, max: 42e5 },
+    { topScore: Infinity, base: 1250, max: 5e6 }
+  ];
+  function expeditionMax(o) {
+    const row2 = EXPEDITION_TABLE.find((r) => r.topScore >= (o.topScore ?? Infinity));
+    const factor = (o.characterClass === 3 ? 3 : 2) * o.economySpeed;
+    const classBoost = o.characterClass === 3 ? o.classBooster : 0;
+    const bonus = (1 + classBoost) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
+    return { base: row2.base, max: Math.round(row2.max * factor * bonus) };
+  }
+  var EXPEDITION_MAX_KEY = "fleet.expeditionMax";
+  function expeditionTarget(calculated, value) {
+    const v = value.trim();
+    if (!v) return calculated;
+    if (v.endsWith("%")) return Math.round(calculated * (parseAmount(v.slice(0, -1)) || 0) / 100);
+    return parseAmount(v) || calculated;
+  }
+  var EXPEDITION_FACTOR = { 202: 1, 203: 3, 219: 5.75 };
+  var EXPEDITION_FILLERS = [218, 213, 211, 215, 207, 206, 205, 204];
+  function expeditionSystem(system, spread, u, rand = Math.random) {
+    const n = Math.max(0, Math.floor(spread || 0));
+    const size = Math.max(1, u.systems);
+    if (!n) return system;
+    const s = system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n;
+    if (u.donut) return ((s - 1) % size + size) % size + 1;
+    return Math.min(size, Math.max(1, s));
+  }
+  function freeExpeditionSlots(used, max) {
+    return Math.max(1, (max || 0) - (used || 0));
+  }
+  function expeditionShare(available, slots) {
+    if (available <= 0) return 0;
+    return Math.max(1, Math.floor(available / Math.max(1, slots)));
+  }
+  function expeditionFleet(stock2, o) {
+    const avail = (id) => {
+      const n = stock2.find((s) => s.id === id)?.available ?? 0;
+      return o.slots && [219, 203, 202].includes(id) ? expeditionShare(n, o.slots) : n;
+    };
+    const has = (id) => (stock2.find((s) => s.id === id)?.available ?? 0) > 0;
+    const need = (id) => {
+      const s = stock2.find((x) => x.id === id);
+      if (!s || s.capacity <= 0) return Infinity;
+      return Math.max(Math.ceil(o.base / (EXPEDITION_FACTOR[id] ?? 1)), Math.ceil(o.target / s.capacity));
+    };
+    let ship = o.ship;
+    if (!ship) {
+      const options = [219, 203, 202].filter(has);
+      ship = options.find((id) => avail(id) >= need(id)) ?? options.sort((a, b) => {
+        const cap = (id) => avail(id) * stock2.find((x) => x.id === id).capacity;
+        return cap(b) - cap(a);
+      })[0] ?? 0;
+    }
+    const out = {};
+    if (ship && has(ship)) out[ship] = Math.min(avail(ship), need(ship));
+    const big = o.big ?? (o.extras ? 0 : -1);
+    if (big !== -1) {
+      const filler = big > 0 && big !== ship && has(big) ? big : EXPEDITION_FILLERS.find((id) => id !== ship && has(id));
+      if (filler) out[filler] = 1;
+    }
+    if (o.extras) {
+      if (ship !== 210 && has(210)) out[210] = 1;
+      if (ship !== 219 && has(219)) out[219] = 1;
+    }
+    return out;
+  }
+  function nextBody(list, current3, opts = {}) {
+    const isMoon2 = list.some((b) => b.moonId === current3);
+    const ids = list.filter((b) => isMoon2 || opts.onlyWithMoon ? b.moonId !== null : b.planetId !== null).map((b) => isMoon2 ? b.moonId : b.planetId);
+    const i = ids.indexOf(current3);
+    if (i < 0) return null;
+    for (let k = 1; k < ids.length; k++) {
+      const step = opts.backwards ? -k : k;
+      const id = ids[((i + step) % ids.length + ids.length) % ids.length];
+      if (id !== opts.skip && !opts.skipIds?.includes(id)) return id;
+    }
+    return null;
+  }
+  var LAST_FLEET_KEY = "fleet.last";
+  var ACS_MAX_DELAY = 0.3;
+  function acsTiming(arrival, now, flight) {
+    if (!(arrival > 0) || !(flight > 0)) return null;
+    const left = arrival - now;
+    const sendBy = arrival - flight / (1 + ACS_MAX_DELAY);
+    const state = flight > left * (1 + ACS_MAX_DELAY) ? "tooLate" : flight > left ? "delays" : "onTime";
+    return { delay: Math.max(0, flight - left), sendBy, spare: sendBy - now, state };
+  }
+  function clockSpan(ms) {
+    const s = Math.max(0, Math.floor(ms / 1e3));
+    return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  // src/engines/carry-over.ts
+  var CARRY_COPY = [
+    "planetMenu.totals",
+    "planetMenu.fleet",
+    "planetMenu.totalView",
+    "planetMenu.gameTips",
+    "keys.map",
+    "keys.touch",
+    "msg.expStyle",
+    "msg.fold",
+    "spy.view",
+    "spy.shared",
+    "galaxy.bigDebris",
+    "exp.kind",
+    "exp.period",
+    "settings.tab",
+    "sim.tool",
+    "remind.desktop",
+    "dash.rates",
+    "dash.investExclude"
+  ];
+  var MARKS_VIEW = "marks.view";
 
   // src/engines/reset.ts
   var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "ptre.teamKey", "ptre.auto"];
@@ -8080,8 +7955,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       g.style.color = color;
       line("", g, t(`galaxy.score.${key}`), formatUnits(v.points, locale), `#${v.rank.toLocaleString(locale)}`);
       if (key === "military") {
-        const split2 = splitMilitary(pts);
-        if (split2) for (const [part, points] of [["fleet", split2.fleet], ["defence", split2.defence]]) {
+        const split = splitMilitary(pts);
+        if (split) for (const [part, points] of [["fleet", split.fleet], ["defence", split.defence]]) {
           line("sub", null, t(`galaxy.score.${part}`), formatUnits(points, locale), "").title = t("galaxy.splitHint");
         }
       }
@@ -8857,9 +8732,9 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       if (seenAt2) cell.title = t("marks.fromHighscore", { time: new Date(seenAt2).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
     }
     score("fleet", "#C9D4E2", t("marks.ships"), data?.ships ? data.ships.toLocaleString(locale) : "—", "");
-    const split2 = data ? splitMilitary(pts) : null;
-    if (split2) {
-      for (const [key, ico, value] of [["fleet", "fleet", split2.fleet], ["defence", "shield", split2.defence]]) {
+    const split = data ? splitMilitary(pts) : null;
+    if (split) {
+      for (const [key, ico, value] of [["fleet", "fleet", split.fleet], ["defence", "shield", split.defence]]) {
         score(ico, "#FF7A7A", t(`galaxy.score.${key}`), formatUnits(value, locale), t("marks.estimate"), "half").title = t("galaxy.splitHint");
       }
     }
@@ -10876,7 +10751,7 @@ td.spark-cell { width: 90px; }
   var PTRE_SENT_KEY = "ptre.sentReports";
   var PTRE_SENT_MAX = 500;
   var ptreState = /* @__PURE__ */ new Map();
-  function universeOf2(doc, data) {
+  function universeOf(doc, data) {
     const meta = (name) => doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
     return {
       galaxies: data?.galaxies || 9,
@@ -10989,7 +10864,7 @@ td.spark-cell { width: 90px; }
     };
     const ships = store.get(SHIPS_INFO_KEY, {});
     const cap = (id) => ships[String(id)]?.capacity || (id === 202 ? 5e3 : 25e3);
-    const universe = universeOf2(doc, store.get(SERVER_DATA_KEY, null));
+    const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
     const showShared = store.get(SPY_SHARED_KEY, true);
     const tool = simTool(store.get(SIM_KEY, "osims"));
     const all2 = targetRows(board, spy.bases, { capacity: cap(203), speed: ships["203"]?.speed ?? 0, universe, now }).filter((r) => showShared || !r.entry.shared);
@@ -11635,7 +11510,7 @@ td.spark-cell { width: 90px; }
     copyApiOnClick(o.doc, o.t);
     const { doc, store, t, locale } = o;
     const ships = store.get(SHIPS_INFO_KEY, {});
-    const universe = universeOf2(doc, store.get(SERVER_DATA_KEY, null));
+    const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
     const fold = store.get(FOLD_KEY, true);
     const sim = simTool(store.get(SIM_KEY, "osims"));
     const now = o.now?.() ?? Date.now();
@@ -14953,7 +14828,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       lfBooster: o.store.get(LF_BONUS_KEY, null)?.expedition ?? 0,
       itemBoost: expeditionItemBoost(o.store.get(ITEMS_KEY, null)),
       // Size and donut of the universe, for the random system (public API cache, else the page's meta tags).
-      ...(({ systems, donutSystem }) => ({ systems, donutSystem }))(universeOf2(doc, o.store.get(SERVER_DATA_KEY, null)))
+      ...(({ systems, donutSystem }) => ({ systems, donutSystem }))(universeOf(doc, o.store.get(SERVER_DATA_KEY, null)))
     });
     if (fleet1)
       void whenDispatcherReady().then((fd) => {
@@ -15704,7 +15579,6 @@ input.field { width: 190px; }
     let rulesPanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
-    let carryList = null;
     let resetAsk = null;
     const choice = (options, current3, onPick, disabled = false) => {
       const box = el8("span", "control");
@@ -15807,7 +15681,7 @@ input.field { width: 190px; }
       spreadIn.setAttribute("aria-label", t("fleet.expeditionSpread"));
       spreadIn.addEventListener("change", () => set2({ expeditionSpread: Math.min(499, Math.max(0, Math.floor(parseAmount(spreadIn.value) || 0))) }));
       spread.append(spreadIn);
-      const split2 = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
+      const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
       const lang = doc.documentElement.lang || "it";
       const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(lang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(lang) })) : [];
       const splitCalc = el8("div", "calc wide");
@@ -15841,7 +15715,7 @@ input.field { width: 190px; }
         row2(t("fleet.expeditionExtras"), t("settings.extrasHint"), yesNo(f.expeditionExtras, (v) => set2({ expeditionExtras: v }))),
         row2(t("fleet.expeditionSpread"), t("settings.expSpreadHint"), spread),
         (() => {
-          const r = row2(t("fleet.expeditionSplit"), t("settings.expSplitHint"), split2);
+          const r = row2(t("fleet.expeditionSplit"), t("settings.expSplitHint"), split);
           r.append(splitCalc);
           return r;
         })(),
@@ -15851,44 +15725,6 @@ input.field { width: 190px; }
       ];
     };
     let listening = null;
-    const carryRows = (carry) => {
-      const show2 = (list, none) => {
-        carryList = list?.length ? list : null;
-        status = list === null ? t("settings.backupBad") : list.length ? "" : none;
-        draw();
-      };
-      const picker = el8("input");
-      picker.type = "file";
-      picker.hidden = true;
-      picker.accept = ".json,application/json";
-      picker.addEventListener("change", () => {
-        const file = picker.files?.[0];
-        picker.value = "";
-        if (!file) return;
-        file.text().then((text) => show2(carry.list(text), t("settings.carryNoneFile")), () => show2(null, ""));
-      });
-      const two = el8("span", "control");
-      for (const [label, fn] of [[t("settings.carryLocal"), () => show2(carry.list(), t("settings.carryNone"))], [t("settings.carryFile"), () => picker.click()]]) {
-        const b = el8("button", "seg", label);
-        b.type = "button";
-        b.addEventListener("click", fn);
-        two.append(b);
-      }
-      const rows = [row2(t("settings.carry"), t("settings.carryHint"), two), picker];
-      for (const src of carryList ?? []) {
-        const box = el8("span", "control");
-        const b = el8("button", "seg", t("settings.carryDo"));
-        b.type = "button";
-        b.addEventListener("click", () => {
-          status = carry.apply(src.ns);
-          carryList = null;
-          draw();
-        });
-        box.append(b);
-        rows.push(row2(t("settings.carrySource", { universe: src.universe, player: src.player }), t("settings.carrySourceHint", { n: src.journal, days: src.days }), box));
-      }
-      return rows;
-    };
     const resetRows = (reset) => ["stats", "settings"].map((kind) => {
       const box = el8("span", "control");
       const button3 = (label, onClick, cls = "") => {
@@ -16194,7 +16030,8 @@ input.field { width: 190px; }
         body.append(...o.guide(draw));
       } else {
         if (o.backup) {
-          const { onExport, onImport } = o.backup;
+          const { onExport, onImport, onImportStats } = o.backup;
+          let joining = false;
           const picker = el8("input");
           picker.type = "file";
           picker.hidden = true;
@@ -16204,36 +16041,35 @@ input.field { width: 190px; }
             picker.value = "";
             if (!file) return;
             file.text().then((text) => {
-              const done = onImport(text);
+              const done = joining && onImportStats ? onImportStats(text) : onImport(text);
               status = typeof done === "string" ? done : t("settings.backupRestored", { n: done });
             }).catch(() => {
               status = t("settings.backupBad");
             }).finally(draw);
           });
-          const action = (label, onClick) => {
+          const pick = (stats) => () => {
+            joining = stats;
+            picker.click();
+          };
+          const buttons = (list) => {
             const box = el8("span", "control");
-            const b = el8("button", "seg", label);
-            b.type = "button";
-            b.addEventListener("click", onClick);
-            box.append(b);
+            for (const [label, fn] of list) {
+              const b = el8("button", "seg", label);
+              b.type = "button";
+              b.addEventListener("click", fn);
+              box.append(b);
+            }
             return box;
           };
-          const two = el8("span", "control");
-          for (const [label, fn] of [[t("settings.backupExport"), () => {
-            status = t("settings.backupSaved", { n: onExport() });
-            draw();
-          }], [t("settings.backupImport"), () => picker.click()]]) {
-            const b = el8("button", "seg", label);
-            b.type = "button";
-            b.addEventListener("click", fn);
-            two.append(b);
-          }
           body.append(
-            row2(t("settings.backup"), t("settings.backupHint"), two),
-            row2(t("settings.oglight"), t("settings.backupImportHint"), action(t("settings.oglightImport"), () => picker.click())),
+            ...onImportStats ? [row2(t("settings.statsJoin"), t("settings.statsHint"), buttons([[t("settings.backupImport"), pick(true)]]))] : [],
+            row2(t("settings.backup"), t("settings.backupHint"), buttons([[t("settings.backupExport"), () => {
+              status = t("settings.backupSaved", { n: onExport() });
+              draw();
+            }], [t("settings.backupImport"), pick(false)]])),
+            row2(t("settings.oglight"), t("settings.backupImportHint"), buttons([[t("settings.oglightImport"), pick(false)]])),
             picker
           );
-          if (o.carry) body.append(...carryRows(o.carry));
           if (o.reset) body.append(...resetRows(o.reset));
           const s = el8("div", "status", status);
           s.setAttribute("role", "status");
@@ -22903,7 +22739,6 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     let refreshSpyTable = null;
     let refreshFleet = null;
     let menuCtx = { colonies: "" };
-    let carryData = {};
     const openFutureSettings = (section2) => {
       openSettings({
         doc: document,
@@ -22922,6 +22757,8 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         },
         backup: {
           onExport: () => downloadBackup(document, gm, Date.now()),
+          // Another device's statistics joined in from its backup: nothing else of this device is touched.
+          onImportStats: (text) => importBackup(gm, text, mergeStored, isStatsKey),
           onImport: (text) => {
             let json3 = null;
             try {
@@ -22935,19 +22772,6 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
             const days2 = convertOglightStats(json3.stats ?? {}, store.get(JOURNAL_KEY, {}));
             store.set(JOURNAL_KEY, days2.journal);
             return t("settings.oglightDone", { players: out.players, seen: out.seen, exp: days2.expeditions.toLocaleString(locale), raids: days2.raids.toLocaleString(locale), days: days2.days });
-          }
-        },
-        carry: {
-          list: (text) => {
-            const data = text === void 0 ? exportBackup(gm, Date.now()).data : backupData(text);
-            if (!data) return null;
-            carryData = data;
-            return carrySources(data, namespace);
-          },
-          apply: (ns) => {
-            const r = carryOver(carryData, ns, (key) => store.get(key, void 0), Date.now());
-            for (const [key, value] of Object.entries(r.writes)) store.set(key, value);
-            return t("settings.carryDone", { settings: r.settings, exp: r.journal.toLocaleString(locale), days: r.days, orion: r.orion });
           }
         },
         reset: (kind) => {

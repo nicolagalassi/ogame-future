@@ -99,19 +99,23 @@ describe('expedition share calculator', () => {
     expect(row.querySelector('.control .calc')).toBeNull();
   });
 
-  it('brings another universe over: where from, then which one, then a message', () => {
-    const src = { ns: 'future:s150-it.ogame.gameforge.com:100200', universe: 's150-it', player: '100200', journal: 412, days: 30 };
-    const list = vi.fn((text?: string) => (text === undefined ? [src] : null));
-    const apply = vi.fn(() => 'Portati');
-    const w = open(new Store(new MemoryStore(), 'x'), { backup: { onExport: () => 0, onImport: () => 0 }, carry: { list, apply } });
+  it('Dati: statistics join, full backup, OGLight; no «Da un altro universo» any more', () => {
+    const w = open(new Store(new MemoryStore(), 'x'), { backup: { onExport: () => 0, onImport: () => 0, onImportStats: () => 0 } });
     w.tab('Dati').click();
-    w.seg('Da questo browser', 'Da un altro universo').click();
-    const row = Array.from(w.root.querySelectorAll('.row')).find((r) => r.querySelector('.name')!.textContent === 's150-it · giocatore 100200')!;
-    expect(row.querySelector('.desc')!.textContent).toMatch(/^412 spedizioni e raid, 30 giorni di storico/);
-    w.seg('Porta qui', 's150-it · giocatore 100200').click();
-    expect(apply).toHaveBeenCalledWith(src.ns);
-    expect(w.root.querySelector('.status')!.textContent).toBe('Portati');
-    expect(w.root.textContent).not.toContain('s150-it · giocatore');
+    const names = Array.from(w.root.querySelectorAll('.row .name')).map((n) => n.textContent);
+    expect(names).toContain('Unisci statistiche');
+    expect(names).toContain('Backup dati');
+    expect(names).not.toContain('Da un altro universo');
+    expect(w.root.textContent).not.toContain('Porta qui');
+  });
+
+  it('statistics between devices: another device backup joined in, apart from the full restore', () => {
+    const onImportStats = vi.fn(() => 3);
+    const w = open(new Store(new MemoryStore(), 'x'), { backup: { onExport: () => 0, onImport: () => 0, onImportStats } });
+    w.tab('Dati').click();
+    expect(w.seg('Importa', 'Unisci statistiche')).toBeTruthy();
+    expect(w.seg('Importa', 'Backup dati')).toBeTruthy();
+    expect(w.root.querySelectorAll('input[type="file"]')).toHaveLength(1);
   });
 
   it('PTRE: the key is checked, kept masked, removed on request', () => {
