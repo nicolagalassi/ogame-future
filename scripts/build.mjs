@@ -47,7 +47,9 @@ const ctx = await context({
   // reads scripts as UTF-8 (GitHub serves dist/ as text/plain; charset=utf-8).
   charset: 'utf8',
   // The board's font travels inside the script (src/core/fonts.ts): no network.
-  loader: { '.woff2': 'base64' },
+  // The welcome's logo (src/assets/logo-mark.png) travels inside too: base64 as the fonts (one data line, which
+  // constraints.mjs dist reads as data), the data: URL is made where it is used.
+  loader: { '.woff2': 'base64', '.png': 'base64' },
   outfile: 'dist/future.user.js',
   write: false,
   logLevel: 'info',

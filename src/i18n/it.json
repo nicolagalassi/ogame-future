@@ -1122,5 +1122,20 @@
   "ptre.what.api_galaxy_get_infos": "pianeti del giocatore",
   "ptre.astro": "Astrofisica {level} ({n} pianeti)",
   "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre",
-  "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre"
+  "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre",
+  "welcome.title": "Grazie per aver installato Future",
+  "welcome.intro": "Future aggiunge strumenti per pianificare e far crescere l'account dentro le pagine del gioco. I dati restano nel tuo browser e ogni azione nel gioco resta un tuo clic.",
+  "welcome.f.menu": "Menu pianeti|ogni pianeta accanto alla sua luna, con risorse, cantieri e flotte in volo.",
+  "welcome.f.plan": "Piano e ROI|cosa costruire dopo, quanto manca e in quanto tempo si ripaga.",
+  "welcome.f.board": "Plancia|tutto l'account in una finestra: produzione, depositi, code, miniere e flotta.",
+  "welcome.f.fleet": "Flotta|carico, riserve e fleetsave compilati nel modulo del gioco; Invia lo premi tu.",
+  "welcome.f.mail": "Posta e diario|riassunti dei rapporti, tabella delle spiate, diario di spedizioni e razzie.",
+  "welcome.f.galaxy": "Galassia e Orion|segni sui giocatori, bersagli, scheda giocatore e strumenti per Orion.",
+  "welcome.support": "Future è gratis. Se ti è utile, puoi sostenerlo con un caffè su Ko-fi. Le guide restano in Impostazioni › Guida.",
+  "welcome.guide": "Avvia la guida",
+  "welcome.donate": "Offrimi un caffè",
+  "welcome.close": "Chiudi",
+  "settings.support": "Sostieni Future",
+  "settings.donate": "Ko-fi",
+  "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa."
 }

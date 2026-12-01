@@ -1122,5 +1122,20 @@
   "ptre.what.api_galaxy_get_infos": "player's planets",
   "ptre.astro": "Astrophysics {level} ({n} planets)",
   "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one",
-  "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one"
+  "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one",
+  "welcome.title": "Thanks for installing Future",
+  "welcome.intro": "Future adds tools to plan and grow your account inside the game's own pages. Your data stays in your browser, and every game action is still your own click.",
+  "welcome.f.menu": "Planet menu|each planet next to its moon, with resources, construction and fleets in flight.",
+  "welcome.f.plan": "Plan and ROI|what to build next, what is still missing and how fast it pays back.",
+  "welcome.f.board": "Board|your whole account in one window: production, storage, queues, mines and fleet.",
+  "welcome.f.fleet": "Fleet|cargo, reserves and fleetsave filled into the game's form; you press Send.",
+  "welcome.f.mail": "Inbox and journal|report summaries, a spy table, an expedition and raid journal.",
+  "welcome.f.galaxy": "Galaxy and Orion|player marks, targets, a player card and Project Orion tools.",
+  "welcome.support": "Future is free. If it helps you, you can support it with a coffee on Ko-fi. The guides are always in Settings › Guide.",
+  "welcome.guide": "Start the guide",
+  "welcome.donate": "Buy me a coffee",
+  "welcome.close": "Close",
+  "settings.support": "Support Future",
+  "settings.donate": "Ko-fi",
+  "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee."
 }
