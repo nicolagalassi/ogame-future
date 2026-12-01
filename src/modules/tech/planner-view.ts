@@ -95,6 +95,8 @@ export function accountResources(bodies: { id: number }[], haveOf: (id: number) 
 export function openPlanner(o: PlannerOptions): void {
   const { doc, t, locale } = o;
   closePlanner(doc);
+  // A copy left open when the window closed does not reopen with it.
+  copyFrom = null;
   const host = doc.createElement('div');
   host.id = PLANNER_ID;
   const root = host.attachShadow({ mode: 'open' });

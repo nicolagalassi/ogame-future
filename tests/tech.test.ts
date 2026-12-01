@@ -391,6 +391,29 @@ describe('planner window', () => {
     closePlanner(document);
   });
 
+  it('a copy left open does not come back when the window opens again', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'test');
+    const c = (metal: number) => ({ metal, crystal: 0, deuterium: 0, energy: 0 });
+    store.set('planner', addToPlan({}, 10, [{ id: 4001, level: 1, name: 'Recupero', cost: c(1), added: 1 }]));
+    const body = (id: number) => ({ id, type: 'planet', name: '', coords: '', siblingId: null, production: c(0), resources: c(0), storage: c(0), resourcesAt: 0, levels: {} });
+    const open = () =>
+      openPlanner({
+        doc: document, store, now: 0, locale: 'it', t,
+        snapshot: { fetchedAt: 0, researches: {}, bodies: [body(10), body(20)] } as never,
+        entries: [10, 20].map((id, i) => ({ planetId: id, moonId: null, name: `P${i}`, coords: `1:2:${i}` }) as never),
+        current: null,
+      });
+    const root = () => document.getElementById('fut-planner')!.shadowRoot!;
+    open();
+    root().querySelector<HTMLButtonElement>('.ib.copy')!.click();
+    expect(root().querySelector('.copyrow')).not.toBeNull();
+    closePlanner(document);
+    open();
+    expect(root().querySelector('.copyrow')).toBeNull();
+    closePlanner(document);
+  });
+
   it('copy to every planet at once', () => {
     document.body.innerHTML = '';
     const store = new Store(new MemoryStore(), 'test');

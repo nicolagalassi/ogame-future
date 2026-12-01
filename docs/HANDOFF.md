@@ -7,7 +7,8 @@ riprende il lavoro (un altro agente o un'altra macchina). Leggi prima `CLAUDE.md
 ## Dove sta il codice
 
 - Repo: `nicolagalassi/ogame-future`.
-- Le PR sono impilate, ognuna parte dalla precedente. **Il ramo `feat/messages` contiene tutto.**
+- Tutto è su `main`. Ogni lavoro parte da un ramo `claude/<argomento>`, PR in bozza, merge su `main` (versione alzata a ogni push).
+- Storico: le prime sei PR erano impilate così:
 
 | PR | Ramo | Contenuto |
 |---|---|---|
@@ -18,7 +19,7 @@ riprende il lavoro (un altro agente o un'altra macchina). Leggi prima `CLAUDE.md
 | #5 | `feat/costs` | pannello costi sulle pagine tecnologia, pianificatore |
 | #6 | `feat/messages` | riepiloghi in posta, diario spedizioni, barra a pulsanti con dati, giro impeccable |
 
-Per partire: `git checkout feat/messages && npm ci && npm run check`.
+Per partire: `git checkout main && npm ci && npm run check`.
 Lo script compilato (non minificato) è `dist/future.user.js`.
 
 ## Regole che valgono sempre
