@@ -13,6 +13,7 @@ import { icon, type IconName } from '../../core/icons';
 import { followViewport, ZOOMED_OUT } from '../../core/viewport';
 import { setTouchNote } from '../shortcuts';
 import { CARD_CSS, liveSteps, startTour, tourOpen, type TourLabels, type TourStep } from '../../core/tour';
+import { DONATE_URL } from '../welcome';
 
 export type GuideId = 'board' | 'fleet' | 'settings' | 'dashboard' | 'planner' | 'journal' | 'galaxy' | 'messages' | 'tech';
 export const GUIDES: GuideId[] = ['board', 'fleet', 'settings', 'dashboard', 'planner', 'journal', 'galaxy', 'messages', 'tech'];
@@ -300,7 +301,7 @@ export interface GuidePanelOptions {
   redraw: () => void;
 }
 
-/** The settings' Guide tab: first steps, every guide, the invites switch (the settings' own classes). */
+/** The settings' Guide tab: first steps, every guide, the invites switch, the donation link (the settings' own classes). */
 export function guidePanel(o: GuidePanelOptions): HTMLElement[] {
   const { doc, t } = o;
   const el = (tag: string, cls = '', text = '') => {
@@ -367,5 +368,14 @@ export function guidePanel(o: GuidePanelOptions): HTMLElement[] {
       }),
     ),
   );
+  // Ko-fi (AGENTS.md §1.8: an optional donation link): opens a tab on the player's click.
+  const box = el('span', 'control');
+  const kofi = el('a', 'seg') as HTMLAnchorElement;
+  kofi.href = DONATE_URL;
+  kofi.target = '_blank';
+  kofi.rel = 'noopener noreferrer';
+  kofi.append(icon(doc, 'heart', 14), doc.createTextNode(t('welcome.donate')));
+  box.append(kofi);
+  out.push(group(t('settings.support'), 'heart'), row(t('settings.donate'), t('settings.donateHint'), box));
   return out;
 }

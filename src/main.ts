@@ -67,6 +67,7 @@ import { techIcons } from './data/tech-icons';
 import { isOrionPage } from './data/orion';
 import { watchOrion } from './modules/orion';
 import { installFonts } from './core/fonts';
+import { markFirstRun, showWelcome, welcomeDue } from './modules/welcome';
 import { SIM_KEY, simTool } from './engines/sim-links';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
 
@@ -86,6 +87,8 @@ async function bootstrap(): Promise<void> {
   if (!namespace) return; // not a logged-in game page
   const opened = await openStorage();
   if (!opened) return;
+  // Nothing stored yet: this install's first game page (read before anything below writes).
+  const firstRun = opened.kv.keys().length === 0;
   installFonts(document);
 
   const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
@@ -110,6 +113,7 @@ async function bootstrap(): Promise<void> {
   const t = translator(locale);
   // Guides seen are shared by every universe of this browser: a guide seen once is seen (modules/guide).
   const guide: GuideDeps = { doc: document, store: new Store(gm, 'future'), t };
+  markFirstRun(guide.store, firstRun);
   let snapshot: AccountSnapshot | null = store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null);
   const saver = new IdleSaver(() => {
     if (!snapshot) return;
@@ -661,16 +665,20 @@ async function bootstrap(): Promise<void> {
     registerActions(document, store, t, { 'galaxy.left': arrow('ArrowLeft'), 'galaxy.right': arrow('ArrowRight'), 'galaxy.down': arrow('ArrowDown'), 'galaxy.up': arrow('ArrowUp') });
   });
 
-  // Guides: the one the player asked for on another page (Guide tab), else the first-visit invites of what
-  // this page shows. An invite dims and blocks nothing; a guide starts only from a click (modules/guide).
+  // Guides: the one the player asked for on another page (Guide tab), else the welcome of a new install (its
+  // button starts the planet menu's guide), else the first-visit invites of what this page shows. Nothing
+  // dims or blocks the page; a guide starts only from a click (modules/guide, modules/welcome).
   safely('guides', () => {
     const asked = guideFromUrl(location.href);
+    const invites = () => offerGuides(guide, ['board', 'fleet', 'galaxy', 'messages', 'tech']);
     if (asked) {
       const clean = new URL(location.href);
       clean.searchParams.delete(GUIDE_PARAM);
       history.replaceState(history.state, '', clean.toString());
       startWhenReady(guide, asked);
-    } else offerGuides(guide, ['board', 'fleet', 'galaxy', 'messages', 'tech']);
+    } else if (welcomeDue(guide.store)) {
+      showWelcome({ ...guide, version: opened.version, onGuide: () => startWhenReady(guide, 'board'), onClose: invites });
+    } else invites();
   });
 }
 

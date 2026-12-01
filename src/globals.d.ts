@@ -5,6 +5,12 @@ declare function GM_listValues(): string[];
 declare function GM_deleteValue(key: string): void;
 declare const GM_info: { script: { version: string } } | undefined;
 
+// Images bundled as base64 (scripts/build.mjs, loader '.png': 'base64').
+declare module '*.png' {
+  const data: string;
+  export default data;
+}
+
 // Fonts bundled into the script as base64 (scripts/build.mjs, loader '.woff2': 'base64').
 declare module '*.woff2' {
   const data: string;

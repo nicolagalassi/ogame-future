@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.217
+// @version      0.3.218
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2589,7 +2589,22 @@
     "ptre.what.api_galaxy_get_infos": "pianeti del giocatore",
     "ptre.astro": "Astrofisica {level} ({n} pianeti)",
     "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre",
-    "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre"
+    "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre",
+    "welcome.title": "Grazie per aver installato Future",
+    "welcome.intro": "Future aggiunge strumenti per pianificare e far crescere l'account dentro le pagine del gioco. I dati restano nel tuo browser e ogni azione nel gioco resta un tuo clic.",
+    "welcome.f.menu": "Menu pianeti|ogni pianeta accanto alla sua luna, con risorse, cantieri e flotte in volo.",
+    "welcome.f.plan": "Piano e ROI|cosa costruire dopo, quanto manca e in quanto tempo si ripaga.",
+    "welcome.f.board": "Plancia|tutto l'account in una finestra: produzione, depositi, code, miniere e flotta.",
+    "welcome.f.fleet": "Flotta|carico, riserve e fleetsave compilati nel modulo del gioco; Invia lo premi tu.",
+    "welcome.f.mail": "Posta e diario|riassunti dei rapporti, tabella delle spiate, diario di spedizioni e razzie.",
+    "welcome.f.galaxy": "Galassia e Orion|segni sui giocatori, bersagli, scheda giocatore e strumenti per Orion.",
+    "welcome.support": "Future è gratis. Se ti è utile, puoi sostenerlo con un caffè su Ko-fi. Le guide restano in Impostazioni › Guida.",
+    "welcome.guide": "Avvia la guida",
+    "welcome.donate": "Offrimi un caffè",
+    "welcome.close": "Chiudi",
+    "settings.support": "Sostieni Future",
+    "settings.donate": "Ko-fi",
+    "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa."
   };
 
   // src/i18n/en.json
@@ -3717,7 +3732,22 @@
     "ptre.what.api_galaxy_get_infos": "player's planets",
     "ptre.astro": "Astrophysics {level} ({n} planets)",
     "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one",
-    "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one"
+    "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one",
+    "welcome.title": "Thanks for installing Future",
+    "welcome.intro": "Future adds tools to plan and grow your account inside the game's own pages. Your data stays in your browser, and every game action is still your own click.",
+    "welcome.f.menu": "Planet menu|each planet next to its moon, with resources, construction and fleets in flight.",
+    "welcome.f.plan": "Plan and ROI|what to build next, what is still missing and how fast it pays back.",
+    "welcome.f.board": "Board|your whole account in one window: production, storage, queues, mines and fleet.",
+    "welcome.f.fleet": "Fleet|cargo, reserves and fleetsave filled into the game's form; you press Send.",
+    "welcome.f.mail": "Inbox and journal|report summaries, a spy table, an expedition and raid journal.",
+    "welcome.f.galaxy": "Galaxy and Orion|player marks, targets, a player card and Project Orion tools.",
+    "welcome.support": "Future is free. If it helps you, you can support it with a coffee on Ko-fi. The guides are always in Settings › Guide.",
+    "welcome.guide": "Start the guide",
+    "welcome.donate": "Buy me a coffee",
+    "welcome.close": "Close",
+    "settings.support": "Support Future",
+    "settings.donate": "Ko-fi",
+    "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee."
   };
 
   // src/i18n/fr.json
@@ -4845,7 +4875,22 @@
     "ptre.what.api_galaxy_get_infos": "planètes du joueur",
     "ptre.astro": "Astrophysique {level} ({n} planètes)",
     "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère",
-    "ptre.astroSpyHint": "Vu dans un rapport d'espionnage le {date} : au plus {n} planètes avec la planète mère"
+    "ptre.astroSpyHint": "Vu dans un rapport d'espionnage le {date} : au plus {n} planètes avec la planète mère",
+    "welcome.title": "Merci d'avoir installé Future",
+    "welcome.intro": "Future ajoute des outils pour planifier et développer votre compte dans les pages du jeu. Vos données restent dans votre navigateur et chaque action dans le jeu reste votre propre clic.",
+    "welcome.f.menu": "Menu des planètes|chaque planète à côté de sa lune, avec ressources, constructions et flottes en vol.",
+    "welcome.f.plan": "Plan et ROI|quoi construire ensuite, ce qui manque et en combien de temps c'est rentabilisé.",
+    "welcome.f.board": "Tableau de bord|tout le compte dans une fenêtre : production, hangars, files, mines et flotte.",
+    "welcome.f.fleet": "Flotte|cargaison, réserves et fleetsave remplis dans le formulaire du jeu ; c'est vous qui envoyez.",
+    "welcome.f.mail": "Messagerie et journal|résumés des rapports, tableau d'espionnage, journal des expéditions et des raids.",
+    "welcome.f.galaxy": "Galaxie et Orion|marques sur les joueurs, cibles, fiche joueur et outils pour Orion.",
+    "welcome.support": "Future est gratuit. S'il vous est utile, vous pouvez le soutenir avec un café sur Ko-fi. Les guides restent dans Paramètres › Guide.",
+    "welcome.guide": "Lancer le guide",
+    "welcome.donate": "Offrez-moi un café",
+    "welcome.close": "Fermer",
+    "settings.support": "Soutenir Future",
+    "settings.donate": "Ko-fi",
+    "settings.donateHint": "Future est gratuit et sans publicité. S'il vous est utile, vous pouvez offrir un café à son développeur."
   };
 
   // src/i18n/de.json
@@ -5973,7 +6018,22 @@
     "ptre.what.api_galaxy_get_infos": "Planeten des Spielers",
     "ptre.astro": "Astrophysik {level} ({n} Planeten)",
     "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
-    "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten"
+    "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
+    "welcome.title": "Danke, dass du Future installiert hast",
+    "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, und jede Aktion im Spiel bleibt dein eigener Klick.",
+    "welcome.f.menu": "Planetenmenü|jeder Planet neben seinem Mond, mit Rohstoffen, Bauaufträgen und Flotten im Flug.",
+    "welcome.f.plan": "Plan und ROI|was als Nächstes gebaut wird, was noch fehlt und wann es sich amortisiert.",
+    "welcome.f.board": "Übersicht|der ganze Account in einem Fenster: Produktion, Speicher, Warteschlangen, Minen und Flotte.",
+    "welcome.f.fleet": "Flotte|Ladung, Reserven und Fleetsave im Formular des Spiels ausgefüllt; Senden drückst du selbst.",
+    "welcome.f.mail": "Nachrichten und Journal|Berichtszusammenfassungen, Spionagetabelle, Journal für Expeditionen und Raids.",
+    "welcome.f.galaxy": "Galaxie und Orion|Markierungen für Spieler, Ziele, Spielerkarte und Werkzeuge für Orion.",
+    "welcome.support": "Future ist kostenlos. Wenn es dir hilft, kannst du es mit einem Kaffee auf Ko-fi unterstützen. Die Anleitungen findest du immer unter Einstellungen › Anleitung.",
+    "welcome.guide": "Anleitung starten",
+    "welcome.donate": "Spendier mir einen Kaffee",
+    "welcome.close": "Schließen",
+    "settings.support": "Future unterstützen",
+    "settings.donate": "Ko-fi",
+    "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren."
   };
 
   // src/core/i18n.ts
@@ -7161,6 +7221,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
     upload: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
     more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>'
   };
   function icon(doc, name, size = 14, cls = "fut-ico") {
@@ -15327,6 +15388,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: 13px; }
 .seg:hover { color: var(--text); }
+/* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
+a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+a.seg .fut-ico { color: var(--bad); }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -15917,6 +15981,126 @@ input.field { width: 190px; }
     doc.addEventListener("keydown", keyHandler, true);
   }
 
+  // src/assets/logo-mark.png
+  var logo_mark_default = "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";
+
+  // src/modules/welcome/index.ts
+  var WELCOME_KEY = "welcome";
+  var DONATE_URL = "https://ko-fi.com/galax95";
+  var HOST_ID = "fut-welcome";
+  function markFirstRun(store, firstRun) {
+    if (firstRun) store.set(WELCOME_KEY, "pending");
+  }
+  var welcomeDue = (store) => store.get(WELCOME_KEY, null) === "pending";
+  var FEATURES = [
+    ["menu", "planet"],
+    ["plan", "target"],
+    ["board", "chart"],
+    ["fleet", "fleet"],
+    ["mail", "note"],
+    ["galaxy", "eye"]
+  ];
+  var CSS7 = `${CARD_CSS}
+/* The screen's middle, without a veil: the wrapper lets every click through to the page. */
+.center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
+.card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 16px 40px rgba(0, 0, 0, 0.65); }
+.card.docked { position: fixed; max-height: none; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.head { display: flex; align-items: center; gap: 14px; }
+.logo { width: 56px; height: 56px; border-radius: 12px; flex: none; }
+.head h3 { font-size: 19px; }
+.sub { margin: 2px 0 0; font: 600 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
+.x { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  margin: -6px -8px 0 auto; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; flex: none; }
+.x:hover { color: var(--text); background: var(--band-2); }
+.intro { margin: 14px 0 0; }
+ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+li svg { margin-top: 1px; color: var(--accent); }
+li b { font: 600 13px var(--display); color: var(--text); }
+.support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
+a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
+a.b svg { color: var(--bad); }
+@media (pointer: coarse) { .x { width: 40px; height: 40px; } a.b { line-height: 40px; } }
+`;
+  function closeWelcome(doc) {
+    doc.getElementById(HOST_ID)?.remove();
+  }
+  function showWelcome(d) {
+    const { doc, t } = d;
+    if (doc.getElementById(HOST_ID) || !doc.body) return;
+    const el8 = (tag, cls = "", text = "") => {
+      const n = doc.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    };
+    const host = el8("div");
+    host.id = HOST_ID;
+    const root = host.attachShadow({ mode: "open" });
+    const style = el8("style");
+    style.textContent = CSS7;
+    const center = el8("div", "center");
+    const card = el8("div", "card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-labelledby", "fut-welcome-title");
+    const onKey = (e) => {
+      if (e.key === "Escape") answer(d.onClose);
+    };
+    const answer = (then) => {
+      d.store.set(WELCOME_KEY, Date.now());
+      doc.removeEventListener("keydown", onKey, true);
+      closeWelcome(doc);
+      then();
+    };
+    const head = el8("div", "head");
+    const img = el8("img", "logo");
+    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.alt = "";
+    const titles = el8("div");
+    const h8 = el8("h3", "", t("welcome.title"));
+    h8.id = "fut-welcome-title";
+    titles.append(h8, el8("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+    const x = el8("button", "x");
+    x.type = "button";
+    x.setAttribute("aria-label", t("welcome.close"));
+    x.append(icon(doc, "close", 16));
+    x.addEventListener("click", () => answer(d.onClose));
+    head.append(img, titles, x);
+    const list = el8("ul");
+    for (const [key, glyph2] of FEATURES) {
+      const [name = "", text = ""] = t(`welcome.f.${key}`).split("|");
+      const li = el8("li");
+      const words = el8("span");
+      words.append(el8("b", "", name), doc.createTextNode(` · ${text}`));
+      li.append(icon(doc, glyph2, 18), words);
+      list.append(li);
+    }
+    const acts = el8("div", "acts");
+    const close = el8("button", "b quiet", t("welcome.close"));
+    close.type = "button";
+    close.addEventListener("click", () => answer(d.onClose));
+    const donate = el8("a", "b ghost");
+    donate.href = DONATE_URL;
+    donate.target = "_blank";
+    donate.rel = "noopener noreferrer";
+    donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
+    const guide = el8("button", "b primary", t("welcome.guide"));
+    guide.type = "button";
+    guide.addEventListener("click", () => answer(d.onGuide));
+    acts.append(close, donate, guide);
+    card.append(head, el8("p", "intro", t("welcome.intro")), list, el8("p", "support", t("welcome.support")), acts);
+    center.append(card);
+    root.append(style, center);
+    doc.body.append(host);
+    doc.addEventListener("keydown", onKey, true);
+    const vv = doc.defaultView?.visualViewport;
+    if (vv && vv.scale < ZOOMED_OUT) {
+      card.classList.add("docked");
+      followViewport(doc, card, "bottom");
+    }
+  }
+
   // src/modules/guide/index.ts
   var GUIDES = ["board", "fleet", "settings", "dashboard", "planner", "journal", "galaxy", "messages", "tech"];
   var SEEN_KEY = "tour.seen";
@@ -16152,12 +16336,12 @@ input.field { width: 190px; }
       return r;
     };
     const action = (label, onClick) => {
-      const box = el8("span", "control");
+      const box2 = el8("span", "control");
       const b2 = el8("button", "seg", label);
       b2.type = "button";
       b2.addEventListener("click", onClick);
-      box.append(b2);
-      return box;
+      box2.append(b2);
+      return box2;
     };
     const group = (label, glyph2) => {
       const g = el8("div", "group");
@@ -16204,6 +16388,14 @@ input.field { width: 190px; }
         })
       )
     );
+    const box = el8("span", "control");
+    const kofi = el8("a", "seg");
+    kofi.href = DONATE_URL;
+    kofi.target = "_blank";
+    kofi.rel = "noopener noreferrer";
+    kofi.append(icon(doc, "heart", 14), doc.createTextNode(t("welcome.donate")));
+    box.append(kofi);
+    out.push(group(t("settings.support"), "heart"), row2(t("settings.donate"), t("settings.donateHint"), box));
     return out;
   }
 
@@ -17866,7 +18058,7 @@ td.pos { color: var(--ok); }
 
   // src/modules/dashboard/index.ts
   var TABS = ["summary", "investments", "history", "mines", "facilities", "lifeforms", "ships", "defence", "scrap"];
-  var HOST_ID = "fut-dashboard";
+  var HOST_ID2 = "fut-dashboard";
   var tab = "summary";
   var scrapBody = null;
   var scrapRate = 35;
@@ -17881,7 +18073,7 @@ td.pos { color: var(--ok); }
     return node;
   }
   function closeDashboard(doc) {
-    doc.getElementById(HOST_ID)?.remove();
+    doc.getElementById(HOST_ID2)?.remove();
     if (keyHandler2) doc.removeEventListener("keydown", keyHandler2);
     keyHandler2 = null;
   }
@@ -17949,11 +18141,11 @@ td.pos { color: var(--ok); }
   function openDashboard(o) {
     const { doc, t, locale } = o;
     numLocale = locale;
-    const keepScroll = doc.getElementById(HOST_ID)?.shadowRoot?.querySelector(".backdrop")?.scrollTop ?? 0;
-    const again = !!doc.getElementById(HOST_ID);
+    const keepScroll = doc.getElementById(HOST_ID2)?.shadowRoot?.querySelector(".backdrop")?.scrollTop ?? 0;
+    const again = !!doc.getElementById(HOST_ID2);
     closeDashboard(doc);
     const host = doc.createElement("div");
-    host.id = HOST_ID;
+    host.id = HOST_ID2;
     host.lang = locale;
     const root = host.attachShadow({ mode: "open" });
     const style = h3("style");
@@ -21484,7 +21676,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS7 = `
+  var CSS8 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: #FFFFFF; --fut-link: var(--link); }
@@ -21574,7 +21766,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS7;
+      style.textContent = CSS8;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -21607,7 +21799,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/modules/reminders/index.ts
-  var HOST_ID2 = "fut-reminders";
+  var HOST_ID3 = "fut-reminders";
   var timer = null;
   var current2 = null;
   function clockOffset(doc, localNow) {
@@ -21616,10 +21808,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   var serverNow = (o) => Date.now() + o.offset;
   function toastHost(doc) {
-    const existing = doc.getElementById(HOST_ID2)?.shadowRoot;
+    const existing = doc.getElementById(HOST_ID3)?.shadowRoot;
     if (existing) return existing;
     const host = doc.createElement("div");
-    host.id = HOST_ID2;
+    host.id = HOST_ID3;
     const root = host.attachShadow({ mode: "open" });
     const style = doc.createElement("style");
     style.textContent = `
@@ -21900,7 +22092,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/orion/index.ts
   var STYLE_ID5 = "fut-orion-style";
-  var CSS8 = `
+  var CSS9 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or, .fut-or-box {
@@ -22004,7 +22196,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById(STYLE_ID5)) {
       const style = h7(doc, "style");
       style.id = STYLE_ID5;
-      style.textContent = CSS8;
+      style.textContent = CSS9;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -22425,6 +22617,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     if (!namespace) return;
     const opened2 = await openStorage();
     if (!opened2) return;
+    const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
     const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
     const gm = opened2.kv;
@@ -22444,6 +22637,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     const locale = detectLocale(document);
     const t = translator(locale);
     const guide = { doc: document, store: new Store(gm, "future"), t };
+    markFirstRun(guide.store, firstRun);
     let snapshot = store.get(SNAPSHOT_KEY, null);
     const saver = new IdleSaver(() => {
       if (!snapshot) return;
@@ -22949,12 +23143,15 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     });
     safely("guides", () => {
       const asked = guideFromUrl(location.href);
+      const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
       if (asked) {
         const clean2 = new URL(location.href);
         clean2.searchParams.delete(GUIDE_PARAM);
         history.replaceState(history.state, "", clean2.toString());
         startWhenReady(guide, asked);
-      } else offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
+      } else if (welcomeDue(guide.store)) {
+        showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: invites });
+      } else invites();
     });
   }
   var start = () => {

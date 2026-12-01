@@ -100,7 +100,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7 |
 | Niente imitazione premium | sì | nessuna coda di costruzione |
 | Monetizzazione intatta | da approvare | aree grigie 1, 2 |
-| Niente costi né pubblicità | sì | — |
+| Niente costi né pubblicità | sì | solo il link facoltativo a Ko-fi (§1.8: «an optional donation button» è permesso), nel benvenuto e in Impostazioni › Guida |
 | Nessun dato esce senza consenso | sì | tabella «Your data» del README; PTRE con dati del giocatore solo con chiave |
 | API pubbliche dal server dell'universo, in cache | sì, conferma chiesta | passo 1; proxy solo per rapporti/statistiche |
 | Sorgente leggibile, commenti di conformità | sì | `build.mjs` `minify: false`; `constraints.mjs dist` |

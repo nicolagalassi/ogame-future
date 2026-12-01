@@ -47,6 +47,10 @@ A browser extension for Chrome and Firefox is built from the same source (`npm r
 
 Report problems in [Issues](https://github.com/nicolagalassi/ogame-future/issues).
 
+## Support
+
+Future is free and has no ads. If it helps you, you can buy me a coffee on [Ko-fi](https://ko-fi.com/galax95).
+
 ## Credits and licence
 
 MIT, © 2026 Nicola Galassi. Some parts are derived from [OGLight](https://openuserjs.org/users/nullNaN), © 2019 Oz, MIT. The script includes Barlow Semi Condensed, © 2017 The Barlow Project Authors, SIL Open Font License 1.1. See [LICENSE](LICENSE).

@@ -88,6 +88,9 @@ const CSS = `
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: 13px; }
 .seg:hover { color: var(--text); }
+/* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
+a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+a.seg .fut-ico { color: var(--bad); }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }

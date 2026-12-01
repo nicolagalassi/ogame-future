@@ -1122,5 +1122,20 @@
   "ptre.what.api_galaxy_get_infos": "Planeten des Spielers",
   "ptre.astro": "Astrophysik {level} ({n} Planeten)",
   "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
-  "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten"
+  "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
+  "welcome.title": "Danke, dass du Future installiert hast",
+  "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, und jede Aktion im Spiel bleibt dein eigener Klick.",
+  "welcome.f.menu": "Planetenmenü|jeder Planet neben seinem Mond, mit Rohstoffen, Bauaufträgen und Flotten im Flug.",
+  "welcome.f.plan": "Plan und ROI|was als Nächstes gebaut wird, was noch fehlt und wann es sich amortisiert.",
+  "welcome.f.board": "Übersicht|der ganze Account in einem Fenster: Produktion, Speicher, Warteschlangen, Minen und Flotte.",
+  "welcome.f.fleet": "Flotte|Ladung, Reserven und Fleetsave im Formular des Spiels ausgefüllt; Senden drückst du selbst.",
+  "welcome.f.mail": "Nachrichten und Journal|Berichtszusammenfassungen, Spionagetabelle, Journal für Expeditionen und Raids.",
+  "welcome.f.galaxy": "Galaxie und Orion|Markierungen für Spieler, Ziele, Spielerkarte und Werkzeuge für Orion.",
+  "welcome.support": "Future ist kostenlos. Wenn es dir hilft, kannst du es mit einem Kaffee auf Ko-fi unterstützen. Die Anleitungen findest du immer unter Einstellungen › Anleitung.",
+  "welcome.guide": "Anleitung starten",
+  "welcome.donate": "Spendier mir einen Kaffee",
+  "welcome.close": "Schließen",
+  "settings.support": "Future unterstützen",
+  "settings.donate": "Ko-fi",
+  "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren."
 }
