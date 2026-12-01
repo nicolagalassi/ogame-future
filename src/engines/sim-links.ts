@@ -94,29 +94,50 @@ export interface WaveFleet {
   characterClassId?: number;
   allianceClassId?: number;
   researches?: Record<string, number>;
-  ships?: Record<string, { amount?: number; weapon?: number; shield?: number; armor?: number; cargo?: number; speed?: number }>;
+  ships?: Record<string, WaveUnit>;
+  /** The anomaly's defences: seen empty (`[]`) so far; read as a map by id or as a list with the id inside. */
+  defenses?: Record<string, WaveUnit | number> | (WaveUnit & { id?: number | string; technologyId?: number | string })[];
   bonuses?: { characterClassBooster?: Record<string, number> };
+}
+type WaveUnit = { amount?: number; weapon?: number; shield?: number; armor?: number; cargo?: number; speed?: number };
+
+/** The wave's defences as id → { amount, bonuses }, whatever shape the game gives them in. */
+function waveDefences(wave: WaveFleet): Record<string, WaveUnit> {
+  const out: Record<string, WaveUnit> = {};
+  const d = wave.defenses;
+  if (Array.isArray(d)) {
+    for (const x of d) {
+      const id = String(x?.technologyId ?? x?.id ?? '');
+      if (id) out[id] = x;
+    }
+  } else if (d && typeof d === 'object') for (const [id, x] of Object.entries(d)) out[id] = typeof x === 'number' ? { amount: x } : x;
+  return out;
 }
 
 /**
- * A wave in the simulator: the NPC wave attacks (side 0), the player's fleet at the anomaly defends
- * (side 1, research, class and bonuses as for the reports; its ships are added in the simulator, the
- * page does not say which they are).
+ * A wave in the simulator: the player attacks (side 0: research, class and bonuses as for the reports; the
+ * ships are added in the simulator, the page does not say which), the anomaly defends (side 1: the wave's
+ * fleet and its defences, with the research and bonuses of the game's data). Orion can have defences, so
+ * the anomaly is the defender (Nicola, 2026-12-01). Defence ids (400 and up) found among the ships go with
+ * the defences.
  */
 export function waveSimPrefill(server: string, wave: WaveFleet, player: Attacker | null): string {
   const research: Record<string, { level: number }> = {};
   for (const [id, level] of Object.entries(wave.researches ?? {})) research[id] = { level };
   const ships: Record<string, { count: number }> = {};
+  const defence: Record<string, { count: number }> = {};
   const base: Record<string, unknown> = {};
-  for (const [id, x] of Object.entries(wave.ships ?? {})) {
-    if (!x.amount) continue;
-    ships[id] = { count: x.amount };
+  const add = (id: string, x: WaveUnit, into: Record<string, { count: number }>) => {
+    if (!x?.amount) return;
+    into[id] = { count: x.amount };
     base[id] = { weapon: x.weapon ?? 0, shield: x.shield ?? 0, armor: x.armor ?? 0, cargo: x.cargo ?? 0, speed: x.speed ?? 0 };
-  }
+  };
+  for (const [id, x] of Object.entries(wave.ships ?? {})) add(id, x, Number(id) >= 400 ? defence : ships);
+  for (const [id, x] of Object.entries(waveDefences(wave))) add(id, x, defence);
   const data = {
     settings: { server },
-    0: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, lifeformBonuses: { BaseStatsBooster: base, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }],
-    1: [{ planet: planetOf(wave.coords), ...playerSide(player), resources: {}, defence: {} }],
+    0: [{ planet: planetOf(player?.coords ?? '0:0:0'), ...playerSide(player) }],
+    1: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, defence, resources: {}, lifeformBonuses: { BaseStatsBooster: base, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }],
   };
   return btoa(JSON.stringify(data));
 }
