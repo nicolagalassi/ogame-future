@@ -8,7 +8,7 @@ npm test            # tests only (vitest + jsdom, fixtures in tests/)
 npm run build       # writes dist/future.user.js (readable, not minified)
 ```
 
-- Working branch: `feat/messages` (PRs #1–#6 are stacked; this one contains everything).
+- Work on a `claude/<topic>` branch off `main`, open a draft PR, merge it into `main` (every push to main bumps `version`).
 - Install `dist/future.user.js` in Tampermonkey to try it in game, or use the dev browser below.
 
 ## Testing in the real game (dev browser)
@@ -33,4 +33,4 @@ npm run dev:tabs
 - State of the work and Nicola's decisions: `docs/HANDOFF.md`.
 - UI text: add every key to `src/i18n/{it,en,fr,de}.json`.
 
-**Last Updated**: 2026-11-05
+**Last Updated**: 2026-12-01
