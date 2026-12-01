@@ -30,7 +30,7 @@ import { PLAYER_SCORES_KEY, playerScores, type PlayerScores, type ScoreType } fr
 import { statusNames, universePlayers, type UniversePlayers } from '../../data/universe-players';
 import { UNIVERSE_RANKS_KEY, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
-import { ageParts, gonePlanetsOf, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
+import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
 import { FLAG_COLORS, flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
@@ -335,12 +335,11 @@ export function refreshSide(): void {
 /** M: the next coordinates of the open list after the system on screen, round the end. */
 export function nextInSide(doc: Document): boolean {
   const root = doc.getElementById(SIDE_ID)?.shadowRoot;
-  const all = [...(root?.querySelectorAll<HTMLElement>('[data-coords]') ?? [])];
-  if (!all.length) return false;
-  let at = -1;
-  all.forEach((e, i) => { if (e.closest('.row')?.classList.contains('active')) at = i; });
-  const target = all[(at + 1) % all.length]!;
-  showInGalaxy(doc, target.dataset.coords!);
+  // The planets of the list only: those no longer the player's (listed apart) are not part of the round.
+  const all = [...(root?.querySelectorAll<HTMLElement>('.pl:not(.gone) [data-coords]') ?? [])].map((e) => e.dataset.coords!);
+  const target = nextCoords(all, shownSystem(doc));
+  if (!target) return false;
+  showInGalaxy(doc, target);
   return true;
 }
 
@@ -509,7 +508,7 @@ function activityCell(doc: Document, t: T, coords: string, type: 1 | 3, value: A
   a.href = fleetHref(coords, type);
   a.title = t(type === 1 ? 'marks.fleetPlanet' : 'marks.fleetMoon', { coords });
   a.append(icon(doc, type === 1 ? 'planet' : 'moon', 12));
-  if (!seen || now - seen.at > HOUR) {
+  if (!seen || seen.ptre || now - seen.at > HOUR) {
     // Never read, or read over an hour ago: the game's activity no longer says anything.
     a.classList.add('unknown');
     a.append(doc.createTextNode('?'));
@@ -525,7 +524,7 @@ function ageCell(doc: Document, t: T, seen: Seen | null, now: number, locale: st
   const ms = now - seen.at;
   const { n, unit } = ageParts(ms);
   const el = h(doc, 'span', `age ${ms < HOUR ? 'fresh' : ms < 3 * 86_400_000 ? 'warm' : 'old'}`, t('marks.ago', { n, u: t(`marks.unit.${unit}`) }));
-  el.title = new Date(seen.at).toLocaleString(locale);
+  el.title = `${new Date(seen.at).toLocaleString(locale)}${seen.ptre ? ' · PTRE' : ''}`;
   return el;
 }
 

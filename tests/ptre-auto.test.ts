@@ -46,11 +46,19 @@ describe('PTRE while playing: what a galaxy system tells', () => {
     expect(counterSpyPayload({ at: 5, sourceId: 9, sourceCoords: '6:109:8' }, KEY)).toEqual({ player_id: 9, teamkey: KEY, galaxy: 6, system: 109, position: 8, spy_message_ts: 5, moon: { activity: '*' }, activity: '*' });
     expect(counterSpyPayload({ at: 5, sourceId: 0, sourceCoords: '6:109:8' }, KEY)).toBeNull();
     const db = { '1:1:1': { player: 9, name: 'Old', moon: false, debris: 0, act: ['*', null] as ['*', null], at: 500 } };
-    expect(mergePtrePlanets(db, [{ coords: '1:1:1', playerId: 9, moon: true, at: 400 }])).toBeNull();
-    expect(mergePtrePlanets(db, [{ coords: '1:1:1', playerId: 9, moon: true, at: 600 }, { coords: '2:2:2', playerId: 9, moon: false, at: 600 }])).toEqual({
-      '1:1:1': { player: 9, name: 'Old', moon: true, debris: 0, act: [null, null], at: 600 },
-      '2:2:2': { player: 9, name: '', moon: false, debris: 0, act: [null, null], at: 600 },
+    expect(mergePtrePlanets(db, [{ coords: '1:1:1', playerId: 9, moon: true, at: 400 }], 1000)).toBeNull();
+    // Same owner: only the moon PTRE saw later; the galaxy's activity and time stay. A new position: PTRE's, marked.
+    expect(mergePtrePlanets(db, [{ coords: '1:1:1', playerId: 9, moon: true, at: 600 }, { coords: '2:2:2', playerId: 9, moon: false, at: 600 }], 1000)).toEqual({
+      '1:1:1': { player: 9, name: 'Old', moon: true, debris: 0, act: ['*', null], at: 500 },
+      '2:2:2': { player: 9, name: '', moon: false, debris: 0, act: [null, null], at: 600, ptre: true },
     });
+    // A position seen empty here: PTRE's owner only when its reading is at least 10 minutes newer.
+    const M = 60_000;
+    const empty = { '3:3:3': { player: 0, name: '', moon: false, debris: 5, act: [null, null] as [null, null], at: 100 * M } };
+    expect(mergePtrePlanets(empty, [{ coords: '3:3:3', playerId: 9, moon: false, at: 105 * M }], 200 * M)).toBeNull();
+    expect(mergePtrePlanets(empty, [{ coords: '3:3:3', playerId: 9, moon: false, at: 111 * M }], 200 * M)!['3:3:3']).toMatchObject({ player: 9, debris: 5, ptre: true });
+    // Dated in the future (another clock): left out.
+    expect(mergePtrePlanets({}, [{ coords: '4:4:4', playerId: 9, moon: false, at: 300 * M }], 200 * M)).toBeNull();
   });
 });
 

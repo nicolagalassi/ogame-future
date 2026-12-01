@@ -275,3 +275,9 @@ fatte caricando le pagine di gioco salvate da Nicola in Chromium (Playwright) e 
 Dal 2026-11-05 c'è anche la prova sul gioco vero: `npm run dev` apre un Chrome dedicato che esegue
 `dist/future.user.js` senza Tampermonkey e si pilota da riga di comando (harness portato da PrOGect,
 `scripts/dev-browser.mjs`; comandi in `.claude/QUICK_START.md`).
+
+## Bersagli in galassia (2026-12-01)
+
+M scorre solo i pianeti del giocatore, primo sistema dopo quello mostrato (`nextCoords`); le letture PTRE dei
+pianeti (`mergePtrePlanets`) non sovrascrivono più attività e ora viste in galassia, e cambiano proprietario
+solo se più recenti di 10 minuti. **Da verificare in gioco** con un giocatore che ha pianeti distrutti.

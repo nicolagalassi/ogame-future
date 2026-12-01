@@ -20,6 +20,8 @@ export interface Seen {
   /** Activity of the planet and of the moon. */
   act: [Activity, Activity];
   at: number;
+  /** Taken from the team's PTRE, not seen here: its activity is not known. */
+  ptre?: boolean;
 }
 
 export type Positions = Record<string, Seen>;
@@ -79,6 +81,19 @@ export interface PlanetLine {
 }
 
 export const coordsValue = (c: string): number => c.split(':').reduce((s, n) => s * 1000 + Number(n), 0);
+
+/**
+ * M in the side bar: the first coordinates after the system on screen ("g:s"), round to the first. Every
+ * planet of the system on screen is skipped, so a planet gone from that system (listed apart) does not
+ * send the round back to the start. Null for an empty list.
+ */
+export function nextCoords(list: readonly string[], here: string | null): string | null {
+  if (!list.length) return null;
+  const sorted = [...list].sort((a, b) => coordsValue(a) - coordsValue(b));
+  if (!here) return sorted[0]!;
+  const limit = coordsValue(`${here}:999`);
+  return sorted.find((c) => coordsValue(c) > limit) ?? sorted[0]!;
+}
 
 type PlayerApi = { at: number; updated?: number; planetsSince?: number; planets?: { coords: string; name: string; moon: unknown }[] } | null;
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.210
+// @version      0.3.211
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -7129,6 +7129,13 @@
     return all2;
   }
   var coordsValue = (c) => c.split(":").reduce((s, n) => s * 1e3 + Number(n), 0);
+  function nextCoords(list, here) {
+    if (!list.length) return null;
+    const sorted = [...list].sort((a, b) => coordsValue(a) - coordsValue(b));
+    if (!here) return sorted[0];
+    const limit = coordsValue(`${here}:999`);
+    return sorted.find((c) => coordsValue(c) > limit) ?? sorted[0];
+  }
   function lostSince(api) {
     const listAt = api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
     return (id, seen2) => !!seen2 && seen2.player !== id && seen2.at > listAt;
@@ -8063,13 +8070,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!(m.sourceId > 0) || !galaxy || !system || !position) return null;
     return { player_id: m.sourceId, teamkey: teamKey, galaxy, system, position, spy_message_ts: m.at, moon: { activity: "*" }, activity: "*" };
   }
-  function mergePtrePlanets(db, planets) {
+  var PTRE_MARGIN = 10 * 6e4;
+  function mergePtrePlanets(db, planets, now = Date.now()) {
     let next = null;
     for (const p of planets) {
       const mine = db[p.coords];
-      if (!/^\d+:\d+:\d+$/.test(p.coords) || !(p.playerId > 0) || !(p.at > 0) || mine && mine.at >= p.at) continue;
+      if (!/^\d+:\d+:\d+$/.test(p.coords) || !(p.playerId > 0) || !(p.at > 0) || p.at > now + PTRE_MARGIN) continue;
+      if (mine?.player === p.playerId) {
+        if (p.moon && !mine.moon && p.at > mine.at) {
+          next ?? (next = { ...db });
+          next[p.coords] = { ...mine, moon: true };
+        }
+        continue;
+      }
+      if (mine && p.at <= mine.at + PTRE_MARGIN) continue;
       next ?? (next = { ...db });
-      next[p.coords] = { player: p.playerId, name: mine?.player === p.playerId ? mine.name : "", moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at };
+      next[p.coords] = { player: p.playerId, name: "", moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, ptre: true };
     }
     return next;
   }
@@ -8493,14 +8509,10 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
   }
   function nextInSide(doc) {
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
-    const all2 = [...root?.querySelectorAll("[data-coords]") ?? []];
-    if (!all2.length) return false;
-    let at = -1;
-    all2.forEach((e, i) => {
-      if (e.closest(".row")?.classList.contains("active")) at = i;
-    });
-    const target = all2[(at + 1) % all2.length];
-    showInGalaxy(doc, target.dataset.coords);
+    const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
+    const target = nextCoords(all2, shownSystem(doc));
+    if (!target) return false;
+    showInGalaxy(doc, target);
     return true;
   }
   function openSide(o, change) {
@@ -8652,7 +8664,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen2 || now - seen2.at > HOUR2) {
+    if (!seen2 || seen2.ptre || now - seen2.at > HOUR2) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -8666,7 +8678,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const ms = now - seen2.at;
     const { n, unit } = ageParts(ms);
     const el8 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el8.title = new Date(seen2.at).toLocaleString(locale);
+    el8.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : ""}`;
     return el8;
   }
   function coordsButton(doc, t, coords, fresh = false) {
