@@ -4,6 +4,7 @@
 |---|---|
 | `src/main.ts` | bootstrap per game page: hydrate once, close the network window, mount modules |
 | `src/core/` | `guard.ts` (only network door), `storage.ts` (GM storage per server), `i18n.ts`, `icons.ts` (SVG icons + `BASE_SHEET`), `format.ts` |
+| `src/extension/` | browser extension: `store.ts` (ExtensionStore, page half), `bridge.ts` (chrome.storage half), `channel.ts` (DOM events between them), `icons/`; built by `scripts/build-extension.mjs` → `dist/extension/` (docs/PUBLISHING.md) |
 | `src/data/` | readers: accountInfo snapshot, planet list, queues, bonuses, tech pages, messages, fleet page, tech table and names |
 | `src/engines/` | pure maths: resources, account summary, mine ROI, tech costs, planner, fleet, expedition journal, Orion, raids, backup merge (`merge.ts`) |
 | `src/modules/planet-menu` | side-by-side planet menu and the top toolbar (Dashboard / Piano / Diario) |

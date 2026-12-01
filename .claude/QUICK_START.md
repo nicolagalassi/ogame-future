@@ -6,6 +6,7 @@ npm run check       # typecheck + rules + vitest with coverage + build (run befo
 npm run hooks       # once per clone: pre-push hook running npm run check:push (check + npm audit)
 npm test            # tests only (vitest + jsdom, fixtures in tests/)
 npm run build       # writes dist/future.user.js (readable, not minified)
+npm run build:extension  # + dist/extension/ (Chrome/Firefox MV3, not committed; docs/PUBLISHING.md)
 ```
 
 - Work on a `claude/<topic>` branch off `main`, open a draft PR, merge it into `main` (every push to main bumps `version`).

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Future's mark: a star (DESIGN.md accent on bg). Source of icon-*.png: rsvg-convert -w N -h N icon.svg -->
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#0F141B" stroke="#33415A" stroke-width="3"/>
+  <path d="M64 16 C67.5 48 80 60.5 112 64 C80 67.5 67.5 80 64 112 C60.5 80 48 67.5 16 64 C48 60.5 60.5 48 64 16 Z" fill="#F2D04A"/>
+</svg>

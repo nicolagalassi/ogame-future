@@ -4,7 +4,8 @@
  */
 import { IRN, LAB } from './engines/tech';
 import { NetworkGuard } from './core/guard';
-import { GMStore, Store, serverNamespace } from './core/storage';
+import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
+import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -69,16 +70,29 @@ import { installFonts } from './core/fonts';
 import { SIM_KEY, simTool } from './engines/sim-links';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
 
+/**
+ * Where Future keeps its data: Tampermonkey's storage for the userscript, the extension's bridge for the
+ * browser extension (src/extension). The same bundle runs in both; the version comes from whichever loaded it.
+ */
+async function openStorage(): Promise<{ kv: KeyValueStore; version: string } | null> {
+  if (typeof GM_getValue === 'function') return { kv: new GMStore(), version: typeof GM_info === 'undefined' ? '' : (GM_info?.script.version ?? '') };
+  const extension = await connectExtension(document);
+  if (!extension) console.warn('[Future] no storage: neither the userscript manager nor the extension answered');
+  return extension && { kv: extension.store, version: extension.version };
+}
+
 async function bootstrap(): Promise<void> {
   const namespace = serverNamespace(document);
   if (!namespace) return; // not a logged-in game page
+  const opened = await openStorage();
+  if (!opened) return;
   installFonts(document);
 
   const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
-  const gm = new GMStore();
+  const gm = opened.kv;
   const store = new Store(gm, namespace);
   // PTRE (team key in Settings › PTRE): Future's version goes with every call, as OGLight sends its own.
-  const ptreDeps = { guard, store, host: location.host, lang: document.querySelector('meta[name="ogame-language"]')?.getAttribute('content') ?? '', version: typeof GM_info === 'undefined' ? '' : (GM_info?.script.version ?? '') };
+  const ptreDeps = { guard, store, host: location.host, lang: document.querySelector('meta[name="ogame-language"]')?.getAttribute('content') ?? '', version: opened.version };
   // One-time move of the galaxy targets and rivals kept before 2026-11-06 into the new marks.
   const moved = migrateOld(loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)), {
     targets: store.get<{ coords: string; planet: string; player: string; at: number }[]>(TARGETS_KEY, []),
@@ -661,7 +675,14 @@ async function bootstrap(): Promise<void> {
 }
 
 // What fails before the parts mount (storage, the account snapshot) is logged as Future's.
-const start = () => void bootstrap().catch((error: unknown) => console.warn('[Future]', error));
+// One Future per page: with both the userscript and the extension installed, the first to start runs. The mark
+// sits on the page, which both see (Tampermonkey's sandbox and the page do not share globals).
+const start = () => {
+  const root = document.documentElement;
+  if (root.hasAttribute('data-future')) return;
+  root.setAttribute('data-future', '');
+  void bootstrap().catch((error: unknown) => console.warn('[Future]', error));
+};
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', start, { once: true });
 } else {

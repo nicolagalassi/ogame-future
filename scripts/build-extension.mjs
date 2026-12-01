@@ -1,0 +1,65 @@
+// Builds dist/extension/: Future as a browser extension (Manifest V3, one folder for Chrome and Firefox).
+// Run after scripts/build.mjs: future.js is dist/future.user.js as it is (same bundle, same checks in
+// constraints.mjs dist), the bridge is built here. NOT minified (AGENTS.md §0, AMO source review).
+// COMPLIANCE: AGENTS.md §5 — no extension-store release before the OGame team's toleration (docs/PUBLISHING.md).
+// Zip for the stores: `npx web-ext build -s dist/extension -a dist --overwrite-dest` (see docs/PUBLISHING.md).
+import { build } from 'esbuild';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+
+const OUT = 'dist/extension';
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const MATCHES = ['https://*.ogame.gameforge.com/game/*'];
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(`${OUT}/icons`, { recursive: true });
+
+copyFileSync('dist/future.user.js', `${OUT}/future.js`);
+await build({
+  entryPoints: ['src/extension/bridge-main.ts'],
+  bundle: true,
+  format: 'iife',
+  target: 'es2020',
+  minify: false,
+  outfile: `${OUT}/bridge.js`,
+  logLevel: 'warning',
+});
+
+const SIZES = [16, 32, 48, 128];
+for (const size of SIZES) copyFileSync(`src/extension/icons/icon-${size}.png`, `${OUT}/icons/icon-${size}.png`);
+const icons = Object.fromEntries(SIZES.map((size) => [String(size), `icons/icon-${size}.png`]));
+
+const manifest = {
+  manifest_version: 3,
+  name: 'Future for OGame',
+  short_name: 'Future',
+  version: pkg.version,
+  // The stores cut the description at 132 characters.
+  description: "Plan and grow your OGame account inside the game's pages: plan, ROI, board, planet menu, fleet, journal, Orion.",
+  author: 'Nicola Galassi',
+  homepage_url: 'https://github.com/nicolagalassi/ogame-future',
+  icons,
+  // storage: chrome.storage.local, read by the bridge only. unlimitedStorage: the journal and the positions
+  // seen outgrow Chrome's 10 MB default over months (Tampermonkey had no cap).
+  permissions: ['storage', 'unlimitedStorage'],
+  content_scripts: [
+    // The bridge, in the extension's world: it holds the data (src/extension/bridge.ts).
+    { matches: MATCHES, js: ['bridge.js'], run_at: 'document_start' },
+    // Future in the page's world, as the userscript runs: it calls the game's own functions.
+    { matches: MATCHES, js: ['future.js'], run_at: 'document_start', world: 'MAIN' },
+  ],
+  // world MAIN in the manifest: Chrome 111, Firefox 128 (MDN browser-compat-data).
+  minimum_chrome_version: '111',
+  browser_specific_settings: {
+    gecko: {
+      id: 'future-for-ogame@nicolagalassi.github.io',
+      // data_collection_permissions needs Firefox 140 (Android 142); required by AMO since 2025-11-03.
+      strict_min_version: '140.0',
+      // OPEN before the AMO submission: PTRE with the player's team key (off until a key is saved) may need
+      // an optional category here (docs/PUBLISHING.md).
+      data_collection_permissions: { required: ['none'] },
+    },
+    gecko_android: { strict_min_version: '142.0' },
+  },
+};
+writeFileSync(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
+console.log(`extension ${pkg.version} → ${OUT}/`);

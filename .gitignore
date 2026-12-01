@@ -6,3 +6,7 @@ devharness.log
 OGLight-*.user.js
 coverage/
 scripts/InfoCompte-*.txt
+
+# browser extension folder and store zips: built by npm run build:extension, never committed
+dist/extension/
+dist/*.zip
