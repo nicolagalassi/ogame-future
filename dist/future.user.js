@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.215
+// @version      0.3.216
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -395,14 +395,14 @@
       this.log.push({ at: this.now(), url: redactUrl(url), reason, allowed: refusal === null, why: refusal ?? void 0 });
       if (refusal !== null) throw new GuardError(refusal);
       const isGame = this.isGameUrl(url) && !this.isPublicApi(url);
-      const send = () => this.fetchImpl(url, {
+      const send2 = () => this.fetchImpl(url, {
         ...init,
         credentials: isGame ? "include" : "omit",
         headers: isGame ? { "X-Requested-With": "XMLHttpRequest", ...init.headers ?? {} } : init.headers
       });
-      if (!isGame) return send();
+      if (!isGame) return send2();
       const run = this.sessionQueue.then(async () => {
-        const res = await send();
+        const res = await send2();
         return new Response(await res.text(), { status: res.status, statusText: res.statusText, headers: res.headers });
       });
       this.sessionQueue = run.catch(() => void 0);
@@ -484,6 +484,80 @@
     const universe = meta("ogame-universe");
     const player = meta("ogame-player-id");
     return universe && player ? `future:${universe}:${player}` : null;
+  }
+
+  // src/extension/channel.ts
+  var TO_BRIDGE = "future:to-bridge";
+  var TO_PAGE = "future:to-page";
+  function send(doc, name, message) {
+    doc.dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(message) }));
+  }
+  function listen(doc, name, handler) {
+    doc.addEventListener(name, (event) => {
+      const detail = event.detail;
+      if (typeof detail !== "string") return;
+      let message;
+      try {
+        message = JSON.parse(detail);
+      } catch {
+        return;
+      }
+      if (message && typeof message === "object" && typeof message.type === "string") handler(message);
+    });
+  }
+
+  // src/extension/store.ts
+  var ExtensionStore = class {
+    constructor(doc, values) {
+      this.doc = doc;
+      this.data = new Map(Object.entries(values));
+    }
+    get(key, fallback) {
+      const text = this.data.get(key);
+      if (text === void 0) return fallback;
+      try {
+        return JSON.parse(text);
+      } catch {
+        return fallback;
+      }
+    }
+    set(key, value) {
+      const text = JSON.stringify(value);
+      if (text === void 0) return this.delete(key);
+      this.data.set(key, text);
+      send(this.doc, TO_BRIDGE, { type: "set", key, value: text });
+    }
+    keys() {
+      return [...this.data.keys()];
+    }
+    delete(key) {
+      this.data.delete(key);
+      send(this.doc, TO_BRIDGE, { type: "delete", key });
+    }
+    /** Another tab's writes, as the bridge saw them. */
+    apply(changes) {
+      for (const [key, text] of Object.entries(changes)) {
+        if (text === null) this.data.delete(key);
+        else this.data.set(key, text);
+      }
+    }
+  };
+  function connectExtension(doc, waitMs = 5e3) {
+    return new Promise((resolve) => {
+      let store = null;
+      const timer2 = setTimeout(() => {
+        if (!store) resolve(null);
+      }, waitMs);
+      listen(doc, TO_PAGE, (message) => {
+        if (message.type === "ready" && !store) send(doc, TO_BRIDGE, { type: "hello" });
+        else if (message.type === "load" && !store) {
+          store = new ExtensionStore(doc, message.values ?? {});
+          clearTimeout(timer2);
+          resolve({ store, version: message.version ?? "" });
+        } else if (message.type === "changed" && store) store.apply(message.changes ?? {});
+      });
+      send(doc, TO_BRIDGE, { type: "hello" });
+    });
   }
 
   // src/core/backup.ts
@@ -13381,26 +13455,26 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     bar.append(keys);
     const fleet = doc.getElementById("fleetdispatchcomponent");
     if (fleet) {
-      const send = doc.createElement("button");
-      send.type = "button";
-      send.className = "send";
+      const send2 = doc.createElement("button");
+      send2.type = "button";
+      send2.className = "send";
       const label = doc.createElement("span");
-      send.append(label, icon(doc, "next", 16));
+      send2.append(label, icon(doc, "next", 16));
       const page = () => doc.getElementById("fleet1")?.style.display === "none" ? "fleet2" : "fleet1";
       const sync = () => {
         const p = page();
         bar.dataset.page = p;
         label.textContent = t(p === "fleet2" ? "touch.send" : "touch.next");
         const target = doc.querySelector(SEND[p]);
-        send.setAttribute("aria-disabled", String(!target || target.classList.contains("off") || target.disabled === true));
+        send2.setAttribute("aria-disabled", String(!target || target.classList.contains("off") || target.disabled === true));
       };
       sync();
-      send.addEventListener("click", (e) => {
+      send2.addEventListener("click", (e) => {
         e.preventDefault();
         doc.querySelector(SEND[page()])?.click();
       });
       new MutationObserver(sync).observe(fleet, { attributes: true, subtree: true, attributeFilter: ["style", "class", "disabled"] });
-      bar.append(send);
+      bar.append(send2);
     } else if (openSettingsFromBar) {
       const open2 = openSettingsFromBar;
       const gear = doc.createElement("button");
@@ -22340,14 +22414,22 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
 
   // src/main.ts
   var SEEN_LEVELS_KEY = "tech.seen";
+  async function openStorage() {
+    if (typeof GM_getValue === "function") return { kv: new GMStore(), version: typeof GM_info === "undefined" ? "" : GM_info?.script.version ?? "" };
+    const extension = await connectExtension(document);
+    if (!extension) console.warn("[Future] no storage: neither the userscript manager nor the extension answered");
+    return extension && { kv: extension.store, version: extension.version };
+  }
   async function bootstrap() {
     const namespace = serverNamespace(document);
     if (!namespace) return;
+    const opened2 = await openStorage();
+    if (!opened2) return;
     installFonts(document);
     const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
-    const gm = new GMStore();
+    const gm = opened2.kv;
     const store = new Store(gm, namespace);
-    const ptreDeps = { guard, store, host: location.host, lang: document.querySelector('meta[name="ogame-language"]')?.getAttribute("content") ?? "", version: typeof GM_info === "undefined" ? "" : GM_info?.script.version ?? "" };
+    const ptreDeps = { guard, store, host: location.host, lang: document.querySelector('meta[name="ogame-language"]')?.getAttribute("content") ?? "", version: opened2.version };
     const moved = migrateOld(loadMarks(store.get(MARKS_KEY, null)), {
       targets: store.get(TARGETS_KEY, []),
       rivals: store.get("rivals.list", [])
@@ -22875,7 +22957,12 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       } else offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
     });
   }
-  var start = () => void bootstrap().catch((error) => console.warn("[Future]", error));
+  var start = () => {
+    const root = document.documentElement;
+    if (root.hasAttribute("data-future")) return;
+    root.setAttribute("data-future", "");
+    void bootstrap().catch((error) => console.warn("[Future]", error));
+  };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start, { once: true });
   } else {

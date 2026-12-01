@@ -1,6 +1,6 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-01 (0.3.214). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 400 000 byte.
+Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 400 000 byte.
 
 ## Nome
 
@@ -25,7 +25,48 @@ Stato al 2026-12-01 (0.3.214). Decisioni di Nicola: nome pubblico **Future for O
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, eventuale scheda su Greasy Fork/OpenUserJS
-   (stesso `@updateURL`), stato aggiornato nel README.
+   (stesso `@updateURL`), stato aggiornato nel README; poi l'estensione negli store (sezione sotto).
+
+## Estensione per Chrome e Firefox
+
+Stesso codice dello userscript: `npm run build:extension` scrive `dist/extension/` (non versionata) con
+`future.js` (= `dist/future.user.js`, stessi controlli), `bridge.js`, `manifest.json` (MV3, una cartella per
+tutti e due i browser) e le icone (`src/extension/icons/`, da `icon.svg`).
+
+- **Come gira.** Future nel mondo della pagina (`"world": "MAIN"`), come lo userscript: chiama le funzioni del
+  gioco. Lì `chrome.storage` non c'è, quindi un ponte nel mondo dell'estensione (`src/extension/bridge.ts`) tiene
+  i dati; i due si parlano con eventi DOM (`src/extension/channel.ts`). Il ponte sa solo caricare, scrivere e
+  cancellare le chiavi di Future, niente rete.
+- **Dati.** All'avvio tutto in memoria, letture sincrone come `GM_getValue`; le scritture di altre schede arrivano
+  con `storage.onChanged`. Permesso `unlimitedStorage` (Chrome si ferma a 10 MB). I dati di Tampermonkey e
+  dell'estensione sono separati: chi passa fa Impostazioni › Backup e poi ripristina.
+- **Una sola copia.** Con userscript ed estensione insieme, parte solo il primo (`data-future` sulla pagina).
+- **Nella pagina.** Diversamente dallo userscript (Tampermonkey tiene i dati fuori dalla pagina), uno script della
+  pagina può leggere i dati di Future (compresa la team key PTRE) e scriverli tramite il ponte. Va detto
+  nell'informativa.
+- **Versioni minime.** Chrome 111, Firefox 140 (desktop) e 142 (Android): `world: "MAIN"` da Chrome 111 / Firefox
+  128 (MDN browser-compat-data), `data_collection_permissions` da Firefox 140 / 142.
+- **Prova a mano** (disattivare prima la copia di Tampermonkey): Chrome › `chrome://extensions` › Modalità
+  sviluppatore › «Carica estensione non pacchettizzata» › `dist/extension`. Firefox › `about:debugging` › Questo
+  Firefox › «Carica componente aggiuntivo temporaneo» › `dist/extension/manifest.json`. Controllare: menu pianeti,
+  plancia, flotta (Ripeti, jumpgate), M in galassia, Orion, una modifica salvata che si vede in un'altra scheda,
+  console senza `[Future] no storage`. **Mai provato in un browser al 2026-12-01.**
+- **Controllo.** `npx web-ext lint -s dist/extension`: 0 errori; 39 avvisi `innerHTML` in `future.js` (il
+  revisore AMO può chiedere come sono protetti i valori).
+- **Zip.** `npx web-ext build -s dist/extension -a dist --overwrite-dest` (vale per tutti e due gli store).
+
+**Prima di caricare negli store (solo dopo la toleration, §5):**
+
+1. **Aperto: PTRE in `data_collection_permissions`.** Oggi `required: ["none"]`. PTRE riceve dati solo dopo che il
+   giocatore salva la sua team key: va deciso se dichiararlo come categoria `optional` (es. `websiteContent`), che
+   in Firefox chiede poi un permesso a runtime, o come altro. Blocca l'invio ad AMO, non la prova.
+2. **Chrome Web Store:** account sviluppatore (5 $ una tantum, dichiarazione commerciante UE), informativa
+   privacy pubblica (dalla tabella «Your data» del README), scheda d'uso dei dati, schermate 1280×800, icona 128.
+3. **AMO (Firefox):** gratis; `gecko.id` già nel manifest; il pacchetto è generato da esbuild, quindi va caricato
+   anche il sorgente con istruzioni di build (README: `npm ci && npm run build:extension`, Node e npm usati,
+   `package-lock.json`); il revisore ricostruisce e confronta.
+4. Firefox per Android: dichiarato nel manifest (`gecko_android`), **mai provato**.
+5. Aggiornamenti: dagli store (nuova versione caricata a mano), non da `@updateURL`.
 
 ## Aree grigie da far approvare
 
@@ -76,6 +117,10 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 > session, the page's event list and production queues), the rest only from what the player clicks or opens. No timers
 > or polling, no `cp=` in background requests, no automatic notifications. Data stays in the browser; PTRE receives the
 > player's data only with the player's team key (sending while playing is off by default).
+>
+> Future is also built, from the same source, as a browser extension for Chrome and Firefox (Manifest V3): the
+> same code runs in the page, and a small bridge keeps its data in the extension's storage, with no network. We ask
+> that the toleration cover both forms; no store release before your answer.
 >
 > We would like your approval on these points, several of which follow OGLight: [table above].
 > Question: Future reads the universe's public API files (players/highscore/serverData/playerData.xml) directly from
