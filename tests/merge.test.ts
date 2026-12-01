@@ -3,7 +3,7 @@ import { exportBackup, importBackup } from '../src/core/backup';
 import { MemoryStore, Store } from '../src/core/storage';
 import { type Journal, type JournalEntry } from '../src/engines/expeditions';
 import { type History } from '../src/engines/history';
-import { mergeArchive, mergeEntry, mergeHistory, mergeJournal, mergeLedger, mergeStored } from '../src/engines/merge';
+import { isStatsKey, mergeArchive, mergeEntry, mergeHistory, mergeJournal, mergeLedger, mergeStored } from '../src/engines/merge';
 import { emptyArchive, type Archive, type Collection, type Entry } from '../src/engines/orion';
 
 const H = 3_600_000;
@@ -158,5 +158,33 @@ describe('mergeStored', () => {
     expect(importBackup(pc, JSON.stringify(exportBackup(phone, 1)), mergeStored)).toBe(2);
     expect(Object.keys(new Store(pc, ns).get<Archive>('orion.archive', emptyArchive()).entries).sort()).toEqual(['a1', 'a2']);
     expect(new Store(pc, ns).get('fleet.settings', null)).toEqual({ mission: 3 });
+  });
+});
+
+describe('statistics only, between devices', () => {
+  const NS = 'future:s808-en.ogame.gameforge.com:42';
+  it('joining another device\'s backup takes its statistics alone; everything else of this device stays as it is', () => {
+    const pc = new MemoryStore();
+    pc.set(`${NS}:exp.journal`, { '101': exp(T0, 10) });
+    pc.set(`${NS}:orion.archive`, { ...emptyArchive(), entries: { a1: entry('a1', { collections: [col(T0 + H, 1)] }) } });
+    pc.set(`${NS}:planner`, { '1': [{ id: 1, level: 30 }] });
+    pc.set(`${NS}:fleet.settings`, { transportSpeed: 50 });
+
+    const phone = new MemoryStore();
+    phone.set(`${NS}:exp.journal`, { '102': exp(T0 + H, 20) });
+    phone.set(`${NS}:orion.archive`, { ...emptyArchive(), entries: { a1: entry('a1', { lastSeen: T0 + 2 * H }) } });
+    phone.set(`${NS}:planner`, { '2': [{ id: 14, level: 9 }] });
+    phone.set(`${NS}:fleet.settings`, { transportSpeed: 100 });
+    // A full backup joined this way also brings the statistics alone.
+    pc.set(`${NS}:marks`, { x: 1 });
+    expect(importBackup(phone, JSON.stringify(exportBackup(pc, 6)), mergeStored, isStatsKey)).toBe(2);
+    expect(Object.keys(phone.get<Journal>(`${NS}:exp.journal`, {})).sort()).toEqual(['101', '102']);
+    // The anomaly collected on the PC: its collection is now on the phone too.
+    expect(phone.get<Archive>(`${NS}:orion.archive`, emptyArchive()).entries.a1!.collections).toHaveLength(1);
+    expect(phone.get(`${NS}:planner`, null)).toEqual({ '2': [{ id: 14, level: 9 }] });
+    expect(phone.get(`${NS}:fleet.settings`, null)).toEqual({ transportSpeed: 100 });
+    expect(phone.get(`${NS}:marks`, null)).toBeNull();
+    expect(isStatsKey(`${NS}:account.history`)).toBe(true);
+    expect(isStatsKey('future:bad')).toBe(false);
   });
 });

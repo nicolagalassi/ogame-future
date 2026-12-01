@@ -105,6 +105,11 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
    tolleranza ai ToolDev (con le aree grigie: spostamento banner, "Ripeti" flotta).
 
 7. **Backup** (fatto il 2026-11-06, `src/core/backup.ts`): Impostazioni → Backup dati → Esporta/Importa.
+   Dal 2026-12-01 «Unisci statistiche»: dal backup di un altro dispositivo prende solo diario, storico e Orion,
+   uniti record per record (`engines/merge.ts`, `isStatsKey`); il resto non si tocca. «Da un altro universo» rimosso
+   (Nicola); `engines/carry-over.ts` e il suo test restano finché Nicola non decide (il floor-guard blocca il test cancellato).
+   Dal 2026-12-01 c'è anche «Statistiche tra dispositivi» (Esporta / Unisci): solo diario, storico e Orion, uniti
+   record per record (`engines/merge.ts`, `isStatsKey`); il resto del dispositivo che riceve non si tocca.
    File JSON locale con tutte le chiavi `future:*` (tutti gli universi e account); l'importazione unisce
    e scrive solo chiavi `future:*`. Nuovo grant `GM_listValues`.
 8. accountInfo: a volte il gioco risponde "An error has occured!" (HTML). Ora quella risposta, o una

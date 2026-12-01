@@ -154,6 +154,9 @@ export const MERGERS: Record<string, Merger> = {
 
 const STORED = /^future:[^:]+:\d+:(.+)$/;
 
+/** A key of the statistics (journal, history, Orion), whose records join those of another device. */
+export const isStatsKey = (key: string): boolean => !!MERGERS[STORED.exec(key)?.[1] ?? ''];
+
 /**
  * The value a stored key (full name, `future:<universe>:<player>:<key>`) gets when another copy brings
  * `theirs`: the records of both for the keys above, otherwise the incoming value.

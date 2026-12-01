@@ -21,7 +21,6 @@ import { bodyRulesPanel, RULES_CSS, type FleetBody } from '../fleet';
 import { ACTIONS, assignKey, glyph, keyLabel, keymap, resetKeys, TOUCH_KEY, usableKey, type TouchMode } from '../shortcuts';
 import { followViewport, revealActiveTabs } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
-import type { CarrySource } from '../../engines/carry-over';
 import type { ResetKind } from '../../engines/reset';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
 
@@ -39,12 +38,12 @@ export interface SettingsOptions {
     onChange: (next: MenuSettings) => void;
   };
   /** Backup and OGLight import; the import returns how many values or a message. */
-  backup?: { onExport: () => number; onImport: (text: string) => number | string };
-  /**
-   * Another universe's settings and statistics (server merges): the universes in this browser (no text) or
-   * in a backup file; null when the text is not a backup. `apply` returns the message to show.
-   */
-  carry?: { list: (text?: string) => CarrySource[] | null; apply: (ns: string) => string };
+  backup?: {
+    onExport: () => number;
+    onImport: (text: string) => number | string;
+    /** Another device's statistics (journal, history, Orion) joined in from its backup, record by record. */
+    onImportStats?: (text: string) => number;
+  };
   /** Forgets this universe's settings or statistics; returns the message to show. */
   reset?: (kind: ResetKind) => string;
   /** Facts shown at the bottom of the data section (colonies, last sync). */
@@ -176,7 +175,6 @@ export function openSettings(o: SettingsOptions): void {
   let rulesPanel: HTMLElement | null = null;
   let menu = { ...o.menu.settings };
   let status = '';
-  let carryList: CarrySource[] | null = null;
   /** The reset waiting for its second press, if any. */
   let resetAsk: ResetKind | null = null;
 
@@ -345,46 +343,6 @@ export function openSettings(o: SettingsOptions): void {
 
   /* Keys: one row per action, the key changes on a click; the touch bar's mode. */
   let listening: string | null = null;
-  /** Another universe's settings and statistics: first where from (this browser or a file), then which one. */
-  const carryRows = (carry: NonNullable<SettingsOptions['carry']>): HTMLElement[] => {
-    const show = (list: CarrySource[] | null, none: string) => {
-      carryList = list?.length ? list : null;
-      status = list === null ? t('settings.backupBad') : list.length ? '' : none;
-      draw();
-    };
-    const picker = el('input');
-    picker.type = 'file';
-    picker.hidden = true;
-    picker.accept = '.json,application/json';
-    picker.addEventListener('change', () => {
-      const file = picker.files?.[0];
-      picker.value = '';
-      if (!file) return;
-      file.text().then((text) => show(carry.list(text), t('settings.carryNoneFile')), () => show(null, ''));
-    });
-    const two = el('span', 'control');
-    for (const [label, fn] of [[t('settings.carryLocal'), () => show(carry.list(), t('settings.carryNone'))], [t('settings.carryFile'), () => picker.click()]] as const) {
-      const b = el('button', 'seg', label);
-      b.type = 'button';
-      b.addEventListener('click', fn);
-      two.append(b);
-    }
-    const rows = [row(t('settings.carry'), t('settings.carryHint'), two), picker];
-    for (const src of carryList ?? []) {
-      const box = el('span', 'control');
-      const b = el('button', 'seg', t('settings.carryDo'));
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        status = carry.apply(src.ns);
-        carryList = null;
-        draw();
-      });
-      box.append(b);
-      rows.push(row(t('settings.carrySource', { universe: src.universe, player: src.player }), t('settings.carrySourceHint', { n: src.journal, days: src.days }), box));
-    }
-    return rows;
-  };
-
   /** Starting over: one press asks, the second («Sì, azzera») does it; nothing goes on a single click. */
   const resetRows = (reset: NonNullable<SettingsOptions['reset']>): HTMLElement[] =>
     (['stats', 'settings'] as const).map((kind) => {
@@ -711,7 +669,9 @@ export function openSettings(o: SettingsOptions): void {
       body.append(...o.guide(draw));
     } else {
       if (o.backup) {
-        const { onExport, onImport } = o.backup;
+        const { onExport, onImport, onImportStats } = o.backup;
+        // One file field for both imports; `joining`: the statistics alone, joined.
+        let joining = false;
         const picker = el('input');
         picker.type = 'file';
         picker.hidden = true;
@@ -722,31 +682,34 @@ export function openSettings(o: SettingsOptions): void {
           picker.value = '';
           if (!file) return;
           file.text().then((text) => {
-            const done = onImport(text);
+            const done = joining && onImportStats ? onImportStats(text) : onImport(text);
             status = typeof done === 'string' ? done : t('settings.backupRestored', { n: done });
           }).catch(() => { status = t('settings.backupBad'); }).finally(draw);
         });
-        const action = (label: string, onClick: () => void) => {
+        const pick = (stats: boolean) => () => {
+          joining = stats;
+          picker.click();
+        };
+        /** Buttons side by side in one control. */
+        const buttons = (list: [string, () => void][]) => {
           const box = el('span', 'control');
-          const b = el('button', 'seg', label);
-          b.type = 'button';
-          b.addEventListener('click', onClick);
-          box.append(b);
+          for (const [label, fn] of list) {
+            const b = el('button', 'seg', label);
+            b.type = 'button';
+            b.addEventListener('click', fn);
+            box.append(b);
+          }
           return box;
         };
-        const two = el('span', 'control');
-        for (const [label, fn] of [[t('settings.backupExport'), () => { status = t('settings.backupSaved', { n: onExport() }); draw(); }], [t('settings.backupImport'), () => picker.click()]] as const) {
-          const b = el('button', 'seg', label);
-          b.type = 'button';
-          b.addEventListener('click', fn);
-          two.append(b);
-        }
         body.append(
-          row(t('settings.backup'), t('settings.backupHint'), two),
-          row(t('settings.oglight'), t('settings.backupImportHint'), action(t('settings.oglightImport'), () => picker.click())),
+          ...(onImportStats ? [row(t('settings.statsJoin'), t('settings.statsHint'), buttons([[t('settings.backupImport'), pick(true)]]))] : []),
+          row(t('settings.backup'), t('settings.backupHint'), buttons([[t('settings.backupExport'), () => {
+            status = t('settings.backupSaved', { n: onExport() });
+            draw();
+          }], [t('settings.backupImport'), pick(false)]])),
+          row(t('settings.oglight'), t('settings.backupImportHint'), buttons([[t('settings.oglightImport'), pick(false)]])),
           picker,
         );
-        if (o.carry) body.append(...carryRows(o.carry));
         if (o.reset) body.append(...resetRows(o.reset));
         const s = el('div', 'status', status);
         s.setAttribute('role', 'status');
