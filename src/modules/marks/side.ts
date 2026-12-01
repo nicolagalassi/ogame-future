@@ -75,6 +75,7 @@ const sheetData = new Map<number, PlayerScores | null>();
 let uni: UniversePlayers | null = null;
 /** Test helper: forget the statuses read in this page. */
 export function resetSideCache(): void {
+  loadingSince = 0;
   uni = null;
   ranksLoading = false;
   ptreAnswers.clear();
@@ -275,8 +276,8 @@ export function onSideNavigate(fn: (coords: string) => void): void {
   onGo = fn;
 }
 
-/** Shows a system in the galaxy: the game's own loader on the galaxy page, else the galaxy page. */
-export function showInGalaxy(doc: Document, coords: string): void {
+/** Shows a system in the galaxy: the game's own loader on the galaxy page (true), else the galaxy page. */
+export function showInGalaxy(doc: Document, coords: string): boolean {
   const [g, s] = coords.split(':').map(Number);
   const win = pageWindow() as Window & { loadContentNew?: (g: number, s: number) => void; galaxy?: number; system?: number };
   if (shownSystem(doc) && typeof win.loadContentNew === 'function' && g && s) {
@@ -288,7 +289,10 @@ export function showInGalaxy(doc: Document, coords: string): void {
     win.galaxy = g;
     win.system = s;
     win.loadContentNew(g, s);
-  } else doc.location.assign(galaxyHref(coords));
+    return true;
+  }
+  doc.location.assign(galaxyHref(coords));
+  return false;
 }
 
 export function isSideOpen(doc: Document): boolean {
@@ -332,14 +336,30 @@ export function refreshSide(): void {
   if (last && isSideOpen(last.doc)) openSide(last, {});
 }
 
+/**
+ * When M last asked the game for a system, until the galaxy draws (0: nothing pending). The game loads one
+ * system at a time and M writes the next coordinates into its fields at once, so a press during a load used to
+ * start from a system never shown and skip a planet (Nicola, 2026-12-01). A press meanwhile is let go, never
+ * kept for later (a deferred load would be scheduling, AGENTS.md §1.2). After LOAD_WAIT M works again anyway.
+ */
+let loadingSince = 0;
+const LOAD_WAIT = 3000;
+
+/** The game drew a system (galaxy module): M may move on; the open side bar redraws. */
+export function galaxyDrawn(): void {
+  loadingSince = 0;
+  refreshSide();
+}
+
 /** M: the next coordinates of the open list after the system on screen, round the end. */
-export function nextInSide(doc: Document): boolean {
+export function nextInSide(doc: Document, now = Date.now()): boolean {
+  if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
   const root = doc.getElementById(SIDE_ID)?.shadowRoot;
   // The planets of the list only: those no longer the player's (listed apart) are not part of the round.
   const all = [...(root?.querySelectorAll<HTMLElement>('.pl:not(.gone) [data-coords]') ?? [])].map((e) => e.dataset.coords!);
   const target = nextCoords(all, shownSystem(doc));
   if (!target) return false;
-  showInGalaxy(doc, target);
+  if (showInGalaxy(doc, target)) loadingSince = now;
   return true;
 }
 

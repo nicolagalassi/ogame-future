@@ -21,7 +21,7 @@ import { resetKeys } from './engines/reset';
 import { ptreSaveSpyReport } from './data/ptre';
 import { loadServerDataOnPageLoad } from './data/server-data';
 import { highlightPosition, isGalaxyPage, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
-import { nextInSide, onSideNavigate, openSide, refreshSide, restoreSide, toggleSide } from './modules/marks/side';
+import { galaxyDrawn, nextInSide, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
 import { renderDock } from './modules/dock';
 import { addFooterLinks } from './modules/footer-links';
 import { showPing } from './modules/ping';
@@ -641,7 +641,7 @@ async function bootstrap(): Promise<void> {
   // Galaxy view: system summary, marks, debris in MSU, targets and the scores card.
   if (isGalaxyPage(document)) safely('galaxy', () => {
     const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => (e.planetId ? [e.planetId] : [])));
-    watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: refreshSide, onPlayer: (id) => openSide(side, { player: id }) });
+    watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
     // Touch bar: the game's own galaxy arrows (the keyboard already moves them).
     const arrow = (key: string) => () => document.querySelector<HTMLElement>(`#galaxycomponent .galaxy_icons[onclick*="'${key}'"]`)?.click();
     registerActions(document, store, t, { 'galaxy.left': arrow('ArrowLeft'), 'galaxy.right': arrow('ArrowRight'), 'galaxy.down': arrow('ArrowDown'), 'galaxy.up': arrow('ArrowUp') });

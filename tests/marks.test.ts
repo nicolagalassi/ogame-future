@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_MARKS, flagPlayer, loadMarks, MARKS_KEY, mergePtreTargets, migrateOld, ptreTargets, rememberRecent, RECENT_MAX, renamePlayers } from '../src/engines/marks';
 import { flagButton } from '../src/modules/marks/picker';
-import { closeSide, isSideOpen, nextInSide, openSide, resetSideCache, restoreSide, SIDE_ID, toggleSide } from '../src/modules/marks/side';
+import { closeSide, galaxyDrawn, isSideOpen, nextInSide, openSide, resetSideCache, restoreSide, SIDE_ID, toggleSide } from '../src/modules/marks/side';
 import { POSITIONS_KEY } from '../src/engines/positions';
 import { parsePlayerData } from '../src/data/player-api';
 import { parsePlayersXml, statusNames } from '../src/data/universe-players';
@@ -261,6 +261,33 @@ describe('targets side bar', () => {
     // Before: the gone row was the last active one and M went back to 1:100. Now on to 1:400.
     expect(nextInSide(document)).toBe(true);
     expect(assign).toHaveBeenLastCalledWith(1, 400);
+    closeSide(document, store);
+  });
+
+  it('M pressed again while the game loads the system is let go: no planet skipped', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'fast');
+    const xml = '<?xml version="1.0"?><playerData id="56" name="Cid" timestamp="1"><positions><position type="0" score="1000">12</position></positions><planets>'
+      + '<planet id="1" name="A" coords="1:100:1"/><planet id="2" name="B" coords="1:200:1"/><planet id="3" name="C" coords="1:300:1"/></planets></playerData>';
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), 'http://localhost:3000');
+    document.body.innerHTML = '<input id="galaxy_input" value="1"><input id="system_input" value="100"><div id="galaxyContent"></div>';
+    const assign = vi.fn();
+    Object.defineProperty(window, 'loadContentNew', { value: assign, configurable: true });
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 56 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelectorAll('.pl .row')).toHaveLength(3));
+    expect(nextInSide(document, 1000)).toBe(true);
+    expect(assign).toHaveBeenLastCalledWith(1, 200);
+    // The game has not drawn 1:200 yet: a second press does not ask for 1:300 (1:200 would be skipped).
+    expect(nextInSide(document, 1200)).toBe(true);
+    expect(assign).toHaveBeenCalledTimes(1);
+    // Drawn: M moves on from 1:200.
+    galaxyDrawn();
+    expect(nextInSide(document, 1400)).toBe(true);
+    expect(assign).toHaveBeenLastCalledWith(1, 300);
+    // A load that never draws does not lock M: after 3 s it works again.
+    expect(nextInSide(document, 4500)).toBe(true);
+    expect(assign).toHaveBeenLastCalledWith(1, 100);
     closeSide(document, store);
   });
 });
