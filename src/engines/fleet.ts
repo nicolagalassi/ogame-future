@@ -457,7 +457,10 @@ export function expeditionMax(o: {
   const row = EXPEDITION_TABLE.find((r) => r.topScore >= (o.topScore ?? Infinity))!;
   // Since OGame 13, every class follows the economy speed (before, only the Discoverer did).
   const factor = (o.characterClass === 3 ? 3 : 2) * o.economySpeed;
-  const bonus = (1 + o.classBooster) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
+  // The lifeform class booster strengthens the class's own bonuses: only the Discoverer has one on expeditions
+  // (a General's or Collector's booster raised the limit by mistake).
+  const classBoost = o.characterClass === 3 ? o.classBooster : 0;
+  const bonus = (1 + classBoost) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
   return { base: row.base, max: Math.round(row.max * factor * bonus) };
 }
 

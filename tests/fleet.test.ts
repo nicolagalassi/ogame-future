@@ -173,6 +173,9 @@ describe('fleet engine, round 2', () => {
     expect(expeditionMax({ characterClass: 3, economySpeed: 8, classBooster: 0.5 })).toEqual({ base: 1250, max: 180_000_000 });
     expect(expeditionMax({ topScore: 3_000_000, characterClass: 1, economySpeed: 8, classBooster: 0 }).max).toBe(28_800_000);
     expect(expeditionMax({ topScore: 3_000_000, characterClass: 2, economySpeed: 1, classBooster: 0 }).max).toBe(3_600_000);
+    // The class booster counts only for the Discoverer: a General's or a Collector's does not raise the limit.
+    expect(expeditionMax({ topScore: 3_000_000, characterClass: 2, economySpeed: 1, classBooster: 0.52 }).max).toBe(3_600_000);
+    expect(expeditionMax({ topScore: 3_000_000, characterClass: 1, economySpeed: 8, classBooster: 0.3, lfBooster: 0.5 }).max).toBe(28_800_000 * 1.5);
     expect(expeditionTarget(1000, '')).toBe(1000);
     expect(expeditionTarget(1000, '50%')).toBe(500);
     expect(expeditionTarget(1000, '2k')).toBe(2000);

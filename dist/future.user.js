@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.207
+// @version      0.3.208
 // @description  Future: userscript per la gestione e lo sviluppo dell'account OGame
 // @author       Nicola Galassi
 // @license      MIT
@@ -1577,7 +1577,8 @@
   function expeditionMax(o) {
     const row2 = EXPEDITION_TABLE.find((r) => r.topScore >= (o.topScore ?? Infinity));
     const factor = (o.characterClass === 3 ? 3 : 2) * o.economySpeed;
-    const bonus = (1 + o.classBooster) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
+    const classBoost = o.characterClass === 3 ? o.classBooster : 0;
+    const bonus = (1 + classBoost) * (1 + (o.lfBooster ?? 0)) * (1 + (o.itemBoost ?? 0));
     return { base: row2.base, max: Math.round(row2.max * factor * bonus) };
   }
   var EXPEDITION_MAX_KEY = "fleet.expeditionMax";
