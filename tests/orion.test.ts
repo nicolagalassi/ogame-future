@@ -207,16 +207,25 @@ describe('orion page readers', () => {
 });
 
 describe('orion waves in the simulator', () => {
-  it('reads the wave the game offers and prefills it: the wave attacks, the player defends', () => {
+  it('reads the wave the game offers and prefills it: the player attacks, the anomaly defends', () => {
     const json = '{"coords":"9:249:15","characterClassId":0,"allianceClassId":0,"researches":{"109":16,"110":21,"111":16},"defenses":[],"ships":{"202":{"amount":3052,"weapon":0,"shield":0,"armor":0,"cargo":0,"speed":0,"fuel":0},"203":{"amount":567,"weapon":0.1,"shield":0,"armor":0,"cargo":0,"speed":0,"fuel":0}},"bonuses":{"characterClassBooster":{"1":0,"2":0,"3":0}}}';
     document.body.innerHTML = `<button class="waveApiButton" data-tooltip-title="Questi dati possono essere letti:&lt;br/&gt;&lt;input value='${json.replace(/"/g, '&quot;')}' readonly&gt;"></button>`;
     const wave = readWaveFleet(document.querySelector('.waveApiButton')!)!;
     expect(wave.ships!['202']!.amount).toBe(3052);
     const data = JSON.parse(atob(waveSimPrefill('s808', wave, { coords: '1:1:1', researches: { 109: 20, 110: 20, 111: 20 }, classId: 2 })));
-    expect(data[0][0]).toMatchObject({ planet: { galaxy: '9', system: '249', position: '15' }, research: { 109: { level: 16 } }, ships: { 202: { count: 3052 }, 203: { count: 567 } } });
-    expect(data[0][0].lifeformBonuses.BaseStatsBooster['203'].weapon).toBe(0.1);
-    // The player: General +2 on weapons, shielding, armour; at the anomaly.
-    expect(data[1][0]).toMatchObject({ planet: { galaxy: '9' }, class: 2, research: { 109: { level: 22 } } });
+    // The anomaly defends (Orion can have defences): its fleet, research and bonuses; no defences in this wave.
+    expect(data[1][0]).toMatchObject({ planet: { galaxy: '9', system: '249', position: '15' }, research: { 109: { level: 16 } }, ships: { 202: { count: 3052 }, 203: { count: 567 } }, defence: {} });
+    expect(data[1][0].lifeformBonuses.BaseStatsBooster['203'].weapon).toBe(0.1);
+    // The player attacks: General +2 on weapons, shielding, armour; from their own coordinates.
+    expect(data[0][0]).toMatchObject({ planet: { galaxy: '1', system: '1', position: '1' }, class: 2, research: { 109: { level: 22 } } });
+    expect(data[0][0].ships).toBeUndefined();
+    // Defences as a map, as a list, or among the ships: all on the defender's side.
+    const asMap = JSON.parse(atob(waveSimPrefill('s808', { ...wave, defenses: { 401: { amount: 100, armor: 0.2 }, 402: 5 } }, null)));
+    expect(asMap[1][0].defence).toEqual({ 401: { count: 100 }, 402: { count: 5 } });
+    expect(asMap[1][0].lifeformBonuses.BaseStatsBooster['401'].armor).toBe(0.2);
+    const asList = JSON.parse(atob(waveSimPrefill('s808', { ...wave, defenses: [{ technologyId: 407, amount: 1 }, { id: 408, amount: 0 }], ships: { ...wave.ships, 503: { amount: 20 } } }, null)));
+    expect(asList[1][0].defence).toEqual({ 407: { count: 1 }, 503: { count: 20 } });
+    expect(asList[1][0].ships['503']).toBeUndefined();
     expect(prefillLink('ogametools', 'it', 'X')).toBe('https://simulator.ogame-tools.com/it#prefill=X');
   });
 });
