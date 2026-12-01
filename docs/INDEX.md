@@ -16,6 +16,7 @@
 - `docs/OGLIGHT-RULES.md` — extra rules taken from OGLight
 - `docs/API-NOTES.md` — game endpoints and their limits
 - `docs/HANDOFF.md` — project state, decisions, what is missing
+- `docs/PUBLISHING.md` — public name, gray areas to approve, §7 self-audit, toleration request draft
 
 ---
 

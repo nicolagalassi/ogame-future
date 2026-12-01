@@ -1,5 +1,52 @@
-# Future
+# Future for OGame
 
-Userscript per OGame che aiuta a gestire e sviluppare l'account: pianificazione, ROI, plancia, menu pianeti e tutte le comodità di OGLight, riprogettate.
+A userscript that helps you plan and grow your OGame account from inside the game's own pages. Future is not made, run or endorsed by Gameforge or the OGame team.
 
-Nome provvisorio. Prima di scrivere codice leggi [AGENTS.md](AGENTS.md): sono le regole di conformità del team OGame Origin.
+> **Status:** in development, not yet submitted for toleration. The OGame team reviews tools that run inside the game page; until that review is done, use Future at your own discretion.
+
+## What it does
+
+- **Plan and ROI.** A construction plan for each planet with what is still missing, the cheapest next investments, payback times, and values in MSU.
+- **Board.** An account overview with production, storage, queues, mines, facilities, lifeforms, ships and defences across all planets and moons.
+- **Planet menu.** Each planet sits next to its moon, with resources, construction timers and fleets in flight per body.
+- **Fleet.** Cargo, reserves, fleetsave and transport or deploy buttons that fill in the game's own form. You always press Send yourself.
+- **Inbox and journal.** Summaries on reports, a spy table, and an expedition and raid journal with daily totals.
+- **Galaxy and targets.** A summary of the system, player marks, a list of targets, and a player card.
+- **Project Orion.** Anomaly profitability, lithium planning and an archive.
+- Four languages: Italian, English, French, German. A touch bar is available for phones.
+
+## Rules it follows
+
+Future is built against the OGame team's tool rules ([AGENTS.md](AGENTS.md)):
+
+- **No automation.** One click or key performs at most one game action. Nothing is scheduled, nothing is sent on its own, and every fleet is sent by your own click.
+- **No polling.** Network calls go through a single guard (`src/core/guard.ts`). Background calls happen only on page load (account data once per session) or when you press Sync. There is no `cp=` in background calls and no timer that talks to the server.
+- **No automatic alerts.** The only notifications are reminders you set yourself.
+- **Ads, the Merchant, the Shop and the footer are never hidden or covered.**
+- **Readable source.** The published file is not minified.
+
+## Your data
+
+Everything Future stores stays in your browser, in Tampermonkey's storage. Backup and restore use a file you save yourself. A few calls go to other servers:
+
+| Where | What is sent | When |
+|---|---|---|
+| Your universe's public OGame API (`players.xml`, `highscore.xml`, `serverData.xml`, `playerData.xml`) | Nothing of yours. These are the public files for your universe. | When a page loads, or when you open a player's card; results are cached |
+| [PTRE](https://ptre.chez.gg) rankings | Your universe's country and number | On the highscore page, at most every 6 hours |
+| PTRE with your team key | Spy reports you choose to share. With "Send while you play" turned on, also the galaxy systems the game shows you, the activity of players you follow and counter-espionage reports | Only after you save a team key. Shared reports go on your click; "Send while you play" is a separate switch, off by default |
+| Battle simulators (Osims, OGame Simulator), ostats.eu | Whatever the link carries, such as a report's fleets | Only when you click the link, which opens a new tab |
+
+## Install
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/).
+2. Open [`dist/future.user.js`](https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js) and confirm the install. Tampermonkey checks for updates on its own.
+
+Report problems in [Issues](https://github.com/nicolagalassi/ogame-future/issues).
+
+## Credits and licence
+
+MIT, © 2026 Nicola Galassi. Some parts are derived from [OGLight](https://openuserjs.org/users/nullNaN), © 2019 Oz, MIT. The script includes Barlow Semi Condensed, © 2017 The Barlow Project Authors, SIL Open Font License 1.1. See [LICENSE](LICENSE).
+
+## For developers
+
+Read [AGENTS.md](AGENTS.md) and [CONSTRAINTS.md](CONSTRAINTS.md) first. `npm ci`, then `npm run check`. The quick start is in [.claude/QUICK_START.md](.claude/QUICK_START.md), and the publication checklist is in [docs/PUBLISHING.md](docs/PUBLISHING.md).

@@ -7,14 +7,21 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 // Read on every build: the watcher must not write an older version over a newer one.
 const readPkg = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+// Public name: "Future for OGame" (Nicola, 2026-12-01). @name and @namespace stay "Future" and the repo URL:
+// they are the script's identity in Tampermonkey, and changing them can break updates or leave the player's
+// stored data behind. The public name lives in the descriptions, the README and the listings.
 const headerFor = (pkg) => `// ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
 // @version      ${pkg.version}
 // @description  ${pkg.description}
+// @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
+// @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
+// @description:de Future for OGame: Plane und entwickle deinen Account direkt in den Spielseiten (Plan, ROI, Übersicht, Planetenmenü, Flotte, Journal, Orion). Hält sich an die Regeln des OGame-Teams, die Daten bleiben im Browser.
 // @author       Nicola Galassi
 // @license      MIT
 // @homepageURL  https://github.com/nicolagalassi/ogame-future
+// @supportURL   https://github.com/nicolagalassi/ogame-future/issues
 // @updateURL    https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js
 // @downloadURL  https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js
 // @match        https://*.ogame.gameforge.com/game/*
