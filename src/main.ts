@@ -329,7 +329,10 @@ async function bootstrap(): Promise<void> {
       section,
       rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
       onHelp: () => startGuide(guide, 'settings'),
-      guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw }),
+      guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
+        closeSettings(document);
+        showWelcome({ ...guide, version: opened.version, onGuide: () => startWhenReady(guide, 'board'), onClose: () => {} });
+      } }),
     });
     offerGuides(guide, ['settings']);
   };

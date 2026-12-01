@@ -1137,5 +1137,8 @@
   "welcome.close": "Schließen",
   "settings.support": "Future unterstützen",
   "settings.donate": "Ko-fi",
-  "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren."
+  "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren.",
+  "welcome.again": "Willkommen",
+  "welcome.againHint": "Den Bildschirm der ersten Installation erneut anzeigen: Funktionen in Kürze, Anleitung, Ko-fi.",
+  "welcome.againDo": "Erneut zeigen"
 }

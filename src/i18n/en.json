@@ -1137,5 +1137,8 @@
   "welcome.close": "Close",
   "settings.support": "Support Future",
   "settings.donate": "Ko-fi",
-  "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee."
+  "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee.",
+  "welcome.again": "Welcome",
+  "welcome.againHint": "See the first-install screen again: the features in short, the guide, Ko-fi.",
+  "welcome.againDo": "Show again"
 }
