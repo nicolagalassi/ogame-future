@@ -299,6 +299,8 @@ export interface GuidePanelOptions {
   onStart: (id: GuideId) => void;
   /** Redraws the settings tab after a choice. */
   redraw: () => void;
+  /** Shows the first-install welcome again (closing the settings first). */
+  onWelcome?: () => void;
 }
 
 /** The settings' Guide tab: first steps, every guide, the invites switch, the donation link (the settings' own classes). */
@@ -343,6 +345,7 @@ export function guidePanel(o: GuidePanelOptions): HTMLElement[] {
   });
   out.push(group(t('tour.all'), 'help'));
   for (const id of GUIDES) out.push(row(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t('tour.start'), () => o.onStart(id))));
+  if (o.onWelcome) out.push(row(t('welcome.again'), t('welcome.againHint'), action(t('welcome.againDo'), o.onWelcome)));
   const on = o.store.get<boolean>(OFFER_KEY, true);
   const sw = el('span', 'control');
   const b = el('button', 'switch') as HTMLButtonElement;

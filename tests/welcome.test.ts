@@ -77,12 +77,24 @@ describe('welcome', () => {
   });
 
   it('has its words in every language', () => {
-    const keys = ['welcome.title', 'welcome.intro', 'welcome.support', 'welcome.guide', 'welcome.donate', 'welcome.close', 'settings.support', 'settings.donate', 'settings.donateHint', ...['menu', 'plan', 'board', 'fleet', 'mail', 'galaxy'].map((k) => `welcome.f.${k}`)];
+    const keys = ['welcome.title', 'welcome.intro', 'welcome.support', 'welcome.guide', 'welcome.donate', 'welcome.close', 'settings.support', 'settings.donate', 'settings.donateHint', 'welcome.again', 'welcome.againHint', 'welcome.againDo', ...['menu', 'plan', 'board', 'fleet', 'mail', 'galaxy'].map((k) => `welcome.f.${k}`)];
     for (const locale of ['it', 'en', 'fr', 'de'] as Locale[]) {
       const tl = translator(locale);
       for (const k of keys) expect(tl(k), `${locale} ${k}`).not.toBe(k);
       for (const k of keys.filter((k) => k.startsWith('welcome.f.'))) expect(tl(k).split('|'), `${locale} ${k}`).toHaveLength(2);
     }
+  });
+});
+
+describe('settings › Guide: welcome again', () => {
+  it('«Rivedi» is there only with its action, and runs it', () => {
+    const onWelcome = vi.fn();
+    const rows = guidePanel({ doc: document, t, store: shared(), steps: [], onStart: vi.fn(), redraw: vi.fn(), onWelcome });
+    const row = rows.find((r) => r.textContent?.includes('Benvenuto'))!;
+    row.querySelector<HTMLButtonElement>('button')!.click();
+    expect(onWelcome).toHaveBeenCalledOnce();
+    const none = guidePanel({ doc: document, t, store: shared(), steps: [], onStart: vi.fn(), redraw: vi.fn() });
+    expect(none.some((r) => r.textContent?.includes('Benvenuto'))).toBe(false);
   });
 });
 

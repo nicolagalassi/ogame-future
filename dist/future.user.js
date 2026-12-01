@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.218
+// @version      0.3.219
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2604,7 +2604,10 @@
     "welcome.close": "Chiudi",
     "settings.support": "Sostieni Future",
     "settings.donate": "Ko-fi",
-    "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa."
+    "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa.",
+    "welcome.again": "Benvenuto",
+    "welcome.againHint": "Rivedi la schermata della prima installazione: le funzioni in breve, la guida, Ko-fi.",
+    "welcome.againDo": "Rivedi"
   };
 
   // src/i18n/en.json
@@ -3747,7 +3750,10 @@
     "welcome.close": "Close",
     "settings.support": "Support Future",
     "settings.donate": "Ko-fi",
-    "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee."
+    "settings.donateHint": "Future is free and has no ads. If it helps you, you can buy its developer a coffee.",
+    "welcome.again": "Welcome",
+    "welcome.againHint": "See the first-install screen again: the features in short, the guide, Ko-fi.",
+    "welcome.againDo": "Show again"
   };
 
   // src/i18n/fr.json
@@ -4890,7 +4896,10 @@
     "welcome.close": "Fermer",
     "settings.support": "Soutenir Future",
     "settings.donate": "Ko-fi",
-    "settings.donateHint": "Future est gratuit et sans publicité. S'il vous est utile, vous pouvez offrir un café à son développeur."
+    "settings.donateHint": "Future est gratuit et sans publicité. S'il vous est utile, vous pouvez offrir un café à son développeur.",
+    "welcome.again": "Bienvenue",
+    "welcome.againHint": "Revoir l'écran de la première installation : les fonctions en bref, le guide, Ko-fi.",
+    "welcome.againDo": "Revoir"
   };
 
   // src/i18n/de.json
@@ -6033,7 +6042,10 @@
     "welcome.close": "Schließen",
     "settings.support": "Future unterstützen",
     "settings.donate": "Ko-fi",
-    "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren."
+    "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren.",
+    "welcome.again": "Willkommen",
+    "welcome.againHint": "Den Bildschirm der ersten Installation erneut anzeigen: Funktionen in Kürze, Anleitung, Ko-fi.",
+    "welcome.againDo": "Erneut zeigen"
   };
 
   // src/core/i18n.ts
@@ -16371,6 +16383,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     });
     out.push(group(t("tour.all"), "help"));
     for (const id of GUIDES) out.push(row2(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
+    if (o.onWelcome) out.push(row2(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
     const on = o.store.get(OFFER_KEY, true);
     const sw = el8("span", "control");
     const b = el8("button", "switch");
@@ -22831,7 +22844,11 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         section: section2,
         rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
         onHelp: () => startGuide(guide, "settings"),
-        guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw })
+        guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
+          closeSettings(document);
+          showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: () => {
+          } });
+        } })
       });
       offerGuides(guide, ["settings"]);
     };
