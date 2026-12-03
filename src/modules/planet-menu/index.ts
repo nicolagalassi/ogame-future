@@ -266,7 +266,8 @@ function startAgeClock(doc: Document): void {
       badge.className = `fut-age ${cls}`;
     });
     doc.querySelectorAll<HTMLElement>('.fut-move[data-end] .t').forEach((left) => {
-      left.textContent = remaining(Number(left.closest<HTMLElement>('.fut-move')!.dataset.end), Date.now());
+      const chip = left.closest<HTMLElement>('.fut-move')!;
+      left.textContent = (chip.dataset.short ? remainingShort : remaining)(Number(chip.dataset.end), Date.now());
     });
   }, 60_000);
 }
@@ -278,12 +279,21 @@ export function remaining(end: number, now: number): string {
   return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, '0')}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
 }
 
+/** The time left in one unit, for a tight line: "23h", "52m", "3d". */
+export function remainingShort(end: number, now: number): string {
+  const min = Math.max(0, Math.round((end - now) / 60_000));
+  if (min < 60) return `${min}m`;
+  const hours = Math.floor(min / 60);
+  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+}
+
 /**
  * A relocation in progress on the planet's third line: the move glyph, the time left and, on hover, where
  * it goes and when it lands (with the game's warning when something stands in the way); then the bell
- * that reminds an hour before arrival.
+ * that reminds an hour before arrival. `compact` when fleets in flight share the line: the time in one
+ * unit and no bell (it stays on the overview), so the fleets keep their room.
  */
-function moveChip(doc: Document, planetId: number | null, name: string, o: PlanetMenuOptions): HTMLElement | null {
+function moveChip(doc: Document, planetId: number | null, name: string, o: PlanetMenuOptions, compact: boolean): HTMLElement | null {
   const move = planetId ? o.moves?.[String(planetId)] : undefined;
   if (!planetId || !move) return null;
   const end = move.end - (o.offset ?? 0);
@@ -293,7 +303,8 @@ function moveChip(doc: Document, planetId: number | null, name: string, o: Plane
   const box = el(doc, 'span', 'fut-moveline');
   const chip = el(doc, 'span', `fut-move${warn ? ' fut-move-warn' : ''}`);
   chip.dataset.end = String(end);
-  chip.append(icon(doc, warn ? 'warn' : 'swap', 11), el(doc, 'span', 't', remaining(end, o.now)));
+  if (compact) chip.dataset.short = '1';
+  chip.append(icon(doc, warn ? 'warn' : 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now)));
   const when = new Date(end).toLocaleString(o.locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = [o.t('move.chip', { to: move.to, time: when })];
   if (clash) lines.push(o.t('move.clash'));
@@ -301,7 +312,7 @@ function moveChip(doc: Document, planetId: number | null, name: string, o: Plane
   chip.title = lines.join('\n');
   chip.setAttribute('aria-label', lines.join('. '));
   box.append(chip);
-  const bell = o.moveBell?.(planetId, move, name);
+  const bell = compact ? null : o.moveBell?.(planetId, move, name);
   if (bell) box.append(bell);
   return box;
 }
@@ -746,7 +757,9 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       // Third line: the fleet's worth (touch screens) and the fleets in flight, side by side so the row
       // keeps its height.
       const third = el(doc, 'span', 'fut-line3');
-      const moving = moveChip(doc, entry.planetId, entry.name, o);
+      const flights = flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
+      // A relocation leads the line; with fleets in flight it shrinks so they keep their room.
+      const moving = moveChip(doc, entry.planetId, entry.name, o, !!flights);
       if (moving) {
         third.append(moving);
         entry.element.classList.add('fut-has-flights');
@@ -755,7 +768,6 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
         const line = fleetLine(doc, planetBody, entry.moonId ? byId.get(entry.moonId) : undefined, o.locale, o.t);
         if (line) third.append(line);
       }
-      const flights = flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
       if (flights) {
         third.append(flights);
         entry.element.classList.add('fut-has-flights');

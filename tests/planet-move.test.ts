@@ -110,6 +110,21 @@ describe('planet relocation', () => {
     expect(document.querySelector('#planet-3 .fut-move')).toBeNull();
   });
 
+  it('shrinks to the hours and leaves the bell to the overview when fleets in flight share the line', () => {
+    document.body.innerHTML = PLANET_LIST_HTML;
+    const entries = readPlanetList(document);
+    const e = entries.find((x) => x.planetId === 1)!;
+    const bell = vi.fn(() => document.createElement('button'));
+    const events = new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: 3_000 }] }]]);
+    renderPlanetMenu({ doc: document, entries, snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), events,
+      moves: { 1: { to: '1:473:4', end: 23 * 3_600_000 + 52 * 60_000, problem: null } }, moveBell: bell });
+    const line = document.querySelector('#planet-1 .fut-line3')!;
+    expect(line.querySelector('.fut-move .t')!.textContent).toBe('23h');
+    expect(line.querySelector('.fut-move')!.getAttribute('title')).toMatch(/^Trasferimento verso \[1:473:4\]/);
+    expect(bell).not.toHaveBeenCalled();
+    expect(line.querySelector('.fut-flights .fut-fl')).not.toBeNull();
+  });
+
   it('warns on the menu when an own fleet would break the relocation off', () => {
     document.body.innerHTML = PLANET_LIST_HTML;
     renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true),
