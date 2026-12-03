@@ -1,0 +1,6 @@
+# Planet relocation in the planet menu (0.3.223)
+
+- `src/data/planet-move.ts`: read on the moving planet's overview. Seconds left from the game's inline script `new SimpleCountdownTimer(`#moveCountdown`, 86395, …)` (fallback `var planetMoveCooldown = 86395`), + `ogame-timestamp` = arrival on the server clock. Destination from `#moveCountdown[data-tooltip-title]` "[g:s:p]"; problem from `.planetMoveBreakup[data-tooltip-title]`. An overview with `#planetdata` but no `.planetMoveProgress` = not moving (cancelled / landed). Stored in `planetMoves` until arrival.
+- Planet menu (side layout): chip on the planet's third line (swap glyph + time left, refreshed by the age clock; tooltip: destination, arrival, game warning) + bell. Warning colour when the game reports a problem or when an own fleet of the planet/moon (from the stored event list) lands after the relocation (the game would break it off).
+- Bell: manual reminder (modules/reminders) at arrival − 60 min, id `move:<planetId>:<end>`; no bell inside the last hour. Also on the overview next to the game's countdown, with "→ ven 17:35".
+- Tried in the dev browser (s808-en, relocation on Roshar): chip, overview label, bell on/off, no navigation on the bell.
