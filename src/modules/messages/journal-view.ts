@@ -16,9 +16,8 @@ import { FOLD_KEY } from './index';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
 import { JOURNAL_CSS, OUTCOME_COLORS } from './style';
-import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionView } from './orion-view';
+import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionValues, orionView } from './orion-view';
 import { followViewport, revealActiveTabs } from '../../core/viewport';
-import { balance, balanceRes, orionTotals } from '../../engines/orion';
 
 export const JOURNAL_ID = 'fut-journal';
 const PERIOD_KEY = 'exp.period';
@@ -518,13 +517,7 @@ export function openJournal(o: JournalOptions): void {
    */
   const totalView = (journal: Journal, hasRaids: boolean, hasAnomalies: boolean): HTMLElement[] => {
     const range = periodRange(period, o.now);
-    const orionMsu = hasAnomalies
-      ? (({ events, shipOf }) =>
-          events.map((ev) => {
-            const one = orionTotals([ev], shipOf);
-            return { at: ev.at, msu: balance(one), res: balanceRes(one) };
-          }))(orionData(doc, store, locale, o.now))
-      : [];
+    const orionMsu = hasAnomalies ? orionValues(doc, store, locale, o.now) : [];
     const { days, sum } = dayTotals(Object.values(journal), orionMsu, range);
     if (!days.length) return [h('p', 'empty', Object.keys(journal).length || hasAnomalies ? t('exp.emptyPeriod') : t('exp.empty'))];
     const sign = (n: number) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
@@ -534,31 +527,36 @@ export function openJournal(o: JournalOptions): void {
       ...(hasAnomalies ? [{ key: 'orion' as const, label: t('exp.totalOrion') }] : []),
       { key: 'artefacts', label: t('exp.artefacts') },
     ];
-    const hero = h('div', 'card hero');
-    const top = h('div', 'hero-top');
+    // The net on the left; its MSU sources in equal columns on the right, artefacts last and set apart (no MSU).
+    const hero = h('div', 'card hero total-hero');
+    const top = h('div', 'total-top');
     const net = h('div', 'hero-net');
     net.append(h('span', 'hero-k', `${t('exp.totalNet')} · ${t(`exp.period.${period}`)}`));
     const big = h('b', `hero-v${sum.total < 0 ? ' neg' : ''}`, sign(sum.total));
     big.append(h('small', '', 'MSU'));
-    net.append(big, h('p', 'hero-sub', t('exp.totalSub')));
-    top.append(net);
+    net.append(big);
+    const parts = h('div', 'total-parts');
+    top.style.setProperty('--n', String(cols.length));
     for (const c of cols) {
-      const p = h('div', 'hero-part');
+      const p = h('div', `hero-part${c.key === 'artefacts' ? ' apart' : ''}`);
       const value = sum[c.key];
       const v = h('b', `hero-pv${value < 0 ? ' neg' : ''}`, c.key === 'artefacts' ? value.toLocaleString(locale) : sign(value));
       if (c.key !== 'artefacts') v.append(h('small', '', 'MSU'));
       p.append(h('span', 'hero-k', c.label), v);
-      top.append(p);
+      parts.append(p);
     }
+    top.append(net, parts);
     hero.append(top);
-    // The total by resource (ships found and lost at their cost, Orion's fuel taken off): metal, crystal, deuterium.
-    const keys = h('div', 'mix-keys');
+    // The total by resource (ships found and lost at their cost, Orion's fuel taken off), each in its own tile.
+    const tiles = h('div', 'res-tiles');
     for (const [k, cls] of [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd']] as const) {
-      const key = h('span', `mix-key ${cls}`);
-      key.append(svg(resIconSvg(k, 15)), h('span', 'mk-l', t(`msg.res.${k}`)), h('b', sum.res[k] < 0 ? 'neg' : '', sign(sum.res[k])));
-      keys.append(key);
+      const tile = h('div', `res-tile ${cls}`);
+      const name = h('span', 'rt-k');
+      name.append(svg(resIconSvg(k, 16)), t(`msg.res.${k}`));
+      tile.append(name, h('b', sum.res[k] < 0 ? 'neg' : '', sign(sum.res[k])));
+      tiles.append(tile);
     }
-    hero.append(keys);
+    hero.append(tiles, h('p', 'hero-foot', t('exp.totalSub')));
 
     const card = h('div', 'card');
     card.append(h('h3', '', t('exp.byDay')));
@@ -572,7 +570,7 @@ export function openJournal(o: JournalOptions): void {
       tr.append(h('td', '', first));
       for (const c of cols) {
         const n = row[c.key];
-        tr.append(h('td', c.key === 'artefacts' ? (n ? 'pos' : '') : n < 0 ? 'neg' : '', c.key === 'artefacts' ? n.toLocaleString(locale) : n ? sign(n) : '—'));
+        tr.append(h('td', c.key === 'artefacts' ? 'art' : n < 0 ? 'neg' : '', c.key === 'artefacts' ? (n ? n.toLocaleString(locale) : '—') : n ? sign(n) : '—'));
       }
       for (const [k, c] of [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd']] as const) tr.append(h('td', row.res[k] < 0 ? 'neg' : c, sign(row.res[k])));
       tr.append(h('td', row.total < 0 ? 'neg' : 'hi', sign(row.total)));

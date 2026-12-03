@@ -296,14 +296,6 @@ td:first-child { font-family: Arial, sans-serif; color: var(--text-2); }
 .rar { padding: 1px 8px; border-radius: 9px; font-size: 12px; font-weight: 700; color: var(--rar);
   border: 1px solid color-mix(in srgb, var(--rar) 60%, transparent); background: color-mix(in srgb, var(--rar) 14%, transparent); }
 ${RARITY.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(' ')}
-/* Resources found: the big numbers of the journal. */
-.res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.res-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 6px; background: var(--surface); }
-.res-tile.m { --dot: var(--m); } .res-tile.c { --dot: var(--c); } .res-tile.d { --dot: var(--d); } .res-tile.dm { --dot: var(--dm); }
-.res-name { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-.res-name::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); flex: none; }
-.res-tile b { font-size: 22px; line-height: 1.15; color: var(--dot); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.res-tile.zero b { color: var(--dim); }
 /* Ships found: compact, many per row; the count matters more than the picture. */
 .ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px 10px; }
 .ship { display: flex; align-items: center; gap: 6px; padding: 1px 0; min-width: 0; }
@@ -312,7 +304,6 @@ ${RARITY.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(' ')}
 .ship-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .ship-info b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .ship-name { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 560px) { .res { grid-template-columns: repeat(2, minmax(0, 1fr)); } .res-tile b { font-size: 18px; } }
 h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .opt { position: relative; min-height: 24px; display: flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 12px; cursor: pointer; }
@@ -378,6 +369,25 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
+/* Totale tab: the net, then its sources in equal columns, each figure on the same baseline. */
+.total-top { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(var(--n) * 130px)); align-items: end; gap: 12px 28px; }
+.total-parts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.total-parts .hero-part { padding: 0 12px 0 16px; }
+.total-parts .hero-part.apart .hero-pv { color: var(--text-2); }
+.total-hero .hero-v small, .total-hero .hero-pv small { font: 400 12px var(--body); }
+/* By resource: one tile each, the figure large enough to read at a glance. */
+.res-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.res-tile { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 9px; background: var(--surface); box-shadow: inset 0 2px 0 var(--rc); }
+.res-tile.m { --rc: var(--m); } .res-tile.c { --rc: var(--c); } .res-tile.d { --rc: var(--d); }
+.rt-k { display: inline-flex; align-items: center; gap: 6px; color: var(--label); font-size: 12px; }
+.rt-k .gi { color: var(--rc); }
+.res-tile b { font: 600 condensed 22px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.res-tile b.neg { color: var(--bad); }
+.hero-foot { margin: 0; color: var(--muted); font-size: 12px; }
+table.totals td { font: condensed 13px var(--display); font-variant-numeric: tabular-nums; }
+table.totals td:first-child { font: 12px var(--body); }
+table.totals td.art { color: var(--text-2); }
+@container (max-width: 640px) { .total-top { grid-template-columns: 1fr; } .total-parts .hero-part:first-child { padding-left: 0; border-left: 0; } .res-tile b { font-size: 18px; } }
 /* Totale tab: the sum of each column as the last line, set apart by a rule. */
 table.totals tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700; color: var(--text); }
 table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }

@@ -8,8 +8,8 @@ import { formatUnits } from '../../core/format';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
-import { dayStart, periodRange, type Period } from '../../engines/expeditions';
-import { ARCHIVE_KEY, balance, emptyArchive, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
+import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
+import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
 
 export const ORION_CSS = `
@@ -93,6 +93,15 @@ export function orionData(doc: Document, store: Store, locale: string, now: numb
   const archive = loadOrion(store);
   const home = new Set(Array.from(doc.querySelectorAll('#planetList .planet-koords')).map((el) => /\d+:\d+:\d+/.exec(el.textContent ?? '')?.[0] ?? ''));
   return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
+}
+
+/** Every Orion event valued on its own (MSU and by resource, fuel taken off): the journal's Totale and the dock. */
+export function orionValues(doc: Document, store: Store, locale: string, now: number): OrionValue[] {
+  const { events, shipOf } = orionData(doc, store, locale, now);
+  return events.map((ev) => {
+    const one = orionTotals([ev], shipOf);
+    return { at: ev.at, msu: balance(one), res: balanceRes(one) };
+  });
 }
 
 /** Today's balance in MSU, for the journal tab's count. */

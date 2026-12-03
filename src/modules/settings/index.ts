@@ -12,6 +12,8 @@ import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-lin
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SHARED_KEY } from '../messages/spy-table';
 import type { MenuSettings } from '../planet-menu';
+import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
+import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
 import { BIG_DEBRIS, BIG_DEBRIS_KEY } from '../marks/side';
@@ -48,6 +50,8 @@ export interface SettingsOptions {
   reset?: (kind: ResetKind) => string;
   /** Facts shown at the bottom of the data section (colonies, last sync). */
   notes?: string[];
+  /** Called after a choice about the journal card under the game menu, so it redraws. */
+  onDockChange?: () => void;
   /** Called after an inbox choice, so the open inbox redraws. */
   onMailChange?: () => void;
   /** The player's planets and moons, for the fleet favourites. */
@@ -599,6 +603,33 @@ export function openSettings(o: SettingsOptions): void {
         row(t('settings.flights'), t('settings.flightsHint'), yesNo(menu.showFlights !== false, (v) => setMenu({ showFlights: v }))),
         row(t('settings.moves'), t('settings.movesHint'), yesNo(menu.showMoves !== false, (v) => setMenu({ showMoves: v }))),
         row(t('settings.gameTips'), t('settings.gameTipsHint'), yesNo(menu.gameTips !== false, (v) => setMenu({ gameTips: v }))),
+      );
+      // The journal card under the game menu: how it reads and what it counts.
+      const dock = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));
+      const setDock = (next: Partial<DockJournal>) => {
+        store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
+        o.onDockChange?.();
+      };
+      // Several sources at once; the last one left stays on.
+      const sources = el('span', 'control');
+      sources.setAttribute('role', 'group');
+      for (const k of SOURCES) {
+        const on = dock.sources.includes(k);
+        const b = el('button', 'seg', t(({ expedition: 'exp.kind.expedition', raid: 'exp.kind.raid', orion: 'exp.totalOrion' } as Record<Source, string>)[k]));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = on && dock.sources.length === 1;
+        b.addEventListener('click', () => {
+          setDock({ sources: SOURCES.filter((x) => (x === k ? !on : dock.sources.includes(x))) });
+          draw();
+        });
+        sources.append(b);
+      }
+      body.append(
+        group(t('settings.dockGroup'), icon(doc, 'chart', 16)),
+        row(t('settings.dockView'), t('settings.dockViewHint'), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }))),
+        row(t('settings.dockSources'), t('settings.dockSourcesHint'), sources),
+        row(t('settings.dockRes'), t('settings.dockResHint'), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }))),
       );
       // Reminders: the bells set by hand also as the computer's notification (opt-in, see modules/reminders).
       const N = (doc.defaultView as (Window & { Notification?: typeof Notification }) | null)?.Notification;

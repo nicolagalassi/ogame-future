@@ -167,5 +167,24 @@ describe('expedition share calculator', () => {
     expect(reset).toHaveBeenCalledWith('stats');
     expect(w.root.querySelector('.status')!.textContent).toBe('fatto stats');
   });
-});
 
+  it('sets how the journal card under the game menu reads, keeping at least one source', () => {
+    const store = new Store(new MemoryStore(), 'dock');
+    const onDockChange = vi.fn();
+    const w = open(store, { onDockChange, section: 'menu' });
+    w.seg('Per fonte', 'Vista').click();
+    expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['expedition'], res: 'chips' });
+    // The only source left cannot be switched off.
+    expect(w.seg('Spedizioni', 'Fonti').disabled).toBe(true);
+    w.seg('Orion', 'Fonti').click();
+    w.seg('Raid', 'Fonti').click();
+    expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['expedition', 'raid', 'orion']);
+    w.seg('Spedizioni', 'Fonti').click();
+    expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['raid', 'orion']);
+    expect(w.seg('Raid', 'Fonti').getAttribute('aria-pressed')).toBe('true');
+    w.seg('Nascoste', 'Risorse').click();
+    expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['raid', 'orion'], res: 'off' });
+    expect(onDockChange).toHaveBeenCalledTimes(5);
+    closeSettings(document);
+  });
+});

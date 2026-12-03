@@ -372,47 +372,75 @@ export interface DayTotal {
   res: { metal: number; crystal: number; deuterium: number };
 }
 
+type Res3 = { metal: number; crystal: number; deuterium: number };
+/** One Orion event already valued: its net in MSU and by resource (fuel taken off). */
+export type OrionValue = { at: number; msu: number; res: Res3 };
+export type Source = 'expedition' | 'raid' | 'orion';
+export const SOURCES: Source[] = ['expedition', 'raid', 'orion'];
+/** What each source brought in a stretch of time, in MSU and by resource; artefacts counted apart. */
+export type SourceTotals = Record<Source, { msu: number; res: Res3 }> & { artefacts: number; count: number };
+
+/** The sources of entries and Orion events already taken from one stretch of time. */
+function sumSources(list: JournalEntry[], orion: OrionValue[]): SourceTotals {
+  const exp = periodStats(list.filter((e) => e.kind === 'expedition'));
+  const raid = raidStats(list);
+  const o = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+  for (const v of orion) {
+    o.msu += v.msu;
+    for (const k of RES3) o.res[k] += v.res[k];
+  }
+  const raidRes = { metal: 0, crystal: 0, deuterium: 0 };
+  for (const k of RES3) raidRes[k] = raid.res[k] - raid.lostValue[k];
+  return {
+    expedition: { msu: exp.netMsu, res: netRes(exp) },
+    raid: { msu: raid.netMsu, res: raidRes },
+    orion: o,
+    artefacts: periodStats(list.filter((e) => e.kind === 'discovery')).artefacts,
+    count: exp.count,
+  };
+}
+const RES3 = ['metal', 'crystal', 'deuterium'] as const;
+
+/** What each source brought in `range` (the dock under the game menu, Settings › Diario). */
+export function sourceTotals(entries: JournalEntry[], orion: OrionValue[], [from, to]: [number, number]): SourceTotals {
+  const inside = <T extends { at: number }>(x: T) => x.at >= from && x.at < to;
+  return sumSources(entries.filter(inside), orion.filter(inside));
+}
+
+/** The chosen sources added up: net in MSU and by resource. */
+export function addSources(t: SourceTotals, sources: Source[]): { msu: number; res: Res3 } {
+  const out = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+  for (const s of sources) {
+    out.msu += t[s].msu;
+    for (const k of RES3) out.res[k] += t[s].res[k];
+  }
+  return out;
+}
+
 /**
  * Every day of `range` with something in it (most recent first) and the sum of them all: expeditions and raids
  * from the journal, Orion from its events already valued in MSU (`orion`: rewards + ships − losses − fuel).
  */
-export function dayTotals(
-  entries: JournalEntry[],
-  orion: { at: number; msu: number; res: { metal: number; crystal: number; deuterium: number } }[],
-  [from, to]: [number, number],
-): { days: DayTotal[]; sum: DayTotal } {
+export function dayTotals(entries: JournalEntry[], orion: OrionValue[], [from, to]: [number, number]): { days: DayTotal[]; sum: DayTotal } {
   const blank = (day: number): DayTotal => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
-  const KEYS = ['metal', 'crystal', 'deuterium'] as const;
-  const byDay = new Map<number, { list: JournalEntry[]; orion: number; orionRes: { metal: number; crystal: number; deuterium: number } }>();
+  const byDay = new Map<number, { list: JournalEntry[]; orion: OrionValue[] }>();
   const at = (t: number) => {
     const key = dayStart(t);
     let d = byDay.get(key);
-    if (!d) byDay.set(key, (d = { list: [], orion: 0, orionRes: { metal: 0, crystal: 0, deuterium: 0 } }));
+    if (!d) byDay.set(key, (d = { list: [], orion: [] }));
     return d;
   };
   for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
-  for (const o of orion) {
-    if (o.at < from || o.at >= to) continue;
-    const d = at(o.at);
-    d.orion += o.msu;
-    for (const k of KEYS) d.orionRes[k] += o.res[k];
-  }
+  for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion.push(o);
   const sum = blank(0);
   const days = [...byDay.entries()]
     .sort((a, b) => b[0] - a[0])
     .map(([day, d]) => {
-      const row = blank(day);
-      const exp = periodStats(d.list.filter((e) => e.kind === 'expedition'));
-      const raid = raidStats(d.list);
-      row.expedition = exp.netMsu;
-      row.raid = raid.netMsu;
-      row.artefacts = periodStats(d.list.filter((e) => e.kind === 'discovery')).artefacts;
-      row.orion = d.orion;
-      row.total = row.expedition + row.raid + row.orion;
-      const expRes = netRes(exp);
-      for (const k of KEYS) row.res[k] = expRes[k] + raid.res[k] - raid.lostValue[k] + d.orionRes[k];
+      const t = sumSources(d.list, d.orion);
+      const all = addSources(t, SOURCES);
+      const row: DayTotal = { day, expedition: t.expedition.msu, raid: t.raid.msu, orion: t.orion.msu, artefacts: t.artefacts, total: all.msu, res: all.res };
       for (const k of ['expedition', 'raid', 'orion', 'artefacts', 'total'] as const) sum[k] += row[k];
-      for (const k of KEYS) sum.res[k] += row.res[k];
+      for (const k of RES3) sum.res[k] += row.res[k];
       return row;
     });
   return { days, sum };
