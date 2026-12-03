@@ -63,6 +63,8 @@ import { openJournal } from './modules/messages/journal-view';
 import { isHighscorePage, watchHighscore } from './modules/highscore';
 import { bellButton, clockOffset, startReminders, watchEventList } from './modules/reminders';
 import { renderPlanetMenu, watchPlanetBar, type MenuSettings, type PlanMark } from './modules/planet-menu';
+import { fleetsAfterMove, PLANET_MOVES_KEY, readPlanetMove, recordPlanetMove, type PlanetMoves } from './data/planet-move';
+import { decorateOverviewMove, moveBell, moveReminder } from './modules/planet-move';
 import { techIcons } from './data/tech-icons';
 import { isOrionPage } from './data/orion';
 import { watchOrion } from './modules/orion';
@@ -125,6 +127,11 @@ async function bootstrap(): Promise<void> {
 
   const bodyIds = readPlanetList(document).flatMap((e) => [e.planetId, e.moonId]).filter((id): id is number => id !== null);
   let queues: QueueSnapshot | null = store.get<QueueSnapshot | null>(QUEUES_KEY, null);
+  // Relocations in progress: read on the moving planet's overview, kept until they land (no request).
+  const serverOffset = clockOffset(document, Date.now());
+  const seenMove = readPlanetMove(document);
+  const moves = recordPlanetMove(store.get<PlanetMoves>(PLANET_MOVES_KEY, {}), seenMove, Date.now() + serverOffset);
+  store.set(PLANET_MOVES_KEY, moves);
   // Fleets in flight (event list): read once while the page loads, so an attack shows on the player's
   // next page and never by itself (AGENTS.md §1.3, §4; Nicola, 2026-11-26).
   const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
@@ -428,6 +435,16 @@ async function bootstrap(): Promise<void> {
       visits: store.get<Visits>(VISITED_KEY, {}),
       flying: flyingTotal(store.get<Flights | null>(FLIGHTS_KEY, null), Date.now()),
       events: eventsByBody(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
+      moves,
+      offset: serverOffset,
+      moveClash: new Set(Object.keys(moves).filter((id) => {
+        const coords = readPlanetList(document).find((e) => String(e.planetId) === id)?.coords;
+        return !!coords && fleetsAfterMove(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], coords, moves[id]!.end - serverOffset);
+      })),
+      moveBell: (planetId, move, name) => {
+        const r = moveReminder(planetId, move, name, t, Date.now() + serverOffset);
+        return r ? moveBell(document, store, t, r, 'fut-move-bell') : null;
+      },
       settings,
       now: Date.now(),
       locale,
@@ -549,6 +566,10 @@ async function bootstrap(): Promise<void> {
   safely('ping', () => showPing(document, t, locale));
   // The hour each running construction ends, beside the game's countdown (read from the page, no request).
   safely('queue-ends', () => watchQueueEnds(document, t, locale, clockOffset(document, Date.now())));
+  // On the moving planet's overview: the arrival time beside the game's countdown, and the reminder bell.
+  safely('planet-move', () => {
+    if (seenMove?.move) decorateOverviewMove({ doc: document, store, t, locale, planetId: seenMove.planetId, move: seenMove.move, offset: serverOffset, name: document.querySelector('meta[name="ogame-planet-name"]')?.getAttribute('content') ?? '' });
+  });
   safely('side', () => {
     onSideNavigate(highlightPosition);
     restoreSide(side);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.222
+// @version      0.3.223
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1961,6 +1961,11 @@
     "remind.now": "Adesso ({time})",
     "remind.late": "Finito alle {time}",
     "remind.ok": "OK",
+    "move.chip": "Trasferimento verso [{to}], arrivo {time}",
+    "move.clash": "Una tua flotta di questo pianeta o della sua luna è ancora in volo all'arrivo: il gioco interromperebbe il trasferimento.",
+    "move.remind": "{name}: il trasferimento verso [{to}] arriva tra un'ora",
+    "move.bellOn": "Avvisami un'ora prima dell'arrivo",
+    "move.bellOff": "Togli l'avviso di un'ora prima",
     "settings.remindNoSupport": "Questo browser non mostra notifiche dalle pagine: resta l'avviso nella pagina.",
     "settings.remindBlocked": "Il browser ha bloccato le notifiche per questo sito: riattivale dalle impostazioni del sito (icona a sinistra dell'indirizzo).",
     "settings.remindDesktopHint": "Quando scade una campanella che hai messo tu, oltre all'avviso nella pagina arriva la notifica del browser sul computer. Solo con la pagina del gioco aperta; il browser chiede il permesso la prima volta.",
@@ -3120,6 +3125,11 @@
     "remind.now": "Now ({time})",
     "remind.late": "Ended at {time}",
     "remind.ok": "OK",
+    "move.chip": "Relocating to [{to}], arrives {time}",
+    "move.clash": "One of your fleets of this planet or its moon is still flying when it lands: the game would break the relocation off.",
+    "move.remind": "{name}: the relocation to [{to}] lands in an hour",
+    "move.bellOn": "Remind me an hour before it lands",
+    "move.bellOff": "Remove the reminder an hour before",
     "settings.remindNoSupport": "This browser shows no notifications from pages: the message on the page stays.",
     "settings.remindBlocked": "The browser blocked notifications for this site: turn them back on in the site settings (icon left of the address).",
     "settings.remindDesktopHint": "When a bell you set is due, the browser's notification on the computer comes too, besides the message on the page. Only while the game page is open; the browser asks for permission the first time.",
@@ -4279,6 +4289,11 @@
     "remind.now": "Maintenant ({time})",
     "remind.late": "Terminé à {time}",
     "remind.ok": "OK",
+    "move.chip": "Déplacement vers [{to}], arrivée {time}",
+    "move.clash": "Une de vos flottes de cette planète ou de sa lune vole encore à l'arrivée : le jeu interromprait le déplacement.",
+    "move.remind": "{name} : le déplacement vers [{to}] arrive dans une heure",
+    "move.bellOn": "Me prévenir une heure avant l'arrivée",
+    "move.bellOff": "Retirer le rappel une heure avant",
     "settings.remindNoSupport": "Ce navigateur n'affiche pas de notifications depuis les pages : le message dans la page reste.",
     "settings.remindBlocked": "Le navigateur a bloqué les notifications pour ce site : réactivez-les dans les paramètres du site (icône à gauche de l'adresse).",
     "settings.remindDesktopHint": "Quand une cloche que vous avez posée arrive à échéance, la notification du navigateur s'affiche aussi sur l'ordinateur, en plus du message dans la page. Seulement avec la page du jeu ouverte ; le navigateur demande l'autorisation la première fois.",
@@ -5438,6 +5453,11 @@
     "remind.now": "Jetzt ({time})",
     "remind.late": "Fertig um {time}",
     "remind.ok": "OK",
+    "move.chip": "Umsiedlung nach [{to}], Ankunft {time}",
+    "move.clash": "Eine deiner Flotten dieses Planeten oder seines Mondes ist bei Ankunft noch unterwegs: das Spiel würde die Umsiedlung abbrechen.",
+    "move.remind": "{name}: die Umsiedlung nach [{to}] kommt in einer Stunde an",
+    "move.bellOn": "Eine Stunde vor Ankunft erinnern",
+    "move.bellOff": "Erinnerung eine Stunde vorher entfernen",
     "settings.remindNoSupport": "Dieser Browser zeigt keine Benachrichtigungen von Seiten: die Meldung auf der Seite bleibt.",
     "settings.remindBlocked": "Der Browser hat Benachrichtigungen für diese Seite blockiert: schalte sie in den Website-Einstellungen wieder ein (Symbol links neben der Adresse).",
     "settings.remindDesktopHint": "Wenn eine von dir gesetzte Glocke fällig ist, kommt neben der Meldung auf der Seite auch die Browser-Benachrichtigung am Computer. Nur bei geöffneter Spielseite; der Browser fragt beim ersten Mal nach der Erlaubnis.",
@@ -16947,6 +16967,16 @@ ${L} .fut-fl-tight { gap: 2px; }
 ${L} .fut-fl-tight .fut-fl { gap: 0; }
 ${L} .fut-fl-tight .fut-fl-moon { margin-left: 0; }
 ${L} .fut-fl-more { color: var(--text-2); }
+/* A relocation in progress: the move glyph and the time left (the pawn yellow; the warning colour when the game reports a problem),
+   then the bell that reminds an hour before arrival. Details in the tooltip. */
+${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-top: 1px; }
+${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+${L} .fut-move svg { flex: none; stroke-width: 2.6; }
+${L} .fut-move-warn { color: var(--warn); }
+${L} .fut-move-bell { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 14px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+${L} .fut-move-bell:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
+${L} .fut-move-bell.on { color: var(--accent); background: var(--accent-soft); }
+@media (hover: hover) and (pointer: fine) { ${L} .fut-move-bell:hover { border-color: var(--accent); color: var(--text); } }
 ${L} .fut-flights [hidden] { display: none; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
@@ -17277,6 +17307,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         badge.textContent = text;
         badge.className = `fut-age ${cls}`;
       });
+      doc.querySelectorAll(".fut-move[data-end] .t").forEach((left) => {
+        left.textContent = remaining(Number(left.closest(".fut-move").dataset.end), Date.now());
+      });
     }, 6e4);
   }
   function remaining(end, now) {
@@ -17284,6 +17317,28 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (min < 60) return `${min}m`;
     const hours = Math.floor(min / 60);
     return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, "0")}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  }
+  function moveChip(doc, planetId, name, o) {
+    const move = planetId ? o.moves?.[String(planetId)] : void 0;
+    if (!planetId || !move) return null;
+    const end = move.end - (o.offset ?? 0);
+    if (end <= o.now) return null;
+    const clash = o.moveClash?.has(String(planetId)) ?? false;
+    const warn = !!move.problem || clash;
+    const box = el6(doc, "span", "fut-moveline");
+    const chip2 = el6(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
+    chip2.dataset.end = String(end);
+    chip2.append(icon(doc, warn ? "warn" : "swap", 11), el6(doc, "span", "t", remaining(end, o.now)));
+    const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const lines = [o.t("move.chip", { to: move.to, time: when })];
+    if (clash) lines.push(o.t("move.clash"));
+    else if (move.problem) lines.push(move.problem);
+    chip2.title = lines.join("\n");
+    chip2.setAttribute("aria-label", lines.join(". "));
+    box.append(chip2);
+    const bell = o.moveBell?.(planetId, move, name);
+    if (bell) box.append(bell);
+    return box;
   }
   function queueDots(doc, items, building2, now, t, locale) {
     if (!items.length && !building2) return null;
@@ -17633,6 +17688,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
         const third = el6(doc, "span", "fut-line3");
+        const moving = moveChip(doc, entry.planetId, entry.name, o);
+        if (moving) {
+          third.append(moving);
+          entry.element.classList.add("fut-has-flights");
+        }
         if (view2.fleet) {
           const line = fleetLine(doc, planetBody, entry.moonId ? byId.get(entry.moonId) : void 0, o.locale, o.t);
           if (line) third.append(line);
@@ -17733,10 +17793,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       line(o.t("res.metal"), stock2.metal, perHour.metal, "fut-m", "metal");
       line(o.t("res.crystal"), stock2.crystal, perHour.crystal, "fut-c", "crystal");
       line(o.t("res.deuterium"), stock2.deuterium, perHour.deuterium, "fut-d", "deuterium");
-      const plain = (r) => r.metal + r.crystal + r.deuterium;
-      if (o.settings.totalView === "sum") line(o.t("totals.sum"), plain(stock2), plain(perHour), "fut-msu", "total");
+      const plain2 = (r) => r.metal + r.crystal + r.deuterium;
+      if (o.settings.totalView === "sum") line(o.t("totals.sum"), plain2(stock2), plain2(perHour), "fut-msu", "total");
       else line("MSU", msu4(stock2), msu4(perHour), "fut-msu", "total");
-      const flyTotal = o.settings.totalView === "sum" ? plain(fly) : msu4(fly);
+      const flyTotal = o.settings.totalView === "sum" ? plain2(fly) : msu4(fly);
       if (flyTotal > 0) {
         row2("fut-flyrow", [o.t("totals.flying"), formatUnits(flyTotal, o.locale), ""], "transport");
         const r = box.lastElementChild;
@@ -22233,6 +22293,85 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     }).observe(o.doc.body, { childList: true, subtree: true });
   }
 
+  // src/data/planet-move.ts
+  var PLANET_MOVES_KEY = "planetMoves";
+  var MOVE_REMIND_BEFORE = 36e5;
+  var isOverview = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "overview";
+  var plain = (s) => (s ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  function readPlanetMove(doc) {
+    if (!isOverview(doc)) return void 0;
+    const meta = (name) => doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
+    const planetId = meta("ogame-planet-id");
+    const ts = Number(meta("ogame-timestamp"));
+    if (!/^\d+$/.test(planetId) || !ts) return void 0;
+    const countdown = doc.querySelector(".planetMoveProgress #moveCountdown");
+    if (!countdown) return doc.getElementById("planetdata") ? { planetId, move: null } : void 0;
+    const scripts = Array.from(doc.querySelectorAll("script"), (s) => s.textContent ?? "").join("\n");
+    const left = Number(/SimpleCountdownTimer\(\s*[`'"]#moveCountdown[`'"]\s*,\s*(\d+)/.exec(scripts)?.[1] ?? /planetMoveCooldown\s*=\s*(\d+)/.exec(scripts)?.[1] ?? NaN);
+    const to = /(\d+:\d+:\d+)/.exec(countdown.getAttribute("data-tooltip-title") ?? countdown.getAttribute("title") ?? "")?.[1];
+    if (!Number.isFinite(left) || !to) return void 0;
+    const warn = doc.querySelector(".planetMoveProgress .planetMoveBreakup");
+    const problem = warn ? plain(warn.getAttribute("data-tooltip-title") ?? warn.getAttribute("title")) || null : null;
+    return { planetId, move: { to, end: (ts + left) * 1e3, problem } };
+  }
+  function fleetsAfterMove(list, coords, endLocal) {
+    const here = (p) => p.coords === coords && p.type !== "debris";
+    return list.some((f) => f.side === "own" && f.arrival >= endLocal && (here(f.from) || here(f.to)));
+  }
+  function recordPlanetMove(moves, seen3, serverNow2) {
+    const next = {};
+    for (const [id, m] of Object.entries(moves)) if (m.end > serverNow2) next[id] = m;
+    if (seen3) {
+      if (seen3.move && seen3.move.end > serverNow2) next[seen3.planetId] = seen3.move;
+      else delete next[seen3.planetId];
+    }
+    return next;
+  }
+
+  // src/modules/planet-move/index.ts
+  function moveReminder(planetId, move, name, t, serverNow2) {
+    const at = move.end - MOVE_REMIND_BEFORE;
+    if (at <= serverNow2) return null;
+    return { id: `move:${planetId}:${move.end}`, label: t("move.remind", { name, to: move.to }), at };
+  }
+  function moveBell(doc, store, t, r, cls) {
+    const b = bellButton(doc, store, t, r, cls);
+    const say = () => {
+      b.title = t(b.classList.contains("on") ? "move.bellOff" : "move.bellOn");
+      b.setAttribute("aria-label", `${b.title}: ${r.label}`);
+    };
+    say();
+    b.addEventListener("click", say);
+    return b;
+  }
+  var CSS9 = `
+/* The game floats its countdown left on a 17px line: the arrival and the bell join it on that line. */
+.fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+.fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
+  border: 1px solid #263142; border-radius: 4px; background: #0F141B; color: #9AA3AE; cursor: pointer; }
+.fut-move-obell:focus-visible { border-color: #E3BB28; color: #ECE6D6; outline: none; }
+.fut-move-obell.on { border-color: #E3BB28; color: #E3BB28; }
+@media (hover: hover) and (pointer: fine) { .fut-move-obell:hover { border-color: #E3BB28; color: #ECE6D6; } }`;
+  function decorateOverviewMove(o) {
+    const { doc, t, locale, move } = o;
+    const countdown = doc.querySelector(".planetMoveProgress #moveCountdown");
+    if (!countdown || doc.querySelector(".fut-move-end")) return;
+    if (!doc.getElementById("fut-move-style")) {
+      const style = doc.createElement("style");
+      style.id = "fut-move-style";
+      style.textContent = CSS9;
+      doc.head.append(style);
+    }
+    const end = move.end - o.offset;
+    const label = doc.createElement("span");
+    label.className = "fut-move-end";
+    label.textContent = `→ ${new Date(end).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" })}`;
+    label.title = t("move.chip", { to: move.to, time: new Date(end).toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) });
+    countdown.after(label);
+    const r = moveReminder(o.planetId, move, o.name, t, Date.now() + o.offset);
+    if (r) label.after(moveBell(doc, o.store, t, r, "fut-move-obell"));
+  }
+
   // src/data/orion.ts
   var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
   var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
@@ -22385,7 +22524,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/orion/index.ts
   var STYLE_ID5 = "fut-orion-style";
-  var CSS9 = `
+  var CSS10 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or, .fut-or-box {
@@ -22489,7 +22628,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById(STYLE_ID5)) {
       const style = h7(doc, "style");
       style.id = STYLE_ID5;
-      style.textContent = CSS9;
+      style.textContent = CSS10;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -22940,6 +23079,10 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     window.addEventListener("beforeunload", () => saver.saveNow());
     const bodyIds = readPlanetList(document).flatMap((e) => [e.planetId, e.moonId]).filter((id) => id !== null);
     let queues = store.get(QUEUES_KEY, null);
+    const serverOffset = clockOffset(document, Date.now());
+    const seenMove = readPlanetMove(document);
+    const moves = recordPlanetMove(store.get(PLANET_MOVES_KEY, {}), seenMove, Date.now() + serverOffset);
+    store.set(PLANET_MOVES_KEY, moves);
     const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
     let eventsLoad = Promise.resolve();
     try {
@@ -23211,6 +23354,16 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         visits: store.get(VISITED_KEY, {}),
         flying: flyingTotal(store.get(FLIGHTS_KEY, null), Date.now()),
         events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
+        moves,
+        offset: serverOffset,
+        moveClash: new Set(Object.keys(moves).filter((id) => {
+          const coords = readPlanetList(document).find((e) => String(e.planetId) === id)?.coords;
+          return !!coords && fleetsAfterMove(store.get(EVENTS_KEY, null)?.list ?? [], coords, moves[id].end - serverOffset);
+        })),
+        moveBell: (planetId, move, name) => {
+          const r = moveReminder(planetId, move, name, t, Date.now() + serverOffset);
+          return r ? moveBell(document, store, t, r, "fut-move-bell") : null;
+        },
         settings,
         now: Date.now(),
         locale,
@@ -23322,6 +23475,9 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     safely("footer", () => addFooterLinks(document));
     safely("ping", () => showPing(document, t, locale));
     safely("queue-ends", () => watchQueueEnds(document, t, locale, clockOffset(document, Date.now())));
+    safely("planet-move", () => {
+      if (seenMove?.move) decorateOverviewMove({ doc: document, store, t, locale, planetId: seenMove.planetId, move: seenMove.move, offset: serverOffset, name: document.querySelector('meta[name="ogame-planet-name"]')?.getAttribute("content") ?? "" });
+    });
     safely("side", () => {
       onSideNavigate(highlightPosition);
       restoreSide(side);

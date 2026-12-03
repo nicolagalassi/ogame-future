@@ -22,6 +22,7 @@ import { resIconSvg } from '../../core/res-icons';
 import { MISSION_TONES } from '../../core/sheet';
 import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
+import type { PlanetMove, PlanetMoves } from '../../data/planet-move';
 
 export interface MenuSettings {
   showTotals: boolean;
@@ -88,6 +89,13 @@ export interface PlanetMenuOptions {
   planMarks?: Record<string, PlanMark>;
   /** Fleets in flight per body (data/events, key `coords|p` / `coords|m`): enemies landing, own fleets. */
   events?: Map<string, BodyEvents>;
+  /** Relocations in progress by planet id (data/planet-move), with server time minus local time. */
+  moves?: PlanetMoves;
+  offset?: number;
+  /** Planet ids whose relocation an own fleet would break (still flying when it lands). */
+  moveClash?: Set<string>;
+  /** The reminder bell for a relocation (modules/reminders), or null when it is too late for one. */
+  moveBell?: (planetId: number, move: PlanetMove, name: string) => HTMLElement | null;
 }
 
 export interface PlanMark {
@@ -257,6 +265,9 @@ function startAgeClock(doc: Document): void {
       badge.textContent = text;
       badge.className = `fut-age ${cls}`;
     });
+    doc.querySelectorAll<HTMLElement>('.fut-move[data-end] .t').forEach((left) => {
+      left.textContent = remaining(Number(left.closest<HTMLElement>('.fut-move')!.dataset.end), Date.now());
+    });
   }, 60_000);
 }
 
@@ -265,6 +276,34 @@ export function remaining(end: number, now: number): string {
   if (min < 60) return `${min}m`;
   const hours = Math.floor(min / 60);
   return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, '0')}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+/**
+ * A relocation in progress on the planet's third line: the move glyph, the time left and, on hover, where
+ * it goes and when it lands (with the game's warning when something stands in the way); then the bell
+ * that reminds an hour before arrival.
+ */
+function moveChip(doc: Document, planetId: number | null, name: string, o: PlanetMenuOptions): HTMLElement | null {
+  const move = planetId ? o.moves?.[String(planetId)] : undefined;
+  if (!planetId || !move) return null;
+  const end = move.end - (o.offset ?? 0);
+  if (end <= o.now) return null;
+  const clash = o.moveClash?.has(String(planetId)) ?? false;
+  const warn = !!move.problem || clash;
+  const box = el(doc, 'span', 'fut-moveline');
+  const chip = el(doc, 'span', `fut-move${warn ? ' fut-move-warn' : ''}`);
+  chip.dataset.end = String(end);
+  chip.append(icon(doc, warn ? 'warn' : 'swap', 11), el(doc, 'span', 't', remaining(end, o.now)));
+  const when = new Date(end).toLocaleString(o.locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const lines = [o.t('move.chip', { to: move.to, time: when })];
+  if (clash) lines.push(o.t('move.clash'));
+  else if (move.problem) lines.push(move.problem);
+  chip.title = lines.join('\n');
+  chip.setAttribute('aria-label', lines.join('. '));
+  box.append(chip);
+  const bell = o.moveBell?.(planetId, move, name);
+  if (bell) box.append(bell);
+  return box;
 }
 
 /**
@@ -707,6 +746,11 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       // Third line: the fleet's worth (touch screens) and the fleets in flight, side by side so the row
       // keeps its height.
       const third = el(doc, 'span', 'fut-line3');
+      const moving = moveChip(doc, entry.planetId, entry.name, o);
+      if (moving) {
+        third.append(moving);
+        entry.element.classList.add('fut-has-flights');
+      }
       if (view.fleet) {
         const line = fleetLine(doc, planetBody, entry.moonId ? byId.get(entry.moonId) : undefined, o.locale, o.t);
         if (line) third.append(line);
