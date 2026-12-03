@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.232
+// @version      0.3.233
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -18800,7 +18800,7 @@ td.guess { font-style: italic; opacity: 0.7; }
 .kind[aria-pressed="true"] .box::after { content: ''; display: block; width: 4px; height: 8px; margin: 1px 0 0 5px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .needs .chip.more { cursor: pointer; }
 .inv-list { display: flex; flex-direction: column; }
-.inv-row { display: grid; grid-template-columns: 28px minmax(190px, 1.2fr) minmax(0, 2fr) 228px 96px; align-items: center; column-gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--line-soft); }
+.inv-row { display: grid; grid-template-columns: 28px minmax(190px, 1.2fr) minmax(0, 2fr) 228px 120px; align-items: center; column-gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--line-soft); }
 .inv-head { padding-top: 0; padding-bottom: 6px; border-bottom-color: var(--line); color: var(--label); font: 600 condensed 13px var(--display); }
 @media (hover: hover) and (pointer: fine) { .inv-row:not(.inv-head):hover { background: var(--hover); } }
 .inv-row.done { opacity: 0.55; }
@@ -18824,8 +18824,9 @@ td.guess { font-style: italic; opacity: 0.7; }
 .inv-row:not(.inv-head) .inv-res.m { color: var(--m); } .inv-row:not(.inv-head) .inv-res.c { color: var(--c); } .inv-row:not(.inv-head) .inv-res.d { color: var(--d); }
 .inv-row .roi { text-align: right; }
 .inv-head .roi { color: var(--label); font: inherit; }
-/* A phone: each investment folds onto three lines (what and payback, where, cost), the header goes. */
-@container (max-width: 640px) {
+/* A phone, upright or sideways, or a narrow window: each investment folds onto three lines (what and payback, where,
+   cost), the header goes. Below 900px the five columns would leave the planets no room. */
+@container (max-width: 900px) {
   .inv-head { display: none; }
   .inv-row { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "n what roi" ". where where" ". cost cost"; row-gap: 6px; column-gap: 10px; padding: 10px 4px; }
   .inv-row > .inv-n { grid-area: n; align-self: start; padding-top: 5px; }
@@ -19667,7 +19668,6 @@ td.pos { color: var(--ok); }
     const { t } = ctx.o;
     const m = g.first;
     const row2 = h4("div", "inv-row");
-    row2.setAttribute("role", "row");
     row2.append(h4("span", "inv-n", String(i + 1)));
     const what = h4("div", "inv-what");
     what.append(ctx.pic(m.id, 28) ?? techIconEl(document, void 0, 28, "pic"));
@@ -19696,8 +19696,10 @@ td.pos { color: var(--ok); }
     const cost = h4("div", "inv-cost");
     for (const [k, v] of [["m", total.metal], ["c", total.crystal], ["d", total.deuterium]]) {
       const cell = h4("span", `inv-res ${k}`);
-      if (v) cell.append(resToken(document, k, 12), h4("span", "", ctx.fmt(v)));
-      else cell.classList.add("none");
+      if (v) {
+        cell.append(resToken(document, k, 12), h4("span", "", ctx.fmt(v)));
+        cell.setAttribute("aria-label", `${t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)} ${ctx.fmt(v)}`);
+      } else cell.classList.add("none");
       cost.append(cell);
     }
     row2.append(cost, paybackEl(ctx, g));
@@ -19827,10 +19829,8 @@ td.pos { color: var(--ok); }
       return;
     }
     const list = h4("div", "inv-list");
-    list.setAttribute("role", "table");
-    list.setAttribute("aria-label", t("dash.moves"));
     const hr = h4("div", "inv-row inv-head");
-    hr.setAttribute("role", "row");
+    hr.setAttribute("aria-hidden", "true");
     const cost = h4("div", "inv-cost");
     for (const k of ["m", "c", "d"]) {
       const c = h4("span", `inv-res ${k}`);
@@ -20031,12 +20031,12 @@ td.pos { color: var(--ok); }
     const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
     const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
     const s = section(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
-    s.classList.add("scrap-card");
-    s.append(h4("p", "inv-intro", t("dash.scrapIntro")));
     if (!owners.length) {
       s.append(h4("p", "hint", t("dash.unitsNone")));
       return;
     }
+    s.classList.add("scrap-card");
+    s.append(h4("p", "inv-intro", t("dash.scrapIntro")));
     if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0].id;
     const body = owners.find((b) => b.id === scrapBody);
     const bar = h4("div", "scrap-bar");
@@ -20170,6 +20170,7 @@ td.pos { color: var(--ok); }
         const f = fit[k];
         const cell = storeCells[i];
         cell.classList.remove("over");
+        cell.removeAttribute("title");
         if (!total[k] || !f.cap) cell.textContent = "";
         else if (f.after <= f.cap) cell.textContent = t("dash.storeFits", { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
         else {
