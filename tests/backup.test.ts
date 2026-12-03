@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { backupFileName, exportBackup, importBackup } from '../src/core/backup';
 import { MemoryStore, Store } from '../src/core/storage';
 import { TEAM_KEY } from '../src/data/ptre';
-import { OSTATS_KEY } from '../src/data/ostats';
 
 describe('backup', () => {
   it('exports every Future key of every account, and nothing else', () => {
@@ -12,8 +11,8 @@ describe('backup', () => {
     kv.set('other-script', 1);
     // PTRE's team key opens the team's data: never in a file the player may share.
     new Store(kv, 'future:s1-it:7').set(TEAM_KEY, 'TM-AAAA-BBBB-CCCC-DDDD');
-    // Nor the player's OStats key, which spends their own allowance.
-    new Store(kv, 'future:s1-it:7').set(OSTATS_KEY, 'osk_test0000000000000000');
+    // Nor an OStats key left over from 0.3.222.
+    new Store(kv, 'future:s1-it:7').set('ostats.key', 'osk_test0000000000000000');
     const file = exportBackup(kv, 5);
     expect(file).toEqual({ app: 'future', version: 1, at: 5, data: { 'future:s1-it:7:exp.journal': { a: 1 }, 'future:s808-en:9:planetMenu.mode': 'side' } });
   });

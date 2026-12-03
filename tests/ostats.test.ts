@@ -1,122 +1,106 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "https://s281-it.ogame.gameforge.com/game/index.php?page=ingame&component=highscore" }
+// OStats' API was tried in 0.3.222 for the points since midnight and removed in 0.3.223 (Nicola, 2026-12-03):
+// PTRE already reads every community's highscore at its local midnight. These tests keep it out: a key or
+// a reading left in the player's storage by 0.3.222 is never used, and nothing goes to api.ostats.eu.
 import { describe, expect, it, vi } from 'vitest';
-import { midnightOf, normalOstatsKey, OSTATS_KEY, OSTATS_MIDNIGHT, ostatsMidnight, parseOstatsSnapshot } from '../src/data/ostats';
 import { PTRE_KEY } from '../src/data/ptre';
 import { decorateHighscore } from '../src/modules/highscore';
-import { NetworkGuard } from '../src/core/guard';
+import { GuardError, NetworkGuard } from '../src/core/guard';
+import { exportBackup } from '../src/core/backup';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
 
 const HOST = 's281-it.ogame.gameforge.com';
 const KEY = 'osk_test0000000000000000';
-// The shape of OStats' «Past highscore» answer (2026-12-03), made-up players.
-const answer = { ok: true, universe: 's281-it', category: 1, type: 0, capturedAt: '2026-12-02 22:17:12.617', ageHours: 15, requestedAt: '2026-12-02T23:00:00.000Z', entries: [{ id: 1, position: 10, score: 1_090_000_000 }, { id: 2, position: 11, score: 1_000_000_000 }, { id: 3, position: 12, score: 995_000_000 }] };
-const reply = (body: unknown, status = 200) => vi.fn(async (_u: string, _i?: RequestInit) => new Response(JSON.stringify(body), { status }));
-const guardWith = (fetchImpl: (u: string, i?: RequestInit) => Promise<Response>) => {
-  const guard = new NetworkGuard(fetchImpl, `https://${HOST}`);
-  guard.closePageLoadWindow();
-  return guard;
+// What 0.3.222 left in storage: the player's key and the last midnight reading.
+const leftovers = (store: Store, now: number) => {
+  store.set('ostats.key', KEY);
+  store.set('ostats.midnight', { readAt: now, at: now - 3_600_000, midnight: now - 14 * 3_600_000, scores: { 1: 1 } });
+  store.set('ostats.miss', { midnight: now - 14 * 3_600_000, at: now });
+};
+// PTRE's answer to api_get_ranks.php, made-up players.
+const ptreAnswer = (at: number) => ({ code: 1, ranks_array: [{ player_id: 1, timestamp: Math.floor(at / 1000), total_score: 1_095_000_000 }] });
+const page = () => {
+  document.body.innerHTML = `<div id="categoryButtons"><a id="player" class="active navButton"></a></div><div id="typeButtons"><a id="points" class="stat_filter active navButton"></a></div>
+    <table id="ranks"><thead><tr><td class="position">#</td><td class="name">Nome</td><td class="score">Punti</td></tr></thead><tbody>
+    <tr id="position1"><td class="position">10</td><td class="name"><span class="playername">Ahead</span></td><td class="score">1.100.000.000</td></tr></tbody></table>`;
 };
 
-describe('OStats midnight highscore', () => {
-  it('reads the capture time as UTC and every score by player id', () => {
-    const snap = parseOstatsSnapshot(answer, 5, 6)!;
-    expect(snap.at).toBe(Date.UTC(2026, 11, 2, 22, 17, 12, 617));
-    expect(snap.scores).toEqual({ 1: 1_090_000_000, 2: 1_000_000_000, 3: 995_000_000 });
-    expect(snap.midnight).toBe(5);
-    expect(parseOstatsSnapshot({ ...answer, capturedAt: '2026-12-02T22:17:12Z' }, 5, 6)!.at).toBe(Date.UTC(2026, 11, 2, 22, 17, 12));
-    expect(parseOstatsSnapshot({ error: 'premium_required', message: 'x' }, 5, 6)).toBeNull();
-    expect(parseOstatsSnapshot({ ...answer, entries: [] }, 5, 6)).toBeNull();
-  });
-
-  it('takes only keys as OStats issues them', () => {
-    expect(normalOstatsKey(` ${KEY} `)).toBe(KEY);
-    expect(normalOstatsKey('TM-AAAA-BBBB-CCCC-DDDD')).toBeNull();
-    expect(normalOstatsKey('osk_short')).toBeNull();
-  });
-
-  it('sends nothing without a key or on a universe OStats cannot name', async () => {
-    const fetchImpl = reply(answer);
-    const store = new Store(new MemoryStore(), 'x');
-    expect(await ostatsMidnight({ guard: guardWith(fetchImpl), store, host: HOST })).toBeNull();
-    store.set(OSTATS_KEY, KEY);
-    expect(await ostatsMidnight({ guard: guardWith(fetchImpl), store, host: 'localhost' })).toBeNull();
+describe('OStats removed (0.3.223)', () => {
+  it('the guard refuses api.ostats.eu for every reason and path', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}'));
+    const guard = new NetworkGuard(fetchImpl, `https://${HOST}`);
+    const snap = 'https://api.ostats.eu/v1/universes/s281-it/highscore-snapshot?category=1&type=0&at=2026-12-02T23%3A00%3A00.000Z';
+    await expect(guard.request(snap, 'page-load')).rejects.toBeInstanceOf(GuardError);
+    guard.closePageLoadWindow();
+    await expect(guard.request(snap, 'user-view')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(snap, 'user-sync')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(snap, 'user-browse')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://api.ostats.eu/v1/universes', 'user-view')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://api.ostats.eu/v1/universes/s281-it/players', 'user-view')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://api.ostats.eu/v1/universes/s281-it/highscore?category=1&type=0', 'user-view')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://api.ostats.eu/v1/universes/s281-it/players/1/history', 'user-sync')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://ostats.eu/universes/s281-it', 'user-view')).rejects.toBeInstanceOf(GuardError);
     expect(fetchImpl).not.toHaveBeenCalled();
+    expect(guard.log).toHaveLength(9);
+    expect(guard.log.every((e) => !e.allowed)).toBe(true);
   });
 
-  it('asks once a day for the reading before midnight, the key in the header, then keeps it until the next midnight', async () => {
-    const fetchImpl = reply(answer);
-    const guard = guardWith(fetchImpl);
-    const store = new Store(new MemoryStore(), 'x');
-    store.set(OSTATS_KEY, KEY);
-    const now = new Date(2026, 11, 3, 14).getTime();
-    const first = await ostatsMidnight({ guard, store, host: HOST, now });
-    expect(first?.scores['2']).toBe(1_000_000_000);
-    const [url, init] = fetchImpl.mock.calls[0]!;
-    const u = new URL(url);
-    expect(`${u.origin}${u.pathname}`).toBe('https://api.ostats.eu/v1/universes/s281-it/highscore-snapshot');
-    expect(Object.fromEntries(u.searchParams)).toEqual({ category: '1', type: '0', at: new Date(2026, 11, 3).toISOString() });
-    expect(init).toMatchObject({ credentials: 'omit', headers: { Authorization: `Bearer ${KEY}` } });
-    expect(url).not.toContain(KEY);
-    await ostatsMidnight({ guard, store, host: HOST, now: new Date(2026, 11, 3, 23, 59).getTime() });
-    expect(fetchImpl).toHaveBeenCalledOnce();
-    const tomorrow = new Date(2026, 11, 4, 0, 5).getTime();
-    await ostatsMidnight({ guard, store, host: HOST, now: tomorrow });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(store.get<{ midnight: number }>(OSTATS_MIDNIGHT, { midnight: 0 }).midnight).toBe(midnightOf(tomorrow));
-  });
-
-  it('after a refusal tries again only an hour later', async () => {
-    const fetchImpl = reply({ error: 'not_found', message: 'Universe not found' }, 404);
-    const guard = guardWith(fetchImpl);
-    const store = new Store(new MemoryStore(), 'x');
-    store.set(OSTATS_KEY, KEY);
-    const now = new Date(2026, 11, 3, 14).getTime();
-    expect(await ostatsMidnight({ guard, store, host: HOST, now })).toBeNull();
-    expect(await ostatsMidnight({ guard, store, host: HOST, now: now + 59 * 60_000 })).toBeNull();
-    expect(fetchImpl).toHaveBeenCalledOnce();
-    await ostatsMidnight({ guard, store, host: HOST, now: now + 61 * 60_000 });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('highscore page with OStats', () => {
-  const page = () => {
-    document.body.innerHTML = `<div id="categoryButtons"><a id="player" class="active navButton"></a></div><div id="typeButtons"><a id="points" class="stat_filter active navButton"></a></div>
-      <table id="ranks"><thead><tr><td class="position">#</td><td class="name">Nome</td><td class="score">Punti</td></tr></thead><tbody>
-      <tr id="position1"><td class="position">10</td><td class="name"><span class="playername">Ahead</span></td><td class="score">1.100.000.000</td></tr></tbody></table>`;
-  };
-
-  it('shows the points since midnight from OStats, credited and linked, instead of PTRE', async () => {
+  it('with a leftover key and reading, the highscore shows PTRE\'s snapshot, unlinked and unnamed', async () => {
     expect(location.host).toBe(HOST);
     page();
     const now = new Date(2026, 11, 3, 14).getTime();
-    const store = new Store(new MemoryStore(), 'o1');
-    store.set(OSTATS_KEY, KEY);
-    store.set(OSTATS_MIDNIGHT, parseOstatsSnapshot(answer, midnightOf(now), now - 3_600_000));
-    store.set(PTRE_KEY, { readAt: now, at: now - 3_600_000, scores: { 1: 1 } });
+    const store = new Store(new MemoryStore(), 'r1');
+    leftovers(store, now);
+    store.set(PTRE_KEY, { readAt: now - 3_600_000, at: now - 15 * 3_600_000, scores: { 1: 1_095_000_000 } });
     const fetchImpl = vi.fn();
     decorateHighscore({ doc: document, store, locale: 'it', t: translator('it'), guard: new NetworkGuard(fetchImpl, `https://${HOST}`), now: () => now });
     await vi.waitFor(() => expect(document.querySelector('#position1 .fut-hs-gap')).not.toBeNull());
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(document.querySelector('#position1 .fut-hs-gap')?.textContent).toBe('+10,0M');
-    expect(document.querySelector('#position1 .fut-hs-gap')!.getAttribute('title')).toMatch(/da mezzanotte \(OStats/);
-    const age = document.querySelector<HTMLAnchorElement>('#ranks thead .fut-hs-age')!;
-    expect(age.tagName).toBe('A');
-    expect(age.textContent).toMatch(/^\(OStats · Δ \d+h\)$/);
-    expect(age.href).toBe('https://ostats.eu/universes/s281-it');
-    expect(age.target).toBe('_blank');
+    const gap = document.querySelector('#position1 .fut-hs-gap')!;
+    expect(gap.textContent).toBe('+5,0M');
+    expect(gap.classList.contains('up')).toBe(true);
+    expect(gap.getAttribute('title')).toMatch(/dalla classifica PTRE/);
+    expect(gap.getAttribute('title')).not.toMatch(/OStats|mezzanotte/);
+    const age = document.querySelector('#ranks thead .fut-hs-age')!;
+    expect(age.tagName).toBe('SPAN');
+    expect(age.textContent).toBe('(Δ 15h)');
+    expect(age.getAttribute('title')).toMatch(/^Differenza dalla classifica PTRE/);
+    expect(document.querySelector('#ranks a.fut-hs-age')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('ostats');
+    expect(document.body.innerHTML).not.toContain('OStats');
   });
 
-  it('falls back to PTRE when OStats has nothing', async () => {
+  it('with a leftover key and no PTRE snapshot yet, asks PTRE and only PTRE, without the key', async () => {
     page();
     const now = new Date(2026, 11, 3, 14).getTime();
-    const store = new Store(new MemoryStore(), 'o2');
-    store.set(PTRE_KEY, { readAt: now - 3_600_000, at: now - 15 * 3_600_000, scores: { 1: 1_095_000_000 } });
-    decorateHighscore({ doc: document, store, locale: 'it', t: translator('it'), guard: new NetworkGuard(vi.fn(), `https://${HOST}`), now: () => now });
+    const store = new Store(new MemoryStore(), 'r2');
+    leftovers(store, now);
+    const fetchImpl = vi.fn(async (_u: string, _i?: RequestInit) => new Response(JSON.stringify(ptreAnswer(now - 15 * 3_600_000))));
+    const guard = new NetworkGuard(fetchImpl, `https://${HOST}`);
+    guard.closePageLoadWindow();
+    decorateHighscore({ doc: document, store, locale: 'it', t: translator('it'), guard, now: () => now });
     await vi.waitFor(() => expect(document.querySelector('#position1 .fut-hs-gap')).not.toBeNull());
-    expect(document.querySelector('#ranks thead .fut-hs-age')?.tagName).toBe('SPAN');
-    expect(document.querySelector('#ranks thead .fut-hs-age')?.textContent).toBe('(Δ 15h)');
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    const u = new URL(url);
+    expect(u.host).toBe('ptre.chez.gg');
+    expect(u.pathname).toBe('/scripts/api_get_ranks.php');
+    expect(u.searchParams.get('country')).toBe('it');
+    expect(u.searchParams.get('univers')).toBe('281');
+    expect(url).not.toContain('osk_');
+    expect(JSON.stringify(init ?? {})).not.toContain('osk_');
+    expect(JSON.stringify(guard.log)).not.toContain('ostats');
+    expect(document.querySelector('#position1 .fut-hs-gap')!.textContent).toBe('+5,0M');
+    expect(document.querySelector('#ranks thead .fut-hs-age')!.textContent).toBe('(Δ 15h)');
+  });
+
+  it('a leftover key never goes into a backup file', () => {
+    const kv = new MemoryStore();
+    leftovers(new Store(kv, 'future:s281-it:7'), 5);
+    const file = exportBackup(kv, 5);
+    expect(Object.keys(file.data)).not.toContain('future:s281-it:7:ostats.key');
+    expect(JSON.stringify(file)).not.toContain('osk_');
   });
 });

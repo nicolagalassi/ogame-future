@@ -137,24 +137,21 @@ describe('expedition share calculator', () => {
     expect(store.get('ptre.teamKey', null)).toBeNull();
   });
 
-  it('OStats: the key is checked, kept masked, removed on request with its readings', () => {
+  it('OStats is gone (0.3.223): no tab, a saved tab falls back to the menu, a leftover key is never shown', () => {
     const store = new Store(new MemoryStore(), 'x');
+    store.set('settings.tab', 'ostats');
+    store.set('ostats.key', 'osk_test00000000000000Wxyz');
     const w = open(store);
-    w.tab('OStats').click();
-    const input = () => w.root.querySelector<HTMLInputElement>('input[type="password"]')!;
-    input().value = 'TM-AAAA-BBBB-CCCC-DDDD';
-    w.seg('Salva', 'Chiave API').click();
-    expect(w.root.querySelector('.status')!.textContent).toMatch(/^Non è una chiave OStats/);
-    expect(store.get('ostats.key', null)).toBeNull();
-    input().value = '  osk_test00000000000000Wxyz ';
-    w.seg('Salva', 'Chiave API').click();
-    expect(store.get('ostats.key', null)).toBe('osk_test00000000000000Wxyz');
-    expect(w.root.querySelector('.fut-ptre-key')!.textContent).toBe('osk_••••Wxyz');
-    expect(w.root.textContent).not.toContain('test0000');
-    store.set('ostats.midnight', { midnight: 1 });
-    w.seg('Rimuovi', 'Chiave API').click();
-    expect(store.get('ostats.key', null)).toBeNull();
-    expect(store.get('ostats.midnight', null)).toBeNull();
+    const names = Array.from(w.root.querySelectorAll('.tab')).map((b) => b.textContent);
+    expect(names).not.toContain('OStats');
+    expect(names).toContain('PTRE');
+    expect(w.root.querySelector('.tab[data-section="ostats"]')).toBeNull();
+    expect(w.root.querySelector('.tab[aria-selected="true"]')!.textContent).toBe('Menu pianeti');
+    expect(w.root.textContent).not.toContain('osk_');
+    expect(w.root.textContent).not.toContain('Wxyz');
+    w.tab('PTRE').click();
+    expect(w.root.textContent).not.toContain('osk_');
+    expect(w.root.textContent).not.toContain('OStats');
   });
 
   it('resets only on the second press, and «Annulla» leaves everything as it was', () => {

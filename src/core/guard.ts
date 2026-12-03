@@ -14,9 +14,6 @@
  *   highscore page the player opened; the team's own calls (they carry the player's team key) only once
  *   the player has typed a key, and only from a click ('user-sync', e.g. «Save to PTRE» on one report).
  *   The team key never reaches the log: it is masked there (AGENTS.md §1.9).
- * - The other outside service is OStats (https://api.ostats.eu, asked by Nicola): only its «Past highscore»
- *   (`OSTATS_SNAPSHOT`), only as 'user-view' from the highscore page the player opened, never with cookies.
- *   The player's own key goes in the Authorization header, so it never reaches the log.
  * - 'user-browse' is only for PTRE's scripts in `PTRE_BROWSE`, as OGLight sends them while the player plays:
  *   once per galaxy system the game drew, once per inbox read, once an hour per player sheet opened. Only
  *   when the player turned on «Send while playing» in Settings › PTRE (data/ptre checks it); never on timers.
@@ -28,11 +25,7 @@
 
 export type CallReason = 'page-load' | 'user-sync' | 'user-view' | 'user-browse';
 
-/** OStats' API: only its highscore at a past time (data/ostats), one universe per call. */
-export const OSTATS_API = 'https://api.ostats.eu/v1/universes/';
-const OSTATS_SNAPSHOT = /^https:\/\/api\.ostats\.eu\/v1\/universes\/s\d+-[a-z]{2,3}\/highscore-snapshot$/;
-
-/** PTRE's scripts: with OStats' snapshot, the only outside addresses Future may call. */
+/** PTRE's scripts: the only outside addresses Future may call. */
 export const PTRE_BASE = 'https://ptre.chez.gg/scripts/';
 /** PTRE's public ranking snapshot (no team key). */
 export const PTRE_RANKS = `${PTRE_BASE}api_get_ranks.php`;
@@ -125,14 +118,11 @@ export class NetworkGuard {
     if (reason === 'page-load' && !this.pageLoadOpen) {
       return 'Background call refused: the page has finished loading (AGENTS.md §4).';
     }
-    if (reason === 'user-view' && !this.isPublicApi(url) && !this.isPtre(url) && !this.isOstats(url)) {
-      return "Call refused: 'user-view' reaches only the universe's public API, PTRE and OStats (AGENTS.md §6).";
+    if (reason === 'user-view' && !this.isPublicApi(url) && !this.isPtre(url)) {
+      return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
     }
-    if (this.isOutside(url) && !this.isPtre(url) && !this.isOstats(url)) {
-      return "Call refused: no outside service but the PTRE scripts Future lists (PTRE_SCRIPTS) and OStats' snapshot.";
-    }
-    if (this.isOstats(url) && reason !== 'user-view') {
-      return "Call refused: OStats only from the highscore page the player opened ('user-view').";
+    if (this.isOutside(url) && !this.isPtre(url)) {
+      return 'Call refused: no outside service but the PTRE scripts Future lists (PTRE_SCRIPTS).';
     }
     if (this.isPtre(url) && reason === 'page-load') {
       return 'Call refused: PTRE only from what the player opens or clicks, never on its own.';
@@ -161,11 +151,6 @@ export class NetworkGuard {
     const u = new URL(url, this.gameOrigin);
     const path = `${u.origin}${u.pathname}`;
     return path.startsWith(PTRE_BASE) && Object.hasOwn(PTRE_SCRIPTS, path.slice(PTRE_BASE.length));
-  }
-
-  private isOstats(url: string): boolean {
-    const u = new URL(url, this.gameOrigin);
-    return OSTATS_SNAPSHOT.test(`${u.origin}${u.pathname}`) && !u.username && !u.password;
   }
 
   private isOutside(url: string): boolean {
