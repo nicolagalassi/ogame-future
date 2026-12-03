@@ -1077,7 +1077,10 @@ function lifeformsTab(parent: HTMLElement, ctx: Ctx): void {
       cell.append(label);
       // The species in a column of its own, as a chip in its colour: the rows of one species read together.
       const spCell = h('td', 'sp');
-      if (sp) spCell.append(h('span', `sp-chip sp-${sp}`, t(`lf.${sp}`)));
+      if (sp) {
+        spCell.append(h('span', `sp-chip sp-${sp}`, t(`lf.${sp}`)));
+        spCell.title = t(`lf.${sp}`);
+      }
       tr.append(cell, spCell);
       const on = planets.map((p) => pick(p).find((a) => a.id === id));
       const values = on.flatMap((a) => (a ? [a.level] : []));
