@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.231
+// @version      0.3.232
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1565,6 +1565,22 @@
     "dash.allGood": "Tutto a posto.",
     "dash.todoPlan": "piano:",
     "dash.colBody": "Corpo",
+    "dash.investOptions": "Opzioni",
+    "dash.investIntro": "Ordinati per tempo di rientro: i giorni di produzione che ripagano il costo, ai tassi {rates}.",
+    "dash.investLeftOut": "Esclusi: {kinds}.",
+    "dash.ratesTitle": "Tassi di cambio (metallo : cristallo : deuterio)",
+    "dash.showAll": "Mostra tutti",
+    "dash.colInvest": "Investimento",
+    "dash.colWhere": "Dove",
+    "dash.colPayback": "Rientro",
+    "dash.scrapIntro": "Scegli il pianeta o la luna, la resa e quante unità: il totale dice quanto torna e se ci sta nel deposito. Solo calcolo: la vendita la fai dal Mercante.",
+    "dash.scrapFrom": "Da dove",
+    "dash.scrapPickAll": "Unità",
+    "dash.scrapStoreNote": "in unità metallo (MSU)",
+    "dash.storeFits": "Nel deposito: {after} su {cap}",
+    "dash.storeOver": "Supera il deposito: {after} su {cap}",
+    "dash.storeNeed": "Serve deposito liv. {need} (ora {level})",
+    "dash.storeNeedNew": "Serve deposito liv. {need}",
     "dash.colTech": "Tecnologia",
     "dash.colSpecies": "Specie",
     "dash.total": "Totale",
@@ -2739,6 +2755,22 @@
     "dash.allGood": "All good.",
     "dash.todoPlan": "plan:",
     "dash.colBody": "Body",
+    "dash.investOptions": "Options",
+    "dash.investIntro": "Ordered by payback: the days of production that pay the cost back, at rates {rates}.",
+    "dash.investLeftOut": "Left out: {kinds}.",
+    "dash.ratesTitle": "Trade rates (metal : crystal : deuterium)",
+    "dash.showAll": "Show all",
+    "dash.colInvest": "Investment",
+    "dash.colWhere": "Where",
+    "dash.colPayback": "Payback",
+    "dash.scrapIntro": "Pick the planet or moon, the rate and how many units: the total says what comes back and whether the storage holds it. Calculation only: you sell at the Merchant.",
+    "dash.scrapFrom": "From",
+    "dash.scrapPickAll": "Units",
+    "dash.scrapStoreNote": "in metal units (MSU)",
+    "dash.storeFits": "In storage: {after} of {cap}",
+    "dash.storeOver": "Exceeds storage: {after} of {cap}",
+    "dash.storeNeed": "Needs storage level {need} (now {level})",
+    "dash.storeNeedNew": "Needs storage level {need}",
     "dash.colTech": "Technology",
     "dash.colSpecies": "Species",
     "dash.total": "Total",
@@ -3913,6 +3945,22 @@
     "dash.allGood": "Tout va bien.",
     "dash.todoPlan": "plan :",
     "dash.colBody": "Corps",
+    "dash.investOptions": "Options",
+    "dash.investIntro": "Classés par retour : les jours de production qui remboursent le coût, aux taux {rates}.",
+    "dash.investLeftOut": "Exclus : {kinds}.",
+    "dash.ratesTitle": "Taux d’échange (métal : cristal : deutérium)",
+    "dash.showAll": "Tout afficher",
+    "dash.colInvest": "Investissement",
+    "dash.colWhere": "Où",
+    "dash.colPayback": "Retour",
+    "dash.scrapIntro": "Choisissez la planète ou la lune, le taux et combien d’unités : le total indique ce qui revient et si l’entrepôt le contient. Calcul seulement : la vente se fait chez le Marchand.",
+    "dash.scrapFrom": "D’où",
+    "dash.scrapPickAll": "Unités",
+    "dash.scrapStoreNote": "en unités métal (MSU)",
+    "dash.storeFits": "Dans l’entrepôt : {after} sur {cap}",
+    "dash.storeOver": "Dépasse l’entrepôt : {after} sur {cap}",
+    "dash.storeNeed": "Entrepôt niveau {need} requis (actuel {level})",
+    "dash.storeNeedNew": "Entrepôt niveau {need} requis",
     "dash.colTech": "Technologie",
     "dash.colSpecies": "Espèce",
     "dash.total": "Total",
@@ -5087,6 +5135,22 @@
     "dash.allGood": "Alles in Ordnung.",
     "dash.todoPlan": "Plan:",
     "dash.colBody": "Körper",
+    "dash.investOptions": "Optionen",
+    "dash.investIntro": "Nach Amortisation sortiert: die Produktionstage, die die Kosten zurückbringen, zu Kursen {rates}.",
+    "dash.investLeftOut": "Ausgeschlossen: {kinds}.",
+    "dash.ratesTitle": "Handelskurse (Metall : Kristall : Deuterium)",
+    "dash.showAll": "Alle zeigen",
+    "dash.colInvest": "Investition",
+    "dash.colWhere": "Wo",
+    "dash.colPayback": "Amortisation",
+    "dash.scrapIntro": "Wähle Planet oder Mond, die Quote und wie viele Einheiten: die Summe zeigt, was zurückkommt und ob der Speicher es fasst. Nur Berechnung: verkauft wird beim Händler.",
+    "dash.scrapFrom": "Von wo",
+    "dash.scrapPickAll": "Einheiten",
+    "dash.scrapStoreNote": "in Metalleinheiten (MSU)",
+    "dash.storeFits": "Im Speicher: {after} von {cap}",
+    "dash.storeOver": "Übersteigt den Speicher: {after} von {cap}",
+    "dash.storeNeed": "Speicher Stufe {need} nötig (jetzt {level})",
+    "dash.storeNeedNew": "Speicher Stufe {need} nötig",
     "dash.colTech": "Technologie",
     "dash.colSpecies": "Spezies",
     "dash.total": "Summe",
@@ -6435,6 +6499,29 @@
     }
     return { stock: stock2, perHour };
   }
+  var STORAGE_LEVEL_MAX = 60;
+  function storageAfter(body, now, gain) {
+    const stock2 = estimateResources(body, now);
+    const cap = effectiveStorage(body);
+    const out = {};
+    for (const k of KEYS2) {
+      const raw = body.levels[STORAGE_BUILDING[k]] ?? body.levels[`${k}Storage`];
+      const level2 = raw === void 0 ? null : raw;
+      const after = stock2[k] + gain[k];
+      let need = null;
+      if (gain[k] > 0 && cap[k] > 0 && after > cap[k]) {
+        const factor = level2 !== null ? cap[k] / storageCapacity(level2) : 1;
+        for (let l = (level2 ?? 0) + 1; l <= STORAGE_LEVEL_MAX; l++) {
+          if (storageCapacity(l) * factor >= after) {
+            need = l;
+            break;
+          }
+        }
+      }
+      out[k] = { after, cap: cap[k], level: level2, need };
+    }
+    return out;
+  }
 
   // src/data/visits.ts
   var VISITED_KEY = "bodies.visitedAt";
@@ -7399,6 +7486,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
     note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
     chevron: '<path d="M6 9.5l6 6 6-6"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     next: '<path d="M4.5 12h14M13 5.5l6.5 6.5-6.5 6.5"/>',
     shield: '<path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/>',
     sword: '<path d="M19.5 4.5L9 15M19.5 4.5V9M19.5 4.5H15"/><path d="M6.5 12.5l5 5M8 16l-3.5 3.5"/>',
@@ -18592,12 +18680,6 @@ tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700
    The rung under the pointer stays full, the others step down a tone. */
 .move { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--raised); transition: opacity 140ms ease; }
 .move + .move { margin-top: 2px; }
-/* The full list (Investimenti): two columns, rungs packed, 2px seams. */
-.ladder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
-.ladder .move { margin: 0; padding: 7px 10px; }
-.ladder .move .pic { width: 24px !important; height: 24px !important; }
-.ladder .roi { font-size: 19px; }
-@container (max-width: 900px) { .ladder { grid-template-columns: 1fr; } }
 @media (hover: hover) and (pointer: fine) { .card:hover > .move:not(:hover) { opacity: 0.72; } }
 .move .n { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 600 condensed 12px var(--display); display: flex; align-items: center; justify-content: center; }
 .move-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -18676,9 +18758,9 @@ td.guess { font-style: italic; opacity: 0.7; }
 .move .pic { border-radius: 5px; }
 .head-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .head-toggle:hover, .head-toggle:focus-visible { color: var(--accent); }
-.needs { margin: 0 0 8px; padding: 10px 12px; background: var(--surface); box-shadow: inset 0 3px 0 var(--warn); color: var(--text-2); font-size: 12px; }
+.needs { margin: 0 0 12px; padding: 8px 12px; background: var(--surface); box-shadow: inset 0 3px 0 var(--c); color: var(--text-2); font-size: 13px; }
 .needs p { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.needs .chip { display: inline-flex; align-items: center; height: 22px; text-decoration: none; }
+.needs .chip { display: inline-flex; align-items: center; height: 26px; text-decoration: none; }
 .move-text .guess { color: var(--warm); font-style: normal; }
 .move-text .ok { color: var(--fresh); font-style: normal; }
 .move.done { opacity: 0.55; }
@@ -18690,6 +18772,72 @@ td.guess { font-style: italic; opacity: 0.7; }
 .move-text .pl.guess:not(.done) { border-style: dashed; border-color: var(--accent-line); color: var(--text-2); }
 .move-text .pl.guess:not(.done):hover, .move-text .pl.guess:not(.done):focus-visible { border-color: var(--accent); color: var(--text); }
 .pl.done { color: var(--quiet); text-decoration: line-through; border-style: dashed; }
+
+/* Investimenti: one sentence on how the list is ordered, the options behind one button, then one table read top to
+   bottom: rank, what, where, cost per resource, payback. Every figure in its column. */
+.inv-intro { margin: 0 0 12px; color: var(--label); font-size: 13px; line-height: 1.45; }
+.inv-off { color: var(--warm); }
+.opts-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; font-size: 13px; }
+.opts-btn[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.inv-opts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 0 0 14px; padding: 12px 14px; background: var(--surface); }
+.inv-opts[hidden] { display: none; }
+.opt-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.opt-title { color: var(--label); font: 600 condensed 13px var(--display); }
+.opt-rates { display: flex; align-items: center; gap: 6px; }
+.opt-rate { display: inline-flex; align-items: center; gap: 6px; }
+.opt-sep { color: var(--muted); }
+.opt-rates .field.rate { width: 54px; height: 32px; font-size: 14px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--muted); font: 13px var(--body); cursor: pointer; }
+.kind:focus-visible { border-color: var(--line-hover); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .kind:hover { border-color: var(--line-hover); color: var(--text); } }
+.kind, .opts-btn { transition: transform 160ms var(--ease-out); }
+.kind:active, .opts-btn:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .kind, .opts-btn { transition: none; } .kind:active, .opts-btn:active { transform: none; } }
+.kind .box { flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.kind[aria-pressed="true"] { color: var(--text); }
+.kind[aria-pressed="true"] .box { background: var(--accent); box-shadow: none; }
+.kind[aria-pressed="true"] .box::after { content: ''; display: block; width: 4px; height: 8px; margin: 1px 0 0 5px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.needs .chip.more { cursor: pointer; }
+.inv-list { display: flex; flex-direction: column; }
+.inv-row { display: grid; grid-template-columns: 28px minmax(190px, 1.2fr) minmax(0, 2fr) 228px 96px; align-items: center; column-gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--line-soft); }
+.inv-head { padding-top: 0; padding-bottom: 6px; border-bottom-color: var(--line); color: var(--label); font: 600 condensed 13px var(--display); }
+@media (hover: hover) and (pointer: fine) { .inv-row:not(.inv-head):hover { background: var(--hover); } }
+.inv-row.done { opacity: 0.55; }
+.inv-n { color: var(--muted); font: 600 condensed 15px var(--display); font-variant-numeric: tabular-nums; text-align: right; }
+.inv-head + .inv-row .inv-n { color: var(--accent); }
+.inv-what { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.inv-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.inv-name strong { font: 600 condensed 15px/1.2 var(--display); color: var(--text); }
+.inv-lv { color: var(--label); font: condensed 13px var(--display); font-variant-numeric: tabular-nums; }
+.inv-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.inv-where .pls { margin: 0; }
+.inv-where .pl { height: 24px; font-size: 13px; }
+.inv-done { color: var(--fresh); font-size: 12px; }
+.inv-account { color: var(--label); font-size: 13px; }
+.inv-cost { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.inv-res { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--text-2); font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inv-res.none::after { content: '·'; color: var(--faint); }
+.inv-head .inv-res { color: var(--label); font: inherit; }
+/* In the rows the header's tokens say which resource; the figure keeps its colour. On a phone (no header) the tokens come back. */
+.inv-row:not(.inv-head) .inv-res > :first-child:not(:only-child) { display: none; }
+.inv-row:not(.inv-head) .inv-res.m { color: var(--m); } .inv-row:not(.inv-head) .inv-res.c { color: var(--c); } .inv-row:not(.inv-head) .inv-res.d { color: var(--d); }
+.inv-row .roi { text-align: right; }
+.inv-head .roi { color: var(--label); font: inherit; }
+/* A phone: each investment folds onto three lines (what and payback, where, cost), the header goes. */
+@container (max-width: 640px) {
+  .inv-head { display: none; }
+  .inv-row { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "n what roi" ". where where" ". cost cost"; row-gap: 6px; column-gap: 10px; padding: 10px 4px; }
+  .inv-row > .inv-n { grid-area: n; align-self: start; padding-top: 5px; }
+  .inv-row > .inv-what { grid-area: what; }
+  .inv-row > .roi { grid-area: roi; }
+  .inv-row > .inv-where { grid-area: where; }
+  .inv-row > .inv-cost { grid-area: cost; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .inv-res { justify-content: flex-start; }
+  .inv-res.none { display: none; }
+  .inv-row:not(.inv-head) .inv-res > :first-child:not(:only-child) { display: inline-flex; }
+  .inv-opts { gap: 14px; }
+}
 
 /* Planets | moons switch on the ships and defence pages. */
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
@@ -18717,23 +18865,47 @@ td.guess { font-style: italic; opacity: 0.7; }
 .field-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .field.rate { width: 44px; text-align: center; }
 .field.qty { width: 110px; text-align: right; font-family: "JetBrains Mono", Consolas, monospace; }
-/* Rottamatore: ships and defences side by side, denser rows, one shared total underneath. */
-.scrap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; align-items: start; }
-table.scrap { width: 100%; }
-table.scrap th, table.scrap td { padding: 2px 6px; }
-table.scrap .field.qty { width: 74px; height: 24px; }
+/* Rottamatore: tall enough for the planet list to open whole; three labelled control groups; ships and defences
+   side by side (one column on a narrow window) in rows a finger can hit; the total as one field per resource. */
+.scrap-card { min-height: 480px; }
+.scrap-card .scrap-bar { gap: 12px 28px; align-items: flex-start; margin: 2px 0 14px; }
+.scrap-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.scrap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.scrap-card .chip { height: 32px; padding: 0 12px; font-size: 13px; }
+.scrap-card .field-label { color: var(--label); font-size: 13px; }
+.scrap-card .field { height: 32px; font-size: 14px; }
+.scrap-card .field.rate { width: 56px; }
+.scrap-card .bpick-btn { height: 32px; font-size: 14px; }
+.scrap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; align-items: start; }
+table.scrap { width: 100%; font-size: 14px; }
+table.scrap th { padding: 4px 8px 6px; font-size: 13px; }
+table.scrap td { padding: 3px 8px; }
+table.scrap td.num { font: 600 condensed 15px var(--display); font-variant-numeric: tabular-nums; }
+table.scrap .field.qty { width: 92px; height: 30px; font-size: 14px; }
 table.scrap .unit-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scrap-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-top: 8px; padding: 8px 10px; background: var(--raised); box-shadow: inset 0 2px 0 var(--accent); }
-.scrap-total .name { font: 600 condensed 14px var(--display); color: var(--text); }
-.scrap-total .part { display: inline-flex; align-items: baseline; gap: 6px; }
-.scrap-total small { color: var(--label); font-size: 11px; }
-.scrap-total b { font: 600 condensed 16px var(--display); }
+table.scrap td.unit { padding: 2px 6px 2px 2px; }
+table.scrap .unit-label { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 2px 8px 2px 3px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); font: 14px var(--body); text-align: left; cursor: pointer; }
+table.scrap .unit-label:hover { border-color: var(--line); }
+table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.scrap-total { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin-top: 14px; }
+.scrap-total .part { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; background: var(--surface); }
+.scrap-total .part-head { display: inline-flex; align-items: center; gap: 6px; color: var(--label); font: 12px var(--body); }
+.scrap-total small { font: inherit; }
+.scrap-total b { font: 600 condensed 24px/1.1 var(--display); font-variant-numeric: tabular-nums; }
 .scrap-total b.m { color: var(--m); } .scrap-total b.c { color: var(--c); } .scrap-total b.d { color: var(--d); }
-.scrap-total .msu { margin-left: auto; color: var(--text); }
-table.scrap td.unit { padding: 1px 6px 1px 2px; }
-table.scrap .unit-label { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 8px 2px 2px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-2); font: 12px var(--body); text-align: left; cursor: pointer; }
-table.scrap .unit-label:hover { border-color: var(--line); color: var(--text); }
-table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.scrap-total .msu { margin: 0; color: var(--text); }
+.scrap-total .store { min-height: 16px; color: var(--label); font-size: 12px; }
+.scrap-total .store.over { color: var(--warn); font-weight: 600; }
+@container (max-width: 640px) {
+  .scrap-total { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 16px in the fields: a phone does not zoom the page when one takes focus. */
+  .scrap-card .field, table.scrap .field.qty, .inv-opts .field.rate { font-size: 16px; }
+  table.scrap .field.qty { width: 68px; padding: 0 6px; }
+  table.scrap th, table.scrap td { padding-left: 4px; padding-right: 4px; }
+  table.scrap .unit-label { gap: 8px; padding-right: 4px; }
+  /* What each unit gives back: the total fields below carry it, the table keeps unit, owned and amount. */
+  table.scrap .ret { display: none; }
+}
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 900px) {
@@ -18791,6 +18963,8 @@ td.pos { color: var(--ok); }
   var unitScope = "planet";
   var facScope = "planet";
   var lfScope = "buildings";
+  var investOpts = false;
+  var investOpen = /* @__PURE__ */ new Set();
   var keyHandler2 = null;
   function h4(tag, className = "", text) {
     const node = document.createElement(tag);
@@ -19330,6 +19504,7 @@ td.pos { color: var(--ok); }
     const planets = o.entries.filter((e) => e.planetId).map((e) => ({ id: e.planetId, name: e.name, coords: e.coords, maxTemp: maxTemperatureOf(e.planetLink) }));
     return amortizationPlan({ snapshot: o.snapshot, planets, speed, rates: loadRates(o), steps, lfSlots: o.lfSlots, lfLevels: o.lfLevels ?? void 0, lfLocked: o.lfLocked, exclude: loadExclude(o) });
   }
+  var NEEDS_SHOWN = 8;
   function missingData(ctx) {
     const { o } = ctx;
     const { t } = o;
@@ -19353,9 +19528,20 @@ td.pos { color: var(--ok); }
       if (!ids.length) return;
       const p = h4("p", "");
       p.append(h4("span", "", `${t(key, { count: ids.length })} `));
-      for (const id of ids) {
+      const all2 = investOpen.has(`needs:${key}`);
+      for (const id of all2 ? ids : ids.slice(0, NEEDS_SHOWN)) {
         const name = o.entries.find((e) => e.planetId === id)?.name || ctx.bodies.find((x) => x.id === id)?.name || String(id);
         p.append(link(name, `${base3}${component}&cp=${id}`));
+      }
+      if (!all2 && ids.length > NEEDS_SHOWN) {
+        const more = h4("button", "chip more", `+${ids.length - NEEDS_SHOWN}`);
+        more.type = "button";
+        more.title = t("dash.showAll");
+        more.addEventListener("click", () => {
+          investOpen.add(`needs:${key}`);
+          ctx.redraw();
+        });
+        p.append(more);
       }
       box.append(p);
     };
@@ -19393,79 +19579,129 @@ td.pos { color: var(--ok); }
     const { t, locale } = ctx.o;
     return d < 1 ? `<1 ${t("dash.daysShort")}` : `${d.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${t("dash.daysShort")}`;
   }
-  function groupLine(ctx, g, i, numbered) {
+  function groupTotal(g) {
+    return g.steps.reduce((sum, s) => ({ metal: sum.metal + s.cost.metal, crystal: sum.crystal + s.cost.crystal, deuterium: sum.deuterium + s.cost.deuterium }), { metal: 0, crystal: 0, deuterium: 0 });
+  }
+  function paybackEl(ctx, g) {
     const { t } = ctx.o;
-    const m = g.first;
-    const line = h4("div", "move");
-    if (numbered) line.append(h4("span", "n", String(i + 1)));
-    const pic = ctx.pic(m.id, 28);
-    if (pic) line.append(pic);
-    else if (!numbered) line.append(h4("span", "n", String(i + 1)));
-    const text = h4("div", "move-text");
-    const what = m.kind === "mine" ? t(`mine.${m.mine}`) : ctx.name(m.id);
-    const to = g.steps[g.steps.length - 1].to;
-    text.append(h4("strong", "", `${what} ${m.from} → ${to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
-    const total = g.steps.reduce((sum, s) => ({ metal: sum.metal + s.cost.metal, crystal: sum.crystal + s.cost.crystal, deuterium: sum.deuterium + s.cost.deuterium }), { metal: 0, crystal: 0, deuterium: 0 });
-    const cost = [`${ctx.fmt(total.metal)} M`, `${ctx.fmt(total.crystal)} C`, ...total.deuterium ? [`${ctx.fmt(total.deuterium)} D`] : []].join(" · ");
-    const tokens = h4("span", "cost");
-    tokens.setAttribute("aria-label", cost);
-    for (const [k, v] of [["m", total.metal], ["c", total.crystal], ["d", total.deuterium]]) {
-      if (!v) continue;
-      const tk = h4("span", "");
-      tk.append(resToken(document, k, 12), document.createTextNode(ctx.fmt(v)));
-      tokens.append(tk);
-    }
-    if (m.planetId) {
-      const chips = h4("div", "pls");
-      const perPlanet = [...new Map(g.steps.map((s) => [s.planetId, s])).values()];
-      let done = 0;
-      const shown3 = numbered ? perPlanet : perPlanet.slice(0, 5);
-      for (const s of perPlanet) {
-        if (!shown3.includes(s)) {
-          if (stepDone(ctx, s)) done++;
-          continue;
-        }
-        const a = h4("a", "pl", s.name || `[${s.coords}]`);
-        a.setAttribute("href", stepPage(s));
-        const guessed = g.steps.some((x) => x.planetId === s.planetId && x.guessed);
-        a.title = `${s.name} [${s.coords}] · ${daysText(ctx, s.days)}${guessed ? ` · ${t("dash.lfGuessedHint")}` : ""}`;
-        if (guessed) a.classList.add("guess");
-        if (stepDone(ctx, s)) {
-          a.classList.add("done");
-          a.setAttribute("aria-label", `${a.title} · ${t("dash.stepDone")}`);
-          done++;
-        }
-        chips.append(a);
-      }
-      if (shown3.length < perPlanet.length) {
-        const more = h4("button", "pl more", `+${perPlanet.length - shown3.length}`);
-        more.type = "button";
-        more.title = t("dash.movesOpen");
-        more.addEventListener("click", () => {
-          tab = "investments";
-          ctx.redraw();
-        });
-        chips.append(more);
-      }
-      if (done === perPlanet.length) line.classList.add("done");
-      const sub = h4("span", "meta");
-      if (perPlanet.length > shown3.length) sub.append(document.createTextNode(`${t("dash.planetsCount", { count: perPlanet.length })} `));
-      sub.append(tokens);
-      if (done) sub.append(h4("em", "ok", ` · ${t("dash.doneCount", { done, count: perPlanet.length })}`));
-      text.append(chips, sub);
-    } else {
-      const sub = h4("span", "meta", `${t("dash.account")} `);
-      sub.append(tokens);
-      text.append(sub);
-    }
     const days2 = g.steps.map((s) => s.days);
     const lo = Math.min(...days2), hi = Math.max(...days2);
     const roi = h4("span", "roi");
     const span = hi - lo >= 0.05 ? `${daysText(ctx, lo)}–${daysText(ctx, hi)}`.replace(` ${t("dash.daysShort")}–`, "–") : daysText(ctx, lo);
     const unit = ` ${t("dash.daysShort")}`;
     roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h4("small", "", t("dash.daysShort")));
-    line.append(text, roi);
+    return roi;
+  }
+  function planetChips(ctx, g, limit, more) {
+    const { t } = ctx.o;
+    const box = h4("div", "pls");
+    const perPlanet = [...new Map(g.steps.map((s) => [s.planetId, s])).values()];
+    let done = 0;
+    perPlanet.forEach((s, i) => {
+      const isDone = stepDone(ctx, s);
+      if (isDone) done++;
+      if (i >= limit) return;
+      const a = h4("a", "pl", s.name || `[${s.coords}]`);
+      a.setAttribute("href", stepPage(s));
+      const guessed = g.steps.some((x) => x.planetId === s.planetId && x.guessed);
+      a.title = `${s.name} [${s.coords}] · ${daysText(ctx, s.days)}${guessed ? ` · ${t("dash.lfGuessedHint")}` : ""}`;
+      if (guessed) a.classList.add("guess");
+      if (isDone) {
+        a.classList.add("done");
+        a.setAttribute("aria-label", `${a.title} · ${t("dash.stepDone")}`);
+      }
+      box.append(a);
+    });
+    if (perPlanet.length > limit && more) {
+      more.textContent = `+${perPlanet.length - limit}`;
+      box.append(more);
+    }
+    return { box, done, count: perPlanet.length };
+  }
+  function groupLine(ctx, g, i) {
+    const { t } = ctx.o;
+    const m = g.first;
+    const line = h4("div", "move");
+    const pic = ctx.pic(m.id, 28);
+    line.append(pic ?? h4("span", "n", String(i + 1)));
+    const text = h4("div", "move-text");
+    text.append(h4("strong", "", `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
+    const tokens = costTokens(ctx, groupTotal(g));
+    if (m.planetId) {
+      const more = h4("button", "pl more");
+      more.type = "button";
+      more.title = t("dash.movesOpen");
+      more.addEventListener("click", () => {
+        tab = "investments";
+        ctx.redraw();
+      });
+      const { box, done, count: n } = planetChips(ctx, g, 5, more);
+      if (done === n) line.classList.add("done");
+      const sub = h4("span", "meta");
+      if (n > 5) sub.append(document.createTextNode(`${t("dash.planetsCount", { count: n })} `));
+      sub.append(tokens);
+      if (done) sub.append(h4("em", "ok", ` · ${t("dash.doneCount", { done, count: n })}`));
+      text.append(box, sub);
+    } else {
+      const sub = h4("span", "meta", `${t("dash.account")} `);
+      sub.append(tokens);
+      text.append(sub);
+    }
+    line.append(text, paybackEl(ctx, g));
     return line;
+  }
+  var stepWhat = (ctx, m) => m.kind === "mine" ? ctx.o.t(`mine.${m.mine}`) : ctx.name(m.id);
+  function costTokens(ctx, total) {
+    const tokens = h4("span", "cost");
+    tokens.setAttribute("aria-label", [`${ctx.fmt(total.metal)} M`, `${ctx.fmt(total.crystal)} C`, ...total.deuterium ? [`${ctx.fmt(total.deuterium)} D`] : []].join(" · "));
+    for (const [k, v] of [["m", total.metal], ["c", total.crystal], ["d", total.deuterium]]) {
+      if (!v) continue;
+      const tk = h4("span", "");
+      tk.append(resToken(document, k, 12), document.createTextNode(ctx.fmt(v)));
+      tokens.append(tk);
+    }
+    return tokens;
+  }
+  var CHIPS_SHOWN = 6;
+  function investRow(ctx, g, i) {
+    const { t } = ctx.o;
+    const m = g.first;
+    const row2 = h4("div", "inv-row");
+    row2.setAttribute("role", "row");
+    row2.append(h4("span", "inv-n", String(i + 1)));
+    const what = h4("div", "inv-what");
+    what.append(ctx.pic(m.id, 28) ?? techIconEl(document, void 0, 28, "pic"));
+    const label = h4("div", "inv-name");
+    label.append(h4("strong", "", stepWhat(ctx, m)), h4("span", "inv-lv", `${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
+    what.append(label);
+    row2.append(what);
+    const where = h4("div", "inv-where");
+    if (m.planetId) {
+      const key = `${m.id}:${m.from}:${m.planetId}`;
+      const open2 = investOpen.has(key);
+      const more = h4("button", "pl more");
+      more.type = "button";
+      more.title = t("dash.showAll");
+      more.addEventListener("click", () => {
+        investOpen.add(key);
+        ctx.redraw();
+      });
+      const { box, done, count: n } = planetChips(ctx, g, open2 ? Infinity : CHIPS_SHOWN, more);
+      if (done === n) row2.classList.add("done");
+      where.append(box);
+      if (done) where.append(h4("span", "inv-done", t("dash.doneCount", { done, count: n })));
+    } else where.append(h4("span", "inv-account", t("dash.account")));
+    row2.append(where);
+    const total = groupTotal(g);
+    const cost = h4("div", "inv-cost");
+    for (const [k, v] of [["m", total.metal], ["c", total.crystal], ["d", total.deuterium]]) {
+      const cell = h4("span", `inv-res ${k}`);
+      if (v) cell.append(resToken(document, k, 12), h4("span", "", ctx.fmt(v)));
+      else cell.classList.add("none");
+      cost.append(cell);
+    }
+    row2.append(cost, paybackEl(ctx, g));
+    return row2;
   }
   var MOVES_SHOWN = 5;
   function alertContext(ctx, order) {
@@ -19505,16 +19741,39 @@ td.pos { color: var(--ok); }
     s.append(head);
     const groups = groupSteps(order).slice(0, MOVES_SHOWN);
     if (!groups.length) s.append(h4("p", "hint", t("dash.movesNone")));
-    groups.forEach((g, i) => s.append(groupLine(ctx, g, i, false)));
+    groups.forEach((g, i) => s.append(groupLine(ctx, g, i)));
     return s;
   }
   function investmentsTab(parent, ctx) {
     const { o } = ctx;
     const { t } = o;
-    const s = section(parent, t("dash.moves"), t("dash.movesHint"));
-    const bar = h4("div", "scrap-bar");
+    const s = h4("div", "card");
+    parent.append(s);
+    const head = h4("div", "table-head");
+    head.append(h4("h3", "", t("dash.moves")));
+    const optsBtn = h4("button", "chip opts-btn");
+    optsBtn.type = "button";
+    optsBtn.setAttribute("aria-expanded", String(investOpts));
+    optsBtn.append(icon(o.doc, "sliders", 14), h4("span", "", t("dash.investOptions")));
+    optsBtn.addEventListener("click", () => {
+      investOpts = !investOpts;
+      ctx.redraw();
+    });
+    head.append(optsBtn);
+    s.append(head);
     const rates = loadRates(o);
-    const label = h4("label", "field-label", t("dash.rates"));
+    const excluded = loadExclude(o);
+    const fmtRate = (v) => v.toLocaleString(o.locale, { maximumFractionDigits: 2 });
+    const intro = h4("p", "inv-intro");
+    intro.append(document.createTextNode(t("dash.investIntro", { rates: `${fmtRate(rates.metal)} : ${fmtRate(rates.crystal)} : ${fmtRate(rates.deuterium)}` })));
+    if (excluded.length) intro.append(h4("span", "inv-off", ` ${t("dash.investLeftOut", { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(", ") })}`));
+    intro.title = t("dash.movesHint");
+    s.append(intro);
+    const opts = h4("div", "inv-opts");
+    opts.hidden = !investOpts;
+    const rateGroup = h4("div", "opt-group");
+    rateGroup.append(h4("span", "opt-title", t("dash.ratesTitle")));
+    const rateRow = h4("div", "opt-rates");
     ["metal", "crystal", "deuterium"].forEach((k, i) => {
       const input = h4("input", "field rate");
       input.type = "text";
@@ -19532,18 +19791,22 @@ td.pos { color: var(--ok); }
         else sessionRates = next;
         ctx.redraw();
       });
-      if (i) label.append(h4("span", "", ":"));
-      label.append(input);
+      const field = h4("label", "opt-rate");
+      field.append(resToken(document, ["m", "c", "d"][i], 14), input);
+      if (i) rateRow.append(h4("span", "opt-sep", ":"));
+      rateRow.append(field);
     });
-    bar.append(label);
-    const kinds = h4("div", "seg");
+    rateGroup.append(rateRow);
+    const kindGroup = h4("div", "opt-group");
+    kindGroup.append(h4("span", "opt-title", t("dash.investKinds")));
+    const kinds = h4("div", "kinds");
     kinds.setAttribute("role", "group");
     kinds.setAttribute("aria-label", t("dash.investKinds"));
-    const excluded = loadExclude(o);
     for (const k of INVEST_KINDS) {
-      const b = h4("button", "", t(`dash.invest.${k}`));
+      const b = h4("button", "kind");
       b.type = "button";
       b.setAttribute("aria-pressed", String(!excluded.includes(k)));
+      b.append(h4("span", "box"), h4("span", "", t(`dash.invest.${k}`)));
       b.addEventListener("click", () => {
         const now = loadExclude(o);
         const next = now.includes(k) ? now.filter((x) => x !== k) : [...now, k];
@@ -19553,15 +19816,31 @@ td.pos { color: var(--ok); }
       });
       kinds.append(b);
     }
-    bar.append(kinds);
-    s.append(bar);
+    kindGroup.append(kinds);
+    opts.append(rateGroup, kindGroup);
+    s.append(opts);
     const missing2 = missingData(ctx);
     if (missing2) s.append(missing2);
     const groups = groupSteps(buildOrder(ctx, 60));
-    if (!groups.length) s.append(h4("p", "hint", t("dash.movesNone")));
-    const ladder = h4("div", "ladder");
-    groups.forEach((g, i) => ladder.append(groupLine(ctx, g, i, true)));
-    s.append(ladder);
+    if (!groups.length) {
+      s.append(h4("p", "hint", t("dash.movesNone")));
+      return;
+    }
+    const list = h4("div", "inv-list");
+    list.setAttribute("role", "table");
+    list.setAttribute("aria-label", t("dash.moves"));
+    const hr = h4("div", "inv-row inv-head");
+    hr.setAttribute("role", "row");
+    const cost = h4("div", "inv-cost");
+    for (const k of ["m", "c", "d"]) {
+      const c = h4("span", `inv-res ${k}`);
+      c.append(resToken(document, k, 12), h4("span", "", t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)));
+      cost.append(c);
+    }
+    hr.append(h4("span", "inv-n", "#"), h4("span", "inv-what", t("dash.colInvest")), h4("span", "inv-where", t("dash.colWhere")), cost, h4("span", "roi", t("dash.colPayback")));
+    list.append(hr);
+    groups.forEach((g, i) => list.append(investRow(ctx, g, i)));
+    s.append(list);
   }
   function minesTab(parent, ctx) {
     const { t } = ctx.o;
@@ -19752,6 +20031,8 @@ td.pos { color: var(--ok); }
     const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
     const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
     const s = section(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
+    s.classList.add("scrap-card");
+    s.append(h4("p", "inv-intro", t("dash.scrapIntro")));
     if (!owners.length) {
       s.append(h4("p", "hint", t("dash.unitsNone")));
       return;
@@ -19763,13 +20044,14 @@ td.pos { color: var(--ok); }
       scrapBody = id;
       ctx.redraw();
     });
-    const rateLabel = h4("label", "field-label", t("dash.scrapRate"));
+    const rateLabel = h4("label", "field-label");
     const rate = h4("input", "field rate");
     rate.type = "number";
     rate.min = "35";
     rate.max = String(SCRAP_MAX);
     rate.step = "1";
     rate.value = String(scrapRate);
+    rate.setAttribute("aria-label", t("dash.scrapRate"));
     rateLabel.append(rate, h4("span", "", "%"));
     const quick = h4("span", "scrap-rates");
     quick.setAttribute("role", "group");
@@ -19789,7 +20071,15 @@ td.pos { color: var(--ok); }
     all2.type = "button";
     const none = h4("button", "chip", t("dash.scrapNone"));
     none.type = "button";
-    bar.append(pick, rateLabel, quick, all2, none);
+    const group = (title, ...items) => {
+      const g = h4("div", "scrap-group");
+      g.append(h4("span", "opt-title", title));
+      const row2 = h4("div", "scrap-row");
+      row2.append(...items);
+      g.append(row2);
+      return g;
+    };
+    bar.append(group(t("dash.scrapFrom"), pick), group(t("dash.scrapRate"), quick, rateLabel), group(t("dash.scrapPickAll"), all2, none));
     s.append(bar);
     const inputs = /* @__PURE__ */ new Map();
     const outs = /* @__PURE__ */ new Map();
@@ -19800,7 +20090,7 @@ td.pos { color: var(--ok); }
       const wrap = h4("div", "table-wrap");
       const table = h4("table", "scrap");
       const hr = h4("tr");
-      for (const [label, cls] of [[title, ""], [t("dash.owned"), "num"], [t("dash.toScrap"), "num"], [t("res.metal"), "num"], [t("res.crystal"), "num"], [t("res.deuterium"), "num"]]) hr.append(h4("th", cls, label));
+      for (const [label, cls] of [[title, ""], [t("dash.owned"), "num"], [t("dash.toScrap"), "num"], [t("res.metal"), "num ret"], [t("res.crystal"), "num ret"], [t("res.deuterium"), "num ret"]]) hr.append(h4("th", cls, label));
       const thead = h4("thead");
       thead.append(hr);
       table.append(thead);
@@ -19812,7 +20102,7 @@ td.pos { color: var(--ok); }
         const label = h4("button", "unit-label");
         label.type = "button";
         label.title = `${ctx.name(id)} · ${t("dash.scrapPick")}`;
-        const p = ctx.pic(id, 22);
+        const p = ctx.pic(id, 28);
         if (p) label.append(p);
         label.append(h4("span", "", ctx.name(id)));
         picks.set(id, label);
@@ -19828,7 +20118,7 @@ td.pos { color: var(--ok); }
         const qCell = h4("td", "num");
         qCell.append(qty);
         tr.append(qCell);
-        const cells = [h4("td", "num mono m"), h4("td", "num mono c"), h4("td", "num mono d")];
+        const cells = [h4("td", "num mono m ret"), h4("td", "num mono c ret"), h4("td", "num mono d ret")];
         outs.set(id, cells);
         tr.append(...cells);
         tbody.append(tr);
@@ -19840,14 +20130,21 @@ td.pos { color: var(--ok); }
     const cols = h4("div", "scrap-cols");
     for (const part of [unitTable(units.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
     s.append(cols);
+    const RES4 = ["metal", "crystal", "deuterium"];
     const totalCells = [h4("b", "mono m"), h4("b", "mono c"), h4("b", "mono d")];
+    const storeCells = RES4.map(() => h4("span", "store"));
     const msuCell = h4("b", "mono msu");
     const totalLine = h4("div", "scrap-total");
-    totalLine.append(h4("span", "name", t("dash.total")), ...totalCells.map((c, i) => {
-      const cell = h4("span", "part");
-      cell.append(h4("small", "", t(`res.${["metal", "crystal", "deuterium"][i]}`)), c);
-      return cell;
-    }), msuCell);
+    RES4.forEach((k, i) => {
+      const cell = h4("div", "part");
+      const top = h4("span", "part-head");
+      top.append(resToken(document, ["m", "c", "d"][i], 14), h4("small", "", t(`res.${k}`)));
+      cell.append(top, totalCells[i], storeCells[i]);
+      totalLine.append(cell);
+    });
+    const sumCell = h4("div", "part sum");
+    sumCell.append(h4("span", "part-head", t("dash.total")), msuCell, h4("span", "store", t("dash.scrapStoreNote")));
+    totalLine.append(sumCell);
     s.append(totalLine);
     const update = () => {
       scrapRate = Math.min(SCRAP_MAX, Math.max(35, Number(rate.value) || 35));
@@ -19868,8 +20165,27 @@ td.pos { color: var(--ok); }
       totalCells[1].textContent = ctx.fmt(total.crystal);
       totalCells[2].textContent = ctx.fmt(total.deuterium);
       msuCell.textContent = `${ctx.fmt(msu2(total))} MSU`;
+      const fit = storageAfter(body, ctx.o.now, total);
+      RES4.forEach((k, i) => {
+        const f = fit[k];
+        const cell = storeCells[i];
+        cell.classList.remove("over");
+        if (!total[k] || !f.cap) cell.textContent = "";
+        else if (f.after <= f.cap) cell.textContent = t("dash.storeFits", { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
+        else {
+          cell.classList.add("over");
+          cell.textContent = f.need === null ? t("dash.storeOver", { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) }) : f.level === null ? t("dash.storeNeedNew", { need: f.need }) : t("dash.storeNeed", { need: f.need, level: f.level });
+          cell.title = t("dash.storeFits", { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
+        }
+      });
     };
-    for (const input of inputs.values()) input.addEventListener("input", update);
+    for (const [id, input] of inputs) {
+      input.addEventListener("input", update);
+      input.addEventListener("change", () => {
+        const n = Math.min(level(body, id), Math.max(0, Math.floor(Number(input.value) || 0)));
+        if (String(n) !== input.value) input.value = String(n);
+      });
+    }
     for (const [id, label] of picks) {
       label.addEventListener("click", () => {
         const input = inputs.get(id);
