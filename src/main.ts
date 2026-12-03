@@ -23,7 +23,8 @@ import { ptreSaveSpyReport } from './data/ptre';
 import { loadServerDataOnPageLoad } from './data/server-data';
 import { highlightPosition, isGalaxyPage, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
 import { galaxyDrawn, nextInSide, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
-import { renderDock } from './modules/dock';
+import { DOCK_JOURNAL_KEY, dockJournal, renderDock, type DockJournal } from './modules/dock';
+import { orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
 import { showPing } from './modules/ping';
 import { watchQueueEnds } from './modules/queue-ends';
@@ -55,7 +56,7 @@ import { syncTechList, watchTechPages } from './modules/tech';
 import { accountResources, openPlanner } from './modules/tech/planner-view';
 import { accountGap, lessReserved, PLAN_KEY, pendingFor, planCount, planLines, planLineText, planStatus, pruneByQueues, QUEUED_KEY, releaseQueued, reservedFor, SENT_KEY, withQueued, type Plan, type Queued, type Shipment } from './engines/planner';
 import { estimateResources } from './engines/resources';
-import { entriesIn, JOURNAL_KEY, netRes, periodRange, periodStats, type Journal } from './engines/expeditions';
+import { JOURNAL_KEY, periodRange, sourceTotals, type Journal } from './engines/expeditions';
 import { isMessagesPage, ownPlayerId } from './data/messages';
 import { watchMessages } from './modules/messages';
 import { mountSpyPanel } from './modules/messages/spy-table';
@@ -305,6 +306,7 @@ async function bootstrap(): Promise<void> {
           draw();
         },
       },
+      onDockChange: () => drawDock?.(),
       backup: {
         onExport: () => downloadBackup(document, gm, Date.now()),
         // Another device's statistics joined in from its backup: nothing else of this device is touched.
@@ -565,16 +567,16 @@ async function bootstrap(): Promise<void> {
   const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
   // Dock under the game's menu: journal and targets at a glance; redrawn with the planet menu.
   drawDock = () => {
-    const journal = store.get<Journal>(JOURNAL_KEY, {});
-    const stats = (period: 'today' | 'yesterday') => {
-      const st = periodStats(entriesIn(journal, periodRange(period, Date.now())));
-      return { count: st.count, net: st.netMsu, res: netRes(st) };
-    };
+    const entries = Object.values(store.get<Journal>(JOURNAL_KEY, {}));
+    const prefs = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));
+    // Orion's events are valued only when the player counts them: the dock redraws on every page.
+    const orion = prefs.sources.includes('orion') ? orionValues(document, store, locale, Date.now()) : [];
+    const stats = (period: 'today' | 'yesterday') => sourceTotals(entries, orion, periodRange(period, Date.now()));
     renderDock({
       doc: document,
       t,
       locale,
-      journal: { today: stats('today'), yesterday: stats('yesterday') },
+      journal: { today: stats('today'), yesterday: stats('yesterday'), prefs },
       marks: loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)),
       onOpenJournal: () => openJour(),
       onOpenTargets: (view) => (view ? openSide(side, view) : toggleSide(side)),

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
-import { byDay, dayTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
+import { addSources, byDay, dayTotals, sourceTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
 import { processMessages } from '../src/modules/messages';
 import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -455,6 +455,20 @@ describe('journal: the day\'s total of every source', () => {
     expect(sum.res.metal + sum.res.crystal * 1.5 + sum.res.deuterium * 3).toBe(sum.total);
   });
 
+  it('sums each source over a stretch of time and adds up the chosen ones (the dock)', () => {
+    const orion = [{ at: at(11, 20), msu: 500, res: { metal: 500, crystal: 0, deuterium: 0 } }, { at: at(10, 8), msu: -200, res: { metal: -200, crystal: 0, deuterium: 0 } }];
+    const day11 = sourceTotals(entries, orion, [new Date(2026, 10, 11).getTime(), new Date(2026, 10, 12).getTime()]);
+    expect(day11).toMatchObject({ count: 1, artefacts: 3, expedition: { msu: 1000 }, raid: { msu: -1500 }, orion: { msu: 500 } });
+    expect(day11.raid.res).toEqual({ metal: -3000, crystal: 1000, deuterium: 0 });
+    expect(addSources(day11, ['expedition'])).toEqual({ msu: 1000, res: { metal: 1000, crystal: 0, deuterium: 0 } });
+    expect(addSources(day11, ['expedition', 'orion'])).toEqual({ msu: 1500, res: { metal: 1500, crystal: 0, deuterium: 0 } });
+    // The same day as the Totale tab counts it.
+    const { days } = dayTotals(entries, orion, [new Date(2026, 10, 11).getTime(), Infinity]);
+    expect(addSources(day11, ['expedition', 'raid', 'orion']).msu).toBe(days[0]!.total);
+    // Nothing outside the stretch.
+    expect(sourceTotals(entries, orion, [0, 1])).toMatchObject({ count: 0, artefacts: 0, expedition: { msu: 0 }, raid: { msu: 0 }, orion: { msu: 0 } });
+  });
+
   it('opens on the Totale tab with the net and a line per day plus the sum', () => {
     document.body.innerHTML = '';
     const store = new Store(new MemoryStore(), 'tot');
@@ -467,11 +481,20 @@ describe('journal: the day\'s total of every source', () => {
     expect(root.querySelector('.hero-v')!.textContent).toBe('−200MSU');
     const heads = [...root.querySelectorAll('table.totals th')].map((x) => x.textContent);
     expect(heads).toEqual(['Giorno', 'Spedizioni', 'Raid', 'Artefatti', 'Metallo', 'Cristallo', 'Deuterio', 'Totale MSU']);
-    // The total by resource under the net: metal in the red (the fighter lost), crystal and deuterium.
-    expect([...root.querySelectorAll('.hero .mix-key b')].map((b) => b.textContent)).toEqual(['−2,0k', '1,0k', '100']);
-    expect(root.querySelector('.hero .mix-key b')!.classList.contains('neg')).toBe(true);
+    // The total by resource under the net, one tile each: metal in the red (the fighter lost), crystal and deuterium.
+    expect([...root.querySelectorAll('.hero .res-tile b')].map((b) => b.textContent)).toEqual(['−2,0k', '1,0k', '100']);
+    expect(root.querySelector('.hero .res-tile b')!.classList.contains('neg')).toBe(true);
+    // The net and its parts on one grid row; artefacts set apart (no MSU); the note under the tiles.
+    expect(root.querySelector<HTMLElement>('.total-top')!.style.getPropertyValue('--n')).toBe('3');
+    expect([...root.querySelectorAll('.total-parts .hero-k')].map((x) => x.textContent)).toEqual(['Spedizioni', 'Raid', 'Artefatti']);
+    expect(root.querySelector('.total-parts .hero-part:last-child')!.classList.contains('apart')).toBe(true);
+    expect(root.querySelector('.hero > :last-child')!.className).toBe('hero-foot');
+    // Artefacts in the table: neutral ink, a dash on a day without any.
+    const rowsArt = () => [...root.querySelectorAll('table.totals tr')].slice(1).map((r) => r.children[3]!.textContent);
+    expect(rowsArt()).toEqual(['3', '—', '3']);
     const rows = [...root.querySelectorAll('table.totals tr')].slice(1);
     expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.children[3]!.className === 'art')).toBe(true);
     expect(rows[2]!.classList.contains('sum')).toBe(true);
     expect(rows[2]!.lastElementChild!.textContent).toBe('−200');
     expect(rows[0]!.children[2]!.classList.contains('neg')).toBe(true);

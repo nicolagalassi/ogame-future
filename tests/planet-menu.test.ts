@@ -3,7 +3,7 @@ import { readCurrentResources, readPlanetList } from '../src/data/planet-list';
 import { dataAge, renderPlanetMenu } from '../src/modules/planet-menu';
 import { translator } from '../src/core/i18n';
 import { PLANET_LIST_HTML, SNAPSHOT } from './fixtures';
-import { DOCK_ID, renderDock } from '../src/modules/dock';
+import { DOCK_ID, dockJournal, renderDock } from '../src/modules/dock';
 import { loadMarks } from '../src/engines/marks';
 
 const t = translator('it');
@@ -196,9 +196,10 @@ describe('renderPlanetMenu', () => {
     const marks = loadMarks({
       players: { 1: { flag: 'farm', name: 'A', at: 0 }, 2: { flag: 'farm', name: 'B', at: 0 }, 3: { flag: 'danger', name: 'C', at: 0 } },
     });
-    const today = { count: 25, net: 4e7, res: { metal: 2e7, crystal: 8e6, deuterium: 2e6 } };
-    const yesterday = { count: 0, net: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
-    const o = { doc: document, t, locale: 'it', journal: { today, yesterday }, marks, onOpenJournal, onOpenTargets };
+    const none = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+    const today = { expedition: { msu: 4e7, res: { metal: 2e7, crystal: 8e6, deuterium: 2e6 } }, raid: none, orion: none, artefacts: 0, count: 25 };
+    const yesterday = { expedition: none, raid: none, orion: none, artefacts: 0, count: 0 };
+    const o = { doc: document, t, locale: 'it', journal: { today, yesterday, prefs: dockJournal(null) }, marks, onOpenJournal, onOpenTargets };
     renderDock(o);
     renderDock(o);
     expect(document.querySelectorAll(`#${DOCK_ID}`)).toHaveLength(1);
@@ -216,6 +217,47 @@ describe('renderPlanetMenu', () => {
     dock.querySelectorAll<HTMLButtonElement>('.head')[1]!.click();
     expect(onOpenTargets).toHaveBeenLastCalledWith();
     links.remove();
+  });
+
+  it('the dock journal reads as the player chose: by source, today only, resources in a column or hidden', () => {
+    const links = document.createElement('div');
+    links.id = 'links';
+    document.body.append(links);
+    const r = (metal: number, crystal = 0, deuterium = 0) => ({ metal, crystal, deuterium });
+    const today = { expedition: { msu: 4e7, res: r(4e7) }, raid: { msu: -2e6, res: r(-2e6) }, orion: { msu: 0, res: r(0) }, artefacts: 0, count: 25 };
+    const yesterday = { expedition: { msu: 1e6, res: r(1e6) }, raid: { msu: 0, res: r(0) }, orion: { msu: 0, res: r(0) }, artefacts: 0, count: 3 };
+    const draw = (prefs: unknown) => {
+      renderDock({ doc: document, t, locale: 'it', journal: { today, yesterday, prefs: dockJournal(prefs as never) }, marks: loadMarks(null), onOpenJournal: vi.fn(), onOpenTargets: vi.fn() });
+      return links.querySelector(`#${DOCK_ID}`)!;
+    };
+    // By source: the chosen ones added up, then one line each; a source with nothing in it is a dash; no yesterday.
+    let dock = draw({ view: 'sources', sources: ['raid', 'expedition', 'orion'], res: 'chips' });
+    expect(dock.querySelector('.jday.today > .row .v')!.textContent).toBe('+38,0M');
+    expect([...dock.querySelectorAll('.src .row')].map((x) => x.textContent)).toEqual(['Spedizioni+40,0M', 'Raid−2,0M', 'Orion—']);
+    expect(dock.querySelector('.src .row:nth-child(2) .v')!.classList.contains('neg')).toBe(true);
+    expect(dock.querySelector('.jday.yesterday')).toBeNull();
+    expect([...dock.querySelectorAll('.res span')].map((x) => x.textContent)).toEqual(['M38,0M', 'C0', 'D0']);
+    // A single source: no line repeating the total.
+    dock = draw({ view: 'sources', sources: ['raid'], res: 'chips' });
+    expect(dock.querySelector('.src')).toBeNull();
+    expect(dock.querySelector('.jday.today > .row .v')!.textContent).toBe('−2,0M');
+    // Today only, resources one per line with their names.
+    dock = draw({ view: 'today', sources: ['expedition'], res: 'rows' });
+    expect(dock.querySelector('.src')).toBeNull();
+    expect(dock.querySelector('.jday.yesterday')).toBeNull();
+    expect(dock.querySelector('.res')!.classList.contains('rows')).toBe(true);
+    expect([...dock.querySelectorAll('.res span')].map((x) => x.textContent)).toEqual(['Metallo40,0M', 'Cristallo0', 'Deuterio0']);
+    // Standard with resources hidden: today and yesterday.
+    dock = draw({ view: 'standard', sources: ['expedition'], res: 'off' });
+    expect(dock.querySelector('.res')).toBeNull();
+    expect(dock.querySelector('.jday.yesterday .v')!.textContent).toBe('+1,0M');
+    links.remove();
+  });
+
+  it('a stored dock choice that makes no sense falls back to the default', () => {
+    expect(dockJournal(null)).toEqual({ view: 'standard', sources: ['expedition'], res: 'chips' });
+    expect(dockJournal({ view: 'x' as never, sources: [], res: 'y' as never })).toEqual({ view: 'standard', sources: ['expedition'], res: 'chips' });
+    expect(dockJournal({ view: 'today', sources: ['orion', 'nope' as never, 'expedition'], res: 'off' })).toEqual({ view: 'today', sources: ['expedition', 'orion'], res: 'off' });
   });
 
   it('sync runs only from the button click', () => {
