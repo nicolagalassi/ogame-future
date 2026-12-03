@@ -112,14 +112,13 @@ td.queue { white-space: nowrap; }
 .matrix th.col .pic { margin: 0 auto; }
 /* Every figure centred under its picture or label, digits of one width: a column reads as one straight line. */
 .matrix th.num, .matrix td.num { text-align: center; }
-.matrix td.num { font: 600 condensed 13px var(--display); font-variant-numeric: tabular-nums; }
+.matrix td.num { font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; }
 .matrix tbody td.num:not(.m):not(.c):not(.d):not(.zero):not(.top) { color: var(--text); }
 /* The game's pictures: column heads, rows, tiles. */
 .pic { display: block; flex: none; border-radius: 4px; object-fit: cover; background: var(--line-soft); }
 span.pic { display: inline-block !important; }
 .tech-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tech-label span:not(.pic) { overflow: hidden; text-overflow: ellipsis; }
-.tech-label small { color: var(--muted); font-size: 11px; }
 .matrix .col-name { display: block; font-size: 10px; font-weight: 600; color: var(--muted); text-decoration: none; overflow-wrap: normal; hyphens: auto; }
 .matrix a.col-name:hover { color: var(--text); }
 .matrix th.col.on .col-name { color: var(--accent); }
@@ -136,10 +135,17 @@ td.guess { font-style: italic; opacity: 0.7; }
 .unit-ico-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; }
 
 /* Lifeforms: same width for every planet, whatever its name; long names wrap on two lines at most. */
-.matrix.lf { table-layout: fixed; min-width: calc(230px + var(--cols, 1) * 52px); }
-.matrix.lf col.name-col { width: 230px; }
+/* Name and species in two fixed columns that stay put while the planets scroll. */
+.matrix.lf { --name-w: 240px; --sp-w: 84px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 56px); }
+.matrix.lf col.name-col { width: var(--name-w); }
+.matrix.lf col.sp-col { width: var(--sp-w); }
+.matrix.lf th.sp, .matrix.lf td.sp { position: sticky; left: var(--name-w); z-index: 1; background: var(--raised); box-shadow: inset -1px 0 0 var(--line); text-align: left; }
+.matrix.lf td.tech span:not(.pic) { color: var(--text); }
+/* Species chips, one colour each (the game's own: humans blue, Rock'tal amber, Mecha rose, Kaelesh violet). */
+.sp-chip { display: inline-block; padding: 1px 6px; border-radius: 3px; color: var(--sp); background: color-mix(in srgb, var(--sp) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp) 40%, transparent); font: 600 condensed 12px var(--display); white-space: nowrap; }
+.sp-1 { --sp: #7DB0F2; } .sp-2 { --sp: #DDA66A; } .sp-3 { --sp: #F0909F; } .sp-4 { --sp: #BB9EF2; }
 .matrix.lf th.col { min-width: 0; max-width: none; }
-.matrix.lf .col-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; overflow-wrap: anywhere; hyphens: none; }
+.matrix.lf .col-name { font-size: 11px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; overflow-wrap: anywhere; hyphens: none; }
 .matrix.lf td.tech { max-width: none; }
 .matrix.lf td { padding-top: 2px; padding-bottom: 2px; }
 

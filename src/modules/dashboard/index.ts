@@ -1048,10 +1048,10 @@ function lifeformsTab(parent: HTMLElement, ctx: Ctx): void {
     // Fixed layout: every planet column as wide as the others, whatever the length of its name.
     tab.style.setProperty('--cols', String(planets.length));
     const cols = h('colgroup');
-    cols.append(h('col', 'name-col'), ...planets.map(() => h('col')));
+    cols.append(h('col', 'name-col'), h('col', 'sp-col'), ...planets.map(() => h('col')));
     tab.append(cols);
     const hr = h('tr');
-    hr.append(h('th', 'name', ''));
+    hr.append(h('th', 'name', t('dash.colTech')), h('th', 'sp', t('dash.colSpecies')));
     for (const p of planets) {
       const th = h('th', 'num col');
       const a = h('a', 'col-name', p.name);
@@ -1073,9 +1073,12 @@ function lifeformsTab(parent: HTMLElement, ctx: Ctx): void {
       // 22px pictures and tight cells: 18 research rows fit one screen.
       label.append(ctx.pic(id, 22) ?? techIconEl(doc, undefined, 22, 'pic'));
       label.append(h('span', '', name(id)));
-      if (sp) label.append(h('small', '', t(`lf.${sp}`)));
+      cell.title = name(id);
       cell.append(label);
-      tr.append(cell);
+      // The species in a column of its own, as a chip in its colour: the rows of one species read together.
+      const spCell = h('td', 'sp');
+      if (sp) spCell.append(h('span', `sp-chip sp-${sp}`, t(`lf.${sp}`)));
+      tr.append(cell, spCell);
       const on = planets.map((p) => pick(p).find((a) => a.id === id));
       const values = on.flatMap((a) => (a ? [a.level] : []));
       const max = values.length > 1 && values.some((v) => v !== Math.max(...values)) ? Math.max(...values) : -1;
