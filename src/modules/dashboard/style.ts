@@ -134,21 +134,32 @@ td.guess { font-style: italic; opacity: 0.7; }
 .unit-ico { width: 28px; height: 28px; border-radius: 4px; object-fit: cover; display: block; margin: 0 auto; background: var(--line-soft); }
 .unit-ico-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; }
 
-/* Lifeforms: same width for every planet, whatever its name; long names wrap on two lines at most. */
-/* Name and species in two fixed columns that stay put while the planets scroll. */
-.matrix.lf { --name-w: 240px; --sp-w: 84px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 64px); }
+/* Lifeforms: technology and species in two columns that stay put; the planets share the rest of the width
+   evenly, their names printed upright so a column needs only its figures' width. Every planet fits a PC window;
+   past ~22 planets, or on a phone, the planets scroll under the two fixed columns. */
+.matrix.lf { --name-w: 220px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
 .matrix.lf col.name-col { width: var(--name-w); }
 .matrix.lf col.sp-col { width: var(--sp-w); }
 .matrix.lf th.sp, .matrix.lf td.sp { position: sticky; left: var(--name-w); z-index: 1; background: var(--raised); box-shadow: inset -1px 0 0 var(--line); text-align: left; }
+.matrix.lf th.name, .matrix.lf th.sp { vertical-align: bottom; }
 .matrix.lf td.tech span:not(.pic) { color: var(--text); }
 /* Species chips, one colour each (Nicola: humans green, Rock'tal orange, Mecha blue, Kaelesh violet). */
 .sp-chip { display: inline-block; padding: 1px 6px; border-radius: 3px; color: var(--sp); background: color-mix(in srgb, var(--sp) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp) 40%, transparent); font: 600 condensed 12px var(--display); white-space: nowrap; }
 .sp-1 { --sp: #7ED48C; } .sp-2 { --sp: #F2A15C; } .sp-3 { --sp: #7DB0F2; } .sp-4 { --sp: #BB9EF2; }
-.matrix.lf th.col { min-width: 0; max-width: none; }
-/* One line, never cut inside a word: a name too long ends in an ellipsis (the full one is in the title). */
-.matrix.lf .col-name { font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
+.matrix.lf th.col { min-width: 0; max-width: none; padding: 6px 0 4px; vertical-align: bottom; }
+/* Upright names, read bottom to top, never cut inside a word; a very long one ends in an ellipsis (full name in the title). */
+.matrix.lf .col-name { display: inline-block; max-height: 104px; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.matrix.lf td.num { padding-left: 0; padding-right: 0; }
 .matrix.lf td.tech { max-width: none; }
 .matrix.lf td { padding-top: 2px; padding-bottom: 2px; }
+/* A phone: a narrower name, the species as a stripe in its colour (its name in the title), so the figures get the room. */
+@container (max-width: 560px) {
+  .matrix.lf { --name-w: 138px; --sp-w: 10px; }
+  .matrix.lf th.sp { font-size: 0; }
+  .matrix.lf td.sp { padding: 0 3px; }
+  .matrix.lf .sp-chip { display: block; width: 4px; height: 18px; padding: 0; font-size: 0; background: var(--sp); box-shadow: none; }
+  .matrix.lf .tech-label { gap: 6px; }
+}
 
 /* Research: one tile per technology, its picture over its level. */
 .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 2px; }
