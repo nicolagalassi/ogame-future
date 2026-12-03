@@ -10,9 +10,10 @@ const PREFIX = 'future:';
 const VERSION = 1;
 /**
  * Never written to a file the player may share: PTRE's team key (data/ptre TEAM_KEY) opens the whole
- * team's data, like a password (AGENTS.md §1.9).
+ * team's data, and the OStats key (data/ostats OSTATS_KEY) spends the player's own allowance: both are
+ * like a password (AGENTS.md §1.9).
  */
-const SECRETS = ['ptre.teamKey'];
+const SECRETS = ['ptre.teamKey', 'ostats.key'];
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`));
 
 export interface BackupFile {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.221
+// @version      0.3.222
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -353,6 +353,8 @@
   }
 
   // src/core/guard.ts
+  var OSTATS_API = "https://api.ostats.eu/v1/universes/";
+  var OSTATS_SNAPSHOT = /^https:\/\/api\.ostats\.eu\/v1\/universes\/s\d+-[a-z]{2,3}\/highscore-snapshot$/;
   var PTRE_BASE = "https://ptre.chez.gg/scripts/";
   var PTRE_RANKS = `${PTRE_BASE}api_get_ranks.php`;
   var PTRE_SCRIPTS = {
@@ -412,11 +414,14 @@
       if (reason === "page-load" && !this.pageLoadOpen) {
         return "Background call refused: the page has finished loading (AGENTS.md §4).";
       }
-      if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url)) {
-        return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
+      if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url) && !this.isOstats(url)) {
+        return "Call refused: 'user-view' reaches only the universe's public API, PTRE and OStats (AGENTS.md §6).";
       }
-      if (this.isOutside(url) && !this.isPtre(url)) {
-        return "Call refused: no outside service but the PTRE scripts Future lists (PTRE_SCRIPTS).";
+      if (this.isOutside(url) && !this.isPtre(url) && !this.isOstats(url)) {
+        return "Call refused: no outside service but the PTRE scripts Future lists (PTRE_SCRIPTS) and OStats' snapshot.";
+      }
+      if (this.isOstats(url) && reason !== "user-view") {
+        return "Call refused: OStats only from the highscore page the player opened ('user-view').";
       }
       if (this.isPtre(url) && reason === "page-load") {
         return "Call refused: PTRE only from what the player opens or clicks, never on its own.";
@@ -440,6 +445,10 @@
       const u = new URL(url, this.gameOrigin);
       const path = `${u.origin}${u.pathname}`;
       return path.startsWith(PTRE_BASE) && Object.hasOwn(PTRE_SCRIPTS, path.slice(PTRE_BASE.length));
+    }
+    isOstats(url) {
+      const u = new URL(url, this.gameOrigin);
+      return OSTATS_SNAPSHOT.test(`${u.origin}${u.pathname}`) && !u.username && !u.password;
     }
     isOutside(url) {
       return !this.isGameUrl(url);
@@ -563,7 +572,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey"];
+  var SECRETS = ["ptre.teamKey", "ostats.key"];
   var secret = (key) => SECRETS.some((s) => key.endsWith(`:${s}`));
   function exportBackup(kv, now) {
     const data = {};
@@ -610,12 +619,12 @@
   function record(journal, messages) {
     let added = 0;
     let next = journal;
-    const seen2 = new Set(Object.values(journal).map(signature).filter(Boolean));
+    const seen3 = new Set(Object.values(journal).map(signature).filter(Boolean));
     for (const { id, ...entry } of messages) {
       if (next[id]) continue;
       const sig = signature(entry);
-      if (sig && seen2.has(sig)) continue;
-      if (sig) seen2.add(sig);
+      if (sig && seen3.has(sig)) continue;
+      if (sig) seen3.add(sig);
       if (next === journal) next = { ...journal };
       next[id] = entry;
       added++;
@@ -628,16 +637,16 @@
     return [e.at, e.coords ?? "", e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units(e.ships), units(e.lost), e.item ?? ""].join("|");
   }
   function dedupe(journal) {
-    const seen2 = /* @__PURE__ */ new Set();
+    const seen3 = /* @__PURE__ */ new Set();
     let removed = 0;
     const next = {};
     for (const [id, e] of Object.entries(journal).sort(([a], [b]) => a.localeCompare(b, void 0, { numeric: true }))) {
       const sig = signature(e);
-      if (sig && seen2.has(sig)) {
+      if (sig && seen3.has(sig)) {
         removed++;
         continue;
       }
-      if (sig) seen2.add(sig);
+      if (sig) seen3.add(sig);
       next[id] = e;
     }
     return { journal: removed ? next : journal, removed };
@@ -1050,12 +1059,12 @@
   function loadArchive(raw) {
     return { entries: raw?.entries ?? {}, fuel: raw?.fuel ?? [], battles: raw?.battles ?? {}, rewards: raw?.rewards ?? {} };
   }
-  function syncArchive(archive, seen2, now) {
+  function syncArchive(archive, seen3, now) {
     const entries = { ...archive.entries };
     const reported = reportedEntries(archive, now);
     const claimed = (e) => e.collections.length > 0 || reported.has(e.id);
     const listed = /* @__PURE__ */ new Set();
-    for (const s of seen2) {
+    for (const s of seen3) {
       if (!s.id) continue;
       listed.add(s.id);
       const old = entries[s.id] ?? { id: s.id, name: "", coords: "", level: 0, stars: 0, mode: "", kind: "", spawnedAt: 0, wave: 0, waves: 0, firstSeen: now, lastSeen: now, status: "running", endedAt: 0, collections: [] };
@@ -2095,6 +2104,8 @@
     "spy.col.actionsName": "Azioni",
     "hs.ptreAge": "Differenza dalla classifica PTRE del {time}",
     "hs.sincePtre": "{n} punti dalla classifica PTRE del {time}",
+    "hs.ostatsAge": "Differenza dalla classifica OStats di mezzanotte (lettura del {time}). Dati di ostats.eu",
+    "hs.sinceOstats": "{n} punti da mezzanotte (OStats, lettura del {time})",
     "hs.top": "Torna in cima",
     "spy.col.n": "Numero",
     "spy.col.act": "Att.",
@@ -2577,6 +2588,15 @@
     "exp.raidAvg": "a raid",
     "exp.raidTargets": "Bersagli migliori",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "ostats.consent": "OStats (ostats.eu) tiene lo storico delle classifiche pubbliche di ogni universo.\nCon la tua chiave API, nella Classifica sotto ogni punteggio vedi i punti fatti da mezzanotte, letti da OStats al posto di PTRE. Future chiede a OStats solo la classifica di mezzanotte del tuo universo, una volta al giorno quando apri la Classifica (20 unità della tua quota mensile); se OStats non risponde usa PTRE e riprova dopo un'ora. Non parte nient'altro: né il tuo nome né i tuoi dati.\nLa chiave resta in questo browser, vale per questo universo e non finisce nei backup.",
+    "ostats.open": "Chiavi API su OStats",
+    "ostats.key": "Chiave API",
+    "ostats.keyHint": "La crei su developer.ostats.eu, nella dashboard (serve l'accesso Premium per la classifica passata).",
+    "ostats.keyOnHint": "Attiva: i punti da mezzanotte nella Classifica arrivano da OStats.",
+    "ostats.keySaved": "Chiave OStats salvata.",
+    "ostats.keyBad": "Non è una chiave OStats: deve iniziare con osk_.",
+    "ostats.removed": "Chiave OStats rimossa: la Classifica torna a usare PTRE.",
     "ptre.consent": "PTRE (ptre.chez.gg) è il database del tuo team: rapporti di spionaggio, attività e pianeti dei giocatori, raccolti dai membri del team.\nCon la team key Future invia a PTRE solo quello che scegli tu con un click, come fa OGLight: un rapporto di spionaggio dalla tabella spiate (solo il suo id API); id e nome di un giocatore quando apri le sue info PTRE nella scheda; id e nome dei giocatori con la bandierina PTRE quando sincronizzi i bersagli. Ogni invio porta la team key, il tuo universo e la versione di Future. Senza key non parte niente. Con «Invii mentre giochi» acceso parte anche quello descritto sotto.\nLa key resta in questo browser e non finisce nei backup.",
     "ptre.open": "Apri PTRE",
     "ptre.key": "Team key",
@@ -3243,6 +3263,8 @@
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Difference from PTRE's ranking of {time}",
     "hs.sincePtre": "{n} points since PTRE's ranking of {time}",
+    "hs.ostatsAge": "Difference from OStats' midnight highscore (read on {time}). Data from ostats.eu",
+    "hs.sinceOstats": "{n} points since midnight (OStats, read on {time})",
     "hs.top": "Back to top",
     "spy.col.n": "Number",
     "spy.col.act": "Act.",
@@ -3725,6 +3747,15 @@
     "exp.raidAvg": "per raid",
     "exp.raidTargets": "Best targets",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "ostats.consent": "OStats (ostats.eu) keeps the history of every universe's public highscore.\nWith your API key, the Highscore shows under each score the points made since midnight, read from OStats instead of PTRE. Future asks OStats only for your universe's midnight highscore, once a day when you open the Highscore (20 units of your monthly quota); if OStats does not answer it uses PTRE and tries again an hour later. Nothing else is sent: neither your name nor your data.\nThe key stays in this browser, works for this universe and never goes into backups.",
+    "ostats.open": "API keys on OStats",
+    "ostats.key": "API key",
+    "ostats.keyHint": "Create it on developer.ostats.eu, in the dashboard (the past highscore needs Premium access).",
+    "ostats.keyOnHint": "On: the points since midnight on the Highscore come from OStats.",
+    "ostats.keySaved": "OStats key saved.",
+    "ostats.keyBad": "Not an OStats key: it must start with osk_.",
+    "ostats.removed": "OStats key removed: the Highscore uses PTRE again.",
     "ptre.consent": "PTRE (ptre.chez.gg) is your team's database: spy reports, activity and players' planets, gathered by the team's members.\nWith the team key Future sends PTRE only what you choose with a click, as OGLight does: a spy report from the spy table (its API id only); a player's id and name when you open their PTRE info on the sheet; id and name of the players flagged PTRE when you sync the targets. Every call carries the team key, your universe and Future's version. Without a key nothing is sent. With «Send while playing» on, what is described below goes too.\nThe key stays in this browser and never goes into a backup.",
     "ptre.open": "Open PTRE",
     "ptre.key": "Team key",
@@ -4391,6 +4422,8 @@
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Différence depuis le classement PTRE du {time}",
     "hs.sincePtre": "{n} points depuis le classement PTRE du {time}",
+    "hs.ostatsAge": "Écart avec le classement OStats de minuit (lu le {time}). Données d'ostats.eu",
+    "hs.sinceOstats": "{n} points depuis minuit (OStats, lu le {time})",
     "hs.top": "Haut de page",
     "spy.col.n": "Numéro",
     "spy.col.act": "Act.",
@@ -4873,6 +4906,15 @@
     "exp.raidAvg": "par raid",
     "exp.raidTargets": "Meilleures cibles",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "ostats.consent": "OStats (ostats.eu) garde l'historique du classement public de chaque univers.\nAvec votre clé API, le Classement affiche sous chaque score les points faits depuis minuit, lus sur OStats au lieu de PTRE. Future ne demande à OStats que le classement de minuit de votre univers, une fois par jour quand vous ouvrez le Classement (20 unités de votre quota mensuel) ; si OStats ne répond pas, il utilise PTRE et réessaie une heure plus tard. Rien d'autre n'est envoyé : ni votre nom ni vos données.\nLa clé reste dans ce navigateur, vaut pour cet univers et n'entre jamais dans les sauvegardes.",
+    "ostats.open": "Clés API sur OStats",
+    "ostats.key": "Clé API",
+    "ostats.keyHint": "Créez-la sur developer.ostats.eu, dans le tableau de bord (le classement passé demande l'accès Premium).",
+    "ostats.keyOnHint": "Active : les points depuis minuit du Classement viennent d'OStats.",
+    "ostats.keySaved": "Clé OStats enregistrée.",
+    "ostats.keyBad": "Ce n'est pas une clé OStats : elle doit commencer par osk_.",
+    "ostats.removed": "Clé OStats retirée : le Classement utilise de nouveau PTRE.",
     "ptre.consent": "PTRE (ptre.chez.gg) est la base de données de ton équipe : rapports d'espionnage, activité et planètes des joueurs, réunis par les membres de l'équipe.\nAvec la team key, Future n'envoie à PTRE que ce que tu choisis d'un clic, comme OGLight : un rapport d'espionnage depuis le tableau des espionnages (seulement son id API) ; l'id et le nom d'un joueur quand tu ouvres ses infos PTRE sur sa fiche ; l'id et le nom des joueurs marqués PTRE quand tu synchronises les cibles. Chaque envoi porte la team key, ton univers et la version de Future. Sans key, rien ne part. Avec «Envoyer en jouant» allumé, ce qui est décrit plus bas part aussi.\nLa key reste dans ce navigateur et ne va jamais dans une sauvegarde.",
     "ptre.open": "Ouvrir PTRE",
     "ptre.key": "Team key",
@@ -5539,6 +5581,8 @@
     "spy.col.actionsName": "Aktionen",
     "hs.ptreAge": "Unterschied zur PTRE-Rangliste vom {time}",
     "hs.sincePtre": "{n} Punkte seit der PTRE-Rangliste vom {time}",
+    "hs.ostatsAge": "Unterschied zur OStats-Rangliste von Mitternacht (gelesen am {time}). Daten von ostats.eu",
+    "hs.sinceOstats": "{n} Punkte seit Mitternacht (OStats, gelesen am {time})",
     "hs.top": "Nach oben",
     "spy.col.n": "Nummer",
     "spy.col.act": "Akt.",
@@ -6021,6 +6065,15 @@
     "exp.raidAvg": "pro Raid",
     "exp.raidTargets": "Beste Ziele",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "ostats.consent": "OStats (ostats.eu) speichert den Verlauf der öffentlichen Rangliste jedes Universums.\nMit deinem API-Schlüssel zeigt die Rangliste unter jeder Punktzahl die Punkte seit Mitternacht, von OStats statt von PTRE. Future fragt OStats nur nach der Mitternachts-Rangliste deines Universums, einmal am Tag, wenn du die Rangliste öffnest (20 Einheiten deines Monatskontingents); antwortet OStats nicht, nutzt Future PTRE und versucht es eine Stunde später erneut. Sonst wird nichts gesendet: weder dein Name noch deine Daten.\nDer Schlüssel bleibt in diesem Browser, gilt für dieses Universum und landet nie in Backups.",
+    "ostats.open": "API-Schlüssel bei OStats",
+    "ostats.key": "API-Schlüssel",
+    "ostats.keyHint": "Erstelle ihn auf developer.ostats.eu im Dashboard (die vergangene Rangliste braucht Premium-Zugang).",
+    "ostats.keyOnHint": "Aktiv: die Punkte seit Mitternacht in der Rangliste kommen von OStats.",
+    "ostats.keySaved": "OStats-Schlüssel gespeichert.",
+    "ostats.keyBad": "Kein OStats-Schlüssel: er muss mit osk_ beginnen.",
+    "ostats.removed": "OStats-Schlüssel entfernt: die Rangliste nutzt wieder PTRE.",
     "ptre.consent": "PTRE (ptre.chez.gg) ist die Datenbank deines Teams: Spionageberichte, Aktivität und Planeten der Spieler, gesammelt von den Mitgliedern.\nMit dem Team Key sendet Future an PTRE nur, was du mit einem Klick wählst, wie OGLight: einen Spionagebericht aus der Spionagetabelle (nur seine API-ID); ID und Name eines Spielers, wenn du seine PTRE-Infos im Steckbrief öffnest; ID und Name der Spieler mit der PTRE-Flagge, wenn du die Ziele synchronisierst. Jede Anfrage trägt den Team Key, dein Universum und die Version von Future. Ohne Key wird nichts gesendet. Mit «Beim Spielen senden» an geht auch das unten Beschriebene.\nDer Key bleibt in diesem Browser und kommt in kein Backup.",
     "ptre.open": "PTRE öffnen",
     "ptre.key": "Team Key",
@@ -6168,10 +6221,10 @@
     } catch {
       throw new Error(`accountInfo: not JSON (${text.slice(0, 40).trim()})`);
     }
-    const snapshot = parseAccountInfo(json3, now());
-    if (!snapshot.bodies.some((b) => b.type === "planet")) throw new Error("accountInfo: no planets in the answer");
-    deps.store.set(SNAPSHOT_KEY, snapshot);
-    return snapshot;
+    const snapshot2 = parseAccountInfo(json3, now());
+    if (!snapshot2.bodies.some((b) => b.type === "planet")) throw new Error("accountInfo: no planets in the answer");
+    deps.store.set(SNAPSHOT_KEY, snapshot2);
+    return snapshot2;
   }
   async function hydrateAccountOncePerSession(deps) {
     const stored = deps.store.get(SNAPSHOT_KEY, null);
@@ -6276,8 +6329,8 @@
     const fill = (k) => cap[k] > 0 ? Math.min(1, amount[k] / cap[k]) : 0;
     return { metal: fill("metal"), crystal: fill("crystal"), deuterium: fill("deuterium") };
   }
-  function applyPageResources(snapshot, bodyId, res, now) {
-    const body = snapshot.bodies.find((b) => b.id === bodyId);
+  function applyPageResources(snapshot2, bodyId, res, now) {
+    const body = snapshot2.bodies.find((b) => b.id === bodyId);
     if (!body) return false;
     body.resources = { ...res };
     body.resourcesAt = now;
@@ -6300,10 +6353,10 @@
     }
     return target;
   }
-  function totals(snapshot, now) {
+  function totals(snapshot2, now) {
     const stock2 = { metal: 0, crystal: 0, deuterium: 0 };
     const perHour = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const body of snapshot.bodies) {
+    for (const body of snapshot2.bodies) {
       const r = estimateResources(body, now);
       for (const k of KEYS2) {
         stock2[k] += r[k];
@@ -6420,8 +6473,8 @@
     const field = doc.getElementById("scoreContentField");
     if (!field) return;
     const typed = () => /\)\s*$/.test(field.textContent ?? "");
-    const seen2 = typed() ? readScore(doc, now()) : null;
-    if (seen2) return onScore(seen2);
+    const seen3 = typed() ? readScore(doc, now()) : null;
+    if (seen3) return onScore(seen3);
     const view2 = doc.defaultView;
     if (!view2) return;
     const observer = new view2.MutationObserver(() => {
@@ -7003,9 +7056,9 @@
     else delete next.note;
     return { ...m, players: { ...m.players, [String(id)]: next } };
   }
-  function renamePlayers(m, seen2) {
+  function renamePlayers(m, seen3) {
     let next = null;
-    for (const [id, name] of seen2) {
+    for (const [id, name] of seen3) {
       if (!id || !name) continue;
       const mark = (next ?? m).players[String(id)];
       const recentAt = (next ?? m).recent.findIndex((r) => r.id === id && r.name !== name);
@@ -7035,9 +7088,9 @@
   var MAX = 4e3;
   function recordSystem(db, galaxy, system, rows, keep, now) {
     let next = null;
-    const put = (coords, seen2) => {
+    const put = (coords, seen3) => {
       next ?? (next = { ...db });
-      if (seen2) next[coords] = seen2;
+      if (seen3) next[coords] = seen3;
       else delete next[coords];
     };
     const byPos = new Map(rows.map((r) => [r.position, r]));
@@ -7067,19 +7120,19 @@
   }
   function lostSince(api) {
     const listAt = api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
-    return (id, seen2) => !!seen2 && seen2.player !== id && seen2.at > listAt;
+    return (id, seen3) => !!seen3 && seen3.player !== id && seen3.at > listAt;
   }
   function planetsOf(id, api, db) {
     const out = /* @__PURE__ */ new Map();
     const apiAt = api?.updated ?? api?.at ?? 0;
     const lost = lostSince(api);
     for (const p of api?.planets ?? []) {
-      const seen2 = db[p.coords];
-      if (lost(id, seen2)) continue;
-      out.set(p.coords, { coords: p.coords, name: seen2?.player === id ? seen2.name || p.name : p.name, moon: seen2?.player === id && seen2.at > apiAt ? seen2.moon : !!p.moon, seen: seen2?.player === id ? seen2 : null, fresh: false });
+      const seen3 = db[p.coords];
+      if (lost(id, seen3)) continue;
+      out.set(p.coords, { coords: p.coords, name: seen3?.player === id ? seen3.name || p.name : p.name, moon: seen3?.player === id && seen3.at > apiAt ? seen3.moon : !!p.moon, seen: seen3?.player === id ? seen3 : null, fresh: false });
     }
-    for (const [coords, seen2] of Object.entries(db)) {
-      if (seen2.player === id && !out.has(coords)) out.set(coords, { coords, name: seen2.name, moon: seen2.moon, seen: seen2, fresh: true });
+    for (const [coords, seen3] of Object.entries(db)) {
+      if (seen3.player === id && !out.has(coords)) out.set(coords, { coords, name: seen3.name, moon: seen3.moon, seen: seen3, fresh: true });
     }
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
@@ -7087,8 +7140,8 @@
     const lost = lostSince(api);
     const out = [];
     for (const p of api?.planets ?? []) {
-      const seen2 = db[p.coords];
-      if (seen2 && lost(id, seen2)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen2 });
+      const seen3 = db[p.coords];
+      if (seen3 && lost(id, seen3)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen3 });
     }
     return out.sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
@@ -7470,7 +7523,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (out === raw) return;
       input.value = out;
       let pos = 0;
-      for (let seen2 = 0; pos < out.length && seen2 < before; pos++) if (/\d/.test(out[pos])) seen2++;
+      for (let seen3 = 0; pos < out.length && seen3 < before; pos++) if (/\d/.test(out[pos])) seen3++;
       try {
         input.setSelectionRange(pos, pos);
       } catch {
@@ -7727,11 +7780,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     return next;
   }
-  function latestScores(api, seen2) {
+  function latestScores(api, seen3) {
     const apiAt = api.updated ?? api.at;
     const scores = { ...api.scores };
     const fromPage = {};
-    for (const [key, s] of Object.entries(seen2 ?? {})) {
+    for (const [key, s] of Object.entries(seen3 ?? {})) {
       if (!s || s.at <= apiAt) continue;
       scores[key] = { points: s.points, rank: s.rank };
       fromPage[key] = s.at;
@@ -7923,7 +7976,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function galaxyPayloads(s, memory, c) {
     const key = `${s.galaxy}:${s.system}`;
     const before = memory[key] ?? {};
-    const seen2 = {};
+    const seen3 = {};
     const positions = {};
     const activities = {};
     const byPos = new Map(s.rows.map((r) => [r.position, r]));
@@ -7932,7 +7985,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const r = byPos.get(p);
       const old = before[String(p)] ?? [-1, -1, -1];
       if (r?.statuses.includes("admin")) {
-        if (before[String(p)]) seen2[String(p)] = before[String(p)];
+        if (before[String(p)]) seen3[String(p)] = before[String(p)];
         continue;
       }
       const player = r?.playerId && r.planetId ? r.playerId : -1;
@@ -7942,7 +7995,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       const planet = r.planetId;
       const moon = r.moonId ?? -1;
-      seen2[String(p)] = [player, planet, moon];
+      seen3[String(p)] = [player, planet, moon];
       if (old[1] !== planet || old[2] !== moon) {
         const sc = c.scores(player);
         positions[coords] = {
@@ -7974,10 +8027,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         };
       }
     }
-    const changed = JSON.stringify(seen2) !== JSON.stringify(memory[key] ?? null);
+    const changed = JSON.stringify(seen3) !== JSON.stringify(memory[key] ?? null);
     const ids = { ...memory };
     delete ids[key];
-    ids[key] = seen2;
+    ids[key] = seen3;
     const keys = Object.keys(ids);
     for (const k of keys.slice(0, Math.max(0, keys.length - IDS_MAX))) delete ids[k];
     return { positions, activities, ids, changed };
@@ -8562,7 +8615,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       return;
     }
     const checked = /* @__PURE__ */ new Map();
-    for (const seen2 of Object.values(positions)) if (seen2.player && seen2.at > (checked.get(seen2.player) ?? 0)) checked.set(seen2.player, seen2.at);
+    for (const seen3 of Object.values(positions)) if (seen3.player && seen3.at > (checked.get(seen3.player) ?? 0)) checked.set(seen3.player, seen3.at);
     const now = Date.now();
     const wrap = h(doc, "div", "ps");
     list.forEach((p, i) => {
@@ -8599,12 +8652,12 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     });
     scroll.append(wrap);
   }
-  function activityCell(doc, t, coords, type, value, seen2, now) {
+  function activityCell(doc, t, coords, type, value, seen3, now) {
     const a = h(doc, "a", "act");
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen2 || seen2.ptre || now - seen2.at > HOUR2) {
+    if (!seen3 || seen3.ptre || now - seen3.at > HOUR2) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -8613,12 +8666,12 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     }
     return a;
   }
-  function ageCell(doc, t, seen2, now, locale) {
-    if (!seen2) return h(doc, "span", "age none", "—");
-    const ms = now - seen2.at;
+  function ageCell(doc, t, seen3, now, locale) {
+    if (!seen3) return h(doc, "span", "age none", "—");
+    const ms = now - seen3.at;
     const { n, unit } = ageParts(ms);
     const el8 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el8.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : ""}`;
+    el8.title = `${new Date(seen3.at).toLocaleString(locale)}${seen3.ptre ? " · PTRE" : ""}`;
     return el8;
   }
   function coordsButton(doc, t, coords, fresh = false) {
@@ -9402,14 +9455,14 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     for (const id of db.lastPinnedList ?? []) if (!recent.some((r) => r.id === Number(id))) recent.push({ id: Number(id), name: udb[String(id)]?.name ?? "" });
     m = { ...m, recent: recent.slice(0, RECENT_MAX), lastFlag: marks.lastFlag };
     const next = { ...positions };
-    let seen2 = 0;
+    let seen3 = 0;
     for (const [coords, x] of Object.entries(pdb)) {
       const uid = Number(x.uid);
       if (!coordsOk(coords) || !(uid > 0) || next[coords] || !(m.players[String(uid)] || m.recent.some((r) => r.id === uid))) continue;
       next[coords] = { player: uid, name: "", moon: (x.mid ?? -1) > 0, debris: Math.round(Number(x.debris) || 0), act: [act(x.acti?.[0]), act(x.acti?.[1])], at: Number(x.acti?.[2]) || Number(x.api) || 0 };
-      seen2++;
+      seen3++;
     }
-    return { marks: m, positions: next, players, seen: seen2 };
+    return { marks: m, positions: next, players, seen: seen3 };
   }
   var OUTCOMES = ["resource", "darkmatter", "ship", "nothing", "trader", "item", "blackhole", "early", "late", "pirate", "alien", "artefact", "lifeform"];
   function gains(g = {}) {
@@ -9500,11 +9553,11 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     const bodies = {};
     for (const id of ids) {
       const items = [];
-      const seen2 = /* @__PURE__ */ new Set();
+      const seen3 = /* @__PURE__ */ new Set();
       for (const [kind, cls, mecha] of SELECTORS) {
         const time = doc.querySelector(`time.${cls}${id}`);
-        if (!time || seen2.has(time)) continue;
-        seen2.add(time);
+        if (!time || seen3.has(time)) continue;
+        seen3.add(time);
         const details = time.closest(".productionDetails");
         const name = details?.querySelector(".productionName")?.childNodes[0]?.textContent?.trim() ?? "";
         const level2 = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
@@ -9523,9 +9576,9 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
   async function fetchQueues(deps, reason) {
     const now = deps.now ?? (() => Date.now());
     const response = await deps.guard.request(PRODUCTION_QUEUE_PATH, reason);
-    const snapshot = parseProductionQueue(await response.text(), deps.ids, now());
-    deps.store.set(QUEUES_KEY, snapshot);
-    return snapshot;
+    const snapshot2 = parseProductionQueue(await response.text(), deps.ids, now());
+    deps.store.set(QUEUES_KEY, snapshot2);
+    return snapshot2;
   }
   async function loadQueuesOnPageLoad(deps) {
     const now = (deps.now ?? (() => Date.now()))();
@@ -9998,11 +10051,11 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     return out;
   }
   function rememberTechIcons(doc, store) {
-    const seen2 = readTechIcons(doc);
-    if (!Object.keys(seen2).length) return;
+    const seen3 = readTechIcons(doc);
+    if (!Object.keys(seen3).length) return;
     const known = store.get(TECH_ICONS_KEY, {});
-    if (Object.entries(seen2).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
-    store.set(TECH_ICONS_KEY, { ...known, ...seen2 });
+    if (Object.entries(seen3).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
+    store.set(TECH_ICONS_KEY, { ...known, ...seen3 });
   }
   var TILE_CLASS = {
     1: "metalMine",
@@ -10323,8 +10376,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     if (type === 33 || type === 34 || cargo.metal + cargo.crystal + cargo.deuterium + cargo.food > 0) {
       let from = place2("source");
       if (!from) {
-        const seen2 = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent")?.textContent ?? "");
-        if (seen2) from = { name: "", coords: seen2[1], moon: false };
+        const seen3 = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent")?.textContent ?? "");
+        if (seen3) from = { name: "", coords: seen3[1], moon: false };
       }
       const back = type === 34 && from?.coords.split(":")[2] === "16";
       return {
@@ -11650,8 +11703,8 @@ td.spark-cell { width: 90px; }
       quiet(msg);
       store.set(FOREIGN_KEY, now);
     }
-    const seen2 = store.get(FOREIGN_KEY, 0);
-    const silentNow = (msg) => style === "never" || style === "auto" && (seen2 > 0 && now - seen2 < FOREIGN_MS || foreignTool(msg));
+    const seen3 = store.get(FOREIGN_KEY, 0);
+    const silentNow = (msg) => style === "never" || style === "auto" && (seen3 > 0 && now - seen3 < FOREIGN_MS || foreignTool(msg));
     const sharedTab = !!doc.querySelector('[data-subtab-id="11"].active, [data-subtab-id="11"][aria-selected="true"]');
     const sharedAny = !!doc.querySelector(["11", "12", "13"].map((n) => `[data-subtab-id="${n}"].active, [data-subtab-id="${n}"][aria-selected="true"]`).join(", "));
     const expeditions = [];
@@ -12148,8 +12201,8 @@ td.spark-cell { width: 90px; }
     }
     return total;
   }
-  function applyPageShips(snapshot, bodyId, ships) {
-    const body = snapshot.bodies.find((b) => b.id === bodyId);
+  function applyPageShips(snapshot2, bodyId, ships) {
+    const body = snapshot2.bodies.find((b) => b.id === bodyId);
     if (!body) return false;
     let changed = false;
     for (const id of FLYING) {
@@ -12160,9 +12213,9 @@ td.spark-cell { width: 90px; }
     }
     return changed;
   }
-  function withSeenLevels(bodies, seen2, ids) {
+  function withSeenLevels(bodies, seen3, ids) {
     return bodies.map((b) => {
-      const page = seen2[String(b.id)] ?? {};
+      const page = seen3[String(b.id)] ?? {};
       const levels = { ...b.levels };
       for (const id of ids) {
         const v = Math.max(levels[String(id)] ?? 0, page[String(id)] ?? 0);
@@ -12176,9 +12229,9 @@ td.spark-cell { width: 90px; }
     for (const s of sent) out[String(s.id)] = Math.max(0, (out[String(s.id)] ?? 0) - (Number(s.number) || 0));
     return out;
   }
-  function bodyRows(snapshot, entries, now, queues = null) {
-    if (!snapshot) return [];
-    const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
+  function bodyRows(snapshot2, entries, now, queues = null) {
+    if (!snapshot2) return [];
+    const byId = new Map(snapshot2.bodies.map((b) => [b.id, b]));
     const rows = [];
     for (const entry of entries) {
       for (const type of ["planet", "moon"]) {
@@ -12228,9 +12281,9 @@ td.spark-cell { width: 90px; }
   var SOON_FULL_HOURS = 6;
   var STALE_MINUTES = 60;
   var STOCK_DAYS = 3;
-  function accountAlerts(rows, snapshot, entries, ctx = {}) {
+  function accountAlerts(rows, snapshot2, entries, ctx = {}) {
     const label = (r) => `${r.name} [${r.coords}]`;
-    const known = new Set((snapshot?.bodies ?? []).map((b) => b.id));
+    const known = new Set((snapshot2?.bodies ?? []).map((b) => b.id));
     const missing2 = entries.filter((e) => e.planetId && !known.has(e.planetId) || e.moonId && !known.has(e.moonId));
     const planets = rows.filter((r) => r.type === "planet");
     const minHours = (r) => {
@@ -12439,8 +12492,8 @@ td.spark-cell { width: 90px; }
   };
   var BUILT_IN = { it: IT };
   function techName(id, locale, learned = {}, t) {
-    const seen2 = learned[String(id)];
-    if (seen2) return seen2;
+    const seen3 = learned[String(id)];
+    if (seen3) return seen3;
     const local = BUILT_IN[locale]?.[id];
     if (local) return local;
     if (t && id >= 202 && id <= 219) {
@@ -15552,17 +15605,17 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return release;
   }
   function recordLeft(o, fd) {
-    const snapshot = o.store.get(SNAPSHOT_KEY, null);
-    if (!snapshot) return;
+    const snapshot2 = o.store.get(SNAPSHOT_KEY, null);
+    if (!snapshot2) return;
     const onPlanet2 = { metal: Number(fd.metalOnPlanet) || 0, crystal: Number(fd.crystalOnPlanet) || 0, deuterium: Number(fd.deuteriumOnPlanet) || 0 };
     const cargo = { metal: Number(fd.cargoMetal) || 0, crystal: Number(fd.cargoCrystal) || 0, deuterium: Number(fd.cargoDeuterium) || 0 };
-    const res = applyPageResources(snapshot, o.bodyId, leftAfterSend(onPlanet2, cargo, Number(fd.getConsumption()) || 0), Date.now());
-    const ships = applyPageShips(snapshot, o.bodyId, shipsAfterSend(shipsOnPlanet(fd), fd.shipsToSend ?? []));
-    if (res || ships) o.store.set(SNAPSHOT_KEY, snapshot);
+    const res = applyPageResources(snapshot2, o.bodyId, leftAfterSend(onPlanet2, cargo, Number(fd.getConsumption()) || 0), Date.now());
+    const ships = applyPageShips(snapshot2, o.bodyId, shipsAfterSend(shipsOnPlanet(fd), fd.shipsToSend ?? []));
+    if (res || ships) o.store.set(SNAPSHOT_KEY, snapshot2);
   }
   function recordShipsHere(o, fd) {
-    const snapshot = o.store.get(SNAPSHOT_KEY, null);
-    if (snapshot && applyPageShips(snapshot, o.bodyId, shipsOnPlanet(fd))) o.store.set(SNAPSHOT_KEY, snapshot);
+    const snapshot2 = o.store.get(SNAPSHOT_KEY, null);
+    if (snapshot2 && applyPageShips(snapshot2, o.bodyId, shipsOnPlanet(fd))) o.store.set(SNAPSHOT_KEY, snapshot2);
   }
   function recordShipment(o, fd) {
     if (fd.mission !== 3 && fd.mission !== 4) return;
@@ -15610,10 +15663,59 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
   }
 
+  // src/data/ostats.ts
+  var OSTATS_KEY = "ostats.key";
+  var OSTATS_MIDNIGHT = "ostats.midnight";
+  var OSTATS_MISS = "ostats.miss";
+  var RETRY = 36e5;
+  function normalOstatsKey(text) {
+    const key = text.trim();
+    return /^osk_[\w-]{16,}$/.test(key) ? key : null;
+  }
+  var ostatsKeyOf = (store) => normalOstatsKey(store.get(OSTATS_KEY, ""));
+  var midnightOf = (now) => {
+    const d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  var utc = (s) => typeof s === "string" && s ? Date.parse(/[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s : `${s.replace(" ", "T")}Z`) : NaN;
+  function parseOstatsSnapshot(json3, midnight, readAt) {
+    const d = json3 ?? {};
+    if (d.ok !== true || !Array.isArray(d.entries) || !d.entries.length) return null;
+    const scores = {};
+    for (const e of d.entries) {
+      const id = String(e.id ?? "");
+      const score = Number(e.score);
+      if (/^\d+$/.test(id) && Number.isFinite(score)) scores[id] = score;
+    }
+    const at = utc(d.capturedAt);
+    return Object.keys(scores).length && Number.isFinite(at) ? { readAt, at, midnight, scores } : null;
+  }
+  async function ostatsMidnight(deps) {
+    const key = ostatsKeyOf(deps.store);
+    const uni2 = ostatsUniverse(deps.host);
+    if (!key || !uni2) return null;
+    const now = deps.now ?? Date.now();
+    const midnight = midnightOf(now);
+    const stored = deps.store.get(OSTATS_MIDNIGHT, null);
+    if (stored?.midnight === midnight) return stored;
+    const miss = deps.store.get(OSTATS_MISS, null);
+    if (miss?.midnight === midnight && now - miss.at < RETRY) return null;
+    const query = new URLSearchParams({ category: "1", type: "0", at: new Date(midnight).toISOString() });
+    const res = await deps.guard.request(`${OSTATS_API}${uni2}/highscore-snapshot?${query}`, "user-view", { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
+    const fresh = res?.ok ? parseOstatsSnapshot(await res.json().catch(() => null), midnight, now) : null;
+    if (!fresh) {
+      deps.store.set(OSTATS_MISS, { midnight, at: now });
+      return null;
+    }
+    deps.store.set(OSTATS_MIDNIGHT, fresh);
+    deps.store.delete(OSTATS_MISS);
+    return fresh;
+  }
+
   // src/modules/settings/index.ts
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
-  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "bodies", "keys", "data", "ptre", "guide"];
+  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "bodies", "keys", "data", "ptre", "ostats", "guide"];
   var CSS6 = `
 :host { --panel-w: 620px; }
 .body { display: flex; flex-direction: column; }
@@ -15810,9 +15912,9 @@ input.field { width: 190px; }
       input.setAttribute("aria-label", t("fleet.expeditionValue"));
       input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
       value.append(input);
-      const seen2 = store.get(EXPEDITION_MAX_KEY, null);
-      const calc = el8("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, doc.documentElement.lang || "it") }) : t("fleet.expCalcUnknown"));
-      if (seen2) calc.title = new Date(seen2.at).toLocaleString(doc.documentElement.lang || void 0);
+      const seen3 = store.get(EXPEDITION_MAX_KEY, null);
+      const calc = el8("small", "calc", seen3 ? t("fleet.expCalc", { value: formatUnits(seen3.max, doc.documentElement.lang || "it") }) : t("fleet.expCalcUnknown"));
+      if (seen3) calc.title = new Date(seen3.at).toLocaleString(doc.documentElement.lang || void 0);
       value.append(calc);
       const spread = el8("span", "control");
       const spreadIn = el8("input", "field");
@@ -15825,7 +15927,7 @@ input.field { width: 190px; }
       spread.append(spreadIn);
       const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
       const lang = doc.documentElement.lang || "it";
-      const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(lang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(lang) })) : [];
+      const shares = seen3?.cargo && seen3.free ? Object.entries(seen3.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(lang), slots: seen3.free, each: expeditionShare(n, seen3.free).toLocaleString(lang) })) : [];
       const splitCalc = el8("div", "calc wide");
       if (shares.length) for (const line of shares) splitCalc.append(el8("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
@@ -15964,6 +16066,53 @@ input.field { width: 190px; }
       }
       rows.push(list);
       return rows;
+    };
+    const ostatsRows = () => {
+      const key = normalOstatsKey(store.get(OSTATS_KEY, ""));
+      const intro = el8("div", "notes fut-ptre-intro");
+      for (const line of t("ostats.consent").split("\n")) intro.append(el8("p", "", line));
+      const link = el8("a", "", t("ostats.open"));
+      link.href = "https://developer.ostats.eu/";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      intro.append(link);
+      const box = el8("span", "control");
+      if (key) {
+        const shown3 = el8("span", "fut-ptre-key", `osk_••••${key.slice(-4)}`);
+        const drop = el8("button", "seg", t("ptre.remove"));
+        drop.type = "button";
+        drop.addEventListener("click", () => {
+          for (const k of [OSTATS_KEY, OSTATS_MIDNIGHT, OSTATS_MISS]) store.delete(k);
+          status = t("ostats.removed");
+          draw();
+        });
+        box.append(shown3, drop);
+      } else {
+        const input = el8("input", "field");
+        input.type = "password";
+        input.autocomplete = "off";
+        input.placeholder = "osk_…";
+        input.setAttribute("aria-label", t("ostats.key"));
+        input.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") save.click();
+        });
+        const save = el8("button", "seg", t("ptre.keySave"));
+        save.type = "button";
+        save.addEventListener("click", () => {
+          const next = normalOstatsKey(input.value);
+          if (next) {
+            store.set(OSTATS_KEY, next);
+            store.delete(OSTATS_MISS);
+          }
+          status = next ? t("ostats.keySaved") : t("ostats.keyBad");
+          draw();
+        });
+        box.append(input, save);
+      }
+      const st = el8("div", "status", status);
+      st.setAttribute("role", "status");
+      return [intro, row2(t("ostats.key"), t(key ? "ostats.keyOnHint" : "ostats.keyHint"), box), st];
     };
     const keyRows = () => {
       const map = keymap(store);
@@ -16168,6 +16317,8 @@ input.field { width: 190px; }
         body.append(...keyRows());
       } else if (section2 === "ptre") {
         body.append(...ptreRows());
+      } else if (section2 === "ostats") {
+        body.append(...ostatsRows());
       } else if (section2 === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else {
@@ -17618,10 +17769,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!SPECIES.includes(s)) return [];
     return lfBuildings(s).map((id) => ({ id, level: lvl(body, id), guessed: false }));
   }
-  function activeLfResearch(body, seen2) {
+  function activeLfResearch(body, seen3) {
     const out = [];
     for (let slot = 1; slot <= 18; slot++) {
-      const known = seen2?.find((id) => slotOf(id) === slot);
+      const known = seen3?.find((id) => slotOf(id) === slot);
       if (known) {
         out.push({ id: known, level: lvl(body, known), guessed: false });
         continue;
@@ -17771,12 +17922,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   var INVEST_KINDS = ["metal", "crystal", "deuterium", "lfBuilding", "lfResearch", "plasma", "astro"];
   function open(locked, planetId, id, level2) {
     if (level2 > 0) return true;
-    const seen2 = locked[String(planetId)]?.[techKind(id) === "lfBuilding" ? "b" : "r"];
-    return seen2 !== void 0 && !seen2.includes(id);
+    const seen3 = locked[String(planetId)]?.[techKind(id) === "lfBuilding" ? "b" : "r"];
+    return seen3 !== void 0 && !seen3.includes(id);
   }
-  function amortizationPlan({ snapshot, planets, speed, rates = DEFAULT_RATES, steps = 20, lfSlots = {}, lfLevels = {}, lfLocked = {}, exclude = [] }) {
-    if (!snapshot) return [];
-    const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
+  function amortizationPlan({ snapshot: snapshot2, planets, speed, rates = DEFAULT_RATES, steps = 20, lfSlots = {}, lfLevels = {}, lfLocked = {}, exclude = [] }) {
+    if (!snapshot2) return [];
+    const byId = new Map(snapshot2.bodies.map((b) => [b.id, b]));
     const state = [];
     for (const input of planets) {
       const body = byId.get(input.id);
@@ -17808,8 +17959,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (moon) equip = addCost(equip, equipment(moon.levels, true));
     }
     const colonyCost = { metal: equip.metal / count2, crystal: equip.crystal / count2, deuterium: equip.deuterium / count2, energy: 0 };
-    let plasma = snapshot.researches[String(PLASMA)] ?? 0;
-    let astro = snapshot.researches[String(ASTRO)] ?? 0;
+    let plasma = snapshot2.researches[String(PLASMA)] ?? 0;
+    let astro = snapshot2.researches[String(ASTRO)] ?? 0;
     let extra = 0;
     const scale = () => (count2 + extra) / count2;
     const accountBase = () => {
@@ -17921,14 +18072,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     }
     return out;
   }
-  function lfBuildingsMissing(snapshot, lfLocked = {}) {
-    if (!snapshot) return [];
+  function lfBuildingsMissing(snapshot2, lfLocked = {}) {
+    if (!snapshot2) return [];
     const ids = [...LF_PRODUCTION_BUILDINGS, ...LF_RESEARCH_BOOSTERS.map(([id]) => id)];
-    return snapshot.bodies.filter((b) => b.type === "planet" && b.species && !lfLocked[String(b.id)]?.b && ids.some((id) => speciesOf(id) === b.species && !(b.levels[String(id)] ?? 0))).map((b) => b.id);
+    return snapshot2.bodies.filter((b) => b.type === "planet" && b.species && !lfLocked[String(b.id)]?.b && ids.some((id) => speciesOf(id) === b.species && !(b.levels[String(id)] ?? 0))).map((b) => b.id);
   }
-  function lfSlotsMissing(snapshot, lfSlots = {}) {
-    if (!snapshot) return [];
-    return snapshot.bodies.filter((b) => b.type === "planet" && !lfSlots[String(b.id)] && activeLfResearch(b).length > 0).map((b) => b.id);
+  function lfSlotsMissing(snapshot2, lfSlots = {}) {
+    if (!snapshot2) return [];
+    return snapshot2.bodies.filter((b) => b.type === "planet" && !lfSlots[String(b.id)] && activeLfResearch(b).length > 0).map((b) => b.id);
   }
 
   // src/modules/dashboard/style.ts
@@ -18203,9 +18354,9 @@ td.pos { color: var(--ok); }
     if (keyHandler2) doc.removeEventListener("keydown", keyHandler2);
     keyHandler2 = null;
   }
-  function orderedBodies(snapshot, entries) {
-    if (!snapshot) return [];
-    const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
+  function orderedBodies(snapshot2, entries) {
+    if (!snapshot2) return [];
+    const byId = new Map(snapshot2.bodies.map((b) => [b.id, b]));
     const list = [];
     for (const e of entries) {
       for (const id of [e.planetId, e.moonId]) {
@@ -18214,7 +18365,7 @@ td.pos { color: var(--ok); }
       }
     }
     const listed = new Set(list.map((b) => b.id));
-    for (const b of snapshot.bodies) if (!listed.has(b.id)) list.push(b);
+    for (const b of snapshot2.bodies) if (!listed.has(b.id)) list.push(b);
     return list;
   }
   var level = (b, id) => b.levels[String(id)] ?? 0;
@@ -18245,10 +18396,10 @@ td.pos { color: var(--ok); }
     }
     return out;
   }
-  function dayFigures(snapshot) {
-    if (!snapshot) return { prodDay: 0, fleet: 0 };
-    const prod = snapshot.bodies.reduce((s, b) => s + msu2(b.production), 0) * 24;
-    return { prodDay: Math.round(prod), fleet: Math.round(fleetValueOf(snapshot.bodies).value) };
+  function dayFigures(snapshot2) {
+    if (!snapshot2) return { prodDay: 0, fleet: 0 };
+    const prod = snapshot2.bodies.reduce((s, b) => s + msu2(b.production), 0) * 24;
+    return { prodDay: Math.round(prod), fleet: Math.round(fleetValueOf(snapshot2.bodies).value) };
   }
   var SCRAP_MAX = 90;
   var SCRAP_RATES = [75, 81, 83, 85, 87, 90];
@@ -21800,7 +21951,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/modules/highscore/index.ts
-  var ptreSeen = /* @__PURE__ */ new WeakMap();
+  var seen2 = /* @__PURE__ */ new WeakMap();
+  async function snapshot(deps) {
+    const o = await ostatsMidnight(deps);
+    if (o) return { ...o, source: "ostats" };
+    const p = await ptreRanks(deps);
+    return p ? { ...p, source: "ptre" } : null;
+  }
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
   var CSS8 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
@@ -21810,6 +21967,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 #ranks .fut-hs-gap { display: block; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 #ranks .fut-hs-gap.up { color: var(--fut-up); } #ranks .fut-hs-gap.down { color: var(--fut-down); }
 #ranks .fut-hs-age { margin-left: 4px; color: var(--fut-mute); font-weight: 400; }
+#ranks a.fut-hs-age { text-decoration: none; } #ranks a.fut-hs-age:focus-visible { color: var(--fut-link); text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { #ranks a.fut-hs-age:hover { color: var(--fut-link); text-decoration: underline; } }
 /* A cleaner table, as OGLight's: no cell borders, one hairline between rows, the game's row colours
    (own, alliance) kept but quieter, every row compact with a small picture. */
 #ranks tbody tr > td { border: 0 !important; border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important; box-shadow: inset 0 0 0 9999px rgba(6, 10, 16, 0.45); padding-top: 2px !important; padding-bottom: 2px !important; line-height: 1.25; vertical-align: middle; }
@@ -21847,22 +22006,30 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const total = hs.category === "points";
     const now = o.now?.() ?? Date.now();
     doc.querySelector(".fut-hs-note")?.remove();
-    if (total && !ptreSeen.has(store) && o.guard) {
-      ptreSeen.set(store, null);
-      void ptreRanks({ guard: o.guard, store, host: doc.location.host, now }).then((r) => {
-        ptreSeen.set(store, r);
+    if (total && !seen2.has(store) && o.guard) {
+      seen2.set(store, null);
+      void snapshot({ guard: o.guard, store, host: doc.location.host, now }).then((r) => {
+        seen2.set(store, r);
       }).catch(() => {
       }).finally(() => decorateHighscore(o));
     }
-    const snap = total ? ptreSeen.get(store) ?? null : null;
+    const snap = total ? seen2.get(store) ?? null : null;
+    const ostats = snap?.source === "ostats";
     const since = snap ? new Date(snap.at).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
     const head = doc.querySelector("#ranks thead .score, #ranks tr:first-child > .score");
     head?.querySelector(".fut-hs-age")?.remove();
     if (head && snap) {
-      const age = doc.createElement("span");
+      const delta = `Δ ${Math.max(0, Math.floor((now - snap.at) / 36e5))}h`;
+      const age = doc.createElement(ostats ? "a" : "span");
       age.className = "fut-hs-age";
-      age.textContent = `(Δ ${Math.max(0, Math.floor((now - snap.at) / 36e5))}h)`;
-      age.title = t("hs.ptreAge", { time: since });
+      age.textContent = ostats ? `(OStats · ${delta})` : `(${delta})`;
+      age.title = t(ostats ? "hs.ostatsAge" : "hs.ptreAge", { time: since });
+      if (ostats) {
+        const link = age;
+        link.href = ostatsUrl(doc.location.host);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
       head.append(age);
     }
     for (const r of hs.rows) {
@@ -21875,7 +22042,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const g = doc.createElement("span");
         g.className = `fut-hs-gap ${made > 0 ? "up" : "down"}`;
         g.textContent = made > 0 ? `+${fmt(made)}` : `−${fmt(-made)}`;
-        g.title = t("hs.sincePtre", { n: made.toLocaleString(locale), time: since });
+        g.title = t(ostats ? "hs.sinceOstats" : "hs.sincePtre", { n: made.toLocaleString(locale), time: since });
         scoreCell.append(g);
       }
       const nameEl = r.row.querySelector(".playername");
@@ -22764,11 +22931,11 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     const t = translator(locale);
     const guide = { doc: document, store: new Store(gm, "future"), t };
     markFirstRun(guide.store, firstRun);
-    let snapshot = store.get(SNAPSHOT_KEY, null);
+    let snapshot2 = store.get(SNAPSHOT_KEY, null);
     const saver = new IdleSaver(() => {
-      if (!snapshot) return;
+      if (!snapshot2) return;
       const stored = store.get(SNAPSHOT_KEY, null);
-      store.set(SNAPSHOT_KEY, stored ? mergeNewerResources(stored, snapshot) : snapshot);
+      store.set(SNAPSHOT_KEY, stored ? mergeNewerResources(stored, snapshot2) : snapshot2);
     });
     window.addEventListener("beforeunload", () => saver.saveNow());
     const bodyIds = readPlanetList(document).flatMap((e) => [e.planetId, e.moonId]).filter((id) => id !== null);
@@ -22795,7 +22962,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       else console.warn(`[${t("app.name")}]`, importExport.reason);
       if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
       if (lf.status === "rejected") console.warn(`[${t("app.name")}]`, lf.reason);
-      if (account.status === "fulfilled") snapshot = account.value;
+      if (account.status === "fulfilled") snapshot2 = account.value;
       else console.warn(`[${t("app.name")}]`, account.reason);
       if (queue.status === "fulfilled") queues = queue.value;
       else console.warn(`[${t("app.name")}]`, queue.reason);
@@ -22804,7 +22971,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     }
     const bodyId = currentBodyId(document);
     const onPage = readCurrentResources(document);
-    if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+    if (snapshot2 && bodyId && onPage && applyPageResources(snapshot2, bodyId, onPage, Date.now())) saver.markDirty();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
     if (queues) {
       const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues.bodies);
@@ -22822,14 +22989,14 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     if (seenSlots && bodyId && rememberLfSlots(lfSlots, bodyId, seenSlots)) store.set(LF_SLOTS_KEY, lfSlots);
     const rememberLevels = (list2) => {
       if (!bodyId || !list2.length) return;
-      const seen2 = store.get(SEEN_LEVELS_KEY, {});
-      const mine = { ...seen2[String(bodyId)] };
+      const seen3 = store.get(SEEN_LEVELS_KEY, {});
+      const mine = { ...seen3[String(bodyId)] };
       let changed = false;
       for (const e of list2) if (mine[String(e.id)] !== e.level) {
         mine[String(e.id)] = e.level;
         changed = true;
       }
-      if (changed) store.set(SEEN_LEVELS_KEY, { ...seen2, [String(bodyId)]: mine });
+      if (changed) store.set(SEEN_LEVELS_KEY, { ...seen3, [String(bodyId)]: mine });
     };
     rememberLevels(techList);
     const seenLocked = readLfLocked(document);
@@ -22842,7 +23009,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     if (seenLevels) store.set(LF_LEVELS_KEY, seenLevels);
     watchScore(document, () => Date.now(), (score) => {
       store.set(SCORE_KEY, score);
-      store.set(HISTORY_KEY, recordDay(store.get(HISTORY_KEY, []), { at: score.at, points: score.points, rank: score.rank, ...dayFigures(snapshot) }));
+      store.set(HISTORY_KEY, recordDay(store.get(HISTORY_KEY, []), { at: score.at, points: score.points, rank: score.rank, ...dayFigures(snapshot2) }));
     });
     const deps = { guard, store, session: window.sessionStorage };
     let settings = {
@@ -22863,7 +23030,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       for (const [key, items2] of Object.entries(plan)) {
         if (!items2.length) continue;
         const id = Number(key);
-        const body = snapshot?.bodies.find((b) => b.id === id);
+        const body = snapshot2?.bodies.find((b) => b.id === id);
         const stock2 = here === id && onScreen ? onScreen : body ? estimateResources(body, now) : null;
         const have = stock2 ? lessReserved(stock2, reservedFor(queued2, id)) : null;
         const pending3 = pendingFor(sent, id, here === id ? now : body?.resourcesAt ?? 0);
@@ -22879,18 +23046,18 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       const here = currentBodyId(document);
       const onScreen = readCurrentResources(document);
       const stock2 = (id) => {
-        const body = snapshot?.bodies.find((b) => b.id === id);
+        const body = snapshot2?.bodies.find((b) => b.id === id);
         return here === id && onScreen ? onScreen : body ? estimateResources(body, now) : null;
       };
       const inFlight = { metal: 0, crystal: 0, deuterium: 0 };
       for (const key of Object.keys(plan)) {
         const id = Number(key);
-        const p = pendingFor(sent, id, here === id ? now : snapshot?.bodies.find((b) => b.id === id)?.resourcesAt ?? 0);
+        const p = pendingFor(sent, id, here === id ? now : snapshot2?.bodies.find((b) => b.id === id)?.resourcesAt ?? 0);
         inFlight.metal += p.metal;
         inFlight.crystal += p.crystal;
         inFlight.deuterium += p.deuterium;
       }
-      const gap = accountGap(withQueued(plan, store.get(QUEUED_KEY, {})), accountResources(snapshot?.bodies ?? [], stock2, inFlight)).missing;
+      const gap = accountGap(withQueued(plan, store.get(QUEUED_KEY, {})), accountResources(snapshot2?.bodies ?? [], stock2, inFlight)).missing;
       return gap ? gap.metal + gap.crystal * 1.5 + gap.deuterium * 3 : null;
     };
     let refreshInbox = null;
@@ -22936,7 +23103,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           for (const key of resetKeys(gm.keys(), namespace, kind)) gm.delete(key);
           return t(`settings.resetDone.${kind}`);
         },
-        notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
+        notes: [menuCtx.colonies, snapshot2 ? t("toolbar.lastSync", { time: new Date(snapshot2.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
         onMailChange: () => refreshInbox?.(),
         bodies: readPlanetList(document).flatMap((b) => [
           ...b.planetId ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : [],
@@ -22961,7 +23128,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     const openDash = () => {
       openDashboard({
         doc: document,
-        snapshot,
+        snapshot: snapshot2,
         entries: readPlanetList(document),
         score: store.get(SCORE_KEY, null),
         history: store.get(HISTORY_KEY, []),
@@ -22988,7 +23155,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         doc: document,
         store,
         entries: readPlanetList(document),
-        snapshot,
+        snapshot: snapshot2,
         current: id && resources ? { id, resources } : null,
         now: Date.now(),
         locale,
@@ -23013,7 +23180,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         if (url) location.assign(url);
       };
       return [
-        { key: "sync", done: !!snapshot, show: () => (closeSettings(document), startGuide(guide, "board", [4])) },
+        { key: "sync", done: !!snapshot2, show: () => (closeSettings(document), startGuide(guide, "board", [4])) },
         { key: "fleetsave", done: Object.values(loadProfiles(store)).some((p) => p?.save), show: () => openFutureSettings("bodies") },
         {
           key: "mainShip",
@@ -23039,7 +23206,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       renderPlanetMenu({
         doc: document,
         entries: readPlanetList(document),
-        snapshot,
+        snapshot: snapshot2,
         queues,
         visits: store.get(VISITED_KEY, {}),
         flying: flyingTotal(store.get(FLIGHTS_KEY, null), Date.now()),
@@ -23072,7 +23239,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
               console.warn(`[${t("app.name")}]`, account.reason);
               return false;
             }
-            snapshot = account.value;
+            snapshot2 = account.value;
             draw();
             return true;
           } catch (error) {
@@ -23109,11 +23276,11 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         onPlanChange: () => draw(),
         // Research network: lab levels from the last sync (no network call here).
         labs: () => {
-          const planets = (snapshot?.bodies ?? []).filter((b) => b.type === "planet");
+          const planets = (snapshot2?.bodies ?? []).filter((b) => b.type === "planet");
           const here = planets.find((b) => b.id === currentId);
-          if (!snapshot || !here) return null;
+          if (!snapshot2 || !here) return null;
           const lab = (b) => b.levels[String(LAB)] ?? 0;
-          return { here: lab(here), others: planets.filter((b) => b !== here).map(lab), irn: snapshot.researches[String(IRN)] ?? 0 };
+          return { here: lab(here), others: planets.filter((b) => b !== here).map(lab), irn: snapshot2.researches[String(IRN)] ?? 0 };
         }
       };
       watchTechPages(techOptions);
@@ -23216,7 +23383,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         tool: () => simTool(store.get(SIM_KEY, "osims")),
         player: () => ({
           coords: "0:0:0",
-          researches: snapshot?.researches ?? {},
+          researches: snapshot2?.researches ?? {},
           classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
           allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
           lf: store.get(LF_BONUS_KEY, null) ?? void 0
@@ -23226,8 +23393,8 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     if (isHighscorePage(document)) safely("highscore", () => watchHighscore({ doc: document, store, locale, t, guard }));
     if (isMessagesPage(document)) safely("messages", () => {
       const spy = {
-        bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
-        researches: snapshot?.researches ?? {},
+        bases: (snapshot2?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
+        researches: snapshot2?.researches ?? {},
         classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
         server: pageMeta("ogame-universe").split(".")[0] ?? "",
         lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
