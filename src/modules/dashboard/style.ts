@@ -86,12 +86,6 @@ tfoot td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700
    The rung under the pointer stays full, the others step down a tone. */
 .move { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--raised); transition: opacity 140ms ease; }
 .move + .move { margin-top: 2px; }
-/* The full list (Investimenti): two columns, rungs packed, 2px seams. */
-.ladder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
-.ladder .move { margin: 0; padding: 7px 10px; }
-.ladder .move .pic { width: 24px !important; height: 24px !important; }
-.ladder .roi { font-size: 19px; }
-@container (max-width: 900px) { .ladder { grid-template-columns: 1fr; } }
 @media (hover: hover) and (pointer: fine) { .card:hover > .move:not(:hover) { opacity: 0.72; } }
 .move .n { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 600 condensed 12px var(--display); display: flex; align-items: center; justify-content: center; }
 .move-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -170,9 +164,9 @@ td.guess { font-style: italic; opacity: 0.7; }
 .move .pic { border-radius: 5px; }
 .head-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .head-toggle:hover, .head-toggle:focus-visible { color: var(--accent); }
-.needs { margin: 0 0 8px; padding: 10px 12px; background: var(--surface); box-shadow: inset 0 3px 0 var(--warn); color: var(--text-2); font-size: 12px; }
+.needs { margin: 0 0 12px; padding: 8px 12px; background: var(--surface); box-shadow: inset 0 3px 0 var(--c); color: var(--text-2); font-size: 13px; }
 .needs p { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.needs .chip { display: inline-flex; align-items: center; height: 22px; text-decoration: none; }
+.needs .chip { display: inline-flex; align-items: center; height: 26px; text-decoration: none; }
 .move-text .guess { color: var(--warm); font-style: normal; }
 .move-text .ok { color: var(--fresh); font-style: normal; }
 .move.done { opacity: 0.55; }
@@ -184,6 +178,72 @@ td.guess { font-style: italic; opacity: 0.7; }
 .move-text .pl.guess:not(.done) { border-style: dashed; border-color: var(--accent-line); color: var(--text-2); }
 .move-text .pl.guess:not(.done):hover, .move-text .pl.guess:not(.done):focus-visible { border-color: var(--accent); color: var(--text); }
 .pl.done { color: var(--quiet); text-decoration: line-through; border-style: dashed; }
+
+/* Investimenti: one sentence on how the list is ordered, the options behind one button, then one table read top to
+   bottom: rank, what, where, cost per resource, payback. Every figure in its column. */
+.inv-intro { margin: 0 0 12px; color: var(--label); font-size: 13px; line-height: 1.45; }
+.inv-off { color: var(--warm); }
+.opts-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; font-size: 13px; }
+.opts-btn[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.inv-opts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 0 0 14px; padding: 12px 14px; background: var(--surface); }
+.inv-opts[hidden] { display: none; }
+.opt-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.opt-title { color: var(--label); font: 600 condensed 13px var(--display); }
+.opt-rates { display: flex; align-items: center; gap: 6px; }
+.opt-rate { display: inline-flex; align-items: center; gap: 6px; }
+.opt-sep { color: var(--muted); }
+.opt-rates .field.rate { width: 54px; height: 32px; font-size: 14px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--muted); font: 13px var(--body); cursor: pointer; }
+.kind:focus-visible { border-color: var(--line-hover); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .kind:hover { border-color: var(--line-hover); color: var(--text); } }
+.kind, .opts-btn { transition: transform 160ms var(--ease-out); }
+.kind:active, .opts-btn:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .kind, .opts-btn { transition: none; } .kind:active, .opts-btn:active { transform: none; } }
+.kind .box { flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.kind[aria-pressed="true"] { color: var(--text); }
+.kind[aria-pressed="true"] .box { background: var(--accent); box-shadow: none; }
+.kind[aria-pressed="true"] .box::after { content: ''; display: block; width: 4px; height: 8px; margin: 1px 0 0 5px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.needs .chip.more { cursor: pointer; }
+.inv-list { display: flex; flex-direction: column; }
+.inv-row { display: grid; grid-template-columns: 28px minmax(190px, 1.2fr) minmax(0, 2fr) 228px 96px; align-items: center; column-gap: 14px; padding: 9px 8px; border-bottom: 1px solid var(--line-soft); }
+.inv-head { padding-top: 0; padding-bottom: 6px; border-bottom-color: var(--line); color: var(--label); font: 600 condensed 13px var(--display); }
+@media (hover: hover) and (pointer: fine) { .inv-row:not(.inv-head):hover { background: var(--hover); } }
+.inv-row.done { opacity: 0.55; }
+.inv-n { color: var(--muted); font: 600 condensed 15px var(--display); font-variant-numeric: tabular-nums; text-align: right; }
+.inv-head + .inv-row .inv-n { color: var(--accent); }
+.inv-what { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.inv-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.inv-name strong { font: 600 condensed 15px/1.2 var(--display); color: var(--text); }
+.inv-lv { color: var(--label); font: condensed 13px var(--display); font-variant-numeric: tabular-nums; }
+.inv-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.inv-where .pls { margin: 0; }
+.inv-where .pl { height: 24px; font-size: 13px; }
+.inv-done { color: var(--fresh); font-size: 12px; }
+.inv-account { color: var(--label); font-size: 13px; }
+.inv-cost { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.inv-res { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--text-2); font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inv-res.none::after { content: '·'; color: var(--faint); }
+.inv-head .inv-res { color: var(--label); font: inherit; }
+/* In the rows the header's tokens say which resource; the figure keeps its colour. On a phone (no header) the tokens come back. */
+.inv-row:not(.inv-head) .inv-res > :first-child:not(:only-child) { display: none; }
+.inv-row:not(.inv-head) .inv-res.m { color: var(--m); } .inv-row:not(.inv-head) .inv-res.c { color: var(--c); } .inv-row:not(.inv-head) .inv-res.d { color: var(--d); }
+.inv-row .roi { text-align: right; }
+.inv-head .roi { color: var(--label); font: inherit; }
+/* A phone: each investment folds onto three lines (what and payback, where, cost), the header goes. */
+@container (max-width: 640px) {
+  .inv-head { display: none; }
+  .inv-row { grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "n what roi" ". where where" ". cost cost"; row-gap: 6px; column-gap: 10px; padding: 10px 4px; }
+  .inv-row > .inv-n { grid-area: n; align-self: start; padding-top: 5px; }
+  .inv-row > .inv-what { grid-area: what; }
+  .inv-row > .roi { grid-area: roi; }
+  .inv-row > .inv-where { grid-area: where; }
+  .inv-row > .inv-cost { grid-area: cost; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .inv-res { justify-content: flex-start; }
+  .inv-res.none { display: none; }
+  .inv-row:not(.inv-head) .inv-res > :first-child:not(:only-child) { display: inline-flex; }
+  .inv-opts { gap: 14px; }
+}
 
 /* Planets | moons switch on the ships and defence pages. */
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
@@ -211,23 +271,47 @@ td.guess { font-style: italic; opacity: 0.7; }
 .field-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .field.rate { width: 44px; text-align: center; }
 .field.qty { width: 110px; text-align: right; font-family: "JetBrains Mono", Consolas, monospace; }
-/* Rottamatore: ships and defences side by side, denser rows, one shared total underneath. */
-.scrap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; align-items: start; }
-table.scrap { width: 100%; }
-table.scrap th, table.scrap td { padding: 2px 6px; }
-table.scrap .field.qty { width: 74px; height: 24px; }
+/* Rottamatore: tall enough for the planet list to open whole; three labelled control groups; ships and defences
+   side by side (one column on a narrow window) in rows a finger can hit; the total as one field per resource. */
+.scrap-card { min-height: 480px; }
+.scrap-card .scrap-bar { gap: 12px 28px; align-items: flex-start; margin: 2px 0 14px; }
+.scrap-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.scrap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.scrap-card .chip { height: 32px; padding: 0 12px; font-size: 13px; }
+.scrap-card .field-label { color: var(--label); font-size: 13px; }
+.scrap-card .field { height: 32px; font-size: 14px; }
+.scrap-card .field.rate { width: 56px; }
+.scrap-card .bpick-btn { height: 32px; font-size: 14px; }
+.scrap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; align-items: start; }
+table.scrap { width: 100%; font-size: 14px; }
+table.scrap th { padding: 4px 8px 6px; font-size: 13px; }
+table.scrap td { padding: 3px 8px; }
+table.scrap td.num { font: 600 condensed 15px var(--display); font-variant-numeric: tabular-nums; }
+table.scrap .field.qty { width: 92px; height: 30px; font-size: 14px; }
 table.scrap .unit-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scrap-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-top: 8px; padding: 8px 10px; background: var(--raised); box-shadow: inset 0 2px 0 var(--accent); }
-.scrap-total .name { font: 600 condensed 14px var(--display); color: var(--text); }
-.scrap-total .part { display: inline-flex; align-items: baseline; gap: 6px; }
-.scrap-total small { color: var(--label); font-size: 11px; }
-.scrap-total b { font: 600 condensed 16px var(--display); }
+table.scrap td.unit { padding: 2px 6px 2px 2px; }
+table.scrap .unit-label { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 2px 8px 2px 3px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); font: 14px var(--body); text-align: left; cursor: pointer; }
+table.scrap .unit-label:hover { border-color: var(--line); }
+table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.scrap-total { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin-top: 14px; }
+.scrap-total .part { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; background: var(--surface); }
+.scrap-total .part-head { display: inline-flex; align-items: center; gap: 6px; color: var(--label); font: 12px var(--body); }
+.scrap-total small { font: inherit; }
+.scrap-total b { font: 600 condensed 24px/1.1 var(--display); font-variant-numeric: tabular-nums; }
 .scrap-total b.m { color: var(--m); } .scrap-total b.c { color: var(--c); } .scrap-total b.d { color: var(--d); }
-.scrap-total .msu { margin-left: auto; color: var(--text); }
-table.scrap td.unit { padding: 1px 6px 1px 2px; }
-table.scrap .unit-label { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 8px 2px 2px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-2); font: 12px var(--body); text-align: left; cursor: pointer; }
-table.scrap .unit-label:hover { border-color: var(--line); color: var(--text); }
-table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.scrap-total .msu { margin: 0; color: var(--text); }
+.scrap-total .store { min-height: 16px; color: var(--label); font-size: 12px; }
+.scrap-total .store.over { color: var(--warn); font-weight: 600; }
+@container (max-width: 640px) {
+  .scrap-total { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 16px in the fields: a phone does not zoom the page when one takes focus. */
+  .scrap-card .field, table.scrap .field.qty, .inv-opts .field.rate { font-size: 16px; }
+  table.scrap .field.qty { width: 68px; padding: 0 6px; }
+  table.scrap th, table.scrap td { padding-left: 4px; padding-right: 4px; }
+  table.scrap .unit-label { gap: 8px; padding-right: 4px; }
+  /* What each unit gives back: the total fields below carry it, the table keeps unit, owned and amount. */
+  table.scrap .ret { display: none; }
+}
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 900px) {

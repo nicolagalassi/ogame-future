@@ -142,13 +142,19 @@ describe('dashboard panel', () => {
     shadow().querySelector<HTMLButtonElement>('.head-toggle')!.click();
     expect(shadow().querySelector('.tab[aria-pressed="true"]')?.getAttribute('data-tab')).toBe('investments');
     expect(shadow().querySelectorAll('.field.rate')).toHaveLength(3);
-    // Switching a kind off keeps it off.
-    const kind = () => shadow().querySelector<HTMLButtonElement>('.seg[role="group"] button')!;
+    // The options (rates, kinds) wait behind one button; the list is one table with a header.
+    expect(shadow().querySelector<HTMLElement>('.inv-opts')!.hidden).toBe(true);
+    shadow().querySelector<HTMLButtonElement>('.opts-btn')!.click();
+    expect(shadow().querySelector<HTMLElement>('.inv-opts')!.hidden).toBe(false);
+    expect(shadow().querySelectorAll('.inv-list .inv-head')).toHaveLength(1);
+    // Switching a kind off keeps it off, and the sentence over the list says so.
+    const kind = () => shadow().querySelector<HTMLButtonElement>('.kinds[role="group"] button')!;
     expect(kind().getAttribute('aria-pressed')).toBe('true');
     kind().click();
     expect(kind().getAttribute('aria-pressed')).toBe('false');
+    expect(shadow().querySelector('.inv-intro .inv-off')!.textContent).toContain('Metallo');
     kind().click();
-    expect(shadow().querySelectorAll('.move').length).toBeGreaterThan(0);
+    expect(shadow().querySelectorAll('.inv-row:not(.inv-head)').length).toBeGreaterThan(0);
     expect(shadow().textContent).not.toMatch(/NaN|undefined|Infinity/);
     goTo('summary');
     closeDashboard(document);
@@ -298,6 +304,10 @@ describe('one page at a time', () => {
     const metal = root().querySelector('.scrap-total b.m')!.textContent!;
     expect(sum.metal).toBe(Math.floor(60000 * rate / 100));
     expect(metal).toBe(`${(sum.metal / 1000).toFixed(1).replace('.', ',')}k`);
+    // Planet 1 holds 38,3M of 40M metal: the return fits, and the field says so; no crystal storage known, no word.
+    const [storeM, storeC] = [...root().querySelectorAll('.scrap-total .store')];
+    expect(storeM!.textContent).toContain('Nel deposito');
+    expect(storeC!.textContent).toBe('');
     closeDashboard(document);
   });
 });
