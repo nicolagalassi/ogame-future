@@ -22,7 +22,7 @@ import { resIconSvg } from '../../core/res-icons';
 import { MISSION_TONES } from '../../core/sheet';
 import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
-import type { PlanetMove, PlanetMoves } from '../../data/planet-move';
+import type { PlanetMoves } from '../../data/planet-move';
 
 export interface MenuSettings {
   showTotals: boolean;
@@ -98,8 +98,6 @@ export interface PlanetMenuOptions {
   offset?: number;
   /** Planet ids whose relocation an own fleet would break (still flying when it lands). */
   moveClash?: Set<string>;
-  /** The reminder bell for a relocation (modules/reminders), or null when it is too late for one. */
-  moveBell?: (planetId: number, move: PlanetMove, name: string) => HTMLElement | null;
 }
 
 export interface PlanMark {
@@ -297,18 +295,20 @@ export function remainingShort(end: number, now: number): string {
  * that reminds an hour before arrival. `compact` when fleets in flight share the line: the time in one
  * unit and no bell (it stays on the overview), so the fleets keep their room.
  */
-function moveChip(doc: Document, planetId: number | null, name: string, o: PlanetMenuOptions, compact: boolean): HTMLElement | null {
+function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, compact: boolean): HTMLElement | null {
   const move = planetId ? o.moves?.[String(planetId)] : undefined;
   if (!planetId || !move) return null;
   const end = move.end - (o.offset ?? 0);
   if (end <= o.now) return null;
   const clash = o.moveClash?.has(String(planetId)) ?? false;
+  // Icon and time only, the time in orange when something stands in the way: the menu is full enough
+  // (Nicola, 2026-12-03). The reason is in the tooltip; the bell lives on the overview and the Dashboard.
   const warn = !!move.problem || clash;
   const box = el(doc, 'span', 'fut-moveline');
   const chip = el(doc, 'span', `fut-move${warn ? ' fut-move-warn' : ''}`);
   chip.dataset.end = String(end);
   if (compact) chip.dataset.short = '1';
-  chip.append(icon(doc, warn ? 'warn' : 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now)));
+  chip.append(icon(doc, 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now)));
   const when = new Date(end).toLocaleString(o.locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = [o.t('move.chip', { to: move.to, time: when })];
   if (clash) lines.push(o.t('move.clash'));
@@ -316,8 +316,6 @@ function moveChip(doc: Document, planetId: number | null, name: string, o: Plane
   chip.title = lines.join('\n');
   chip.setAttribute('aria-label', lines.join('. '));
   box.append(chip);
-  const bell = compact ? null : o.moveBell?.(planetId, move, name);
-  if (bell) box.append(bell);
   return box;
 }
 
@@ -763,7 +761,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       const third = el(doc, 'span', 'fut-line3');
       const flights = o.settings.showFlights === false ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
       // A relocation leads the line; with fleets in flight it shrinks so they keep their room.
-      const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, entry.name, o, !!flights);
+      const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, o, !!flights);
       if (moving) {
         third.append(moving);
         entry.element.classList.add('fut-has-flights');

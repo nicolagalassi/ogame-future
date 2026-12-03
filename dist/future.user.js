@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.226
+// @version      0.3.227
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2217,7 +2217,7 @@
     "settings.flights": "Flotte in volo",
     "settings.flightsHint": "Sulla terza riga di ogni pianeta le tue flotte in partenza, in arrivo o di ritorno, con missione e numero. Gli attacchi in arrivo restano comunque in rosso.",
     "settings.moves": "Trasferimenti",
-    "settings.movesHint": "Sul pianeta che si sta trasferendo: tempo che manca, destinazione e arrivo nel suggerimento, campanella per l'avviso un'ora prima. Si legge aprendo il Riepilogo di quel pianeta.",
+    "settings.movesHint": "Sul pianeta che si sta trasferendo: icona e tempo che manca (in arancione se qualcosa lo ferma), destinazione e arrivo nel suggerimento. La campanella per l'avviso è nel Riepilogo del pianeta e nella Dashboard. Si legge aprendo il Riepilogo di quel pianeta.",
     "settings.dockGroup": "Diario sotto il menu",
     "settings.dockView": "Vista",
     "settings.dockViewHint": "Cosa mostra il riquadro Diario sotto il menu del gioco.",
@@ -3389,7 +3389,7 @@
     "settings.flights": "Fleets in flight",
     "settings.flightsHint": "On each planet's third line your fleets leaving, arriving or coming back, with mission and count. Incoming attacks stay red anyway.",
     "settings.moves": "Relocations",
-    "settings.movesHint": "On the relocating planet: time left, destination and arrival in the tooltip, bell for a reminder an hour before. Read when you open that planet's Overview.",
+    "settings.movesHint": "On the relocating planet: icon and time left (in orange when something stands in the way), destination and arrival in the tooltip. The reminder bell is on the planet's Overview and in the Dashboard. Read when you open that planet's Overview.",
     "settings.dockGroup": "Journal under the menu",
     "settings.dockView": "View",
     "settings.dockViewHint": "What the Journal card under the game menu shows.",
@@ -4561,7 +4561,7 @@
     "settings.flights": "Flottes en vol",
     "settings.flightsHint": "Sur la troisième ligne de chaque planète vos flottes en départ, en arrivée ou en retour, avec mission et nombre. Les attaques en approche restent en rouge.",
     "settings.moves": "Déplacements",
-    "settings.movesHint": "Sur la planète qui se déplace : temps restant, destination et arrivée dans l'infobulle, cloche pour un rappel une heure avant. Lu en ouvrant la Vue d'ensemble de cette planète.",
+    "settings.movesHint": "Sur la planète qui se déplace : icône et temps restant (en orange si quelque chose l'empêche), destination et arrivée dans l'infobulle. La cloche du rappel est dans la Vue d'ensemble de la planète et dans le Tableau de bord. Lu en ouvrant la Vue d'ensemble de cette planète.",
     "settings.dockGroup": "Journal sous le menu",
     "settings.dockView": "Vue",
     "settings.dockViewHint": "Ce que montre la carte Journal sous le menu du jeu.",
@@ -5733,7 +5733,7 @@
     "settings.flights": "Flotten unterwegs",
     "settings.flightsHint": "In der dritten Zeile jedes Planeten deine abfliegenden, ankommenden oder zurückkehrenden Flotten, mit Mission und Anzahl. Ankommende Angriffe bleiben trotzdem rot.",
     "settings.moves": "Umsiedlungen",
-    "settings.movesHint": "Auf dem umziehenden Planeten: verbleibende Zeit, Ziel und Ankunft im Tooltip, Glocke für eine Erinnerung eine Stunde vorher. Gelesen, wenn du die Übersicht dieses Planeten öffnest.",
+    "settings.movesHint": "Auf dem umziehenden Planeten: Symbol und verbleibende Zeit (orange, wenn etwas im Weg steht), Ziel und Ankunft im Tooltip. Die Erinnerungsglocke ist in der Übersicht des Planeten und im Dashboard. Gelesen, wenn du die Übersicht dieses Planeten öffnest.",
     "settings.dockGroup": "Tagebuch unter dem Menü",
     "settings.dockView": "Ansicht",
     "settings.dockViewHint": "Was die Tagebuch-Karte unter dem Spielmenü zeigt.",
@@ -17325,11 +17325,7 @@ ${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: 
 ${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 ${L} .fut-move svg { flex: none; stroke-width: 2.6; }
 ${L} .fut-move-warn { color: var(--warn); }
-${L} .fut-move-bell { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 14px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
-${L} .fut-move-bell:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
-${L} .fut-move-bell.on { color: var(--accent); background: var(--accent-soft); }
-@media (hover: hover) and (pointer: fine) { ${L} .fut-move-bell:hover { border-color: var(--accent); color: var(--text); } }
-${L} .fut-flights [hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) { ${L} .fut-flights [hidden] { display: none; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
@@ -17677,7 +17673,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const hours = Math.floor(min / 60);
     return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
   }
-  function moveChip(doc, planetId, name, o, compact) {
+  function moveChip(doc, planetId, o, compact) {
     const move = planetId ? o.moves?.[String(planetId)] : void 0;
     if (!planetId || !move) return null;
     const end = move.end - (o.offset ?? 0);
@@ -17688,7 +17684,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const chip2 = el6(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
     if (compact) chip2.dataset.short = "1";
-    chip2.append(icon(doc, warn ? "warn" : "swap", 11), el6(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
+    chip2.append(icon(doc, "swap", 11), el6(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -17696,8 +17692,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     chip2.title = lines.join("\n");
     chip2.setAttribute("aria-label", lines.join(". "));
     box.append(chip2);
-    const bell = compact ? null : o.moveBell?.(planetId, move, name);
-    if (bell) box.append(bell);
     return box;
   }
   function queueDots(doc, items, building2, now, t, locale) {
@@ -18049,7 +18043,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
         const third = el6(doc, "span", "fut-line3");
         const flights = o.settings.showFlights === false ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
-        const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, entry.name, o, !!flights);
+        const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, o, !!flights);
         if (moving) {
           third.append(moving);
           entry.element.classList.add("fut-has-flights");
@@ -23419,10 +23413,6 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         moves,
         offset: serverOffset,
         moveClash: new Set(moveViews().filter((v) => v.clash).map((v) => String(v.planetId))),
-        moveBell: (planetId, move, name) => {
-          const r = moveReminder(planetId, move, name, t, Date.now() + serverOffset);
-          return r ? moveBell(document, store, t, r, "fut-move-bell") : null;
-        },
         settings,
         now: Date.now(),
         locale,

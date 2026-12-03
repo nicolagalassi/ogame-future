@@ -154,11 +154,7 @@ ${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: 
 ${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 ${L} .fut-move svg { flex: none; stroke-width: 2.6; }
 ${L} .fut-move-warn { color: var(--warn); }
-${L} .fut-move-bell { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 14px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
-${L} .fut-move-bell:focus-visible { border-color: var(--accent); color: var(--text); outline: none; }
-${L} .fut-move-bell.on { color: var(--accent); background: var(--accent-soft); }
-@media (hover: hover) and (pointer: fine) { ${L} .fut-move-bell:hover { border-color: var(--accent); color: var(--text); } }
-${L} .fut-flights [hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) { ${L} .fut-flights [hidden] { display: none; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }

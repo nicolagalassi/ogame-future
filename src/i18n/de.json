@@ -689,7 +689,7 @@
   "settings.flights": "Flotten unterwegs",
   "settings.flightsHint": "In der dritten Zeile jedes Planeten deine abfliegenden, ankommenden oder zurückkehrenden Flotten, mit Mission und Anzahl. Ankommende Angriffe bleiben trotzdem rot.",
   "settings.moves": "Umsiedlungen",
-  "settings.movesHint": "Auf dem umziehenden Planeten: verbleibende Zeit, Ziel und Ankunft im Tooltip, Glocke für eine Erinnerung eine Stunde vorher. Gelesen, wenn du die Übersicht dieses Planeten öffnest.",
+  "settings.movesHint": "Auf dem umziehenden Planeten: Symbol und verbleibende Zeit (orange, wenn etwas im Weg steht), Ziel und Ankunft im Tooltip. Die Erinnerungsglocke ist in der Übersicht des Planeten und im Dashboard. Gelesen, wenn du die Übersicht dieses Planeten öffnest.",
   "settings.dockGroup": "Tagebuch unter dem Menü",
   "settings.dockView": "Ansicht",
   "settings.dockViewHint": "Was die Tagebuch-Karte unter dem Spielmenü zeigt.",
