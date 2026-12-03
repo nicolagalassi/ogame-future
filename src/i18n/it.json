@@ -37,6 +37,8 @@
   "dash.allGood": "Tutto a posto.",
   "dash.todoPlan": "piano:",
   "dash.colBody": "Corpo",
+  "dash.colTech": "Tecnologia",
+  "dash.colSpecies": "Specie",
   "dash.total": "Totale",
   "alert.missing": "Dati mancanti su {count} pianeti",
   "alert.full": "Depositi pieni su {count} pianeti",

@@ -37,6 +37,8 @@
   "dash.allGood": "Alles in Ordnung.",
   "dash.todoPlan": "Plan:",
   "dash.colBody": "Körper",
+  "dash.colTech": "Technologie",
+  "dash.colSpecies": "Spezies",
   "dash.total": "Summe",
   "alert.missing": "Fehlende Daten auf {count} Planeten",
   "alert.full": "Speicher voll auf {count} Planeten",
