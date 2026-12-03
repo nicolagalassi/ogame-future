@@ -17,7 +17,7 @@ import type { Store } from '../../core/storage';
 import type { Score } from '../../data/score';
 import { formatEnd, formatUnits } from '../../core/format';
 import { accountAlerts, bodyRows, msu, summarize, withSeenLevels, type AlertContext } from '../../engines/account';
-import { estimateResources } from '../../engines/resources';
+import { estimateResources, storageAfter } from '../../engines/resources';
 import { lessReserved, PLAN_KEY, planLines, planLineText, QUEUED_KEY, readyItems, reservedFor, type Plan, type PlanItem, type Queued } from '../../engines/planner';
 import { activeItems, QUEUE_KINDS, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
 import { remaining } from '../planet-menu';
@@ -82,6 +82,9 @@ let unitScope: 'planet' | 'moon' = 'planet';
 /** Strutture: planets or moons. Forme di vita: buildings or research. One page each, switched in the title row (kept while the window lives). */
 let facScope: 'planet' | 'moon' | 'orion' = 'planet';
 let lfScope: 'buildings' | 'research' = 'buildings';
+/** Investimenti: the options panel open, and the investments whose whole planet list is shown (kept while the window lives). */
+let investOpts = false;
+const investOpen = new Set<string>();
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
@@ -718,6 +721,9 @@ function buildOrder(ctx: Ctx, steps: number): AmortStep[] {
  * A click is a normal navigation (with cp=, so the planet changes, as the player chose); Future
  * reads the page when it loads.
  */
+/** Planet pages listed per missing item before a «+N». */
+const NEEDS_SHOWN = 8;
+
 function missingData(ctx: Ctx): HTMLElement | null {
   const { o } = ctx;
   const { t } = o;
@@ -741,9 +747,20 @@ function missingData(ctx: Ctx): HTMLElement | null {
     if (!ids.length) return;
     const p = h('p', '');
     p.append(h('span', '', `${t(key, { count: ids.length })} `));
-    for (const id of ids) {
+    const all = investOpen.has(`needs:${key}`);
+    for (const id of all ? ids : ids.slice(0, NEEDS_SHOWN)) {
       const name = o.entries.find((e) => e.planetId === id)?.name || ctx.bodies.find((x) => x.id === id)?.name || String(id);
       p.append(link(name, `${base}${component}&cp=${id}`));
+    }
+    if (!all && ids.length > NEEDS_SHOWN) {
+      const more = h('button', 'chip more', `+${ids.length - NEEDS_SHOWN}`);
+      more.type = 'button';
+      more.title = t('dash.showAll');
+      more.addEventListener('click', () => {
+        investOpen.add(`needs:${key}`);
+        ctx.redraw();
+      });
+      p.append(more);
     }
     box.append(p);
   };
@@ -797,82 +814,149 @@ function daysText(ctx: Ctx, d: number): string {
   return d < 1 ? `<1 ${t('dash.daysShort')}` : `${d.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${t('dash.daysShort')}`;
 }
 
-function groupLine(ctx: Ctx, g: StepGroup, i: number, numbered: boolean): HTMLElement {
+/** What a group of steps costs, all levels and planets together. */
+function groupTotal(g: StepGroup): { metal: number; crystal: number; deuterium: number } {
+  return g.steps.reduce((sum, s) => ({ metal: sum.metal + s.cost.metal, crystal: sum.crystal + s.cost.crystal, deuterium: sum.deuterium + s.cost.deuterium }), { metal: 0, crystal: 0, deuterium: 0 });
+}
+
+/** The payback, large, as one figure or a range; its unit printed once beside it. */
+function paybackEl(ctx: Ctx, g: StepGroup): HTMLElement {
+  const { t } = ctx.o;
+  const days = g.steps.map((s) => s.days);
+  const lo = Math.min(...days), hi = Math.max(...days);
+  const roi = h('span', 'roi');
+  const span = hi - lo >= 0.05 ? `${daysText(ctx, lo)}–${daysText(ctx, hi)}`.replace(` ${t('dash.daysShort')}–`, '–') : daysText(ctx, lo);
+  const unit = ` ${t('dash.daysShort')}`;
+  roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h('small', '', t('dash.daysShort')));
+  return roi;
+}
+
+/**
+ * One chip per planet of a group (its last level in the group), linking to the page where it is built; done ones
+ * struck through, guessed lifeform slots dashed. `limit` chips at most, then `more` (a «+N» button) when given.
+ */
+function planetChips(ctx: Ctx, g: StepGroup, limit: number, more?: HTMLElement): { box: HTMLElement; done: number; count: number } {
+  const { t } = ctx.o;
+  const box = h('div', 'pls');
+  const perPlanet = [...new Map(g.steps.map((s) => [s.planetId, s])).values()];
+  let done = 0;
+  perPlanet.forEach((s, i) => {
+    const isDone = stepDone(ctx, s);
+    if (isDone) done++;
+    if (i >= limit) return;
+    const a = h('a', 'pl', s.name || `[${s.coords}]`);
+    a.setAttribute('href', stepPage(s));
+    const guessed = g.steps.some((x) => x.planetId === s.planetId && x.guessed);
+    a.title = `${s.name} [${s.coords}] · ${daysText(ctx, s.days)}${guessed ? ` · ${t('dash.lfGuessedHint')}` : ''}`;
+    if (guessed) a.classList.add('guess');
+    if (isDone) {
+      a.classList.add('done');
+      a.setAttribute('aria-label', `${a.title} · ${t('dash.stepDone')}`);
+    }
+    box.append(a);
+  });
+  if (perPlanet.length > limit && more) {
+    more.textContent = `+${perPlanet.length - limit}`;
+    box.append(more);
+  }
+  return { box, done, count: perPlanet.length };
+}
+
+/** A rung of the Riepilogo card: name and level, up to five planet chips, the cost in tokens, the payback. */
+function groupLine(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
   const { t } = ctx.o;
   const m = g.first;
   const line = h('div', 'move');
-  if (numbered) line.append(h('span', 'n', String(i + 1)));
   const pic = ctx.pic(m.id, 28);
-  if (pic) line.append(pic);
-  else if (!numbered) line.append(h('span', 'n', String(i + 1)));
+  line.append(pic ?? h('span', 'n', String(i + 1)));
   const text = h('div', 'move-text');
-  const what = m.kind === 'mine' ? t(`mine.${m.mine}`) : ctx.name(m.id);
-  const to = g.steps[g.steps.length - 1]!.to;
-  text.append(h('strong', '', `${what} ${m.from} → ${to}${m.kind === 'astro' ? ` · ${t('dash.newColony')}` : ''}`));
-  const total = g.steps.reduce((sum, s) => ({ metal: sum.metal + s.cost.metal, crystal: sum.crystal + s.cost.crystal, deuterium: sum.deuterium + s.cost.deuterium }), { metal: 0, crystal: 0, deuterium: 0 });
-  const cost = [`${ctx.fmt(total.metal)} M`, `${ctx.fmt(total.crystal)} C`, ...(total.deuterium ? [`${ctx.fmt(total.deuterium)} D`] : [])].join(' · ');
-  // The cost printed in resource tokens, as on a board game's upgrade track.
+  text.append(h('strong', '', `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1]!.to}${m.kind === 'astro' ? ` · ${t('dash.newColony')}` : ''}`));
+  const tokens = costTokens(ctx, groupTotal(g));
+  if (m.planetId) {
+    const more = h('button', 'pl more');
+    more.type = 'button';
+    more.title = t('dash.movesOpen');
+    more.addEventListener('click', () => {
+      tab = 'investments';
+      ctx.redraw();
+    });
+    const { box, done, count: n } = planetChips(ctx, g, 5, more);
+    if (done === n) line.classList.add('done');
+    const sub = h('span', 'meta');
+    if (n > 5) sub.append(document.createTextNode(`${t('dash.planetsCount', { count: n })} `));
+    sub.append(tokens);
+    if (done) sub.append(h('em', 'ok', ` · ${t('dash.doneCount', { done, count: n })}`));
+    text.append(box, sub);
+  } else {
+    const sub = h('span', 'meta', `${t('dash.account')} `);
+    sub.append(tokens);
+    text.append(sub);
+  }
+  line.append(text, paybackEl(ctx, g));
+  return line;
+}
+
+const stepWhat = (ctx: Ctx, m: AmortStep): string => (m.kind === 'mine' ? ctx.o.t(`mine.${m.mine}`) : ctx.name(m.id));
+
+/** The cost printed in resource tokens, as on a board game's upgrade track. */
+function costTokens(ctx: Ctx, total: { metal: number; crystal: number; deuterium: number }): HTMLElement {
   const tokens = h('span', 'cost');
-  tokens.setAttribute('aria-label', cost);
+  tokens.setAttribute('aria-label', [`${ctx.fmt(total.metal)} M`, `${ctx.fmt(total.crystal)} C`, ...(total.deuterium ? [`${ctx.fmt(total.deuterium)} D`] : [])].join(' · '));
   for (const [k, v] of [['m', total.metal], ['c', total.crystal], ['d', total.deuterium]] as const) {
     if (!v) continue;
     const tk = h('span', '');
     tk.append(resToken(document, k, 12), document.createTextNode(ctx.fmt(v)));
     tokens.append(tk);
   }
+  return tokens;
+}
+
+/** Planet chips shown before the «+N» of a row in the Investimenti list. */
+const CHIPS_SHOWN = 6;
+
+/**
+ * A row of the Investimenti list, on the columns of its header: rank, picture and name with the levels, where
+ * (planet chips, or the account), the cost per resource, the payback. On a phone the row folds onto three lines.
+ */
+function investRow(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
+  const { t } = ctx.o;
+  const m = g.first;
+  const row = h('div', 'inv-row');
+  row.setAttribute('role', 'row');
+  row.append(h('span', 'inv-n', String(i + 1)));
+  const what = h('div', 'inv-what');
+  what.append(ctx.pic(m.id, 28) ?? techIconEl(document, undefined, 28, 'pic'));
+  const label = h('div', 'inv-name');
+  label.append(h('strong', '', stepWhat(ctx, m)), h('span', 'inv-lv', `${m.from} → ${g.steps[g.steps.length - 1]!.to}${m.kind === 'astro' ? ` · ${t('dash.newColony')}` : ''}`));
+  what.append(label);
+  row.append(what);
+  const where = h('div', 'inv-where');
   if (m.planetId) {
-    // One chip per planet (its last level in the group), linking to the page where it is built; done ones are struck through.
-    const chips = h('div', 'pls');
-    const perPlanet = [...new Map(g.steps.map((s) => [s.planetId, s])).values()];
-    let done = 0;
-    const shown = numbered ? perPlanet : perPlanet.slice(0, 5);
-    for (const s of perPlanet) {
-      if (!shown.includes(s)) {
-        if (stepDone(ctx, s)) done++;
-        continue;
-      }
-      const a = h('a', 'pl', s.name || `[${s.coords}]`);
-      a.setAttribute('href', stepPage(s));
-      const guessed = g.steps.some((x) => x.planetId === s.planetId && x.guessed);
-      a.title = `${s.name} [${s.coords}] · ${daysText(ctx, s.days)}${guessed ? ` · ${t('dash.lfGuessedHint')}` : ''}`;
-      if (guessed) a.classList.add('guess');
-      if (stepDone(ctx, s)) {
-        a.classList.add('done');
-        a.setAttribute('aria-label', `${a.title} · ${t('dash.stepDone')}`);
-        done++;
-      }
-      chips.append(a);
-    }
-    if (shown.length < perPlanet.length) {
-      const more = h('button', 'pl more', `+${perPlanet.length - shown.length}`);
-      more.type = 'button';
-      more.title = t('dash.movesOpen');
-      more.addEventListener('click', () => {
-        tab = 'investments';
-        ctx.redraw();
-      });
-      chips.append(more);
-    }
-    if (done === perPlanet.length) line.classList.add('done');
-    const sub = h('span', 'meta');
-    if (perPlanet.length > shown.length) sub.append(document.createTextNode(`${t('dash.planetsCount', { count: perPlanet.length })} `));
-    sub.append(tokens);
-    if (done) sub.append(h('em', 'ok', ` · ${t('dash.doneCount', { done, count: perPlanet.length })}`));
-    text.append(chips, sub);
-  } else {
-    const sub = h('span', 'meta', `${t('dash.account')} `);
-    sub.append(tokens);
-    text.append(sub);
+    const key = `${m.id}:${m.from}:${m.planetId}`;
+    const open = investOpen.has(key);
+    const more = h('button', 'pl more');
+    more.type = 'button';
+    more.title = t('dash.showAll');
+    more.addEventListener('click', () => {
+      investOpen.add(key);
+      ctx.redraw();
+    });
+    const { box, done, count: n } = planetChips(ctx, g, open ? Infinity : CHIPS_SHOWN, more);
+    if (done === n) row.classList.add('done');
+    where.append(box);
+    if (done) where.append(h('span', 'inv-done', t('dash.doneCount', { done, count: n })));
+  } else where.append(h('span', 'inv-account', t('dash.account')));
+  row.append(where);
+  const total = groupTotal(g);
+  const cost = h('div', 'inv-cost');
+  for (const [k, v] of [['m', total.metal], ['c', total.crystal], ['d', total.deuterium]] as const) {
+    const cell = h('span', `inv-res ${k}`);
+    if (v) cell.append(resToken(document, k, 12), h('span', '', ctx.fmt(v)));
+    else cell.classList.add('none');
+    cost.append(cell);
   }
-  const days = g.steps.map((s) => s.days);
-  const lo = Math.min(...days), hi = Math.max(...days);
-  const roi = h('span', 'roi');
-  const span = hi - lo >= 0.05 ? `${daysText(ctx, lo)}–${daysText(ctx, hi)}`.replace(` ${t('dash.daysShort')}–`, '–') : daysText(ctx, lo);
-  // The payback, large; its unit printed once beside it.
-  const unit = ` ${t('dash.daysShort')}`;
-  roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h('small', '', t('dash.daysShort')));
-  line.append(text, roi);
-  return line;
+  row.append(cost, paybackEl(ctx, g));
+  return row;
 }
 
 /** Summary card: the first 5 investments; the title opens their own tab. */
@@ -923,20 +1007,48 @@ function buildOrderCard(ctx: Ctx, order: AmortStep[]): HTMLElement {
   s.append(head);
   const groups = groupSteps(order).slice(0, MOVES_SHOWN);
   if (!groups.length) s.append(h('p', 'hint', t('dash.movesNone')));
-  groups.forEach((g, i) => s.append(groupLine(ctx, g, i, false)));
+  groups.forEach((g, i) => s.append(groupLine(ctx, g, i)));
   return s;
 }
 
-/** The investments tab: trade rates, the pages still to open, the build order grouped by step. */
+/**
+ * The investments tab: one sentence saying how the list is ordered (and what it leaves out), the options behind one
+ * button (trade rates, kinds proposed), the pages still to open, then the list as one table, best payback first.
+ */
 function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
   const { o } = ctx;
   const { t } = o;
-  const s = section(parent, t('dash.moves'), t('dash.movesHint'));
-  const bar = h('div', 'scrap-bar');
+  const s = h('div', 'card');
+  parent.append(s);
+  const head = h('div', 'table-head');
+  head.append(h('h3', '', t('dash.moves')));
+  const optsBtn = h('button', 'chip opts-btn');
+  optsBtn.type = 'button';
+  optsBtn.setAttribute('aria-expanded', String(investOpts));
+  optsBtn.append(icon(o.doc, 'sliders', 14), h('span', '', t('dash.investOptions')));
+  optsBtn.addEventListener('click', () => {
+    investOpts = !investOpts;
+    ctx.redraw();
+  });
+  head.append(optsBtn);
+  s.append(head);
+
   const rates = loadRates(o);
-  const label = h('label', 'field-label', t('dash.rates'));
+  const excluded = loadExclude(o);
+  const fmtRate = (v: number) => v.toLocaleString(o.locale, { maximumFractionDigits: 2 });
+  const intro = h('p', 'inv-intro');
+  intro.append(document.createTextNode(t('dash.investIntro', { rates: `${fmtRate(rates.metal)} : ${fmtRate(rates.crystal)} : ${fmtRate(rates.deuterium)}` })));
+  if (excluded.length) intro.append(h('span', 'inv-off', ` ${t('dash.investLeftOut', { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(', ') })}`));
+  intro.title = t('dash.movesHint');
+  s.append(intro);
+
+  const opts = h('div', 'inv-opts');
+  opts.hidden = !investOpts;
+  // Trade rates: three plain fields (decimal keyboard on phones), each named by its resource.
+  const rateGroup = h('div', 'opt-group');
+  rateGroup.append(h('span', 'opt-title', t('dash.ratesTitle')));
+  const rateRow = h('div', 'opt-rates');
   (['metal', 'crystal', 'deuterium'] as const).forEach((k, i) => {
-    // A plain field (decimal keyboard on phones): the browser's up/down arrows only got in the way.
     const input = h('input', 'field rate');
     input.type = 'text';
     input.inputMode = 'decimal';
@@ -953,19 +1065,23 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
       else sessionRates = next;
       ctx.redraw();
     });
-    if (i) label.append(h('span', '', ':'));
-    label.append(input);
+    const field = h('label', 'opt-rate');
+    field.append(resToken(document, (['m', 'c', 'd'] as const)[i]!, 14), input);
+    if (i) rateRow.append(h('span', 'opt-sep', ':'));
+    rateRow.append(field);
   });
-  bar.append(label);
-  // What the list offers, as InfoCompte's settings: a switched-off kind is never proposed.
-  const kinds = h('div', 'seg');
+  rateGroup.append(rateRow);
+  // What the list offers, as InfoCompte's settings: a switch per kind, off = never proposed.
+  const kindGroup = h('div', 'opt-group');
+  kindGroup.append(h('span', 'opt-title', t('dash.investKinds')));
+  const kinds = h('div', 'kinds');
   kinds.setAttribute('role', 'group');
   kinds.setAttribute('aria-label', t('dash.investKinds'));
-  const excluded = loadExclude(o);
   for (const k of INVEST_KINDS) {
-    const b = h('button', '', t(`dash.invest.${k}`));
+    const b = h('button', 'kind');
     b.type = 'button';
     b.setAttribute('aria-pressed', String(!excluded.includes(k)));
+    b.append(h('span', 'box'), h('span', '', t(`dash.invest.${k}`)));
     b.addEventListener('click', () => {
       const now = loadExclude(o);
       const next = now.includes(k) ? now.filter((x) => x !== k) : [...now, k];
@@ -975,16 +1091,33 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
     });
     kinds.append(b);
   }
-  bar.append(kinds);
-  s.append(bar);
+  kindGroup.append(kinds);
+  opts.append(rateGroup, kindGroup);
+  s.append(opts);
+
   const missing = missingData(ctx);
   if (missing) s.append(missing);
   const groups = groupSteps(buildOrder(ctx, 60));
-  if (!groups.length) s.append(h('p', 'hint', t('dash.movesNone')));
-  // Two columns of rungs, read row by row (1 2 / 3 4 …): half the height for the same list.
-  const ladder = h('div', 'ladder');
-  groups.forEach((g, i) => ladder.append(groupLine(ctx, g, i, true)));
-  s.append(ladder);
+  if (!groups.length) {
+    s.append(h('p', 'hint', t('dash.movesNone')));
+    return;
+  }
+  // One table: every figure in its column, read top to bottom, best payback first.
+  const list = h('div', 'inv-list');
+  list.setAttribute('role', 'table');
+  list.setAttribute('aria-label', t('dash.moves'));
+  const hr = h('div', 'inv-row inv-head');
+  hr.setAttribute('role', 'row');
+  const cost = h('div', 'inv-cost');
+  for (const k of ['m', 'c', 'd'] as const) {
+    const c = h('span', `inv-res ${k}`);
+    c.append(resToken(document, k, 12), h('span', '', t(`res.${({ m: 'metal', c: 'crystal', d: 'deuterium' } as const)[k]}`)));
+    cost.append(c);
+  }
+  hr.append(h('span', 'inv-n', '#'), h('span', 'inv-what', t('dash.colInvest')), h('span', 'inv-where', t('dash.colWhere')), cost, h('span', 'roi', t('dash.colPayback')));
+  list.append(hr);
+  groups.forEach((g, i) => list.append(investRow(ctx, g, i)));
+  s.append(list);
 }
 
 function minesTab(parent: HTMLElement, ctx: Ctx): void {
@@ -1205,6 +1338,9 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
   const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
   const s = section(parent, t('dash.tab.scrap'), t('dash.scrapHint'));
+  // Tall enough for the planet list to open whole, however few units the body has.
+  s.classList.add('scrap-card');
+  s.append(h('p', 'inv-intro', t('dash.scrapIntro')));
   if (!owners.length) {
     s.append(h('p', 'hint', t('dash.unitsNone')));
     return;
@@ -1217,13 +1353,14 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     scrapBody = id;
     ctx.redraw();
   });
-  const rateLabel = h('label', 'field-label', t('dash.scrapRate'));
+  const rateLabel = h('label', 'field-label');
   const rate = h('input', 'field rate');
   rate.type = 'number';
   rate.min = '35';
   rate.max = String(SCRAP_MAX);
   rate.step = '1';
   rate.value = String(scrapRate);
+  rate.setAttribute('aria-label', t('dash.scrapRate'));
   rateLabel.append(rate, h('span', '', '%'));
   const quick = h('span', 'scrap-rates');
   quick.setAttribute('role', 'group');
@@ -1243,7 +1380,16 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   all.type = 'button';
   const none = h('button', 'chip', t('dash.scrapNone'));
   none.type = 'button';
-  bar.append(pick, rateLabel, quick, all, none);
+  // Three labelled groups: where, at which rate, how many.
+  const group = (title: string, ...items: HTMLElement[]) => {
+    const g = h('div', 'scrap-group');
+    g.append(h('span', 'opt-title', title));
+    const row = h('div', 'scrap-row');
+    row.append(...items);
+    g.append(row);
+    return g;
+  };
+  bar.append(group(t('dash.scrapFrom'), pick), group(t('dash.scrapRate'), quick, rateLabel), group(t('dash.scrapPickAll'), all, none));
   s.append(bar);
 
   // Ships on the left, defences on the right (one column on a narrow window): half the height of one long list.
@@ -1257,7 +1403,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     const wrap = h('div', 'table-wrap');
     const table = h('table', 'scrap');
     const hr = h('tr');
-    for (const [label, cls] of [[title, ''], [t('dash.owned'), 'num'], [t('dash.toScrap'), 'num'], [t('res.metal'), 'num'], [t('res.crystal'), 'num'], [t('res.deuterium'), 'num']] as const) hr.append(h('th', cls, label));
+    for (const [label, cls] of [[title, ''], [t('dash.owned'), 'num'], [t('dash.toScrap'), 'num'], [t('res.metal'), 'num ret'], [t('res.crystal'), 'num ret'], [t('res.deuterium'), 'num ret']] as const) hr.append(h('th', cls, label));
     const thead = h('thead');
     thead.append(hr);
     table.append(thead);
@@ -1270,7 +1416,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
       const label = h('button', 'unit-label');
       label.type = 'button';
       label.title = `${ctx.name(id)} · ${t('dash.scrapPick')}`;
-      const p = ctx.pic(id, 22);
+      const p = ctx.pic(id, 28);
       if (p) label.append(p);
       label.append(h('span', '', ctx.name(id)));
       picks.set(id, label);
@@ -1286,7 +1432,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
       const qCell = h('td', 'num');
       qCell.append(qty);
       tr.append(qCell);
-      const cells = [h('td', 'num mono m'), h('td', 'num mono c'), h('td', 'num mono d')];
+      const cells = [h('td', 'num mono m ret'), h('td', 'num mono c ret'), h('td', 'num mono d ret')];
       outs.set(id, cells);
       tr.append(...cells);
       tbody.append(tr);
@@ -1298,15 +1444,22 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const cols = h('div', 'scrap-cols');
   for (const part of [unitTable(units.filter((id) => id < 400), t('dash.tab.ships')), unitTable(units.filter((id) => id >= 400), t('dash.tab.defence'))]) if (part) cols.append(part);
   s.append(cols);
-  // The total of both columns, in one line under them.
+  // The total of both columns under them: one field per resource, with what the body's storage makes of it.
+  const RES = ['metal', 'crystal', 'deuterium'] as const;
   const totalCells = [h('b', 'mono m'), h('b', 'mono c'), h('b', 'mono d')];
+  const storeCells = RES.map(() => h('span', 'store'));
   const msuCell = h('b', 'mono msu');
   const totalLine = h('div', 'scrap-total');
-  totalLine.append(h('span', 'name', t('dash.total')), ...totalCells.map((c, i) => {
-    const cell = h('span', 'part');
-    cell.append(h('small', '', t(`res.${['metal', 'crystal', 'deuterium'][i]}`)), c);
-    return cell;
-  }), msuCell);
+  RES.forEach((k, i) => {
+    const cell = h('div', 'part');
+    const top = h('span', 'part-head');
+    top.append(resToken(document, (['m', 'c', 'd'] as const)[i]!, 14), h('small', '', t(`res.${k}`)));
+    cell.append(top, totalCells[i]!, storeCells[i]!);
+    totalLine.append(cell);
+  });
+  const sumCell = h('div', 'part sum');
+  sumCell.append(h('span', 'part-head', t('dash.total')), msuCell, h('span', 'store', t('dash.scrapStoreNote')));
+  totalLine.append(sumCell);
   s.append(totalLine);
 
   const update = () => {
@@ -1328,8 +1481,30 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     totalCells[1]!.textContent = ctx.fmt(total.crystal);
     totalCells[2]!.textContent = ctx.fmt(total.deuterium);
     msuCell.textContent = `${ctx.fmt(msu(total))} MSU`;
+    // Does it fit the storage here? The estimated stock now plus the return, against today's capacity.
+    const fit = storageAfter(body, ctx.o.now, total);
+    RES.forEach((k, i) => {
+      const f = fit[k];
+      const cell = storeCells[i]!;
+      cell.classList.remove('over');
+      if (!total[k] || !f.cap) cell.textContent = '';
+      else if (f.after <= f.cap) cell.textContent = t('dash.storeFits', { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
+      else {
+        cell.classList.add('over');
+        cell.textContent = f.need === null ? t('dash.storeOver', { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) })
+          : f.level === null ? t('dash.storeNeedNew', { need: f.need }) : t('dash.storeNeed', { need: f.need, level: f.level });
+        cell.title = t('dash.storeFits', { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
+      }
+    });
   };
-  for (const input of inputs.values()) input.addEventListener('input', update);
+  for (const [id, input] of inputs) {
+    input.addEventListener('input', update);
+    // Leaving the field: an amount past what is there (or below zero) is written back as the amount used.
+    input.addEventListener('change', () => {
+      const n = Math.min(level(body, id), Math.max(0, Math.floor(Number(input.value) || 0)));
+      if (String(n) !== input.value) input.value = String(n);
+    });
+  }
   for (const [id, label] of picks) {
     label.addEventListener('click', () => {
       const input = inputs.get(id)!;

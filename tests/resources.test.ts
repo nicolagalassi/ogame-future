@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { formatUnits } from '../src/core/format';
-import { applyPageResources, estimateResources, mergeNewerResources, storageCapacity, storageFill, totals, leftAfterSend } from '../src/engines/resources';
+import { applyPageResources, estimateResources, mergeNewerResources, storageAfter, storageCapacity, storageFill, totals, leftAfterSend } from '../src/engines/resources';
 import { SNAPSHOT, body } from './fixtures';
+import type { OwnBody } from '../src/data/account-info';
 
 describe('formatUnits', () => {
   it('shortens with the Italian decimal mark', () => {
@@ -80,5 +81,50 @@ describe('after a send', () => {
   it('leaves on the body what was there minus the cargo and the deuterium burnt, never below zero', () => {
     expect(leftAfterSend({ metal: 1000, crystal: 500, deuterium: 300 }, { metal: 800, crystal: 500, deuterium: 100 }, 50)).toEqual({ metal: 200, crystal: 0, deuterium: 150 });
     expect(leftAfterSend({ metal: 10, crystal: 0, deuterium: 20 }, { metal: 0, crystal: 0, deuterium: 15 }, 30)).toEqual({ metal: 10, crystal: 0, deuterium: 0 });
+  });
+});
+
+describe('storageAfter', () => {
+  const at = 1_000_000;
+  const planet = (partial: Partial<OwnBody> = {}): OwnBody => ({
+    id: 1, type: 'planet', name: 'P', coords: '1:1:1', siblingId: null,
+    production: { metal: 0, crystal: 0, deuterium: 0 },
+    resources: { metal: 1_000_000, crystal: 0, deuterium: 0 },
+    storage: { metal: 0, crystal: 0, deuterium: 0 },
+    resourcesAt: at, levels: { 22: 10, 23: 10 }, ...partial,
+  });
+
+  it('names the lowest storage level that holds stock plus the gain', () => {
+    const r = storageAfter(planet(), at, { metal: 5_000_000, crystal: 0, deuterium: 0 });
+    expect(r.metal.after).toBe(6_000_000);
+    expect(r.metal.cap).toBe(storageCapacity(10));
+    expect(r.metal.level).toBe(10);
+    expect(storageCapacity(r.metal.need! - 1)).toBeLessThan(6_000_000);
+    expect(storageCapacity(r.metal.need!)).toBeGreaterThanOrEqual(6_000_000);
+  });
+
+  it('no need when the gain fits, when there is no gain, or when the capacity is unknown', () => {
+    const r = storageAfter(planet(), at, { metal: 10, crystal: 0, deuterium: 9e9 });
+    expect(r.metal.need).toBeNull();
+    expect(r.crystal.need).toBeNull();
+    // Deuterium: no level and no capacity from the game.
+    expect(r.deuterium).toEqual({ after: 9e9, cap: 0, level: null, need: null });
+  });
+
+  it("carries the game's capacity bonus over the formula to the level asked", () => {
+    // The game says 2× the formula (a bonus): the same gain takes a lower level.
+    const plain = storageAfter(planet(), at, { metal: 20_000_000, crystal: 0, deuterium: 0 }).metal.need!;
+    const boosted = storageAfter(planet({ storage: { metal: storageCapacity(10) * 2, crystal: 0, deuterium: 0 } }), at, { metal: 20_000_000, crystal: 0, deuterium: 0 }).metal;
+    expect(boosted.need).toBeLessThan(plain);
+    expect(storageCapacity(boosted.need!) * 2).toBeGreaterThanOrEqual(boosted.after);
+  });
+
+  it('a moon, with a capacity from the game and no level; a gain past any level finds none', () => {
+    const moon = planet({ type: 'moon', levels: {}, storage: { metal: 100_000, crystal: 0, deuterium: 0 }, resources: { metal: 0, crystal: 0, deuterium: 0 } });
+    // No level known: the formula as it is, from level 1 up.
+    const need = storageAfter(moon, at, { metal: 200_000, crystal: 0, deuterium: 0 }).metal.need!;
+    expect(storageCapacity(need)).toBeGreaterThanOrEqual(200_000);
+    expect(storageCapacity(need - 1)).toBeLessThan(200_000);
+    expect(storageAfter(planet(), at, { metal: 1e30, crystal: 0, deuterium: 0 }).metal.need).toBeNull();
   });
 });

@@ -99,3 +99,46 @@ export function totals(snapshot: AccountSnapshot, now: number): { stock: Resourc
   }
   return { stock, perHour };
 }
+
+/** How one resource stands after `gain` lands on a body: what it would hold, its capacity, the storage level it takes. */
+export interface StorageAfter {
+  /** Estimated stock now plus the gain. */
+  after: number;
+  /** Capacity today (0 when unknown). */
+  cap: number;
+  /** The storage building's level today, when known. */
+  level: number | null;
+  /** The lowest storage level that holds `after`, when today's capacity does not; null when it already fits or cannot be told. */
+  need: number | null;
+}
+
+/** Highest storage level searched: far past any real account, so the search always ends. */
+const STORAGE_LEVEL_MAX = 60;
+
+/**
+ * Whether `gain` (a scrap return, a delivery) fits the body's storage, per resource. Today's capacity comes from the
+ * game when known, and its ratio to the formula (bonuses on top of the building) carries to the level asked.
+ * A resource with no gain, or a capacity that cannot be told, has no need.
+ */
+export function storageAfter(body: OwnBody, now: number, gain: Resources): Record<(typeof KEYS)[number], StorageAfter> {
+  const stock = estimateResources(body, now);
+  const cap = effectiveStorage(body);
+  const out = {} as Record<(typeof KEYS)[number], StorageAfter>;
+  for (const k of KEYS) {
+    const raw = body.levels[STORAGE_BUILDING[k]] ?? body.levels[`${k}Storage`];
+    const level = raw === undefined ? null : raw;
+    const after = stock[k] + gain[k];
+    let need: number | null = null;
+    if (gain[k] > 0 && cap[k] > 0 && after > cap[k]) {
+      const factor = level !== null ? cap[k] / storageCapacity(level) : 1;
+      for (let l = (level ?? 0) + 1; l <= STORAGE_LEVEL_MAX; l++) {
+        if (storageCapacity(l) * factor >= after) {
+          need = l;
+          break;
+        }
+      }
+    }
+    out[k] = { after, cap: cap[k], level, need };
+  }
+  return out;
+}
