@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.223
+// @version      0.3.224
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -17157,7 +17157,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         badge.className = `fut-age ${cls}`;
       });
       doc.querySelectorAll(".fut-move[data-end] .t").forEach((left) => {
-        left.textContent = remaining(Number(left.closest(".fut-move").dataset.end), Date.now());
+        const chip2 = left.closest(".fut-move");
+        left.textContent = (chip2.dataset.short ? remainingShort : remaining)(Number(chip2.dataset.end), Date.now());
       });
     }, 6e4);
   }
@@ -17167,7 +17168,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const hours = Math.floor(min / 60);
     return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, "0")}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
   }
-  function moveChip(doc, planetId, name, o) {
+  function remainingShort(end, now) {
+    const min = Math.max(0, Math.round((end - now) / 6e4));
+    if (min < 60) return `${min}m`;
+    const hours = Math.floor(min / 60);
+    return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+  }
+  function moveChip(doc, planetId, name, o, compact) {
     const move = planetId ? o.moves?.[String(planetId)] : void 0;
     if (!planetId || !move) return null;
     const end = move.end - (o.offset ?? 0);
@@ -17177,7 +17184,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const box = el6(doc, "span", "fut-moveline");
     const chip2 = el6(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
-    chip2.append(icon(doc, warn ? "warn" : "swap", 11), el6(doc, "span", "t", remaining(end, o.now)));
+    if (compact) chip2.dataset.short = "1";
+    chip2.append(icon(doc, warn ? "warn" : "swap", 11), el6(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -17185,7 +17193,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     chip2.title = lines.join("\n");
     chip2.setAttribute("aria-label", lines.join(". "));
     box.append(chip2);
-    const bell = o.moveBell?.(planetId, move, name);
+    const bell = compact ? null : o.moveBell?.(planetId, move, name);
     if (bell) box.append(bell);
     return box;
   }
@@ -17537,7 +17545,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
         const third = el6(doc, "span", "fut-line3");
-        const moving = moveChip(doc, entry.planetId, entry.name, o);
+        const flights = flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
+        const moving = moveChip(doc, entry.planetId, entry.name, o, !!flights);
         if (moving) {
           third.append(moving);
           entry.element.classList.add("fut-has-flights");
@@ -17546,7 +17555,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           const line = fleetLine(doc, planetBody, entry.moonId ? byId.get(entry.moonId) : void 0, o.locale, o.t);
           if (line) third.append(line);
         }
-        const flights = flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
         if (flights) {
           third.append(flights);
           entry.element.classList.add("fut-has-flights");
@@ -22151,12 +22159,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const here = (p) => p.coords === coords && p.type !== "debris";
     return list.some((f) => f.side === "own" && f.arrival >= endLocal && (here(f.from) || here(f.to)));
   }
-  function recordPlanetMove(moves, seen3, serverNow2) {
+  function recordPlanetMove(moves, seen2, serverNow2) {
     const next = {};
     for (const [id, m] of Object.entries(moves)) if (m.end > serverNow2) next[id] = m;
-    if (seen3) {
-      if (seen3.move && seen3.move.end > serverNow2) next[seen3.planetId] = seen3.move;
-      else delete next[seen3.planetId];
+    if (seen2) {
+      if (seen2.move && seen2.move.end > serverNow2) next[seen2.planetId] = seen2.move;
+      else delete next[seen2.planetId];
     }
     return next;
   }
