@@ -44,6 +44,10 @@ export interface DashboardOptions {
   history?: History;
   /** A reminder bell for one queue item (modules/reminders); none = no bells. */
   bell?: (r: Reminder) => HTMLElement;
+  /** Planet relocations still to land (data/planet-move): arrival on the local clock, the game's or Future's warning, the reminder an hour before (null in the last hour). */
+  moves?: { name: string; from: string; to: string; end: number; warn: string | null; reminder: Reminder | null }[];
+  /** The bell of a relocation's reminder (modules/planet-move). */
+  moveBell?: (r: Reminder) => HTMLElement;
   queues?: QueueSnapshot | null;
   /** Technology names learned from the game's pages (player's language). */
   names?: TechNames;
@@ -456,7 +460,27 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
 
   const checks = h('div', 'card');
   checks.append(h('h3', '', t('dash.checks')));
-  if (!alerts.length) checks.append(h('p', 'ok', t('dash.allGood')));
+  // Relocations first: they land at a set time, and a fleet still flying then breaks them off.
+  for (const m of o.moves ?? []) {
+    const item = h('div', `alert move${m.warn ? ' warn' : ''}`);
+    const head = h('div', 'move-head');
+    head.append(h('strong', '', t('dash.move', { name: m.name })));
+    if (m.reminder && o.moveBell) head.append(o.moveBell(m.reminder));
+    const list = h('ul', 'alert-list');
+    const way = h('li');
+    way.append(h('b', '', `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
+    const when = h('li', '', t('dash.moveWhen', { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
+    when.title = new Date(m.end).toLocaleString(o.locale);
+    list.append(way, when);
+    if (m.warn) {
+      const w = h('li', 'move-warn', m.warn);
+      w.title = m.warn;
+      list.append(w);
+    }
+    item.append(head, list);
+    checks.append(item);
+  }
+  if (!alerts.length && !o.moves?.length) checks.append(h('p', 'ok', t('dash.allGood')));
   for (const a of alerts) {
     const item = h('div', `alert ${a.level}`);
     item.append(h('span', 'dot'));

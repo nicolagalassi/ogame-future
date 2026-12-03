@@ -32,6 +32,10 @@ export interface MenuSettings {
   totalView?: 'msu' | 'sum';
   /** The game's own card when the pointer rests on a planet or moon (default on). */
   gameTips?: boolean;
+  /** The player's own fleets in flight on each row's third line (default on). */
+  showFlights?: boolean;
+  /** A planet relocation in progress on its row's third line (default on). */
+  showMoves?: boolean;
 }
 
 /**
@@ -757,9 +761,9 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       // Third line: the fleet's worth (touch screens) and the fleets in flight, side by side so the row
       // keeps its height.
       const third = el(doc, 'span', 'fut-line3');
-      const flights = flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
+      const flights = o.settings.showFlights === false ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
       // A relocation leads the line; with fleets in flight it shrinks so they keep their room.
-      const moving = moveChip(doc, entry.planetId, entry.name, o, !!flights);
+      const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, entry.name, o, !!flights);
       if (moving) {
         third.append(moving);
         entry.element.classList.add('fut-has-flights');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.224
+// @version      0.3.225
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1541,6 +1541,8 @@
     "dash.factPoints": "punti",
     "dash.nextRung": "Dopo il prossimo investimento: {value} al giorno",
     "dash.checks": "Da controllare",
+    "dash.move": "Trasferimento di {name}",
+    "dash.moveWhen": "arrivo {time} · tra {left}",
     "dash.allGood": "Tutto a posto.",
     "dash.todoPlan": "piano:",
     "dash.colBody": "Corpo",
@@ -2193,6 +2195,10 @@
     "planetMenu.fleetHint": "Valore delle navi su questo corpo (costo in risorse, 1:1:1), all’ultimo aggiornamento dei suoi dati",
     "settings.fleetPill": "Valore della flotta",
     "settings.fleetPillHint": "Una pillola sotto le risorse con il valore delle navi ferme su quel pianeta o luna (costo in risorse, 1:1:1).",
+    "settings.flights": "Flotte in volo",
+    "settings.flightsHint": "Sulla terza riga di ogni pianeta le tue flotte in partenza, in arrivo o di ritorno, con missione e numero. Gli attacchi in arrivo restano comunque in rosso.",
+    "settings.moves": "Trasferimenti",
+    "settings.movesHint": "Sul pianeta che si sta trasferendo: tempo che manca, destinazione e arrivo nel suggerimento, campanella per l'avviso un'ora prima. Si legge aprendo il Riepilogo di quel pianeta.",
     "settings.gameTipsHint": "La scheda con dati e collegamenti che il gioco apre quando il mouse si ferma su un pianeta o una luna. Spenta, il pianeta si apre sempre con un clic.",
     "settings.gameTips": "Scheda del gioco sui pianeti",
     "totals.sum": "Totale",
@@ -2694,6 +2700,8 @@
     "dash.factPoints": "points",
     "dash.nextRung": "After the next investment: {value} a day",
     "dash.checks": "To check",
+    "dash.move": "{name} relocating",
+    "dash.moveWhen": "arrives {time} · in {left}",
     "dash.allGood": "All good.",
     "dash.todoPlan": "plan:",
     "dash.colBody": "Body",
@@ -3346,6 +3354,10 @@
     "planetMenu.fleetHint": "Value of the ships on this body (cost in resources, 1:1:1), as of its last data update",
     "settings.fleetPill": "Fleet value",
     "settings.fleetPillHint": "A pill under the resources with the value of the ships sitting on that planet or moon (cost in resources, 1:1:1).",
+    "settings.flights": "Fleets in flight",
+    "settings.flightsHint": "On each planet's third line your fleets leaving, arriving or coming back, with mission and count. Incoming attacks stay red anyway.",
+    "settings.moves": "Relocations",
+    "settings.movesHint": "On the relocating planet: time left, destination and arrival in the tooltip, bell for a reminder an hour before. Read when you open that planet's Overview.",
     "settings.gameTipsHint": "The card with data and links the game opens when the pointer rests on a planet or moon. Off, the planet still opens with a click.",
     "settings.gameTips": "Game's card on planets",
     "totals.sum": "Total",
@@ -3847,6 +3859,8 @@
     "dash.factPoints": "points",
     "dash.nextRung": "Après le prochain investissement : {value} par jour",
     "dash.checks": "À vérifier",
+    "dash.move": "Déplacement de {name}",
+    "dash.moveWhen": "arrivée {time} · dans {left}",
     "dash.allGood": "Tout va bien.",
     "dash.todoPlan": "plan :",
     "dash.colBody": "Corps",
@@ -4499,6 +4513,10 @@
     "planetMenu.fleetHint": "Valeur des vaisseaux sur ce corps (coût en ressources, 1:1:1), à la dernière mise à jour de ses données",
     "settings.fleetPill": "Valeur de la flotte",
     "settings.fleetPillHint": "Une pastille sous les ressources avec la valeur des vaisseaux stationnés sur cette planète ou lune (coût en ressources, 1:1:1).",
+    "settings.flights": "Flottes en vol",
+    "settings.flightsHint": "Sur la troisième ligne de chaque planète vos flottes en départ, en arrivée ou en retour, avec mission et nombre. Les attaques en approche restent en rouge.",
+    "settings.moves": "Déplacements",
+    "settings.movesHint": "Sur la planète qui se déplace : temps restant, destination et arrivée dans l'infobulle, cloche pour un rappel une heure avant. Lu en ouvrant la Vue d'ensemble de cette planète.",
     "settings.gameTipsHint": "La fiche avec données et liens que le jeu ouvre quand la souris s'arrête sur une planète ou une lune. Désactivée, la planète s'ouvre toujours d'un clic.",
     "settings.gameTips": "Fiche du jeu sur les planètes",
     "totals.sum": "Total",
@@ -5000,6 +5018,8 @@
     "dash.factPoints": "Punkte",
     "dash.nextRung": "Nach der nächsten Investition: {value} pro Tag",
     "dash.checks": "Zu prüfen",
+    "dash.move": "Umsiedlung von {name}",
+    "dash.moveWhen": "Ankunft {time} · in {left}",
     "dash.allGood": "Alles in Ordnung.",
     "dash.todoPlan": "Plan:",
     "dash.colBody": "Körper",
@@ -5652,6 +5672,10 @@
     "planetMenu.fleetHint": "Wert der Schiffe auf diesem Körper (Kosten in Rohstoffen, 1:1:1), Stand der letzten Datenaktualisierung",
     "settings.fleetPill": "Flottenwert",
     "settings.fleetPillHint": "Eine Pille unter den Rohstoffen mit dem Wert der Schiffe auf diesem Planeten oder Mond (Kosten in Rohstoffen, 1:1:1).",
+    "settings.flights": "Flotten unterwegs",
+    "settings.flightsHint": "In der dritten Zeile jedes Planeten deine abfliegenden, ankommenden oder zurückkehrenden Flotten, mit Mission und Anzahl. Ankommende Angriffe bleiben trotzdem rot.",
+    "settings.moves": "Umsiedlungen",
+    "settings.movesHint": "Auf dem umziehenden Planeten: verbleibende Zeit, Ziel und Ankunft im Tooltip, Glocke für eine Erinnerung eine Stunde vorher. Gelesen, wenn du die Übersicht dieses Planeten öffnest.",
     "settings.gameTipsHint": "Die Karte mit Daten und Links, die das Spiel öffnet, wenn der Mauszeiger auf einem Planeten oder Mond ruht. Aus: Der Planet öffnet sich weiterhin per Klick.",
     "settings.gameTips": "Spielkarte auf Planeten",
     "totals.sum": "Summe",
@@ -16119,6 +16143,8 @@ input.field { width: 190px; }
           row2(t("settings.totals"), t("settings.totalsHint"), yesNo(menu.showTotals, (v) => setMenu({ showTotals: v }))),
           row2(t("settings.totalView"), t("settings.totalViewHint"), choice([["msu", "MSU 3:2:1"], ["sum", "1:1:1"]], menu.totalView ?? "msu", (v) => setMenu({ totalView: v }), !menu.showTotals)),
           row2(t("settings.fleetPill"), t("settings.fleetPillHint"), yesNo(menu.showFleet === true, (v) => setMenu({ showFleet: v }))),
+          row2(t("settings.flights"), t("settings.flightsHint"), yesNo(menu.showFlights !== false, (v) => setMenu({ showFlights: v }))),
+          row2(t("settings.moves"), t("settings.movesHint"), yesNo(menu.showMoves !== false, (v) => setMenu({ showMoves: v }))),
           row2(t("settings.gameTips"), t("settings.gameTipsHint"), yesNo(menu.gameTips !== false, (v) => setMenu({ gameTips: v })))
         );
         const N = doc.defaultView?.Notification;
@@ -17545,8 +17571,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
         const third = el6(doc, "span", "fut-line3");
-        const flights = flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
-        const moving = moveChip(doc, entry.planetId, entry.name, o, !!flights);
+        const flights = o.settings.showFlights === false ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
+        const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, entry.name, o, !!flights);
         if (moving) {
           third.append(moving);
           entry.element.classList.add("fut-has-flights");
@@ -18047,6 +18073,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .alert-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alert-list b { color: var(--text-2); font-weight: 600; }
 .alert-list .more { color: var(--muted); }
+/* A relocation: its name and the reminder bell on one line, then the way, the arrival, the warning. */
+.alert .move-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.alert.move { align-items: stretch; }
+.alert.move .alert-list li { white-space: normal; }
+.alert .move-warn { color: var(--warn); }
 
 .table-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .table-head h3 { margin: 0; }
@@ -18568,7 +18599,26 @@ td.pos { color: var(--ok); }
     const movesCard = buildOrderCard(ctx, order);
     const checks = h3("div", "card");
     checks.append(h3("h3", "", t("dash.checks")));
-    if (!alerts.length) checks.append(h3("p", "ok", t("dash.allGood")));
+    for (const m of o.moves ?? []) {
+      const item = h3("div", `alert move${m.warn ? " warn" : ""}`);
+      const head = h3("div", "move-head");
+      head.append(h3("strong", "", t("dash.move", { name: m.name })));
+      if (m.reminder && o.moveBell) head.append(o.moveBell(m.reminder));
+      const list = h3("ul", "alert-list");
+      const way = h3("li");
+      way.append(h3("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
+      const when = h3("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
+      when.title = new Date(m.end).toLocaleString(o.locale);
+      list.append(way, when);
+      if (m.warn) {
+        const w = h3("li", "move-warn", m.warn);
+        w.title = m.warn;
+        list.append(w);
+      }
+      item.append(head, list);
+      checks.append(item);
+    }
+    if (!alerts.length && !o.moves?.length) checks.append(h3("p", "ok", t("dash.allGood")));
     for (const a of alerts) {
       const item = h3("div", `alert ${a.level}`);
       item.append(h3("span", "dot"));
@@ -23001,7 +23051,9 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       showFleet: store.get("planetMenu.fleet", false),
       totalView: store.get("planetMenu.totalView", "msu") === "sum" ? "sum" : "msu",
       // The game's own card on planets and moons (on unless the player switched it off).
-      gameTips: store.get("planetMenu.gameTips", true)
+      gameTips: store.get("planetMenu.gameTips", true),
+      showFlights: store.get("planetMenu.flights", true),
+      showMoves: store.get("planetMenu.moves", true)
     };
     const planMarks = () => {
       const plan = store.get(PLAN_KEY, {});
@@ -23061,6 +23113,8 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
             store.set("planetMenu.fleet", next.showFleet === true);
             store.set("planetMenu.totalView", next.totalView ?? "msu");
             store.set("planetMenu.gameTips", next.gameTips !== false);
+            store.set("planetMenu.flights", next.showFlights !== false);
+            store.set("planetMenu.moves", next.showMoves !== false);
             draw();
           }
         },
@@ -23108,6 +23162,16 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       });
       offerGuides(guide, ["settings"]);
     };
+    const moveViews = () => {
+      const list2 = readPlanetList(document);
+      const fleets = store.get(EVENTS_KEY, null)?.list ?? [];
+      return Object.entries(moves).flatMap(([id, move]) => {
+        const entry = list2.find((e) => String(e.planetId) === id);
+        const endLocal = move.end - serverOffset;
+        if (!entry || endLocal <= Date.now()) return [];
+        return [{ planetId: Number(id), name: entry.name, coords: entry.coords, move, endLocal, clash: fleetsAfterMove(fleets, entry.coords, endLocal) }];
+      });
+    };
     const ownPlaces = () => new Set(readPlanetList(document).flatMap((e) => [...e.planetId ? [`${e.coords}|p`] : [], ...e.moonId ? [`${e.coords}|m`] : []]));
     const openDash = () => {
       openDashboard({
@@ -23117,6 +23181,15 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         score: store.get(SCORE_KEY, null),
         history: store.get(HISTORY_KEY, []),
         bell: (r) => bellButton(document, store, t, r),
+        moves: moveViews().map((v) => ({
+          name: v.name,
+          from: v.coords,
+          to: v.move.to,
+          end: v.endLocal,
+          warn: v.clash ? t("move.clash") : v.move.problem,
+          reminder: moveReminder(v.planetId, v.move, v.name, t, Date.now() + serverOffset)
+        })),
+        moveBell: (r) => moveBell(document, store, t, r, "fut-bell"),
         queues,
         names: techNames,
         lfSlots,
@@ -23197,10 +23270,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
         moves,
         offset: serverOffset,
-        moveClash: new Set(Object.keys(moves).filter((id) => {
-          const coords = readPlanetList(document).find((e) => String(e.planetId) === id)?.coords;
-          return !!coords && fleetsAfterMove(store.get(EVENTS_KEY, null)?.list ?? [], coords, moves[id].end - serverOffset);
-        })),
+        moveClash: new Set(moveViews().filter((v) => v.clash).map((v) => String(v.planetId))),
         moveBell: (planetId, move, name) => {
           const r = moveReminder(planetId, move, name, t, Date.now() + serverOffset);
           return r ? moveBell(document, store, t, r, "fut-move-bell") : null;
