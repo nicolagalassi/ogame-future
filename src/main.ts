@@ -464,10 +464,6 @@ async function bootstrap(): Promise<void> {
       moves,
       offset: serverOffset,
       moveClash: new Set(moveViews().filter((v) => v.clash).map((v) => String(v.planetId))),
-      moveBell: (planetId, move, name) => {
-        const r = moveReminder(planetId, move, name, t, Date.now() + serverOffset);
-        return r ? moveBell(document, store, t, r, 'fut-move-bell') : null;
-      },
       settings,
       now: Date.now(),
       locale,

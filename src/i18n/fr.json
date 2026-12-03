@@ -689,7 +689,7 @@
   "settings.flights": "Flottes en vol",
   "settings.flightsHint": "Sur la troisième ligne de chaque planète vos flottes en départ, en arrivée ou en retour, avec mission et nombre. Les attaques en approche restent en rouge.",
   "settings.moves": "Déplacements",
-  "settings.movesHint": "Sur la planète qui se déplace : temps restant, destination et arrivée dans l'infobulle, cloche pour un rappel une heure avant. Lu en ouvrant la Vue d'ensemble de cette planète.",
+  "settings.movesHint": "Sur la planète qui se déplace : icône et temps restant (en orange si quelque chose l'empêche), destination et arrivée dans l'infobulle. La cloche du rappel est dans la Vue d'ensemble de la planète et dans le Tableau de bord. Lu en ouvrant la Vue d'ensemble de cette planète.",
   "settings.dockGroup": "Journal sous le menu",
   "settings.dockView": "Vue",
   "settings.dockViewHint": "Ce que montre la carte Journal sous le menu du jeu.",

@@ -689,7 +689,7 @@
   "settings.flights": "Flotte in volo",
   "settings.flightsHint": "Sulla terza riga di ogni pianeta le tue flotte in partenza, in arrivo o di ritorno, con missione e numero. Gli attacchi in arrivo restano comunque in rosso.",
   "settings.moves": "Trasferimenti",
-  "settings.movesHint": "Sul pianeta che si sta trasferendo: tempo che manca, destinazione e arrivo nel suggerimento, campanella per l'avviso un'ora prima. Si legge aprendo il Riepilogo di quel pianeta.",
+  "settings.movesHint": "Sul pianeta che si sta trasferendo: icona e tempo che manca (in arancione se qualcosa lo ferma), destinazione e arrivo nel suggerimento. La campanella per l'avviso è nel Riepilogo del pianeta e nella Dashboard. Si legge aprendo il Riepilogo di quel pianeta.",
   "settings.dockGroup": "Diario sotto il menu",
   "settings.dockView": "Vista",
   "settings.dockViewHint": "Cosa mostra il riquadro Diario sotto il menu del gioco.",

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fleetsAfterMove, MOVE_REMIND_BEFORE, readPlanetMove, recordPlanetMove } from '../src/data/planet-move';
 import { decorateOverviewMove, moveReminder } from '../src/modules/planet-move';
 import { readPlanetList } from '../src/data/planet-list';
+import { icon } from '../src/core/icons';
 import { renderPlanetMenu } from '../src/modules/planet-menu';
 import { closeDashboard, openDashboard } from '../src/modules/dashboard';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -96,33 +97,33 @@ describe('planet relocation', () => {
     expect(document.querySelectorAll('.cancelMove')).toHaveLength(1);
   });
 
-  it('shows the relocation on the moving planet of the menu: time left, where and when in the tooltip, the bell', () => {
+  it('shows the relocation on the moving planet of the menu: icon and time left, where and when in the tooltip, no bell', () => {
     document.body.innerHTML = PLANET_LIST_HTML;
-    const bell = vi.fn(() => document.createElement('button'));
     const now = 1_000_000;
     renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now, locale: 'it', t, onSync: vi.fn(async () => true),
-      moves: { 1: { to: '1:473:4', end: now + 5_000 + 2 * 3_600_000 + 5 * 60_000, problem: 'Flotte attive' } }, offset: 5_000, moveBell: bell });
+      moves: { 1: { to: '1:473:4', end: now + 5_000 + 2 * 3_600_000 + 5 * 60_000, problem: 'Flotte attive' } }, offset: 5_000 });
     const chip = document.querySelector<HTMLElement>('#planet-1 .fut-line3 .fut-move')!;
     expect(chip.querySelector('.t')!.textContent).toBe('2h 05m');
     expect(chip.title).toMatch(/^Trasferimento verso \[1:473:4\], arrivo .+\nFlotte attive$/);
+    // A problem turns the time orange; the icon stays the relocation's (no warning triangle), the reason in the tooltip.
     expect(chip.classList.contains('fut-move-warn')).toBe(true);
-    expect(bell).toHaveBeenCalledWith(1, expect.objectContaining({ to: '1:473:4' }), 'Yolen');
+    expect(chip.querySelector('svg')!.outerHTML).toBe(icon(document, 'swap', 11).outerHTML);
+    // The bell lives on the overview and in the Dashboard: the menu is full enough (Nicola, 2026-12-03).
+    expect(document.querySelector('#planet-1 button')).toBeNull();
     expect(document.querySelector('#planet-1')!.classList.contains('fut-has-flights')).toBe(true);
     expect(document.querySelector('#planet-3 .fut-move')).toBeNull();
   });
 
-  it('shrinks to the hours and leaves the bell to the overview when fleets in flight share the line', () => {
+  it('shrinks to the hours when fleets in flight share the line', () => {
     document.body.innerHTML = PLANET_LIST_HTML;
     const entries = readPlanetList(document);
     const e = entries.find((x) => x.planetId === 1)!;
-    const bell = vi.fn(() => document.createElement('button'));
     const events = new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: 3_000 }] }]]);
     renderPlanetMenu({ doc: document, entries, snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), events,
-      moves: { 1: { to: '1:473:4', end: 23 * 3_600_000 + 52 * 60_000, problem: null } }, moveBell: bell });
+      moves: { 1: { to: '1:473:4', end: 23 * 3_600_000 + 52 * 60_000, problem: null } } });
     const line = document.querySelector('#planet-1 .fut-line3')!;
     expect(line.querySelector('.fut-move .t')!.textContent).toBe('23h');
     expect(line.querySelector('.fut-move')!.getAttribute('title')).toMatch(/^Trasferimento verso \[1:473:4\]/);
-    expect(bell).not.toHaveBeenCalled();
     expect(line.querySelector('.fut-flights .fut-fl')).not.toBeNull();
   });
 
