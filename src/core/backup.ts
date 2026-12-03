@@ -10,8 +10,8 @@ const PREFIX = 'future:';
 const VERSION = 1;
 /**
  * Never written to a file the player may share: PTRE's team key (data/ptre TEAM_KEY) opens the whole
- * team's data, and the OStats key (data/ostats OSTATS_KEY) spends the player's own allowance: both are
- * like a password (AGENTS.md §1.9).
+ * team's data, like a password (AGENTS.md §1.9). 'ostats.key' is the OStats API key that 0.3.222 let
+ * the player save (removed in 0.3.223): it may still sit in their storage, so it stays out of backups too.
  */
 const SECRETS = ['ptre.teamKey', 'ostats.key'];
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`));

@@ -131,3 +131,21 @@ Nell'ordine:
 - [ ] Nessuna azione multipla da 1 click (§1.1); nessuna azione schedulata (§1.2).
 - [ ] Se esce dato dalla macchina o si scrapa il gioco: toleration da sottoporre (§5).
 - [ ] API pubbliche dal server dell'universo e **in cache**; rapporti/statistiche solo via proxy (§6).
+
+---
+
+## PTRE `api_get_ranks.php`: quando legge la classifica (verificato il 2026-12-03)
+
+Una lettura al giorno, alla **mezzanotte locale della comunità** dell'universo (`timestamp` tondo all'ora), uguale per tutti i giocatori di quell'universo. È il riferimento dei «punti da mezzanotte» nella Classifica (`src/data/ptre.ts`); il fuso del browser del giocatore non conta.
+
+| Comunità | Lettura (UTC) |
+|---|---|
+| it, de, es, fr, pl, nl, dk, cz, sk, hu, hr, si | 23:00 (Europa centrale) |
+| en, pt | 00:00 |
+| gr, ro | 22:00 |
+| tr, ru | 21:00 |
+| jp | 15:00 · tw 16:00 |
+| ar 03:00 · us 05:00 (New York) · mx 06:00 | |
+| br | 04:00: un'ora dopo la mezzanotte di Brasília |
+
+Universi chiusi o accorpati restano all'ultima lettura (s269-it: 1/12). OGame pubblica `highscore.xml` una volta l'ora, quindi i punti di PTRE possono essere fino a un'ora più vecchi dell'etichetta. OStats (API a pagamento, una lettura l'ora) è stato provato in 0.3.222 e tolto in 0.3.223: PTRE copre già tutte le comunità.

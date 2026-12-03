@@ -23,12 +23,11 @@ import { followViewport, revealActiveTabs } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
-import { normalOstatsKey, OSTATS_KEY, OSTATS_MIDNIGHT, OSTATS_MISS } from '../../data/ostats';
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'bodies' | 'keys' | 'data' | 'ptre' | 'ostats' | 'guide';
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'bodies', 'keys', 'data', 'ptre', 'ostats', 'guide'];
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'bodies' | 'keys' | 'data' | 'ptre' | 'guide';
+const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'bodies', 'keys', 'data', 'ptre', 'guide'];
 
 export interface SettingsOptions {
   doc: Document;
@@ -459,60 +458,6 @@ export function openSettings(o: SettingsOptions): void {
     return rows;
   };
 
-  /**
-   * OStats: the player's own API key, for the points at midnight on the highscore page (data/ostats).
-   * COMPLIANCE (AGENTS.md §1.9): nothing goes to OStats until the player saves a key here; the key stays
-   * in this browser (never in a backup file) and only the universe and the midnight time are sent with it.
-   */
-  const ostatsRows = (): HTMLElement[] => {
-    const key = normalOstatsKey(store.get<string>(OSTATS_KEY, ''));
-    const intro = el('div', 'notes fut-ptre-intro');
-    for (const line of t('ostats.consent').split('\n')) intro.append(el('p', '', line));
-    const link = el('a', '', t('ostats.open'));
-    link.href = 'https://developer.ostats.eu/';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    intro.append(link);
-    const box = el('span', 'control');
-    if (key) {
-      // Only the last four characters: enough to tell two keys apart.
-      const shown = el('span', 'fut-ptre-key', `osk_••••${key.slice(-4)}`);
-      const drop = el('button', 'seg', t('ptre.remove'));
-      drop.type = 'button';
-      drop.addEventListener('click', () => {
-        for (const k of [OSTATS_KEY, OSTATS_MIDNIGHT, OSTATS_MISS]) store.delete(k);
-        status = t('ostats.removed');
-        draw();
-      });
-      box.append(shown, drop);
-    } else {
-      const input = el('input', 'field');
-      input.type = 'password';
-      input.autocomplete = 'off';
-      input.placeholder = 'osk_…';
-      input.setAttribute('aria-label', t('ostats.key'));
-      input.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter') save.click();
-      });
-      const save = el('button', 'seg', t('ptre.keySave'));
-      save.type = 'button';
-      save.addEventListener('click', () => {
-        const next = normalOstatsKey(input.value);
-        if (next) {
-          store.set(OSTATS_KEY, next);
-          store.delete(OSTATS_MISS);
-        }
-        status = next ? t('ostats.keySaved') : t('ostats.keyBad');
-        draw();
-      });
-      box.append(input, save);
-    }
-    const st = el('div', 'status', status);
-    st.setAttribute('role', 'status');
-    return [intro, row(t('ostats.key'), t(key ? 'ostats.keyOnHint' : 'ostats.keyHint'), box), st];
-  };
-
   const keyRows = (): HTMLElement[] => {
     const map = keymap(store);
     const out: HTMLElement[] = [
@@ -723,8 +668,6 @@ export function openSettings(o: SettingsOptions): void {
       body.append(...keyRows());
     } else if (section === 'ptre') {
       body.append(...ptreRows());
-    } else if (section === 'ostats') {
-      body.append(...ostatsRows());
     } else if (section === 'guide' && o.guide) {
       body.append(...o.guide(draw));
     } else {

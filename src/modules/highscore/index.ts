@@ -1,22 +1,18 @@
 import { WINDOW_TOKENS } from '../../core/sheet';
 /**
- * Highscore page (players): on the total points, under each score the difference from OStats' reading
- * at midnight when the player saved an OStats key (data/ostats), otherwise from PTRE's last snapshot
- * (green up, red down) with its age in the column header, as OGLight shows it; a cleaner
+ * Highscore page (players): on the total points, under each score the difference from PTRE's last
+ * snapshot (green up, red down) with its age in the column header, as OGLight shows it; a cleaner
  * table in OGLight's manner (compact rows for everyone, small pictures, hairlines, quieter row
  * colours, honour points kept but quiet); the player flag of Future's targets beside the game's
  * "i" button; the player card on each name (modules/player-card); a button back to the top.
  *
- * COMPLIANCE: reads the page the player opened, Future's stored data, OStats' midnight reading
- * (data/ostats: 'user-view', once a day, no cookies) or PTRE's ranking (data/ptre: 'user-view', at most
- * every 6 hours, no cookies). The flag only edits Future's own list.
+ * COMPLIANCE: reads the page the player opened, Future's stored data and PTRE's ranking
+ * (data/ptre: 'user-view', at most every 6 hours, no cookies). The flag only edits Future's own list.
  */
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { readHighscore } from '../../data/highscore';
 import { ptreRanks, type PtreRanks } from '../../data/ptre';
-import { ostatsMidnight } from '../../data/ostats';
-import { ostatsUrl } from '../footer-links';
 import type { NetworkGuard } from '../../core/guard';
 import { icon } from '../../core/icons';
 import { ensureMarksStyle, flagButton } from '../marks/picker';
@@ -35,18 +31,8 @@ export interface HighscoreOptions {
   now?: () => number;
 }
 
-/** Where the points to compare with come from. */
-type Snapshot = PtreRanks & { source: 'ostats' | 'ptre' };
-/** The snapshot for this page (per store): missing = not asked yet, null = asked, nothing usable. */
-const seen = new WeakMap<Store, Snapshot | null>();
-
-/** OStats' reading at midnight when the player has a key and OStats answers, otherwise PTRE's snapshot. */
-async function snapshot(deps: { guard: NetworkGuard; store: Store; host: string; now: number }): Promise<Snapshot | null> {
-  const o = await ostatsMidnight(deps);
-  if (o) return { ...o, source: 'ostats' };
-  const p = await ptreRanks(deps);
-  return p ? { ...p, source: 'ptre' } : null;
-}
+/** PTRE's snapshot for this page (per store): missing = not asked yet, null = asked, nothing usable. */
+const ptreSeen = new WeakMap<Store, PtreRanks | null>();
 
 export const isHighscorePage = (doc: Document) => new URL(doc.location?.href ?? 'http://x/').searchParams.get('component') === 'highscore';
 
@@ -58,8 +44,6 @@ const CSS = `
 #ranks .fut-hs-gap { display: block; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 #ranks .fut-hs-gap.up { color: var(--fut-up); } #ranks .fut-hs-gap.down { color: var(--fut-down); }
 #ranks .fut-hs-age { margin-left: 4px; color: var(--fut-mute); font-weight: 400; }
-#ranks a.fut-hs-age { text-decoration: none; } #ranks a.fut-hs-age:focus-visible { color: var(--fut-link); text-decoration: underline; }
-@media (hover: hover) and (pointer: fine) { #ranks a.fut-hs-age:hover { color: var(--fut-link); text-decoration: underline; } }
 /* A cleaner table, as OGLight's: no cell borders, one hairline between rows, the game's row colours
    (own, alliance) kept but quieter, every row compact with a small picture. */
 #ranks tbody tr > td { border: 0 !important; border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important; box-shadow: inset 0 0 0 9999px rgba(6, 10, 16, 0.45); padding-top: 2px !important; padding-bottom: 2px !important; line-height: 1.25; vertical-align: middle; }
@@ -100,32 +84,23 @@ export function decorateHighscore(o: HighscoreOptions): void {
   const now = o.now?.() ?? Date.now();
   // The old note above the table (points since midnight) is gone.
   doc.querySelector('.fut-hs-note')?.remove();
-  if (total && !seen.has(store) && o.guard) {
-    seen.set(store, null);
-    void snapshot({ guard: o.guard, store, host: doc.location.host, now })
-      .then((r) => { seen.set(store, r); })
+  if (total && !ptreSeen.has(store) && o.guard) {
+    ptreSeen.set(store, null);
+    void ptreRanks({ guard: o.guard, store, host: doc.location.host, now })
+      .then((r) => { ptreSeen.set(store, r); })
       .catch(() => {})
       .finally(() => decorateHighscore(o));
   }
-  const snap = total ? (seen.get(store) ?? null) : null;
-  const ostats = snap?.source === 'ostats';
+  const snap = total ? (ptreSeen.get(store) ?? null) : null;
   const since = snap ? new Date(snap.at).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-  // Column header: how old the snapshot is, as OGLight writes it: "(Δ 15h)". OStats' data carries its
-  // name and a link to ostats.eu, as its terms ask.
+  // Column header: how old PTRE's snapshot is, as OGLight writes it: "(Δ 15h)".
   const head = doc.querySelector('#ranks thead .score, #ranks tr:first-child > .score');
   head?.querySelector('.fut-hs-age')?.remove();
   if (head && snap) {
-    const delta = `Δ ${Math.max(0, Math.floor((now - snap.at) / 3_600_000))}h`;
-    const age = doc.createElement(ostats ? 'a' : 'span');
+    const age = doc.createElement('span');
     age.className = 'fut-hs-age';
-    age.textContent = ostats ? `(OStats · ${delta})` : `(${delta})`;
-    age.title = t(ostats ? 'hs.ostatsAge' : 'hs.ptreAge', { time: since });
-    if (ostats) {
-      const link = age as HTMLAnchorElement;
-      link.href = ostatsUrl(doc.location.host);
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    }
+    age.textContent = `(Δ ${Math.max(0, Math.floor((now - snap.at) / 3_600_000))}h)`;
+    age.title = t('hs.ptreAge', { time: since });
     head.append(age);
   }
 
@@ -133,7 +108,7 @@ export function decorateHighscore(o: HighscoreOptions): void {
     r.row.querySelectorAll('.fut-hs-gap').forEach((n) => n.remove());
     r.row.classList.toggle('fut-hs-top', r.rank <= 3);
     const scoreCell = r.row.querySelector('td.score');
-    // Points since the snapshot: score on the page now − score at the snapshot.
+    // Points since PTRE's snapshot: score on the page now − score at the snapshot.
     const base = snap?.scores[String(r.playerId)];
     // Nothing under the score when the player has not moved: only who moved stands out.
     if (scoreCell && base !== undefined && r.score !== base) {
@@ -141,7 +116,7 @@ export function decorateHighscore(o: HighscoreOptions): void {
       const g = doc.createElement('span');
       g.className = `fut-hs-gap ${made > 0 ? 'up' : 'down'}`;
       g.textContent = made > 0 ? `+${fmt(made)}` : `−${fmt(-made)}`;
-      g.title = t(ostats ? 'hs.sinceOstats' : 'hs.sincePtre', { n: made.toLocaleString(locale), time: since });
+      g.title = t('hs.sincePtre', { n: made.toLocaleString(locale), time: since });
       scoreCell.append(g);
     }
     // The flag sits at the outer edge of the name cell, right next to the game's "i" column, as
