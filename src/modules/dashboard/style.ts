@@ -46,6 +46,11 @@ export const DASHBOARD_CSS = `
 .alert-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alert-list b { color: var(--text-2); font-weight: 600; }
 .alert-list .more { color: var(--muted); }
+/* A relocation: its name and the reminder bell on one line, then the way, the arrival, the warning. */
+.alert .move-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.alert.move { align-items: stretch; }
+.alert.move .alert-list li { white-space: normal; }
+.alert .move-warn { color: var(--warn); }
 
 .table-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .table-head h3 { margin: 0; }

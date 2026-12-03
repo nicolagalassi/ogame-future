@@ -233,6 +233,8 @@ async function bootstrap(): Promise<void> {
     totalView: store.get<string>('planetMenu.totalView', 'msu') === 'sum' ? 'sum' : 'msu',
     // The game's own card on planets and moons (on unless the player switched it off).
     gameTips: store.get<boolean>('planetMenu.gameTips', true),
+    showFlights: store.get<boolean>('planetMenu.flights', true),
+    showMoves: store.get<boolean>('planetMenu.moves', true),
   };
   /** Per planned body: what is planned and where its resources stand (shown in the planet list). */
   const planMarks = (): Record<string, PlanMark> => {
@@ -298,6 +300,8 @@ async function bootstrap(): Promise<void> {
           store.set('planetMenu.fleet', next.showFleet === true);
           store.set('planetMenu.totalView', next.totalView ?? 'msu');
           store.set('planetMenu.gameTips', next.gameTips !== false);
+          store.set('planetMenu.flights', next.showFlights !== false);
+          store.set('planetMenu.moves', next.showMoves !== false);
           draw();
         },
       },
@@ -343,6 +347,17 @@ async function bootstrap(): Promise<void> {
     });
     offerGuides(guide, ['settings']);
   };
+  /** Relocations still to land, as the menu and the dashboard show them: the planet, its arrival (local clock), and whether an own fleet would break it off. */
+  const moveViews = () => {
+    const list = readPlanetList(document);
+    const fleets = store.get<Events | null>(EVENTS_KEY, null)?.list ?? [];
+    return Object.entries(moves).flatMap(([id, move]) => {
+      const entry = list.find((e) => String(e.planetId) === id);
+      const endLocal = move.end - serverOffset;
+      if (!entry || endLocal <= Date.now()) return [];
+      return [{ planetId: Number(id), name: entry.name, coords: entry.coords, move, endLocal, clash: fleetsAfterMove(fleets, entry.coords, endLocal) }];
+    });
+  };
   /** The player's planets and moons as event-list places (`coords|p`, `coords|m`). */
   const ownPlaces = () => new Set(readPlanetList(document).flatMap((e) => [...(e.planetId ? [`${e.coords}|p`] : []), ...(e.moonId ? [`${e.coords}|m`] : [])]));
   // The windows, opened from the planet menu, the dock and the Guide tab; each offers its guide the first time.
@@ -354,6 +369,15 @@ async function bootstrap(): Promise<void> {
       score: store.get<Score | null>(SCORE_KEY, null),
       history: store.get<History>(HISTORY_KEY, []),
       bell: (r) => bellButton(document, store, t, r),
+      moves: moveViews().map((v) => ({
+        name: v.name,
+        from: v.coords,
+        to: v.move.to,
+        end: v.endLocal,
+        warn: v.clash ? t('move.clash') : v.move.problem,
+        reminder: moveReminder(v.planetId, v.move, v.name, t, Date.now() + serverOffset),
+      })),
+      moveBell: (r) => moveBell(document, store, t, r, 'fut-bell'),
       queues,
       names: techNames,
       lfSlots,
@@ -437,10 +461,7 @@ async function bootstrap(): Promise<void> {
       events: eventsByBody(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
       moves,
       offset: serverOffset,
-      moveClash: new Set(Object.keys(moves).filter((id) => {
-        const coords = readPlanetList(document).find((e) => String(e.planetId) === id)?.coords;
-        return !!coords && fleetsAfterMove(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], coords, moves[id]!.end - serverOffset);
-      })),
+      moveClash: new Set(moveViews().filter((v) => v.clash).map((v) => String(v.planetId))),
       moveBell: (planetId, move, name) => {
         const r = moveReminder(planetId, move, name, t, Date.now() + serverOffset);
         return r ? moveBell(document, store, t, r, 'fut-move-bell') : null;

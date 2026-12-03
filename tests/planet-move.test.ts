@@ -5,6 +5,7 @@ import { fleetsAfterMove, MOVE_REMIND_BEFORE, readPlanetMove, recordPlanetMove }
 import { decorateOverviewMove, moveReminder } from '../src/modules/planet-move';
 import { readPlanetList } from '../src/data/planet-list';
 import { renderPlanetMenu } from '../src/modules/planet-menu';
+import { closeDashboard, openDashboard } from '../src/modules/dashboard';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
 import { REMINDERS_KEY, type Reminder } from '../src/engines/reminders';
@@ -132,5 +133,37 @@ describe('planet relocation', () => {
     const chip = document.querySelector<HTMLElement>('#planet-1 .fut-move')!;
     expect(chip.classList.contains('fut-move-warn')).toBe(true);
     expect(chip.title).toMatch(/ancora in volo all'arrivo/);
+  });
+
+  it('leaves fleets and relocations off the menu when the player switched them off', () => {
+    document.body.innerHTML = PLANET_LIST_HTML;
+    const entries = readPlanetList(document);
+    const e = entries.find((x) => x.planetId === 1)!;
+    const events = new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: 3_000 }] }]]);
+    const moves = { 1: { to: '1:473:4', end: 7_200_000, problem: null } };
+    const draw = (settings: { showFlights?: boolean; showMoves?: boolean }) =>
+      renderPlanetMenu({ doc: document, entries, snapshot: SNAPSHOT, settings: { showTotals: true, ...settings }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), events, moves });
+    draw({ showFlights: false });
+    expect(document.querySelector('#planet-1 .fut-flights')).toBeNull();
+    // Alone on the line again: the full time.
+    expect(document.querySelector('#planet-1 .fut-move .t')!.textContent).toBe('2h 00m');
+    draw({ showMoves: false });
+    expect(document.querySelector('#planet-1 .fut-move')).toBeNull();
+    expect(document.querySelector('#planet-1 .fut-flights')).not.toBeNull();
+  });
+
+  it('lists the relocation first in the dashboard «Da controllare», with way, arrival, warning and bell', () => {
+    document.body.innerHTML = PLANET_LIST_HTML;
+    const now = new Date(2026, 11, 3, 17, 50).getTime();
+    const bell = vi.fn(() => document.createElement('button'));
+    openDashboard({ doc: document, snapshot: SNAPSHOT, entries: readPlanetList(document), score: null, now, locale: 'it', t, moveBell: bell,
+      moves: [{ name: 'Roshar', from: '1:473:7', to: '1:473:4', end: now + 23 * 3_600_000 + 45 * 60_000, warn: 'Flotte attive', reminder: { id: 'move:1:1', label: 'x', at: 1 } }] });
+    const card = document.getElementById('fut-dashboard')!.shadowRoot!.querySelector('.alert.move')!;
+    expect(card.classList.contains('warn')).toBe(true);
+    expect(card.querySelector('strong')!.textContent).toBe('Trasferimento di Roshar');
+    expect([...card.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['[1:473:7] → [1:473:4]', expect.stringMatching(/^arrivo .+ · tra 23h 45m$/), 'Flotte attive']);
+    expect(bell).toHaveBeenCalledOnce();
+    expect(card.previousElementSibling?.tagName).toBe('H3');
+    closeDashboard(document);
   });
 });
