@@ -137,6 +137,26 @@ describe('expedition share calculator', () => {
     expect(store.get('ptre.teamKey', null)).toBeNull();
   });
 
+  it('OStats: the key is checked, kept masked, removed on request with its readings', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    const w = open(store);
+    w.tab('OStats').click();
+    const input = () => w.root.querySelector<HTMLInputElement>('input[type="password"]')!;
+    input().value = 'TM-AAAA-BBBB-CCCC-DDDD';
+    w.seg('Salva', 'Chiave API').click();
+    expect(w.root.querySelector('.status')!.textContent).toMatch(/^Non è una chiave OStats/);
+    expect(store.get('ostats.key', null)).toBeNull();
+    input().value = '  osk_test00000000000000Wxyz ';
+    w.seg('Salva', 'Chiave API').click();
+    expect(store.get('ostats.key', null)).toBe('osk_test00000000000000Wxyz');
+    expect(w.root.querySelector('.fut-ptre-key')!.textContent).toBe('osk_••••Wxyz');
+    expect(w.root.textContent).not.toContain('test0000');
+    store.set('ostats.midnight', { midnight: 1 });
+    w.seg('Rimuovi', 'Chiave API').click();
+    expect(store.get('ostats.key', null)).toBeNull();
+    expect(store.get('ostats.midnight', null)).toBeNull();
+  });
+
   it('resets only on the second press, and «Annulla» leaves everything as it was', () => {
     const reset = vi.fn((kind: string) => `fatto ${kind}`);
     const w = open(new Store(new MemoryStore(), 'x'), { backup: { onExport: () => 0, onImport: () => 0 }, reset });

@@ -55,6 +55,22 @@ describe('NetworkGuard', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("reaches OStats only for its past highscore, only from the page the player opened, without cookies or the key in the log", async () => {
+    const fetchImpl = ok();
+    const guard = new NetworkGuard(fetchImpl, ORIGIN);
+    guard.closePageLoadWindow();
+    const snap = 'https://api.ostats.eu/v1/universes/s281-it/highscore-snapshot?category=1&type=0&at=2026-12-02T23%3A00%3A00.000Z';
+    await guard.request(snap, 'user-view', { headers: { Authorization: 'Bearer osk_test0000000000000000' } });
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ credentials: 'omit', headers: { Authorization: 'Bearer osk_test0000000000000000' } });
+    await expect(guard.request(snap, 'user-sync')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(snap, 'user-browse')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://api.ostats.eu/v1/universes/s281-it/players', 'user-view')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://api.ostats.eu/v1/universes/s281-it/../s281-it/players/1/history', 'user-view')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request('https://evil.example/v1/universes/s281-it/highscore-snapshot', 'user-view')).rejects.toBeInstanceOf(GuardError);
+    expect(JSON.stringify(guard.log)).not.toContain('osk_');
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
   it("calls the team's PTRE only from a click, only on its listed scripts, and never logs the team key", async () => {
     const fetchImpl = ok();
     const guard = new NetworkGuard(fetchImpl, ORIGIN);
