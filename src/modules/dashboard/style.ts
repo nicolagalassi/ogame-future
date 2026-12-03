@@ -109,7 +109,11 @@ td.queue { white-space: nowrap; }
 
 /* Level tables: first column stays put while the rest scrolls. */
 .matrix th.col { vertical-align: bottom; white-space: normal; min-width: 44px; max-width: 74px; padding: 6px 4px; line-height: 1.2; }
-.matrix th.col .pic { margin-left: auto; }
+.matrix th.col .pic { margin: 0 auto; }
+/* Every figure centred under its picture or label, digits of one width: a column reads as one straight line. */
+.matrix th.num, .matrix td.num { text-align: center; }
+.matrix td.num { font: 600 condensed 13px var(--display); font-variant-numeric: tabular-nums; }
+.matrix tbody td.num:not(.m):not(.c):not(.d):not(.zero):not(.top) { color: var(--text); }
 /* The game's pictures: column heads, rows, tiles. */
 .pic { display: block; flex: none; border-radius: 4px; object-fit: cover; background: var(--line-soft); }
 span.pic { display: inline-block !important; }
@@ -135,7 +139,7 @@ td.guess { font-style: italic; opacity: 0.7; }
 .matrix.lf { table-layout: fixed; min-width: calc(230px + var(--cols, 1) * 52px); }
 .matrix.lf col.name-col { width: 230px; }
 .matrix.lf th.col { min-width: 0; max-width: none; }
-.matrix.lf .col-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: right; overflow-wrap: anywhere; hyphens: none; }
+.matrix.lf .col-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; overflow-wrap: anywhere; hyphens: none; }
 .matrix.lf td.tech { max-width: none; }
 .matrix.lf td { padding-top: 2px; padding-bottom: 2px; }
 
