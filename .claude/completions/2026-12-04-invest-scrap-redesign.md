@@ -16,3 +16,9 @@
 ## Prova
 - Anteprima locale (26 pianeti, flotta piena e ridotta) a 1280×900 e 390×844 touch: Investimenti (chiuso, opzioni aperte), Riepilogo, Rottamatore (pieno, poche navi, menu aperto). Nessuno scorrimento orizzontale sul telefono.
 - Non provato in gioco (browser di sviluppo spento).
+
+## Seguito (0.3.233)
+- La lista Investimenti si ripiega su tre righe sotto i 900px di finestra (a 844px, telefono orizzontale, «Dove» restava largo 85px e la lista sbordava); colonna Rientro a 120px (gli intervalli come «94,7–96,8 g» sbordavano a 1000px).
+- Rottamatore: scheda vuota senza altezza minima quando non ci sono unità; tooltip del deposito tolto quando la resa torna a starci.
+- Lista Investimenti: niente ruoli di tabella a metà; intestazione nascosta ai lettori di schermo, ogni cifra ha l'etichetta della sua risorsa.
+- Verificato anche: navi e difese affiancate a 1280 senza scorrimento; la guida «?» punta solo alle schede.

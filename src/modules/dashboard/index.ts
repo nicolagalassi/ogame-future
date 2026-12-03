@@ -922,7 +922,6 @@ function investRow(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
   const { t } = ctx.o;
   const m = g.first;
   const row = h('div', 'inv-row');
-  row.setAttribute('role', 'row');
   row.append(h('span', 'inv-n', String(i + 1)));
   const what = h('div', 'inv-what');
   what.append(ctx.pic(m.id, 28) ?? techIconEl(document, undefined, 28, 'pic'));
@@ -951,7 +950,10 @@ function investRow(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
   const cost = h('div', 'inv-cost');
   for (const [k, v] of [['m', total.metal], ['c', total.crystal], ['d', total.deuterium]] as const) {
     const cell = h('span', `inv-res ${k}`);
-    if (v) cell.append(resToken(document, k, 12), h('span', '', ctx.fmt(v)));
+    if (v) {
+      cell.append(resToken(document, k, 12), h('span', '', ctx.fmt(v)));
+      cell.setAttribute('aria-label', `${t(`res.${({ m: 'metal', c: 'crystal', d: 'deuterium' } as const)[k]}`)} ${ctx.fmt(v)}`);
+    }
     else cell.classList.add('none');
     cost.append(cell);
   }
@@ -1104,10 +1106,9 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
   }
   // One table: every figure in its column, read top to bottom, best payback first.
   const list = h('div', 'inv-list');
-  list.setAttribute('role', 'table');
-  list.setAttribute('aria-label', t('dash.moves'));
   const hr = h('div', 'inv-row inv-head');
-  hr.setAttribute('role', 'row');
+  // The header only shows the columns (gone on a phone); each row names its own figures.
+  hr.setAttribute('aria-hidden', 'true');
   const cost = h('div', 'inv-cost');
   for (const k of ['m', 'c', 'd'] as const) {
     const c = h('span', `inv-res ${k}`);
@@ -1338,13 +1339,13 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
   const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
   const s = section(parent, t('dash.tab.scrap'), t('dash.scrapHint'));
-  // Tall enough for the planet list to open whole, however few units the body has.
-  s.classList.add('scrap-card');
-  s.append(h('p', 'inv-intro', t('dash.scrapIntro')));
   if (!owners.length) {
     s.append(h('p', 'hint', t('dash.unitsNone')));
     return;
   }
+  // Tall enough for the planet list to open whole, however few units the body has.
+  s.classList.add('scrap-card');
+  s.append(h('p', 'inv-intro', t('dash.scrapIntro')));
   if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0]!.id;
   const body = owners.find((b) => b.id === scrapBody)!;
 
@@ -1487,6 +1488,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
       const f = fit[k];
       const cell = storeCells[i]!;
       cell.classList.remove('over');
+      cell.removeAttribute('title');
       if (!total[k] || !f.cap) cell.textContent = '';
       else if (f.after <= f.cap) cell.textContent = t('dash.storeFits', { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
       else {
