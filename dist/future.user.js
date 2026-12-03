@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.229
+// @version      0.3.230
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -18642,16 +18642,17 @@ td.guess { font-style: italic; opacity: 0.7; }
 
 /* Lifeforms: same width for every planet, whatever its name; long names wrap on two lines at most. */
 /* Name and species in two fixed columns that stay put while the planets scroll. */
-.matrix.lf { --name-w: 240px; --sp-w: 84px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 56px); }
+.matrix.lf { --name-w: 240px; --sp-w: 84px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 64px); }
 .matrix.lf col.name-col { width: var(--name-w); }
 .matrix.lf col.sp-col { width: var(--sp-w); }
 .matrix.lf th.sp, .matrix.lf td.sp { position: sticky; left: var(--name-w); z-index: 1; background: var(--raised); box-shadow: inset -1px 0 0 var(--line); text-align: left; }
 .matrix.lf td.tech span:not(.pic) { color: var(--text); }
-/* Species chips, one colour each (the game's own: humans blue, Rock'tal amber, Mecha rose, Kaelesh violet). */
+/* Species chips, one colour each (Nicola: humans green, Rock'tal orange, Mecha blue, Kaelesh violet). */
 .sp-chip { display: inline-block; padding: 1px 6px; border-radius: 3px; color: var(--sp); background: color-mix(in srgb, var(--sp) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp) 40%, transparent); font: 600 condensed 12px var(--display); white-space: nowrap; }
-.sp-1 { --sp: #7DB0F2; } .sp-2 { --sp: #DDA66A; } .sp-3 { --sp: #F0909F; } .sp-4 { --sp: #BB9EF2; }
+.sp-1 { --sp: #7ED48C; } .sp-2 { --sp: #F2A15C; } .sp-3 { --sp: #7DB0F2; } .sp-4 { --sp: #BB9EF2; }
 .matrix.lf th.col { min-width: 0; max-width: none; }
-.matrix.lf .col-name { font-size: 11px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-align: center; overflow-wrap: anywhere; hyphens: none; }
+/* One line, never cut inside a word: a name too long ends in an ellipsis (the full one is in the title). */
+.matrix.lf .col-name { font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
 .matrix.lf td.tech { max-width: none; }
 .matrix.lf td { padding-top: 2px; padding-bottom: 2px; }
 
