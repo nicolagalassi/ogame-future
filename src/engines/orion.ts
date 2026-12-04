@@ -22,11 +22,32 @@ export interface Res3 {
   deuterium: number;
 }
 
-/** What a list of reward lines holds: resources by their icon, lithium apart, anything else as its text. */
+/** A reward the page gives as "min – max" (or one figure: min = max). */
+export interface Span {
+  min: number;
+  max: number;
+}
+
+/**
+ * What a list of reward lines holds: resources by their icon, lithium apart, anything else as its text
+ * (`other`, kept whole: the archive and the learned multipliers read it). The kinds the game names are
+ * also counted apart: random ships (their icon), lifeform artifacts and lifeform experience (the scanner's
+ * own words, scannerLoca).
+ */
 export interface Rewards extends Res3 {
   lithium: number;
   other: string[];
+  ships?: Span;
+  artifacts?: Span;
+  experience?: Span;
+  /** Set when some lines were of a known kind: the `other` lines that were not (for display). */
+  rest?: string[];
 }
+
+export type RewardKind = 'ships' | 'artifacts' | 'experience';
+export const REWARD_KINDS: readonly RewardKind[] = ['ships', 'artifacts', 'experience'];
+/** One figure for a range: its middle. */
+export const spanMid = (x: Span | undefined): number => (x ? (x.min + x.max) / 2 : 0);
 
 export const noRewards = (): Rewards => ({ metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] });
 
@@ -855,3 +876,66 @@ export function fleetCapacity(ships: Record<string, { amount?: number; cargo?: n
 
 /** Ships of a type to carry `capacity` (0 when the ship carries nothing). */
 export const shipsFor = (capacity: number, perShip: number): number => (perShip > 0 ? Math.ceil(capacity / perShip) : 0);
+
+// ---------- ranking: what the player prefers ----------
+
+export const SORT_KEY = 'orion.sort';
+/** lithium: MSU per hour of lithium production (the default); mission: MSU per hour of mission; else that reward per hour of lithium. */
+export type SortBy = 'lithium' | 'mission' | 'metal' | 'crystal' | 'deuterium' | RewardKind;
+export const SORTS: readonly SortBy[] = ['lithium', 'mission', 'metal', 'crystal', 'deuterium', 'ships', 'artifacts', 'experience'];
+export const sortOf = (v: unknown): SortBy => (SORTS.includes(v as SortBy) ? (v as SortBy) : 'lithium');
+
+/** How much of one kind a list of rewards holds (a range counts as its middle). */
+export const amountOf = (r: Rewards, k: Exclude<SortBy, 'lithium' | 'mission'>): number => (k === 'metal' || k === 'crystal' || k === 'deuterium' ? r[k] : spanMid(r[k]));
+
+/**
+ * The figure a card is ranked by, null when it has none (no such reward, no length, no cost): those go
+ * after the others. A kind is ranked like the main index: per hour of lithium production the redemption
+ * costs (per 1M lithium without production); one whose lithium back covers the cost comes first.
+ */
+export function rankMetric(by: SortBy, p: Profit, r: Rewards, perHour: number, missionHours: number): number | null {
+  if (by === 'lithium') return p.index >= 0 ? p.index : null;
+  if (by === 'mission') return missionHours > 0 && p.msu > 0 ? p.msu / missionHours : null;
+  const amount = amountOf(r, by);
+  if (!amount || p.index < 0) return null;
+  if (p.free) return 1e18 + amount;
+  return perHour > 0 ? (amount * perHour) / p.net : (amount * 1e6) / p.net;
+}
+
+/** Best first: the cards with the figure, highest first; the rest after, by the main index. */
+export const byRank = (a: { metric: number | null; index: number }, b: { metric: number | null; index: number }): number =>
+  (b.metric !== null ? 1 : 0) - (a.metric !== null ? 1 : 0) || (b.metric ?? 0) - (a.metric ?? 0) || b.index - a.index;
+
+// ---------- the missions under way, summed ----------
+
+export interface MissionsTotal extends Res3 {
+  count: number;
+  lithium: number;
+  ships: Span;
+  artifacts: Span;
+  experience: Span;
+  /** The lithium all the redemptions cost. */
+  cost: number;
+  /** The resources in MSU, and the other rewards valued from the learned budgets (SHIP_RATE). */
+  msu: number;
+  extraMsu: number;
+  /** Missions with rewards beyond resources whose value could not be estimated (type not learned yet). */
+  unvalued: number;
+}
+
+/** The whole missions on the page: their possible rewards and costs added up. `extra`: each one's estimate (null when it cannot be made). */
+export function missionsTotal(list: { rewards: Rewards; cost: number; extra: number | null }[]): MissionsTotal {
+  const t: MissionsTotal = { count: list.length, metal: 0, crystal: 0, deuterium: 0, lithium: 0, ships: { min: 0, max: 0 }, artifacts: { min: 0, max: 0 }, experience: { min: 0, max: 0 }, cost: 0, msu: 0, extraMsu: 0, unvalued: 0 };
+  for (const m of list) {
+    for (const k of ['metal', 'crystal', 'deuterium', 'lithium'] as const) t[k] += m.rewards[k];
+    for (const k of REWARD_KINDS) {
+      t[k].min += m.rewards[k]?.min ?? 0;
+      t[k].max += m.rewards[k]?.max ?? 0;
+    }
+    t.cost += m.cost;
+    t.msu += msu(m.rewards);
+    if (m.extra !== null) t.extraMsu += m.extra;
+    else if (m.rewards.other.length) t.unvalued++;
+  }
+  return t;
+}

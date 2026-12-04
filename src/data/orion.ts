@@ -3,7 +3,7 @@
  * its tabs (missions, lithium production, scanner) into the page; nothing here asks it for anything.
  * Markup as on s808-en (13.x), ported from the Orion Calculator 1.3.7.
  */
-import type { Rewards } from '../engines/orion';
+import type { RewardKind, Rewards, Span } from '../engines/orion';
 
 export const isOrionPage = (doc: Document): boolean => /component=orion\b/.test(doc.location?.search ?? '') || !!doc.querySelector('#orioncomponent');
 
@@ -69,9 +69,47 @@ export function scanCost(doc: Document): number {
 /** A lithium reward: the game's lithium icon, or its name if the icon ever changes. */
 const isLithium = (line: Element) => !!line.querySelector('lithium-icon') || /^\s*lit(h)?i/i.test(line.querySelector('.rewardName')?.textContent ?? '');
 
-/** Reward lines inside `box`: resources by their icon, lithium apart, anything else as its text. */
-export function readRewards(box: ParentNode, selector: string): Rewards {
+/** The words the game names the other reward kinds with: the scanner's localisation first, then the known languages. */
+export interface RewardWords {
+  artifacts: string[];
+  experience: string[];
+}
+const KNOWN_WORDS: RewardWords = {
+  artifacts: ['Manufatti', 'Artefacts', 'Artifacts', 'Artefakte', 'Artefactos', 'Artefakty'],
+  experience: ['Esperienza delle Forme di vita', 'Lifeform Experience', 'Lifeform experience', 'Lebensform-Erfahrung', 'Expérience des formes de vie'],
+};
+export function rewardWords(win?: { scannerLoca?: Record<string, string> } | null): RewardWords {
+  const loca = win?.scannerLoca ?? {};
+  return {
+    artifacts: [loca.LOCA_ALL_LIFEFORM_ARTIFACTS, ...KNOWN_WORDS.artifacts].filter((w): w is string => !!w),
+    experience: [loca.LOCA_ORION_REWARD_TYPE_SPECIES_EXPERIENCE, ...KNOWN_WORDS.experience].filter((w): w is string => !!w),
+  };
+}
+
+/** "2.320 – 5.796" (no-break spaces, en dash or hyphen) or one figure. */
+export function parseSpan(text: string | null | undefined): Span {
+  const [a, b] = String(text ?? '').replace(/\u00a0/g, ' ').split(/\s*[–—-]\s*/);
+  const min = parseNumber(a);
+  return { min, max: b === undefined ? min : parseNumber(b) || min };
+}
+
+const kindOf = (line: Element, name: string, words: RewardWords): RewardKind | null => {
+  const icon = line.querySelector('technology-icon, [class*="artifact" i], [class*="experience" i]');
+  if (icon?.classList.contains('randomShips')) return 'ships';
+  const n = name.toLowerCase();
+  if (words.artifacts.some((w) => w.toLowerCase() === n) || /artifact/i.test(icon?.className ?? '')) return 'artifacts';
+  if (words.experience.some((w) => w.toLowerCase() === n) || /experience/i.test(icon?.className ?? '')) return 'experience';
+  return null;
+};
+
+/**
+ * Reward lines inside `box`: resources by their icon, lithium apart, anything else as its text; random
+ * ships, lifeform artifacts and experience also counted apart (`words`: the page's own names for them).
+ * ASSUMPTION: artifact and experience lines are named as the scanner's localisation names them (none seen yet).
+ */
+export function readRewards(box: ParentNode, selector: string, words: RewardWords = KNOWN_WORDS): Rewards {
   const r: Rewards = { metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] };
+  const rest: string[] = [];
   for (const line of Array.from(box.querySelectorAll(selector))) {
     if (line.classList.contains('rewardLineEmpty')) continue;
     const icon = line.querySelector('resource-icon');
@@ -83,8 +121,14 @@ export function readRewards(box: ParentNode, selector: string): Rewards {
     else {
       const text = clean(`${name} ${amount}`) || clean(line.textContent);
       if (text) r.other.push(text);
+      const kind = kindOf(line, name, words);
+      if (kind) {
+        const span = parseSpan(line.querySelector('.rewardAmount')?.textContent);
+        r[kind] = { min: (r[kind]?.min ?? 0) + span.min, max: (r[kind]?.max ?? 0) + span.max };
+      } else if (text) rest.push(text);
     }
   }
+  if (r.ships || r.artifacts || r.experience) r.rest = rest;
   return r;
 }
 
@@ -126,7 +170,7 @@ export interface ScanCard {
   type: string;
 }
 
-export function readScanCard(card: Element): ScanCard {
+export function readScanCard(card: Element, words?: RewardWords): ScanCard {
   const row = card.querySelector('.scannerResultRow:not(.header)');
   const cells = row ? Array.from(row.querySelectorAll(':scope > .cell')) : [];
   const costCell = cells.find((c) => c.querySelector('lithium-icon'));
@@ -135,7 +179,7 @@ export function readScanCard(card: Element): ScanCard {
     coords: coordsText(row?.querySelector('a')?.textContent),
     name: clean(card.querySelector('.scannerResultName')?.textContent),
     cost: parseNumber(costCell?.getAttribute('data-tooltip-title') || costCell?.getAttribute('title')),
-    rewards: readRewards(card, '.scannerResultRewardsList .rewardLine'),
+    rewards: readRewards(card, '.scannerResultRewardsList .rewardLine', words),
     hours: durationHours(cells[2]?.textContent),
     waves: parseNumber(cells[3]?.textContent),
     level: parseNumber(cells[0]?.textContent),
@@ -173,7 +217,7 @@ export interface MissionCard {
   spawnedAt: number;
 }
 
-export function readMissionCard(card: Element): MissionCard {
+export function readMissionCard(card: Element, words?: RewardWords): MissionCard {
   const labels = card.querySelectorAll('.missionRouteLabels .routeLabelCell');
   const coords = coordsText(labels[labels.length === 1 ? 0 : 1]?.querySelector('.nodeCoords')?.textContent) || coordsText(card.querySelector('.missionDetailsTable .cell:nth-child(3) span:last-child')?.textContent);
   const [incoming, total] = (/(\d+)\s*\/\s*(\d+)/.exec(clean(card.querySelector('.nodeWave')?.textContent)) ?? []).slice(1).map(Number);
@@ -183,12 +227,12 @@ export function readMissionCard(card: Element): MissionCard {
     name: clean(card.querySelector('.missionNameText')?.textContent) || clean(card.querySelector('.missionNameCompact')?.textContent) || coords,
     coords,
     cost: parseNumber((card.querySelector('.collectRewards .btnSub')?.textContent ?? '').split(':').pop()),
-    rewards: readRewards(card, '.rewardsCell .rewardLine'),
+    rewards: readRewards(card, '.rewardsCell .rewardLine', words),
     totalCost: (() => {
       const cell = Array.from(card.querySelectorAll('.missionDetailsTable .cell')).find((c) => c.querySelector('lithium-icon'));
       return parseNumber(cell?.querySelector('[data-tooltip-title]')?.getAttribute('data-tooltip-title') || cell?.getAttribute('data-tooltip-title')) || parseNumber(cell?.textContent);
     })(),
-    possible: readRewards(card, '.possibleRewardsCell .rewardLine'),
+    possible: readRewards(card, '.possibleRewardsCell .rewardLine', words),
     incoming: incoming || 0,
     total: total || 0,
     seconds: Number(card.querySelector('[id^="despawn_"]')?.getAttribute('data-seconds')) || 0,
