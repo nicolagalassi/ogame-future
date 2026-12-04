@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.0.0
+// @version      1.0.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -10730,7 +10730,9 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       const mark = row2.querySelector("td.countDown");
       const tone = mark?.querySelector(".hostile, .friendly, .neutral") ?? mark;
       const side = tone?.classList.contains("hostile") ? "hostile" : tone?.classList.contains("friendly") ? "own" : "neutral";
+      const id = Number(row2.id.replace("eventRow-", "")) || void 0;
       out.push({
+        ...id ? { id } : {},
         mission: Number(row2.dataset.missionType) || 0,
         side,
         back: row2.dataset.returnFlight === "true",
@@ -10798,7 +10800,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       const to = e.to.type === "debris" ? `${e.to.coords}|d` : placeKey(e.to);
       const key = `${e.mission}|${from}|${to}|${e.ships}`;
       const g = groups.get(key) ?? { mission: e.mission, from, to, out: [], back: [] };
-      (e.back ? g.back : g.out).push(e.arrival);
+      (e.back ? g.back : g.out).push(e);
       groups.set(key, g);
     }
     const add = (key, mission, way, count2, first) => {
@@ -10811,13 +10813,16 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
       } else entries.push({ mission, way, count: count2, first });
     };
     for (const g of groups.values()) {
-      const going = g.out.length;
+      const outIds = new Set(g.out.map((e) => e.id));
+      const backIds = new Set(g.back.map((e) => e.id));
+      const going = g.out.filter((e) => e.id === void 0 || !(outIds.has(e.id + 1) && backIds.has(e.id + 2))).length;
       const coming = Math.max(0, g.back.length - going);
+      const firstOut = Math.min(...g.out.map((e) => e.arrival));
       if (going) {
-        add(g.from, g.mission, "out", going, Math.min(...g.out));
-        if ((g.mission === 3 || g.mission === 4) && g.to !== g.from) add(g.to, g.mission, "in", going, Math.min(...g.out));
+        add(g.from, g.mission, "out", going, firstOut);
+        if ((g.mission === 3 || g.mission === 4) && g.to !== g.from) add(g.to, g.mission, "in", going, firstOut);
       }
-      if (coming) add(g.from, g.mission, "back", coming, Math.min(...g.back));
+      if (coming) add(g.from, g.mission, "back", coming, Math.min(...g.back.map((e) => e.arrival)));
     }
     return out;
   }
