@@ -1266,5 +1266,13 @@
   "fleet.copy.same": "gleich",
   "fleet.copy.onlyEmpty": "Nur leere",
   "fleet.copy.go": "Auf die gewählten Körper kopieren ({n})",
-  "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})"
+  "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})",
+  "settings.section.look": "Aussehen",
+  "settings.themeHint": "Ändert Farben, Ecken, Konturen und Schrift von ganz Future, in jedem Universum dieses Browsers. Das Spiel selbst bleibt, wie es ist.",
+  "theme.plancia": "Spielbrett",
+  "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
+  "theme.terminale": "Terminal",
+  "theme.terminale.desc": "Eine Konsole: scharfe Ecken, umrandete Felder, gesperrte Großbuchstaben, Türkis.",
+  "theme.nebula": "Nebel",
+  "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift."
 }

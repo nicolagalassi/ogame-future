@@ -1266,5 +1266,13 @@
   "fleet.copy.same": "identique",
   "fleet.copy.onlyEmpty": "Seulement vides",
   "fleet.copy.go": "Copier sur les corps choisis ({n})",
-  "fleet.copy.clear": "Vider sur les corps choisis ({n})"
+  "fleet.copy.clear": "Vider sur les corps choisis ({n})",
+  "settings.section.look": "Apparence",
+  "settings.themeHint": "Change les couleurs, les angles, les contours et les caractères de tout Future, dans chaque univers de ce navigateur. Le jeu reste tel quel.",
+  "theme.plancia": "Plateau",
+  "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
+  "theme.terminale": "Terminal",
+  "theme.terminale.desc": "Une console : angles vifs, zones cernées, capitales espacées, vert d'eau.",
+  "theme.nebula": "Nébuleuse",
+  "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites."
 }

@@ -34,3 +34,19 @@ a main a fine lavoro (eccezione esplicita alla regola di CLAUDE.md). Si aggiorna
 - Font: font di sistema, o incorporati entro il tetto (~30 KB per peso in base64, margine ~195 KB).
 - Un valore di tema non può usare `var(--accent)` (si risolve su :root): solo valori o altri `--fut-t-*`.
 - Da verificare: lettura della preferenza prima del primo disegno nello store dell'estensione (asincrono).
+
+## Fatto sul branch theme (1.3.0)
+- `src/themes/index.ts`: Plancia (nessun valore, l'aspetto di oggi), Terminale (verde acqua, angoli vivi,
+  zone a filo, monospazio maiuscolo spaziato, segno della scheda in basso), Nebula (viola su indaco, angoli
+  ×1.8, zone tonde, bottone principale a contorno, sans di sistema). `applyTheme` scrive o toglie
+  `<style id="fut-theme">`; `themeSample` dà i valori piani per l'anteprima.
+- Preferenza: `future:theme` nell'archivio globale (uno per browser, ogni universo), letta in `bootstrap()`
+  subito dopo `installFonts`, prima di ogni superficie: niente lampo. La lettura è sincrona (archivio già aperto).
+- Impostazioni → «Aspetto» (opzione `theme` di `openSettings`): tre schede con anteprima disegnata con i
+  valori del proprio tema (`--p-*`), scelta in diretta. i18n it/en/fr/de.
+- `tests/themes.test.ts`: per ogni tema testi ≥4.5:1 su tutte le superfici, on-band, on-accent, bottone
+  principale, testi fissi delle pagine del gioco; niente `var()` nei valori; `applyTheme`.
+- Viste in una scheda vuota del Chrome dev (harness in scratchpad), PC 1280 e telefono 390. Non provato in
+  gioco: dashboard, galassia, posta, flotta da guardare con ciascun tema.
+- Aggiornare il branch: `git merge origin/main`, su conflitto di `package.json` tenere la versione del
+  branch (> main), poi `npm run build` per `dist/`, mai unire a mano.

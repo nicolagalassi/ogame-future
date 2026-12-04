@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.2.5
+// @version      1.3.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2824,7 +2824,15 @@
     "fleet.copy.same": "uguale",
     "fleet.copy.onlyEmpty": "Solo vuote",
     "fleet.copy.go": "Copia sui corpi scelti ({n})",
-    "fleet.copy.clear": "Svuota sui corpi scelti ({n})"
+    "fleet.copy.clear": "Svuota sui corpi scelti ({n})",
+    "settings.section.look": "Aspetto",
+    "settings.themeHint": "Cambia colori, angoli, contorni e caratteri di tutto Future, in ogni universo di questo browser. Il gioco resta com'è.",
+    "theme.plancia": "Plancia",
+    "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
+    "theme.terminale": "Terminale",
+    "theme.terminale.desc": "Una console: angoli vivi, zone a filo, maiuscole spaziate, verde acqua.",
+    "theme.nebula": "Nebula",
+    "theme.nebula.desc": "Morbido: viola su indaco, angoli tondi, bottone a contorno, lettere dritte."
   };
 
   // src/i18n/en.json
@@ -4096,7 +4104,15 @@
     "fleet.copy.same": "same",
     "fleet.copy.onlyEmpty": "Only empty",
     "fleet.copy.go": "Copy to the bodies picked ({n})",
-    "fleet.copy.clear": "Clear on the bodies picked ({n})"
+    "fleet.copy.clear": "Clear on the bodies picked ({n})",
+    "settings.section.look": "Look",
+    "settings.themeHint": "Changes the colours, corners, outlines and lettering of all of Future, in every universe of this browser. The game itself stays as it is.",
+    "theme.plancia": "Board",
+    "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
+    "theme.terminale": "Terminal",
+    "theme.terminale.desc": "A console: sharp corners, outlined zones, spaced capitals, teal.",
+    "theme.nebula": "Nebula",
+    "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters."
   };
 
   // src/i18n/fr.json
@@ -5368,7 +5384,15 @@
     "fleet.copy.same": "identique",
     "fleet.copy.onlyEmpty": "Seulement vides",
     "fleet.copy.go": "Copier sur les corps choisis ({n})",
-    "fleet.copy.clear": "Vider sur les corps choisis ({n})"
+    "fleet.copy.clear": "Vider sur les corps choisis ({n})",
+    "settings.section.look": "Apparence",
+    "settings.themeHint": "Change les couleurs, les angles, les contours et les caractères de tout Future, dans chaque univers de ce navigateur. Le jeu reste tel quel.",
+    "theme.plancia": "Plateau",
+    "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
+    "theme.terminale": "Terminal",
+    "theme.terminale.desc": "Une console : angles vifs, zones cernées, capitales espacées, vert d'eau.",
+    "theme.nebula": "Nébuleuse",
+    "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites."
   };
 
   // src/i18n/de.json
@@ -6640,7 +6664,15 @@
     "fleet.copy.same": "gleich",
     "fleet.copy.onlyEmpty": "Nur leere",
     "fleet.copy.go": "Auf die gewählten Körper kopieren ({n})",
-    "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})"
+    "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})",
+    "settings.section.look": "Aussehen",
+    "settings.themeHint": "Ändert Farben, Ecken, Konturen und Schrift von ganz Future, in jedem Universum dieses Browsers. Das Spiel selbst bleibt, wie es ist.",
+    "theme.plancia": "Spielbrett",
+    "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
+    "theme.terminale": "Terminal",
+    "theme.terminale.desc": "Eine Konsole: scharfe Ecken, umrandete Felder, gesperrte Großbuchstaben, Türkis.",
+    "theme.nebula": "Nebel",
+    "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift."
   };
 
   // src/core/i18n.ts
@@ -11149,6 +11181,138 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return wrap;
   }
 
+  // src/themes/index.ts
+  var THEME_KEY = "theme";
+  var STYLE_ID3 = "fut-theme";
+  var MONO = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
+  var SYSTEM = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  var TERMINALE = {
+    bg: "#070F0D",
+    surface: "#0F1C19",
+    raised: "#0B1513",
+    band: "#0C1A17",
+    "band-2": "#12241F",
+    "band-hover": "#183229",
+    line: "#1D332D",
+    "line-soft": "#152622",
+    faint: "#3B544C",
+    "line-strong": "#27443C",
+    "line-hover": "#3F665B",
+    "accent-line": "#1F7A68",
+    hover: "#13271F",
+    text: "#D8F5EC",
+    "text-2": "#BBDFD4",
+    label: "#93BDB1",
+    muted: "#86B0A4",
+    quiet: "#7AA498",
+    "on-band": "#C2E7DC",
+    accent: "#3EE6C1",
+    "accent-hi": "#80F2D9",
+    "on-accent": "#03110D",
+    "accent-soft": "#0F2B24",
+    link: "#72D4E9",
+    selection: "#1E5446",
+    tile: "#6FA59A",
+    veil: "#06110E",
+    scrim: "rgba(2,8,6,0.82)",
+    "shadow-panel": "0 0 0 1px #27443C, 0 24px 64px rgba(0,0,0,0.7)",
+    round: "0",
+    "zone-outline": "1px solid #1D332D",
+    "panel-outline": "1px solid #27443C",
+    "tab-mark": "-2px",
+    display: MONO,
+    "display-stretch": "normal",
+    "display-case": "uppercase",
+    "display-tracking": "0.06em"
+  };
+  var NEBULA = {
+    bg: "#110E1B",
+    surface: "#1C172E",
+    raised: "#161224",
+    band: "#1D1633",
+    "band-2": "#271E43",
+    "band-hover": "#322857",
+    line: "#2B2444",
+    "line-soft": "#211B37",
+    faint: "#4D4570",
+    "line-strong": "#3A3160",
+    "line-hover": "#5E5390",
+    "accent-line": "#6E4FB8",
+    hover: "#241D3C",
+    text: "#EEE9FA",
+    "text-2": "#D6CFEA",
+    label: "#B3AACB",
+    muted: "#A59CBE",
+    quiet: "#968DB1",
+    "on-band": "#DCD5F0",
+    accent: "#B48CFF",
+    "accent-hi": "#CDB2FF",
+    "on-accent": "#1A0F33",
+    "accent-soft": "#2A2048",
+    link: "#A3BBFF",
+    selection: "#43327A",
+    tile: "#9A88C8",
+    veil: "#140F22",
+    scrim: "rgba(10,6,20,0.78)",
+    "shadow-panel": "0 24px 80px rgba(18,6,44,0.75)",
+    round: "1.8",
+    "zone-radius": "8px",
+    "act-fill": "transparent",
+    "act-text": "#CDB2FF",
+    "act-fill-hover": "#2A2048",
+    display: SYSTEM,
+    "display-weight": "600",
+    "display-stretch": "normal",
+    "display-tracking": "0.01em"
+  };
+  var THEMES = { plancia: {}, terminale: TERMINALE, nebula: NEBULA };
+  var THEME_IDS = Object.keys(THEMES);
+  var isThemeId = (v) => typeof v === "string" && v in THEMES;
+  var themeDeclarations = (values) => Object.entries(values).map(([k, v]) => `--fut-t-${k}: ${v};`).join("\n  ");
+  function themeSample(id) {
+    const v = { ...THEME_DEFAULTS, ...THEMES[id] };
+    const accent = v.accent;
+    return {
+      band: v.band,
+      "band-2": v["band-2"],
+      raised: v.raised,
+      surface: v.surface,
+      line: v.line,
+      text: v.text,
+      label: v.label,
+      "on-band": v["on-band"],
+      accent,
+      "r-sample": `${6 * Number(v.round)}px`,
+      "r-mark": `${4 * Number(v.round)}px`,
+      "tab-mark": v["tab-mark"],
+      "zone-radius": v["zone-radius"],
+      "zone-outline": v["zone-outline"],
+      display: v.display,
+      "display-weight": v["display-weight"],
+      "display-stretch": v["display-stretch"],
+      "display-case": v["display-case"] === "revert" ? "none" : v["display-case"],
+      "display-tracking": v["display-tracking"] === "revert" ? "normal" : v["display-tracking"],
+      "act-fill": v["act-fill"] === "var(--accent)" ? accent : v["act-fill"],
+      "act-text": v["act-text"] === "var(--on-accent)" ? v["on-accent"] : v["act-text"]
+    };
+  }
+  function applyTheme(doc, id) {
+    const values = THEMES[id];
+    let style = doc.getElementById(STYLE_ID3);
+    if (!Object.keys(values).length) {
+      style?.remove();
+      return;
+    }
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = STYLE_ID3;
+      (doc.head ?? doc.documentElement).append(style);
+    }
+    style.textContent = `:root {
+  ${themeDeclarations(values)}
+}`;
+  }
+
   // src/engines/sim-links.ts
   var OSIMS = "https://www.ogameutilities.it/Osims/";
   var OGAME_TOOLS_SIM = "https://simulator.ogame-tools.com/";
@@ -15071,7 +15235,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
 
   // src/modules/fleet/index.ts
-  var STYLE_ID3 = "fut-fleet-style";
+  var STYLE_ID4 = "fut-fleet-style";
   var FLEETSAVE_MISSIONS = [3, 4, 6, 8, 15, 5, 1];
   var pageState = /* @__PURE__ */ new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
@@ -16286,9 +16450,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   function renderFleetTools(o) {
     const { doc, t } = o;
-    if (!doc.getElementById(STYLE_ID3)) {
+    if (!doc.getElementById(STYLE_ID4)) {
       const style = el5(doc, "style");
-      style.id = STYLE_ID3;
+      style.id = STYLE_ID4;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
     }
@@ -16984,9 +17148,28 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   // src/modules/settings/index.ts
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
-  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "data", "ptre", "guide"];
+  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "look", "data", "ptre", "guide"];
   var CSS6 = `
 :host { --panel-w: 620px; }
+/* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
+.look .hint { margin: 0 0 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
+.theme { transition: transform 140ms var(--ease-out); }
+.theme:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .theme:active { transform: none; } }
+@media (hover: hover) { .theme:hover { border-color: var(--line-hover); } }
+.theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.theme .tn { margin-top: 4px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
+.theme .td { color: var(--muted); }
+.tp { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--p-r-sample); background: var(--p-raised); outline: var(--p-zone-outline); outline-offset: -1px; }
+.tp-head { padding: 6px 8px; background: var(--p-band); color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 13px/1.2 var(--p-display); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
+.tp-tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--p-band); }
+.tp-tabs i { width: 34px; height: 12px; border-radius: var(--p-r-mark) var(--p-r-mark) 0 0; background: var(--p-band-2); }
+.tp-tabs i.on { background: var(--p-raised); box-shadow: inset 0 var(--p-tab-mark) 0 var(--p-accent); }
+.tp-zone { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px; padding: 6px 8px; border-radius: var(--p-zone-radius); background: var(--p-surface); outline: var(--p-zone-outline); outline-offset: -1px; }
+.tp-zone b { color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 15px var(--p-display); }
+.tp-act { padding: 2px 10px; border: 1px solid var(--p-accent); border-radius: var(--p-r-mark); background: var(--p-act-fill); color: var(--p-act-text); font: var(--p-display-weight) var(--p-display-stretch) 11px var(--p-display); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
 .body { display: flex; flex-direction: column; }
 /* Rows that follow each other read as one card, split by hairlines. */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 9px 12px;
@@ -17091,13 +17274,43 @@ input.field { width: 190px; }
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide));
+    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme));
     let section3 = o.section ?? store.get(TAB_KEY, "menu");
     if (!sections.includes(section3)) section3 = "menu";
     let rulesPanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
     let resetAsk = null;
+    const themeCards = (theme) => {
+      const box = el9("div", "themes");
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", t("settings.section.look"));
+      for (const id of THEME_IDS) {
+        const b = el9("button", "theme");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(id === theme.current));
+        for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
+        const sample = el9("span", "tp");
+        sample.setAttribute("aria-hidden", "true");
+        const head = el9("span", "tp-head", t(`theme.${id}`));
+        const tabs = el9("span", "tp-tabs");
+        tabs.append(el9("i", "on"), el9("i"));
+        const zone = el9("span", "tp-zone");
+        zone.append(el9("b", "", "12.345"), el9("span", "tp-act", "OK"));
+        sample.append(head, tabs, zone);
+        b.append(sample, el9("span", "tn", t(`theme.${id}`)), el9("span", "td", t(`theme.${id}.desc`)));
+        b.addEventListener("click", () => {
+          if (id === theme.current) return;
+          theme.onPick(id);
+          theme.current = id;
+          draw();
+        });
+        box.append(b);
+      }
+      const wrap = el9("div", "look");
+      wrap.append(el9("p", "hint", t("settings.themeHint")), box);
+      return wrap;
+    };
     const choice = (options, current3, onPick, disabled = false) => {
       const box = el9("span", "control");
       box.setAttribute("role", "group");
@@ -17596,6 +17809,8 @@ input.field { width: 190px; }
         body.append(...ptreRows());
       } else if (section3 === "guide" && o.guide) {
         body.append(...o.guide(draw));
+      } else if (section3 === "look" && o.theme) {
+        body.append(themeCards(o.theme));
       } else {
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
@@ -18704,7 +18919,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     }
     if (on) delete link.dataset.futNoTip;
   }
-  var STYLE_ID4 = "fut-planet-menu-style";
+  var STYLE_ID5 = "fut-planet-menu-style";
   var ICONS2 = {
     journal: '<path d="M5 3.5h11a3 3 0 0 1 3 3V20.5H8a3 3 0 0 1-3-3z" fill="none" stroke-width="2"/><path d="M5 17.5a3 3 0 0 1 3-3h11" fill="none" stroke-width="2"/><path stroke="none" d="M9.5 6.5l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3L6.2 9l2.3-.3z"/>',
     planner: '<path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke-width="2.2"/><path stroke="none" d="M3 4.5h3v3H3zM3 10.5h3v3H3zM3 16.5h3v3H3z"/>',
@@ -19281,9 +19496,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const { doc } = o;
     const list = doc.getElementById("planetList");
     if (!list) return;
-    if (!doc.getElementById(STYLE_ID4)) {
+    if (!doc.getElementById(STYLE_ID5)) {
       const style = el7(doc, "style", "");
-      style.id = STYLE_ID4;
+      style.id = STYLE_ID5;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
     }
@@ -24184,7 +24399,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/modules/orion/index.ts
-  var STYLE_ID5 = "fut-orion-style";
+  var STYLE_ID6 = "fut-orion-style";
   var CSS10 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
@@ -24343,9 +24558,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       s.innerHTML = html;
       return s.firstElementChild ?? s;
     };
-    if (!doc.getElementById(STYLE_ID5)) {
+    if (!doc.getElementById(STYLE_ID6)) {
       const style = h7(doc, "style");
-      style.id = STYLE_ID5;
+      style.id = STYLE_ID6;
       style.textContent = CSS10;
       doc.head.append(style);
     }
@@ -24830,12 +25045,12 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
 
   // src/core/fonts.ts
   var DISPLAY_FAMILY = "Future Barlow";
-  var STYLE_ID6 = "fut-fonts";
+  var STYLE_ID7 = "fut-fonts";
   var face = (data, weights) => `@font-face { font-family: '${DISPLAY_FAMILY}'; font-style: normal; font-weight: ${weights}; font-stretch: 50% 200%; font-display: block; src: url(data:font/woff2;base64,${data}) format('woff2'); }`;
   function installFonts(doc) {
-    if (doc.getElementById(STYLE_ID6)) return;
+    if (doc.getElementById(STYLE_ID7)) return;
     const style = doc.createElement("style");
-    style.id = STYLE_ID6;
+    style.id = STYLE_ID7;
     style.textContent = `${face(barlow_semi_condensed_400_default, "100 500")}
 ${face(barlow_semi_condensed_600_default, "501 900")}`;
     (doc.head ?? doc.documentElement).append(style);
@@ -24856,6 +25071,10 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     if (!opened2) return;
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
+    const shared = new Store(opened2.kv, "future");
+    const saved = shared.get(THEME_KEY, "plancia");
+    let theme = isThemeId(saved) ? saved : "plancia";
+    applyTheme(document, theme);
     const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
     const gm = opened2.kv;
     const store = new Store(gm, namespace);
@@ -24873,7 +25092,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     for (const type of [0, 1, 2, 3, 8]) if (store.get(`hs.daily.${type}`, null) !== null) store.set(`hs.daily.${type}`, null);
     const locale = detectLocale(document);
     const t = translator(locale);
-    const guide = { doc: document, store: new Store(gm, "future"), t };
+    const guide = { doc: document, store: shared, t };
     markFirstRun(guide.store, firstRun);
     let snapshot = store.get(SNAPSHOT_KEY, null);
     const saver = new IdleSaver(() => {
@@ -25020,6 +25239,14 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         onDockChange: () => drawDock?.(),
+        theme: {
+          current: theme,
+          onPick: (id) => {
+            theme = id;
+            shared.set(THEME_KEY, id);
+            applyTheme(document, id);
+          }
+        },
         backup: {
           onExport: () => downloadBackup(document, gm, Date.now()),
           // Another device's statistics joined in from its backup: nothing else of this device is touched.
