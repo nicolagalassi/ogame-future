@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.239
+// @version      0.3.240
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1830,6 +1830,7 @@
     "fresh.close": "Chiudi",
     "msg.artefacts": "{n} artefatti",
     "msg.msuHint": "Valore in unità metallo (1 cristallo = 1,5, 1 deuterio = 3)",
+    "msg.toggle": "Clic: mostra o nasconde il testo del gioco",
     "msg.res.metal": "Metallo",
     "msg.res.crystal": "Cristallo",
     "msg.res.deuterium": "Deuterio",
@@ -2122,14 +2123,12 @@
     "fleet.rule.ships": "Navi",
     "fleet.rule.resources": "Risorse",
     "fleet.rule.gate": "Portale",
-    "fleet.rule.shipsHint": "Navi che restano sul corpo con Su luna, Trasporto, Schiera, Accentra, Ultima, Porta qui le risorse e con il pulsante del gioco che seleziona tutte le navi. La spedizione non la usa, il fleetsave ha la sua.",
-    "fleet.rule.resourcesHint": "Risorse che restano sul corpo con Su luna, Trasporto, Schiera, Accentra, Porta qui le risorse e con il pulsante del gioco che carica tutte le risorse. La spedizione non la usa, il fleetsave ha la sua.",
+    "fleet.rule.shipsHint": "Navi che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che seleziona tutte le navi. In Impostazioni › Flotta, «Dove valgono le riserve», scegli le azioni che la ignorano. La spedizione non la usa, il fleetsave ha la sua.",
+    "fleet.rule.resourcesHint": "Risorse che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che carica tutte le risorse. In Impostazioni › Flotta, «Dove valgono le riserve», scegli le azioni che la ignorano. La spedizione non la usa, il fleetsave ha la sua.",
     "fleet.rule.gateHint": "Navi che restano sulla luna quando usi il portale del gioco.",
     "fleet.rule.saveShips": "Navi da lasciare",
     "fleet.rule.saveResources": "Risorse da lasciare",
     "fleet.rule.empty": "Vuota",
-    "fleet.rule.on": "Attiva",
-    "fleet.rule.off": "Spenta",
     "fleet.rule.onlyHere": "solo qui",
     "fleet.rule.alsoOn": "uguale su {list}",
     "fleet.rule.sameTitle": "Stessa regola salvata anche su:",
@@ -2139,7 +2138,7 @@
     "fleet.rule.offList": "spente: {list}",
     "fleet.copyTo": "Copia su…",
     "fleet.copyTitle": "Copia su altri pianeti o lune",
-    "fleet.copyHint": "Prima salva quello che hai scritto qui, poi copia solo le regole scelte. Le altre regole dei corpi scelti restano come sono.",
+    "fleet.copyHint": "Quello che hai scritto qui è già salvato: si copiano solo le regole scelte, le altre dei corpi scelti restano come sono. Un fleetsave con galassia e sistema scritti manda tutti i corpi alla stessa destinazione: lasciali vuoti per usare quelli di ciascun corpo.",
     "fleet.copyWhat": "Regole da copiare",
     "fleet.copyWhere": "Su quali corpi",
     "fleet.pickPlanets": "Tutti i pianeti",
@@ -2279,8 +2278,6 @@
     "settings.dockRes.chips": "Compatte",
     "settings.dockRes.rows": "In colonna",
     "settings.dockRes.off": "Nascoste",
-    "settings.gameTipsHint": "La scheda con dati e collegamenti che il gioco apre quando il mouse si ferma su un pianeta o una luna. Spenta, il pianeta si apre sempre con un clic.",
-    "settings.gameTips": "Scheda del gioco sui pianeti",
     "totals.sum": "Totale",
     "settings.totalView": "Totale nel riepilogo",
     "settings.totalViewHint": "La riga di somma sotto i pianeti: in MSU (metallo:cristallo:deuterio 3:2:1) oppure le tre risorse sommate alla pari.",
@@ -2358,8 +2355,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Trasporto: ignora la riserva navi",
-    "settings.collectIgnoreShipsHint": 'Il trasporto di Accentra (e "Su luna") può usare anche le navi tenute dalla riserva: i cargo tornano indietro. La riserva risorse vale sempre.',
+    "fleet.collectIgnoreShips": "Accentra e Su luna: ignora la riserva navi",
+    "settings.collectIgnoreShipsHint": 'Il trasporto di Accentra e "Su luna" può usare anche le navi tenute dalla riserva: i cargo tornano indietro. La riserva risorse e quello che serve ai livelli in coda nel gioco restano sempre.',
+    "fleet.reserveUseTitle": "Dove valgono le riserve",
+    "fleet.sendIgnoreShips": "Trasporto e Schiera: ignora la riserva navi",
+    "settings.sendIgnoreShipsHint": "Le navi cargo che Future aggiunge possono essere anche quelle tenute dalla riserva. Le navi scelte a mano partono sempre.",
+    "fleet.sendIgnoreResources": "Trasporto e Schiera: ignora la riserva risorse",
+    "settings.sendIgnoreResourcesHint": "Puoi scegliere tutte le risorse del corpo, anche quelle che la riserva tiene.",
+    "fleet.planIgnoreShips": "Porta qui le risorse: ignora la riserva navi",
+    "settings.planIgnoreShipsHint": "Il trasporto del piano può usare anche le navi che la riserva tiene sul corpo da cui parte.",
+    "fleet.planIgnoreResources": "Porta qui le risorse: ignora la riserva risorse",
+    "settings.planIgnoreResourcesHint": "Il trasporto del piano prende anche le risorse che la riserva tiene. Quello che serve ai livelli in coda nel gioco su quel corpo resta comunque.",
     "fleet.collectDeployRes": "Schieramento: porta anche le risorse",
     "settings.collectDeployResHint": "Spento: lo schieramento di Accentra manda solo le navi, le risorse restano.",
     "fleet.loadOrder": "Ordine di carico",
@@ -2771,12 +2777,30 @@
     "orion.extraShort": "altre ricompense ≈{v}",
     "orion.msuWhole": "≈{v} MSU in tutto",
     "orion.msuWholeMission": "≈{v} MSU la missione intera",
-    "msg.gameText": "Rapporto del gioco",
-    "msg.apiHint": "Copia la chiave API del rapporto (per convertitori e simulatori)",
-    "msg.combat.asAttacker": "in attacco",
-    "msg.combat.asDefender": "in difesa",
-    "msg.combat.against": "{role} contro {foe}",
-    "msg.combat.foeLosses": "Perdite nemiche"
+    "card.activity": "In corso",
+    "settings.cardGroup": "Scheda del pianeta",
+    "settings.card": "Scheda al passaggio",
+    "settings.cardHint": "Cosa si apre quando il mouse si ferma su un pianeta o una luna. Future: a sinistra della riga, senza coprire la luna, con flotte, costruzioni, portale, miniere, strutture, forma di vita e i collegamenti del gioco. Gioco: la scheda originale. Nessuna: il pianeta si apre solo con un clic.",
+    "settings.card.future": "Future",
+    "settings.card.game": "Gioco",
+    "settings.card.off": "Nessuna",
+    "settings.cardParts": "Cosa mostra",
+    "settings.cardPartsHint": "Le parti della scheda di Future. I collegamenti sono quelli della scheda del gioco.",
+    "settings.cardPart.activity": "In corso",
+    "settings.cardPart.mines": "Miniere",
+    "settings.cardPart.facilities": "Strutture",
+    "settings.cardPart.lifeform": "Forma di vita",
+    "settings.cardPart.links": "Collegamenti",
+    "settings.rowsGroup": "Sulle righe dei pianeti",
+    "settings.totalsGroup": "Sotto i pianeti",
+    "settings.storage": "Riempimento depositi",
+    "settings.storageHint": "Dietro ogni cifra del pianeta, quanto è pieno il deposito di quella risorsa.",
+    "settings.age": "Età dei dati",
+    "settings.ageHint": "I minuti da quando hai aperto il pianeta o la luna l’ultima volta.",
+    "settings.queues": "Costruzioni in corso",
+    "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento. Spento, sulla riga non resta nessun segno delle costruzioni.",
+    "settings.gate": "Ricarica del portale",
+    "settings.gateHint": "Sulla luna col portale in ricarica: il tempo che manca e l’immagine spenta finché è pronto."
   };
 
   // src/i18n/en.json
@@ -3054,6 +3078,7 @@
     "fresh.close": "Close",
     "msg.artefacts": "{n} artefacts",
     "msg.msuHint": "Value in metal units (1 crystal = 1.5, 1 deuterium = 3)",
+    "msg.toggle": "Click: show or hide the game's text",
     "msg.res.metal": "Metal",
     "msg.res.crystal": "Crystal",
     "msg.res.deuterium": "Deuterium",
@@ -3346,14 +3371,12 @@
     "fleet.rule.ships": "Ships",
     "fleet.rule.resources": "Resources",
     "fleet.rule.gate": "Jump gate",
-    "fleet.rule.shipsHint": "Ships that stay on the body with To moon, Transport, Deploy, Collection, Last, Bring the resources here and the game's select-all-ships button. Expeditions do not use it; the fleetsave has its own.",
-    "fleet.rule.resourcesHint": "Resources that stay on the body with To moon, Transport, Deploy, Collection, Bring the resources here and the game's load-all-resources button. Expeditions do not use it; the fleetsave has its own.",
+    "fleet.rule.shipsHint": `Ships that stay on the body when Future prepares a fleet and with the game's select-all-ships button. In Settings › Fleet, "Where the reserves hold", pick the actions that ignore it. Expeditions do not use it; the fleetsave has its own.`,
+    "fleet.rule.resourcesHint": `Resources that stay on the body when Future prepares a fleet and with the game's load-all-resources button. In Settings › Fleet, "Where the reserves hold", pick the actions that ignore it. Expeditions do not use it; the fleetsave has its own.`,
     "fleet.rule.gateHint": "Ships that stay on the moon when you use the game's jump gate.",
     "fleet.rule.saveShips": "Ships to keep",
     "fleet.rule.saveResources": "Resources to keep",
     "fleet.rule.empty": "Empty",
-    "fleet.rule.on": "On",
-    "fleet.rule.off": "Off",
     "fleet.rule.onlyHere": "only here",
     "fleet.rule.alsoOn": "same on {list}",
     "fleet.rule.sameTitle": "The same rule is saved on:",
@@ -3363,7 +3386,7 @@
     "fleet.rule.offList": "off: {list}",
     "fleet.copyTo": "Copy to…",
     "fleet.copyTitle": "Copy to other planets or moons",
-    "fleet.copyHint": "What you typed here is saved first, then only the chosen rules are copied. The other rules of the chosen bodies stay as they are.",
+    "fleet.copyHint": "What you typed here is already saved: only the chosen rules are copied, the other rules of the chosen bodies stay as they are. A fleetsave with galaxy and system written out sends every body to the same place: leave them empty to use each body's own.",
     "fleet.copyWhat": "Rules to copy",
     "fleet.copyWhere": "Onto which bodies",
     "fleet.pickPlanets": "All planets",
@@ -3503,8 +3526,6 @@
     "settings.dockRes.chips": "Compact",
     "settings.dockRes.rows": "In a column",
     "settings.dockRes.off": "Hidden",
-    "settings.gameTipsHint": "The card with data and links the game opens when the pointer rests on a planet or moon. Off, the planet still opens with a click.",
-    "settings.gameTips": "Game's card on planets",
     "totals.sum": "Total",
     "settings.totalView": "Sum in the totals",
     "settings.totalViewHint": "The sum row under the planets: in MSU (metal:crystal:deuterium 3:2:1) or the three resources added as equals.",
@@ -3582,8 +3603,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Transport: ignore the ships reserve",
-    "settings.collectIgnoreShipsHint": 'The Collection transport (and "To moon") may also use the ships the reserve keeps: cargo ships come back. The resources reserve always applies.',
+    "fleet.collectIgnoreShips": "Collection and To moon: ignore the ships reserve",
+    "settings.collectIgnoreShipsHint": 'The Collection transport and "To moon" may also use the ships the reserve keeps: cargo ships come back. The resources reserve and what levels queued in the game need always stay.',
+    "fleet.reserveUseTitle": "Where the reserves hold",
+    "fleet.sendIgnoreShips": "Transport and Deploy: ignore the ships reserve",
+    "settings.sendIgnoreShipsHint": "The cargo ships Future adds may include those the reserve keeps. Ships picked by hand always go.",
+    "fleet.sendIgnoreResources": "Transport and Deploy: ignore the resources reserve",
+    "settings.sendIgnoreResourcesHint": "You can pick every resource on the body, also those the reserve keeps.",
+    "fleet.planIgnoreShips": "Bring resources here: ignore the ships reserve",
+    "settings.planIgnoreShipsHint": "The plan's transport may also use the ships the reserve keeps on the body it leaves from.",
+    "fleet.planIgnoreResources": "Bring resources here: ignore the resources reserve",
+    "settings.planIgnoreResourcesHint": "The plan's transport also takes the resources the reserve keeps. What levels queued in the game on that body need still stays.",
     "fleet.collectDeployRes": "Deploy: take resources too",
     "settings.collectDeployResHint": "Off: the Collection deploy sends only the ships, the resources stay.",
     "fleet.loadOrder": "Loading order",
@@ -3995,12 +4025,30 @@
     "orion.extraShort": "other rewards ≈{v}",
     "orion.msuWhole": "≈{v} MSU in all",
     "orion.msuWholeMission": "≈{v} MSU the whole mission",
-    "msg.gameText": "Game report",
-    "msg.apiHint": "Copy the report's API key (for converters and simulators)",
-    "msg.combat.asAttacker": "attacking",
-    "msg.combat.asDefender": "defending",
-    "msg.combat.against": "{role} against {foe}",
-    "msg.combat.foeLosses": "Enemy losses"
+    "card.activity": "Under way",
+    "settings.cardGroup": "Planet card",
+    "settings.card": "Card on hover",
+    "settings.cardHint": "What opens when the pointer rests on a planet or moon. Future: left of the row, never over the moon, with fleets, constructions, gate, mines, facilities, lifeform and the game’s links. Game: the original card. None: the planet only opens with a click.",
+    "settings.card.future": "Future",
+    "settings.card.game": "Game",
+    "settings.card.off": "None",
+    "settings.cardParts": "What it shows",
+    "settings.cardPartsHint": "The parts of Future’s card. The links are the ones on the game’s card.",
+    "settings.cardPart.activity": "Under way",
+    "settings.cardPart.mines": "Mines",
+    "settings.cardPart.facilities": "Facilities",
+    "settings.cardPart.lifeform": "Lifeform",
+    "settings.cardPart.links": "Links",
+    "settings.rowsGroup": "On the planet rows",
+    "settings.totalsGroup": "Below the planets",
+    "settings.storage": "Storage fill",
+    "settings.storageHint": "Behind each planet figure, how full that resource’s storage is.",
+    "settings.age": "Data age",
+    "settings.ageHint": "Minutes since you last opened the planet or moon.",
+    "settings.queues": "Constructions under way",
+    "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip. Off, the row shows no sign of constructions at all.",
+    "settings.gate": "Jump gate recharge",
+    "settings.gateHint": "On a moon whose gate is recharging: the time left, and the picture dimmed until it is ready."
   };
 
   // src/i18n/fr.json
@@ -4278,6 +4326,7 @@
     "fresh.close": "Fermer",
     "msg.artefacts": "{n} artefacts",
     "msg.msuHint": "Valeur en unités métal (1 cristal = 1,5, 1 deutérium = 3)",
+    "msg.toggle": "Clic : afficher ou masquer le texte du jeu",
     "msg.res.metal": "Métal",
     "msg.res.crystal": "Cristal",
     "msg.res.deuterium": "Deutérium",
@@ -4570,14 +4619,12 @@
     "fleet.rule.ships": "Vaisseaux",
     "fleet.rule.resources": "Ressources",
     "fleet.rule.gate": "Porte de saut",
-    "fleet.rule.shipsHint": "Vaisseaux qui restent sur le corps avec Vers lune, Transport, Stationner, Collecte, Dernière, Apporter les ressources ici et le bouton du jeu qui sélectionne tous les vaisseaux. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
-    "fleet.rule.resourcesHint": "Ressources qui restent sur le corps avec Vers lune, Transport, Stationner, Collecte, Apporter les ressources ici et le bouton du jeu qui charge toutes les ressources. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
+    "fleet.rule.shipsHint": "Vaisseaux qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui sélectionne tous les vaisseaux. Dans Réglages › Flotte, « Où les réserves s'appliquent », choisis les actions qui l'ignorent. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
+    "fleet.rule.resourcesHint": "Ressources qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui charge toutes les ressources. Dans Réglages › Flotte, « Où les réserves s'appliquent », choisis les actions qui l'ignorent. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
     "fleet.rule.gateHint": "Vaisseaux qui restent sur la lune quand tu utilises la porte de saut du jeu.",
     "fleet.rule.saveShips": "Vaisseaux à garder",
     "fleet.rule.saveResources": "Ressources à garder",
     "fleet.rule.empty": "Vide",
-    "fleet.rule.on": "Active",
-    "fleet.rule.off": "Désactivée",
     "fleet.rule.onlyHere": "seulement ici",
     "fleet.rule.alsoOn": "identique sur {list}",
     "fleet.rule.sameTitle": "La même règle est enregistrée sur :",
@@ -4587,7 +4634,7 @@
     "fleet.rule.offList": "désactivées : {list}",
     "fleet.copyTo": "Copier sur…",
     "fleet.copyTitle": "Copier sur d'autres planètes ou lunes",
-    "fleet.copyHint": "Ce que tu as saisi ici est d'abord enregistré, puis seules les règles choisies sont copiées. Les autres règles des corps choisis ne changent pas.",
+    "fleet.copyHint": "Ce que tu as saisi ici est déjà enregistré : seules les règles choisies sont copiées, les autres règles des corps choisis ne changent pas. Un fleetsave avec galaxie et système écrits envoie tous les corps au même endroit : laisse-les vides pour utiliser ceux de chaque corps.",
     "fleet.copyWhat": "Règles à copier",
     "fleet.copyWhere": "Sur quels corps",
     "fleet.pickPlanets": "Toutes les planètes",
@@ -4727,8 +4774,6 @@
     "settings.dockRes.chips": "Compactes",
     "settings.dockRes.rows": "En colonne",
     "settings.dockRes.off": "Masquées",
-    "settings.gameTipsHint": "La fiche avec données et liens que le jeu ouvre quand la souris s'arrête sur une planète ou une lune. Désactivée, la planète s'ouvre toujours d'un clic.",
-    "settings.gameTips": "Fiche du jeu sur les planètes",
     "totals.sum": "Total",
     "settings.totalView": "Somme dans les totaux",
     "settings.totalViewHint": "La ligne de somme sous les planètes : en MSU (métal:cristal:deutérium 3:2:1) ou les trois ressources additionnées à parts égales.",
@@ -4806,8 +4851,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Transport : ignorer la réserve de vaisseaux",
-    "settings.collectIgnoreShipsHint": "Le transport de la Collecte (et « Vers lune ») peut utiliser aussi les vaisseaux gardés par la réserve : les transporteurs reviennent. La réserve de ressources s'applique toujours.",
+    "fleet.collectIgnoreShips": "Collecte et Vers lune : ignorer la réserve de vaisseaux",
+    "settings.collectIgnoreShipsHint": "Le transport de la Collecte et « Vers lune » peut utiliser aussi les vaisseaux gardés par la réserve : les transporteurs reviennent. La réserve de ressources et ce qu'il faut aux niveaux en file dans le jeu restent toujours.",
+    "fleet.reserveUseTitle": "Où les réserves s'appliquent",
+    "fleet.sendIgnoreShips": "Transport et Stationner : ignorer la réserve de vaisseaux",
+    "settings.sendIgnoreShipsHint": "Les transporteurs que Future ajoute peuvent être aussi ceux que la réserve garde. Les vaisseaux choisis à la main partent toujours.",
+    "fleet.sendIgnoreResources": "Transport et Stationner : ignorer la réserve de ressources",
+    "settings.sendIgnoreResourcesHint": "Tu peux choisir toutes les ressources du corps, même celles que la réserve garde.",
+    "fleet.planIgnoreShips": "Amener les ressources ici : ignorer la réserve de vaisseaux",
+    "settings.planIgnoreShipsHint": "Le transport du plan peut utiliser aussi les vaisseaux que la réserve garde sur le corps de départ.",
+    "fleet.planIgnoreResources": "Amener les ressources ici : ignorer la réserve de ressources",
+    "settings.planIgnoreResourcesHint": "Le transport du plan prend aussi les ressources que la réserve garde. Ce qu'il faut aux niveaux en file dans le jeu sur ce corps reste quand même.",
     "fleet.collectDeployRes": "Stationnement : prendre aussi les ressources",
     "settings.collectDeployResHint": "Désactivé : le stationnement de la Collecte n'envoie que les vaisseaux, les ressources restent.",
     "fleet.loadOrder": "Ordre de chargement",
@@ -5219,12 +5273,30 @@
     "orion.extraShort": "autres récompenses ≈{v}",
     "orion.msuWhole": "≈{v} MSU au total",
     "orion.msuWholeMission": "≈{v} MSU la mission entière",
-    "msg.gameText": "Rapport du jeu",
-    "msg.apiHint": "Copier la clé API du rapport (pour convertisseurs et simulateurs)",
-    "msg.combat.asAttacker": "en attaque",
-    "msg.combat.asDefender": "en défense",
-    "msg.combat.against": "{role} contre {foe}",
-    "msg.combat.foeLosses": "Pertes ennemies"
+    "card.activity": "En cours",
+    "settings.cardGroup": "Fiche de la planète",
+    "settings.card": "Fiche au survol",
+    "settings.cardHint": "Ce qui s’ouvre quand la souris s’arrête sur une planète ou une lune. Future : à gauche de la ligne, sans couvrir la lune, avec flottes, constructions, porte, mines, installations, forme de vie et les liens du jeu. Jeu : la fiche d’origine. Aucune : la planète s’ouvre seulement d’un clic.",
+    "settings.card.future": "Future",
+    "settings.card.game": "Jeu",
+    "settings.card.off": "Aucune",
+    "settings.cardParts": "Ce qu’elle montre",
+    "settings.cardPartsHint": "Les parties de la fiche de Future. Les liens sont ceux de la fiche du jeu.",
+    "settings.cardPart.activity": "En cours",
+    "settings.cardPart.mines": "Mines",
+    "settings.cardPart.facilities": "Installations",
+    "settings.cardPart.lifeform": "Forme de vie",
+    "settings.cardPart.links": "Liens",
+    "settings.rowsGroup": "Sur les lignes des planètes",
+    "settings.totalsGroup": "Sous les planètes",
+    "settings.storage": "Remplissage des hangars",
+    "settings.storageHint": "Derrière chaque chiffre de la planète, le remplissage du hangar de cette ressource.",
+    "settings.age": "Âge des données",
+    "settings.ageHint": "Les minutes depuis la dernière ouverture de la planète ou de la lune.",
+    "settings.queues": "Constructions en cours",
+    "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle. Désactivé, la ligne ne montre plus aucune construction.",
+    "settings.gate": "Recharge de la porte",
+    "settings.gateHint": "Sur la lune dont la porte se recharge : le temps restant, et l’image éteinte jusqu’à ce qu’elle soit prête."
   };
 
   // src/i18n/de.json
@@ -5502,6 +5574,7 @@
     "fresh.close": "Schließen",
     "msg.artefacts": "{n} Artefakte",
     "msg.msuHint": "Wert in Metalleinheiten (1 Kristall = 1,5, 1 Deuterium = 3)",
+    "msg.toggle": "Klick: Text des Spiels ein- oder ausblenden",
     "msg.res.metal": "Metall",
     "msg.res.crystal": "Kristall",
     "msg.res.deuterium": "Deuterium",
@@ -5794,14 +5867,12 @@
     "fleet.rule.ships": "Schiffe",
     "fleet.rule.resources": "Rohstoffe",
     "fleet.rule.gate": "Sprungtor",
-    "fleet.rule.shipsHint": "Schiffe, die bei Zum Mond, Transport, Stationieren, Sammeln, Letzte, Rohstoffe hierher bringen und der Spielschaltfläche «alle Schiffe auswählen» auf dem Körper bleiben. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
-    "fleet.rule.resourcesHint": "Rohstoffe, die bei Zum Mond, Transport, Stationieren, Sammeln, Rohstoffe hierher bringen und der Spielschaltfläche «alle Rohstoffe laden» auf dem Körper bleiben. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
+    "fleet.rule.shipsHint": "Schiffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Schiffe auswählen». In Einstellungen › Flotte, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
+    "fleet.rule.resourcesHint": "Rohstoffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Rohstoffe laden». In Einstellungen › Flotte, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
     "fleet.rule.gateHint": "Schiffe, die auf dem Mond bleiben, wenn du das Sprungtor des Spiels nutzt.",
     "fleet.rule.saveShips": "Schiffe behalten",
     "fleet.rule.saveResources": "Rohstoffe behalten",
     "fleet.rule.empty": "Leer",
-    "fleet.rule.on": "Aktiv",
-    "fleet.rule.off": "Aus",
     "fleet.rule.onlyHere": "nur hier",
     "fleet.rule.alsoOn": "gleich auf {list}",
     "fleet.rule.sameTitle": "Dieselbe Regel ist auch gespeichert auf:",
@@ -5811,7 +5882,7 @@
     "fleet.rule.offList": "aus: {list}",
     "fleet.copyTo": "Kopieren auf…",
     "fleet.copyTitle": "Auf andere Planeten oder Monde kopieren",
-    "fleet.copyHint": "Was du hier eingegeben hast, wird zuerst gespeichert, dann werden nur die gewählten Regeln kopiert. Die anderen Regeln der gewählten Körper bleiben unverändert.",
+    "fleet.copyHint": "Was du hier eingegeben hast, ist schon gespeichert: Nur die gewählten Regeln werden kopiert, die anderen Regeln der gewählten Körper bleiben unverändert. Ein Fleetsave mit eingetragener Galaxie und System schickt alle Körper zum selben Ziel: Lass sie leer, damit jeder Körper seine eigenen nutzt.",
     "fleet.copyWhat": "Zu kopierende Regeln",
     "fleet.copyWhere": "Auf welche Körper",
     "fleet.pickPlanets": "Alle Planeten",
@@ -5951,8 +6022,6 @@
     "settings.dockRes.chips": "Kompakt",
     "settings.dockRes.rows": "Untereinander",
     "settings.dockRes.off": "Ausgeblendet",
-    "settings.gameTipsHint": "Die Karte mit Daten und Links, die das Spiel öffnet, wenn der Mauszeiger auf einem Planeten oder Mond ruht. Aus: Der Planet öffnet sich weiterhin per Klick.",
-    "settings.gameTips": "Spielkarte auf Planeten",
     "totals.sum": "Summe",
     "settings.totalView": "Summe in der Übersicht",
     "settings.totalViewHint": "Die Summenzeile unter den Planeten: in MSU (Metall:Kristall:Deuterium 3:2:1) oder die drei Rohstoffe gleich gewichtet addiert.",
@@ -6030,8 +6099,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "K",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Transport: Schiffsreserve ignorieren",
-    "settings.collectIgnoreShipsHint": "Der Transport der Sammlung (und „Zum Mond“) darf auch die von der Reserve gehaltenen Schiffe nutzen: Frachter kommen zurück. Die Rohstoffreserve gilt immer.",
+    "fleet.collectIgnoreShips": "Sammlung und Zum Mond: Schiffsreserve ignorieren",
+    "settings.collectIgnoreShipsHint": "Der Transport der Sammlung und „Zum Mond“ darf auch die von der Reserve gehaltenen Schiffe nutzen: Frachter kommen zurück. Die Rohstoffreserve und was die im Spiel eingereihten Stufen brauchen, bleiben immer.",
+    "fleet.reserveUseTitle": "Wo die Reserven gelten",
+    "fleet.sendIgnoreShips": "Transport und Stationieren: Schiffsreserve ignorieren",
+    "settings.sendIgnoreShipsHint": "Die Frachter, die Future hinzufügt, dürfen auch die von der Reserve gehaltenen sein. Von Hand gewählte Schiffe fliegen immer.",
+    "fleet.sendIgnoreResources": "Transport und Stationieren: Rohstoffreserve ignorieren",
+    "settings.sendIgnoreResourcesHint": "Du kannst alle Rohstoffe des Körpers wählen, auch die, die die Reserve hält.",
+    "fleet.planIgnoreShips": "Ressourcen hierher bringen: Schiffsreserve ignorieren",
+    "settings.planIgnoreShipsHint": "Der Transport des Plans darf auch die Schiffe nutzen, die die Reserve auf dem Startkörper hält.",
+    "fleet.planIgnoreResources": "Ressourcen hierher bringen: Rohstoffreserve ignorieren",
+    "settings.planIgnoreResourcesHint": "Der Transport des Plans nimmt auch die Rohstoffe mit, die die Reserve hält. Was die im Spiel eingereihten Stufen auf diesem Körper brauchen, bleibt trotzdem.",
     "fleet.collectDeployRes": "Stationieren: auch Rohstoffe mitnehmen",
     "settings.collectDeployResHint": "Aus: das Stationieren der Sammlung schickt nur die Schiffe, die Rohstoffe bleiben.",
     "fleet.loadOrder": "Ladereihenfolge",
@@ -6443,12 +6521,30 @@
     "orion.extraShort": "andere Belohnungen ≈{v}",
     "orion.msuWhole": "≈{v} MSU insgesamt",
     "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
-    "msg.gameText": "Spielbericht",
-    "msg.apiHint": "API-Schlüssel des Berichts kopieren (für Konverter und Simulatoren)",
-    "msg.combat.asAttacker": "als Angreifer",
-    "msg.combat.asDefender": "als Verteidiger",
-    "msg.combat.against": "{role} gegen {foe}",
-    "msg.combat.foeLosses": "Feindliche Verluste"
+    "card.activity": "Laufend",
+    "settings.cardGroup": "Planetenkarte",
+    "settings.card": "Karte beim Überfahren",
+    "settings.cardHint": "Was sich öffnet, wenn der Mauszeiger auf einem Planeten oder Mond ruht. Future: links der Zeile, nie über dem Mond, mit Flotten, Bauaufträgen, Sprungtor, Minen, Anlagen, Lebensform und den Links des Spiels. Spiel: die Originalkarte. Keine: Der Planet öffnet sich nur per Klick.",
+    "settings.card.future": "Future",
+    "settings.card.game": "Spiel",
+    "settings.card.off": "Keine",
+    "settings.cardParts": "Was sie zeigt",
+    "settings.cardPartsHint": "Die Teile der Future-Karte. Die Links sind die der Spielkarte.",
+    "settings.cardPart.activity": "Laufend",
+    "settings.cardPart.mines": "Minen",
+    "settings.cardPart.facilities": "Anlagen",
+    "settings.cardPart.lifeform": "Lebensform",
+    "settings.cardPart.links": "Links",
+    "settings.rowsGroup": "In den Planetenzeilen",
+    "settings.totalsGroup": "Unter den Planeten",
+    "settings.storage": "Speicherfüllung",
+    "settings.storageHint": "Hinter jeder Zahl des Planeten, wie voll der Speicher dieser Ressource ist.",
+    "settings.age": "Alter der Daten",
+    "settings.ageHint": "Minuten seit du den Planeten oder Mond zuletzt geöffnet hast.",
+    "settings.queues": "Laufende Bauaufträge",
+    "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip. Aus: Die Zeile zeigt keine Bauaufträge mehr an.",
+    "settings.gate": "Sprungtor-Aufladung",
+    "settings.gateHint": "Auf dem Mond, dessen Tor auflädt: die Restzeit und das abgedunkelte Bild, bis es bereit ist."
   };
 
   // src/core/i18n.ts
@@ -6567,8 +6663,8 @@
   }
   function readCurrentResources(doc) {
     const raw = (id) => {
-      const el8 = doc.getElementById(id);
-      const value = el8?.getAttribute("data-raw") ?? el8?.textContent?.replace(/\D/g, "");
+      const el9 = doc.getElementById(id);
+      const value = el9?.getAttribute("data-raw") ?? el9?.textContent?.replace(/\D/g, "");
       const n = Number(value);
       return value != null && value !== "" && Number.isFinite(n) ? n : null;
     };
@@ -6578,8 +6674,8 @@
     return metal == null || crystal == null || deuterium == null ? null : { metal, crystal, deuterium };
   }
   function readCurrentEnergy(doc) {
-    const el8 = doc.getElementById("resources_energy");
-    const value = el8?.getAttribute("data-raw") ?? el8?.textContent?.replace(/[^\d-]/g, "");
+    const el9 = doc.getElementById("resources_energy");
+    const value = el9?.getAttribute("data-raw") ?? el9?.textContent?.replace(/[^\d-]/g, "");
     const n = Number(value);
     return value != null && value !== "" && Number.isFinite(n) ? n : null;
   }
@@ -6596,6 +6692,32 @@
   function currentBodyId(doc) {
     const id = Number(doc.querySelector('meta[name="ogame-planet-id"]')?.getAttribute("content"));
     return Number.isFinite(id) && id > 0 ? id : null;
+  }
+  function readGameCard(link) {
+    if (!link) return null;
+    const tippy = link._tippy?.props?.content;
+    const raw = [link.getAttribute("title"), link.getAttribute("data-tooltip-title"), typeof tippy === "string" ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => s && s.includes("<"));
+    const View = link.ownerDocument.defaultView;
+    if (!raw || !View) return null;
+    const parsed = new View.DOMParser().parseFromString(raw, "text/html");
+    const base3 = link.ownerDocument.location?.href || "https://localhost/";
+    const origin = new URL(base3).origin;
+    const links = [];
+    for (const a of Array.from(parsed.querySelectorAll("a"))) {
+      a.remove();
+      let url;
+      try {
+        url = new URL(a.getAttribute("href") ?? "", base3);
+      } catch {
+        continue;
+      }
+      const page = url.searchParams.get("component");
+      if (url.origin !== origin || !page) continue;
+      links.push({ href: url.href, text: a.textContent?.trim() ?? "", page: url.searchParams.get("opengate") ? "jumpgate" : page });
+    }
+    parsed.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    const facts = (parsed.body.textContent ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
+    return { facts, links };
   }
 
   // src/engines/resources.ts
@@ -6834,8 +6956,8 @@
   }
   var RESERVE_SECTIONS = ["ships", "resources", "gate", "fleetsave"];
   var positive = (ships) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
-  function sectionValue(p, section2) {
-    switch (section2) {
+  function sectionValue(p, section3) {
+    switch (section3) {
       case "ships":
         return positive(p.reserve.ships);
       case "resources":
@@ -6850,15 +6972,15 @@
     if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
     return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}`;
   }
-  function sectionEmpty(p, section2) {
-    const v = sectionValue(p, section2);
-    if (section2 === "resources") return !Object.values(v).some(Boolean);
-    if (section2 === "fleetsave") return v.save === null && canonical({ ships: v.ships, resources: v.resources }) === canonical({ ships: {}, resources: EMPTY_RESERVE.resources });
+  function sectionEmpty(p, section3) {
+    const v = sectionValue(p, section3);
+    if (section3 === "resources") return !Object.values(v).some(Boolean);
+    if (section3 === "fleetsave") return v.save === null && canonical({ ships: v.ships, resources: v.resources }) === canonical({ ships: {}, resources: EMPTY_RESERVE.resources });
     return Object.keys(v).length === 0;
   }
-  function sameSection(profiles, fromId, ids, section2) {
-    const mine = canonical(sectionValue(profileFor(profiles, fromId), section2));
-    return ids.filter((id) => id !== fromId && canonical(sectionValue(profileFor(profiles, id), section2)) === mine);
+  function sameSection(profiles, fromId, ids, section3) {
+    const mine = canonical(sectionValue(profileFor(profiles, fromId), section3));
+    return ids.filter((id) => id !== fromId && canonical(sectionValue(profileFor(profiles, id), section3)) === mine);
   }
   function copySections(profiles, fromId, ids, sections) {
     const src = structuredClone(profileFor(profiles, fromId));
@@ -6890,6 +7012,15 @@
       metal: Math.max(0, Math.floor(available.metal - reserve.resources.metal)),
       crystal: Math.max(0, Math.floor(available.crystal - reserve.resources.crystal)),
       deuterium: Math.max(0, Math.floor(available.deuterium - fuel - reserve.resources.deuterium))
+    };
+  }
+  function reserveFor(reserve, s, use, hold = EMPTY_RESERVE.resources) {
+    const ignoreShips = use === "collect" ? s.collectIgnoreShips : use === "send" ? s.sendIgnoreShips : use === "plan" ? s.planIgnoreShips : false;
+    const ignoreRes = use === "send" ? s.sendIgnoreResources : use === "plan" ? s.planIgnoreResources : false;
+    const r = ignoreRes ? EMPTY_RESERVE.resources : reserve.resources;
+    return {
+      ships: ignoreShips ? {} : reserve.ships,
+      resources: { metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium }
     };
   }
   function resolveTarget(save, origin) {
@@ -6931,6 +7062,11 @@
     ignoreFood: false,
     // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
     collectIgnoreShips: false,
+    // Off: every action keeps both reserves until the player leaves one aside (Nicola, 2026-12-04).
+    sendIgnoreShips: false,
+    sendIgnoreResources: false,
+    planIgnoreShips: false,
+    planIgnoreResources: false,
     collectDeployRes: true,
     loadOrder: ["deuterium", "crystal", "metal"],
     sendMode: null,
@@ -7125,6 +7261,14 @@
     "planetMenu.fleet",
     "planetMenu.totalView",
     "planetMenu.gameTips",
+    "planetMenu.card",
+    "planetMenu.cardParts",
+    "planetMenu.flights",
+    "planetMenu.moves",
+    "planetMenu.storage",
+    "planetMenu.age",
+    "planetMenu.queues",
+    "planetMenu.gate",
     "keys.map",
     "keys.touch",
     "msg.expStyle",
@@ -8223,7 +8367,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       });
     }
     doc.body.append(card);
-    const place2 = () => {
+    const place3 = () => {
       const box = anchor.getBoundingClientRect();
       const view2 = doc.defaultView;
       const w = card.offsetWidth;
@@ -8234,7 +8378,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       card.style.left = `${left}px`;
       card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h8 - 8))}px`;
     };
-    place2();
+    place3();
     let data = null;
     try {
       data = await playerScores(o.guard, o.store, doc.location.origin, id, Date.now());
@@ -8279,7 +8423,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const parts = [t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })];
     if (data.ships) parts.unshift(t("galaxy.ships", { count: data.ships.toLocaleString(locale) }));
     note.textContent = parts.join(" · ");
-    place2();
+    place3();
   }
 
   // src/engines/ptre-galaxy.ts
@@ -8994,9 +9138,9 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     if (!seen2) return h(doc, "span", "age none", "—");
     const ms = now - seen2.at;
     const { n, unit } = ageParts(ms);
-    const el8 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el8.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : ""}`;
-    return el8;
+    const el9 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+    el9.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : ""}`;
+    return el9;
   }
   function coordsButton(doc, t, coords, fresh = false) {
     const b = h(doc, "button", `coords${fresh ? " new" : ""}`, coords);
@@ -9899,7 +10043,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
   }
   function orionData(doc, store, locale, now) {
     const archive = loadOrion(store);
-    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el8) => /\d+:\d+:\d+/.exec(el8.textContent ?? "")?.[0] ?? ""));
+    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el9) => /\d+:\d+:\d+/.exec(el9.textContent ?? "")?.[0] ?? ""));
     return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
   }
   function orionValues(doc, store, locale, now) {
@@ -10209,18 +10353,18 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     doc.getElementById(PING_ID)?.remove();
     if (!timing) return null;
     const clock2 = doc.querySelector(".OGameClock");
-    const el8 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
-    el8.id = PING_ID;
-    el8.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
-    el8.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
-    el8.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
-    if (clock2) clock2.after(el8);
+    const el9 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
+    el9.id = PING_ID;
+    el9.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
+    el9.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
+    el9.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
+    if (clock2) clock2.after(el9);
     else {
       const row2 = doc.querySelector("#siteFooter .content .fright");
       if (!row2) return null;
-      row2.append(doc.createTextNode("|"), el8);
+      row2.append(doc.createTextNode("|"), el9);
     }
-    return el8;
+    return el9;
   }
   function showPing(doc, t, locale) {
     const win2 = doc.defaultView;
@@ -11017,10 +11161,10 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     for (const id of ids) {
       const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
       if (!cls) continue;
-      const el8 = doc.createElement("div");
-      el8.className = cls;
-      box.append(el8);
-      const cs = view2.getComputedStyle(el8);
+      const el9 = doc.createElement("div");
+      el9.className = cls;
+      box.append(el9);
+      const cs = view2.getComputedStyle(el9);
       const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
       const w = parseFloat(cs.width);
       const pos = cs.backgroundPosition;
@@ -11229,12 +11373,10 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
         winner: "lost",
         loot: { metal: 0, crystal: 0, deuterium: 0 },
         lost: readUnits(json2(d.rawShipslost, {})),
-        foeLost: {},
-        foe: "",
         debris: { metal: 0, crystal: 0, deuterium: 0 },
         apiKey: d.rawHashcode ?? ""
       });
-    const place2 = (side) => {
+    const place3 = (side) => {
       const coords = d[`raw${side === "source" ? "Source" : "Target"}planetcoordinates`];
       if (!coords) return null;
       return { name: d[`raw${side === "source" ? "Source" : "Target"}planetname`] ?? "", coords, moon: int2(d[`raw${side === "source" ? "Source" : "Target"}planettype`]) === 3 };
@@ -11255,7 +11397,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     }
     const cargo = readRes(json2(d.rawCargo, {}));
     if (type === 33 || type === 34 || cargo.metal + cargo.crystal + cargo.deuterium + cargo.food > 0) {
-      let from = place2("source");
+      let from = place3("source");
       if (!from) {
         const seen2 = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent")?.textContent ?? "");
         if (seen2) from = { name: "", coords: seen2[1], moon: false };
@@ -11268,7 +11410,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
         coords: d.rawTargetplanetcoordinates || d.rawCoords || null,
         res: { metal: cargo.metal, crystal: cargo.crystal, deuterium: cargo.deuterium, food: cargo.food },
         from,
-        to: place2("target")
+        to: place3("target")
       };
     }
     return null;
@@ -11298,18 +11440,15 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     if (winner === "won" && attacker) loot = taken;
     else if (winner === "lost" && defender.owner?.id === own) loot = { metal: -taken.metal, crystal: -taken.crystal, deuterium: -taken.deuterium };
     const lost = {};
-    const foeLost = {};
     const last2 = Array.isArray(rounds) ? rounds[rounds.length - 1] : void 0;
-    for (const f of last2?.fleets ?? []) {
-      const into = ownIds.has(f.fleetId) ? lost : foeLost;
-      for (const tech of f.technologies ?? []) if (tech.technologyId && tech.destroyedTotal) into[tech.technologyId] = (into[tech.technologyId] ?? 0) + tech.destroyedTotal;
-    }
-    const other = (Array.isArray(fleets) ? fleets : []).find((f) => f.side && !sides.has(f.side) && f.player?.name)?.player;
-    const foe = other ? `${other.name}${other.alliance?.tag ? ` [${other.alliance.tag}]` : ""}` : "";
+    for (const f of last2?.fleets ?? [])
+      if (ownIds.has(f.fleetId)) {
+        for (const tech of f.technologies ?? []) if (tech.technologyId && tech.destroyedTotal) lost[tech.technologyId] = (lost[tech.technologyId] ?? 0) + tech.destroyedTotal;
+      }
     if (!attacker && defender.owner?.id === own) {
       for (const r of result.repairedTechnologies ?? []) if (r.technologyId && lost[r.technologyId]) lost[r.technologyId] = Math.max(0, lost[r.technologyId] - num3(r.amount));
     }
-    return { kind: "combat", id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, foeLost, foe, debris: pick(result.debris?.resources, "remaining"), apiKey: d.rawHashcode ?? "", place: { type: defender.type, id: defender.id === void 0 ? void 0 : String(defender.id) } };
+    return { kind: "combat", id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, debris: pick(result.debris?.resources, "remaining"), apiKey: d.rawHashcode ?? "", place: { type: defender.type, id: defender.id === void 0 ? void 0 : String(defender.id) } };
   }
   function ownPlayerId(doc) {
     return int2(doc.querySelector('meta[name="ogame-player-id"]')?.getAttribute("content") ?? "");
@@ -11445,12 +11584,17 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
-.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .detail_msg {
+.fut-msg, .fut-fresh, #fut-spypanel {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
   --link: #6F9FC8; --ship: #4FE0B0; --on-tone: #0D1116;
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
 }
-.fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
+.fut-msg { display: grid; grid-template-columns: 124px minmax(0, 1fr) minmax(84px, auto) auto; align-items: center; column-gap: 10px;
+  box-sizing: border-box; margin: 4px 0 6px; padding: 5px 16px; min-height: 30px;
+  border-radius: 0; background: rgba(120, 150, 180, 0.06); cursor: pointer; text-align: left;
+  font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
+.fut-msg:hover { background: rgba(120, 150, 180, 0.11); }
+.fut-msg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-msg-pillcell { display: flex; min-width: 0; }
 /* "Just read": what the reports read a moment ago brought, above the reports, gone after a countdown. */
 .fut-fresh { box-sizing: border-box; margin: 0 0 10px; padding: 0 16px 10px; border-radius: 0; overflow: hidden;
@@ -11482,59 +11626,60 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
 @media (max-width: 640px) { .fut-fresh-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
-   fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
-   and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
-.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid rgba(120, 150, 180, 0.16) !important; border-radius: 6px !important; background: #0E141C !important; box-shadow: none !important; }
-.msg.fut-carded .msgHead, .msg.fut-carded .msgFilteredHeaderRow, .msg.fut-carded message-footer, .msg.fut-carded .msg_actions { background: none !important; border: 0 !important; box-shadow: none !important; }
-.msg.fut-carded .underTitle, .msg.fut-carded .msgHead > br { display: none !important; }
-.msg.fut-carded .msgHead { min-height: 0 !important; align-items: center; }
-.msg.fut-carded .msgHeadItem { min-height: 0 !important; height: auto !important; }
-.msg.fut-carded .msgTitle, .msg.fut-carded .msgTitle .middlemark { color: var(--hi) !important; font-weight: 700; }
-.msg.fut-carded .msgTitle a { color: var(--link) !important; }
-.msg.fut-carded .msgDate { color: var(--mute) !important; }
-/* Future's API button replaces the game's (whose tooltip only shows the key to select). */
-.msg.fut-carded gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
-.msg.fut-carded message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
-.fut-msg.fut-msg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 14px; margin: 6px 0 2px; padding: 0 12px; background: none; cursor: default; }
-.fut-msg-b > .fut-msg-pillcell { grid-row: 1; grid-column: 1; }
-.fut-msg-b > .fut-msg-body { grid-row: 2; grid-column: 1; gap: 6px; }
-.fut-msg-b > .fut-msg-val { grid-row: 1 / 3; grid-column: 2; }
-.fut-msg-b > .fut-msg-acts { grid-row: 3; grid-column: 1 / -1; }
-.fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
-/* Outcome: a coloured word, what happened beside it in grey. */
-.fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, #fff); font-size: 12px; font-weight: 700; }
-.fut-pill::before { content: ""; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
-.fut-say { font-size: 11px; font-weight: 400; color: var(--mute); }
-/* Tiles: symbol and amount, the name under them (data-l). */
-.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note { display: inline-grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 1px 5px;
-  box-sizing: border-box; min-width: 72px; padding: 6px 10px; border-radius: 4px; background: rgba(120, 150, 180, 0.08); font-size: 13px; line-height: 16px; font-weight: 700; white-space: nowrap; }
-.fut-msg-b [data-l]::after { content: attr(data-l); grid-column: 1 / -1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 13px; font-weight: 400; color: var(--mute); }
+/* B · Loot: each thing found is a tile, its symbol over its amount; an outcome the tiles do not show
+   gets a wide tile with its word and what happened; the value stands on the right, after a rule. */
+.fut-msg.fut-msg-b { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: stretch; column-gap: 8px; margin: 2px 0 4px; padding: 8px 12px 10px; background: none; }
+.fut-msg.fut-msg-b:hover { background: rgba(120, 150, 180, 0.05); }
+.fut-msg-b .fut-msg-pillcell:empty { display: none; }
+/* Fixed columns: a missing outcome tile or action must not shift the tiles under the value. */
+.fut-msg-b > .fut-msg-pillcell { grid-column: 1; } .fut-msg-b > .fut-msg-body { grid-column: 2; }
+.fut-msg-b > .fut-msg-val { grid-column: 3; } .fut-msg-b > .fut-msg-acts { grid-column: 4; }
+.fut-msg-b .fut-msg-body { align-items: stretch; gap: 6px; }
+/* The title already says delivery, return, recycling: no outcome word for those. */
+.fut-msg-b.fut-msg-transport .fut-msg-pillcell, .fut-msg-b.fut-msg-deploy .fut-msg-pillcell,
+.fut-msg-b.fut-msg-return .fut-msg-pillcell, .fut-msg-b.fut-msg-recycle .fut-msg-pillcell { display: none; }
+.fut-msg-b .fut-route { flex-basis: 100%; margin-bottom: 2px; }
+.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note {
+  box-sizing: border-box; flex-direction: column; justify-content: center; gap: 3px; min-width: 64px; padding: 6px 9px 5px;
+  border-radius: 4px; background: rgba(120, 150, 180, 0.09); font-size: 12px; line-height: 15px; font-weight: 700; }
 .fut-msg-b .fut-r { color: var(--dot); }
 .fut-msg-b .fut-u { color: var(--ship); }
-.fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg, .fut-msg-b .fut-note.fut-neg { color: var(--neg); }
-.fut-msg-b .fut-note.fut-foe { color: var(--loot); }
-.fut-msg-b .fut-note.fut-muted { color: var(--txt); }
-.fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
-.fut-msg-b .fut-msg-icon { width: 20px; height: 20px; }
-.fut-msg-b .fut-route { flex-basis: 100%; }
-.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
+.fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg { color: var(--neg); }
+.fut-msg-b .fut-r .fut-res-ico { width: 20px; height: 20px; }
+.fut-msg-b .fut-msg-icon { width: 24px; height: 24px; }
+/* Ships can be many (resources are three at most): smaller tiles, they wrap onto more lines. */
+.fut-msg-b .fut-u { min-width: 52px; padding: 5px 6px 4px; gap: 2px; font-size: 11px; }
+.fut-msg-b .fut-u .fut-msg-icon { width: 22px; height: 22px; }
+.fut-msg-b .fut-note { flex-direction: row; font-weight: 400; color: var(--txt); }
+.fut-msg-b .fut-pill { display: flex; align-items: center; gap: 10px; height: 100%; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 4px;
+  background: rgba(120, 150, 180, 0.09); color: color-mix(in srgb, var(--tone) 85%, #fff); font-size: 12px; }
+.fut-msg-b .fut-say { font-size: 11px; font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; padding-left: 10px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
+/* Value column, top to bottom: depletion ticks, the amount, its unit. */
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
 .fut-msg-b .fut-msg-val:not(:has(b)):not(:has(.fut-depl)) { display: none; }
-.fut-msg-b .fut-msg-val:not(:has(b)) { border-left: 0; }
-.fut-msg-b .fut-msg-val b { font-size: 18px; line-height: 22px; }
+.fut-msg-b .fut-msg-val b { font-size: 15px; line-height: 18px; }
 .fut-msg-b .fut-msg-val small { font-size: 10px; }
 .msg.fut-msgrar .fut-msg-b .fut-r, .msg.fut-msgrar .fut-msg-b .fut-u { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 55%, transparent); }
-.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 20px; }
-/* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
+.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 17px; }
+.fut-pill { --tone: var(--muted); display: inline-block; max-width: 100%; box-sizing: border-box; padding: 1px 8px; border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 9%, transparent);
+  color: color-mix(in srgb, var(--tone) 78%, #fff); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Expedition size as game rarity. Normal finds keep the game's look; big (rare, blue) and huge (epic,
+   purple) tint the WHOLE message, the game's own box included, with a visible edge all round. */
 ${RARITY.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(" ")}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
-.msg.fut-msgrar { background: color-mix(in srgb, var(--rar) 13%, #0E141C) !important; border-color: color-mix(in srgb, var(--rar) 70%, transparent) !important; }
-.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #0E141C) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
-.msg.fut-msgrar .msgContent, .msg.fut-msgrar .messageContentWrapper { background: transparent !important; box-shadow: none !important; }
+.fut-msg.fut-rar-0 .fut-msg-val b { font-size: 14px; }
+.msg.fut-msgrar { border-radius: 4px; background: color-mix(in srgb, var(--rar) 13%, #141C26) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 70%, transparent) !important; }
+.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #141C26) !important; box-shadow: inset 0 0 0 1px var(--rar), 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
+/* Inside, the game's own panels let the tint through; the summary has no band of its own. */
+.msg.fut-msgrar .msgHead, .msg.fut-msgrar .msgContent, .msg.fut-msgrar .msgFilteredHeaderRow, .msg.fut-msgrar .messageContentWrapper,
+.msg.fut-msgrar message-footer, .msg.fut-msgrar .msg_actions, .msg.fut-msgrar .fut-msg { background: transparent !important; box-shadow: none !important; }
+.msg.fut-msgrar .fut-msg:hover { background: color-mix(in srgb, var(--rar) 8%, transparent) !important; }
 ${outcomeCss}
 .fut-msg-body { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+/* Resources: the shared symbol (core/res-icons) in the resource's colour; its shape is the cue, not only the colour. */
 .fut-r { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .fut-r .fut-res-ico { flex: none; color: var(--dot); }
 .fut-r-m { --dot: ${RES_COLORS.metal}; } .fut-r-c { --dot: ${RES_COLORS.crystal}; } .fut-r-d { --dot: ${RES_COLORS.deuterium}; } .fut-r-f { --dot: ${RES_COLORS.food}; } .fut-r-dm { --dot: ${RES_COLORS.darkMatter}; }
@@ -11544,6 +11689,7 @@ ${outcomeCss}
 .fut-note { white-space: nowrap; color: var(--txt); }
 .fut-msg .fut-muted { color: var(--mute); } .fut-msg .fut-warn { color: var(--warn); } .fut-msg .fut-neg { color: var(--neg); }
 .fut-msg .fut-item { color: #D08A5B; } .fut-msg .fut-lf { color: #E07BC8; } .fut-msg .fut-art { color: #D4A93A; }
+/* The route takes the first line on its own: what was carried is all on the line under it. */
 .fut-route { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; flex-basis: 100%; color: var(--txt); }
 .fut-place { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .fut-msg .fut-coords { color: var(--link); text-decoration: none; }
@@ -11559,26 +11705,16 @@ ${outcomeCss}
 .fut-msg-val b.fut-dm { color: ${RES_COLORS.darkMatter}; }
 .fut-msg-val small { font-size: 11px; color: var(--mute); }
 .fut-dash { color: var(--dim); }
-/* Actions: Future's buttons, in the game's footer row when the report has one in view. */
-.fut-msg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fut-msg-acts { display: flex; gap: 4px; }
 .fut-msg-acts:empty { display: none; }
-.fut-msg-acts .fut-msg-more { margin-left: auto; }
-.detail_msg message-footer:has(.fut-detail-acts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* Future's secondary button: an outline (core/sheet .act.ghost); the fold is the quietest of them. */
-.fut-msg-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line, #33415A);
-  background: none; color: var(--txt, #D2DAE4) !important; font: 700 11px Verdana, Arial, sans-serif; text-decoration: none !important; white-space: nowrap; cursor: pointer;
-  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
-.fut-msg-link:active { transform: scale(0.97); }
-.fut-msg-link.fut-msg-more { border-color: transparent; color: var(--mute, #9AA3AE) !important; }
-.fut-msg-link svg { transition: transform 120ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .fut-msg-link, .fut-msg-link svg { transition: none; } .fut-msg-link:active { transform: none; } }
-.fut-msg-link:focus-visible { outline: 2px solid #F2D04A; outline-offset: 1px; }
-.fut-msg-link svg { flex: none; color: #8FB4D8; }
-.fut-msg-link.fut-api-ok { border-color: #4FD1A0; color: #4FD1A0 !important; }
-.fut-msg-link.fut-api-ok svg { color: currentColor; }
-.fut-msg-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-@media (hover: hover) and (pointer: fine) { .fut-msg-link:hover { border-color: #56657C; color: var(--hi, #fff) !important; } }
-@media (max-width: 640px) { .fut-msg.fut-msg-b { padding: 0 8px; } }
+.fut-msg a.fut-msg-link { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
+  color: var(--sim); text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.fut-msg a.fut-msg-link:hover, .fut-msg a.fut-msg-link:focus-visible { border-color: var(--link); color: var(--hi); outline: none; }
+@media (max-width: 640px) {
+  .fut-msg { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .fut-msg-body { grid-column: 1 / -1; grid-row: 2; }
+  .fut-msg-acts { grid-column: 1 / -1; grid-row: 3; }
+}
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
@@ -11911,7 +12047,7 @@ td.spark-cell { width: 90px; }
     const now = o.now?.() ?? Date.now();
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
-    const el8 = (tag, cls = "", text) => {
+    const el9 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
@@ -11922,7 +12058,7 @@ td.spark-cell { width: 90px; }
       mountSpyPanel(o);
     };
     const iconButton3 = (cls, name, label, onClick) => {
-      const b = el8("button", `fut-sp-ib ${cls}`);
+      const b = el9("button", `fut-sp-ib ${cls}`);
       b.type = "button";
       b.title = label;
       b.setAttribute("aria-label", label);
@@ -11946,19 +12082,19 @@ td.spark-cell { width: 90px; }
     const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${spy.ptre ? 130 : 104}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-    const panel = el8("div", "fut-sp");
+    const panel = el9("div", "fut-sp");
     panel.id = SPY_PANEL_ID;
-    const head = el8("div", "fut-sp-head");
-    const toggle = el8("button", "fut-sp-title");
+    const head = el9("div", "fut-sp-head");
+    const toggle = el9("button", "fut-sp-title");
     toggle.type = "button";
     toggle.dataset.focus = "title";
     toggle.setAttribute("aria-expanded", String(view2.open));
-    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el8("b", "", t("spy.title")), el8("span", "", t("spy.sub", { n: rows.length, loot: fmt(rows.reduce((s, r) => s + r.lootRes, 0)) })));
+    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el9("b", "", t("spy.title")), el9("span", "", t("spy.sub", { n: rows.length, loot: fmt(rows.reduce((s, r) => s + r.lootRes, 0)) })));
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
     head.append(toggle);
     if (view2.open) {
       const chip2 = (id, text, pressed, next) => {
-        const b = el8("button", "fut-sp-chip", text);
+        const b = el9("button", "fut-sp-chip", text);
         b.type = "button";
         b.dataset.focus = id;
         b.setAttribute("aria-pressed", String(pressed));
@@ -11973,33 +12109,33 @@ td.spark-cell { width: 90px; }
     panel.append(head);
     if (!view2.open) return panel;
     if (!rows.length) {
-      panel.append(el8("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
+      panel.append(el9("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
       return panel;
     }
-    const table = el8("div", "fut-sp-table");
+    const table = el9("div", "fut-sp-table");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("spy.title"));
     const line = (cls) => {
-      const r = el8("div", `fut-sp-row ${cls}`.trim());
+      const r = el9("div", `fut-sp-row ${cls}`.trim());
       r.setAttribute("role", "row");
       r.style.gridTemplateColumns = grid2;
       return r;
     };
     const cols = line("fut-sp-cols");
     const fixedHead = (text, label) => {
-      const c = el8("div", "fut-sp-c");
+      const c = el9("div", "fut-sp-c");
       c.setAttribute("role", "columnheader");
-      const s = el8("span", "fut-sp-h", text);
+      const s = el9("span", "fut-sp-h", text);
       s.setAttribute("aria-label", label);
       c.append(s);
       return c;
     };
     cols.append(fixedHead("#", t("spy.col.n")));
     for (const key of view2.cols) {
-      const cell = el8("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`);
+      const cell = el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`);
       cell.setAttribute("role", "columnheader");
       cell.setAttribute("aria-sort", view2.sort === key ? view2.desc ? "descending" : "ascending" : "none");
-      const b = el8("button", `fut-sp-h${view2.sort === key ? " sortBy" : ""}`, t(`spy.col.${key}`));
+      const b = el9("button", `fut-sp-h${view2.sort === key ? " sortBy" : ""}`, t(`spy.col.${key}`));
       b.type = "button";
       b.dataset.focus = `col-${key}`;
       b.title = t("spy.colHint");
@@ -12033,7 +12169,7 @@ td.spark-cell { width: 90px; }
     }
     cols.append(fixedHead("", t("spy.col.actionsName")));
     table.append(cols);
-    const list = el8("div", "fut-sp-list");
+    const list = el9("div", "fut-sp-list");
     list.setAttribute("role", "rowgroup");
     rows.forEach((r, index) => {
       const e = r.entry;
@@ -12047,18 +12183,18 @@ td.spark-cell { width: 90px; }
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
       const cellOf = {
         age: () => {
-          const c = el8("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
+          const c = el9("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
           c.title = new Date(e.at).toLocaleString(locale);
           return c;
         },
         act: () => {
-          const c = el8("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
+          const c = el9("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
           c.title = e.activity === 0 ? t("msg.spy.active") : e.activity < 60 ? t("msg.spy.activity", { n: e.activity }) : t("msg.spy.inactive");
           return c;
         },
         coords: () => {
-          const c = el8("div", "fut-sp-c");
-          const gal = el8("a", "fut-sp-coords", e.coords);
+          const c = el9("div", "fut-sp-c");
+          const gal = el9("a", "fut-sp-coords", e.coords);
           gal.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           gal.title = t(e.moon ? "spy.moon" : "spy.planet");
           gal.prepend(icon(doc, e.moon ? "moon" : "planet", 11, "fut-sp-kind"));
@@ -12066,9 +12202,9 @@ td.spark-cell { width: 90px; }
           return c;
         },
         target: () => {
-          const c = el8("div", "fut-sp-c fut-sp-who");
-          const line1 = el8("span", "fut-sp-wholine");
-          const name = el8("a", "fut-sp-name overlay", e.playerName || "?");
+          const c = el9("div", "fut-sp-c fut-sp-who");
+          const line1 = el9("span", "fut-sp-wholine");
+          const name = el9("a", "fut-sp-name overlay", e.playerName || "?");
           name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
           name.dataset.overlayTitle = t("spy.report");
           const statuses = e.statuses.filter((x) => x !== "active").sort((a, b) => chipRank(a) - chipRank(b));
@@ -12076,9 +12212,9 @@ td.spark-cell { width: 90px; }
           if (e.shared) chips.push(t("spy.shared"));
           name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
           line1.append(name);
-          for (const st of statuses) line1.append(el8("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+          for (const st of statuses) line1.append(el9("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
           if (e.shared) {
-            const ally = el8("span", "fut-sp-st st-shared", t("spy.shared"));
+            const ally = el9("span", "fut-sp-st st-shared", t("spy.shared"));
             ally.title = t("spy.sharedHint");
             line1.append(ally);
           }
@@ -12086,7 +12222,7 @@ td.spark-cell { width: 90px; }
           return c;
         },
         loot: () => {
-          const c = el8("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
+          const c = el9("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
           c.title = t("spy.lootHint", {
             pct: Math.round(e.loot * 100),
             m: fmt(e.res.metal * e.loot),
@@ -12101,11 +12237,11 @@ td.spark-cell { width: 90px; }
         def: () => value(e.defValue, t("msg.spy.def"))
       };
       const value = (v, label) => {
-        const c = el8("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
+        const c = el9("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
         c.title = `${label}: ${v < 0 ? t("spy.hidden") : exact(v)}`;
         return c;
       };
-      const acts = el8("div", "fut-sp-c fut-sp-acts");
+      const acts = el9("div", "fut-sp-c fut-sp-acts");
       const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
         if (open2) expanded.delete(e.key);
         else expanded.add(e.key);
@@ -12121,10 +12257,10 @@ td.spark-cell { width: 90px; }
         const sword = iconButton3(`fut-sp-attack${raidState ? ` ${raidState}` : ""}`, "sword", raidText ? `${raidText} · ${hint}` : hint, () => {
           doc.location.assign(attackUrl(0, 203));
         });
-        if (raid?.going && raid.going > 1) sword.append(el8("span", "fut-sp-raidn", String(raid.going)));
+        if (raid?.going && raid.going > 1) sword.append(el9("span", "fut-sp-raidn", String(raid.going)));
         acts.append(sword);
       } else if (raidState) {
-        const mark = el8("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        const mark = el9("span", `fut-sp-ib fut-sp-attack ${raidState}`);
         mark.title = raidText;
         mark.setAttribute("role", "img");
         mark.setAttribute("aria-label", raidText);
@@ -12174,41 +12310,41 @@ td.spark-cell { width: 90px; }
         (panel2?.querySelector(near ? `[data-focus="del-${near.entry.key}"]` : '[data-focus="title"]') ?? panel2?.querySelector('[data-focus="title"]'))?.focus();
       }));
       acts.lastElementChild.setAttribute("data-focus", `del-${e.key}`);
-      const n = el8("div", "fut-sp-c fut-sp-n", String(index + 1));
+      const n = el9("div", "fut-sp-c fut-sp-n", String(index + 1));
       const cells = [n, ...view2.cols.map((c) => cellOf[c]()), acts];
       for (const c of cells) c.setAttribute("role", "cell");
       row2.append(...cells);
       list.append(row2);
       if (open2) {
-        const det = el8("div", "fut-sp-waves");
+        const det = el9("div", "fut-sp-waves");
         det.id = `fut-sp-w-${index}`;
         det.setAttribute("role", "row");
-        const cell = el8("div");
+        const cell = el9("div");
         cell.setAttribute("role", "cell");
         cell.setAttribute("aria-colspan", String(view2.cols.length + 2));
         const waves = raidWaves(e.res.metal + e.res.crystal + e.res.deuterium, e.loot, 6);
-        const wgrid = el8("div", "fut-sp-wgrid");
-        wgrid.append(el8("span", "k"), ...waves.map((_, i) => el8("span", "h", t("spy.wave", { n: i + 1 }))));
-        wgrid.append(el8("span", "k", t("spy.col.loot")), ...waves.map((w) => el8("b", "", fmt(w))));
+        const wgrid = el9("div", "fut-sp-wgrid");
+        wgrid.append(el9("span", "k"), ...waves.map((_, i) => el9("span", "h", t("spy.wave", { n: i + 1 }))));
+        wgrid.append(el9("span", "k", t("spy.col.loot")), ...waves.map((w) => el9("b", "", fmt(w))));
         for (const id of [203, 202]) {
-          const label = el8("span", "k");
+          const label = el9("span", "k");
           label.append(shipIcon(doc, id, shipName(id, ships, t), "fut-msg-icon"), shipName(id, ships, t));
           wgrid.append(label);
           for (const [i, w] of waves.entries()) {
             const n2 = Math.ceil(w / cap(id));
             if (!from || n2 === 0) {
-              wgrid.append(el8("span", "cnt", n2.toLocaleString(locale)));
+              wgrid.append(el9("span", "cnt", n2.toLocaleString(locale)));
               continue;
             }
-            const a = el8("a", "cnt", n2.toLocaleString(locale));
+            const a = el9("a", "cnt", n2.toLocaleString(locale));
             a.href = attackUrl(n2, id);
             a.title = t("spy.waveHint", { n: i + 1, count: n2.toLocaleString(locale), ship: shipName(id, ships, t), name: baseName(from) });
             wgrid.append(a);
           }
         }
-        const res = el8("div", "fut-sp-wres");
-        res.append(el8("span", "k", t("spy.onPlanet")), el8("span", "", `M ${fmt(e.res.metal)}`), el8("span", "", `C ${fmt(e.res.crystal)}`), el8("span", "", `D ${fmt(e.res.deuterium)}`));
-        if (from) res.append(el8("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
+        const res = el9("div", "fut-sp-wres");
+        res.append(el9("span", "k", t("spy.onPlanet")), el9("span", "", `M ${fmt(e.res.metal)}`), el9("span", "", `C ${fmt(e.res.crystal)}`), el9("span", "", `D ${fmt(e.res.deuterium)}`));
+        if (from) res.append(el9("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
         cell.append(wgrid, res);
         det.append(cell);
         list.append(det);
@@ -12216,11 +12352,11 @@ td.spark-cell { width: 90px; }
     });
     table.append(list);
     const foot = line("fut-sp-foot");
-    foot.append(el8("div", "fut-sp-c"));
-    for (const key of view2.cols) foot.append(el8("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`, key === "loot" ? fmt(rows.reduce((s, r) => s + r.lootRes, 0)) : key === "target" ? t("spy.total") : ""));
-    foot.append(el8("div", "fut-sp-c"));
+    foot.append(el9("div", "fut-sp-c"));
+    for (const key of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`, key === "loot" ? fmt(rows.reduce((s, r) => s + r.lootRes, 0)) : key === "target" ? t("spy.total") : ""));
+    foot.append(el9("div", "fut-sp-c"));
     table.append(foot);
-    panel.append(table, el8("p", "fut-sp-note", t("spy.hint")));
+    panel.append(table, el9("p", "fut-sp-note", t("spy.hint")));
     return panel;
   }
 
@@ -12248,29 +12384,29 @@ td.spark-cell { width: 90px; }
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
     const ships = o.store.get(SHIPS_INFO_KEY, {});
-    const el8 = (tag, cls = "", text) => {
+    const el9 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const panel = el8("section", "fut-fresh");
+    const panel = el9("section", "fut-fresh");
     panel.id = FRESH_ID;
     panel.setAttribute("aria-live", "polite");
     panel.setAttribute("aria-label", t("fresh.title"));
     shown.set(panel, all2);
-    const timer2 = el8("div", "fut-fresh-timer");
-    const bar = el8("i");
+    const timer2 = el9("div", "fut-fresh-timer");
+    const bar = el9("i");
     bar.style.animationDuration = `${FRESH_MS}ms`;
     bar.addEventListener("animationend", () => panel.remove());
     timer2.append(bar);
-    const head = el8("div", "fut-fresh-head");
-    head.append(el8("b", "", t("fresh.title")), el8("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el8("span", `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
-    const total = el8("span", `fut-fresh-total${s.netMsu < 0 ? " fut-neg" : ""}`);
-    total.append(el8("b", "", fmt(s.netMsu)), el8("small", "", "MSU"));
+    const head = el9("div", "fut-fresh-head");
+    head.append(el9("b", "", t("fresh.title")), el9("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
+    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
+    const total = el9("span", `fut-fresh-total${s.netMsu < 0 ? " fut-neg" : ""}`);
+    total.append(el9("b", "", fmt(s.netMsu)), el9("small", "", "MSU"));
     total.title = `${exact(s.netMsu)} MSU`;
-    const close = el8("button", "fut-fresh-close");
+    const close = el9("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
@@ -12278,25 +12414,25 @@ td.spark-cell { width: 90px; }
     close.addEventListener("click", () => panel.remove());
     head.append(total, close);
     panel.append(timer2, head);
-    const res = el8("div", "fut-fresh-res");
+    const res = el9("div", "fut-fresh-res");
     for (const [key, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
       const v = s.res[key];
-      const tile2 = el8("div", `fut-fresh-tile fut-r-${c}${v ? "" : " zero"}`);
+      const tile2 = el9("div", `fut-fresh-tile fut-r-${c}${v ? "" : " zero"}`);
       tile2.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
-      const name = el8("span", "fut-fresh-name", t(`msg.res.${key}`));
+      const name = el9("span", "fut-fresh-name", t(`msg.res.${key}`));
       name.insertAdjacentHTML("afterbegin", resIconSvg(key, 13));
-      tile2.append(name, el8("b", "", v ? fmt(v) : "0"));
+      tile2.append(name, el9("b", "", v ? fmt(v) : "0"));
       res.append(tile2);
     }
     panel.append(res);
     const found = Object.entries(s.shipsFound);
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
-      const list = el8("div", "fut-fresh-ships");
+      const list = el9("div", "fut-fresh-ships");
       for (const [units, isLost] of [[found, false], [lost, true]]) {
         for (const [id, n] of [...units].sort((a, b) => Number(a[0]) - Number(b[0]))) {
           const name = shipName(Number(id), ships, t);
-          const tile2 = el8("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
+          const tile2 = el9("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
           tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           tile2.title = name;
           list.append(tile2);
@@ -12316,13 +12452,13 @@ td.spark-cell { width: 90px; }
   var FOREIGN_CHECK_MS = 4e3;
   var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
   function foreignTool(msg) {
-    for (const el8 of Array.from(msg.querySelectorAll("*"))) {
-      const ours = el8.closest('[class*="fut-"]');
+    for (const el9 of Array.from(msg.querySelectorAll("*"))) {
+      const ours = el9.closest('[class*="fut-"]');
       if (ours && ours !== msg && msg.contains(ours)) continue;
-      if (el8.shadowRoot) return true;
-      if (Array.from(el8.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
-      const cls = typeof el8.className === "string" ? el8.className : el8.getAttribute("class") ?? "";
-      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el8.id)) return true;
+      if (el9.shadowRoot) return true;
+      if (Array.from(el9.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
+      const cls = typeof el9.className === "string" ? el9.className : el9.getAttribute("class") ?? "";
+      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el9.id)) return true;
     }
     return false;
   }
@@ -12330,8 +12466,8 @@ td.spark-cell { width: 90px; }
     return !!msg.querySelector(":scope .msgHead .delActions .player, :scope .msgHead .delActions [data-playerid]");
   }
   function quiet(msg) {
-    msg.querySelectorAll(":scope .fut-msg, :scope .fut-msg-acts").forEach((n) => n.remove());
-    msg.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded");
+    msg.querySelectorAll(":scope .fut-msg").forEach((n) => n.remove());
+    msg.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1");
     msg.setAttribute("data-fut-quiet", "");
   }
   var PTRE_COUNTER_KEY = "ptre.counterSent";
@@ -12395,7 +12531,6 @@ td.spark-cell { width: 90px; }
           const s = h3(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
           s.insertAdjacentHTML("afterbegin", resIconSvg(key, 15));
           s.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
-          s.dataset.l = t(`msg.res.${key}`);
           s.setAttribute("aria-label", s.title);
           body.append(s);
         }
@@ -12409,15 +12544,13 @@ td.spark-cell { width: 90px; }
           const s = h3(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
           s.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           s.title = name;
-          s.dataset.l = name;
           body.append(s);
         }
       },
       /** A short labelled fact ("Difesa 876M"); `tone` warn / neg / muted. */
-      note(text, tone = "", title, label) {
+      note(text, tone = "", title) {
         const s = h3(doc, "span", `fut-note${tone ? ` fut-${tone}` : ""}`, text);
         if (title) s.title = title;
-        if (label) s.dataset.l = label;
         body.append(s);
         return s;
       },
@@ -12438,13 +12571,13 @@ td.spark-cell { width: 90px; }
       },
       /** A small text button that opens an outside tool in a new tab (the player's click). */
       link(text, href, title) {
-        acts.append(toolLink(doc, text, href, title));
+        const a = h3(doc, "a", "fut-msg-link", text);
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = title;
+        acts.append(a);
       },
-      /** The report's API key, copied with one click. */
-      api(key) {
-        acts.append(apiButton(doc, key, t));
-      },
-      acts,
       /** Depletion of the expedition spot, as three ticks, over the value (call it after `value`). */
       depletion(n) {
         const meter = h3(doc, "span", "fut-depl");
@@ -12455,43 +12588,6 @@ td.spark-cell { width: 90px; }
         value.prepend(meter);
       }
     };
-  }
-  function toolLink(doc, text, href, title) {
-    const a = h3(doc, "a", "fut-msg-link", text);
-    a.href = href;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.title = title;
-    a.prepend(icon(doc, "next", 11));
-    return a;
-  }
-  function apiButton(doc, key, t) {
-    const b = h3(doc, "button", "fut-msg-link fut-api");
-    b.type = "button";
-    b.title = `${t("msg.apiHint")}
-${key}`;
-    const label = (sym) => b.replaceChildren(icon(doc, sym, 11), "API");
-    label("copy");
-    let timer2 = 0;
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const done = (ok) => {
-        label(ok ? "check" : "warn");
-        b.setAttribute("aria-label", t(ok ? "msg.apiCopied" : "msg.apiCopyFailed"));
-        b.classList.toggle("fut-api-ok", ok);
-        const w = doc.defaultView ?? globalThis;
-        w.clearTimeout(timer2);
-        timer2 = w.setTimeout(() => {
-          b.classList.remove("fut-api-ok");
-          b.removeAttribute("aria-label");
-          label("copy");
-        }, 1600);
-      };
-      const clip = doc.defaultView?.navigator?.clipboard;
-      if (clip?.writeText) clip.writeText(key).then(() => done(true), () => done(false));
-      else done(false);
-    });
-    return b;
   }
   var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
   function summaryFor(doc, m, o) {
@@ -12556,7 +12652,7 @@ ${key}`;
       case "recycle": {
         line.pill(t(`msg.${m.kind}`), m.kind === "recycle" ? "resource" : m.kind === "transport" ? "trader" : "early");
         if (m.from && m.to) {
-          const place2 = (p) => {
+          const place3 = (p) => {
             const s = h3(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
             if (p.moon) s.prepend(icon(doc, "moon", 10, "fut-msg-moon"));
             s.append(h3(doc, "span", "fut-coords", `[${p.coords}]`));
@@ -12565,7 +12661,7 @@ ${key}`;
           const route = h3(doc, "span", "fut-route");
           const arrow = icon(doc, "next", 12, "fut-arrow");
           arrow.setAttribute("aria-label", "→");
-          route.append(place2(m.from), arrow, place2(m.to));
+          route.append(place3(m.from), arrow, place3(m.to));
           line.body.append(route);
         }
         const any = line.res(m.res);
@@ -12576,23 +12672,15 @@ ${key}`;
         return line.box;
       }
       case "combat": {
-        const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing");
-        const role = t(m.attacker ? "msg.combat.asAttacker" : "msg.combat.asDefender");
-        p.append(h3(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
+        line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing");
         const sum = m.loot.metal + m.loot.crystal + m.loot.deuterium;
         if (sum) line.res(m.loot, 1, sum > 0 ? "+" : "");
-        const unitList = (u) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", ");
         const lost = msu(unitsValue(m.lost));
-        if (lost) line.note(`−${fmt(lost)}`, "neg", unitList(m.lost), t("msg.combat.losses"));
-        const foeLost = msu(unitsValue(m.foeLost));
-        if (foeLost) line.note(fmt(foeLost), "foe", unitList(m.foeLost), t("msg.combat.foeLosses"));
+        if (lost) line.note(`${t("msg.combat.losses")} ${fmt(lost)}`, "neg", Object.entries(m.lost).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", "));
         const debris = m.debris.metal + m.debris.crystal + m.debris.deuterium;
-        if (debris) line.note(fmt(debris), "muted", `${Math.round(m.debris.metal).toLocaleString(locale)} / ${Math.round(m.debris.crystal).toLocaleString(locale)} / ${Math.round(m.debris.deuterium).toLocaleString(locale)}`, t("msg.combat.debris"));
+        if (debris) line.note(`${t("msg.combat.debris")} ${fmt(debris)}`, "muted");
         line.value(msu(m.loot) - lost, t("msg.combat.netHint"));
-        if (m.apiKey) {
-          line.api(m.apiKey);
-          line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
-        }
+        if (m.apiKey) line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
         return line.box;
       }
     }
@@ -12634,22 +12722,8 @@ ${key}`;
       true
     );
   }
-  function decorateDetails(doc, t, lang) {
-    for (const d of Array.from(doc.querySelectorAll(".detail_msg[data-msg-id]:not([data-fut-done])"))) {
-      d.setAttribute("data-fut-done", "");
-      const b = d.querySelector(".msgApiKeyBtn, .icon_apikey");
-      const key = b ? apiKeyOf(b) : null;
-      if (!key?.startsWith("cr-")) continue;
-      const acts = h3(doc, "div", "fut-msg-acts fut-detail-acts");
-      acts.append(apiButton(doc, key, t), toolLink(doc, t("msg.combat.converter"), converterLink(key, lang), t("msg.combat.converterHint")));
-      const at = d.querySelector(".footerHolder message-footer-actions");
-      if (at) at.after(acts);
-      else d.prepend(acts);
-    }
-  }
   function processMessages(o) {
     copyApiOnClick(o.doc, o.t);
-    decorateDetails(o.doc, o.t, o.spy?.lang || o.locale);
     const { doc, store, t, locale } = o;
     const ships = store.get(SHIPS_INFO_KEY, {});
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
@@ -12685,31 +12759,33 @@ ${key}`;
       if (silent) msg.setAttribute("data-fut-quiet", "");
       const box = silent ? null : summaryFor(doc, parsed, { locale, t, ships, spy: o.spy, universe, sim });
       if (box) {
-        if (box.dataset.size) box.title = box.dataset.size;
+        box.title = [box.dataset.size, t("msg.toggle")].filter(Boolean).join(" · ");
+        box.tabIndex = 0;
+        box.setAttribute("role", "button");
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
-        const more = h3(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
-        more.type = "button";
-        more.append(icon(doc, "chevron", 11));
         const sync = () => {
-          if (!cell()) more.setAttribute("aria-expanded", String(!msg.classList.contains("fut-msg-folded")));
+          if (!cell()) box.setAttribute("aria-expanded", String(!msg.classList.contains("fut-msg-folded")));
         };
-        more.addEventListener("click", (e) => {
-          e.stopPropagation();
+        const toggle = () => {
           const c = cell();
           if (c) return void c.click();
           msg.classList.toggle("fut-msg-folded");
           sync();
+        };
+        box.addEventListener("click", (e) => {
+          if (e.target.closest("a, button")) return;
+          toggle();
         });
-        box.querySelector(".fut-msg-acts").append(more);
+        box.addEventListener("keydown", (e) => {
+          if (e.target !== box || e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          toggle();
+        });
         box.classList.add("fut-msg-b");
-        msg.classList.add("fut-carded");
         place(msg, box);
-        const footer = msg.querySelector(":scope > message-footer > message-footer-actions");
-        const acts = box.querySelector(".fut-msg-acts");
-        if (footer && acts) footer.after(acts);
         const rar = box.className.match(/fut-rar-([01])/);
         if (rar) msg.classList.add("fut-msgrar", `fut-msgrar-${rar[1]}`);
-        if (fold && parsed.kind !== "spy") msg.classList.add("fut-msg-folded");
+        if (fold && (parsed.kind === "expedition" || parsed.kind === "discovery" || parsed.kind === "recycle" || parsed.kind === "transport" || parsed.kind === "deploy" || parsed.kind === "return")) msg.classList.add("fut-msg-folded");
         sync();
       }
       if (sharedAny || sharedBy(msg)) {
@@ -12824,17 +12900,46 @@ ${key}`;
     });
     observer.observe(doc.body, { childList: true, subtree: true });
     function redraw() {
-      doc.querySelectorAll(".msg .fut-msg, .msg .fut-msg-acts").forEach((n) => n.remove());
+      doc.querySelectorAll(".msg .fut-msg").forEach((n) => n.remove());
       doc.querySelectorAll(".msg[data-fut-done]").forEach((m) => {
         m.removeAttribute("data-fut-done");
         m.removeAttribute("data-fut-quiet");
-        m.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded");
+        m.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1");
       });
-      doc.querySelectorAll(".fut-detail-acts").forEach((n) => n.remove());
-      doc.querySelectorAll(".detail_msg[data-fut-done]").forEach((m) => m.removeAttribute("data-fut-done"));
       processMessages(o);
     }
     return redraw;
+  }
+
+  // src/modules/planet-menu/prefs.ts
+  var CARD_MODES = ["future", "game", "off"];
+  var CARD_PARTS = ["activity", "mines", "facilities", "lifeform", "links"];
+  var MENU_FLAGS = [
+    { flag: "showStorage", key: "planetMenu.storage", on: true, group: "rows", label: "settings.storage" },
+    { flag: "showAge", key: "planetMenu.age", on: true, group: "rows", label: "settings.age" },
+    { flag: "showQueues", key: "planetMenu.queues", on: true, group: "rows", label: "settings.queues" },
+    { flag: "showFlights", key: "planetMenu.flights", on: true, group: "rows", label: "settings.flights" },
+    { flag: "showMoves", key: "planetMenu.moves", on: true, group: "rows", label: "settings.moves" },
+    { flag: "showGate", key: "planetMenu.gate", on: true, group: "rows", label: "settings.gate" },
+    { flag: "showFleet", key: "planetMenu.fleet", on: false, group: "rows", label: "settings.fleetPill" },
+    { flag: "showTotals", key: "planetMenu.totals", on: true, group: "totals", label: "settings.totals" }
+  ];
+  var isOn = (s, flag) => s[flag] ?? MENU_FLAGS.find((f) => f.flag === flag).on;
+  function loadMenuSettings(store) {
+    const out = { showTotals: true };
+    for (const f of MENU_FLAGS) out[f.flag] = store.get(f.key, f.on);
+    out.totalView = store.get("planetMenu.totalView", "msu") === "sum" ? "sum" : "msu";
+    const card = store.get("planetMenu.card", null);
+    out.card = CARD_MODES.includes(card) ? card : store.get("planetMenu.gameTips", true) ? "future" : "off";
+    const parts = store.get("planetMenu.cardParts", null);
+    out.cardParts = Array.isArray(parts) ? CARD_PARTS.filter((p) => parts.includes(p)) : [...CARD_PARTS];
+    return out;
+  }
+  function saveMenuSettings(store, s) {
+    for (const f of MENU_FLAGS) store.set(f.key, isOn(s, f.flag));
+    store.set("planetMenu.totalView", s.totalView ?? "msu");
+    store.set("planetMenu.card", s.card ?? "future");
+    store.set("planetMenu.cardParts", s.cardParts ?? CARD_PARTS);
   }
 
   // src/modules/fleet/icons.ts
@@ -12921,14 +13026,14 @@ ${key}`;
     delete next[String(bodyId)];
     return next;
   }
-  function prune(plan, bodyId, levels) {
+  function prune(plan, bodyId, levels2) {
     let changed = false;
     const next = {};
     for (const [key, list] of Object.entries(plan)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
         const here = key === String(bodyId) || isResearch(item.id);
-        const reached = levels[item.id];
+        const reached = levels2[item.id];
         if (here && reached !== void 0 && reached >= item.level) {
           changed = true;
           return false;
@@ -13175,12 +13280,12 @@ ${key}`;
   function withSeenLevels(bodies, seen2, ids) {
     return bodies.map((b) => {
       const page = seen2[String(b.id)] ?? {};
-      const levels = { ...b.levels };
+      const levels2 = { ...b.levels };
       for (const id of ids) {
-        const v = Math.max(levels[String(id)] ?? 0, page[String(id)] ?? 0);
-        if (v) levels[String(id)] = v;
+        const v = Math.max(levels2[String(id)] ?? 0, page[String(id)] ?? 0);
+        if (v) levels2[String(id)] = v;
       }
-      return { ...b, levels };
+      return { ...b, levels: levels2 };
     });
   }
   function shipsAfterSend(onPlanet2, sent) {
@@ -13369,8 +13474,8 @@ ${key}`;
     const r = profile.reserve.resources;
     return Math.max(0, fd.metalOnPlanet - r.metal) + Math.max(0, fd.crystalOnPlanet - r.crystal) + Math.max(0, fd.deuteriumOnPlanet - r.deuterium);
   }
-  function prepareTransport(fd, doc, profile, settings, target) {
-    if (settings.collectIgnoreShips) profile = { ...profile, reserve: { ...profile.reserve, ships: {} } };
+  function prepareTransport(fd, doc, profile, settings, target, hold) {
+    profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collect", hold) };
     const amount = toMove(fd, profile);
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
     const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
@@ -13381,7 +13486,8 @@ ${key}`;
     const cargo = count2 > 0 ? loadCargo(fd, profile, settings.loadOrder) : 0;
     return finish(fd, TRANSPORT, count2, cargo);
   }
-  function prepareDeploy(fd, doc, profile, settings, target) {
+  function prepareDeploy(fd, doc, profile, settings, target, hold) {
+    profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collectDeploy", hold) };
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
     const count2 = selectShips(fd, ships);
     setTarget(fd, doc, target);
@@ -13401,8 +13507,7 @@ ${key}`;
     return finish(fd, save.mission, count2, cargo);
   }
   function prepareDelivery(fd, doc, base3, settings, target, need, hold = { metal: 0, crystal: 0, deuterium: 0 }) {
-    const r = base3.reserve.resources;
-    const profile = { ...base3, reserve: { ships: base3.reserve.ships, resources: { ...r, metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium } } };
+    const profile = { ...base3, reserve: reserveFor(base3.reserve, settings, "plan", hold) };
     const free = deliveryLoad(onPlanet(fd), profile.reserve, 0, Number.MAX_SAFE_INTEGER, need);
     const amount = free.metal + free.crystal + free.deuterium;
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
@@ -13982,9 +14087,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
     else list.prepend(li);
     return value;
   }
-  function set(el8, text, color) {
-    if (el8.textContent !== text) el8.textContent = text;
-    el8.style.color = color;
+  function set(el9, text, color) {
+    if (el9.textContent !== text) el9.textContent = text;
+    el9.style.color = color;
   }
   function drawAcs(doc, t, locale, now) {
     const list = doc.querySelector("#fleet2 #fleetBriefingPart1");
@@ -14018,21 +14123,21 @@ input[type="checkbox"] { accent-color: var(--accent); }
   // src/core/viewport.ts
   var ZOOMED_OUT = 0.95;
   var PHONE_TEXT = 1.15;
-  function placeOnViewport(el8, vv, fit) {
+  function placeOnViewport(el9, vv, fit) {
     const s = vv.scale || 1;
     if (fit === "bottom") {
-      Object.assign(el8.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+      Object.assign(el9.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
       return;
     }
     if (fit === "top") {
-      Object.assign(el8.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+      Object.assign(el9.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
       return;
     }
     if (s >= ZOOMED_OUT) {
-      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el8.style[p] = "";
+      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el9.style[p] = "";
       return;
     }
-    Object.assign(el8.style, {
+    Object.assign(el9.style, {
       inset: "auto",
       left: `${vv.offsetLeft}px`,
       top: `${vv.offsetTop}px`,
@@ -14042,24 +14147,24 @@ input[type="checkbox"] { accent-color: var(--accent); }
       transform: `scale(${PHONE_TEXT / s})`
     });
   }
-  function followViewport(doc, el8, fit) {
+  function followViewport(doc, el9, fit) {
     const vv = doc.defaultView?.visualViewport;
     if (!vv) {
-      if (fit === "bottom") Object.assign(el8.style, { top: "auto", bottom: "0", width: "100%" });
-      if (fit === "top") Object.assign(el8.style, { top: "0", bottom: "auto", width: "100%" });
+      if (fit === "bottom") Object.assign(el9.style, { top: "auto", bottom: "0", width: "100%" });
+      if (fit === "top") Object.assign(el9.style, { top: "0", bottom: "auto", width: "100%" });
       return;
     }
-    const place2 = () => {
-      if (!el8.isConnected) {
-        vv.removeEventListener("resize", place2);
-        vv.removeEventListener("scroll", place2);
+    const place3 = () => {
+      if (!el9.isConnected) {
+        vv.removeEventListener("resize", place3);
+        vv.removeEventListener("scroll", place3);
         return;
       }
-      placeOnViewport(el8, vv, fit);
+      placeOnViewport(el9, vv, fit);
     };
-    placeOnViewport(el8, vv, fit);
-    vv.addEventListener("resize", place2);
-    vv.addEventListener("scroll", place2);
+    placeOnViewport(el9, vv, fit);
+    vv.addEventListener("resize", place3);
+    vv.addEventListener("scroll", place3);
   }
   function revealActiveTabs(root) {
     for (const strip of root.querySelectorAll(".tabs")) {
@@ -14179,7 +14284,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     let i = 0;
     let target = null;
     let frame = 0;
-    const place2 = () => {
+    const place3 = () => {
       frame = 0;
       if (!host.isConnected) return;
       const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
@@ -14243,8 +14348,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     };
     const replace = () => {
       if (frame) return;
-      if (win2?.requestAnimationFrame) frame = win2.requestAnimationFrame(place2);
-      else place2();
+      if (win2?.requestAnimationFrame) frame = win2.requestAnimationFrame(place3);
+      else place3();
     };
     const finish2 = (done) => {
       ending = null;
@@ -14263,7 +14368,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       b.addEventListener("click", onClick);
       return b;
     };
-    const show2 = (n) => {
+    const show3 = (n) => {
       i = n;
       const step = live[i];
       target = step.at?.(doc) ?? null;
@@ -14292,20 +14397,20 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       title.id = "fut-tour-title";
       if (live.length === 1) top.prepend(title);
       const acts = el4(doc, "div", "acts");
-      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show2(i - 1)));
-      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show2(i + 1));
+      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show3(i - 1)));
+      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
       acts.append(next);
       card.replaceChildren(el4(doc, "i", "arrow"), top, ...live.length === 1 ? [] : [title], ...step.text.split("\n").map((p) => el4(doc, "p", "", p)), acts);
-      place2();
+      place3();
       replace();
       next.focus({ preventScroll: true });
     };
     const onKey = (e) => {
       if (e.key === "Escape") finish2(false);
       else if (e.key === "ArrowRight") {
-        if (i < live.length - 1) show2(i + 1);
+        if (i < live.length - 1) show3(i + 1);
       } else if (e.key === "ArrowLeft") {
-        if (i > 0) show2(i - 1);
+        if (i > 0) show3(i - 1);
       } else return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -14315,7 +14420,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     win2?.addEventListener("resize", replace);
     win2?.visualViewport?.addEventListener("resize", replace);
     win2?.visualViewport?.addEventListener("scroll", replace);
-    show2(0);
+    show3(0);
   }
   function helpButton(doc, label, onClick, cls = "close help") {
     const b = el4(doc, "button", cls);
@@ -14795,13 +14900,13 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return b ? `${b.name}${b.moonId === id ? " ☾" : ""}` : String(id);
   }
   var SWITCH = { ships: "shipsOn", resources: "resourcesOn", gate: "gateOn" };
-  function ruleBadge(o, section2) {
+  function ruleBadge(o, section3) {
     const { doc, t } = o;
     const profiles = loadProfiles(o.store);
     const settings = loadSettings(o.store);
-    const key = SWITCH[section2];
+    const key = SWITCH[section3];
     const badge = el5(doc, "span", "fut-fbadge");
-    if (sectionEmpty(profileFor(profiles, o.bodyId), section2)) {
+    if (sectionEmpty(profileFor(profiles, o.bodyId), section3)) {
       badge.classList.add("empty");
       badge.textContent = t("fleet.rule.empty");
       return badge;
@@ -14809,23 +14914,23 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const on = key ? settings[key] : true;
     badge.classList.add(on ? "on" : "off");
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
-    const same = sameSection(profiles, o.bodyId, ids, section2);
+    const same = sameSection(profiles, o.bodyId, ids, section3);
     const names = same.map((id) => shortName(o, id));
     const where = same.length ? t("fleet.rule.alsoOn", { list: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") }) : t("fleet.rule.onlyHere");
-    badge.textContent = `${on ? t("fleet.rule.on") : t("fleet.rule.off")} · ${where}`;
+    badge.textContent = where;
     badge.title = same.length ? `${t("fleet.rule.sameTitle")}
 ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return badge;
   }
-  function ruleBox(o, section2, title, hint, fields, onSwitch) {
+  function ruleBox(o, section3, title, hint, fields, onSwitch) {
     const { doc, t } = o;
     const box = el5(doc, "details", "fut-freserve");
-    box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section2);
+    box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
     const head = el5(doc, "summary", "fut-frulehead");
     const mark = el5(doc, "span", "fut-fruleico");
-    mark.innerHTML = iconSvg(section2, 18);
-    head.append(iconEl(doc), mark, el5(doc, "h5", "", title), ruleBadge(o, section2));
-    const key = SWITCH[section2];
+    mark.innerHTML = iconSvg(section3, 18);
+    head.append(iconEl(doc), mark, el5(doc, "h5", "", title), ruleBadge(o, section3));
+    const key = SWITCH[section3];
     if (key) {
       const wrap = el5(doc, "label", "fut-fswitch");
       wrap.title = t("fleet.rule.switchHint");
@@ -14837,7 +14942,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       wrap.append(input, el5(doc, "i", "sw-track"));
       input.addEventListener("change", () => {
         o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: input.checked });
-        head.querySelector(".fut-fbadge")?.replaceWith(ruleBadge(o, section2));
+        head.querySelector(".fut-fbadge")?.replaceWith(ruleBadge(o, section3));
         onSwitch();
       });
       head.append(wrap);
@@ -14948,7 +15053,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     box.append(el5(doc, "h5", "", t("fleet.copyTitle")), el5(doc, "p", "fut-fnote", t("fleet.copyHint")));
     const secRow = el5(doc, "div", "fut-fchecks");
     const sections = RESERVE_SECTIONS.filter((s) => s !== "gate" || moon).map((s) => {
-      const [wrap, input] = checkField(doc, t(s === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${s}`), true);
+      const [wrap, input] = checkField(doc, t(s === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${s}`), s !== "fleetsave");
       secRow.append(wrap);
       return [s, input];
     });
@@ -15047,10 +15152,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         row2.setAttribute("role", "listitem");
         const name = el5(doc, "span", "nm");
         name.append(el5(doc, "b", "", shortLabel(o, id)), el5(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
-        const cell = (section2, text) => {
-          const empty = sectionEmpty(p, section2);
+        const cell = (section3, text) => {
+          const empty = sectionEmpty(p, section3);
           const c = el5(doc, "span", empty ? "unset" : "set", empty ? t("fleet.rule.unset") : text());
-          c.dataset.l = t(section2 === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${section2}`);
+          c.dataset.l = t(section3 === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${section3}`);
           return c;
         };
         const shipsSum = (ships) => formatUnits(Object.values(ships).reduce((a, n) => a + n, 0), r.locale);
@@ -15119,9 +15224,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         info.classList.toggle("err", err);
       },
       peek(node, name, detail) {
-        const show2 = () => tip.replaceChildren(el5(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
-        node.addEventListener("mouseenter", show2);
-        node.addEventListener("focus", show2);
+        const show3 = () => tip.replaceChildren(el5(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
+        node.addEventListener("mouseenter", show3);
+        node.addEventListener("focus", show3);
         node.addEventListener("mouseleave", clear);
         node.addEventListener("blur", clear);
       }
@@ -15258,10 +15363,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const list = doc.querySelector("#fleet1 #technologies");
     if (!list || list.dataset.futCap) return;
     list.dataset.futCap = "1";
-    const later = () => (doc.defaultView ?? globalThis).setTimeout(draw, 0);
-    for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later);
+    const later2 = () => (doc.defaultView ?? globalThis).setTimeout(draw, 0);
+    for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later2);
     doc.addEventListener("click", (e) => {
-      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later();
+      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later2();
     });
   }
   function cappedByReserve(loaded, onPlanet2, keep, fuel) {
@@ -15541,16 +15646,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       b.dataset.ship = String(id);
       const short = t(SEND_SHORT[id]);
       const full = t(`ship.${id}`);
-      const place2 = lit.indexOf(id);
-      b.setAttribute("aria-pressed", String(place2 >= 0));
-      b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}${place2 >= 0 ? `, ${place2 + 1}` : ""}`);
+      const place3 = lit.indexOf(id);
+      b.setAttribute("aria-pressed", String(place3 >= 0));
+      b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}${place3 >= 0 ? `, ${place3 + 1}` : ""}`);
       const n = el5(doc, "small", "n");
       const pic = el5(doc, "img", "pic");
       pic.src = SHIP_ICONS[id] ?? "";
       pic.alt = "";
       pic.addEventListener("error", () => pic.remove());
       b.append(pic, el5(doc, "b", "", short), n);
-      if (place2 >= 0) b.append(el5(doc, "i", "ord", String(place2 + 1)));
+      if (place3 >= 0) b.append(el5(doc, "i", "ord", String(place3 + 1)));
       counts.set(id, n);
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
       b.addEventListener("click", (e) => {
@@ -15726,10 +15831,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       markPicked(doc, twinId);
       pageState.get(doc)?.say?.(now.t("fleet.defaultAimed", { mission: now.t(`mission.${settings.defaultMission}`), body: `${target.name ?? ""} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${now.t("fleet.typeMoon")}` : ""}`.trim() }));
     };
-    const later = () => (doc.defaultView ?? globalThis).setTimeout(check, 0);
-    for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later);
+    const later2 = () => (doc.defaultView ?? globalThis).setTimeout(check, 0);
+    for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later2);
     doc.addEventListener("click", (e) => {
-      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later();
+      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later2();
     });
   }
   function skipSwitch(o, out, redraw) {
@@ -15854,25 +15959,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       say(`${t(r.reason ?? "fleet.err.noShips")} · ${t("fleet.skipOffer", { body: shortLabel(o, next) })}`, true);
       skipTile?.focus({ preventScroll: true });
     };
+    const queuedHold = () => reservedFor(o.store.get(QUEUED_KEY, {}), o.bodyId);
     const run = {
       moon: () => withDispatcher((fd) => {
         const here = o.bodies.find((b) => b.planetId === o.bodyId);
         const target = here?.moonId ? bodyTarget(o.bodies, here.moonId) : null;
         if (!target) return say(t("fleet.err.noMoon"), true);
         begin("moon");
-        reportRound(prepareTransport(fd, doc, profile, settings, target));
+        reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
       collect: (dest) => withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t("fleet.err.noDest"), true);
         begin("collect", dest);
-        reportRound(prepareTransport(fd, doc, profile, settings, target));
+        reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
       collectDeploy: (dest) => withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t("fleet.err.noDest"), true);
         begin("collectDeploy", dest);
-        reportRound(prepareDeploy(fd, doc, profile, settings, target));
+        reportRound(prepareDeploy(fd, doc, profile, settings, target, queuedHold()));
       }),
       // Plain game actions: destination and resources from the row on page 1, read when pressed.
       // Plain game actions: a switch that stays on; the cargo tiles below then prepare the fleet.
@@ -15898,7 +16004,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!delivery || !dest || delivery.target !== dest || !target) return say(t("fleet.err.noDelivery"), true);
         begin("plan", dest);
-        const r = prepareDelivery(fd, doc, profile, settings, target, delivery.need, reservedFor(o.store.get(QUEUED_KEY, {}), o.bodyId));
+        const r = prepareDelivery(fd, doc, profile, settings, target, delivery.need, queuedHold());
         const left = delivery.need.metal + delivery.need.crystal + delivery.need.deuterium;
         report(r, "fleet.ok.delivery", { left: left.toLocaleString(o.locale) });
       }),
@@ -15948,7 +16054,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type)
           return say(t("fleet.err.sameBody"), true);
         begin(now.sendMode);
-        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, profile.reserve.ships, profile.reserve.resources);
+        const keep = reserveFor(profile.reserve, now, "send");
+        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources);
         if (!order.length && !r.ok) {
           clearOurSelection(fd);
           return say(t("fleet.send.noneLit"));
@@ -16471,6 +16578,11 @@ a.seg .fut-ico { color: var(--bad); }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Several on at once (the card's parts): separate pills that wrap, not one segmented bar. */
+.row .control.chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
+.chips .seg { border-radius: 13px; }
+.chips .seg + .seg { border-left: 1px solid var(--line); }
+.chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
 .seg.confirm { border-color: var(--warn); color: var(--warn); font-weight: 700; }
 .status { min-height: 16px; padding: 0 4px; color: var(--accent); font-size: 11px; }
@@ -16509,7 +16621,7 @@ input.field { width: 190px; }
 /* Guide tab: a first step already done reads as done, quietly. */
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: 600 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } }
+@container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
 `;
   var keyHandler = null;
   function closeSettings(doc) {
@@ -16523,16 +16635,16 @@ input.field { width: 190px; }
     const host = doc.createElement("div");
     host.id = SETTINGS_ID;
     const root = host.attachShadow({ mode: "open" });
-    const el8 = (tag, cls = "", text) => {
+    const el9 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const style = el8("style");
+    const style = el9("style");
     style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
-    const backdrop = el8("div", "backdrop");
-    const panel = el8("div", "panel");
+    const backdrop = el9("div", "backdrop");
+    const panel = el9("div", "panel");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
     panel.setAttribute("aria-label", t("toolbar.settings"));
@@ -16544,17 +16656,17 @@ input.field { width: 190px; }
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
     const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide));
-    let section2 = o.section ?? store.get(TAB_KEY, "menu");
-    if (!sections.includes(section2)) section2 = "menu";
+    let section3 = o.section ?? store.get(TAB_KEY, "menu");
+    if (!sections.includes(section3)) section3 = "menu";
     let rulesPanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
     let resetAsk = null;
     const choice = (options, current3, onPick, disabled = false) => {
-      const box = el8("span", "control");
+      const box = el9("span", "control");
       box.setAttribute("role", "group");
       for (const [v, label] of options) {
-        const b = el8("button", "seg", label);
+        const b = el9("button", "seg", label);
         b.type = "button";
         b.disabled = disabled;
         b.setAttribute("aria-pressed", String(v === current3));
@@ -16568,19 +16680,19 @@ input.field { width: 190px; }
       return box;
     };
     const row2 = (name, desc, control) => {
-      const r = el8("div", "row");
-      r.append(el8("span", "name", name), el8("span", "desc", desc), control);
+      const r = el9("div", "row");
+      r.append(el9("span", "name", name), el9("span", "desc", desc), control);
       control.querySelector(".switch")?.setAttribute("aria-label", name);
       return r;
     };
     const yesNo = (v, onPick) => {
-      const box = el8("span", "control");
-      const b = el8("button", "switch");
+      const box = el9("span", "control");
+      const b = el9("button", "switch");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(v));
       b.title = t(v ? "settings.on" : "settings.off");
-      b.append(el8("i", "sw-track"));
+      b.append(el9("i", "sw-track"));
       b.addEventListener("click", () => {
         onPick(!v);
         draw();
@@ -16589,23 +16701,23 @@ input.field { width: 190px; }
       return box;
     };
     const group = (label, glyph2) => {
-      const g = el8("div", "group");
-      const gi = el8("span", "gi");
+      const g = el9("div", "group");
+      const gi = el9("span", "gi");
       gi.append(glyph2);
       g.append(gi, doc.createTextNode(label));
       return g;
     };
     const fleetGlyph = (name) => {
-      const span = el8("span");
+      const span = el9("span");
       span.style.display = "inline-flex";
       span.innerHTML = iconSvg(name, 16);
       return span;
     };
     const select = (options, current3, onPick) => {
-      const box = el8("span", "control");
-      const sel = el8("select", "field");
+      const box = el9("span", "control");
+      const sel = el9("select", "field");
       for (const [v, label] of options) {
-        const opt = el8("option", "", label);
+        const opt = el9("option", "", label);
         opt.value = v;
         opt.selected = v === current3;
         sel.append(opt);
@@ -16626,12 +16738,12 @@ input.field { width: 190px; }
       const half = halfSpeedSteps(o.doc);
       const speeds = speedSteps(half).map((v) => [String(v), `${v}%`]);
       const dest = (current3, onPick) => {
-        const box = el8("span", "control");
+        const box = el9("span", "control");
         box.append(bodyPicker(o.doc, { bodies: o.bodies ?? [], current: current3, moonWord: t("fleet.typeMoon"), none: t("fleet.none"), label: t("fleet.none"), onPick }));
         return box;
       };
-      const value = el8("span", "control");
-      const input = el8("input", "field");
+      const value = el9("span", "control");
+      const input = el9("input", "field");
       input.type = "text";
       input.value = f.expeditionValue;
       input.placeholder = t("fleet.auto");
@@ -16639,11 +16751,11 @@ input.field { width: 190px; }
       input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
       value.append(input);
       const seen2 = store.get(EXPEDITION_MAX_KEY, null);
-      const calc = el8("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, doc.documentElement.lang || "it") }) : t("fleet.expCalcUnknown"));
+      const calc = el9("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, doc.documentElement.lang || "it") }) : t("fleet.expCalcUnknown"));
       if (seen2) calc.title = new Date(seen2.at).toLocaleString(doc.documentElement.lang || void 0);
       value.append(calc);
-      const spread = el8("span", "control");
-      const spreadIn = el8("input", "field");
+      const spread = el9("span", "control");
+      const spreadIn = el9("input", "field");
       spreadIn.type = "text";
       spreadIn.inputMode = "numeric";
       spreadIn.value = f.expeditionSpread ? String(f.expeditionSpread) : "";
@@ -16654,8 +16766,8 @@ input.field { width: 190px; }
       const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
       const lang = doc.documentElement.lang || "it";
       const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(lang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(lang) })) : [];
-      const splitCalc = el8("div", "calc wide");
-      if (shares.length) for (const line of shares) splitCalc.append(el8("div", "", line));
+      const splitCalc = el9("div", "calc wide");
+      if (shares.length) for (const line of shares) splitCalc.append(el9("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
       return [
         group(t("fleet.transportTitle"), fleetGlyph("transport")),
@@ -16667,7 +16779,6 @@ input.field { width: 190px; }
         group(t("fleet.favTitle"), fleetGlyph("collect")),
         row2(t("fleet.favTransport"), t("settings.favHint"), dest(f.favTransport ?? null, (id) => set2({ favTransport: id }))),
         row2(t("fleet.favDeploy"), t("settings.favHint"), dest(f.favDeploy ?? null, (id) => set2({ favDeploy: id }))),
-        row2(t("fleet.collectIgnoreShips"), t("settings.collectIgnoreShipsHint"), yesNo(f.collectIgnoreShips, (v) => set2({ collectIgnoreShips: v }))),
         row2(t("fleet.collectDeployRes"), t("settings.collectDeployResHint"), yesNo(f.collectDeployRes, (v) => set2({ collectDeployRes: v }))),
         row2(
           t("fleet.loadOrder"),
@@ -16678,6 +16789,13 @@ input.field { width: 190px; }
             (v) => set2({ loadOrder: v.split(",") })
           )
         ),
+        // Where each reserve holds: an action may leave the ships or the resources rule aside (Nicola, 2026-12-04).
+        group(t("fleet.reserveUseTitle"), fleetGlyph("reserve")),
+        row2(t("fleet.collectIgnoreShips"), t("settings.collectIgnoreShipsHint"), yesNo(f.collectIgnoreShips, (v) => set2({ collectIgnoreShips: v }))),
+        row2(t("fleet.sendIgnoreShips"), t("settings.sendIgnoreShipsHint"), yesNo(f.sendIgnoreShips, (v) => set2({ sendIgnoreShips: v }))),
+        row2(t("fleet.sendIgnoreResources"), t("settings.sendIgnoreResourcesHint"), yesNo(f.sendIgnoreResources, (v) => set2({ sendIgnoreResources: v }))),
+        row2(t("fleet.planIgnoreShips"), t("settings.planIgnoreShipsHint"), yesNo(f.planIgnoreShips, (v) => set2({ planIgnoreShips: v }))),
+        row2(t("fleet.planIgnoreResources"), t("settings.planIgnoreResourcesHint"), yesNo(f.planIgnoreResources, (v) => set2({ planIgnoreResources: v }))),
         group(t("fleet.expeditionTitle"), fleetGlyph("expedition")),
         row2(t("fleet.expeditionShip"), t("settings.expShipHint"), select([["0", t("fleet.bestShip")], ...[219, 203, 202].map((id) => [String(id), shipName2(id)])], String(f.expeditionShip), (v) => set2({ expeditionShip: Number(v) }))),
         row2(t("fleet.expeditionValue"), t("settings.expValueHint"), value),
@@ -16696,9 +16814,9 @@ input.field { width: 190px; }
     };
     let listening = null;
     const resetRows = (reset) => ["stats", "settings"].map((kind) => {
-      const box = el8("span", "control");
+      const box = el9("span", "control");
       const button3 = (label, onClick, cls = "") => {
-        const b = el8("button", `seg ${cls}`.trim(), label);
+        const b = el9("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.addEventListener("click", onClick);
         box.append(b);
@@ -16725,17 +16843,17 @@ input.field { width: 190px; }
     const ptreRows = () => {
       const lang = doc.documentElement.lang || "it";
       const key = normalTeamKey(store.get(TEAM_KEY, ""));
-      const intro = el8("div", "notes fut-ptre-intro");
-      for (const line of t("ptre.consent").split("\n")) intro.append(el8("p", "", line));
-      const link = el8("a", "", t("ptre.open"));
+      const intro = el9("div", "notes fut-ptre-intro");
+      for (const line of t("ptre.consent").split("\n")) intro.append(el9("p", "", line));
+      const link = el9("a", "", t("ptre.open"));
       link.href = "https://ptre.chez.gg/";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       intro.append(link);
-      const box = el8("span", "control");
+      const box = el9("span", "control");
       if (key) {
-        const shown3 = el8("span", "fut-ptre-key", `TM-••••-••••-••••-${key.replace(/-/g, "").slice(-4)}`);
-        const drop = el8("button", "seg", t("ptre.remove"));
+        const shown3 = el9("span", "fut-ptre-key", `TM-••••-••••-••••-${key.replace(/-/g, "").slice(-4)}`);
+        const drop = el9("button", "seg", t("ptre.remove"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           store.delete(TEAM_KEY);
@@ -16744,7 +16862,7 @@ input.field { width: 190px; }
         });
         box.append(shown3, drop);
       } else {
-        const input = el8("input", "field");
+        const input = el9("input", "field");
         input.type = "password";
         input.autocomplete = "off";
         input.placeholder = "TM-XXXX-XXXX-XXXX-XXXX";
@@ -16753,7 +16871,7 @@ input.field { width: 190px; }
           e.stopPropagation();
           if (e.key === "Enter") save.click();
         });
-        const save = el8("button", "seg", t("ptre.keySave"));
+        const save = el9("button", "seg", t("ptre.keySave"));
         save.type = "button";
         save.addEventListener("click", () => {
           const next = normalTeamKey(input.value);
@@ -16768,27 +16886,27 @@ input.field { width: 190px; }
         store.set(AUTO_KEY, v);
         status = t(v ? "ptre.autoOn" : "ptre.autoOff");
       })));
-      const st = el8("div", "status", status);
+      const st = el9("div", "status", status);
       st.setAttribute("role", "status");
       rows.push(st);
       const last2 = store.get(LAST_KEY, null);
-      const lastBox = el8("div", "notes fut-ptre-errors");
-      lastBox.append(el8("b", "", t("ptre.last")));
-      if (!last2) lastBox.append(el8("p", "", t("ptre.lastNone")));
+      const lastBox = el9("div", "notes fut-ptre-errors");
+      lastBox.append(el9("b", "", t("ptre.last")));
+      if (!last2) lastBox.append(el9("p", "", t("ptre.lastNone")));
       else {
         const when = new Date(last2.at).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         const whatKey = `ptre.what.${last2.script.replace(/\.php$/, "")}`;
         const what = t(whatKey) === whatKey ? last2.script : t(whatKey);
-        lastBox.append(el8("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
+        lastBox.append(el9("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
       }
       rows.push(lastBox);
       const errors = store.get(ERRORS_KEY, []);
-      const list = el8("div", "notes fut-ptre-errors");
-      list.append(el8("b", "", t("ptre.errors")));
-      if (!errors.length) list.append(el8("p", "", t("ptre.noErrors")));
+      const list = el9("div", "notes fut-ptre-errors");
+      list.append(el9("b", "", t("ptre.errors")));
+      if (!errors.length) list.append(el9("p", "", t("ptre.noErrors")));
       for (const e of [...errors].reverse()) {
         const when = new Date(e.at).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-        list.append(el8("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
+        list.append(el9("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
       }
       rows.push(list);
       return rows;
@@ -16801,23 +16919,23 @@ input.field { width: 190px; }
           o.onFleetChange?.();
         }))
       ];
-      let section3 = "";
-      let grid2 = el8("div", "keygrid");
+      let section4 = "";
+      let grid2 = el9("div", "keygrid");
       for (const a of ACTIONS) {
-        if (a.group !== section3) {
-          section3 = a.group;
-          grid2 = el8("div", "keygrid");
-          out.push(el8("div", "group", t(`settings.keys.${section3}`)), grid2);
+        if (a.group !== section4) {
+          section4 = a.group;
+          grid2 = el9("div", "keygrid");
+          out.push(el9("div", "group", t(`settings.keys.${section4}`)), grid2);
         }
-        const r = el8("div", "keyrow");
-        const g = el8("span", "g");
+        const r = el9("div", "keyrow");
+        const g = el9("span", "g");
         g.append(glyph(doc, a, 16));
         const key = map.get(a.id) ?? null;
-        const cap = el8("button", `keycap${key ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key ? keyLabel(key) : t("settings.keyNone"));
+        const cap = el9("button", `keycap${key ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key ? keyLabel(key) : t("settings.keyNone"));
         cap.type = "button";
         cap.dataset.id = a.id;
         cap.setAttribute("aria-label", `${t(a.label)}: ${key ? keyLabel(key) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
-        const reset = el8("button", "mini", t("settings.keyReset"));
+        const reset = el9("button", "mini", t("settings.keyReset"));
         reset.type = "button";
         if (a.fixed) {
           cap.disabled = true;
@@ -16838,13 +16956,13 @@ input.field { width: 190px; }
             draw();
           });
         }
-        const name = el8("span", "name", t(a.label));
-        if (a.touchOnly) name.append(el8("span", "fixed", t("settings.keyGame")));
+        const name = el9("span", "name", t(a.label));
+        if (a.touchOnly) name.append(el9("span", "fixed", t("settings.keyGame")));
         r.append(g, name, reset, cap);
         grid2.append(r);
       }
-      const all2 = el8("span", "control");
-      const b = el8("button", "seg", t("settings.keysDefault"));
+      const all2 = el9("span", "control");
+      const b = el9("button", "seg", t("settings.keysDefault"));
       b.type = "button";
       b.addEventListener("click", () => {
         resetKeys2(store);
@@ -16855,7 +16973,7 @@ input.field { width: 190px; }
       });
       all2.append(b);
       out.push(row2(t("settings.keysDefault"), t("settings.keysHint"), all2));
-      const st = el8("div", "status", status);
+      const st = el9("div", "status", status);
       st.setAttribute("role", "status");
       out.push(st);
       return out;
@@ -16886,10 +17004,10 @@ input.field { width: 190px; }
       root.querySelector(`.keycap[data-id="${id}"]`)?.focus();
     };
     const draw = () => {
-      const head = el8("div", "head");
-      const titles = el8("div", "titles");
-      titles.append(el8("h2", "", t("toolbar.settings")), el8("span", "sub", t("settings.sub")));
-      const close = el8("button", "close");
+      const head = el9("div", "head");
+      const titles = el9("div", "titles");
+      titles.append(el9("h2", "", t("toolbar.settings")), el9("span", "sub", t("settings.sub")));
+      const close = el9("button", "close");
       close.type = "button";
       close.title = t("fleet.close");
       close.setAttribute("aria-label", t("fleet.close"));
@@ -16898,17 +17016,17 @@ input.field { width: 190px; }
       head.append(titles);
       if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
       head.append(close);
-      const tabs = el8("div", "tabs");
+      const tabs = el9("div", "tabs");
       tabs.setAttribute("role", "tablist");
       for (const s of sections) {
-        const b = el8("button", "tab", t(`settings.section.${s}`));
+        const b = el9("button", "tab", t(`settings.section.${s}`));
         b.type = "button";
         b.setAttribute("role", "tab");
         b.dataset.section = s;
-        b.setAttribute("aria-selected", String(s === section2));
-        b.setAttribute("aria-pressed", String(s === section2));
+        b.setAttribute("aria-selected", String(s === section3));
+        b.setAttribute("aria-pressed", String(s === section3));
         b.addEventListener("click", () => {
-          section2 = s;
+          section3 = s;
           status = "";
           listening = null;
           store.set(TAB_KEY, s);
@@ -16916,31 +17034,50 @@ input.field { width: 190px; }
         });
         tabs.append(b);
       }
-      const body = el8("div", "body");
+      const body = el9("div", "body");
       body.setAttribute("role", "tabpanel");
-      if (section2 === "menu") {
+      if (section3 === "menu") {
         const setMenu = (next) => {
           menu = { ...menu, ...next };
           o.menu.onChange(menu);
         };
+        const mode = menu.card ?? "future";
+        const parts = menu.cardParts ?? CARD_PARTS;
+        const partsBox = el9("span", "control chips");
+        partsBox.setAttribute("role", "group");
+        for (const p of CARD_PARTS) {
+          const on = parts.includes(p);
+          const b = el9("button", "seg", t(`settings.cardPart.${p}`));
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(on));
+          b.disabled = mode !== "future";
+          b.addEventListener("click", () => {
+            setMenu({ cardParts: CARD_PARTS.filter((x) => x === p ? !on : parts.includes(x)) });
+            draw();
+          });
+          partsBox.append(b);
+        }
+        const flagRow = (f) => row2(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
         body.append(
-          row2(t("settings.totals"), t("settings.totalsHint"), yesNo(menu.showTotals, (v) => setMenu({ showTotals: v }))),
-          row2(t("settings.totalView"), t("settings.totalViewHint"), choice([["msu", "MSU 3:2:1"], ["sum", "1:1:1"]], menu.totalView ?? "msu", (v) => setMenu({ totalView: v }), !menu.showTotals)),
-          row2(t("settings.fleetPill"), t("settings.fleetPillHint"), yesNo(menu.showFleet === true, (v) => setMenu({ showFleet: v }))),
-          row2(t("settings.flights"), t("settings.flightsHint"), yesNo(menu.showFlights !== false, (v) => setMenu({ showFlights: v }))),
-          row2(t("settings.moves"), t("settings.movesHint"), yesNo(menu.showMoves !== false, (v) => setMenu({ showMoves: v }))),
-          row2(t("settings.gameTips"), t("settings.gameTipsHint"), yesNo(menu.gameTips !== false, (v) => setMenu({ gameTips: v })))
+          group(t("settings.cardGroup"), icon(doc, "planet", 16)),
+          row2(t("settings.card"), t("settings.cardHint"), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
+          row2(t("settings.cardParts"), t("settings.cardPartsHint"), partsBox),
+          group(t("settings.rowsGroup"), icon(doc, "sliders", 16)),
+          ...MENU_FLAGS.filter((f) => f.group === "rows").map(flagRow),
+          group(t("settings.totalsGroup"), icon(doc, "chart", 16)),
+          ...MENU_FLAGS.filter((f) => f.group === "totals").map(flagRow),
+          row2(t("settings.totalView"), t("settings.totalViewHint"), choice([["msu", "MSU 3:2:1"], ["sum", "1:1:1"]], menu.totalView ?? "msu", (v) => setMenu({ totalView: v }), !isOn(menu, "showTotals")))
         );
         const dock = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
         const setDock = (next) => {
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
-        const sources = el8("span", "control");
+        const sources = el9("span", "control");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
           const on = dock.sources.includes(k);
-          const b = el8("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
+          const b = el9("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           b.disabled = on && dock.sources.length === 1;
@@ -16976,7 +17113,7 @@ input.field { width: 190px; }
             })
           )
         );
-      } else if (section2 === "mail") {
+      } else if (section3 === "mail") {
         const set2 = (key, v) => {
           store.set(key, v);
           o.onMailChange?.();
@@ -16996,10 +17133,10 @@ input.field { width: 190px; }
             )
           )
         );
-      } else if (section2 === "galaxy") {
+      } else if (section3 === "galaxy") {
         const current3 = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-        const box = el8("span", "control");
-        const input = el8("input", "field");
+        const box = el9("span", "control");
+        const input = el9("input", "field");
         input.type = "text";
         input.value = formatUnits(current3, doc.documentElement.lang || "it");
         input.setAttribute("aria-label", t("settings.bigDebris"));
@@ -17011,25 +17148,25 @@ input.field { width: 190px; }
           draw();
         });
         box.append(input);
-        const st = el8("div", "status", status);
+        const st = el9("div", "status", status);
         st.setAttribute("role", "status");
         body.append(row2(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
-      } else if (section2 === "fleet") {
+      } else if (section3 === "fleet") {
         body.append(...fleetRows());
-      } else if (section2 === "bodies" && o.rules) {
+      } else if (section3 === "bodies" && o.rules) {
         rulesPanel ?? (rulesPanel = bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === "bodies" ? o.rules.bodyId : null, onChange: o.onFleetChange }));
         body.append(rulesPanel);
-      } else if (section2 === "keys") {
+      } else if (section3 === "keys") {
         body.append(...keyRows());
-      } else if (section2 === "ptre") {
+      } else if (section3 === "ptre") {
         body.append(...ptreRows());
-      } else if (section2 === "guide" && o.guide) {
+      } else if (section3 === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else {
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
           let joining = false;
-          const picker = el8("input");
+          const picker = el9("input");
           picker.type = "file";
           picker.hidden = true;
           picker.title = t("settings.backupImportHint");
@@ -17049,9 +17186,9 @@ input.field { width: 190px; }
             picker.click();
           };
           const buttons = (list) => {
-            const box = el8("span", "control");
+            const box = el9("span", "control");
             for (const [label, fn] of list) {
-              const b = el8("button", "seg", label);
+              const b = el9("button", "seg", label);
               b.type = "button";
               b.addEventListener("click", fn);
               box.append(b);
@@ -17068,11 +17205,11 @@ input.field { width: 190px; }
             picker
           );
           if (o.reset) body.append(...resetRows(o.reset));
-          const s = el8("div", "status", status);
+          const s = el9("div", "status", status);
           s.setAttribute("role", "status");
           body.append(s);
         }
-        if (o.notes?.length) body.append(el8("div", "notes", o.notes.join(" · ")));
+        if (o.notes?.length) body.append(el9("div", "notes", o.notes.join(" · ")));
       }
       panel.replaceChildren(head, tabs, body);
       revealActiveTabs(panel);
@@ -17135,19 +17272,19 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   function showWelcome(d) {
     const { doc, t } = d;
     if (doc.getElementById(HOST_ID) || !doc.body) return;
-    const el8 = (tag, cls = "", text = "") => {
+    const el9 = (tag, cls = "", text = "") => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text) n.textContent = text;
       return n;
     };
-    const host = el8("div");
+    const host = el9("div");
     host.id = HOST_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = el8("style");
+    const style = el9("style");
     style.textContent = CSS7;
-    const center = el8("div", "center");
-    const card = el8("div", "card");
+    const center = el9("div", "center");
+    const card = el9("div", "card");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-labelledby", "fut-welcome-title");
     card.tabIndex = -1;
@@ -17163,38 +17300,38 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       closeWelcome(doc);
       then();
     };
-    const head = el8("div", "head");
-    const img = el8("img", "logo");
+    const head = el9("div", "head");
+    const img = el9("img", "logo");
     img.src = `data:image/png;base64,${logo_mark_default}`;
     img.alt = "";
-    const titles = el8("div");
-    const h8 = el8("h3", "", t("welcome.title"));
+    const titles = el9("div");
+    const h8 = el9("h3", "", t("welcome.title"));
     h8.id = "fut-welcome-title";
-    titles.append(h8, el8("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+    titles.append(h8, el9("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
     head.append(img, titles);
-    const list = el8("ul");
+    const list = el9("ul");
     for (const [key, glyph2] of FEATURES) {
       const [name = "", text = ""] = t(`welcome.f.${key}`).split("|");
-      const li = el8("li");
-      const words = el8("span");
-      words.append(el8("b", "", name), doc.createTextNode(` · ${text}`));
+      const li = el9("li");
+      const words = el9("span");
+      words.append(el9("b", "", name), doc.createTextNode(` · ${text}`));
       li.append(icon(doc, glyph2, 18), words);
       list.append(li);
     }
-    const acts = el8("div", "acts");
-    const close = el8("button", "b quiet", t("welcome.close"));
+    const acts = el9("div", "acts");
+    const close = el9("button", "b quiet", t("welcome.close"));
     close.type = "button";
     close.addEventListener("click", () => answer(d.onClose));
-    const donate = el8("a", "b ghost");
+    const donate = el9("a", "b ghost");
     donate.href = DONATE_URL;
     donate.target = "_blank";
     donate.rel = "noopener noreferrer";
     donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
-    const guide = el8("button", "b primary", t("welcome.guide"));
+    const guide = el9("button", "b primary", t("welcome.guide"));
     guide.type = "button";
     guide.addEventListener("click", () => answer(d.onGuide));
     acts.append(close, donate, guide);
-    card.append(head, el8("p", "intro", t("welcome.intro")), list, el8("p", "support", t("welcome.support")), acts);
+    card.append(head, el9("p", "intro", t("welcome.intro")), list, el9("p", "support", t("welcome.support")), acts);
     center.append(card);
     root.append(style, center);
     doc.body.append(host);
@@ -17436,28 +17573,28 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function guidePanel(o) {
     const { doc, t } = o;
-    const el8 = (tag, cls = "", text = "") => {
+    const el9 = (tag, cls = "", text = "") => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text) n.textContent = text;
       return n;
     };
     const row2 = (name, desc, control) => {
-      const r = el8("div", "row");
-      r.append(el8("span", "name", name), el8("span", "desc", desc), control);
+      const r = el9("div", "row");
+      r.append(el9("span", "name", name), el9("span", "desc", desc), control);
       return r;
     };
     const action = (label, onClick) => {
-      const box2 = el8("span", "control");
-      const b2 = el8("button", "seg", label);
+      const box2 = el9("span", "control");
+      const b2 = el9("button", "seg", label);
       b2.type = "button";
       b2.addEventListener("click", onClick);
       box2.append(b2);
       return box2;
     };
     const group = (label, glyph2) => {
-      const g = el8("div", "group");
-      const gi = el8("span", "gi");
+      const g = el9("div", "group");
+      const gi = el9("span", "gi");
       gi.append(icon(doc, glyph2, 16));
       g.append(gi, doc.createTextNode(label));
       return g;
@@ -17466,8 +17603,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     o.steps.forEach((s, n) => {
       let control;
       if (s.done) {
-        control = el8("span", "control fut-done");
-        control.append(icon(doc, "check", 16), el8("span", "", t("tour.stepDone")));
+        control = el9("span", "control fut-done");
+        control.append(icon(doc, "check", 16), el9("span", "", t("tour.stepDone")));
       } else control = action(t("tour.show"), s.show);
       const r = row2(`${n + 1} · ${t(`tour.step.${s.key}`)}`, t(`tour.step.${s.key}Hint`), control);
       if (s.done) r.classList.add("fut-step-done");
@@ -17477,13 +17614,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     for (const id of GUIDES) out.push(row2(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
     if (o.onWelcome) out.push(row2(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
     const on = o.store.get(OFFER_KEY, true);
-    const sw = el8("span", "control");
-    const b = el8("button", "switch");
+    const sw = el9("span", "control");
+    const b = el9("button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", t("tour.offer"));
-    b.append(el8("i", "sw-track"));
+    b.append(el9("i", "sw-track"));
     b.addEventListener("click", () => {
       o.store.set(OFFER_KEY, !on);
       o.redraw();
@@ -17501,8 +17638,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
         })
       )
     );
-    const box = el8("span", "control");
-    const kofi = el8("a", "seg");
+    const box = el9("span", "control");
+    const kofi = el9("a", "seg");
     kofi.href = DONATE_URL;
     kofi.target = "_blank";
     kofi.rel = "noopener noreferrer";
@@ -17519,7 +17656,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var MOON_W = 54;
   var PLANET_MENU_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-#planetbarcomponent, .fut-totals, .fut-plan-tip { ${WINDOW_TOKENS} }
+#planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
 #planetbarcomponent.fut-wide #rechts,
 #planetbarcomponent.fut-wide #cutty,
 #planetbarcomponent.fut-wide #myPlanets { width: ${MENU_WIDTH}px !important; }
@@ -17865,6 +18002,50 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip .fut-pt-res { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font: 700 11px Consolas, monospace; }
 .fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
 .fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
+
+/* Future's planet card (card.ts): a popover on the board's terms. Head on the band, fields on --surface
+   with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
+   Opens left of the row, never over the moon or the banner. */
+.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: 6px; background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
+  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
+@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
+@keyframes fut-pc-fade { from { opacity: 0; } }
+.fut-pcard.fut-pc-instant { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
+.fut-pcard a { color: var(--link); text-decoration: none; }
+.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
+.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
+.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
+.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
+.fut-pc-who b { font: 600 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
+.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
+.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
+.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
+.fut-pc-h { display: block; margin-bottom: 3px; font: 600 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
+.fut-pcard a.fut-pc-h { color: var(--label); }
+.fut-pcard a.fut-pc-h::after { content: " ›"; }
+.fut-pc-act { margin: 0; padding: 0; list-style: none; }
+.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
+.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
+.fut-pc-act li.fut-pc-warn { color: var(--warn); }
+.fut-pc-mines { display: flex; gap: 14px; font: 600 16px/20px var(--display); font-variant-numeric: tabular-nums; }
+.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
+.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
+.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
+.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
+.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
+.fut-pc-lv b { font: 600 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
+.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
+.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
 `;
 
   // src/engines/jumpgate.ts
@@ -17897,6 +18078,177 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return h8 ? `${h8}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
 
+  // src/modules/planet-menu/card.ts
+  var CARD_ID2 = "fut-planet-card";
+  function el6(doc, tag, className, text) {
+    const node = doc.createElement(tag);
+    node.className = className;
+    if (text !== void 0) node.textContent = text;
+    return node;
+  }
+  function gameLink(doc, link, className, text = link.text) {
+    const a = el6(doc, "a", className, text);
+    a.href = link.href;
+    return a;
+  }
+  function section(doc, title, link, body) {
+    const box = el6(doc, "div", "fut-pc-sec");
+    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el6(doc, "div", "fut-pc-h", title), body);
+    return box;
+  }
+  function levels(doc, ids, body, x) {
+    const grid2 = el6(doc, "div", "fut-pc-grid");
+    for (const id of ids) {
+      const level2 = body.levels[String(id)] ?? 0;
+      if (!level2) continue;
+      const name = x.techName(id);
+      const cell = el6(doc, "span", "fut-pc-lv");
+      cell.title = `${name} ${level2}`;
+      cell.append(el6(doc, "span", "n", name), el6(doc, "b", "", String(level2)));
+      grid2.append(cell);
+    }
+    return grid2.childElementCount ? grid2 : null;
+  }
+  function buildCard(doc, d, x) {
+    const card = el6(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
+    card.id = CARD_ID2;
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", `${d.name} [${d.coords}]`);
+    const links = d.game?.links ?? [];
+    const page = (p) => links.find((l) => l.page === p);
+    const has = (p) => x.parts.includes(p);
+    const head = el6(doc, "div", "fut-pc-head");
+    if (d.pic) {
+      const pic = d.pic.cloneNode(false);
+      pic.removeAttribute("id");
+      pic.className = "fut-pc-pic";
+      pic.alt = "";
+      head.append(pic);
+    }
+    const who = el6(doc, "div", "fut-pc-who");
+    who.append(el6(doc, "b", "", d.name), el6(doc, "span", "fut-pc-co", `[${d.coords}]`));
+    for (const fact of d.game?.facts ?? []) {
+      if (!fact.includes(":")) who.append(el6(doc, "span", "fut-pc-fact", fact));
+      else if (has("lifeform")) {
+        const lf = page("lfbuildings");
+        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el6(doc, "span", "fut-pc-fact fut-pc-lf", fact));
+      }
+    }
+    head.append(who);
+    card.append(head);
+    if (has("activity") && d.activity.length) {
+      const list = el6(doc, "ul", "fut-pc-act");
+      for (const line of d.activity) list.append(el6(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
+      card.append(section(doc, x.t("card.activity"), void 0, list));
+    }
+    const body = d.body;
+    if (body && has("mines") && !d.moon) {
+      const row2 = el6(doc, "div", "fut-pc-mines");
+      ["metal", "crystal", "deuterium"].forEach((k, i) => {
+        const id = MINES[i];
+        const cell = el6(doc, "span", `fut-pc-${k}`);
+        cell.title = x.techName(id);
+        cell.innerHTML = resIconSvg(k, 12);
+        cell.append(doc.createTextNode(String(body.levels[String(id)] ?? 0)));
+        row2.append(cell);
+      });
+      const supplies = page("supplies");
+      const energy = levels(doc, [4, 12], body, x);
+      const box = el6(doc, "div", "");
+      box.append(row2);
+      if (energy) box.append(energy);
+      card.append(section(doc, supplies?.text || x.techName(1), supplies, box));
+    }
+    if (body && has("facilities")) {
+      const grid2 = levels(doc, d.moon ? MOON_FACILITIES : PLANET_FACILITIES, body, x);
+      const facilities = page("facilities");
+      if (grid2) card.append(section(doc, facilities?.text || x.techName(14), facilities, grid2));
+    }
+    if (has("links") && links.length) {
+      const nav = el6(doc, "nav", "fut-pc-links");
+      for (const link of links) nav.append(gameLink(doc, link, "fut-pc-a"));
+      card.append(nav);
+    }
+    return card;
+  }
+  var builder = null;
+  var openFor = null;
+  var openTimer = 0;
+  var closeTimer = 0;
+  var escBound = false;
+  function closeCard(doc) {
+    const view2 = doc.defaultView;
+    view2?.clearTimeout(openTimer);
+    view2?.clearTimeout(closeTimer);
+    doc.getElementById(CARD_ID2)?.remove();
+    openFor = null;
+  }
+  function place2(doc, card, link) {
+    const row2 = (link.closest(".smallplanet") ?? link).getBoundingClientRect();
+    const vh = doc.defaultView?.innerHeight ?? 800;
+    card.style.left = `${Math.max(4, row2.left - 8 - card.offsetWidth)}px`;
+    card.style.top = `${Math.max(4, Math.min(row2.top - 6, vh - card.offsetHeight - 4))}px`;
+  }
+  function show(doc, link, instant = false) {
+    if (openFor === link && doc.getElementById(CARD_ID2)) return;
+    const swap = !!doc.getElementById(CARD_ID2);
+    closeCard(doc);
+    const card = builder?.(link);
+    if (!card) return;
+    if (swap || instant) card.classList.add("fut-pc-instant");
+    const view2 = doc.defaultView;
+    card.addEventListener("mouseenter", () => view2.clearTimeout(closeTimer));
+    card.addEventListener("mouseleave", () => later(doc));
+    card.addEventListener("focusout", (e) => {
+      const to = e.relatedTarget;
+      if (!to || !card.contains(to) && to !== openFor) later(doc);
+    });
+    doc.body.append(card);
+    place2(doc, card, link);
+    openFor = link;
+  }
+  function later(doc) {
+    const view2 = doc.defaultView;
+    view2.clearTimeout(closeTimer);
+    closeTimer = view2.setTimeout(() => closeCard(doc), 220);
+  }
+  function watchPlanetCards(doc, list, build) {
+    builder = build;
+    const view2 = doc.defaultView;
+    if (!view2 || list.dataset.futCard) return;
+    list.dataset.futCard = "1";
+    const target = (e) => e.target?.closest?.("a.planetlink, a.moonlink") ?? null;
+    const hoverable = () => !view2.matchMedia || view2.matchMedia("(hover: hover)").matches;
+    list.addEventListener("mouseover", (e) => {
+      const link = target(e);
+      if (!link || !builder || !hoverable()) return;
+      view2.clearTimeout(closeTimer);
+      view2.clearTimeout(openTimer);
+      if (doc.getElementById(CARD_ID2)) show(doc, link);
+      else openTimer = view2.setTimeout(() => show(doc, link), 160);
+    });
+    list.addEventListener("mouseout", (e) => {
+      const link = target(e);
+      const to = e.relatedTarget;
+      if (!link || to && link.contains(to)) return;
+      view2.clearTimeout(openTimer);
+      later(doc);
+    });
+    list.addEventListener("focusin", (e) => {
+      const link = target(e);
+      if (link && builder) show(doc, link, true);
+    });
+    list.addEventListener("focusout", (e) => {
+      const to = e.relatedTarget;
+      if (!to || !doc.getElementById(CARD_ID2)?.contains(to)) later(doc);
+    });
+    if (escBound) return;
+    escBound = true;
+    doc.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && doc.getElementById(CARD_ID2)) closeCard(doc);
+    });
+  }
+
   // src/modules/planet-menu/index.ts
   function setGameTip(link, on) {
     if (!link) return;
@@ -17926,14 +18278,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     sync: '<path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9" fill="none" stroke-width="2.2"/><path d="M19 3v5h-5M5 21v-5h5" fill="none" stroke-width="2.2"/>',
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke-width="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke-width="2.2"/>'
   };
-  function el6(doc, tag, className, text) {
+  function el7(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function iconButton2(doc, icon2, title, onClick) {
-    const button3 = el6(doc, "button", `fut-tool fut-tool-${icon2}`);
+    const button3 = el7(doc, "button", `fut-tool fut-tool-${icon2}`);
     button3.type = "button";
     button3.title = title;
     button3.setAttribute("aria-label", title);
@@ -17944,17 +18296,17 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     });
     return button3;
   }
-  function resourceColumn(doc, body, now, locale, withStorage, view2) {
-    const box = el6(doc, "span", "fut-res");
+  function resourceColumn(doc, body, now, locale, withStorage) {
+    const box = el7(doc, "span", "fut-res");
     if (!body) {
-      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el6(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
+      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el7(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
       return box;
     }
     const amount = estimateResources(body, now);
     const fill = withStorage ? storageFill(body, amount) : null;
     const cell = (key, cls) => {
       const full = fill !== null && fill[key] >= 0.9;
-      const node = el6(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key], locale));
+      const node = el7(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key], locale));
       if (fill !== null) {
         const pct = Math.round(fill[key] * 100);
         node.style.setProperty("--fut-fill", `${pct}%`);
@@ -17972,12 +18324,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const p = planet ? fleetValue(planet) : 0;
     const m = moon ? fleetValue(moon) : 0;
     if (!p && !m) return null;
-    const line = el6(doc, "span", "fut-fleet");
+    const line = el7(doc, "span", "fut-fleet");
     line.title = t("planetMenu.fleetHint");
     if (p || m) line.append(icon(doc, "fleet", 12));
-    if (p) line.append(el6(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
+    if (p) line.append(el7(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
     if (m) {
-      const moonPart = el6(doc, "span", "fut-fleet-m");
+      const moonPart = el7(doc, "span", "fut-fleet-m");
       moonPart.innerHTML = '<svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
       moonPart.append(formatUnits(m, locale));
       line.append(moonPart);
@@ -17986,12 +18338,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   var MOON_MARK = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
   function fleetPeek(doc, value, o, cls, moon = false) {
-    const peek = el6(doc, "span", `fut-fleet-peek ${cls}`);
+    const peek = el7(doc, "span", `fut-fleet-peek ${cls}`);
     peek.setAttribute("aria-hidden", "true");
-    const v = el6(doc, "span", "fut-peek-v");
+    const v = el7(doc, "span", "fut-peek-v");
     v.append(icon(doc, "fleet", 12));
     if (moon) {
-      const mark = el6(doc, "span", "fut-peek-moonmark");
+      const mark = el7(doc, "span", "fut-peek-moonmark");
       mark.innerHTML = MOON_MARK;
       v.append(mark);
     }
@@ -18024,7 +18376,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!id) return null;
     const at = visits?.[String(id)];
     const { text, cls } = at ? dataAge(at, now) : { text: "60", cls: "fut-age-old" };
-    const badge = el6(doc, "span", `fut-age ${cls}`, text);
+    const badge = el7(doc, "span", `fut-age ${cls}`, text);
     if (at) badge.dataset.at = String(at);
     badge.title = t("planetMenu.age");
     return badge;
@@ -18063,11 +18415,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (end <= o.now) return null;
     const clash = o.moveClash?.has(String(planetId)) ?? false;
     const warn = !!move.problem || clash;
-    const box = el6(doc, "span", "fut-moveline");
-    const chip2 = el6(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
+    const box = el7(doc, "span", "fut-moveline");
+    const chip2 = el7(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
     if (compact) chip2.dataset.short = "1";
-    chip2.append(icon(doc, "swap", 11), el6(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
+    chip2.append(icon(doc, "swap", 11), el7(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -18078,10 +18430,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return box;
   }
   function gateTab(doc, until, o) {
-    const tab2 = el6(doc, "span", "fut-gate");
+    const tab2 = el7(doc, "span", "fut-gate");
     tab2.dataset.end = String(until);
     tab2.innerHTML = iconSvg("gate", 14);
-    tab2.append(el6(doc, "span", "t", gateClock(until, o.now)));
+    tab2.append(el7(doc, "span", "t", gateClock(until, o.now)));
     const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
     tab2.title = text;
     tab2.setAttribute("aria-label", text);
@@ -18104,7 +18456,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!moon || !until || until <= o.now) return;
     moon.classList.add("fut-gate-wait");
     moon.dataset.futGate = String(until);
-    const sr = el6(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
+    const sr = el7(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
     moon.append(sr);
   }
   var gateTimer = null;
@@ -18135,13 +18487,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function queueDots(doc, items, building2, now, t, locale) {
     if (!items.length && !building2) return null;
-    const box = el6(doc, "span", "fut-queue");
+    const box = el7(doc, "span", "fut-queue");
     if (items.length) {
       box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
-      for (const kind of new Set(items.map((i) => i.kind))) box.append(el6(doc, "span", `fut-q fut-q-${kind}`));
+      for (const kind of new Set(items.map((i) => i.kind))) box.append(el7(doc, "span", `fut-q fut-q-${kind}`));
     } else {
       box.title = building2?.getAttribute("title") || t("planetMenu.building");
-      box.append(el6(doc, "span", "fut-q fut-q-unknown"));
+      box.append(el7(doc, "span", "fut-q fut-q-unknown"));
     }
     return box;
   }
@@ -18149,15 +18501,15 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   var TIP_ID = "fut-plan-tip";
   function planBadge(doc, mark, o, where) {
     if (!mark) return null;
-    const b = el6(doc, "span", `fut-plan fut-plan-${mark.state}`);
+    const b = el7(doc, "span", `fut-plan fut-plan-${mark.state}`);
     b.textContent = String(mark.items.length);
     b.tabIndex = 0;
     b.setAttribute("role", "button");
     b.setAttribute("aria-label", `${o.t("plan.title")}: ${where.name} [${where.coords}] · ${mark.items.join(", ")}`);
-    const show2 = () => showPlanTip(doc, b, mark, o, where);
+    const show3 = () => showPlanTip(doc, b, mark, o, where);
     const hide = () => doc.getElementById(TIP_ID)?.remove();
-    b.addEventListener("mouseenter", show2);
-    b.addEventListener("focus", show2);
+    b.addEventListener("mouseenter", show3);
+    b.addEventListener("focus", show3);
     b.addEventListener("mouseleave", hide);
     b.addEventListener("blur", hide);
     b.addEventListener("click", () => {
@@ -18175,30 +18527,30 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showPlanTip(doc, anchor, mark, o, where) {
     doc.getElementById(TIP_ID)?.remove();
-    const tip = el6(doc, "div", `fut-plan-tip fut-plan-${mark.state}`);
+    const tip = el7(doc, "div", `fut-plan-tip fut-plan-${mark.state}`);
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el6(doc, "div", "fut-pt-head");
-    head.append(el6(doc, "b", "", where.name), el6(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
-    const title = el6(doc, "div", "fut-pt-title");
+    const head = el7(doc, "div", "fut-pt-head");
+    head.append(el7(doc, "b", "", where.name), el7(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
+    const title = el7(doc, "div", "fut-pt-title");
     title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
     title.append(doc.createTextNode(o.t("plan.title")));
-    const list = el6(doc, "ul", "fut-pt-items");
-    for (const i of mark.items) list.append(el6(doc, "li", "", i));
+    const list = el7(doc, "ul", "fut-pt-items");
+    for (const i of mark.items) list.append(el7(doc, "li", "", i));
     const time = (ms) => new Date(ms).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" });
     const resRow = (r) => {
-      const row2 = el6(doc, "div", "fut-pt-res");
+      const row2 = el7(doc, "div", "fut-pt-res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         if (!r[k]) continue;
-        const c = el6(doc, "span", `fut-pt-${k}`);
+        const c = el7(doc, "span", `fut-pt-${k}`);
         c.innerHTML = resIconSvg(k, 12);
         c.append(doc.createTextNode(formatUnits(r[k], o.locale)));
         row2.append(c);
       }
       return row2;
     };
-    const status = el6(doc, "div", "fut-pt-status");
-    const say = (text) => status.append(el6(doc, "div", "fut-pt-say", text));
+    const status = el7(doc, "div", "fut-pt-status");
+    const say = (text) => status.append(el7(doc, "div", "fut-pt-say", text));
     const sent = mark.pending.metal + mark.pending.crystal + mark.pending.deuterium > 0;
     const sentText = mark.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark.pending.arriveAt) }) : o.t("plan.sentArrived");
     if (mark.state === "ready") say(o.t("plan.readyHere"));
@@ -18208,7 +18560,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       status.append(resRow(mark.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
     }
     if (mark.state !== "ready" && mark.state !== "unknown" && sent) {
-      const line = el6(doc, "div", "fut-pt-say fut-pt-sent", sentText);
+      const line = el7(doc, "div", "fut-pt-say fut-pt-sent", sentText);
       status.append(line, resRow(mark.pending));
     }
     tip.append(head, title, list, status);
@@ -18224,6 +18576,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - hgt / 2, vh - hgt - 4))}px`;
   }
   function clearPlanetMenu(doc) {
+    closeCard(doc);
     doc.querySelectorAll(".fut-res, .fut-line3, .fut-gate, .fut-fleet, .fut-fleet-peek, .fut-moon-label, .fut-menu-bar, .fut-toolbar, .fut-settings, .fut-totals, .fut-nomoon, .fut-age, .fut-queue, .fut-plancol, #fut-plan-tip").forEach((n) => n.remove());
     doc.querySelectorAll(".fut-name").forEach((wrap) => wrap.replaceWith(...Array.from(wrap.childNodes)));
     doc.querySelectorAll(".fut-row").forEach((n) => n.classList.remove("fut-row", "fut-current", "fut-has-flights", "fut-gate-out"));
@@ -18250,21 +18603,21 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function toolbar(o, colonies) {
     const { doc, t } = o;
-    const bar = el6(doc, "div", "fut-toolbar");
+    const bar = el7(doc, "div", "fut-toolbar");
     if (colonies) bar.title = colonies;
     const fmt = (n) => formatUnits(n, o.locale);
     const msu4 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
-      const b = el6(doc, "button", "fut-cell");
+      const b = el7(doc, "button", "fut-cell");
       b.type = "button";
       b.title = title;
-      const top = el6(doc, "span", "fut-cell-t");
-      const ico = el6(doc, "span", "fut-cell-i");
+      const top = el7(doc, "span", "fut-cell-t");
+      const ico = el7(doc, "span", "fut-cell-i");
       ico.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[glyph2]}</svg>`;
-      top.append(ico, el6(doc, "span", "fut-cell-k", label));
-      const v = el6(doc, "span", `fut-cell-v ${cls}`.trim());
+      top.append(ico, el7(doc, "span", "fut-cell-k", label));
+      const v = el7(doc, "span", `fut-cell-v ${cls}`.trim());
       v.append(value);
-      if (unit) v.append(" ", el6(doc, "small", "", unit));
+      if (unit) v.append(" ", el7(doc, "small", "", unit));
       b.append(top, v);
       if (onClick) b.addEventListener("click", onClick);
       else b.disabled = true;
@@ -18285,7 +18638,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       `${t("plan.title")}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
       () => o.onOpenPlanner?.()
     );
-    const side = el6(doc, "div", "fut-side");
+    const side = el7(doc, "div", "fut-side");
     const lastSync = o.snapshot ? t("toolbar.lastSync", { time: formatTime(o.snapshot.fetchedAt, o.locale) }) : "";
     const sync = iconButton2(doc, "sync", [t("sync.button"), lastSync].filter(Boolean).join(" · "), () => {
       if (sync.classList.contains("fut-busy")) return;
@@ -18337,8 +18690,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showInfoTip(doc, anchor, title, lines) {
     doc.getElementById(TIP_ID)?.remove();
-    const note = el6(doc, "div", "fut-info-note");
-    const shut = el6(doc, "button", "");
+    const note = el7(doc, "div", "fut-info-note");
+    const shut = el7(doc, "button", "");
     shut.append(icon(doc, "close", 16));
     shut.type = "button";
     shut.setAttribute("aria-label", title);
@@ -18346,18 +18699,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       e.preventDefault();
       setTouchNote(doc, null);
     });
-    const text = el6(doc, "span", "q");
-    text.append(el6(doc, "b", "", title));
-    for (const line of lines) text.append(el6(doc, "span", "l", line));
+    const text = el7(doc, "span", "q");
+    text.append(el7(doc, "b", "", title));
+    for (const line of lines) text.append(el7(doc, "span", "l", line));
     note.append(text, shut);
     if (setTouchNote(doc, note)) return;
-    const tip = el6(doc, "div", "fut-plan-tip fut-info-tip");
+    const tip = el7(doc, "div", "fut-plan-tip fut-info-tip");
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el6(doc, "div", "fut-pt-head");
-    head.append(el6(doc, "b", "", title));
-    const list = el6(doc, "ul", "fut-pt-items");
-    for (const line of lines) list.append(el6(doc, "li", "", line));
+    const head = el7(doc, "div", "fut-pt-head");
+    head.append(el7(doc, "b", "", title));
+    const list = el7(doc, "ul", "fut-pt-items");
+    for (const line of lines) list.append(el7(doc, "li", "", line));
     tip.append(head, list);
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
@@ -18391,32 +18744,32 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const lines = [];
     if (ev.attack !== null) lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
     if (ev.spy !== null) lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
-    link.append(el6(doc, "span", "fut-threat", lines.join(". ")));
+    link.append(el7(doc, "span", "fut-threat", lines.join(". ")));
   }
   function flightChips(doc, planet, moon, o) {
     const groups = [planet?.own ?? [], moon?.own ?? []];
     if (!groups[0].length && !groups[1].length) return null;
-    const line = el6(doc, "span", "fut-flights");
+    const line = el7(doc, "span", "fut-flights");
     const lines = [];
     const order = { out: 0, in: 1, back: 2 };
     groups.forEach((own, i) => {
       if (!own.length) return;
       if (i === 1) {
-        const mark = el6(doc, "span", "fut-fl-moon");
+        const mark = el7(doc, "span", "fut-fl-moon");
         mark.innerHTML = MOON_MARK;
         line.append(mark);
         lines.push(o.t("flights.moon"));
       }
       for (const f of [...own].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
         const look = MISSION_LOOK[f.mission] ?? { icon: "ships" };
-        const chip2 = el6(doc, "span", "fut-fl");
+        const chip2 = el7(doc, "span", "fut-fl");
         chip2.dataset.way = f.way;
         if (look.tone) chip2.style.setProperty("--tone", MISSION_TONES[look.tone]);
         chip2.innerHTML = iconSvg(look.icon, 11);
-        const way = el6(doc, "span", "w");
+        const way = el7(doc, "span", "w");
         way.append(icon(doc, WAY_MARK[f.way].icon, 10));
         chip2.append(way);
-        if (f.count > 1) chip2.append(el6(doc, "span", "n", String(f.count)));
+        if (f.count > 1) chip2.append(el7(doc, "span", "n", String(f.count)));
         const text = o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) });
         chip2.title = text;
         lines.push(`${i === 1 ? "  " : ""}${text}`);
@@ -18437,7 +18790,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!over()) return;
     line.classList.add("fut-fl-tight");
     if (!over()) return;
-    const more = el6(doc, "span", "fut-fl fut-fl-more");
+    const more = el7(doc, "span", "fut-fl fut-fl-more");
     line.append(more);
     const shown3 = [...line.querySelectorAll(".fut-fl:not(.fut-fl-more), .fut-fl-moon")];
     let left = 0;
@@ -18450,12 +18803,52 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (!over()) break;
     }
   }
+  var gameCards = /* @__PURE__ */ new WeakMap();
+  function gameCardOf(link) {
+    if (!gameCards.has(link) || !gameCards.get(link)) gameCards.set(link, readGameCard(link));
+    return gameCards.get(link) ?? null;
+  }
+  function activityOf(entry, moon, o) {
+    const now = Date.now();
+    const lines = [];
+    const ev = o.events?.get(`${entry.coords}|${moon ? "m" : "p"}`);
+    if (ev?.attack != null) lines.push({ text: o.t("threat.attack", { time: clock(ev.attack, o.locale) }), tone: "bad" });
+    if (ev?.spy != null) lines.push({ text: o.t("threat.spy", { time: clock(ev.spy, o.locale) }), tone: "warn" });
+    for (const f of ev?.own ?? []) lines.push({ text: o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) }) });
+    const id = moon ? entry.moonId : entry.planetId;
+    for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now)}` });
+    const gate = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
+    if (gate && gate > now) lines.push({ text: `${o.t("planetMenu.gateWait", { time: new Date(gate).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) })} · ${gateClock(gate, now)}` });
+    const move = !moon && entry.planetId ? o.moves?.[String(entry.planetId)] : void 0;
+    const end = move ? move.end - (o.offset ?? 0) : 0;
+    if (move && end > now) {
+      const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      lines.push({ text: o.t("move.chip", { to: move.to, time: when }) });
+      const clash = o.moveClash?.has(String(entry.planetId));
+      if (clash || move.problem) lines.push({ text: clash ? o.t("move.clash") : move.problem, tone: "warn" });
+    }
+    return lines;
+  }
+  function cardBuilder(o, byId) {
+    const parts = o.settings.cardParts ?? CARD_PARTS;
+    const techName2 = o.techName ?? ((id) => String(id));
+    return (link) => {
+      const entry = o.entries.find((e) => e.planetLink === link || e.moonLink === link);
+      if (!entry) return null;
+      const moon = link === entry.moonLink;
+      const id = moon ? entry.moonId : entry.planetId;
+      const body = id ? byId.get(id) : void 0;
+      const pic = link.querySelector(moon ? "img.icon-moon" : "img.planetPic");
+      const name = (moon ? pic?.getAttribute("alt") || body?.name : entry.name) || entry.name;
+      return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf(entry, moon, o) }, { t: o.t, techName: techName2, parts });
+    };
+  }
   function renderPlanetMenu(o) {
     const { doc } = o;
     const list = doc.getElementById("planetList");
     if (!list) return;
     if (!doc.getElementById(STYLE_ID4)) {
-      const style = el6(doc, "style", "");
+      const style = el7(doc, "style", "");
       style.id = STYLE_ID4;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
@@ -18469,26 +18862,29 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
     const view2 = { fleet: o.settings.showFleet === true, t: o.t };
     list.style.removeProperty("--fut-row-h");
-    const gameTips = o.settings.gameTips !== false;
+    const cardMode = o.settings.card ?? "future";
+    const showGate = isOn(o.settings, "showGate");
     const crowded = [];
     for (const entry of o.entries) {
       markThreat(entry.planetLink, o.events?.get(`${entry.coords}|p`), o);
       markThreat(entry.moonLink, o.events?.get(`${entry.coords}|m`), o);
-      markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : void 0, o);
+      if (showGate) markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : void 0, o);
+      for (const l of [entry.planetLink, entry.moonLink]) if (l) gameCardOf(l);
+      setGameTip(entry.planetLink, cardMode === "game");
+      setGameTip(entry.moonLink, cardMode === "game");
     }
+    watchPlanetCards(doc, list, cardMode === "future" ? cardBuilder(o, byId) : null);
     for (const entry of roomy ? o.entries : []) {
-      setGameTip(entry.planetLink, gameTips);
-      setGameTip(entry.moonLink, gameTips);
       entry.element.classList.add("fut-row");
       if (entry.current) entry.element.classList.add("fut-current");
       const link = entry.planetLink;
       if (link) {
-        const wrap = el6(doc, "span", "fut-name");
+        const wrap = el7(doc, "span", "fut-name");
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
-        const third = el6(doc, "span", "fut-line3");
-        const flights = o.settings.showFlights === false ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
-        const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, o, !!flights);
+        const third = el7(doc, "span", "fut-line3");
+        const flights = !isOn(o.settings, "showFlights") ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
+        const moving = !isOn(o.settings, "showMoves") ? null : moveChip(doc, entry.planetId, o, !!flights);
         if (moving) {
           third.append(moving);
           entry.element.classList.add("fut-has-flights");
@@ -18502,20 +18898,20 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           entry.element.classList.add("fut-has-flights");
         }
         if (third.childElementCount) wrap.append(third);
-        link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, true, view2));
+        link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, isOn(o.settings, "showStorage")));
         if (flights) crowded.push(flights);
         const pf = planetBody && view2.fleet ? fleetValue(planetBody) : 0;
         if (pf) link.append(fleetPeek(doc, pf, o, "fut-peek-planet"));
-        const age = ageBadge(doc, entry.planetId, o.visits, o.now, o.t);
+        const age = isOn(o.settings, "showAge") ? ageBadge(doc, entry.planetId, o.visits, o.now, o.t) : null;
         if (age) link.append(age);
-        const pq = queueDots(doc, entry.planetId ? activeItems(o.queues?.bodies[String(entry.planetId)], o.now) : [], entry.construction.planet, o.now, o.t, o.locale);
+        const pq = !isOn(o.settings, "showQueues") ? null : queueDots(doc, entry.planetId ? activeItems(o.queues?.bodies[String(entry.planetId)], o.now) : [], entry.construction.planet, o.now, o.t, o.locale);
         if (pq) link.append(pq);
       }
       const moon = entry.moonLink;
       let gap = null;
       if (moon) {
         const moonBody = entry.moonId ? byId.get(entry.moonId) : void 0;
-        moon.append(resourceColumn(doc, moonBody, o.now, o.locale, false, view2));
+        moon.append(resourceColumn(doc, moonBody, o.now, o.locale, false));
         const mf = moonBody && view2.fleet ? fleetValue(moonBody) : 0;
         if (mf) {
           const peek = fleetPeek(doc, mf, o, "fut-peek-moon", true);
@@ -18527,34 +18923,34 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           moon.addEventListener("focus", fit2);
           moon.append(peek);
         }
-        const age = ageBadge(doc, entry.moonId, o.visits, o.now, o.t);
+        const age = isOn(o.settings, "showAge") ? ageBadge(doc, entry.moonId, o.visits, o.now, o.t) : null;
         if (age) moon.append(age);
-        const mq = queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
+        const mq = !isOn(o.settings, "showQueues") ? null : queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
         if (mq) moon.append(mq);
       } else {
-        gap = el6(doc, "span", "fut-nomoon");
+        gap = el7(doc, "span", "fut-nomoon");
         link?.after(gap);
       }
       {
-        const col = el6(doc, "span", "fut-plancol");
+        const col = el7(doc, "span", "fut-plancol");
         const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : void 0, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
         const moonName = entry.moonLink?.querySelector("img")?.getAttribute("alt") || entry.name;
         const mb = planBadge(doc, entry.moonId ? o.planMarks?.[String(entry.moonId)] : void 0, o, { id: entry.moonId, name: moonName, coords: entry.coords, moon: true });
         if (pb) pb.classList.add("fut-plan-p");
         if (mb) mb.classList.add("fut-plan-m");
         const empty = () => {
-          const slot = el6(doc, "span", "fut-plan-empty");
+          const slot = el7(doc, "span", "fut-plan-empty");
           slot.setAttribute("aria-hidden", "true");
           return slot;
         };
-        col.append(pb ?? (entry.planetId ? empty() : el6(doc, "span", "")), mb ?? (moon ? empty() : el6(doc, "span", "")));
+        col.append(pb ?? (entry.planetId ? empty() : el7(doc, "span", "")), mb ?? (moon ? empty() : el7(doc, "span", "")));
         const after = moon ?? gap;
         if (after) after.after(col);
         else entry.element.append(col);
       }
       entry.element.querySelectorAll("img.planetPic, img.icon-moon").forEach(guardSkin);
       const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
-      if (moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
+      if (showGate && moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
     }
     const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
     fit();
@@ -18563,30 +18959,30 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     startGateClock(doc);
     const colonies = (doc.getElementById("countColonies")?.textContent ?? "").replace(/\s+/g, " ").trim();
     list.before(toolbar(o, colonies));
-    if (o.snapshot && o.settings.showTotals) {
+    if (o.snapshot && isOn(o.settings, "showTotals")) {
       const base3 = totals(o.snapshot, o.now);
       const perHour = base3.perHour;
       const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
       const stock2 = { metal: base3.stock.metal + fly.metal, crystal: base3.stock.crystal + fly.crystal, deuterium: base3.stock.deuterium + fly.deuterium };
       const msu4 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-      const box = el6(doc, "div", "fut-totals");
+      const box = el7(doc, "div", "fut-totals");
       box.setAttribute("role", "table");
       const row2 = (cls, cells, glyph2) => {
-        const r = el6(doc, "div", `fut-trow ${cls}`.trim());
+        const r = el7(doc, "div", `fut-trow ${cls}`.trim());
         r.setAttribute("role", "row");
         cells.forEach((text, i) => {
-          const c = el6(doc, "span", i ? "fut-tnum" : "fut-tname");
+          const c = el7(doc, "span", i ? "fut-tnum" : "fut-tname");
           c.setAttribute("role", "cell");
           if (i && text) {
             c.title = o.t(i === 1 ? "totals.stock" : "totals.day");
             c.setAttribute("aria-label", `${c.title}: ${text}`);
           }
           if (!i && glyph2) {
-            const ico = el6(doc, "span", "fut-tico");
+            const ico = el7(doc, "span", "fut-tico");
             ico.innerHTML = iconSvg(glyph2, 13);
             c.append(ico);
           }
-          c.append(el6(doc, "span", "fut-tlabel", text));
+          c.append(el7(doc, "span", "fut-tlabel", text));
           r.append(c);
         });
         box.append(r);
@@ -18755,9 +19151,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return capped(row2, column, row2[column] * level2);
   }
   var capped = (row2, column, value) => row2[column + 3] ? Math.min(value, row2[column + 3]) : value;
-  function researchFactor(p, id, levels, boosters = LF_RESEARCH_BOOSTERS.reduce((s, [b, c]) => s + building(p, b, c), 0)) {
+  function researchFactor(p, id, levels2, boosters = LF_RESEARCH_BOOSTERS.reduce((s, [b, c]) => s + building(p, b, c), 0)) {
     const kaelesh = speciesOf(id) === 4 ? building(p, KAELESH_BOOSTER, 0) : 0;
-    return (1 + boosters) * (1 + kaelesh) * (1 + (levels[String(p.species)] ?? 0));
+    return (1 + boosters) * (1 + kaelesh) * (1 + (levels2[String(p.species)] ?? 0));
   }
   function discount(p, id) {
     let d = 0;
@@ -18767,9 +19163,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (kind === "lfResearch") for (const b of LF_RESEARCH_DISCOUNT) d += building(p, b, 0);
     return Math.min(d, 0.99);
   }
-  function equipment(levels, moon) {
+  function equipment(levels2, moon) {
     let total = { ...ZERO_COST };
-    for (const [key, value] of Object.entries(levels)) {
+    for (const [key, value] of Object.entries(levels2)) {
       const id = Number(key);
       const kind = techKind(id);
       if (!value || !kind) continue;
@@ -19488,7 +19884,7 @@ td.pos { color: var(--ok); }
     revealActiveTabs(panel);
     backdrop.scrollTop = keepScroll;
   }
-  function section(parent, title, hint) {
+  function section2(parent, title, hint) {
     const s = h4("div", "card");
     const head = h4("h3", "", title);
     if (hint) head.title = hint;
@@ -19679,7 +20075,7 @@ td.pos { color: var(--ok); }
       const hoursLeft = (i) => (i.end - o.now) / 36e5;
       const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
       const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
-      const qs = section(parent, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
+      const qs = section2(parent, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
       qs.querySelector("h3")?.append(h4("small", "q-scale", t("dash.queuesScale", { h: span })));
       const grid3 = h4("div", "qgrid");
       for (const { body: b, items } of groups) {
@@ -19714,7 +20110,7 @@ td.pos { color: var(--ok); }
       }
       qs.append(grid3);
     }
-    const research = section(parent, t("dash.research"));
+    const research = section2(parent, t("dash.research"));
     const grid2 = h4("div", "levels");
     for (const id of RESEARCH) {
       const v = o.snapshot?.researches[String(id)] ?? 0;
@@ -19817,7 +20213,7 @@ td.pos { color: var(--ok); }
       lineChart(o.doc, days2, (d) => d.prodDay, (v) => formatUnits(v, locale), t("dash.historyProd"), locale)
     );
     parent.append(charts);
-    const s = section(parent, t("dash.historyDays"));
+    const s = section2(parent, t("dash.historyDays"));
     const wrap = h4("div", "table-wrap");
     const table = h4("table", "history");
     const head = h4("tr");
@@ -20197,7 +20593,7 @@ td.pos { color: var(--ok); }
   function minesTab(parent, ctx) {
     const { t } = ctx.o;
     const planets = ctx.bodies.filter((b) => b.type === "planet");
-    const s = section(parent, t("dash.tab.mines"), t("dash.minesHint"));
+    const s = section2(parent, t("dash.tab.mines"), t("dash.minesHint"));
     s.append(
       bodyMatrix(ctx, planets, MINES, {
         foot: "avg",
@@ -20382,7 +20778,7 @@ td.pos { color: var(--ok); }
     const { t } = ctx.o;
     const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
     const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
-    const s = section(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
+    const s = section2(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
     if (!owners.length) {
       s.append(h4("p", "hint", t("dash.unitsNone")));
       return;
@@ -20565,21 +20961,21 @@ td.pos { color: var(--ok); }
     return Number.isFinite(n) && String(value).trim() !== "" ? n : null;
   };
   function readTechList(doc) {
-    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el8) => {
-      const id = Number(el8.getAttribute("data-technology"));
-      const built = num4(el8.querySelector(".level")?.getAttribute("data-value"));
+    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el9) => {
+      const id = Number(el9.getAttribute("data-technology"));
+      const built = num4(el9.querySelector(".level")?.getAttribute("data-value"));
       if (!id || built === null) return [];
-      const target = num4(el8.querySelector(".targetlevel")?.getAttribute("data-value"));
-      return [{ id, name: el8.getAttribute("aria-label") ?? el8.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
+      const target = num4(el9.querySelector(".targetlevel")?.getAttribute("data-value"));
+      return [{ id, name: el9.getAttribute("aria-label") ?? el9.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
     });
   }
   function levelsOf(list) {
     return Object.fromEntries(list.map((e) => [e.id, e.level]));
   }
   function costValue(root, cls) {
-    const el8 = root.querySelector(`.costs .${cls}`);
-    if (!el8) return void 0;
-    const v = num4(el8.getAttribute("data-value")) ?? num4(el8.getAttribute("data-tooltip-title") ?? el8.getAttribute("title")) ?? num4(el8.textContent);
+    const el9 = root.querySelector(`.costs .${cls}`);
+    if (!el9) return void 0;
+    const v = num4(el9.getAttribute("data-value")) ?? num4(el9.getAttribute("data-tooltip-title") ?? el9.getAttribute("title")) ?? num4(el9.textContent);
     return v ?? void 0;
   }
   function readEnergyProduction(root) {
@@ -20999,14 +21395,14 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     ["deuterium", "d"],
     ["energy", "e"]
   ];
-  function el7(doc, tag, cls = "", text) {
+  function el8(doc, tag, cls = "", text) {
     const node = doc.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function okCell(doc, have, cls) {
-    const c = el7(doc, "span", cls, have ? "" : "—");
+    const c = el8(doc, "span", cls, have ? "" : "—");
     if (have) c.append(icon(doc, "check", 12));
     return c;
   }
@@ -21043,7 +21439,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
   }
   var msu3 = (c) => c.metal + c.crystal * 1.5 + c.deuterium * 3;
   function button2(doc, cls, html, title, onClick) {
-    const b = el7(doc, "button", cls);
+    const b = el8(doc, "button", cls);
     b.type = "button";
     b.innerHTML = html;
     b.title = title;
@@ -21074,30 +21470,30 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
   };
   function grid(o, view2, have) {
     const { doc, t, locale } = o;
-    const g = el7(doc, "div", "fut-tp-grid");
+    const g = el8(doc, "div", "fut-tp-grid");
     g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
     const band = (col) => col.short ? msu3(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
-    g.append(el7(doc, "span", "fut-tp-h"));
-    view2.heads.forEach((h8, i) => g.append(el7(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
+    g.append(el8(doc, "span", "fut-tp-h"));
+    view2.heads.forEach((h8, i) => g.append(el8(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
     const rows = RES.filter(([key]) => view2.cols.some((c) => !c.short && c.cost[key] > 0));
     const cell = (value, cls) => {
-      const c = el7(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
+      const c = el8(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
       c.title = Math.round(value).toLocaleString(locale);
       return c;
     };
     for (const [key, cls] of rows) {
-      const k = el7(doc, "span", `fut-tp-k fut-${cls}`);
+      const k = el8(doc, "span", `fut-tp-k fut-${cls}`);
       k.innerHTML = ROW_ICON[key];
-      k.append(el7(doc, "span", "", t(`tech.res.${key}`)));
+      k.append(el8(doc, "span", "", t(`tech.res.${key}`)));
       g.append(k);
       for (const col of view2.cols) {
         if (!col.short) g.append(cell(col.cost[key], col.cls ?? ""));
-        else if (key === "energy") g.append(el7(doc, "span", `fut-tp-v${band(col)}`));
+        else if (key === "energy") g.append(el8(doc, "span", `fut-tp-v${band(col)}`));
         else if (col.cost[key] > 0) g.append(cell(-col.cost[key], `fut-tp-short${band(col)}`));
         else g.append(okCell(doc, have, `fut-tp-v fut-tp-ok${band(col)}`));
       }
     }
-    g.append(el7(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
+    g.append(el8(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
     for (const col of view2.cols) {
       const v = msu3(col.cost);
       if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
@@ -21106,9 +21502,9 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     return g;
   }
   function chip(doc, icon2, text, title, cls = "") {
-    const c = el7(doc, "span", `fut-tp-chip ${cls}`.trim());
+    const c = el8(doc, "span", `fut-tp-chip ${cls}`.trim());
     c.innerHTML = icon2;
-    c.append(el7(doc, "span", "", text));
+    c.append(el8(doc, "span", "", text));
     c.title = title;
     return c;
   }
@@ -21196,7 +21592,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       c.addEventListener("click", () => fillAmount(amountInput, sat.count));
       return c;
     }
-    const a = el7(doc, "a", "fut-tp-sat-link");
+    const a = el8(doc, "a", "fut-tp-sat-link");
     a.href = `index.php?page=ingame&component=supplies&openTech=${SATELLITE}&${SAT_PARAM}=${sat.count}`;
     a.append(c);
     a.addEventListener("click", (e) => {
@@ -21215,8 +21611,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     details.root.querySelectorAll(".fut-tp, .fut-tp-tools").forEach((n) => n.remove());
     const list = readTechList(doc);
     const entry = list.find((e) => e.id === details.id);
-    const box = el7(doc, "div", "fut-tp");
-    const tools = el7(doc, "div", "fut-tp-tools");
+    const box = el8(doc, "div", "fut-tp");
+    const tools = el8(doc, "div", "fut-tp-tools");
     const levelLabel = details.root.querySelector(".information .level");
     const levelText = levelLabel?.textContent ?? "";
     const chips = gameChips(doc, details);
@@ -21245,7 +21641,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           to = start2.level;
           draw();
         });
-        range.append(el7(doc, "b", "", String(start2.level - 1)), el7(doc, "span", "fut-tp-arrow", "→"), el7(doc, "b", "fut-tp-to", String(to)));
+        range.append(el8(doc, "b", "", String(start2.level - 1)), el8(doc, "span", "fut-tp-arrow", "→"), el8(doc, "b", "fut-tp-to", String(to)));
         range.disabled = to <= start2.level;
         range.setAttribute("aria-label", `${start2.level - 1} → ${to}${to > start2.level ? ` · ${t("tech.reset")}` : ""}`);
         const next = button2(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
@@ -21253,7 +21649,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           draw();
         });
         next.setAttribute("aria-label", t("tech.next"));
-        const stepper = el7(doc, "span", "fut-tp-stepper");
+        const stepper = el8(doc, "span", "fut-tp-stepper");
         stepper.append(prev, range, next);
         const add = button2(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
           let current3 = loadPlan(o.store);
@@ -21274,7 +21670,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           o.onPlanChange?.();
           draw();
         });
-        add.append(el7(doc, "span", "", t("tech.planBtn")));
+        add.append(el8(doc, "span", "", t("tech.planBtn")));
         add.title = planned ? `${t("tech.inPlan")} · ${t("tech.removeHint")}` : to > start2.level ? t("tech.addRange", { from: start2.level, to }) : t("tech.addOne", { level: to });
         add.setAttribute("aria-label", add.title);
         add.setAttribute("aria-pressed", String(planned));
@@ -21284,7 +21680,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start2.level - 1, to }), t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row2 = el7(doc, "div", "fut-tp-chips");
+        const row2 = el8(doc, "div", "fut-tp-chips");
         if (details.durationMs) {
           const range2 = to > start2.level;
           row2.append(
@@ -21322,7 +21718,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     } else {
       const unit = matchShownLevel(details.id, [1], details.shown);
       const discount2 = unit?.discount ?? 0;
-      const amount = el7(doc, "input", "fut-tp-amount");
+      const amount = el8(doc, "input", "fut-tp-amount");
       amount.type = "text";
       amount.inputMode = "numeric";
       amount.value = "";
@@ -21345,7 +21741,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           added = true;
           draw();
         });
-        add.append(el7(doc, "span", "", t("tech.planBtn")));
+        add.append(el8(doc, "span", "", t("tech.planBtn")));
         if (added) add.title = t("tech.added");
         add.setAttribute("aria-label", add.title);
         if (details.amountInput) tools.replaceChildren(add);
@@ -21354,7 +21750,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colOne"), `×${n < 1e4 ? n.toLocaleString(locale) : formatUnits(n, locale)}`, t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row2 = el7(doc, "div", "fut-tp-chips");
+        const row2 = el8(doc, "div", "fut-tp-chips");
         if (details.durationMs) row2.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t("tech.time")));
         row2.append(...chips);
         if (details.id === SATELLITE) {
@@ -21420,7 +21816,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function injectStyle(doc) {
     if (doc.getElementById("fut-tp-style")) return;
-    const style = el7(doc, "style");
+    const style = el8(doc, "style");
     style.id = "fut-tp-style";
     style.textContent = TECH_CSS;
     doc.head.append(style);
@@ -21436,8 +21832,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const { doc } = o;
     const list = readTechList(doc);
     if (!list.length) return;
-    const levels = levelsOf(list);
-    const pruned = prune(loadPlan(o.store), o.bodyId, levels);
+    const levels2 = levelsOf(list);
+    const pruned = prune(loadPlan(o.store), o.bodyId, levels2);
     if (pruned.changed) {
       o.store.set(PLAN_KEY, pruned.plan);
       o.onPlanChange?.();
@@ -21787,7 +22183,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         else picked.delete(bodyId);
         draw();
       };
-      const isOn = (r) => r.indexes.every((i) => chosen.has(i));
+      const isOn2 = (r) => r.indexes.every((i) => chosen.has(i));
       const brief = (r) => r.amount !== void 0 ? `×${fmt(r.amount)}` : r.from === r.to ? String(r.from ?? 0) : `${r.from ?? 0}–${r.to ?? 0}`;
       const tile2 = h5("div", `group body${bodyId === o.focus ? " focus" : ""}`);
       tile2.dataset.body = String(bodyId);
@@ -21800,7 +22196,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       name.append(label);
       const chips = h5("div", "pchips");
       for (const r of rows) {
-        const on = isOn(r);
+        const on = isOn2(r);
         const chip2 = h5("button", "pchip");
         chip2.type = "button";
         chip2.setAttribute("aria-pressed", String(on));
@@ -21875,7 +22271,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (open2) {
         const list = h5("div", "grows");
         for (const r of rows) {
-          const on = isOn(r);
+          const on = isOn2(r);
           const row2 = h5("div", `grow pick${on ? " on" : ""}`);
           const pick = h5("button", "gbody");
           pick.type = "button";
@@ -21986,10 +22382,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return tile2;
     };
     const levelsSummary = (rows) => {
-      const levels = rows.flatMap((r) => r.from !== void 0 ? [r.from, r.to ?? r.from] : []);
-      if (!levels.length) return `×${rows.reduce((n, r) => n + (r.amount ?? 0), 0).toLocaleString(locale)}`;
-      const lo = Math.min(...levels);
-      const hi = Math.max(...levels);
+      const levels2 = rows.flatMap((r) => r.from !== void 0 ? [r.from, r.to ?? r.from] : []);
+      if (!levels2.length) return `×${rows.reduce((n, r) => n + (r.amount ?? 0), 0).toLocaleString(locale)}`;
+      const lo = Math.min(...levels2);
+      const hi = Math.max(...levels2);
       return lo === hi ? t("plan.level", { level: lo }) : t("plan.levels", { from: lo, to: hi });
     };
     const rowActions = (r, plan, haveOf, pendingOf, save) => {
@@ -22956,7 +23352,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     doc.body.append(host);
     return root;
   }
-  function show(o, r, late) {
+  function show2(o, r, late) {
     const { doc, t, locale } = o;
     const stack = toastHost(doc).querySelector(".stack");
     const box = doc.createElement("div");
@@ -22997,7 +23393,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const list = o.store.get(REMINDERS_KEY, []);
     const now = serverNow(o);
     const due = dueReminders(list, now);
-    for (const r of due) show(o, r, late && now - r.at > 6e4);
+    for (const r of due) show2(o, r, late && now - r.at > 6e4);
     if (due.length) o.store.set(REMINDERS_KEY, markFired(list, due.map((r) => r.id), now));
     const next = nextReminder(o.store.get(REMINDERS_KEY, []), now);
     if (next) timer = setTimeout(() => startReminders(o, false), Math.min(next.at - now + 500, 2 ** 31 - 1));
@@ -23174,9 +23570,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
   }
   function lithiumNow(doc) {
-    const el8 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-    if (!el8) return null;
-    return parseNumber(el8.textContent) || Math.floor(Number(el8.getAttribute("data-value")) || 0);
+    const el9 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+    if (!el9) return null;
+    return parseNumber(el9.textContent) || Math.floor(Number(el9.getAttribute("data-value")) || 0);
   }
   function depletionHours(doc) {
     const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
@@ -23187,8 +23583,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return v > 0 ? v : Infinity;
   }
   function scanCost(doc) {
-    const el8 = doc.querySelector("#scanCostValue");
-    return el8 ? parseNumber(el8.getAttribute("data-tooltip-title")) || parseNumber(el8.textContent) : 0;
+    const el9 = doc.querySelector("#scanCostValue");
+    return el9 ? parseNumber(el9.getAttribute("data-tooltip-title")) || parseNumber(el9.textContent) : 0;
   }
   var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
   var KNOWN_WORDS = {
@@ -23245,9 +23641,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
   }
   function modeOf(card) {
-    for (const el8 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean(el8.textContent);
-      if ((t === "PvP" || t === "PvE") && !el8.children.length) return t;
+    for (const el9 of Array.from(card.querySelectorAll("span, div"))) {
+      const t = clean(el9.textContent);
+      if ((t === "PvP" || t === "PvE") && !el9.children.length) return t;
     }
     return "";
   }
@@ -23308,11 +23704,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       cost
     };
   }
-  var isDisabled = (el8) => !!(el8.disabled || el8.classList.contains("disabled") || el8.getAttribute("aria-disabled") === "true");
+  var isDisabled = (el9) => !!(el9.disabled || el9.classList.contains("disabled") || el9.getAttribute("aria-disabled") === "true");
   var WAVE_SIM = ".waveSimButton";
   var WAVE_API = ".waveApiButton";
-  function readWaveFleet(apiButton2) {
-    const tip = apiButton2.getAttribute("data-tooltip-title") ?? apiButton2.getAttribute("title") ?? "";
+  function readWaveFleet(apiButton) {
+    const tip = apiButton.getAttribute("data-tooltip-title") ?? apiButton.getAttribute("title") ?? "";
     const raw = /value='([^']*)'/.exec(tip)?.[1] ?? /value="([^"]*)"/.exec(tip)?.[1];
     if (!raw) return null;
     try {
@@ -23458,7 +23854,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
   };
-  var isShown = (el8) => el8.isConnected && el8.getClientRects().length > 0;
+  var isShown = (el9) => el9.isConnected && el9.getClientRects().length > 0;
   function watchOrion(o) {
     const { doc, store, t, locale } = o;
     const win2 = pageWindow();
@@ -23569,8 +23965,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         if (confirm && dialog && !isDisabled(confirm)) {
           const d = readCollectDialog(dialog);
           if (!d.id) return;
-          const el8 = cardOf(d.id);
-          const m2 = el8 ? readMissionCard(el8) : null;
+          const el9 = cardOf(d.id);
+          const m2 = el9 ? readMissionCard(el9) : null;
           addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
           return;
         }
@@ -24104,15 +24500,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
       store.set(HISTORY_KEY, recordDay(store.get(HISTORY_KEY, []), { at: score.at, points: score.points, rank: score.rank, ...dayFigures(snapshot) }));
     });
     const deps = { guard, store, session: window.sessionStorage };
-    let settings = {
-      showTotals: store.get("planetMenu.totals", true),
-      showFleet: store.get("planetMenu.fleet", false),
-      totalView: store.get("planetMenu.totalView", "msu") === "sum" ? "sum" : "msu",
-      // The game's own card on planets and moons (on unless the player switched it off).
-      gameTips: store.get("planetMenu.gameTips", true),
-      showFlights: store.get("planetMenu.flights", true),
-      showMoves: store.get("planetMenu.moves", true)
-    };
+    let settings = loadMenuSettings(store);
     const planMarks = () => {
       const plan = store.get(PLAN_KEY, {});
       const sent = store.get(SENT_KEY, []);
@@ -24158,7 +24546,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     let refreshSpyTable = null;
     let refreshFleet = null;
     let menuCtx = { colonies: "" };
-    const openFutureSettings = (section2) => {
+    const openFutureSettings = (section3) => {
       openSettings({
         doc: document,
         store,
@@ -24167,12 +24555,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           settings,
           onChange: (next) => {
             settings = next;
-            store.set("planetMenu.totals", next.showTotals);
-            store.set("planetMenu.fleet", next.showFleet === true);
-            store.set("planetMenu.totalView", next.totalView ?? "msu");
-            store.set("planetMenu.gameTips", next.gameTips !== false);
-            store.set("planetMenu.flights", next.showFlights !== false);
-            store.set("planetMenu.moves", next.showMoves !== false);
+            saveMenuSettings(store, next);
             draw();
           }
         },
@@ -24210,7 +24593,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           refreshFleet?.();
           mountTouchBar(document, store, t);
         },
-        section: section2,
+        section: section3,
         rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
         onHelp: () => startGuide(guide, "settings"),
         guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
@@ -24335,6 +24718,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         now: Date.now(),
         locale,
         t,
+        techName: (id) => techName(id, locale, techNames, t),
         onOpenSettings: (ctx) => {
           menuCtx = ctx;
           openFutureSettings();

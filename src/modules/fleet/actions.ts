@@ -19,6 +19,7 @@ import {
   expeditionTarget,
   nearestSpeed,
   pickedLoad,
+  reserveFor,
   resolveTarget,
   shipsAfterReserve,
   type FleetProfile,
@@ -32,8 +33,9 @@ import type { Resources } from '../../data/account-info';
 import { halfSpeedSteps, pageWindow, shipCapacity, shipsOnPlanet, type FleetDispatcher } from '../../data/fleet-dispatcher';
 
 /**
- * moon / collect / collectDeploy: the expedition collection (planet → moon, moons → main moon), with
- * the reserves. transport / deploy: the plain game actions towards any coordinates, without reserves.
+ * moon / collect / collectDeploy: the expedition collection (planet → moon, moons → main moon). transport /
+ * deploy: the plain game actions towards any coordinates. Both keep the reserves, as far as the settings
+ * leave them on for that action (reserveFor).
  */
 export type FleetMode = 'moon' | 'collect' | 'collectDeploy' | 'transport' | 'deploy' | 'expedition' | 'fleetsave' | 'last' | 'plan';
 
@@ -161,14 +163,20 @@ function toMove(fd: FleetDispatcher, profile: FleetProfile): number {
   );
 }
 
-/** Transport to an own body with the main cargo ship, the second one covering the rest. */
 /**
- * Expedition collection, transport (also "Su luna"): the resources after the resources rule, with the
- * main cargo ship and the second one, loaded in the chosen order. By default the ships rule does not
- * apply here: the cargo ships come back, only the resources to keep matter (Nicola).
+ * Expedition collection, transport (also "Su luna"): the resources after the resources rule and after what
+ * the levels queued here need (`hold`), with the main cargo ship and the second one, loaded in the chosen
+ * order. The ships rule holds unless the settings leave it aside (the cargo ships come back).
  */
-export function prepareTransport(fd: FleetDispatcher, doc: Document, profile: FleetProfile, settings: FleetSettings, target: Target): PrepareResult {
-  if (settings.collectIgnoreShips) profile = { ...profile, reserve: { ...profile.reserve, ships: {} } };
+export function prepareTransport(
+  fd: FleetDispatcher,
+  doc: Document,
+  profile: FleetProfile,
+  settings: FleetSettings,
+  target: Target,
+  hold?: Resources,
+): PrepareResult {
+  profile = { ...profile, reserve: reserveFor(profile.reserve, settings, 'collect', hold) };
   const amount = toMove(fd, profile);
   if (amount <= 0) return { ok: false, reason: 'fleet.err.noResources', ships: 0, cargo: 0 };
   const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
@@ -180,8 +188,19 @@ export function prepareTransport(fd: FleetDispatcher, doc: Document, profile: Fl
   return finish(fd, TRANSPORT, count, cargo);
 }
 
-/** Expedition collection, deploy: all ships after the reserve, with resources in the chosen order unless switched off. */
-export function prepareDeploy(fd: FleetDispatcher, doc: Document, profile: FleetProfile, settings: FleetSettings, target: Target): PrepareResult {
+/**
+ * Expedition collection, deploy: all ships after the reserve, with resources in the chosen order unless
+ * switched off; what the levels queued here need (`hold`) stays.
+ */
+export function prepareDeploy(
+  fd: FleetDispatcher,
+  doc: Document,
+  profile: FleetProfile,
+  settings: FleetSettings,
+  target: Target,
+  hold?: Resources,
+): PrepareResult {
+  profile = { ...profile, reserve: reserveFor(profile.reserve, settings, 'collectDeploy', hold) };
   const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
   const count = selectShips(fd, ships);
   setTarget(fd, doc, target);
@@ -204,10 +223,11 @@ export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: Fleet
 }
 
 /**
- * Planner delivery: brings what is still missing to the planned body, from this one. The ships
- * reserve applies, as in every mission but the expedition and the fleetsave (Nicola, 2026-11-26);
- * so do the resources rule and the resources held for this body's own levels queued in the game (`hold`).
- * The main cargo ship goes first, the second covers the rest.
+ * Planner delivery: brings what is still missing to the planned body, from this one. The ships and the
+ * resources rules hold unless the settings leave them aside for the plan (Nicola, 2026-12-04: from a moon
+ * with a reserve, "Porta qui" took nothing until the switch was off for every action); the resources held
+ * for this body's own levels queued in the game (`hold`) always stay. The main cargo ship goes first, the
+ * second covers the rest.
  */
 export function prepareDelivery(
   fd: FleetDispatcher,
@@ -218,8 +238,7 @@ export function prepareDelivery(
   need: Resources,
   hold: Resources = { metal: 0, crystal: 0, deuterium: 0 },
 ): PrepareResult {
-  const r = base.reserve.resources;
-  const profile: FleetProfile = { ...base, reserve: { ships: base.reserve.ships, resources: { ...r, metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium } } };
+  const profile: FleetProfile = { ...base, reserve: reserveFor(base.reserve, settings, 'plan', hold) };
   const free = deliveryLoad(onPlanet(fd), profile.reserve, 0, Number.MAX_SAFE_INTEGER, need);
   const amount = free.metal + free.crystal + free.deuterium;
   if (amount <= 0) return { ok: false, reason: 'fleet.err.noResources', ships: 0, cargo: 0 };
@@ -317,7 +336,8 @@ function playerSelection(fd: FleetDispatcher): Record<number, number> | null {
  * ships the player lit, in that order (CP, then Pathfinder…): each kind covers what the ones before it
  * cannot, after what the ships already picked by hand can carry. Ships picked by hand stay (the player
  * chose them), also across several tiles. The ships reserve applies to the cargo ships Future adds
- * (`keep`, Nicola 2026-11-26); the resources are the ones picked.
+ * (`keep`, Nicola 2026-11-26), the resources reserve to what can be picked (`keepRes`); the caller passes
+ * them as reserveFor(…, 'send') leaves them.
  */
 export function prepareSend(
   fd: FleetDispatcher,

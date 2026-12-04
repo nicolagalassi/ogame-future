@@ -11,7 +11,7 @@ import { WINDOW_SHEET } from '../../core/sheet';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SHARED_KEY } from '../messages/spy-table';
-import type { MenuSettings } from '../planet-menu';
+import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
@@ -98,6 +98,11 @@ a.seg .fut-ico { color: var(--bad); }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Several on at once (the card's parts): separate pills that wrap, not one segmented bar. */
+.row .control.chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
+.chips .seg { border-radius: 13px; }
+.chips .seg + .seg { border-left: 1px solid var(--line); }
+.chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
 .seg.confirm { border-color: var(--warn); color: var(--warn); font-weight: 700; }
 .status { min-height: 16px; padding: 0 4px; color: var(--accent); font-size: 11px; }
@@ -136,7 +141,7 @@ input.field { width: 190px; }
 /* Guide tab: a first step already done reads as done, quietly. */
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: 600 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } }
+@container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
 `;
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -320,7 +325,6 @@ export function openSettings(o: SettingsOptions): void {
       group(t('fleet.favTitle'), fleetGlyph('collect')),
       row(t('fleet.favTransport'), t('settings.favHint'), dest(f.favTransport ?? null, (id) => set({ favTransport: id }))),
       row(t('fleet.favDeploy'), t('settings.favHint'), dest(f.favDeploy ?? null, (id) => set({ favDeploy: id }))),
-      row(t('fleet.collectIgnoreShips'), t('settings.collectIgnoreShipsHint'), yesNo(f.collectIgnoreShips, (v) => set({ collectIgnoreShips: v }))),
       row(t('fleet.collectDeployRes'), t('settings.collectDeployResHint'), yesNo(f.collectDeployRes, (v) => set({ collectDeployRes: v }))),
       row(
         t('fleet.loadOrder'),
@@ -331,6 +335,13 @@ export function openSettings(o: SettingsOptions): void {
           (v) => set({ loadOrder: v.split(',') as FleetSettings['loadOrder'] }),
         ),
       ),
+      // Where each reserve holds: an action may leave the ships or the resources rule aside (Nicola, 2026-12-04).
+      group(t('fleet.reserveUseTitle'), fleetGlyph('reserve')),
+      row(t('fleet.collectIgnoreShips'), t('settings.collectIgnoreShipsHint'), yesNo(f.collectIgnoreShips, (v) => set({ collectIgnoreShips: v }))),
+      row(t('fleet.sendIgnoreShips'), t('settings.sendIgnoreShipsHint'), yesNo(f.sendIgnoreShips, (v) => set({ sendIgnoreShips: v }))),
+      row(t('fleet.sendIgnoreResources'), t('settings.sendIgnoreResourcesHint'), yesNo(f.sendIgnoreResources, (v) => set({ sendIgnoreResources: v }))),
+      row(t('fleet.planIgnoreShips'), t('settings.planIgnoreShipsHint'), yesNo(f.planIgnoreShips, (v) => set({ planIgnoreShips: v }))),
+      row(t('fleet.planIgnoreResources'), t('settings.planIgnoreResourcesHint'), yesNo(f.planIgnoreResources, (v) => set({ planIgnoreResources: v }))),
       group(t('fleet.expeditionTitle'), fleetGlyph('expedition')),
       row(t('fleet.expeditionShip'), t('settings.expShipHint'), select([['0', t('fleet.bestShip')], ...[219, 203, 202].map((id) => [String(id), shipName(id)] as [string, string])], String(f.expeditionShip), (v) => set({ expeditionShip: Number(v) }))),
       row(t('fleet.expeditionValue'), t('settings.expValueHint'), value),
@@ -596,13 +607,34 @@ export function openSettings(o: SettingsOptions): void {
         menu = { ...menu, ...next };
         o.menu.onChange(menu);
       };
+      // Grouped by where it shows: the card on hover, the planet rows, the totals box. Every extra on the
+      // rows comes from one table (planet-menu/prefs), so none is left without its switch.
+      const mode = menu.card ?? 'future';
+      const parts = menu.cardParts ?? CARD_PARTS;
+      const partsBox = el('span', 'control chips');
+      partsBox.setAttribute('role', 'group');
+      for (const p of CARD_PARTS) {
+        const on = parts.includes(p);
+        const b = el('button', 'seg', t(`settings.cardPart.${p}`));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = mode !== 'future';
+        b.addEventListener('click', () => {
+          setMenu({ cardParts: CARD_PARTS.filter((x) => (x === p ? !on : parts.includes(x))) });
+          draw();
+        });
+        partsBox.append(b);
+      }
+      const flagRow = (f: (typeof MENU_FLAGS)[number]) => row(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
       body.append(
-        row(t('settings.totals'), t('settings.totalsHint'), yesNo(menu.showTotals, (v) => setMenu({ showTotals: v }))),
-        row(t('settings.totalView'), t('settings.totalViewHint'), choice([['msu', 'MSU 3:2:1'], ['sum', '1:1:1']], menu.totalView ?? 'msu', (v) => setMenu({ totalView: v as MenuSettings['totalView'] }), !menu.showTotals)),
-        row(t('settings.fleetPill'), t('settings.fleetPillHint'), yesNo(menu.showFleet === true, (v) => setMenu({ showFleet: v }))),
-        row(t('settings.flights'), t('settings.flightsHint'), yesNo(menu.showFlights !== false, (v) => setMenu({ showFlights: v }))),
-        row(t('settings.moves'), t('settings.movesHint'), yesNo(menu.showMoves !== false, (v) => setMenu({ showMoves: v }))),
-        row(t('settings.gameTips'), t('settings.gameTipsHint'), yesNo(menu.gameTips !== false, (v) => setMenu({ gameTips: v }))),
+        group(t('settings.cardGroup'), icon(doc, 'planet', 16)),
+        row(t('settings.card'), t('settings.cardHint'), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
+        row(t('settings.cardParts'), t('settings.cardPartsHint'), partsBox),
+        group(t('settings.rowsGroup'), icon(doc, 'sliders', 16)),
+        ...MENU_FLAGS.filter((f) => f.group === 'rows').map(flagRow),
+        group(t('settings.totalsGroup'), icon(doc, 'chart', 16)),
+        ...MENU_FLAGS.filter((f) => f.group === 'totals').map(flagRow),
+        row(t('settings.totalView'), t('settings.totalViewHint'), choice([['msu', 'MSU 3:2:1'], ['sum', '1:1:1']], menu.totalView ?? 'msu', (v) => setMenu({ totalView: v as MenuSettings['totalView'] }), !isOn(menu, 'showTotals'))),
       );
       // The journal card under the game menu: how it reads and what it counts.
       const dock = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));

@@ -9,6 +9,7 @@ import {
   settingsFrom,
   parseAmount,
   profileFor,
+  reserveFor,
   resolveTarget,
   resourcesAfterReserve,
   shipsAfterReserve,
@@ -109,6 +110,24 @@ describe('fleet engine', () => {
     expect(onlyRes.gate).toEqual({});
     expect(onlyRes.saveReserve).toEqual(reserve({ '202': 1 }));
     expect(activeProfile(p, { shipsOn: true, resourcesOn: false, gateOn: true }).reserve).toEqual(reserve({ '203': 4 }));
+  });
+
+  it('leaves a reserve aside only for the actions the settings say, never what queued levels need', () => {
+    const r = reserve({ '203': 4 }, { metal: 7, crystal: 0, deuterium: 1 });
+    const hold = { metal: 100, crystal: 0, deuterium: 0 };
+    // Defaults: every action keeps both rules; the queued levels' resources come on top.
+    for (const use of ['collect', 'collectDeploy', 'send', 'plan'] as const) expect(reserveFor(r, DEFAULT_SETTINGS, use)).toEqual(r);
+    expect(reserveFor(r, DEFAULT_SETTINGS, 'plan', hold)).toEqual(reserve({ '203': 4 }, { metal: 107, crystal: 0, deuterium: 1 }));
+    const loose = { ...DEFAULT_SETTINGS, planIgnoreShips: true, planIgnoreResources: true };
+    expect(reserveFor(r, loose, 'plan', hold)).toEqual(reserve({}, hold));
+    // Each switch is its action's only.
+    expect(reserveFor(r, loose, 'send')).toEqual(r);
+    expect(reserveFor(r, { ...DEFAULT_SETTINGS, sendIgnoreResources: true }, 'send')).toEqual(reserve({ '203': 4 }));
+    expect(reserveFor(r, { ...DEFAULT_SETTINGS, sendIgnoreShips: true }, 'send')).toEqual(reserve({}, r.resources));
+    // The collection's switch is for its transport: the deploy keeps the ships rule.
+    const collect = { ...DEFAULT_SETTINGS, collectIgnoreShips: true };
+    expect(reserveFor(r, collect, 'collect', hold)).toEqual(reserve({}, { metal: 107, crystal: 0, deuterium: 1 }));
+    expect(reserveFor(r, collect, 'collectDeploy').ships).toEqual({ '203': 4 });
   });
 });
 
@@ -339,6 +358,24 @@ describe('fleet actions on the game dispatcher', () => {
     expect(r.ok).toBe(true);
     expect(fd.selected).toEqual({ 203: 25 });
     expect(fd.cargoMetal).toBe(50_000);
+  });
+
+  it('plan deliveries can leave both reserves aside, never what queued builds here need', () => {
+    // A moon keeping 100 large cargo and 140,000 metal: with the plan's switches on, "Porta qui" takes them.
+    const moon = { reserve: { ships: { '203': 100 }, resources: { metal: 140_000, crystal: 0, deuterium: 0 } }, save: null };
+    const need = { metal: 200_000, crystal: 0, deuterium: 0 };
+    const kept = fakeDispatcher();
+    prepareDelivery(kept, fleetPage(), moon, DEFAULT_SETTINGS, { galaxy: 1, system: 2, position: 3, type: 1 }, need);
+    // Kept: only the 10,000 metal above the reserve, and no large cargo.
+    expect(kept.cargoMetal).toBe(10_000);
+    expect(kept.selected[203]).toBeUndefined();
+    const loose = fakeDispatcher();
+    const settings = { ...DEFAULT_SETTINGS, planIgnoreShips: true, planIgnoreResources: true };
+    const r = prepareDelivery(loose, fleetPage(), moon, settings, { galaxy: 1, system: 2, position: 3, type: 1 }, need, { metal: 30_000, crystal: 0, deuterium: 0 });
+    expect(r.ok).toBe(true);
+    // 150,000 metal here, 30,000 held for a queued level: 120,000 on 60 large cargo.
+    expect(loose.cargoMetal).toBe(120_000);
+    expect(loose.selected).toEqual({ 203: 60 });
   });
 
   it('ignore food hides it from the game and gives it back', () => {
@@ -639,18 +676,23 @@ describe('rules window', () => {
     const { bodyRulesPanel } = await import('../src/modules/fleet/index');
     const root = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k, v) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'it', bodies, bodyId: 1 }));
     const badges = [...root.querySelectorAll('.fut-fbadge')].map((b) => b.textContent);
-    expect(badges[0]).toBe('fleet.rule.on · fleet.rule.alsoOn:Colonia');
+    // On or off is the switch beside it; the badge says where the same values are, and is lit while the rule is on.
+    expect(badges[0]).toBe('fleet.rule.alsoOn:Colonia');
+    expect(root.querySelector('.fut-fbadge')!.classList.contains('on')).toBe(true);
     expect(badges[1]).toBe('fleet.rule.empty');
     // Copy the ships rule onto Terza only.
     const copy = root.querySelector('.fut-fcopy')!;
     const checks = [...copy.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const labels = [...copy.querySelectorAll('.fut-fcheck')].map((l) => l.textContent);
+    // Every rule is picked to start with but the fleetsave, whose target may be the same coordinates for every body.
+    expect(checks.slice(0, 3).map((c) => c.checked)).toEqual([true, true, false]);
+    expect(labels[2]).toBe('fleet.fleetsave');
     checks.forEach((c, i) => (c.checked = labels[i] === 'fleet.rule.ships' || labels[i]!.startsWith('Terza')));
     (copy.querySelector('.fut-factions:last-child button') as HTMLButtonElement).click();
     const profiles = store.get<Record<string, FleetProfile>>('fleet.profiles', {});
     expect(profiles['3']!.reserve.ships).toEqual({ '203': 10 });
     expect(profiles['11']).toBeUndefined();
-    expect(root.querySelector('.fut-fbadge')!.textContent).toBe('fleet.rule.on · fleet.rule.alsoOn:Colonia, Terza');
+    expect(root.querySelector('.fut-fbadge')!.textContent).toBe('fleet.rule.alsoOn:Colonia, Terza');
   });
 });
 
@@ -853,6 +895,17 @@ describe('expedition collection settings', () => {
     expect([metalFirst.cargoMetal, metalFirst.cargoCrystal, metalFirst.cargoDeuterium]).toEqual([100_000, 0, 0]);
     expect(cargoLoad({ metal: 10, crystal: 10, deuterium: 10 }, reserve({}), 0, 15, ['crystal', 'metal', 'deuterium'])).toEqual({ metal: 5, crystal: 10, deuterium: 0 });
     expect(validOrder(['metal', 'metal', 'crystal'])).toEqual(['deuterium', 'crystal', 'metal']);
+  });
+
+  it('the collection leaves home what levels queued here need', () => {
+    const fd = fakeDispatcher();
+    prepareTransport(fd, fleetPage(), profile, DEFAULT_SETTINGS, target, { metal: 150_000, crystal: 0, deuterium: 0 });
+    // Only the crystal and the deuterium above the reserve go: 65,000 (fuel not counted yet) on 33 large cargo.
+    expect([fd.cargoMetal, fd.cargoCrystal, fd.cargoDeuterium]).toEqual([0, 50_000, 14_000]);
+    expect(fd.selected).toEqual({ 203: 33 });
+    const deploy = fakeDispatcher();
+    prepareDeploy(deploy, fleetPage(), profile, DEFAULT_SETTINGS, target, { metal: 150_000, crystal: 50_000, deuterium: 0 });
+    expect([deploy.cargoMetal, deploy.cargoCrystal]).toEqual([0, 0]);
   });
 
   it('deploy can leave the resources home', () => {

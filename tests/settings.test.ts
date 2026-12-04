@@ -31,6 +31,24 @@ describe('settings window', () => {
     expect(document.getElementById(SETTINGS_ID)).toBeNull();
   });
 
+  it('groups the planet menu: the card on hover, every extra on the rows with its switch, the totals', () => {
+    const w = open(new Store(new MemoryStore(), 'x'));
+    const groups = Array.from(w.root.querySelectorAll('.group'), (g) => g.textContent);
+    expect(groups.slice(0, 3)).toEqual(['Scheda del pianeta', 'Sulle righe dei pianeti', 'Sotto i pianeti']);
+    for (const name of ['Riempimento depositi', 'Età dei dati', 'Costruzioni in corso', 'Flotte in volo', 'Trasferimenti', 'Ricarica del portale', 'Valore della flotta']) {
+      expect(w.root.querySelector(`.switch[aria-label="${name}"]`)).not.toBeNull();
+    }
+    w.root.querySelector<HTMLButtonElement>('.switch[aria-label="Età dei dati"]')!.click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ showAge: false }));
+    // The card's parts answer only while Future draws the card.
+    w.seg('Miniere', 'Cosa mostra').click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ cardParts: ['activity', 'facilities', 'lifeform', 'links'] }));
+    w.seg('Gioco', 'Scheda al passaggio').click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ card: 'game' }));
+    expect(w.seg('Strutture', 'Cosa mostra').disabled).toBe(true);
+    closeSettings(document);
+  });
+
   it('saves the simulator and the shared reports choice, then redraws the inbox', () => {
     const store = new Store(new MemoryStore(), 'x');
     const w = open(store);
