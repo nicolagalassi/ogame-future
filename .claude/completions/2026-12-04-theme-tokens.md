@@ -65,3 +65,16 @@ a main a fine lavoro (eccezione esplicita alla regola di CLAUDE.md). Si aggiorna
 - Errore: un collegamento `node_modules` in un worktree è finito in #244 (`.gitignore` copriva solo la
   cartella); tolto in #245, ora `.gitignore` ha `node_modules` senza barra. Il merge aveva sostituito la
   cartella di questo worktree: `npm ci`.
+
+## 1.5.0 (branch theme) e #246 su main
+- #246: agganci di forma, neutri (ricadono sul token sostituito): fondi `panel-fill`/`band-fill`/`zone-fill`/
+  `row-fill`, vetro `panel-blur`/`scrim-blur`, `heading-glow`, `heading-mark`, `act-shadow`, schede
+  `tabs-pad`/`tab-gap`/`tab-radius`/`tab-fill`/`tab-fill-on`/`tab-shadow-on`, righe `row-line*`/`row-shadow*`.
+- Temi spinti: Terminale (scanline, prompt `> `, riquadri tratteggiati, alone), Nebula (nuvole, Nunito,
+  `✦`, riquadri galleggianti, bottone sfumato), Neon (vetro sfocato, Orbitron, schede a pillola, righe con alone,
+  pianeta scelto in viola). Caratteri in `src/themes/fonts` (OFL, senza nome riservato), dichiarati sempre
+  (`#fut-theme-fonts`) perché le anteprime li usano. +36 KB.
+- `resolvedTheme()` sostituisce `var(--token)` e `var(--fut-t-round, 1)` dei predefiniti con i valori del tema
+  (anteprime e test). Il test controlla il testo del bottone su ogni colore pieno del suo sfondo.
+- Schermate CDP: con la pagina lenta (ping >1 s) la prima foto può essere un fotogramma vecchio con la
+  finestra semitrasparente: rifarla prima di concludere.

@@ -1272,9 +1272,9 @@
   "theme.plancia": "Board",
   "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "A console: sharp corners, outlined zones, spaced capitals, teal.",
+  "theme.terminale.desc": "A phosphor screen: scanlines, glowing monospace capitals, a prompt before titles, dashed zones.",
   "theme.nebula": "Nebula",
-  "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters.",
+  "theme.nebula.desc": "A dream: violet and pink clouds, round floating zones, soft letters with a star, a gradient button.",
   "theme.neon": "Neon",
-  "theme.neon.desc": "Night console: navy glass, cyan glow on the window and its zones, violet links, round corners."
+  "theme.neon.desc": "A night arcade: glass over the blurred page, cyan glow, pill tabs, Orbitron capitals, the chosen planet in violet."
 }

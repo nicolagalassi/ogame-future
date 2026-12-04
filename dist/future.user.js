@@ -2831,11 +2831,11 @@
     "theme.plancia": "Plancia",
     "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
     "theme.terminale": "Terminale",
-    "theme.terminale.desc": "Una console: angoli vivi, zone a filo, maiuscole spaziate, verde acqua.",
+    "theme.terminale.desc": "Uno schermo a fosfori: righe di scansione, maiuscole monospazio che brillano, un prompt davanti ai titoli, riquadri tratteggiati.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "Morbido: viola su indaco, angoli tondi, bottone a contorno, lettere dritte.",
+    "theme.nebula.desc": "Un sogno: nuvole viola e rosa, riquadri tondi che galleggiano, lettere morbide con una stella, bottone sfumato.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Console notturna: vetro blu notte, alone ciano su finestra e riquadri, link viola, angoli tondi."
+    "theme.neon.desc": "Una sala giochi notturna: vetro sulla pagina sfocata, alone ciano, schede a pillola, maiuscole Orbitron, pianeta scelto in viola."
   };
 
   // src/i18n/en.json
@@ -4113,11 +4113,11 @@
     "theme.plancia": "Board",
     "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "A console: sharp corners, outlined zones, spaced capitals, teal.",
+    "theme.terminale.desc": "A phosphor screen: scanlines, glowing monospace capitals, a prompt before titles, dashed zones.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters.",
+    "theme.nebula.desc": "A dream: violet and pink clouds, round floating zones, soft letters with a star, a gradient button.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Night console: navy glass, cyan glow on the window and its zones, violet links, round corners."
+    "theme.neon.desc": "A night arcade: glass over the blurred page, cyan glow, pill tabs, Orbitron capitals, the chosen planet in violet."
   };
 
   // src/i18n/fr.json
@@ -5395,11 +5395,11 @@
     "theme.plancia": "Plateau",
     "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Une console : angles vifs, zones cernées, capitales espacées, vert d'eau.",
+    "theme.terminale.desc": "Un écran à phosphore : lignes de balayage, capitales à chasse fixe lumineuses, une invite avant les titres, zones en pointillés.",
     "theme.nebula": "Nébuleuse",
-    "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites.",
+    "theme.nebula.desc": "Un rêve : nuages violets et roses, zones rondes flottantes, lettres douces avec une étoile, bouton en dégradé.",
     "theme.neon": "Néon",
-    "theme.neon.desc": "Console de nuit : verre bleu nuit, halo cyan sur la fenêtre et ses zones, liens violets, angles ronds."
+    "theme.neon.desc": "Une salle d'arcade de nuit : verre sur la page floutée, halo cyan, onglets en pilule, capitales Orbitron, planète choisie en violet."
   };
 
   // src/i18n/de.json
@@ -6677,11 +6677,11 @@
     "theme.plancia": "Spielbrett",
     "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Eine Konsole: scharfe Ecken, umrandete Felder, gesperrte Großbuchstaben, Türkis.",
+    "theme.terminale.desc": "Ein Phosphorbildschirm: Scanlines, leuchtende Großbuchstaben in Festbreite, ein Prompt vor Titeln, gestrichelte Felder.",
     "theme.nebula": "Nebel",
-    "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift.",
+    "theme.nebula.desc": "Ein Traum: violette und rosa Wolken, runde schwebende Felder, weiche Schrift mit Stern, Knopf im Farbverlauf.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Nachtkonsole: nachtblaues Glas, cyanfarbener Schein um Fenster und Felder, violette Links, runde Ecken."
+    "theme.neon.desc": "Eine nächtliche Spielhalle: Glas über der unscharfen Seite, cyanfarbener Schein, Reiter als Pillen, Orbitron-Großbuchstaben, gewählter Planet in Violett."
   };
 
   // src/core/i18n.ts

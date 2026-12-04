@@ -1272,9 +1272,9 @@
   "theme.plancia": "Plateau",
   "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "Une console : angles vifs, zones cernées, capitales espacées, vert d'eau.",
+  "theme.terminale.desc": "Un écran à phosphore : lignes de balayage, capitales à chasse fixe lumineuses, une invite avant les titres, zones en pointillés.",
   "theme.nebula": "Nébuleuse",
-  "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites.",
+  "theme.nebula.desc": "Un rêve : nuages violets et roses, zones rondes flottantes, lettres douces avec une étoile, bouton en dégradé.",
   "theme.neon": "Néon",
-  "theme.neon.desc": "Console de nuit : verre bleu nuit, halo cyan sur la fenêtre et ses zones, liens violets, angles ronds."
+  "theme.neon.desc": "Une salle d'arcade de nuit : verre sur la page floutée, halo cyan, onglets en pilule, capitales Orbitron, planète choisie en violet."
 }
