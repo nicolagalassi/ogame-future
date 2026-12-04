@@ -16,7 +16,7 @@ export const TECH_CSS = `
   display: flex; align-items: stretch; gap: 0; margin: 0; padding: 0; white-space: nowrap; overflow: hidden; }
 #technologydetails.fut-tp-unit .content .shipyardSelection input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label { float: none; display: flex; align-items: center; margin: 0; padding: 0 10px; width: auto;
-  border: 0; background: rgba(21,28,38,0.92); color: var(--label); font: 600 condensed 13px/20px var(--display); cursor: pointer; }
+  border: 0; background: rgba(21,28,38,0.92); color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/20px var(--display); cursor: pointer; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label::before, #technologydetails.fut-tp-unit .content .shipyardSelection label::after { display: none !important; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label:first-of-type { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); }
 #technologydetails.fut-tp-unit .content .shipyardSelection label:last-of-type { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
@@ -28,7 +28,7 @@ export const TECH_CSS = `
   display: flex; align-items: center; gap: 4px; }
 #technologydetails.fut-tp-unit .content .build_amount label { display: none; }
 #technologydetails.fut-tp-unit .content .build_amount input, #technologydetails.fut-tp-unit #build_amount { position: static; float: none; flex: 1; min-width: 0; width: auto; height: 26px; margin: 0; padding: 0 6px; box-sizing: border-box;
-  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92) none; color: var(--text); font: 600 condensed 15px var(--display); text-align: right; box-shadow: none; }
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92) none; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px var(--display); text-align: right; box-shadow: none; }
 #technologydetails.fut-tp-unit #build_amount:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 #technologydetails.fut-tp-unit .content .build_amount .maximum { position: static; float: none; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: auto; height: 26px; margin: 0; padding: 0 4px;
   background: rgba(21,28,38,0.92) none !important; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--label); font: 12px var(--body); cursor: pointer; }
@@ -47,11 +47,11 @@ export const TECH_CSS = `
 .fut-tp-grid > span { min-width: 0; padding: 3px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-tp-h { color: var(--label); font: 12px/15px var(--body); text-align: right; }
 .fut-tp-h:first-child { text-align: left; }
-.fut-tp-k { display: flex; align-items: center; gap: 6px; font: 600 condensed 14px/16px var(--display); color: var(--text-2); }
+.fut-tp-k { display: flex; align-items: center; gap: 6px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); color: var(--text-2); }
 .fut-tp-k svg { flex: none; }
 .fut-tp-k > span { overflow: hidden; text-overflow: ellipsis; }
 .fut-tp-k.fut-m { color: var(--m); } .fut-tp-k.fut-c { color: var(--c); } .fut-tp-k.fut-d { color: var(--d); } .fut-tp-k.fut-e { color: var(--energy); }
-.fut-tp-v { font: 600 condensed 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text-2); text-align: right; }
+.fut-tp-v { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text-2); text-align: right; }
 .fut-tp-sum { color: var(--text); }
 .fut-tp-short { color: var(--warn); }
 .fut-tp-ok { color: var(--ok); display: flex; align-items: center; justify-content: flex-end; }
@@ -78,7 +78,7 @@ export const TECH_CSS = `
    as the board's rung track. Filled pawn yellow to add; outlined with a tick once it is in the plan. */
 .fut-tp-tools { position: absolute; top: 4px; left: 4px; right: 4px; display: flex; gap: 4px; z-index: 2; }
 #technologydetails .fut-tp-btn { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 6px; margin: 0;
-  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92); color: var(--text-2); font: 600 condensed 13px var(--display); cursor: pointer; }
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92); color: var(--text-2); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); cursor: pointer; }
 #technologydetails .fut-tp-btn:hover:not(:disabled) { background: rgba(33,43,58,0.96); color: var(--text); }
 #technologydetails .fut-tp-btn:disabled { color: var(--quiet); cursor: default; }
 #technologydetails .fut-tp-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -86,7 +86,7 @@ export const TECH_CSS = `
 #technologydetails .fut-tp-step { flex: none; width: 26px; padding: 0; }
 #technologydetails .fut-tp-range { flex: 1; min-width: 0; gap: 5px; color: var(--text); }
 #technologydetails .fut-tp-range:disabled { color: var(--text); }
-#technologydetails .fut-tp-range b { font: 600 condensed 15px var(--display); }
+#technologydetails .fut-tp-range b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px var(--display); }
 #technologydetails .fut-tp-range .fut-tp-arrow { color: var(--label); font-weight: 400; }
 #technologydetails .fut-tp-range .fut-tp-to { color: var(--accent); }
 #technologydetails .fut-tp-plan { flex: none; padding: 0 9px 0 7px; background: var(--accent); color: var(--on-accent); }
@@ -98,7 +98,7 @@ export const TECH_CSS = `
 #technologydetails .fut-tp-gamefield { display: none !important; }
 #technologydetails .fut-tp-tools .fut-tp-amount { flex: 1; min-width: 0; }
 #technologydetails .fut-tp-tools .fut-tp-amount, #technologydetails .build_amount .fut-tp-amount { flex: 1 0 84px; min-width: 84px; height: 26px; box-sizing: border-box; margin: 0; padding: 0 5px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
-  background: rgba(21,28,38,0.92) none; color: var(--text); font: 600 condensed 15px var(--display); text-align: right; box-shadow: none; }
+  background: rgba(21,28,38,0.92) none; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px var(--display); text-align: right; box-shadow: none; }
 #technologydetails .fut-tp-tools .fut-tp-amount:focus, #technologydetails .build_amount .fut-tp-amount:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 `;
 

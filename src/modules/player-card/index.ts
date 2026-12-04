@@ -43,11 +43,11 @@ const CSS = `
 }
 #${CARD_ID} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text); }
 #${CARD_ID} h4 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#${CARD_ID} h4 .rank { margin-left: auto; color: var(--accent); font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; }
+#${CARD_ID} h4 .rank { margin-left: auto; color: var(--accent); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); font-variant-numeric: tabular-nums; }
 #${CARD_ID} table { width: 100%; border-collapse: collapse; }
 #${CARD_ID} td { padding: 2px 0; border-bottom: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #${CARD_ID} td .k { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
-#${CARD_ID} td + td { text-align: right; color: var(--text); font: 600 condensed 14px/18px var(--display); }
+#${CARD_ID} td + td { text-align: right; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/18px var(--display); }
 #${CARD_ID} td.r { color: var(--accent); padding-left: 10px; font-weight: 400; }
 /* Fleet and defences under Militare: indented and quieter, an estimate without a rank. */
 #${CARD_ID} tr.sub td { color: var(--muted); font-size: 11px; }

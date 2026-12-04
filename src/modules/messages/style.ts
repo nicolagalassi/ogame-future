@@ -395,10 +395,10 @@ td.hi { color: var(--text); }
 .res-tile.m { --rc: var(--m); } .res-tile.c { --rc: var(--c); } .res-tile.d { --rc: var(--d); }
 .rt-k { display: inline-flex; align-items: center; gap: 6px; color: var(--label); font-size: 12px; }
 .rt-k .gi { color: var(--rc); }
-.res-tile b { font: 600 condensed 22px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.res-tile b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 22px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
 .res-tile b.neg { color: var(--bad); }
 .hero-foot { margin: 0; color: var(--muted); font-size: 12px; }
-table.totals td { font: condensed 13px var(--display); font-variant-numeric: tabular-nums; }
+table.totals td { font: var(--fut-t-display-stretch, condensed) 13px var(--display); font-variant-numeric: tabular-nums; }
 table.totals td:first-child { font: 12px var(--body); }
 table.totals td.art { color: var(--text-2); }
 @container (max-width: 640px) { .total-top { grid-template-columns: 1fr; } .total-parts .hero-part:first-child { padding-left: 0; border-left: 0; } .res-tile b { font-size: 18px; } }

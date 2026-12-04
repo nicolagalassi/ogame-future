@@ -59,12 +59,12 @@ const CSS = `${CARD_CSS}
 .head { display: flex; align-items: center; gap: 14px; }
 .logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
 .head h3 { font-size: 19px; }
-.sub { margin: 2px 0 0; font: 600 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
+.sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
 .intro { margin: 14px 0 0; }
 ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
 li svg { margin-top: 1px; color: var(--label); }
-li b { font: 600 14px var(--display); color: var(--text); }
+li b { font: var(--fut-t-display-weight, 600) 14px var(--display); color: var(--text); }
 .support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
 a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
 @media (pointer: coarse) { a.b { line-height: 40px; } }
