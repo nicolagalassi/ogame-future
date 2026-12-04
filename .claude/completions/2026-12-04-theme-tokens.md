@@ -82,3 +82,7 @@ a main a fine lavoro (eccezione esplicita alla regola di CLAUDE.md). Si aggiorna
   il segno più forte deve essere la cornice del corpo scelto, pianeta o luna, come su Plancia; `signal` di ogni
   tema nella sua tinta (fondo del corpo scelto). Neon: Rajdhani al posto di Orbitron (troppo largo e pesante).
 - Nicola sta cambiando la tabella spionaggio su main: dopo il merge, guardarla con i quattro temi.
+- 1.5.3: tabella spiate (#247 di Nicola) sui temi via #248 su main: `page-fill` (era `#0A0F14`), `chip` (era
+  `#1A2733`), `page-heading` (`inherit`), più `zone-outline`/`zone-shadow` e case/tracking/glow sul titolo.
+  Il test dei temi controlla i testi fissi delle pagine anche su `chip` e su ogni colore pieno di `page-fill`.
+  Vista in gioco nei quattro temi. Pagina messaggi nel Chrome dev: `dev:goto -- 'index.php?page=ingame&component=messages'`.
