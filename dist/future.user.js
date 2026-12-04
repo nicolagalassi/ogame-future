@@ -2791,7 +2791,7 @@
     "settings.age": "Età dei dati",
     "settings.ageHint": "I minuti da quando hai aperto il pianeta o la luna l’ultima volta.",
     "settings.queues": "Costruzioni in corso",
-    "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento.",
+    "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento. Spento, sulla riga non resta nessun segno delle costruzioni.",
     "settings.gate": "Ricarica del portale",
     "settings.gateHint": "Sulla luna col portale in ricarica: il tempo che manca e l’immagine spenta finché è pronto."
   };
@@ -4032,7 +4032,7 @@
     "settings.age": "Data age",
     "settings.ageHint": "Minutes since you last opened the planet or moon.",
     "settings.queues": "Constructions under way",
-    "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip.",
+    "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip. Off, the row shows no sign of constructions at all.",
     "settings.gate": "Jump gate recharge",
     "settings.gateHint": "On a moon whose gate is recharging: the time left, and the picture dimmed until it is ready."
   };
@@ -5273,7 +5273,7 @@
     "settings.age": "Âge des données",
     "settings.ageHint": "Les minutes depuis la dernière ouverture de la planète ou de la lune.",
     "settings.queues": "Constructions en cours",
-    "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle.",
+    "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle. Désactivé, la ligne ne montre plus aucune construction.",
     "settings.gate": "Recharge de la porte",
     "settings.gateHint": "Sur la lune dont la porte se recharge : le temps restant, et l’image éteinte jusqu’à ce qu’elle soit prête."
   };
@@ -6514,7 +6514,7 @@
     "settings.age": "Alter der Daten",
     "settings.ageHint": "Minuten seit du den Planeten oder Mond zuletzt geöffnet hast.",
     "settings.queues": "Laufende Bauaufträge",
-    "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip.",
+    "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip. Aus: Die Zeile zeigt keine Bauaufträge mehr an.",
     "settings.gate": "Sprungtor-Aufladung",
     "settings.gateHint": "Auf dem Mond, dessen Tor auflädt: die Restzeit und das abgedunkelte Bild, bis es bereit ist."
   };
@@ -17957,7 +17957,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
    with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
    Opens left of the row, never over the moon or the banner. */
 .fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  border-radius: 6px; overflow: hidden; background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: 6px; background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
   color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
   animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
 @keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }

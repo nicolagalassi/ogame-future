@@ -1233,7 +1233,7 @@
   "settings.age": "Alter der Daten",
   "settings.ageHint": "Minuten seit du den Planeten oder Mond zuletzt geöffnet hast.",
   "settings.queues": "Laufende Bauaufträge",
-  "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip.",
+  "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip. Aus: Die Zeile zeigt keine Bauaufträge mehr an.",
   "settings.gate": "Sprungtor-Aufladung",
   "settings.gateHint": "Auf dem Mond, dessen Tor auflädt: die Restzeit und das abgedunkelte Bild, bis es bereit ist."
 }

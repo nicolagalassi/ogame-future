@@ -1233,7 +1233,7 @@
   "settings.age": "Data age",
   "settings.ageHint": "Minutes since you last opened the planet or moon.",
   "settings.queues": "Constructions under way",
-  "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip.",
+  "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip. Off, the row shows no sign of constructions at all.",
   "settings.gate": "Jump gate recharge",
   "settings.gateHint": "On a moon whose gate is recharging: the time left, and the picture dimmed until it is ready."
 }

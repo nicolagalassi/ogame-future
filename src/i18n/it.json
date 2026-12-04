@@ -1233,7 +1233,7 @@
   "settings.age": "Età dei dati",
   "settings.ageHint": "I minuti da quando hai aperto il pianeta o la luna l’ultima volta.",
   "settings.queues": "Costruzioni in corso",
-  "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento.",
+  "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento. Spento, sulla riga non resta nessun segno delle costruzioni.",
   "settings.gate": "Ricarica del portale",
   "settings.gateHint": "Sulla luna col portale in ricarica: il tempo che manca e l’immagine spenta finché è pronto."
 }

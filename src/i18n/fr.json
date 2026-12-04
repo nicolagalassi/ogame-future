@@ -1233,7 +1233,7 @@
   "settings.age": "Âge des données",
   "settings.ageHint": "Les minutes depuis la dernière ouverture de la planète ou de la lune.",
   "settings.queues": "Constructions en cours",
-  "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle.",
+  "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle. Désactivé, la ligne ne montre plus aucune construction.",
   "settings.gate": "Recharge de la porte",
   "settings.gateHint": "Sur la lune dont la porte se recharge : le temps restant, et l’image éteinte jusqu’à ce qu’elle soit prête."
 }
