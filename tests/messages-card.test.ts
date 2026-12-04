@@ -41,18 +41,24 @@ describe('combat report as a card', () => {
     expect(readMessage(defended('1'), OWN)).toMatchObject({ kind: 'combat', attacker: false, winner: 'won', foe: 'Black Angel [SPM]', foeLost: { 210: 200 }, lost: {}, debris: { crystal: 75000 } });
   });
 
-  it('draws the card: outcome and side, labelled tiles, API and converter in the game footer row', async () => {
+  it('keeps the game report first and whole, Future\'s rows under it, API and converter in the game footer row', async () => {
     vi.useFakeTimers();
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const el = defended('2');
     document.body.append(el);
     processMessages({ doc: document, store: new Store(new MemoryStore(), 't'), playerId: OWN, locale: 'it', t });
-    expect(el.classList.contains('fut-carded')).toBe(true);
-    expect(el.classList.contains('fut-msg-folded')).toBe(true);
+    // The game's report is the main one (as in OGLight): not folded, not restyled, Future's detail after its text.
+    expect(el.classList.contains('fut-cr')).toBe(true);
+    expect(el.classList.contains('fut-carded')).toBe(false);
+    expect(el.classList.contains('fut-msg-folded')).toBe(false);
+    expect(el.querySelector('.msgContent + .fut-msg')).not.toBeNull();
+    expect(el.querySelector('.fut-msg-more')).toBeNull();
     expect(el.querySelector('.fut-pill')!.textContent).toBe('Vintain difesa contro Black Angel [SPM]');
-    // Tiles say what they are under the amount (the label is drawn by CSS from data-l).
-    expect([...el.querySelectorAll<HTMLElement>('.fut-msg-body [data-l]')].map((x) => x.dataset.l)).toEqual(['Perdite nemiche', 'Detriti']);
+    // A row per thing, resource by resource: nothing lost here, only the debris.
+    expect([...el.querySelectorAll('.fut-cr-row')].map((x) => x.textContent)).toEqual(['Detriti75,0k']);
+    expect(el.querySelector('.fut-cr-foe')!.textContent).toBe('Perdite nemiche 300k MSU');
+    expect(el.querySelector('.fut-msg-val')!.textContent).toBe('0MSUcon i detriti 113k');
     // One row of buttons: the game's (favourite, share…), then Future's.
     const acts = el.querySelector('message-footer > .fut-msg-acts')!;
     expect(acts.previousElementSibling!.tagName).toBe('MESSAGE-FOOTER-ACTIONS');
@@ -70,6 +76,22 @@ describe('combat report as a card', () => {
     vi.advanceTimersByTime(2_000);
     expect(api.classList.contains('fut-api-ok')).toBe(false);
     expect(api.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('counts an attack: losses at the units\' cost, the loot, the net value', () => {
+    const el = document.createElement('div');
+    el.className = 'msg';
+    el.setAttribute('data-msg-id', '5');
+    const fleets = [{ side: 'attacker', fleetId: 7, player: { id: OWN } }, { side: 'defender', fleetId: -1, player: { id: 9, name: 'Bersaglio', alliance: null } }];
+    const rounds = [{ fleets: [{ fleetId: 7, technologies: [{ technologyId: 204, destroyedTotal: 10 }] }] }];
+    const result = { winner: 'attacker', loot: { resources: [{ resource: 'metal', amount: 500_000 }] } };
+    el.innerHTML = `<div class="rawMessageData" data-raw-messagetype="25" data-raw-coords="2:418:8" data-raw-fleets='${JSON.stringify(fleets)}' data-raw-combatrounds='${JSON.stringify(rounds)}' data-raw-result='${JSON.stringify(result)}' data-raw-defenderspaceobject="{}"></div><div class="msgContent"></div>`;
+    document.body.append(el);
+    processMessages({ doc: document, store: new Store(new MemoryStore(), 't'), playerId: OWN, locale: 'it', t });
+    // 10 light fighters: 30k metal and 10k crystal lost; 500k metal taken.
+    expect([...el.querySelectorAll('.fut-cr-row')].map((x) => x.textContent)).toEqual(['Perdite−30,0k−10,0k', 'Bottino+500k']);
+    expect(el.querySelector('.fut-pill')!.textContent).toBe('Vintain attacco contro Bersaglio');
+    expect(el.querySelector('.fut-msg-val b')!.textContent).toBe('455k');
   });
 
   it('puts the same buttons on a report opened in detail', () => {

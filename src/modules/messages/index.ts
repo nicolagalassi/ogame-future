@@ -67,7 +67,7 @@ export function sharedBy(msg: Element): boolean {
 /** Takes our summary, folding and tint off a report (the game's own markup stays). */
 function quiet(msg: Element): void {
   msg.querySelectorAll(':scope .fut-msg, :scope .fut-msg-acts').forEach((n) => n.remove());
-  msg.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1', 'fut-carded');
+  msg.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1', 'fut-carded', 'fut-cr');
   msg.setAttribute('data-fut-quiet', '');
 }
 
@@ -166,7 +166,7 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
       return p;
     },
     /** Resources, each with its symbol (core/res-icons) in its colour; `sign` −1 for what was taken from you. */
-    res(r: Partial<Res & { food: number; darkMatter: number }>, sign = 1, prefix = '') {
+    res(r: Partial<Res & { food: number; darkMatter: number }>, sign = 1, prefix = '', into: Element = body) {
       const keys = [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd'], ['food', 'f'], ['darkMatter', 'dm']] as const;
       let any = false;
       for (const [key, c] of keys) {
@@ -179,7 +179,7 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
         s.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
         s.dataset.l = t(`msg.res.${key}`);
         s.setAttribute('aria-label', s.title);
-        body.append(s);
+        into.append(s);
       }
       return any;
     },
@@ -378,20 +378,34 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       return line.box;
     }
     case 'combat': {
+      // Under the game's own report (it stays first, as OGLight leaves it): one row per thing, resource by
+      // resource: what the player lost (the cost of the units), what was plundered, the debris field.
       const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing');
-      // Which side, and against whom: the game's title only names the place.
       const role = t(m.attacker ? 'msg.combat.asAttacker' : 'msg.combat.asDefender');
       p.append(h(doc, 'span', 'fut-say', m.foe ? t('msg.combat.against', { role, foe: m.foe }) : role));
-      const sum = m.loot.metal + m.loot.crystal + m.loot.deuterium;
-      if (sum) line.res(m.loot, 1, sum > 0 ? '+' : '');
       const unitList = (u: Record<number, number>) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(', ');
-      const lost = msu(unitsValue(m.lost));
-      if (lost) line.note(`−${fmt(lost)}`, 'neg', unitList(m.lost), t('msg.combat.losses'));
+      // Debris carry no sign: they are only there to be collected, not gained yet.
+      const row = (label: string, r: Res, sign: number, title = '', plus = sign > 0 ? '+' : '') => {
+        const x = h(doc, 'div', 'fut-cr-row');
+        const name = h(doc, 'span', 'fut-cr-name', label);
+        if (title) name.title = title;
+        x.append(name);
+        if (line.res(r, sign, plus, x)) line.body.append(x);
+      };
+      const lostRes = unitsValue(m.lost);
+      row(t('msg.combat.losses'), lostRes, -1, unitList(m.lost));
+      const plundered = m.loot.metal + m.loot.crystal + m.loot.deuterium;
+      if (plundered) row(t(plundered > 0 ? 'msg.combat.loot' : 'msg.combat.raided'), m.loot, 1);
+      row(t('msg.combat.debris'), m.debris, 1, '', '');
       const foeLost = msu(unitsValue(m.foeLost));
-      if (foeLost) line.note(fmt(foeLost), 'foe', unitList(m.foeLost), t('msg.combat.foeLosses'));
-      const debris = m.debris.metal + m.debris.crystal + m.debris.deuterium;
-      if (debris) line.note(fmt(debris), 'muted', `${Math.round(m.debris.metal).toLocaleString(locale)} / ${Math.round(m.debris.crystal).toLocaleString(locale)} / ${Math.round(m.debris.deuterium).toLocaleString(locale)}`, t('msg.combat.debris'));
-      line.value(msu(m.loot) - lost, t('msg.combat.netHint'));
+      if (foeLost) line.body.append(h(doc, 'span', 'fut-cr-foe', `${t('msg.combat.foeLosses')} ${fmt(foeLost)} MSU`));
+      const net = msu(m.loot) - msu(lostRes);
+      line.value(net, t('msg.combat.netHint'));
+      const val = line.box.querySelector('.fut-msg-val')!;
+      if (!net) val.replaceChildren(h(doc, 'b', 'fut-zero', '0'), h(doc, 'small', '', 'MSU'));
+      // With the debris collected (when they are the player's to take): the most the fight can be worth.
+      const debrisMsu = msu(m.debris);
+      if (debrisMsu) val.append(h(doc, 'small', 'fut-cr-with', t('msg.combat.withDebris', { v: `${net + debrisMsu < 0 ? '−' : ''}${fmt(Math.abs(net + debrisMsu))}` })));
       if (m.apiKey) {
         line.api(m.apiKey);
         line.link(t('msg.combat.converter'), converterLink(m.apiKey, o.spy?.lang || locale), t('msg.combat.converterHint'));
@@ -513,6 +527,8 @@ export function processMessages(o: MessagesOptions): number {
     if (box) {
       if (box.dataset.size) box.title = box.dataset.size;
       const cell = () => msg.querySelector<HTMLElement>(':scope > .msgFilteredHeaderRow .msgFilteredHeaderCell');
+      // A combat: the game's report stays first and whole (Nicola, as OGLight), Future's detail under it.
+      const combat = parsed.kind === 'combat';
       // The game's own text, folded under the card: its own button (the card holds other controls).
       const more = h(doc, 'button', 'fut-msg-link fut-msg-more', t('msg.gameText'));
       more.type = 'button';
@@ -528,12 +544,14 @@ export function processMessages(o: MessagesOptions): number {
         msg.classList.toggle('fut-msg-folded');
         sync();
       });
-      box.querySelector('.fut-msg-acts')!.append(more);
+      if (!combat) box.querySelector('.fut-msg-acts')!.append(more);
       // Loot tiles: each thing found with its symbol over its amount, the value on the right.
       box.classList.add('fut-msg-b');
       // The whole report drawn as one of Future's cards (CSS on the game's box; nothing of it removed).
-      msg.classList.add('fut-carded');
-      place(msg, box);
+      msg.classList.add(combat ? 'fut-cr' : 'fut-carded');
+      const text = combat ? msg.querySelector(':scope > .msgContent') : null;
+      if (text) text.after(box);
+      else place(msg, box);
       // Card view: the actions join the game's footer row (favourite, share…), one row of buttons.
       const footer = msg.querySelector(':scope > message-footer > message-footer-actions');
       const acts = box.querySelector('.fut-msg-acts');
@@ -542,7 +560,7 @@ export function processMessages(o: MessagesOptions): number {
       const rar = box.className.match(/fut-rar-([01])/);
       if (rar) msg.classList.add('fut-msgrar', `fut-msgrar-${rar[1]}`);
       // The game's text is long and the same every time: folded for expeditions and recycling.
-      if (fold && parsed.kind !== 'spy') msg.classList.add('fut-msg-folded');
+      if (fold && parsed.kind !== 'spy' && !combat) msg.classList.add('fut-msg-folded');
       sync();
     }
     // Reports an alliance member shared are not the player's: never in the journal, and taken out
@@ -684,7 +702,7 @@ export function watchMessages(o: MessagesOptions): () => void {
     doc.querySelectorAll('.msg[data-fut-done]').forEach((m) => {
       m.removeAttribute('data-fut-done');
       m.removeAttribute('data-fut-quiet');
-      m.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1', 'fut-carded');
+      m.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1', 'fut-carded', 'fut-cr');
     });
     doc.querySelectorAll('.fut-detail-acts').forEach((n) => n.remove());
     doc.querySelectorAll('.detail_msg[data-fut-done]').forEach((m) => m.removeAttribute('data-fut-done'));

@@ -1247,5 +1247,6 @@
   "msg.combat.asAttacker": "als Angreifer",
   "msg.combat.asDefender": "als Verteidiger",
   "msg.combat.against": "{role} gegen {foe}",
-  "msg.combat.foeLosses": "Feindliche Verluste"
+  "msg.combat.foeLosses": "Feindliche Verluste",
+  "msg.combat.withDebris": "mit Trümmern {v}"
 }
