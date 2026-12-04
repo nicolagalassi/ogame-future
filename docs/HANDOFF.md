@@ -4,6 +4,9 @@ Questo file riassume lo stato del progetto e le decisioni prese con Nicola, per 
 riprende il lavoro (un altro agente o un'altra macchina). Leggi prima `CLAUDE.md`,
 `AGENTS.md`, `docs/OGLIGHT-RULES.md` e `docs/API-NOTES.md`.
 
+PrOGect, citato in queste note, è un vecchio progetto di Nicola, abbandonato: da lì vengono dati
+utili allo sviluppo (endpoint, URL, harness), ma Future non lo nomina nei testi né nei commenti.
+
 ## Dove sta il codice
 
 - Repo: `nicolagalassi/ogame-future`.
