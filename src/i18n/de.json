@@ -1274,5 +1274,7 @@
   "theme.terminale": "Terminal",
   "theme.terminale.desc": "Eine Konsole: scharfe Ecken, umrandete Felder, gesperrte Großbuchstaben, Türkis.",
   "theme.nebula": "Nebel",
-  "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift."
+  "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift.",
+  "theme.neon": "Neon",
+  "theme.neon.desc": "Nachtkonsole: nachtblaues Glas, cyanfarbener Schein um Fenster und Felder, violette Links, runde Ecken."
 }

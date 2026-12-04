@@ -8,13 +8,15 @@
  * - Dark only: the text Future prints on the game's own panels keeps fixed colours (PAGE_TOKENS), so every
  *   surface must keep them at 4.5:1, as it keeps its own text.
  * - Plain values: a value is resolved on :root, where the windows' tokens (`var(--accent)`) do not exist.
+ * - `heading` only: titles, tabs and buttons take any face; `display` (figures, dense rows such as the planet
+ *   list) stays the condensed face, or rows overflow.
  * - System fonts only: no font is fetched (AGENTS.md: nothing leaves the browser) and an embedded one costs
  *   about 30 KB per weight.
  * Resource, queue and age colours have no hook (DESIGN.md, Product Truth Rule).
  */
 import { THEME_DEFAULTS, type ThemeKey } from '../core/sheet';
 
-export type ThemeId = 'plancia' | 'terminale' | 'nebula';
+export type ThemeId = 'plancia' | 'terminale' | 'nebula' | 'neon';
 export type ThemeValues = Partial<Record<ThemeKey, string>>;
 
 /** Where the player's choice is kept: one per browser, for every universe (store namespace `future`). */
@@ -33,7 +35,7 @@ const TERMINALE: ThemeValues = {
   tile: '#6FA59A', veil: '#06110E',
   scrim: 'rgba(2,8,6,0.82)', 'shadow-panel': '0 0 0 1px #27443C, 0 24px 64px rgba(0,0,0,0.7)',
   round: '0', 'zone-outline': '1px solid #1D332D', 'panel-outline': '1px solid #27443C', 'tab-mark': '-2px',
-  display: MONO, 'display-stretch': 'normal', 'display-case': 'uppercase', 'display-tracking': '0.06em',
+  heading: MONO, 'display-case': 'uppercase', 'display-tracking': '0.06em',
 };
 
 /** Nebula: soft and round. Violet on deep indigo, generous corners, the main button drawn as an outline, upright letters. */
@@ -46,10 +48,23 @@ const NEBULA: ThemeValues = {
   scrim: 'rgba(10,6,20,0.78)', 'shadow-panel': '0 24px 80px rgba(18,6,44,0.75)',
   round: '1.8', 'zone-radius': '8px',
   'act-fill': 'transparent', 'act-text': '#CDB2FF', 'act-fill-hover': '#2A2048',
-  display: SYSTEM, 'display-weight': '600', 'display-stretch': 'normal', 'display-tracking': '0.01em',
+  heading: SYSTEM, 'display-tracking': '0.01em',
 };
 
-export const THEMES: Record<ThemeId, ThemeValues> = { plancia: {}, terminale: TERMINALE, nebula: NEBULA };
+/** Neon: a night console. Navy glass, cyan glow on the window and its zones, violet links, round corners, outlined button. */
+const NEON: ThemeValues = {
+  bg: '#070B18', surface: '#0F1730', raised: '#0B1124', band: '#0C1430', 'band-2': '#131D40', 'band-hover': '#1B2856',
+  line: '#1C2A50', 'line-soft': '#141F3E', faint: '#3A4A78', 'line-strong': '#25386A', 'line-hover': '#3D5A9A', 'accent-line': '#1592AE', hover: '#142043',
+  text: '#EAF6FF', 'text-2': '#CFE0F5', label: '#A3B8D8', muted: '#97ADCF', quiet: '#8CA2C6', 'on-band': '#D4E4F7',
+  accent: '#22D3EE', 'accent-hi': '#7DEBFA', 'on-accent': '#03141C', 'accent-soft': '#0A2A3E', link: '#C08BFF', selection: '#1B4A6B',
+  tile: '#6E8CC4', veil: '#060A16',
+  scrim: 'rgba(3,6,16,0.8)', 'shadow-panel': '0 0 0 1px rgba(34,211,238,0.5), 0 0 32px rgba(34,211,238,0.18), 0 24px 64px rgba(0,0,0,0.7)',
+  round: '1.6', 'zone-radius': '8px', 'zone-outline': '1px solid rgba(34,211,238,0.22)', 'zone-shadow': '0 0 12px rgba(34,211,238,0.08)',
+  'act-fill': 'transparent', 'act-text': '#7DEBFA', 'act-fill-hover': '#0A2A3E',
+  heading: SYSTEM, 'display-tracking': '0.02em',
+};
+
+export const THEMES: Record<ThemeId, ThemeValues> = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 
 export const isThemeId = (v: unknown): v is ThemeId => typeof v === 'string' && v in THEMES;
@@ -67,8 +82,8 @@ export function themeSample(id: ThemeId): Record<string, string> {
   const accent = v.accent;
   return {
     band: v.band, 'band-2': v['band-2'], raised: v.raised, surface: v.surface, line: v.line, text: v.text, label: v.label, 'on-band': v['on-band'],
-    accent, 'r-sample': `${6 * Number(v.round)}px`, 'r-mark': `${4 * Number(v.round)}px`, 'tab-mark': v['tab-mark'], 'zone-radius': v['zone-radius'], 'zone-outline': v['zone-outline'],
-    display: v.display, 'display-weight': v['display-weight'], 'display-stretch': v['display-stretch'], 'display-case': v['display-case'] === 'revert' ? 'none' : v['display-case'],
+    accent, 'r-sample': `${6 * Number(v.round)}px`, 'r-mark': `${4 * Number(v.round)}px`, 'tab-mark': v['tab-mark'], 'zone-radius': v['zone-radius'], 'zone-outline': v['zone-outline'], 'zone-shadow': v['zone-shadow'],
+    display: v.display, heading: v.heading, 'display-weight': v['display-weight'], 'display-stretch': v['display-stretch'], 'display-case': v['display-case'] === 'revert' ? 'none' : v['display-case'],
     'display-tracking': v['display-tracking'] === 'revert' ? 'normal' : v['display-tracking'],
     'act-fill': v['act-fill'] === 'var(--accent)' ? accent : v['act-fill'], 'act-text': v['act-text'] === 'var(--on-accent)' ? v['on-accent'] : v['act-text'],
   };

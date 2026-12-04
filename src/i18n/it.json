@@ -1274,5 +1274,7 @@
   "theme.terminale": "Terminale",
   "theme.terminale.desc": "Una console: angoli vivi, zone a filo, maiuscole spaziate, verde acqua.",
   "theme.nebula": "Nebula",
-  "theme.nebula.desc": "Morbido: viola su indaco, angoli tondi, bottone a contorno, lettere dritte."
+  "theme.nebula.desc": "Morbido: viola su indaco, angoli tondi, bottone a contorno, lettere dritte.",
+  "theme.neon": "Neon",
+  "theme.neon.desc": "Console notturna: vetro blu notte, alone ciano su finestra e riquadri, link viola, angoli tondi."
 }

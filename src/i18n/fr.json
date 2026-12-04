@@ -1274,5 +1274,7 @@
   "theme.terminale": "Terminal",
   "theme.terminale.desc": "Une console : angles vifs, zones cernées, capitales espacées, vert d'eau.",
   "theme.nebula": "Nébuleuse",
-  "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites."
+  "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites.",
+  "theme.neon": "Néon",
+  "theme.neon.desc": "Console de nuit : verre bleu nuit, halo cyan sur la fenêtre et ses zones, liens violets, angles ronds."
 }

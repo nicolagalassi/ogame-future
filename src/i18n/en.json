@@ -1274,5 +1274,7 @@
   "theme.terminale": "Terminal",
   "theme.terminale.desc": "A console: sharp corners, outlined zones, spaced capitals, teal.",
   "theme.nebula": "Nebula",
-  "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters."
+  "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters.",
+  "theme.neon": "Neon",
+  "theme.neon.desc": "Night console: navy glass, cyan glow on the window and its zones, violet links, round corners."
 }

@@ -30,6 +30,12 @@ describe.each(THEME_IDS)('theme %s', (id) => {
     for (const value of Object.values(THEMES[id])) expect(value).not.toMatch(/var\(/);
   });
 
+  // The planet list and the figures are sized for the condensed face: a wider one overflows them.
+  it('changes the face of titles, tabs and buttons only', () => {
+    expect(THEMES[id]).not.toHaveProperty('display');
+    expect(THEMES[id]).not.toHaveProperty('display-stretch');
+  });
+
   it('keeps every text colour at 4.5:1 or more on every surface', () => {
     for (const text of ['text', 'text-2', 'label', 'muted', 'quiet', 'link'] as ThemeKey[]) {
       for (const s of surfaces) expect(contrast(color(text), color(s)), `${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
@@ -60,7 +66,8 @@ describe('applyTheme', () => {
 
   it('knows its themes', () => {
     expect(isThemeId('nebula')).toBe(true);
-    expect(isThemeId('neon')).toBe(false);
+    expect(isThemeId('neon')).toBe(true);
+    expect(isThemeId('aurora')).toBe(false);
     expect(isThemeId(null)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.3.0
+// @version      1.4.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2832,7 +2832,9 @@
     "theme.terminale": "Terminale",
     "theme.terminale.desc": "Una console: angoli vivi, zone a filo, maiuscole spaziate, verde acqua.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "Morbido: viola su indaco, angoli tondi, bottone a contorno, lettere dritte."
+    "theme.nebula.desc": "Morbido: viola su indaco, angoli tondi, bottone a contorno, lettere dritte.",
+    "theme.neon": "Neon",
+    "theme.neon.desc": "Console notturna: vetro blu notte, alone ciano su finestra e riquadri, link viola, angoli tondi."
   };
 
   // src/i18n/en.json
@@ -4112,7 +4114,9 @@
     "theme.terminale": "Terminal",
     "theme.terminale.desc": "A console: sharp corners, outlined zones, spaced capitals, teal.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters."
+    "theme.nebula.desc": "Soft: violet on indigo, round corners, outlined button, upright letters.",
+    "theme.neon": "Neon",
+    "theme.neon.desc": "Night console: navy glass, cyan glow on the window and its zones, violet links, round corners."
   };
 
   // src/i18n/fr.json
@@ -5392,7 +5396,9 @@
     "theme.terminale": "Terminal",
     "theme.terminale.desc": "Une console : angles vifs, zones cernées, capitales espacées, vert d'eau.",
     "theme.nebula": "Nébuleuse",
-    "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites."
+    "theme.nebula.desc": "Doux : violet sur indigo, angles ronds, bouton en contour, lettres droites.",
+    "theme.neon": "Néon",
+    "theme.neon.desc": "Console de nuit : verre bleu nuit, halo cyan sur la fenêtre et ses zones, liens violets, angles ronds."
   };
 
   // src/i18n/de.json
@@ -6672,7 +6678,9 @@
     "theme.terminale": "Terminal",
     "theme.terminale.desc": "Eine Konsole: scharfe Ecken, umrandete Felder, gesperrte Großbuchstaben, Türkis.",
     "theme.nebula": "Nebel",
-    "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift."
+    "theme.nebula.desc": "Weich: Violett auf Indigo, runde Ecken, Knopf als Kontur, aufrechte Schrift.",
+    "theme.neon": "Neon",
+    "theme.neon.desc": "Nachtkonsole: nachtblaues Glas, cyanfarbener Schein um Fenster und Felder, violette Links, runde Ecken."
   };
 
   // src/core/i18n.ts
@@ -7797,18 +7805,21 @@
     tile: "#7896B4",
     veil: "#0D1522"
   };
+  var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
   var THEME_KNOBS = {
     scrim: "rgba(4,6,10,0.74)",
     "shadow-panel": "0 24px 64px rgba(0,0,0,0.6)",
     round: "1",
     "zone-radius": "0",
     "zone-outline": "none",
+    "zone-shadow": "none",
     "panel-outline": "none",
     "tab-mark": "3px",
     "act-fill": "var(--accent)",
     "act-text": "var(--on-accent)",
     "act-fill-hover": "var(--accent-hi)",
-    display: `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`,
+    display: DISPLAY_FACE,
+    heading: DISPLAY_FACE,
     body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     "display-weight": "600",
     "display-stretch": "condensed",
@@ -7857,7 +7868,7 @@
   --fresh: ${AGE_COLORS.fresh}; --warm: ${AGE_COLORS.warm}; --old: ${AGE_COLORS.old};
   --accent: ${STATE_COLORS.accent}; ${tokens("accent-soft")} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  ${tokens("display", "body")}`;
+  ${tokens("display", "heading", "body")}`;
   var WINDOW_TOKENS = `${SURFACE_TOKENS} ${LINE_TOKENS} ${STRONG_LINE}
   ${TEXT_TOKENS}`;
   var WINDOW_TOKENS_NO_LINES = `${SURFACE_TOKENS} ${STRONG_LINE}
@@ -7909,9 +7920,9 @@
 .head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: var(--band); }
 .head + .tabs { margin-top: -10px; }
 .titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
-h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--display); color: var(--text); }
-h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--display); color: var(--text); }
-h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--display); color: var(--text-2); }
+h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--heading); color: var(--text); }
+h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--heading); color: var(--text); }
+h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--heading); color: var(--text-2); }
 /* Display lettering a theme may set (capitals, tracking); revert keeps today's look. */
 h2, h3, h4, .tab, .act { text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; }
 .sub { color: var(--on-band); font-size: 12px; }
@@ -7928,7 +7939,7 @@ h2, h3, h4, .tab, .act { text-transform: ${themed("display-case")}; letter-spaci
 
 /* Tabs: printed tabs on the band; the one in use is cut from the board itself, its top edge in pawn yellow. */
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 14px; background: var(--band); }
-.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0; background: var(--band-2); color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); cursor: pointer; }
+.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0; background: var(--band-2); color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
 .tab:hover { color: var(--text); background: ${themed("band-hover")}; }
 .tab[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: inset 0 ${themed("tab-mark")} 0 var(--accent); }
 
@@ -7952,10 +7963,10 @@ input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { tra
 .hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: var(--surface); }
 /* Theme hooks for zones (DESIGN.md): square and unoutlined unless a theme says otherwise. */
-.card, .kpi, .empty { border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; }
+.card, .kpi, .empty { border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
 
 /* Buttons as printed marks: the one action filled in pawn yellow, the rest a 1px outline; pressed fills, disabled is struck. */
-.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("act-fill")}; color: ${themed("act-text")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); cursor: pointer; }
+.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("act-fill")}; color: ${themed("act-text")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
 .act:hover { background: ${themed("act-fill-hover")}; border-color: var(--accent-hi); }
 .act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
 .act.ghost:hover { border-color: var(--line-hover); color: var(--text); }
@@ -11220,8 +11231,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     "zone-outline": "1px solid #1D332D",
     "panel-outline": "1px solid #27443C",
     "tab-mark": "-2px",
-    display: MONO,
-    "display-stretch": "normal",
+    heading: MONO,
     "display-case": "uppercase",
     "display-tracking": "0.06em"
   };
@@ -11260,12 +11270,50 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     "act-fill": "transparent",
     "act-text": "#CDB2FF",
     "act-fill-hover": "#2A2048",
-    display: SYSTEM,
-    "display-weight": "600",
-    "display-stretch": "normal",
+    heading: SYSTEM,
     "display-tracking": "0.01em"
   };
-  var THEMES = { plancia: {}, terminale: TERMINALE, nebula: NEBULA };
+  var NEON = {
+    bg: "#070B18",
+    surface: "#0F1730",
+    raised: "#0B1124",
+    band: "#0C1430",
+    "band-2": "#131D40",
+    "band-hover": "#1B2856",
+    line: "#1C2A50",
+    "line-soft": "#141F3E",
+    faint: "#3A4A78",
+    "line-strong": "#25386A",
+    "line-hover": "#3D5A9A",
+    "accent-line": "#1592AE",
+    hover: "#142043",
+    text: "#EAF6FF",
+    "text-2": "#CFE0F5",
+    label: "#A3B8D8",
+    muted: "#97ADCF",
+    quiet: "#8CA2C6",
+    "on-band": "#D4E4F7",
+    accent: "#22D3EE",
+    "accent-hi": "#7DEBFA",
+    "on-accent": "#03141C",
+    "accent-soft": "#0A2A3E",
+    link: "#C08BFF",
+    selection: "#1B4A6B",
+    tile: "#6E8CC4",
+    veil: "#060A16",
+    scrim: "rgba(3,6,16,0.8)",
+    "shadow-panel": "0 0 0 1px rgba(34,211,238,0.5), 0 0 32px rgba(34,211,238,0.18), 0 24px 64px rgba(0,0,0,0.7)",
+    round: "1.6",
+    "zone-radius": "8px",
+    "zone-outline": "1px solid rgba(34,211,238,0.22)",
+    "zone-shadow": "0 0 12px rgba(34,211,238,0.08)",
+    "act-fill": "transparent",
+    "act-text": "#7DEBFA",
+    "act-fill-hover": "#0A2A3E",
+    heading: SYSTEM,
+    "display-tracking": "0.02em"
+  };
+  var THEMES = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };
   var THEME_IDS = Object.keys(THEMES);
   var isThemeId = (v) => typeof v === "string" && v in THEMES;
   var themeDeclarations = (values) => Object.entries(values).map(([k, v]) => `--fut-t-${k}: ${v};`).join("\n  ");
@@ -11287,7 +11335,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       "tab-mark": v["tab-mark"],
       "zone-radius": v["zone-radius"],
       "zone-outline": v["zone-outline"],
+      "zone-shadow": v["zone-shadow"],
       display: v.display,
+      heading: v.heading,
       "display-weight": v["display-weight"],
       "display-stretch": v["display-stretch"],
       "display-case": v["display-case"] === "revert" ? "none" : v["display-case"],
@@ -17160,16 +17210,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 @media (prefers-reduced-motion: reduce) { .theme:active { transform: none; } }
 @media (hover: hover) { .theme:hover { border-color: var(--line-hover); } }
 .theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.theme .tn { margin-top: 4px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
+.theme .tn { margin-top: 4px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--heading); }
 .theme .td { color: var(--muted); }
 .tp { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--p-r-sample); background: var(--p-raised); outline: var(--p-zone-outline); outline-offset: -1px; }
-.tp-head { padding: 6px 8px; background: var(--p-band); color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 13px/1.2 var(--p-display); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
+.tp-head { padding: 6px 8px; background: var(--p-band); color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 13px/1.2 var(--p-heading); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
 .tp-tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--p-band); }
 .tp-tabs i { width: 34px; height: 12px; border-radius: var(--p-r-mark) var(--p-r-mark) 0 0; background: var(--p-band-2); }
 .tp-tabs i.on { background: var(--p-raised); box-shadow: inset 0 var(--p-tab-mark) 0 var(--p-accent); }
-.tp-zone { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px; padding: 6px 8px; border-radius: var(--p-zone-radius); background: var(--p-surface); outline: var(--p-zone-outline); outline-offset: -1px; }
+.tp-zone { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px; padding: 6px 8px; border-radius: var(--p-zone-radius); background: var(--p-surface); outline: var(--p-zone-outline); outline-offset: -1px; box-shadow: var(--p-zone-shadow); }
 .tp-zone b { color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 15px var(--p-display); }
-.tp-act { padding: 2px 10px; border: 1px solid var(--p-accent); border-radius: var(--p-r-mark); background: var(--p-act-fill); color: var(--p-act-text); font: var(--p-display-weight) var(--p-display-stretch) 11px var(--p-display); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
+.tp-act { padding: 2px 10px; border: 1px solid var(--p-accent); border-radius: var(--p-r-mark); background: var(--p-act-fill); color: var(--p-act-text); font: var(--p-display-weight) var(--p-display-stretch) 11px var(--p-heading); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
 .body { display: flex; flex-direction: column; }
 /* Rows that follow each other read as one card, split by hairlines. */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 9px 12px;
