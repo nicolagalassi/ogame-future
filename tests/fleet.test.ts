@@ -53,6 +53,11 @@ describe('fleet engine', () => {
     expect(parseAmount('250k')).toBe(250_000);
     expect(parseAmount('1.000.000')).toBe(1_000_000);
     expect(parseAmount('2,5g')).toBe(2_500_000_000);
+    // Billions as OGame and other tools print them, and trillions as Future prints them.
+    expect(parseAmount('2bn')).toBe(2_000_000_000);
+    expect(parseAmount('1,5 B')).toBe(1_500_000_000);
+    expect(parseAmount('1t')).toBe(1_000_000_000_000);
+    expect(parseAmount('3x')).toBe(0);
     expect(parseAmount(' 12000 ')).toBe(12000);
     expect(parseAmount('abc')).toBe(0);
     expect(parseAmount('')).toBe(0);

@@ -7,11 +7,12 @@ import { REMIND_DESKTOP_KEY } from '../../engines/reminders';
 import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
-import { WINDOW_SHEET } from '../../core/sheet';
+import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SHARED_KEY } from '../messages/spy-table';
+import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
@@ -129,6 +130,18 @@ a.seg .fut-ico { color: var(--bad); }
 .chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
 .seg.confirm { border-color: var(--warn); color: var(--warn); font-weight: 700; }
+.row .tiers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.tier { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tier .from { min-width: 14px; color: var(--muted); font-size: 11px; }
+.field.num { width: 72px; text-align: right; box-shadow: inset 3px 0 0 var(--hl); }
+.swatches { display: inline-flex; }
+.swatch { box-sizing: border-box; width: 24px; height: 24px; padding: 3px; border: 2px solid transparent; border-radius: 50%; background: var(--hl) content-box; cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.swatch:active { transform: scale(0.92); }
+@media (hover: hover) { .swatch:hover { border-color: var(--muted); } }
+.swatch[aria-pressed="true"] { border-color: var(--text); }
+.swatch:focus-visible, .tier .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tier .mini { display: inline-flex; align-items: center; margin-left: auto; }
 .status { min-height: 16px; padding: 0 4px; color: var(--accent); font-size: 11px; }
 .notes { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .fut-ptre-intro { margin-bottom: 8px; padding: 0 4px; }
@@ -748,6 +761,72 @@ export function openSettings(o: SettingsOptions): void {
         o.onMailChange?.();
       };
       const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k as SimTool, v.name] as [SimTool, string]);
+      // Spy table highlights: up to three thresholds per column, each with its colour.
+      const lang = doc.documentElement.lang || 'it';
+      const hlRow = (metric: HlMetric) => {
+        const all = highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null));
+        const tiers = all[metric];
+        const save = (next: Tier[]) => {
+          set(SPY_HIGHLIGHT_KEY, { ...all, [metric]: next });
+          draw();
+        };
+        const add = el('button', 'seg', t('settings.hl.add'));
+        add.type = 'button';
+        add.disabled = tiers.length >= HL_MAX;
+        add.addEventListener('click', () => {
+          const top = tiers[tiers.length - 1];
+          save([...tiers, { min: top ? top.min * 5 : 1e9, color: HL_COLORS.find((c) => !tiers.some((x) => x.color === c)) ?? 'yellow' }]);
+        });
+        const box = el('span', 'control');
+        box.append(add);
+        const r = row(t(`settings.hl.${metric}`), t(`settings.hl.${metric}Hint`), box);
+        const list = el('div', 'tiers');
+        if (!tiers.length) list.append(el('span', 'calc', t('settings.hl.none')));
+        tiers.forEach((tier, i) => {
+          const line = el('div', 'tier');
+          line.style.setProperty('--hl', HIGHLIGHT_COLORS[tier.color]);
+          const input = el('input', 'field num');
+          input.type = 'text';
+          input.value = formatUnits(tier.min, lang);
+          input.setAttribute('aria-label', t('settings.hl.min', { name: t(`settings.hl.${metric}`), n: i + 1 }));
+          input.addEventListener('keydown', (e) => e.stopPropagation());
+          input.addEventListener('change', () => {
+            const n = parseAmount(input.value);
+            if (n > 0) {
+              status = '';
+              save(tiers.map((x, j) => (j === i ? { ...x, min: n } : x)));
+            } else {
+              status = t('settings.hl.bad');
+              draw();
+            }
+          });
+          const sw = el('span', 'swatches');
+          sw.setAttribute('role', 'group');
+          sw.setAttribute('aria-label', t('settings.hl.color'));
+          for (const c of HL_COLORS) {
+            const b = el('button', 'swatch');
+            b.type = 'button';
+            b.style.setProperty('--hl', HIGHLIGHT_COLORS[c]);
+            b.title = t(`settings.color.${c}`);
+            b.setAttribute('aria-label', t(`settings.color.${c}`));
+            b.setAttribute('aria-pressed', String(c === tier.color));
+            b.addEventListener('click', () => save(tiers.map((x, j) => (j === i ? { ...x, color: c } : x))));
+            sw.append(b);
+          }
+          const del = el('button', 'mini');
+          del.type = 'button';
+          del.title = t('settings.hl.remove');
+          del.setAttribute('aria-label', t('settings.hl.remove'));
+          del.append(icon(doc, 'close', 14));
+          del.addEventListener('click', () => save(tiers.filter((_, j) => j !== i)));
+          line.append(el('span', 'from', t('settings.hl.from')), input, sw, del);
+          list.append(line);
+        });
+        r.append(list);
+        return r;
+      };
+      const hlStatus = el('div', 'status', status);
+      hlStatus.setAttribute('role', 'status');
       body.append(
         row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
         row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
@@ -761,6 +840,9 @@ export function openSettings(o: SettingsOptions): void {
             (v) => set(EXP_STYLE_KEY, v),
           ),
         ),
+        group(t('settings.hlGroup'), icon(doc, 'sliders', 16)),
+        ...HL_METRICS.map(hlRow),
+        hlStatus,
       );
     } else if (section === 'galaxy') {
       // Debris from this size up is lit in the galaxy and in the targets bar: "1M", "500k", "2,5G".
