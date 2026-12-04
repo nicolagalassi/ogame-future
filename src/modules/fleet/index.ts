@@ -8,7 +8,7 @@
  * - Raccolta spedizioni (secondary, for players who gather fleet and resources on a main moon):
  *   Luna (planet → its moon), then transport or deploy towards the favourite, with the reserves.
  * - Spedizione: best ship and expedition cargo, position 16 of this system.
- * - Fleetsave: the per-body profile (empty galaxy/system = this body's, as in PrOGect).
+ * - Fleetsave: the per-body profile (empty galaxy/system = this body's).
  * Rules per body, each with its own global switch: ships to keep, resources to keep, ships
  * the jump gate keeps (moons). The fleetsave has its own ships + resources and ignores the
  * switches. Any rule can be copied onto any chosen bodies; each shows where else it is set.
@@ -150,7 +150,7 @@ export function typeInto(input: HTMLInputElement, value: number | string): void 
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** PrOGect-style: typing only the position fills empty galaxy/system with the origin's. */
+/** Typing only the position fills empty galaxy/system with the origin's. */
 export function enableOriginAutofill(doc: Document): void {
   const p = doc.querySelector<HTMLInputElement>('#fleet2 #position');
   if (!p || p.dataset.futAutofill) return;
