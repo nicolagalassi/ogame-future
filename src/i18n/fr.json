@@ -12,6 +12,7 @@
   "settings.on": "Oui",
   "settings.off": "Non",
   "planetMenu.age": "Minutes depuis votre dernière visite de cette planète ou lune (la synchronisation ne la remet pas à zéro)",
+  "planetMenu.gateWait": "Porte de saut de la lune en recharge : de nouveau prête à {time} (estimation d'après le niveau de la porte)",
   "dash.title": "Tableau de bord",
   "dash.close": "Fermer",
   "dash.noData": "aucune donnée : appuyez sur Synchroniser",

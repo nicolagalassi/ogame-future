@@ -11,7 +11,9 @@ import type { Store } from '../../core/storage';
 import { profileFor, SETTINGS_KEY } from '../../engines/fleet';
 import { iconSvg } from './icons';
 import { pageWindow } from '../../data/fleet-dispatcher';
+import { idFromLink } from '../../data/planet-list';
 import { loadProfiles, loadSettings } from './index';
+import { afterJump, GATE_KEY, type GateTimers } from '../../engines/jumpgate';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
@@ -114,12 +116,62 @@ function switchBar(doc: Document, gate: HTMLElement, store: Store, bodyId: numbe
   }
 }
 
+/** What the recharge timers need: each moon's gate level, the universe's war fleet speed, a redraw. */
+export interface GateClock {
+  levelOf: (moonId: number) => number | null;
+  warSpeed: () => number;
+  /** Called after a jump is recorded (the game usually moves to the arrival moon right after). */
+  onJump?: () => void;
+}
+
+type JumpReply = { success?: unknown; targetMoon?: unknown };
+
+/** Records the recharge of both moons from the game's reply to a jump (a JSON string or an object). */
+export function recordJump(store: Store, bodyId: number, reply: unknown, gate: GateClock, now = Date.now()): boolean {
+  let data: JumpReply | null = null;
+  try {
+    data = (typeof reply === 'string' ? JSON.parse(reply) : reply) as JumpReply | null;
+  } catch {
+    return false;
+  }
+  if (!data || !data.success) return false;
+  const target = Number(data.targetMoon);
+  const moons = [{ id: bodyId, level: gate.levelOf(bodyId) }];
+  if (Number.isFinite(target) && target > 0 && target !== bodyId) moons.push({ id: target, level: gate.levelOf(target) });
+  store.set(GATE_KEY, afterJump(store.get<GateTimers>(GATE_KEY, {}), now, moons, gate.warSpeed()));
+  return true;
+}
+
+/**
+ * Wraps the game's jumpgateDone (its reply to the jump button), as OGLight reads it: the reply is
+ * recorded first, because on success the game's own function moves to the arrival moon. The game's
+ * function always runs, with its own arguments; nothing of ours sends anything.
+ */
+function hookJumpDone(store: Store, bodyId: number, gate: GateClock): void {
+  const win = pageWindow() as unknown as { jumpgateDone?: (...args: unknown[]) => unknown };
+  const original = win.jumpgateDone;
+  if (typeof original !== 'function' || (original as { futHooked?: boolean }).futHooked) return;
+  const wrapped = function (this: unknown, ...args: unknown[]) {
+    try {
+      if (recordJump(store, bodyId, args[0], gate)) gate.onJump?.();
+    } catch {
+      /* never break the game's jump */
+    }
+    return original.apply(this, args);
+  };
+  (wrapped as { futHooked?: boolean }).futHooked = true;
+  win.jumpgateDone = wrapped;
+}
+
 /** Wraps the game's initJumpgate (called when the dialog content arrives), like OGLight. */
-export function watchJumpgate(doc: Document, store: Store, bodyId: number, t: T, onOpenRules?: () => void): void {
+export function watchJumpgate(doc: Document, store: Store, bodyId: number, t: T, onOpenRules?: () => void, gate?: GateClock): void {
+  if (gate) hookJumpDone(store, bodyId, gate);
   const win = pageWindow() as unknown as { initJumpgate?: (...args: unknown[]) => unknown };
   const original = win.initJumpgate;
   if (typeof original !== 'function' || (original as { futHooked?: boolean }).futHooked) return;
   const wrapped = function (this: unknown, ...args: unknown[]) {
+    // The dialog may bring its own jumpgateDone (or another script may have replaced ours): wrap it again first.
+    if (gate) hookJumpDone(store, bodyId, gate);
     const result = original.apply(this, args);
     try {
       applyJumpgateReserve(doc, store, bodyId, t, onOpenRules);
@@ -130,4 +182,14 @@ export function watchJumpgate(doc: Document, store: Store, bodyId: number, t: T,
   };
   (wrapped as { futHooked?: boolean }).futHooked = true;
   win.initJumpgate = wrapped;
+}
+
+/** A moon's jump gate level from the game's planet list (`data-jumpgatelevel` on its link), or null. */
+export function gateLevelInList(doc: Document, moonId: number): number | null {
+  for (const a of doc.querySelectorAll<HTMLAnchorElement>('#planetList a.moonlink')) {
+    if (idFromLink(a) !== moonId) continue;
+    const level = Number(a.getAttribute('data-jumpgatelevel'));
+    return Number.isFinite(level) && level > 0 ? level : null;
+  }
+  return null;
 }
