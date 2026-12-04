@@ -89,6 +89,10 @@ describe('event list per body', () => {
     const bare = document.createElement('div');
     bare.innerHTML = table([row({ mission: 15, side: 'friendly', at: 100, from: '1:2:3', to: '1:2:16' }), row({ mission: 15, side: 'friendly', back: true, at: 400, from: '1:2:3', to: '1:2:16' })]);
     expect(eventsByBody(parseEventRows(bare, 0), 0, own).get('1:2:3|p')!.own).toEqual([{ mission: 15, way: 'out', count: 1, first: 100_000 }]);
+    // Ids that do not follow that order: every row that is not a return is a fleet, never fewer than before.
+    const loose = document.createElement('div');
+    loose.innerHTML = table([exp(10, 100), exp(11, 4_000, true), exp(20, 200), exp(22, 4_200, true)]);
+    expect(eventsByBody(parseEventRows(loose, 0), 0, own).get('1:2:3|p')!.own).toEqual([{ mission: 15, way: 'out', count: 2, first: 100_000 }]);
   });
 
   it('lists the player\'s own attacks per target: going (counted once with their return row) and flying home', () => {

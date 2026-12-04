@@ -190,13 +190,13 @@ export function eventsByBody(list: FleetEvent[], now: number, own: Set<string>):
     } else entries.push({ mission, way, count, first });
   };
   for (const g of groups.values()) {
-    // An expedition (or a hold) flying out has two rows before its return: the arrival and the end of its stay,
-    // whose id is the return's - 1 (tests/event-list-v12.ts). Those paired with a return are one fleet each, and
-    // each may still have its arrival row listed; rows beyond that are fleets of their own. Without ids (a list
-    // stored by an older version) nothing pairs: one fleet per row, as before.
+    // An expedition (or a hold) flying out has two rows before its return, ids in a row: arrival, end of the stay,
+    // return (the last two seen in tests/event-list-v12.ts: 17677349/17677350, fleets 3 ids apart). Its arrival
+    // row is the same fleet as the end of its stay: left out. Without ids (a list stored by an older version)
+    // nothing matches: one fleet per row, as before.
+    const outIds = new Set(g.out.map((e) => e.id));
     const backIds = new Set(g.back.map((e) => e.id));
-    const paired = g.out.filter((e) => e.id !== undefined && backIds.has(e.id + 1)).length;
-    const going = paired + Math.max(0, g.out.length - 2 * paired);
+    const going = g.out.filter((e) => e.id === undefined || !(outIds.has(e.id + 1) && backIds.has(e.id + 2))).length;
     // A return row whose outbound row is still listed is the same fleet: it is still going.
     const coming = Math.max(0, g.back.length - going);
     const firstOut = Math.min(...g.out.map((e) => e.arrival));
