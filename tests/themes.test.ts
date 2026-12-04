@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_TOKENS, THEME_DEFAULTS, type ThemeKey } from '../src/core/sheet';
-import { applyTheme, isThemeId, THEME_IDS, THEMES } from '../src/themes';
+import { applyTheme, isThemeId, resolvedTheme, themeSample, THEME_IDS, THEMES } from '../src/themes';
 
 const luminance = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -36,14 +36,19 @@ describe.each(THEME_IDS)('theme %s', (id) => {
     expect(THEMES[id]).not.toHaveProperty('display-stretch');
   });
 
+  it('marks zone titles with a quoted string or nothing', () => {
+    expect(resolvedTheme(id)['heading-mark']).toMatch(/^(none|"[^"]{1,3}")$/);
+  });
+
   it('keeps every text colour at 4.5:1 or more on every surface', () => {
     for (const text of ['text', 'text-2', 'label', 'muted', 'quiet', 'link'] as ThemeKey[]) {
       for (const s of surfaces) expect(contrast(color(text), color(s)), `${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
     }
     for (const s of ['band', 'band-2'] as ThemeKey[]) expect(contrast(color('on-band'), color(s)), `on-band on ${s}`).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color('on-accent'), color('accent')), 'on-accent on accent').toBeGreaterThanOrEqual(4.5);
-    const fill = v['act-fill'] === 'transparent' ? color('raised') : color('act-fill');
-    expect(contrast(color('act-text'), fill), 'main button').toBeGreaterThanOrEqual(4.5);
+    // The main button: its text on every solid colour of its fill (a gradient's stops), or on the board when clear.
+    const stops = resolvedTheme(id)['act-fill'].match(/#[0-9A-F]{6}/gi) ?? [color('raised')];
+    for (const stop of stops) expect(contrast(color('act-text'), stop), `main button on ${stop}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // Dark only: the inbox, fleet bar and Orion print fixed text on Future's surfaces.
@@ -62,6 +67,21 @@ describe('applyTheme', () => {
     expect(styles[0]?.textContent).toContain('--fut-t-accent: #B48CFF;');
     applyTheme(document, 'plancia');
     expect(document.getElementById('fut-theme')).toBeNull();
+  });
+
+  it('declares the carried faces once, whatever the theme', () => {
+    applyTheme(document, 'neon');
+    applyTheme(document, 'plancia');
+    expect(document.querySelectorAll('#fut-theme-fonts')).toHaveLength(1);
+    expect(document.getElementById('fut-theme-fonts')?.textContent).toContain("font-family: 'Future Orbitron'");
+  });
+
+  it('draws each sample with its own values, nothing left to the page', () => {
+    for (const id of THEME_IDS) {
+      for (const [k, value] of Object.entries(themeSample(id))) expect(value, `${id} ${k}`).not.toMatch(/var\(/);
+    }
+    expect(themeSample('plancia')['tab-radius']).toBe('calc(5px * 1) calc(5px * 1) 0 0');
+    expect(themeSample('neon')['act-fill']).toBe('transparent');
   });
 
   it('knows its themes', () => {
