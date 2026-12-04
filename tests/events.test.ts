@@ -5,8 +5,8 @@ import { MemoryStore, Store } from '../src/core/storage';
 import { EVENT_LIST_V12 } from './event-list-v12';
 
 const fig = (type: string) => `<figure class="planetIcon ${type}"></figure>`;
-const row = (o: { mission: number; side: 'friendly' | 'hostile' | 'neutral'; back?: boolean; at: number; from: string; fromType?: string; to: string; toType?: string; ships?: number; cls?: string }) =>
-  `<tr class="${o.cls ?? 'eventFleet'}" data-mission-type="${o.mission}" data-return-flight="${o.back ? 'true' : 'false'}" data-arrival-time="${o.at}">
+const row = (o: { mission: number; side: 'friendly' | 'hostile' | 'neutral'; back?: boolean; at: number; from: string; fromType?: string; to: string; toType?: string; ships?: number; cls?: string; id?: number }) =>
+  `<tr${o.id ? ` id="eventRow-${o.id}"` : ''} class="${o.cls ?? 'eventFleet'}" data-mission-type="${o.mission}" data-return-flight="${o.back ? 'true' : 'false'}" data-arrival-time="${o.at}">
     <td class="countDown"><span class="${o.side} textBeefy">1m</span></td>
     <td class="originFleet">${fig(o.fromType ?? 'planet')}Casa</td>
     <td class="coordsOrigin"><a>[${o.from}]</a></td>
@@ -66,6 +66,29 @@ describe('event list per body', () => {
     const later = eventsByBody(parseEventRows(box, 0), 200_000, own);
     expect(later.get('1:2:3|p')!.own).toContainEqual({ mission: 3, way: 'back', count: 1, first: 300_000 });
     expect(later.has('1:2:3|m')).toBe(false);
+  });
+
+  it('counts an expedition once while it flies out: its arrival, the end of its exploration and its return are one fleet', () => {
+    // As the game lists it (v12): arrival at position 16, end of the exploration, then the return, whose row id
+    // is the exploration's + 1 (tests/event-list-v12.ts: 17677349/17677350, …). Ids as there.
+    const exp = (id: number, at: number, back = false) => row({ mission: 15, side: 'friendly', back, at, from: '1:2:3', to: '1:2:16', ships: 50, id });
+    const box = document.createElement('div');
+    box.innerHTML = table([
+      // Flying out: all three rows.
+      exp(100, 100), exp(101, 3_700), exp(102, 4_000, true),
+      // Exploring: the end of the exploration and the return.
+      exp(110, 2_000), exp(111, 2_300, true),
+      // On its way back: the return only.
+      exp(122, 500, true),
+    ]);
+    const p = eventsByBody(parseEventRows(box, 0), 0, own).get('1:2:3|p')!.own;
+    expect(p).toContainEqual({ mission: 15, way: 'out', count: 2, first: 100_000 });
+    expect(p).toContainEqual({ mission: 15, way: 'back', count: 1, first: 500_000 });
+    expect(p).toHaveLength(2);
+    // Without row ids (a list stored by an older version): as before, one fleet per row that is not a return.
+    const bare = document.createElement('div');
+    bare.innerHTML = table([row({ mission: 15, side: 'friendly', at: 100, from: '1:2:3', to: '1:2:16' }), row({ mission: 15, side: 'friendly', back: true, at: 400, from: '1:2:3', to: '1:2:16' })]);
+    expect(eventsByBody(parseEventRows(bare, 0), 0, own).get('1:2:3|p')!.own).toEqual([{ mission: 15, way: 'out', count: 1, first: 100_000 }]);
   });
 
   it('lists the player\'s own attacks per target: going (counted once with their return row) and flying home', () => {
@@ -142,7 +165,7 @@ describe('the real event table (OGame v12)', () => {
     box.innerHTML = EVENT_LIST_V12;
     const list = parseEventRows(box, 0);
     expect(list).toHaveLength(28);
-    expect(list[0]).toEqual({ mission: 15, side: 'own', back: false, arrival: 1782732081000, from: { coords: '1:234:8', type: 'moon' }, to: { coords: '1:234:16', type: 'planet' }, ships: 8691 });
+    expect(list[0]).toEqual({ id: 17677349, mission: 15, side: 'own', back: false, arrival: 1782732081000, from: { coords: '1:234:8', type: 'moon' }, to: { coords: '1:234:16', type: 'planet' }, ships: 8691 });
     const by = eventsByBody(list, 0, new Set(['1:234:8|m', '5:185:7|m']));
     expect(by.get('1:234:8|m')!.own).toEqual([{ mission: 15, way: 'out', count: 1, first: 1782732081000 }]);
     expect(by.get('5:185:7|m')!.own).toHaveLength(1);

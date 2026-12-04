@@ -31,6 +31,8 @@ export interface EventPlace {
 }
 
 export interface FleetEvent {
+  /** The row's id (`eventRow-<id>`), when it has one: a fleet's return row is its previous row's id + 1. */
+  id?: number;
   mission: number;
   /** The game's colour of the row: the player's own fleet, an enemy's, or another player's peaceful one. */
   side: 'own' | 'hostile' | 'neutral';
@@ -69,7 +71,9 @@ export function parseEventRows(root: ParentNode, offset: number): FleetEvent[] {
     const mark = row.querySelector('td.countDown');
     const tone = mark?.querySelector('.hostile, .friendly, .neutral') ?? mark;
     const side = tone?.classList.contains('hostile') ? 'hostile' : tone?.classList.contains('friendly') ? 'own' : 'neutral';
+    const id = Number(row.id.replace('eventRow-', '')) || undefined;
     out.push({
+      ...(id ? { id } : {}),
       mission: Number(row.dataset.missionType) || 0,
       side,
       back: row.dataset.returnFlight === 'true',
@@ -156,7 +160,7 @@ export function eventsByBody(list: FleetEvent[], now: number, own: Set<string>):
   };
   const earliest = (a: number | null, b: number) => (a === null || b < a ? b : a);
   // The same fleet has an outbound and a return row: group them and count fleets, not rows.
-  const groups = new Map<string, { mission: number; from: string; to: string; out: number[]; back: number[] }>();
+  const groups = new Map<string, { mission: number; from: string; to: string; out: FleetEvent[]; back: FleetEvent[] }>();
   for (const e of list) {
     if (e.arrival <= now) continue;
     if (e.side === 'hostile') {
@@ -173,7 +177,7 @@ export function eventsByBody(list: FleetEvent[], now: number, own: Set<string>):
     const to = e.to.type === 'debris' ? `${e.to.coords}|d` : placeKey(e.to);
     const key = `${e.mission}|${from}|${to}|${e.ships}`;
     const g = groups.get(key) ?? { mission: e.mission, from, to, out: [], back: [] };
-    (e.back ? g.back : g.out).push(e.arrival);
+    (e.back ? g.back : g.out).push(e);
     groups.set(key, g);
   }
   const add = (key: string, mission: number, way: Way, count: number, first: number) => {
@@ -186,16 +190,23 @@ export function eventsByBody(list: FleetEvent[], now: number, own: Set<string>):
     } else entries.push({ mission, way, count, first });
   };
   for (const g of groups.values()) {
-    const going = g.out.length;
+    // An expedition (or a hold) flying out has two rows before its return: the arrival and the end of its stay,
+    // whose id is the return's - 1 (tests/event-list-v12.ts). Those paired with a return are one fleet each, and
+    // each may still have its arrival row listed; rows beyond that are fleets of their own. Without ids (a list
+    // stored by an older version) nothing pairs: one fleet per row, as before.
+    const backIds = new Set(g.back.map((e) => e.id));
+    const paired = g.out.filter((e) => e.id !== undefined && backIds.has(e.id + 1)).length;
+    const going = paired + Math.max(0, g.out.length - 2 * paired);
     // A return row whose outbound row is still listed is the same fleet: it is still going.
     const coming = Math.max(0, g.back.length - going);
+    const firstOut = Math.min(...g.out.map((e) => e.arrival));
     if (going) {
-      add(g.from, g.mission, 'out', going, Math.min(...g.out));
+      add(g.from, g.mission, 'out', going, firstOut);
       // Delivering to another own body: it arrives there too.
-      if ((g.mission === 3 || g.mission === 4) && g.to !== g.from) add(g.to, g.mission, 'in', going, Math.min(...g.out));
+      if ((g.mission === 3 || g.mission === 4) && g.to !== g.from) add(g.to, g.mission, 'in', going, firstOut);
     }
     // The fleets already on their way back are the ones that left first: theirs are the earliest returns.
-    if (coming) add(g.from, g.mission, 'back', coming, Math.min(...g.back));
+    if (coming) add(g.from, g.mission, 'back', coming, Math.min(...g.back.map((e) => e.arrival)));
   }
   return out;
 }
