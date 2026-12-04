@@ -87,6 +87,9 @@ export const CHART_COLORS = { up: '#3987E5', down: '#E66767', ships: '#2E9E7E' }
 /** One colour per score category (player card, side panel of targets), and the fleet's own figure. */
 export const SCORE_COLORS = { total: '#F5B547', economy: '#7FB8FF', research: '#4FE0B0', lifeform: '#E58CDB', military: '#FF7A7A', ships: '#C9D4E2' } as const;
 
+/** Highlight colours the player picks for the spy table's thresholds (Settings › Mail), bright enough on the dark rows. */
+export const HIGHLIGHT_COLORS = { yellow: '#E8C547', orange: '#F0973F', red: '#EF6B5E', green: '#4FC77A', blue: '#4AA3FF', purple: '#B57BFF' } as const;
+
 /** State colours, one value each everywhere: the player's yellow pawn = chosen / you are here, green = fine (not the deuterium green), orange = look at it, red = missing or lost. */
 export const STATE_COLORS = { accent: themed('accent'), ok: themed('ok'), warn: themed('warn'), bad: themed('bad') };
 

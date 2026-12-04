@@ -8,6 +8,7 @@ import { columnOrder, mountSpyPanel, moveColumn, SPY_PANEL_ID, SPY_SHARED_KEY, u
 import { SPY_BOARD_KEY } from '../src/engines/raids';
 import { EVENTS_KEY } from '../src/data/events';
 import { translator } from '../src/core/i18n';
+import { DEFAULT_HIGHLIGHTS, highlights, SPY_HIGHLIGHT_KEY, tierFor } from '../src/modules/messages/spy-highlight';
 
 const XML = '<?xml version="1.0"?><serverData><galaxies>7</galaxies><systems>299</systems><donutGalaxy>0</donutGalaxy><donutSystem>1</donutSystem><speedFleetWar>3</speedFleetWar><speedFleetPeaceful>6</speedFleetPeaceful></serverData>';
 
@@ -227,5 +228,44 @@ describe('removing a target from the table', () => {
     del.click();
     expect(deleted).toBe(1);
     expect(store.get<Record<string, number>>(SPY_DISMISSED_KEY, {})).toEqual({ '1:1:1': 1000 });
+  });
+});
+
+describe('spy table highlights', () => {
+  it('reads the saved thresholds, lowest first, and falls back to the default for a column saved badly', () => {
+    expect(highlights(null)).toEqual(DEFAULT_HIGHLIGHTS);
+    const h = highlights({ loot: [{ min: 5e9, color: 'red' }, { min: 1e9, color: 'green' }], fleet: [{ min: -1, color: 'red' }] });
+    expect(h.loot).toEqual([{ min: 1e9, color: 'green' }, { min: 5e9, color: 'red' }]);
+    expect(h.fleet).toEqual(DEFAULT_HIGHLIGHTS.fleet);
+    expect(highlights({ loot: [{ min: 1, color: 'pink' }] }).loot).toEqual(DEFAULT_HIGHLIGHTS.loot);
+    expect(highlights({ loot: [] }).loot).toEqual([]);
+  });
+
+  it('takes the highest threshold reached; a hidden fleet (-1) never matches', () => {
+    const tiers = [{ min: 5e9, color: 'red' as const }, { min: 1e9, color: 'yellow' as const }];
+    expect(tierFor(999_999_999, tiers)).toBeNull();
+    expect(tierFor(1e9, tiers)?.color).toBe('yellow');
+    expect(tierFor(7e9, tiers)?.color).toBe('red');
+    expect(tierFor(-1, [{ min: 1, color: 'red' }])).toBeNull();
+  });
+
+  it('colours the loot and fleet cells past their thresholds and redraws when the settings change', () => {
+    document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'x');
+    const entry = (key: string, metal: number, fleetValue: number) => ({ key, id: key, at: 1000, coords: key, moon: false, playerId: 5, playerName: 'Bob', statuses: [], activity: 60, res: { metal, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue, defValue: 0, apiKey: '' });
+    store.set(SPY_BOARD_KEY, { '1:1:1': entry('1:1:1', 12e9, 3e9), '1:1:2': entry('1:1:2', 4e9, -1), '1:1:3': entry('1:1:3', 1e6, 0) });
+    const o = { doc: document, store, t: translator('it'), locale: 'it', now: () => 61_000, spy: { bases: [], researches: {}, classId: 0, server: 's808-en', lang: 'it' } };
+    mountSpyPanel(o);
+    const cells = (sel: string) => Array.from(document.querySelectorAll(`#${SPY_PANEL_ID} .fut-sp-list .fut-sp-row`)).map((r) => r.querySelectorAll('.fut-sp-r')[sel === 'loot' ? 0 : 1]!);
+    // Default thresholds: loot 6G red, 2G yellow, 500k none; fleet 3G yellow, hidden none.
+    expect(cells('loot').map((c) => [c.textContent, c.className.match(/hl-(\w+)/)?.[1] ?? ''])).toEqual([['6,0G', 'red'], ['2,0G', 'yellow'], ['500k', '']]);
+    expect(cells('fleet').map((c) => c.className.match(/hl-(\w+)/)?.[1] ?? '')).toEqual(['yellow', '', '']);
+    // The tier replaces the warm colour of a non-zero fleet.
+    expect(cells('fleet')[0]!.classList.contains('warm')).toBe(false);
+    expect(cells('fleet')[1]!.textContent).toBe('?');
+    store.set(SPY_HIGHLIGHT_KEY, { loot: [{ min: 100, color: 'green' }], fleet: [] });
+    mountSpyPanel(o);
+    expect(cells('loot').map((c) => c.className.match(/hl-(\w+)/)?.[1] ?? '')).toEqual(['green', 'green', 'green']);
+    expect(document.querySelectorAll(`#${SPY_PANEL_ID} .fut-sp-hl`)).toHaveLength(3);
   });
 });

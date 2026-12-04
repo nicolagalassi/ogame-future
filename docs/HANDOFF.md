@@ -79,6 +79,10 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- Tabella spiate (2026-12-04, 1.3.0): righe fitte (22px, pulsanti 20px; 28px e 24px su telefono e touch).
+  Evidenza a soglie in Impostazioni › Posta e spiate: fino a 3 soglie per Bottino e per Flotta, ognuna con un
+  colore della palette `HIGHLIGHT_COLORS`; vale la soglia più alta raggiunta. Predefinite: giallo da 1G, rosso da
+  5G (esempio di Nicola). Nessuna soglia = colonna senza colori. Difesa non si colora (Nicola).
 
 ## Dati dalla posta (tipi visti nelle pagine reali)
 
