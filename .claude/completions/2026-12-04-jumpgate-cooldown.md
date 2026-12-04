@@ -8,3 +8,7 @@ Richiesta di Nicola: dopo un salto, vedere il tempo di ripristino del portale de
 - i18n `planetMenu.gateWait` in it/en/fr/de. Test: `tests/jumpgate.test.ts`.
 - Accanto ai voli in corso il tempo è in minuti («13m»), come lo spostamento del pianeta; la riga resta stretta (71px) e i voli possono restare raccolti in «+N».
 - Verificato: npm run check; anteprima PC 1280 e telefono 390 (con voli in corso sulla stessa riga). NON provato in gioco: un salto è un'azione di Nicola. Ipotesi da confermare: formula, campo `targetMoon` e momento dell'aggancio (tutti da OGLight 5.4.2).
+
+## Seguito (0.3.235)
+- Nicola: il tempo nella terza riga era troppo piccolo e si confondeva. Ora è una linguetta blu attaccata a destra della riga (`placeGateTab`), fuori dalla barra. Se il banner è accanto (AGENTS.md §1.7), se lo schermo finisce prima o se qualcosa la copre, va sulla casella della luna, al posto delle cifre. Sul telefono (impaginazione a 980px) è sempre sulla luna.
+- Corretto un `@media (hover: hover)` rimasto aperto dalla 0.3.227: sui touch spegneva tutte le regole successive della barra. Il test `tests/planet-menu-css.test.ts` controlla che le parentesi siano bilanciate.
