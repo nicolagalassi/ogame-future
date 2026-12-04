@@ -23,7 +23,7 @@ import { MISSION_TONES } from '../../core/sheet';
 import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
-import { gateClock, gateShort, type GateTimers } from '../../engines/jumpgate';
+import { gateClock, type GateTimers } from '../../engines/jumpgate';
 
 export interface MenuSettings {
   showTotals: boolean;
@@ -324,19 +324,37 @@ function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, 
 
 /**
  * A jump gate recharging (both moons of a jump wait): the gate glyph and the time left, ticking by the
- * second, on the planet's third line. `compact` when fleets in flight share the line: minutes only, so they
- * keep their room. The moon's picture dims until the gate is ready (markGate).
+ * second, on a tab of its own so it does not mix with the planet's lines (Nicola, 2026-12-04). The moon's
+ * picture dims until the gate is ready (markGate).
  */
-function gateChip(doc: Document, until: number, o: PlanetMenuOptions, compact: boolean): HTMLElement {
-  const chip = el(doc, 'span', 'fut-gate');
-  chip.dataset.end = String(until);
-  if (compact) chip.dataset.short = '1';
-  chip.innerHTML = iconSvg('gate', 11);
-  chip.append(el(doc, 'span', 't', (compact ? gateShort : gateClock)(until, o.now)));
+function gateTab(doc: Document, until: number, o: PlanetMenuOptions): HTMLElement {
+  const tab = el(doc, 'span', 'fut-gate');
+  tab.dataset.end = String(until);
+  tab.innerHTML = iconSvg('gate', 14);
+  tab.append(el(doc, 'span', 't', gateClock(until, o.now)));
   const text = o.t('planetMenu.gateWait', { time: new Date(until).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) });
-  chip.title = text;
-  chip.setAttribute('aria-label', text);
-  return chip;
+  tab.title = text;
+  tab.setAttribute('aria-label', text);
+  return tab;
+}
+
+/**
+ * The tab hangs off the row's outer end, in the free space beside the planet bar. Never over the
+ * game's banner (AGENTS.md §1.7), never past the screen edge, never where something else is drawn on
+ * top: then it sits on the moon tile, over the moon's figures.
+ */
+function placeGateTab(doc: Document, row: HTMLElement, moon: HTMLElement, tab: HTMLElement): void {
+  row.classList.add('fut-gate-out');
+  row.append(tab);
+  const box = tab.getBoundingClientRect();
+  let limit = doc.documentElement.clientWidth;
+  const banner = doc.getElementById('bannerskyscrapercomponent')?.getBoundingClientRect();
+  if (banner && banner.width > 0 && banner.right > box.left) limit = Math.min(limit, banner.left);
+  const hit = box.width > 0 ? doc.elementFromPoint?.(box.left + box.width / 2, box.top + box.height / 2) : null;
+  if (box.width > 0 && box.right <= limit && (!hit || tab.contains(hit))) return;
+  row.classList.remove('fut-gate-out');
+  tab.classList.add('fut-gate-in');
+  moon.append(tab);
 }
 
 /** The moon link while its gate recharges: dimmed picture, and the time for screen readers (both layouts). */
@@ -360,16 +378,11 @@ function startGateClock(doc: Document): void {
     doc.querySelectorAll<HTMLElement>('.fut-gate[data-end]').forEach((chip) => {
       const end = Number(chip.dataset.end);
       if (end > now) {
-        chip.querySelector('.t')!.textContent = (chip.dataset.short ? gateShort : gateClock)(end, now);
+        chip.querySelector('.t')!.textContent = gateClock(end, now);
         return;
       }
-      const line = chip.closest('.fut-line3');
+      chip.closest('.fut-row')?.classList.remove('fut-gate-out');
       chip.remove();
-      // The third line goes with its last chip, and the row gets its full name size back.
-      if (line && !line.childElementCount) {
-        line.closest('.fut-row')?.classList.remove('fut-has-flights');
-        line.remove();
-      }
     });
     doc.querySelectorAll<HTMLElement>('[data-fut-gate]').forEach((moon) => {
       if (Number(moon.dataset.futGate) > now) return;
@@ -492,10 +505,10 @@ function showPlanTip(doc: Document, anchor: HTMLElement, mark: PlanMark, o: Plan
 /** Removes everything Future added, so the menu can be redrawn without duplicates. */
 export function clearPlanetMenu(doc: Document): void {
   doc
-    .querySelectorAll('.fut-res, .fut-line3, .fut-fleet, .fut-fleet-peek, .fut-moon-label, .fut-menu-bar, .fut-toolbar, .fut-settings, .fut-totals, .fut-nomoon, .fut-age, .fut-queue, .fut-plancol, #fut-plan-tip')
+    .querySelectorAll('.fut-res, .fut-line3, .fut-gate, .fut-fleet, .fut-fleet-peek, .fut-moon-label, .fut-menu-bar, .fut-toolbar, .fut-settings, .fut-totals, .fut-nomoon, .fut-age, .fut-queue, .fut-plancol, #fut-plan-tip')
     .forEach((n) => n.remove());
   doc.querySelectorAll('.fut-name').forEach((wrap) => wrap.replaceWith(...Array.from(wrap.childNodes)));
-  doc.querySelectorAll('.fut-row').forEach((n) => n.classList.remove('fut-row', 'fut-current', 'fut-has-flights'));
+  doc.querySelectorAll('.fut-row').forEach((n) => n.classList.remove('fut-row', 'fut-current', 'fut-has-flights', 'fut-gate-out'));
   doc.querySelectorAll<HTMLElement>('[data-fut-gate]').forEach((n) => {
     n.classList.remove('fut-gate-wait');
     delete n.dataset.futGate;
@@ -837,11 +850,6 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
         third.append(moving);
         entry.element.classList.add('fut-has-flights');
       }
-      const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
-      if (gateUntil && gateUntil > o.now) {
-        third.append(gateChip(doc, gateUntil, o, !!flights));
-        entry.element.classList.add('fut-has-flights');
-      }
       if (view.fleet) {
         const line = fleetLine(doc, planetBody, entry.moonId ? byId.get(entry.moonId) : undefined, o.locale, o.t);
         if (line) third.append(line);
@@ -914,6 +922,9 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       else entry.element.append(col);
     }
     entry.element.querySelectorAll<HTMLImageElement>('img.planetPic, img.icon-moon').forEach(guardSkin);
+    // Last, once the row has its final width: the tab measures where it lands.
+    const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
+    if (moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
   }
   const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
   fit();

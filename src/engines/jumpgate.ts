@@ -44,9 +44,3 @@ export function gateClock(until: number, now: number): string {
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
-
-/** The same in one unit, for a line shared with fleets in flight: "13m", under a minute "0:45". */
-export function gateShort(until: number, now: number): string {
-  const s = Math.max(0, Math.ceil((until - now) / 1000));
-  return s < 60 ? `0:${String(s).padStart(2, '0')}` : `${Math.ceil(s / 60)}m`;
-}
