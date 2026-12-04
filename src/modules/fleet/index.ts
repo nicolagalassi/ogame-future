@@ -430,7 +430,10 @@ function ruleBox(o: FleetOptions, section: ReserveSection, hint: string, fields:
     });
     inner.append(p);
     copy.setAttribute('aria-expanded', 'true');
-    p.querySelector<HTMLElement>('button')?.focus();
+    // It opens under the fields, often below the screen on a phone: bring it in sight.
+    p.scrollIntoView?.({ block: 'nearest' });
+    // Focus moves in only from the keyboard: after a mouse click the ring on «Tutti i pianeti» read as already chosen.
+    if (e.detail === 0) p.querySelector<HTMLElement>('button')?.focus();
   });
   head.append(iconEl(doc), mark, el(doc, 'h5', '', title), ruleBadge(o, section), copy);
   inner.append(el(doc, 'p', 'fut-fnote', hint), ...fields);
@@ -579,6 +582,8 @@ function copyPicker(o: FleetOptions, section: ReserveSection, save: () => void, 
       const name = el(doc, 'span', 'nm');
       name.append(el(doc, 'b', '', shortName(o, id)), el(doc, 'small', '', o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ''));
       const now = el(doc, 'span', `now${same.has(id) ? ' same' : isEmpty ? ' unset' : ''}`, same.has(id) ? t('fleet.copy.same') : ruleText(o, p, id, section));
+      // A long list of ships is cut on one line: the whole of it on hover.
+      now.title = ruleText(o, p, id, section);
       label.append(input, name, now);
       wrap.append(label);
       rows.push({ id, moon, empty: isEmpty, input });
@@ -603,9 +608,10 @@ function copyPicker(o: FleetOptions, section: ReserveSection, save: () => void, 
   if (moons.childElementCount) quick.append(button(doc, t('fleet.pickMoons'), () => pick((r) => r.moon)));
   if (!empty) quick.append(button(doc, t('fleet.copy.onlyEmpty'), () => pick((r) => r.empty)));
   quick.append(button(doc, t('fleet.pickNone'), () => pick(() => false)));
-  box.append(quick);
-  if (planets.childElementCount) box.append(el(doc, 'h6', '', t('dash.planets')), planets);
-  if (moons.childElementCount) box.append(el(doc, 'h6', '', t('dash.moons')), moons);
+  const scroll = el(doc, 'div', 'fut-fcopyscroll');
+  if (planets.childElementCount) scroll.append(el(doc, 'h6', '', t('dash.planets')), planets);
+  if (moons.childElementCount) scroll.append(el(doc, 'h6', '', t('dash.moons')), moons);
+  box.append(quick, scroll);
   box.addEventListener('change', count);
   go.addEventListener('click', (e) => {
     e.preventDefault();
@@ -708,7 +714,7 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
   for (const [use, cells] of Object.entries(RESERVE_USES) as [ReserveUse, (typeof RESERVE_USES)[ReserveUse]][]) {
     if (cells.group !== group) {
       group = cells.group;
-      const g = el(doc, 'div', 'fut-fuse group', t(`fleet.useGroup.${group}`));
+      const g = el(doc, 'div', 'fut-fuse sect', t(`fleet.useGroup.${group}`));
       g.setAttribute('role', 'row');
       table.append(g);
     }

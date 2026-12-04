@@ -381,8 +381,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fuse + .fut-fuse { border-top: 1px solid var(--line-soft); }
 .fut-fuse.head { min-height: 0; padding: 6px 10px 4px; background: var(--surface); color: var(--muted); font-size: 11px; }
 .fut-fuse.head span { text-align: center; }
-.fut-fuse.group { display: block; min-height: 0; padding: 8px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.fut-fuse.group + .fut-fuse { border-top: 0; }
+.fut-fuse.sect { display: block; min-height: 0; padding: 8px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.fut-fuse.sect + .fut-fuse { border-top: 0; }
 .fut-fuse .nm { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .fut-fuse .nm b { color: var(--text); font-size: 12px; }
 .fut-fuse .nm small { color: var(--muted); font-size: 11px; line-height: 1.35; }
@@ -392,8 +392,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fuse .cell.off { opacity: 0.4; }
 /* "Copia su…" of one rule, in its head; the picker opens under its fields. */
 .fut-frulehead .fut-fcopyopen { margin-left: auto; height: 28px; }
-.fut-frulehead .fut-fcopyopen[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.fut-fcopy { margin-top: 10px; padding: 10px 12px 12px; border-radius: 7px; background: var(--surface); }
+.fut-frulehead .fut-fcopyopen[aria-expanded="true"] { border-color: var(--accent); }
+.fut-fcopy { margin-top: 10px; padding: 10px 12px 12px; border-radius: 7px; background: var(--surface); transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+@starting-style { .fut-fcopy { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .fut-fcopy { transition: none; } }
 .fut-fcopy h6:first-child { margin: 0 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .fut-fcopysrc { margin: 0 0 8px; color: var(--text-2); font-size: 11px; }
 .fut-fnote.warn { margin: 0 0 8px; color: var(--warn); }
@@ -402,13 +404,18 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fcopyrow { display: grid; grid-template-columns: 18px minmax(110px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 10px; min-height: 40px; padding: 2px 10px; cursor: pointer; }
 .fut-fcopyrow + .fut-fcopyrow { border-top: 1px solid var(--line-soft); }
 @media (hover: hover) and (pointer: fine) { .fut-fcopyrow:hover { background: var(--hover); } }
-.fut-fcopyrow:has(input:checked) { background: var(--accent-soft); }
+/* The yellow checkbox already says chosen: no fill (Printed Edge Rule); thirteen filled rows read as a wall. */
+.fut-fcopyrow:active { background: var(--hover); }
 .fut-fcopyrow .nm { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .fut-fcopyrow .nm b { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .fut-fcopyrow .nm small { color: var(--muted); font-size: 11px; }
 .fut-fcopyrow .now { min-width: 0; overflow: hidden; color: var(--text-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .fut-fcopyrow .now.unset { color: var(--muted); font-style: italic; }
 .fut-fcopyrow .now.same { color: var(--fresh); }
+/* With thirty bodies the button would sit far below: only the list scrolls, the button stays right under it.
+   (The settings window clips its panel, so a sticky button cannot work there.) */
+.fut-fcopyscroll { max-height: min(55vh, 440px); margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.fut-fcopyscroll > h6:first-child { margin-top: 0; }
 .fut-fcopy .fut-factions { margin-top: 10px; }
 .fut-fbtn:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (pointer: coarse) { .fut-fcopyrow { min-height: 44px; } .fut-fcopyquick .fut-fbtn, .fut-frulehead .fut-fcopyopen { min-height: 36px; } }
@@ -417,6 +424,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
   .fut-fuse { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 6px; }
   .fut-fcopyrow { grid-template-columns: 18px minmax(0, 1fr); row-gap: 0; padding: 6px 10px; }
   .fut-fcopyrow .now { grid-column: 2; white-space: normal; }
+  /* «Valori per corpo» on its own line: beside it, Pianeti / Lune broke onto two lines. */
+  .fut-fbtop:has(> h5.fut-fsec) { flex-wrap: wrap; row-gap: 6px; }
+  .fut-fbtop > h5.fut-fsec { flex: 1 0 100%; }
 }
 .fut-feditor h6 { margin: 10px 0 4px; font-size: 11px; font-weight: 400; color: var(--muted); }
 .fut-fnote { margin: 6px 0 0; color: var(--muted); font-size: 11px; }

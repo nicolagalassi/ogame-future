@@ -736,8 +736,8 @@ describe('rules window', () => {
     const masters = [...root.querySelectorAll<HTMLButtonElement>('.fut-fmaster .switch')];
     expect(masters.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'true']);
     // Four headings, six actions; the collection always keeps the resources rule, «Ultima» loads none.
-    expect([...root.querySelectorAll('.fut-fuse.group')].map((g) => g.textContent)).toEqual(['fleet.useGroup.collect', 'fleet.useGroup.send', 'fleet.useGroup.plan', 'fleet.useGroup.game']);
-    const actions = [...root.querySelectorAll('.fut-fuse:not(.head):not(.group)')];
+    expect([...root.querySelectorAll('.fut-fuse.sect')].map((g) => g.textContent)).toEqual(['fleet.useGroup.collect', 'fleet.useGroup.send', 'fleet.useGroup.plan', 'fleet.useGroup.game']);
+    const actions = [...root.querySelectorAll('.fut-fuse:not(.head):not(.sect)')];
     expect(actions).toHaveLength(6);
     expect(actions[0]!.querySelectorAll('.cell')[1]!.textContent).toBe('fleet.use.always');
     expect(actions[3]!.querySelectorAll('.cell')[1]!.textContent).toBe('—');
@@ -748,7 +748,7 @@ describe('rules window', () => {
     expect(store.get<{ planIgnoreShips?: boolean }>('fleet.settings', {}).planIgnoreShips).toBe(true);
     expect(changed).toBe(1);
     // The whole tab is drawn again with the new state.
-    const plan = [...root.querySelectorAll('.fut-fuse:not(.head):not(.group)')][4]!;
+    const plan = [...root.querySelectorAll('.fut-fuse:not(.head):not(.sect)')][4]!;
     expect(plan.querySelector('.switch')!.getAttribute('aria-checked')).toBe('false');
     // A switch for every body turns the rule off; in the body its badge says so.
     (root.querySelector('.fut-fmaster .switch') as HTMLButtonElement).click();
