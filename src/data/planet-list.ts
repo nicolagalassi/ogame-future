@@ -96,3 +96,52 @@ export function currentBodyId(doc: Document): number | null {
   const id = Number(doc.querySelector('meta[name="ogame-planet-id"]')?.getAttribute('content'));
   return Number.isFinite(id) && id > 0 ? id : null;
 }
+
+/** One of the game's own links on its planet or moon card, and which page it opens. */
+export interface GameCardLink {
+  href: string;
+  text: string;
+  /** The page's `component` (overview, supplies, lfbuildings, facilities…); `jumpgate` for the moon's gate. */
+  page: string;
+}
+
+/** What the game's hover card on a planet or moon says: its plain lines (lifeform, size, fields, temperature) and its links. */
+export interface GameCard {
+  facts: string[];
+  links: GameCardLink[];
+}
+
+/**
+ * The game's card on a planet-list link, read from where the game keeps it: the `title` before its
+ * tooltip is built, `data-tooltip-title`, or the tooltip's own content after (as OGLight reads it).
+ * Text and addresses are copied out of a detached document, never inserted as HTML; only links to
+ * this game's own pages are kept, exactly as the game wrote them. Null when the game gave no card.
+ */
+export function readGameCard(link: HTMLElement | null): GameCard | null {
+  if (!link) return null;
+  const tippy = (link as HTMLElement & { _tippy?: { props?: { content?: unknown } } })._tippy?.props?.content;
+  const raw = [link.getAttribute('title'), link.getAttribute('data-tooltip-title'), typeof tippy === 'string' ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => s && s.includes('<'));
+  const View = link.ownerDocument.defaultView;
+  if (!raw || !View) return null;
+  const parsed = new View.DOMParser().parseFromString(raw, 'text/html');
+  const base = link.ownerDocument.location?.href || 'https://localhost/';
+  const origin = new URL(base).origin;
+  const links: GameCardLink[] = [];
+  for (const a of Array.from(parsed.querySelectorAll('a'))) {
+    // Out of the text either way: a link is never one of the card's lines.
+    a.remove();
+    let url: URL;
+    try {
+      url = new URL(a.getAttribute('href') ?? '', base);
+    } catch {
+      continue;
+    }
+    const page = url.searchParams.get('component');
+    if (url.origin !== origin || !page) continue;
+    links.push({ href: url.href, text: a.textContent?.trim() ?? '', page: url.searchParams.get('opengate') ? 'jumpgate' : page });
+  }
+  // The rest, line by line (the game separates them with <br>): the first is the name and coordinates.
+  parsed.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  const facts = (parsed.body.textContent ?? '').split('\n').map((s) => s.trim()).filter(Boolean).slice(1);
+  return { facts, links };
+}

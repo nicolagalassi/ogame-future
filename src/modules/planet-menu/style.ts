@@ -16,7 +16,7 @@ const MOON_W = 54;
 
 export const PLANET_MENU_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-#planetbarcomponent, .fut-totals, .fut-plan-tip { ${WINDOW_TOKENS} }
+#planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
 #planetbarcomponent.fut-wide #rechts,
 #planetbarcomponent.fut-wide #cutty,
 #planetbarcomponent.fut-wide #myPlanets { width: ${MENU_WIDTH}px !important; }
@@ -362,4 +362,48 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip .fut-pt-res { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font: 700 11px Consolas, monospace; }
 .fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
 .fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
+
+/* Future's planet card (card.ts): a popover on the board's terms. Head on the band, fields on --surface
+   with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
+   Opens left of the row, never over the moon or the banner. */
+.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: 6px; background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
+  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
+@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
+@keyframes fut-pc-fade { from { opacity: 0; } }
+.fut-pcard.fut-pc-instant { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
+.fut-pcard a { color: var(--link); text-decoration: none; }
+.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
+.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
+.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
+.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
+.fut-pc-who b { font: 600 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
+.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
+.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
+.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
+.fut-pc-h { display: block; margin-bottom: 3px; font: 600 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
+.fut-pcard a.fut-pc-h { color: var(--label); }
+.fut-pcard a.fut-pc-h::after { content: " ›"; }
+.fut-pc-act { margin: 0; padding: 0; list-style: none; }
+.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
+.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
+.fut-pc-act li.fut-pc-warn { color: var(--warn); }
+.fut-pc-mines { display: flex; gap: 14px; font: 600 16px/20px var(--display); font-variant-numeric: tabular-nums; }
+.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
+.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
+.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
+.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
+.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
+.fut-pc-lv b { font: 600 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
+.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
+.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
 `;

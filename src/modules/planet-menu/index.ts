@@ -24,20 +24,11 @@ import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
 import { gateClock, type GateTimers } from '../../engines/jumpgate';
+import { CARD_PARTS, isOn, type MenuSettings } from './prefs';
+import { buildCard, closeCard, watchPlanetCards, type CardLine } from './card';
+import { readGameCard, type GameCard } from '../../data/planet-list';
 
-export interface MenuSettings {
-  showTotals: boolean;
-  /** A pill under the resources with what the ships on that body are worth, in MSU. */
-  showFleet?: boolean;
-  /** The sum row of the totals: MSU (metal 1, crystal 1.5, deuterium 3) or the plain sum 1:1:1. */
-  totalView?: 'msu' | 'sum';
-  /** The game's own card when the pointer rests on a planet or moon (default on). */
-  gameTips?: boolean;
-  /** The player's own fleets in flight on each row's third line (default on). */
-  showFlights?: boolean;
-  /** A planet relocation in progress on its row's third line (default on). */
-  showMoves?: boolean;
-}
+export type { MenuSettings } from './prefs';
 
 /**
  * The game's hover card on the planet and moon links (a tippy tooltip with links that stays open):
@@ -101,6 +92,8 @@ export interface PlanetMenuOptions {
   gates?: GateTimers;
   /** Planet ids whose relocation an own fleet would break (still flying when it lands). */
   moveClash?: Set<string>;
+  /** A technology's name in the player's language (learned from the game first), for the card. */
+  techName?: (id: number) => string;
 }
 
 export interface PlanMark {
@@ -147,7 +140,7 @@ function iconButton(doc: Document, icon: keyof typeof ICONS, title: string, onCl
  * A body's numbers in one column: the three resources (planets get their storage fill painted
  * behind each number), then the fleet pill when asked for.
  */
-function resourceColumn(doc: Document, body: OwnBody | undefined, now: number, locale: string, withStorage: boolean, view: { fleet: boolean; t: PlanetMenuOptions['t'] }): HTMLElement {
+function resourceColumn(doc: Document, body: OwnBody | undefined, now: number, locale: string, withStorage: boolean): HTMLElement {
   const box = el(doc, 'span', 'fut-res');
   if (!body) {
     for (const cls of ['fut-m', 'fut-c', 'fut-d']) box.append(el(doc, 'span', `fut-cell ${cls} fut-missing`, '—'));
@@ -504,6 +497,7 @@ function showPlanTip(doc: Document, anchor: HTMLElement, mark: PlanMark, o: Plan
 
 /** Removes everything Future added, so the menu can be redrawn without duplicates. */
 export function clearPlanetMenu(doc: Document): void {
+  closeCard(doc);
   doc
     .querySelectorAll('.fut-res, .fut-line3, .fut-gate, .fut-fleet, .fut-fleet-peek, .fut-moon-label, .fut-menu-bar, .fut-toolbar, .fut-settings, .fut-totals, .fut-nomoon, .fut-age, .fut-queue, .fut-plancol, #fut-plan-tip')
     .forEach((n) => n.remove());
@@ -796,6 +790,55 @@ function fitFlights(doc: Document, line: HTMLElement): void {
   }
 }
 
+/** The game's card per link, read once while its text is still on the link and kept for later redraws. */
+const gameCards = new WeakMap<HTMLElement, GameCard | null>();
+function gameCardOf(link: HTMLElement): GameCard | null {
+  if (!gameCards.has(link) || !gameCards.get(link)) gameCards.set(link, readGameCard(link));
+  return gameCards.get(link) ?? null;
+}
+
+/**
+ * What is going on at a body, for the card: enemies landing, own fleets, constructions, the moon's gate,
+ * a relocation. Each time as when the card opens (no clock of its own: it is rebuilt on every opening).
+ */
+function activityOf(entry: PlanetListEntry, moon: boolean, o: PlanetMenuOptions): CardLine[] {
+  const now = Date.now();
+  const lines: CardLine[] = [];
+  const ev = o.events?.get(`${entry.coords}|${moon ? 'm' : 'p'}`);
+  if (ev?.attack != null) lines.push({ text: o.t('threat.attack', { time: clock(ev.attack, o.locale) }), tone: 'bad' });
+  if (ev?.spy != null) lines.push({ text: o.t('threat.spy', { time: clock(ev.spy, o.locale) }), tone: 'warn' });
+  for (const f of ev?.own ?? []) lines.push({ text: o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) }) });
+  const id = moon ? entry.moonId : entry.planetId;
+  for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now)}` });
+  const gate = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
+  if (gate && gate > now) lines.push({ text: `${o.t('planetMenu.gateWait', { time: new Date(gate).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) })} · ${gateClock(gate, now)}` });
+  const move = !moon && entry.planetId ? o.moves?.[String(entry.planetId)] : undefined;
+  const end = move ? move.end - (o.offset ?? 0) : 0;
+  if (move && end > now) {
+    const when = new Date(end).toLocaleString(o.locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    lines.push({ text: o.t('move.chip', { to: move.to, time: when }) });
+    const clash = o.moveClash?.has(String(entry.planetId));
+    if (clash || move.problem) lines.push({ text: clash ? o.t('move.clash') : move.problem!, tone: 'warn' });
+  }
+  return lines;
+}
+
+/** Builds Future's card for a planet or moon link of the list, from this redraw's data. */
+function cardBuilder(o: PlanetMenuOptions, byId: Map<number, OwnBody>): (link: HTMLAnchorElement) => HTMLElement | null {
+  const parts = o.settings.cardParts ?? CARD_PARTS;
+  const techName = o.techName ?? ((id: number) => String(id));
+  return (link) => {
+    const entry = o.entries.find((e) => e.planetLink === link || e.moonLink === link);
+    if (!entry) return null;
+    const moon = link === entry.moonLink;
+    const id = moon ? entry.moonId : entry.planetId;
+    const body = id ? byId.get(id) : undefined;
+    const pic = link.querySelector<HTMLImageElement>(moon ? 'img.icon-moon' : 'img.planetPic');
+    const name = (moon ? pic?.getAttribute('alt') || body?.name : entry.name) || entry.name;
+    return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf(entry, moon, o) }, { t: o.t, techName, parts });
+  };
+}
+
 export function renderPlanetMenu(o: PlanetMenuOptions): void {
   const { doc } = o;
   const list = doc.getElementById('planetList');
@@ -821,17 +864,22 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   const view = { fleet: o.settings.showFleet === true, t: o.t };
   list.style.removeProperty('--fut-row-h');
 
-  const gameTips = o.settings.gameTips !== false;
+  const cardMode = o.settings.card ?? 'future';
+  const showGate = isOn(o.settings, 'showGate');
   const crowded: HTMLElement[] = [];
   // Enemies landing: on the game's own planet and moon links, whichever layout is on.
   for (const entry of o.entries) {
     markThreat(entry.planetLink, o.events?.get(`${entry.coords}|p`), o);
     markThreat(entry.moonLink, o.events?.get(`${entry.coords}|m`), o);
-    markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : undefined, o);
+    if (showGate) markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : undefined, o);
+    // The game's card stays only when the player picked it; Future's card (or none) takes its place.
+    // Its text and links are read first, for Future's card.
+    for (const l of [entry.planetLink, entry.moonLink]) if (l) gameCardOf(l);
+    setGameTip(entry.planetLink, cardMode === 'game');
+    setGameTip(entry.moonLink, cardMode === 'game');
   }
+  watchPlanetCards(doc, list, cardMode === 'future' ? cardBuilder(o, byId) : null);
   for (const entry of roomy ? o.entries : []) {
-    setGameTip(entry.planetLink, gameTips);
-    setGameTip(entry.moonLink, gameTips);
     entry.element.classList.add('fut-row');
     if (entry.current) entry.element.classList.add('fut-current');
 
@@ -843,9 +891,9 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       // Third line: the fleet's worth (touch screens) and the fleets in flight, side by side so the row
       // keeps its height.
       const third = el(doc, 'span', 'fut-line3');
-      const flights = o.settings.showFlights === false ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
+      const flights = !isOn(o.settings, 'showFlights') ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : undefined, o);
       // A relocation leads the line; with fleets in flight it shrinks so they keep their room.
-      const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, o, !!flights);
+      const moving = !isOn(o.settings, 'showMoves') ? null : moveChip(doc, entry.planetId, o, !!flights);
       if (moving) {
         third.append(moving);
         entry.element.classList.add('fut-has-flights');
@@ -859,7 +907,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
         entry.element.classList.add('fut-has-flights');
       }
       if (third.childElementCount) wrap.append(third);
-      link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, true, view));
+      link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, isOn(o.settings, 'showStorage')));
       if (flights) crowded.push(flights);
       // The planet's fleet: on hover a veil over the whole planet, fading in from the planet's picture,
       // with the value on the right (pointer devices; touch screens keep the third line above). Only
@@ -867,10 +915,10 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       const pf = planetBody && view.fleet ? fleetValue(planetBody) : 0;
       if (pf) link.append(fleetPeek(doc, pf, o, 'fut-peek-planet'));
 
-      const age = ageBadge(doc, entry.planetId, o.visits, o.now, o.t);
+      const age = isOn(o.settings, 'showAge') ? ageBadge(doc, entry.planetId, o.visits, o.now, o.t) : null;
       if (age) link.append(age);
       // The game's wrench is hidden: the dots say what is being built, not only that something is.
-      const pq = queueDots(doc, entry.planetId ? activeItems(o.queues?.bodies[String(entry.planetId)], o.now) : [], entry.construction.planet, o.now, o.t, o.locale);
+      const pq = !isOn(o.settings, 'showQueues') ? null : queueDots(doc, entry.planetId ? activeItems(o.queues?.bodies[String(entry.planetId)], o.now) : [], entry.construction.planet, o.now, o.t, o.locale);
       if (pq) link.append(pq);
     }
 
@@ -878,7 +926,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     let gap: HTMLElement | null = null;
     if (moon) {
       const moonBody = entry.moonId ? byId.get(entry.moonId) : undefined;
-      moon.append(resourceColumn(doc, moonBody, o.now, o.locale, false, view));
+      moon.append(resourceColumn(doc, moonBody, o.now, o.locale, false));
       // The moon's fleet: its own veil, drawn to the left over the planet (style.ts), away from the pointer
       // that rests on the narrow moon tile. Sized to the planet when the moon is hovered or focused.
       const mf = moonBody && view.fleet ? fleetValue(moonBody) : 0;
@@ -892,9 +940,9 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
         moon.addEventListener('focus', fit);
         moon.append(peek);
       }
-      const age = ageBadge(doc, entry.moonId, o.visits, o.now, o.t);
+      const age = isOn(o.settings, 'showAge') ? ageBadge(doc, entry.moonId, o.visits, o.now, o.t) : null;
       if (age) moon.append(age);
-      const mq = queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
+      const mq = !isOn(o.settings, 'showQueues') ? null : queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
       if (mq) moon.append(mq);
     } else {
       // Keeps the planet columns aligned on planets without a moon.
@@ -924,7 +972,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     entry.element.querySelectorAll<HTMLImageElement>('img.planetPic, img.icon-moon').forEach(guardSkin);
     // Last, once the row has its final width: the tab measures where it lands.
     const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
-    if (moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
+    if (showGate && moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
   }
   const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
   fit();
@@ -935,7 +983,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   const colonies = (doc.getElementById('countColonies')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   list.before(toolbar(o, colonies));
 
-  if (o.snapshot && o.settings.showTotals) {
+  if (o.snapshot && isOn(o.settings, 'showTotals')) {
     // A small table: what the whole account holds now and makes in a day; MSU sums the three.
     const base = totals(o.snapshot, o.now);
     const perHour = base.perHour;

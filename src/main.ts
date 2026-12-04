@@ -39,7 +39,7 @@ import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, readA
 import { closeSettings, openSettings, type Section } from './modules/settings';
 import { FLEET_ZONES, GUIDE_PARAM, guideFromUrl, guideHere, guidePanel, guideUrl, offerGuides, startGuide, startWhenReady, type GuideDeps, type GuideId } from './modules/guide';
 import { dayFigures, openDashboard } from './modules/dashboard';
-import { TECH_NAMES_KEY, learnTechNames, type TechNames } from './data/tech-names';
+import { TECH_NAMES_KEY, learnTechNames, techName, type TechNames } from './data/tech-names';
 import { readTechList } from './data/tech-details';
 import { LF_LOCKED_KEY, LF_SLOTS_KEY, readLfLocked, readLfSlots, rememberLfSlots, type LfLocked, type LfSlots } from './data/lf-slots';
 import { LF_LEVELS_KEY, readLfLevels, type LfLevels } from './data/lf-production';
@@ -65,6 +65,7 @@ import { openJournal } from './modules/messages/journal-view';
 import { isHighscorePage, watchHighscore } from './modules/highscore';
 import { bellButton, clockOffset, startReminders, watchEventList } from './modules/reminders';
 import { renderPlanetMenu, watchPlanetBar, type MenuSettings, type PlanMark } from './modules/planet-menu';
+import { loadMenuSettings, saveMenuSettings } from './modules/planet-menu/prefs';
 import { fleetsAfterMove, PLANET_MOVES_KEY, readPlanetMove, recordPlanetMove, type PlanetMoves } from './data/planet-move';
 import { decorateOverviewMove, moveBell, moveReminder } from './modules/planet-move';
 import { techIcons } from './data/tech-icons';
@@ -229,15 +230,7 @@ async function bootstrap(): Promise<void> {
   });
 
   const deps = { guard, store, session: window.sessionStorage };
-  let settings: MenuSettings = {
-    showTotals: store.get<boolean>('planetMenu.totals', true),
-    showFleet: store.get<boolean>('planetMenu.fleet', false),
-    totalView: store.get<string>('planetMenu.totalView', 'msu') === 'sum' ? 'sum' : 'msu',
-    // The game's own card on planets and moons (on unless the player switched it off).
-    gameTips: store.get<boolean>('planetMenu.gameTips', true),
-    showFlights: store.get<boolean>('planetMenu.flights', true),
-    showMoves: store.get<boolean>('planetMenu.moves', true),
-  };
+  let settings: MenuSettings = loadMenuSettings(store);
   /** Per planned body: what is planned and where its resources stand (shown in the planet list). */
   const planMarks = (): Record<string, PlanMark> => {
     const plan = store.get<Plan>(PLAN_KEY, {});
@@ -298,12 +291,7 @@ async function bootstrap(): Promise<void> {
         settings,
         onChange: (next) => {
           settings = next;
-          store.set('planetMenu.totals', next.showTotals);
-          store.set('planetMenu.fleet', next.showFleet === true);
-          store.set('planetMenu.totalView', next.totalView ?? 'msu');
-          store.set('planetMenu.gameTips', next.gameTips !== false);
-          store.set('planetMenu.flights', next.showFlights !== false);
-          store.set('planetMenu.moves', next.showMoves !== false);
+          saveMenuSettings(store, next);
           draw();
         },
       },
@@ -470,6 +458,7 @@ async function bootstrap(): Promise<void> {
       now: Date.now(),
       locale,
       t,
+      techName: (id) => techName(id, locale, techNames, t),
       onOpenSettings: (ctx) => {
         menuCtx = ctx;
         openFutureSettings();

@@ -18,7 +18,8 @@ const KEY = /^(future:[^:]+:\d+):(.+)$/;
 
 /** Views and choices with nothing of the old universe in them: copied as they are, over this universe's. */
 export const CARRY_COPY = [
-  'planetMenu.totals', 'planetMenu.fleet', 'planetMenu.totalView', 'planetMenu.gameTips',
+  'planetMenu.totals', 'planetMenu.fleet', 'planetMenu.totalView', 'planetMenu.gameTips', 'planetMenu.card', 'planetMenu.cardParts',
+  'planetMenu.flights', 'planetMenu.moves', 'planetMenu.storage', 'planetMenu.age', 'planetMenu.queues', 'planetMenu.gate',
   'keys.map', 'keys.touch', 'msg.expStyle', 'msg.fold', 'spy.view', 'spy.shared', 'galaxy.bigDebris',
   'exp.kind', 'exp.period', 'settings.tab', 'sim.tool', 'remind.desktop', 'dash.rates', 'dash.investExclude',
 ];
