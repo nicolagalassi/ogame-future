@@ -4,7 +4,7 @@
  * The game positions everything absolutely with its own rules, so ours use two ids
  * plus !important on layout properties to win reliably.
  */
-import { RES_COLORS, STATE_COLORS, WINDOW_TOKENS } from '../../core/sheet';
+import { RES_COLORS, STATE_COLORS, themed, tint, WINDOW_TOKENS } from '../../core/sheet';
 /** Width of the side-by-side menu (tolerated OGLight uses 208px; ours is a bit wider for larger text). */
 export const MENU_WIDTH = 225;
 /** Native width of the planet column (#rechts) in OGame 13. */
@@ -60,7 +60,7 @@ ${L} .planetBarSpaceObjectHighlightContainer { display: none !important; }
 ${L} a.planetlink img.planetPic { position: static !important; width: 40px !important; height: 40px !important; margin: 0 !important; }
 ${L} .fut-name {
   position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
-  text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 6px #000;
+  text-shadow: 0 1px 2px ${themed('shade')}, 0 0 4px ${themed('shade')}, 0 0 6px ${themed('shade')};
 }
 ${L} .fut-name .planet-name,
 ${L} .fut-name .planet-koords {
@@ -71,19 +71,19 @@ ${L} .fut-name .planet-koords {
 /* Name, coordinates and fleet in the board's face, like the figures: one row, one font. */
 /* Name and coordinates: two lines, larger. The fleet line shows in the coordinates' place on hover
    (pointer devices), or as a third line on touch screens (below). */
-${L} .fut-name .planet-name { font: 600 14px/16px var(--display) !important; color: var(--text) !important; }
+${L} .fut-name .planet-name { font: var(--fut-t-display-weight, 600) 14px/16px var(--display) !important; color: var(--text) !important; }
 ${L} .fut-name .planet-koords { font: 400 12px/14px var(--display) !important; font-variant-numeric: tabular-nums; color: var(--text-2) !important; }
 
 /* Resources: one per line (metal, crystal, deuterium), in the board's condensed figures (DESIGN.md). */
 ${L} .fut-res {
   position: relative; flex-shrink: 0; width: 42px; display: flex; flex-direction: column; justify-content: center;
-  gap: 0; font: 600 condensed 12px/12px var(--display); font-variant-numeric: tabular-nums; text-align: right;
+  gap: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/12px var(--display); font-variant-numeric: tabular-nums; text-align: right;
 }
 ${L} .fut-cell { display: block; padding: 0 2px; border-radius: calc(2px * var(--fut-t-round, 1)); white-space: nowrap; overflow: hidden; }
 /* Storage fill painted behind the number (planets only): no extra space needed. */
 ${L} .fut-cell.fut-has-fill {
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
-    rgba(255,255,255,0.04) var(--fut-fill)) !important;
+    ${tint('glare', 4)} var(--fut-fill)) !important;
 }
 ${L} .fut-m, .fut-totals .fut-m .fut-tname { color: ${RES_COLORS.metal}; }
 ${L} .fut-c, .fut-totals .fut-c .fut-tname { color: ${RES_COLORS.crystal}; }
@@ -114,8 +114,8 @@ ${L} .fut-fleet-peek {
   background: linear-gradient(90deg, rgba(13,21,34,0.15) 0%, rgba(13,21,34,0.78) 38%, rgba(13,21,34,0.94) 70%);
   pointer-events: none; animation: fut-peek-in 140ms ease-out;
 }
-${L} .fut-peek-v { display: inline-flex; align-items: center; gap: 5px; font: 600 15px/1 var(--display); font-variant-numeric: tabular-nums;
-  color: #F2A3A3; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+${L} .fut-peek-v { display: inline-flex; align-items: center; gap: 5px; font: var(--fut-t-display-weight, 600) 15px/1 var(--display); font-variant-numeric: tabular-nums;
+  color: #F2A3A3; white-space: nowrap; text-shadow: 0 1px 2px ${themed('shade')}; }
 ${L} .fut-peek-moonmark { display: inline-flex; margin-left: -2px; color: #D8A0A0; }
 /* The moon's veil: right edge on the moon tile's left edge, as wide as the planet (set on hover, see index.ts). */
 ${L} .fut-peek-moon { left: auto; right: calc(100% + 1px); width: var(--fut-peek-w, 170px); box-sizing: border-box; }
@@ -135,7 +135,7 @@ ${L} .fut-line3 .fut-fleet { flex: none; margin-top: 0; }
 /* Fleets in flight from or to this row: the mission's glyph in its colour (expedition blue, transport and
    deploy green, the rest silver), the way (→ leaving, ← coming back, ↓ arriving here), how many when more
    than one; the moon's after a moon mark. Details in the tooltip. */
-${L} .fut-flights { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 1px; font: 600 11px/12px var(--display); white-space: nowrap; }
+${L} .fut-flights { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 1px; font: var(--fut-t-display-weight, 600) 11px/12px var(--display); white-space: nowrap; }
 ${L} .fut-fl { display: inline-flex; align-items: center; gap: 1px; color: var(--tone, var(--text-2)); }
 ${L} .fut-fl svg { flex: none; }
 ${L} .fut-fl .w { display: inline-flex; }
@@ -151,7 +151,7 @@ ${L} .fut-fl-more { color: var(--text-2); }
 /* A relocation in progress: the move glyph and the time left (the pawn yellow; the warning colour when the game reports a problem),
    then the bell that reminds an hour before arrival. Details in the tooltip. */
 ${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-top: 1px; }
-${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: var(--fut-t-display-weight, 600) 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 ${L} .fut-move svg { flex: none; stroke-width: 2.6; }
 ${L} .fut-move-warn { color: var(--warn); }
 /* A jump gate recharging: the gate glyph and the time left in the plan's blue ("not yet"), ticking by the second,
@@ -170,7 +170,7 @@ ${L} .fut-gate {
 ${L} .fut-gate svg { flex: none; fill: currentColor; }
 ${L} a.moonlink .fut-gate.fut-gate-in {
   left: 20px; right: 1px; top: 0; bottom: 0; transform: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
-  flex-direction: column; justify-content: center; gap: 1px; font: 700 condensed 12px/12px var(--display);
+  flex-direction: column; justify-content: center; gap: 1px; font: 700 var(--fut-t-display-stretch, condensed) 12px/12px var(--display);
 }
 ${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
 #planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
@@ -203,11 +203,11 @@ ${L} .fut-nomoon { flex-shrink: 0; width: ${MOON_W}px; border-left: 1px solid va
 /* Only in Future's side-by-side menu: in the game's own layout the moon link is placed absolutely. */
 ${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
 #planetbarcomponent #planetList a.fut-attack {
-  background: rgba(239, 106, 96, 0.24) !important; box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 0 0 18px rgba(239, 106, 96, 0.6) !important; }
+  background: ${tint('bad', 24)} !important; box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 0 0 18px ${tint('bad', 60)} !important; }
 #planetbarcomponent #planetList a.fut-spy {
-  background: rgba(239, 106, 96, 0.14) !important; box-shadow: inset 0 0 0 2px rgba(239, 106, 96, 0.85), inset 0 0 12px rgba(239, 106, 96, 0.35) !important; }
+  background: ${tint('bad', 14)} !important; box-shadow: inset 0 0 0 2px ${tint('bad', 85)}, inset 0 0 12px ${tint('bad', 35)} !important; }
 #planetbarcomponent #planetList a.active.fut-attack, #planetbarcomponent #planetList a.active.fut-spy {
-  box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px rgba(239, 106, 96, 0.6) !important; }
+  box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px ${tint('bad', 60)} !important; }
 /* The arrival time, for screen readers only: nothing is drawn over the skin. */
 #planetbarcomponent .fut-threat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -219,7 +219,7 @@ ${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
 
 /* Selection: the body you are on (planet OR moon) gets a cyan frame and a bar on the left. */
 ${L} a.planetlink.active, ${L} a.moonlink.active {
-  background: rgba(79,209,232,0.18) !important; box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent) !important;
+  background: ${tint('signal', 18)} !important; box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent) !important;
 }
 ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 
@@ -245,7 +245,7 @@ ${L} .fut-plancol > :last-child { border-top: 1px solid var(--line-soft); }
    orange = resources missing, blue = on their way, amber = landed (not read yet), green = all there, grey = unknown.
    The number and the hover card carry the state too, so it is never colour alone. */
 ${L} .fut-plan { display: flex; align-items: center; justify-content: center;
-  font: 600 condensed 13px/1 var(--display); color: var(--st); box-shadow: inset 2px 0 0 var(--st); cursor: pointer; outline: none; --st: var(--muted); }
+  font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1 var(--display); color: var(--st); box-shadow: inset 2px 0 0 var(--st); cursor: pointer; outline: none; --st: var(--muted); }
 @media (hover: hover) and (pointer: fine) { ${L} .fut-plan:hover { background: var(--hover); } }
 ${L} .fut-plan:active, ${L} .fut-plan:focus-visible { background: var(--hover); }
 ${L} .fut-plan:focus-visible { box-shadow: inset 2px 0 0 var(--st), inset 0 0 0 1px var(--accent); }
@@ -288,7 +288,7 @@ ${L} .smallplanet a.alert {
 #planetbarcomponent .fut-cell-t { display: flex; align-items: center; gap: 5px; min-width: 0; }
 #planetbarcomponent .fut-cell-i { flex: none; display: inline-flex; color: var(--on-band); }
 #planetbarcomponent .fut-cell-k { min-width: 0; font: 11px/12px var(--body); color: var(--on-band); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#planetbarcomponent .fut-cell-v { min-width: 0; font: 600 condensed 15px/16px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#planetbarcomponent .fut-cell-v { min-width: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/16px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #planetbarcomponent .fut-cell-v small { margin-left: 2px; font: 11px/14px var(--body); color: var(--on-band); font-weight: 400; }
 #planetbarcomponent .fut-cell-v.fut-warn { color: var(--warn); } #planetbarcomponent .fut-cell-v.fut-ok { color: var(--ok); }
 /* Sync and settings side by side, each a full-height key: stacked they were 20px tall, too small to hit (Nicola). */
@@ -324,14 +324,14 @@ ${L} .smallplanet a.alert {
 .fut-totals .fut-tname { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .fut-totals .fut-tico { flex: none; display: inline-flex; width: 13px; justify-content: center; }
 .fut-totals .fut-tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
-.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: 600 condensed 14px var(--display); }
-.fut-totals .fut-tnum:last-child { color: var(--label); font: 400 condensed 13px var(--display); }
+.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
+.fut-totals .fut-tnum:last-child { color: var(--label); font: 400 var(--fut-t-display-stretch, condensed) 13px var(--display); }
 /* The total: printed on the band, like the board's score line. */
 .fut-totals .fut-msu { margin: 4px 0 2px; padding-top: 4px; padding-bottom: 4px; background: var(--band-2); }
 .fut-totals .fut-msu .fut-tname, .fut-totals .fut-msu .fut-tlabel { color: var(--text); font-weight: 600; }
 .fut-totals .fut-msu .fut-tico { color: var(--on-band); }
 .fut-totals .fut-msu .fut-tnum { font-size: 15px; }
-.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: 600 condensed 13px var(--display); }
+.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
 #planetbarcomponent:not(.fut-wide) .fut-totals { padding: 0 0 4px; }
 #planetbarcomponent:not(.fut-wide) .fut-totals .fut-trow { padding-left: 4px; padding-right: 4px; }
 #planetbarcomponent:not(.fut-wide) .fut-totals .fut-trow { grid-template-columns: 13px minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
@@ -341,11 +341,11 @@ ${L} .smallplanet a.alert {
 /* The plan's hover card, in the game's tooltip style (dark blue gradient, thin frame, centred title). */
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
   border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
-  box-shadow: 0 6px 18px rgba(0,0,0,0.6); color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
+  box-shadow: 0 6px 18px ${tint('shade', 60)}; color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
 .fut-plan-tip .fut-pt-head { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
 .fut-info-tip .fut-pt-items li { color: var(--text-2); }
 ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
-.fut-plan-tip .fut-pt-head b { color: #fff; font-size: 13px; }
+.fut-plan-tip .fut-pt-head b { color: ${themed('glare')}; font-size: 13px; }
 .fut-plan-tip .fut-pt-head span { color: var(--muted); font-size: 10px; }
 .fut-plan-tip .fut-pt-title { display: flex; align-items: center; gap: 5px; padding: 4px 0 3px; border-top: 1px solid var(--line-strong); color: var(--label); font-weight: 700; }
 .fut-plan-tip .fut-pt-items { margin: 0 0 6px; padding: 0; list-style: none; }
@@ -367,7 +367,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
    with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
    Opens left of the row, never over the moon or the banner. */
 .fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint('shade', 60)};
   color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
   animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
 @keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
@@ -380,25 +380,25 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
 .fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
-.fut-pc-who b { font: 600 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
 .fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
 .fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
 .fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
-.fut-pc-h { display: block; margin-bottom: 3px; font: 600 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
+.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
 .fut-pcard a.fut-pc-h { color: var(--label); }
 .fut-pcard a.fut-pc-h::after { content: " ›"; }
 .fut-pc-act { margin: 0; padding: 0; list-style: none; }
 .fut-pc-act li { padding: 1px 0; color: var(--text-2); }
 .fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
 .fut-pc-act li.fut-pc-warn { color: var(--warn); }
-.fut-pc-mines { display: flex; gap: 14px; font: 600 16px/20px var(--display); font-variant-numeric: tabular-nums; }
+.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
 .fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
 .fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
 .fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
 .fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
 .fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
-.fut-pc-lv b { font: 600 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
 .fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }

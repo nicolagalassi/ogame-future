@@ -1,4 +1,4 @@
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { FLAG_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Mark picker shared by every page: a flag next to a player. Click opens the choice, shift+click
  * repeats the last one used (as OGLight). Every picker for the same player on the page is repainted together.
@@ -12,7 +12,6 @@ import { FLAGS, flagPlayer, loadMarks, MARKS_KEY, type Flag, type Marks } from '
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-export const FLAG_COLORS: Record<Flag, string> = { watch: '#4FD1E8', target: '#FF7A7A', farm: '#7BC47F', danger: '#F5B547', friend: '#7FB8FF', trade: '#B58CDB', ptre: '#3FC9A0' };
 
 /**
  * The marks drawn solid (24×24, filled with currentColor), a second tone where it helps, instead of
@@ -50,13 +49,13 @@ export const MARKS_CSS = `
 .fut-mk, #fut-mk-pop { ${WINDOW_TOKENS} }
 .fut-mk { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin: 0 2px; padding: 0;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--quiet); cursor: pointer; vertical-align: middle; }
-.fut-mk .fut-mk-ico { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); transition: transform 120ms ease-out; }
+.fut-mk .fut-mk-ico { filter: drop-shadow(0 1px 1px ${tint('shade', 70)}); transition: transform 120ms ease-out; }
 .fut-mk:hover, .fut-mk:focus-visible { color: var(--text-2); outline: none; }
 .fut-mk:hover .fut-mk-ico, .fut-mk:focus-visible .fut-mk-ico { transform: scale(1.15); }
 .fut-mk:focus-visible { box-shadow: 0 0 0 1px var(--quiet); }
 .fut-mk.on { background: none; }
 #fut-mk-pop { position: fixed; z-index: 1000003; display: flex; gap: 3px; padding: 5px; border: 1px solid var(--line-strong); border-radius: calc(8px * var(--fut-t-round, 1));
-  background: var(--raised); box-shadow: 0 8px 22px rgba(0,0,0,0.55); font: 11px Verdana, Arial, sans-serif; }
+  background: var(--raised); box-shadow: 0 8px 22px ${tint('shade', 55)}; font: 11px Verdana, Arial, sans-serif; }
 #fut-mk-pop button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line);
   border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); cursor: pointer; }
 #fut-mk-pop button:hover, #fut-mk-pop button:focus-visible { border-color: currentColor; outline: none; }

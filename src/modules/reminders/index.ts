@@ -1,4 +1,4 @@
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { themed, tint, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Manual reminders on the page.
  *
@@ -45,13 +45,13 @@ function toastHost(doc: Document): ShadowRoot {
   const style = doc.createElement('style');
   style.textContent = `
 .stack { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
-.toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: calc(10px * var(--fut-t-round, 1)); background: #111B2A; border: 1px solid #4FD1E8;
-  color: #E6EDF5; font: 13px Arial, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
-.toast svg { flex-shrink: 0; margin-top: 1px; color: #4FD1E8; }
+.toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: calc(10px * var(--fut-t-round, 1)); background: #111B2A; border: 1px solid ${themed('signal')};
+  color: #E6EDF5; font: 13px Arial, sans-serif; box-shadow: 0 8px 24px ${tint('shade', 50)}; }
+.toast svg { flex-shrink: 0; margin-top: 1px; color: ${themed('signal')}; }
 .toast b { display: block; margin-bottom: 2px; }
 .toast span { color: #8A9BB0; font-size: 12px; }
 .toast button { margin-left: auto; height: 24px; padding: 0 10px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid #1F2C40; background: #0A111C; color: #E6EDF5; cursor: pointer; font: 12px Arial, sans-serif; }
-.toast button:hover, .toast button:focus-visible { border-color: #4FD1E8; }`;
+.toast button:hover, .toast button:focus-visible { border-color: ${themed('signal')}; }`;
   const stack = doc.createElement('div');
   stack.className = 'stack';
   root.append(style, stack);

@@ -7,7 +7,7 @@
  * card opens (hover intent) keeps a pointer sweeping down a list from asking for every row; it is UI
  * timing for what the player points at, never a game action nor a repeated call.
  */
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
 import type { NetworkGuard } from '../../core/guard';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
@@ -30,24 +30,24 @@ const INTENT_MS = 180;
 
 /** Categories in the card, as the side bar's player sheet colours them. */
 const LOOK: [ScoreType, IconName, string][] = [
-  ['total', 'star', '#F5B547'], ['economy', 'swap', '#7FB8FF'], ['research', 'eye', '#4FE0B0'],
-  ['lifeform', 'user', '#E58CDB'], ['military', 'fleet', '#FF7A7A'],
+  ['total', 'star', SCORE_COLORS.total], ['economy', 'swap', SCORE_COLORS.economy], ['research', 'eye', SCORE_COLORS.research],
+  ['lifeform', 'user', SCORE_COLORS.lifeform], ['military', 'fleet', SCORE_COLORS.military],
 ];
 
 const CSS = `
 #${CARD_ID} { ${WINDOW_TOKENS} }
 #${CARD_ID} {
   position: fixed; z-index: 1000002; width: 260px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: calc(8px * var(--fut-t-round, 1));
-  background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); font: 12px/16px var(--body); color: var(--text-2);
+  background: var(--bg); box-shadow: 0 10px 30px ${tint('shade', 60)}; font: 12px/16px var(--body); color: var(--text-2);
   text-align: left; pointer-events: none;
 }
 #${CARD_ID} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text); }
 #${CARD_ID} h4 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#${CARD_ID} h4 .rank { margin-left: auto; color: var(--accent); font: 600 condensed 14px var(--display); font-variant-numeric: tabular-nums; }
+#${CARD_ID} h4 .rank { margin-left: auto; color: var(--accent); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); font-variant-numeric: tabular-nums; }
 #${CARD_ID} table { width: 100%; border-collapse: collapse; }
 #${CARD_ID} td { padding: 2px 0; border-bottom: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #${CARD_ID} td .k { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
-#${CARD_ID} td + td { text-align: right; color: var(--text); font: 600 condensed 14px/18px var(--display); }
+#${CARD_ID} td + td { text-align: right; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/18px var(--display); }
 #${CARD_ID} td.r { color: var(--accent); padding-left: 10px; font-weight: 400; }
 /* Fleet and defences under Militare: indented and quieter, an estimate without a rank. */
 #${CARD_ID} tr.sub td { color: var(--muted); font-size: 11px; }

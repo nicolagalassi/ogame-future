@@ -1,4 +1,4 @@
-import { toneRules, WINDOW_TOKENS } from '../../core/sheet';
+import { MISSION_TONES, tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 /**
  * Shortcuts, as in OGLight: one key or one tap = one action of the player (switch planet, prepare a
@@ -210,7 +210,7 @@ const TOUCH_CSS = `
 #${TOUCH_ID} { position: fixed; left: 0; top: 0; z-index: 1000000; box-sizing: border-box; transform-origin: 0 0;
   display: flex; align-items: center; gap: 8px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: var(--raised); box-shadow: inset 0 2px 0 var(--line-strong);
-  font: 600 13px/1.2 var(--display); color: var(--text-2); }
+  font: var(--fut-t-display-weight, 600) 13px/1.2 var(--display); color: var(--text-2); }
 /* The keys scroll sideways: the faded right edge says there are more. */
 #${TOUCH_ID} .keys { flex: 1; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
@@ -227,7 +227,7 @@ const TOUCH_CSS = `
 @media (pointer: coarse) { #${TOUCH_ID} button .k { display: none; } #${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 0; } }
 /* Named fleet keys: glyph over its name, wider, so each one reads and takes a thumb. */
 #${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
-#${TOUCH_ID} button.named .tn { font: 600 11px/1 var(--display); white-space: nowrap; }
+#${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
 #${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
 #${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
 #${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
@@ -248,7 +248,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 .fut-touch-pad { height: 72px; }
 /* A message carried by the bar, standing on top of its keys (it scales and moves with the bar). */
 #${TOUCH_ID} .note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px rgba(0, 0, 0, 0.6); color: var(--text); font: 600 14px/1.3 var(--display); }
+  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint('shade', 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
 #${TOUCH_ID} .note .q { flex: 1 1 200px; }
 #${TOUCH_ID} .note .q b, #${TOUCH_ID} .note .q .l { display: block; }
 #${TOUCH_ID} .note .q .l { font-weight: 400; color: var(--text-2); }

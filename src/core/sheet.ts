@@ -5,22 +5,68 @@
  * Each window adds only its own rules and sets its width with `--panel-w`.
  */
 /**
+ * Every colour a theme may change (DESIGN.md «Theme hooks»), with today's value. The board's tokens come
+ * first; then roles shared by several surfaces that are no token of the board: shade (shadows and text
+ * halos), glare (white sheen and rules), signal (cyan: own and highlighted rows, reminders), amber.
+ */
+const THEME_COLORS = {
+  bg: '#0F141B', surface: '#1A2230', raised: '#151C26', band: '#152036', 'band-2': '#1C2940', 'band-hover': '#29395A',
+  line: '#263142', 'line-soft': '#1D2531', faint: '#4A5566', 'line-strong': '#33415A', 'line-hover': '#56657C', 'accent-line': '#8A7420', hover: '#212B3A',
+  text: '#ECE6D6', 'text-2': '#D2CCBE', label: '#A9B2BE', muted: '#9AA3AE', quiet: '#8A95A3', 'on-band': '#D3DAE4',
+  accent: '#F2D04A', 'accent-hi': '#F7DF7A', 'on-accent': '#1A1606', 'accent-soft': '#2A2614', link: '#8FB4D8', selection: '#5A4E1A',
+  ok: '#7BC47F', warn: '#F08A3C', bad: '#EF6A60',
+  shade: '#000000', glare: '#FFFFFF', signal: '#4FD1E8', amber: '#F5B547',
+} as const;
+/**
+ * Every other value a theme may change. Some are written out in the module styles rather than through
+ * `themed()`, because they sit inside longer values: `calc(<n>px * var(--fut-t-round, 1))` for every
+ * corner (0 square, 1 today, 2 rounder) and `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch,
+ * condensed)` in the display face's font shorthands. `display-case` and `display-tracking` fall back to
+ * `revert`: headings keep inheriting, buttons keep the browser's reset.
+ */
+const THEME_KNOBS = {
+  scrim: 'rgba(4,6,10,0.74)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.6)', round: '1',
+  'zone-radius': '0', 'zone-outline': 'none', 'panel-outline': 'none', 'tab-mark': '3px',
+  'act-fill': 'var(--accent)', 'act-text': 'var(--on-accent)', 'act-fill-hover': 'var(--accent-hi)',
+  display: `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`,
+  body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  'display-weight': '600', 'display-stretch': 'condensed', 'display-case': 'revert', 'display-tracking': 'revert',
+} as const;
+export type ThemeColor = keyof typeof THEME_COLORS;
+export type ThemeKey = ThemeColor | keyof typeof THEME_KNOBS;
+/** Today's value of every hook: the whole contract between Future and a theme. */
+export const THEME_DEFAULTS: Readonly<Record<ThemeKey, string>> = { ...THEME_COLORS, ...THEME_KNOBS };
+
+/**
  * A value a theme may change. A theme is one style on the document that sets `--fut-t-<name>` on :root;
  * custom properties inherit into every shadow root (and `all: initial` does not reset them), so the
  * windows, the planet menu and the inbox all follow it at once. Without a theme the value after the comma
- * is today's look, unchanged. Shape knobs need no token: `--fut-t-round` scales every corner in place
- * (`calc(4px * var(--fut-t-round, 1))`: 0 square, 1 today, 2 rounder).
+ * is today's look, unchanged. It needs no token in scope, so it works in any stylesheet.
  * Resource, queue and age colours are never themed (DESIGN.md, Product Truth Rule).
  */
-export const themed = (name: string, value: string): string => `var(--fut-t-${name}, ${value})`;
-/** `--name: <themed value>;` for each entry. */
-const tokens = (values: Record<string, string>): string => Object.entries(values).map(([k, v]) => `--${k}: ${themed(k, v)};`).join(' ');
+export const themed = (name: ThemeKey): string => `var(--fut-t-${name}, ${THEME_DEFAULTS[name]})`;
+/** A theme colour at `pct`% opacity (rgba of the same colour, computed identically). */
+export const tint = (name: ThemeColor, pct: number): string => `color-mix(in srgb, ${themed(name)} ${pct}%, transparent)`;
+/** `--name: <themed value>;` for each name. */
+const tokens = (...names: ThemeKey[]): string => names.map((k) => `--${k}: ${themed(k)};`).join(' ');
 
-/** Resource colours, the same in the planet menu, the windows and the inbox. */
-export const RES_COLORS = { metal: '#B8C2CC', crystal: '#7FB8FF', deuterium: '#4FE0B0', darkMatter: '#B58CDB', food: '#D6A8C8' };
+/** Resource colours, the same in the planet menu, the windows and the inbox; energy as the game's own yellow. */
+export const RES_COLORS = { metal: '#B8C2CC', crystal: '#7FB8FF', deuterium: '#4FE0B0', darkMatter: '#B58CDB', food: '#D6A8C8', energy: '#F5D547' };
+
+/** Age of a reading (galaxy, targets, planets, server response): fixed, like the resources. */
+export const AGE_COLORS = { fresh: '#38C56E', warm: '#E3BB28', old: '#EF7676' };
+
+/** One colour per player mark, the same on every page (chosen by meaning, not by theme). */
+export const FLAG_COLORS = { watch: '#4FD1E8', target: '#FF7A7A', farm: '#7BC47F', danger: '#F5B547', friend: '#7FB8FF', trade: '#B58CDB', ptre: '#3FC9A0' } as const;
+
+/** Species chips on the Dashboard, one colour each (Nicola: humans green, Rock'tal orange, Mecha blue, Kaelesh violet). */
+export const SPECIES_COLORS = ['#7ED48C', '#F2A15C', '#7DB0F2', '#BB9EF2'] as const;
+
+/** One colour per score category (player card, side panel of targets), and the fleet's own figure. */
+export const SCORE_COLORS = { total: '#F5B547', economy: '#7FB8FF', research: '#4FE0B0', lifeform: '#E58CDB', military: '#FF7A7A', ships: '#C9D4E2' } as const;
 
 /** State colours, one value each everywhere: the player's yellow pawn = chosen / you are here, green = fine (not the deuterium green), orange = look at it, red = missing or lost. */
-export const STATE_COLORS = { accent: themed('accent', '#F2D04A'), ok: themed('ok', '#7BC47F'), warn: themed('warn', '#F08A3C'), bad: themed('bad', '#EF6A60') };
+export const STATE_COLORS = { accent: themed('accent'), ok: themed('ok'), warn: themed('warn'), bad: themed('bad') };
 
 /** One colour per kind of fleet action, the same on the fleet page and the touch bar (Nicola): blue the
  *  expedition as the game, violet the fleetsave (a colour the game does not use), green Accentra. */
@@ -47,18 +93,18 @@ export const PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --di
  * Age of a reading (galaxy, targets, planets): --fresh, --warm, --old.
  * Queue kinds use the game's own queue colours (--q-*), so they read as they do in OGame.
  */
-const SURFACE_TOKENS = tokens({ bg: '#0F141B', surface: '#1A2230', raised: '#151C26', band: '#152036', 'band-2': '#1C2940' });
-const LINE_TOKENS = tokens({ line: '#263142', 'line-soft': '#1D2531', faint: '#4A5566' });
+const SURFACE_TOKENS = tokens('bg', 'surface', 'raised', 'band', 'band-2');
+const LINE_TOKENS = tokens('line', 'line-soft', 'faint');
 /** Hairline a step stronger, for tooltips and badges that sit on a tile. */
-const STRONG_LINE = tokens({ 'line-strong': '#33415A', 'line-hover': '#56657C', 'accent-line': '#8A7420', hover: '#212B3A' });
-const TEXT_TOKENS = `${tokens({ text: '#ECE6D6', 'text-2': '#D2CCBE', label: '#A9B2BE', muted: '#9AA3AE', quiet: '#8A95A3', 'on-band': '#D3DAE4' })}
-  ${tokens({ 'accent-hi': '#F7DF7A', 'on-accent': '#1A1606', link: '#8FB4D8' })}
+const STRONG_LINE = tokens('line-strong', 'line-hover', 'accent-line', 'hover');
+const TEXT_TOKENS = `${tokens('text', 'text-2', 'label', 'muted', 'quiet', 'on-band')}
+  ${tokens('accent-hi', 'on-accent', 'link')}
   --q-building: #FF8200; --q-research: #32FB2F; --q-ship: #FFEB00; --q-lfbuilding: #FF79BD; --q-lfresearch: #42AFFF;
   --m: ${RES_COLORS.metal}; --c: ${RES_COLORS.crystal}; --d: ${RES_COLORS.deuterium}; --dm: ${RES_COLORS.darkMatter};
-  --fresh: #38C56E; --warm: #E3BB28; --old: #EF7676;
-  --accent: ${STATE_COLORS.accent}; ${tokens({ 'accent-soft': '#2A2614' })} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
+  --fresh: ${AGE_COLORS.fresh}; --warm: ${AGE_COLORS.warm}; --old: ${AGE_COLORS.old};
+  --accent: ${STATE_COLORS.accent}; ${tokens('accent-soft')} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  ${tokens({ display: `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`, body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' })}`;
+  ${tokens('display', 'body')}`;
 /** Every window token, for surfaces outside the windows that speak the same language (planet menu, galaxy, side bar). */
 export const WINDOW_TOKENS = `${SURFACE_TOKENS} ${LINE_TOKENS} ${STRONG_LINE}
   ${TEXT_TOKENS}`;
@@ -76,7 +122,7 @@ export const WINDOW_SHEET = `
 * { box-sizing: border-box; }
 .backdrop {
   position: fixed; inset: 0; z-index: 1000001; display: flex; justify-content: center; align-items: flex-start;
-  padding: 40px 16px; background: ${themed('scrim', 'rgba(4,6,10,0.74)')}; overflow-y: auto;
+  padding: 40px 16px; background: ${themed('scrim')}; overflow-y: auto;
   font: 13px/1.4 var(--body); color: var(--text-2);
   /* Chrome on Android enlarges long paragraphs on its own (text autosizing): the window keeps one scale. */
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
@@ -95,7 +141,8 @@ export const WINDOW_SHEET = `
 /* The board: one printed sheet, its head and tab strip on the board-blue band, the zones below as fields of colour. */
 .panel {
   width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: ${themed('shadow-panel', '0 24px 64px rgba(0,0,0,0.6)')}; overflow: hidden;
+  outline: ${themed('panel-outline')}; outline-offset: -1px;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: ${themed('shadow-panel')}; overflow: hidden;
   animation: fut-panel-in 200ms var(--ease-out);
   /* Narrow layouts follow the window's own width (@container), not the page's: on a phone the page is
      980px wide while the window fitted to the screen is about 400. */
@@ -112,9 +159,11 @@ export const WINDOW_SHEET = `
 .head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: var(--band); }
 .head + .tabs { margin-top: -10px; }
 .titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
-h2 { margin: 0; font: 600 condensed 19px/1.2 var(--display); color: var(--text); }
-h3 { margin: 0 0 8px; font: 600 condensed 15px/1.2 var(--display); color: var(--text); }
-h4 { margin: 12px 0 4px; font: 600 condensed 13px/1.2 var(--display); color: var(--text-2); }
+h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--display); color: var(--text); }
+h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--display); color: var(--text); }
+h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--display); color: var(--text-2); }
+/* Display lettering a theme may set (capitals, tracking); revert keeps today's look. */
+h2, h3, h4, .tab, .act { text-transform: ${themed('display-case')}; letter-spacing: ${themed('display-tracking')}; }
 .sub { color: var(--on-band); font-size: 12px; }
 .close {
   flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -129,15 +178,15 @@ h4 { margin: 12px 0 4px; font: 600 condensed 13px/1.2 var(--display); color: var
 
 /* Tabs: printed tabs on the band; the one in use is cut from the board itself, its top edge in pawn yellow. */
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 14px; background: var(--band); }
-.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0; background: var(--band-2); color: var(--on-band); font: 600 condensed 13px var(--display); cursor: pointer; }
-.tab:hover { color: var(--text); background: ${themed('band-hover', '#29395A')}; }
-.tab[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: inset 0 3px 0 var(--accent); }
+.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0; background: var(--band-2); color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); cursor: pointer; }
+.tab:hover { color: var(--text); background: ${themed('band-hover')}; }
+.tab[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: inset 0 ${themed('tab-mark')} 0 var(--accent); }
 
 /* Key numbers: each one printed once, label above, figure in the board's display face. */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: var(--surface); }
 .kpi .label { color: var(--label); font-size: 12px; }
-.kpi .value { font: 600 condensed 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
 .kpi.accent .value { color: var(--text); }
 .kpi.warn .value { color: var(--warn); }
@@ -152,10 +201,12 @@ input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { tra
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
 .hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: var(--surface); }
+/* Theme hooks for zones (DESIGN.md): square and unoutlined unless a theme says otherwise. */
+.card, .kpi, .empty { border-radius: ${themed('zone-radius')}; outline: ${themed('zone-outline')}; outline-offset: -1px; }
 
 /* Buttons as printed marks: the one action filled in pawn yellow, the rest a 1px outline; pressed fills, disabled is struck. */
-.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--accent); color: var(--on-accent); font: 600 condensed 12px var(--display); cursor: pointer; }
-.act:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
+.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('act-fill')}; color: ${themed('act-text')}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); cursor: pointer; }
+.act:hover { background: ${themed('act-fill-hover')}; border-color: var(--accent-hi); }
 .act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
 .act.ghost:hover { border-color: var(--line-hover); color: var(--text); }
 .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); }
@@ -173,14 +224,14 @@ input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-o
 .bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
 .bpick-btn b { font-weight: 600; }
 .bpick-btn b.none { font-weight: 400; color: var(--muted); }
-.bpick-btn small { margin-left: auto; color: var(--muted); font: condensed 12px var(--display); }
+.bpick-btn small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); }
 .bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
 .bmenu[hidden] { display: none; }
 .bmenu.left { left: 0; right: auto; }
 .bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
 .bmenu button.clear { grid-column: 1 / -1; color: var(--muted); }
-.bmenu button small { margin-left: auto; color: var(--muted); font: condensed 12px var(--display); }
+.bmenu button small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .bmenu button.moon { justify-content: center; padding: 0; color: var(--muted); }
 .bmenu button:hover { background: var(--hover); color: var(--text); }
 .bmenu button.on { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
@@ -193,6 +244,6 @@ input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .backdrop, .scroll, .table-wrap { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
-::selection { background: ${themed('selection', '#5A4E1A')}; color: var(--text); }
+::selection { background: ${themed('selection')}; color: var(--text); }
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;

@@ -1,4 +1,4 @@
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Targets side bar, after OGLight's side panel: it stays open on the left while the player moves in
  * the galaxy, and across pages. Lists the flagged players (one tab per flag, plus the ones opened
@@ -31,7 +31,7 @@ import { statusNames, universePlayers, type UniversePlayers } from '../../data/u
 import { UNIVERSE_RANKS_KEY, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
-import { FLAG_COLORS, flagButton, markIcon, MARKS_CSS } from './picker';
+import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
@@ -89,8 +89,8 @@ let ranksLoading = false;
 const STATUS_ORDER = ['banned', 'vacation', 'longinactive', 'inactive', 'outlaw', 'admin'];
 
 const SCORE_LOOK: [ScoreType, IconName, string][] = [
-  ['total', 'star', '#F5B547'], ['economy', 'swap', '#7FB8FF'], ['research', 'eye', '#4FE0B0'],
-  ['lifeform', 'user', '#E58CDB'], ['military', 'fleet', '#FF7A7A'],
+  ['total', 'star', SCORE_COLORS.total], ['economy', 'swap', SCORE_COLORS.economy], ['research', 'eye', SCORE_COLORS.research],
+  ['lifeform', 'user', SCORE_COLORS.lifeform], ['military', 'fleet', SCORE_COLORS.military],
 ];
 
 const CSS = `
@@ -102,7 +102,7 @@ const CSS = `
 .side {
   container-type: inline-size;
   position: fixed; left: 0; top: 0; bottom: 0; z-index: 1000000; width: var(--w, ${SIDE_W}px); max-width: 100vw; display: flex; flex-direction: column; gap: 6px;
-  padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px rgba(0,0,0,0.45);
+  padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px ${tint('shade', 45)};
   font: 12px/1.3 var(--body); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden;
 }
 button, input, textarea { font: inherit; color: inherit; }
@@ -111,7 +111,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* Head: back, who or what, close, on the board's band (as the windows). */
 .head { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: -8px -8px 0; padding: 0 4px; background: var(--band); }
-.title { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font: 600 condensed 17px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; }
+.title { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; }
 .title .name { overflow: hidden; text-overflow: ellipsis; }
 .title a { color: var(--on-band); font-weight: 400; font-size: 13px; text-decoration: none; }
 .title a:hover { color: var(--accent-hi); }
@@ -123,7 +123,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 0 auto; min-width: 30px; height: 28px; padding: 0 6px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
 .chip:hover { background: var(--hover); }
 .chip[aria-pressed="true"] { background: var(--hover); color: var(--text); box-shadow: inset 0 2px 0 currentColor; }
-.chip .n { font: 600 condensed 13px var(--display); color: var(--text); }
+.chip .n { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 
 /* Scores: what the number is, the number, the rank. Three per line. */
 .scores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; flex: none; }
@@ -132,8 +132,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .score.half { grid-column: span 3; }
 .score { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px 7px; background: var(--surface); }
 .score .k { display: flex; align-items: center; gap: 5px; color: var(--label); font-size: 12px; white-space: nowrap; overflow: hidden; }
-.score b { font: 600 condensed 17px/19px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.score i { font: normal condensed 12px var(--display); color: var(--label); }
+.score b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/19px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.score i { font: normal var(--fut-t-display-stretch, condensed) 12px var(--display); color: var(--label); }
 /* The game's own pages about this player. */
 .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; flex: none; }
 .actions a { display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); text-decoration: none; white-space: nowrap; overflow: hidden; }
@@ -152,9 +152,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .ptre .bar { flex: 1 1 0; min-width: 0; height: max(3px, calc(var(--h) * 100%)); border-radius: calc(2px * var(--fut-t-round, 1)) calc(2px * var(--fut-t-round, 1)) 0 0; background: var(--fresh); }
 .ptre .bar.mid { background: var(--warm); } .ptre .bar.hot { background: var(--old); }
 .ptre .bar.none { background: var(--line-strong); }
-.ptre .axis { display: flex; justify-content: space-between; color: var(--quiet); font: condensed 11px var(--display); }
+.ptre .axis { display: flex; justify-content: space-between; color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 11px var(--display); }
 .ptre .best { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
-.ptre .best b { color: var(--text); font: 600 condensed 14px var(--display); }
+.ptre .best b { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
 .ptre .ships { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--text-2); }
 .ptre .ships span b { font-size: 13px; }
 .ptre .links { display: flex; gap: 10px; }
@@ -188,15 +188,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
 .pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
 .ps .row { grid-template-columns: 18px minmax(0, 1fr) auto 30px auto; min-height: 30px; }
-.idx { color: var(--quiet); font: condensed 12px var(--display); text-align: right; }
-.coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: 600 condensed 14px var(--display); cursor: pointer; white-space: nowrap; }
+.idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
+.coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
 .coords:hover { background: var(--band-2); color: var(--accent-hi); }
 .row.active .coords { color: var(--accent); }
 .coords.new::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .where { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .home { flex: none; color: var(--warn); }
 .pn { min-width: 0; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cell-r { text-align: right; font: condensed 13px var(--display); color: var(--quiet); white-space: nowrap; overflow: hidden; }
+.cell-r { text-align: right; font: var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--quiet); white-space: nowrap; overflow: hidden; }
 .cols .cell-r { font: inherit; color: inherit; }
 .cell-r.has { color: var(--text-2); }
 .cell-r.big { color: var(--warn); font-weight: 700; }
@@ -206,15 +206,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .pname { all: unset; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 700; cursor: pointer; }
 .pname:hover, .pname:focus-visible { color: var(--accent); }
 .pnote { color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rank { color: var(--label); font: condensed 12px var(--display); }
+.rank { color: var(--label); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .pline { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
 .pline .pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pst { flex: none; font: condensed 12px var(--display); color: var(--label); }
-.act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; height: 22px; padding: 0 2px; border-radius: calc(3px * var(--fut-t-round, 1)); font: 600 condensed 13px var(--display); text-decoration: none; color: var(--quiet); }
+.pst { flex: none; font: var(--fut-t-display-stretch, condensed) 12px var(--display); color: var(--label); }
+.act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; height: 22px; padding: 0 2px; border-radius: calc(3px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); text-decoration: none; color: var(--quiet); }
 .act svg { color: var(--quiet); flex: none; }
 a.act:hover { background: var(--hover); }
 .act.on { color: var(--old); } .act.mid { color: var(--warm); } .act.off { color: var(--fresh); } .act.unknown { color: var(--quiet); font-weight: 400; }
-.age { text-align: right; font: condensed 13px var(--display); }
+.age { text-align: right; font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
 .age.fresh { color: var(--fresh); } .age.warm { color: var(--warm); } .age.old { color: var(--old); } .age.none { color: var(--quiet); }
 .st-inactive { color: var(--fresh) !important; } .st-longinactive { color: var(--label) !important; } .st-vacation { color: var(--accent-hi) !important; } .st-banned { color: var(--bad) !important; text-decoration: line-through; }
 /* No longer the player's: a quieter list of its own under the planets. */
@@ -223,7 +223,7 @@ a.act:hover { background: var(--hover); }
 .pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
-kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 600 condensed 12px var(--display); }
+kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
 .err { color: var(--old); }
 .fut-mk { margin: 0; }
@@ -623,12 +623,12 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     const seenAt = live?.fromPage[key];
     if (seenAt) cell.title = t('marks.fromHighscore', { time: new Date(seenAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) });
   }
-  score('fleet', '#C9D4E2', t('marks.ships'), data?.ships ? data.ships.toLocaleString(locale) : '—', '');
+  score('fleet', SCORE_COLORS.ships, t('marks.ships'), data?.ships ? data.ships.toLocaleString(locale) : '—', '');
   // Military split into fleet and defences, from the other scores (engines/military): an estimate, no rank.
   const split = data ? splitMilitary(pts) : null;
   if (split) {
     for (const [key, ico, value] of [['fleet', 'fleet', split.fleet], ['defence', 'shield', split.defence]] as const) {
-      score(ico, '#FF7A7A', t(`galaxy.score.${key}`), formatUnits(value, locale), t('marks.estimate'), 'half').title = t('galaxy.splitHint');
+      score(ico, SCORE_COLORS.military, t(`galaxy.score.${key}`), formatUnits(value, locale), t('marks.estimate'), 'half').title = t('galaxy.splitHint');
     }
   }
   side.append(scores);

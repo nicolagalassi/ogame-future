@@ -88,8 +88,43 @@ function checkSrc() {
       }
     });
   }
+  checkStyleLiterals();
   const build = readFileSync('scripts/build.mjs', 'utf8');
   if (!/minify:\s*false/.test(build) || /minify\w*:\s*true/.test(build)) fail('minificazione', 'scripts/build.mjs', 'la build non deve minificare (AGENTS.md)');
+}
+
+// --- Style literals: colours and corners written by hand, outside the theme's own files ---
+// A theme can only change what goes through a token or a `themed()` hook (core/sheet.ts, DESIGN.md «Theme hooks»):
+// a hex colour, an rgb()/hsl() or a corner in bare px escapes it. Their number may only fall, counted against the
+// merge base with origin/main.
+const STYLE_FREE = (f) => f === 'src/core/sheet.ts' || f.startsWith('src/themes/');
+const STYLE_LITERALS = [
+  /(?<![&\w])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b/g,
+  /\b(?:rgba?|hsla?)\(\s*\d/g,
+  /border-radius:[^;}"'`]*?(?<![\w.])\d+(?:\.\d+)?px(?! \* var\(--fut-t-round)/g,
+];
+const styleLiterals = (text) => STYLE_LITERALS.reduce((n, re) => n + (text.match(re)?.length ?? 0), 0);
+
+function checkStyleLiterals() {
+  const base = mergeBase();
+  const listed = base && git(['ls-tree', '-r', '--name-only', base, '--', 'src']);
+  if (!listed) return cannot('nessuna base con origin/main per i colori e gli angoli scritti a mano');
+  const before = new Map();
+  for (const f of listed.split('\n').filter((f) => f.endsWith('.ts') && !STYLE_FREE(f))) {
+    const text = git(['show', `${base}:${f}`]);
+    if (text === null) return cannot(`lettura di ${f} alla base`);
+    before.set(f, styleLiterals(text));
+  }
+  let was = 0, now = 0;
+  for (const n of before.values()) was += n;
+  const grown = [];
+  for (const f of walk('src').filter((f) => !STYLE_FREE(f))) {
+    const n = styleLiterals(readFileSync(f, 'utf8'));
+    now += n;
+    if (n > (before.get(f) ?? 0)) grown.push(`${f} ${before.get(f) ?? 0} → ${n}`);
+  }
+  console.log(`  colori e angoli scritti a mano fuori da sheet.ts: ${now} (base ${was})`);
+  if (now > was) fail('stile-a-mano', grown.join(', ') || 'src', `da ${was} a ${now}: usare un token o themed() di src/core/sheet.ts (DESIGN.md, Theme hooks)`);
 }
 
 // --- dist: what is published ---

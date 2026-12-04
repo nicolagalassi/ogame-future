@@ -47,9 +47,9 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
   background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); }
 /* The name under the icon: what the button does, readable without pointing at it. Every tile is as wide as
    the longest name in the four languages (Stationieren, 59px), so the row reads as one even set. */
-.fut-fact .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 600 condensed 12px/1 var(--display); white-space: nowrap; color: inherit; }
+.fut-fact .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: inherit; }
 /* Zone labels: what a group of buttons is for, printed once at its head. */
-.fut-fzone { color: var(--label); font: 600 condensed 13px var(--display); white-space: nowrap; }
+.fut-fzone { color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); white-space: nowrap; }
 /* «?» beside a zone's name: what the zone does (modules/guide). Quiet until pointed at. */
 .fut-fzone { display: inline-flex; align-items: center; gap: 2px; }
 .fut-fhelp { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
@@ -96,7 +96,7 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 .fut-fedit .fut-ftool { height: 48px; }
 .fut-ftool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1));
   background: var(--tile); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ico-hi); cursor: pointer; }
-.fut-ftool .name { font: 600 condensed 12px/1 var(--display); white-space: nowrap; color: var(--hi); }
+.fut-ftool .name { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: var(--hi); }
 .fut-ftool:hover { background: var(--tile-hi); color: var(--hi); }
 .fut-ftool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -119,7 +119,7 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 /* A rule as a printed chip: pip filled when on, its name, what it keeps back. Off = outline only. */
 .fut-fchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--mute); }
 .fut-fchip .ico { display: inline-flex; opacity: 0.8; }
-.fut-fchip b { font: 600 condensed 12px var(--display); }
+.fut-fchip b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .fut-fchip .val { color: var(--dim); }
 .fut-fchip .pip { flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; }
 .fut-fchip:hover { border-color: var(--line-hover); color: var(--hi); }
