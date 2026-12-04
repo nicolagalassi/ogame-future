@@ -272,7 +272,6 @@
   "fresh.close": "Chiudi",
   "msg.artefacts": "{n} artefatti",
   "msg.msuHint": "Valore in unità metallo (1 cristallo = 1,5, 1 deuterio = 3)",
-  "msg.toggle": "Clic: mostra o nasconde il testo del gioco",
   "msg.res.metal": "Metallo",
   "msg.res.crystal": "Cristallo",
   "msg.res.deuterium": "Deuterio",
@@ -1242,5 +1241,11 @@
   "settings.queues": "Costruzioni in corso",
   "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento. Spento, sulla riga non resta nessun segno delle costruzioni.",
   "settings.gate": "Ricarica del portale",
-  "settings.gateHint": "Sulla luna col portale in ricarica: il tempo che manca e l’immagine spenta finché è pronto."
+  "settings.gateHint": "Sulla luna col portale in ricarica: il tempo che manca e l’immagine spenta finché è pronto.",
+  "msg.gameText": "Rapporto del gioco",
+  "msg.apiHint": "Copia la chiave API del rapporto (per convertitori e simulatori)",
+  "msg.combat.asAttacker": "in attacco",
+  "msg.combat.asDefender": "in difesa",
+  "msg.combat.against": "{role} contro {foe}",
+  "msg.combat.foeLosses": "Perdite nemiche"
 }

@@ -80,6 +80,17 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 34 schieramento **o** rientro spedizione (da :16, coordinate di partenza nel testo),
 32 riciclaggio, 25 combattimento, 48 combattimento a un round, spionaggio senza messagetype.
 
+**Schede della posta (0.3.239, Nicola, 2026-12-04).** Spedizioni, scoperte, combattimenti, trasporti, rientri,
+riciclaggi e ricompense Orion diventano schede di Future (`.msg.fut-carded`). È tutto CSS sui nodi del gioco: si
+nasconde il mittente, che è sempre il comando della flotta, e il testo del gioco si piega dietro il tasto «Rapporto
+del gioco» (`.fut-msg-more`). La riga dell'esito, le tessere con l'etichetta presa da `data-l` (`::after`) e il valore
+a destra stanno nella scheda. Nella vista a schede le azioni di Future (API, Convertitore, Rapporto del gioco) entrano
+nella riga del piè di pagina del gioco, dopo i suoi tasti. Il tasto API del gioco è nascosto, perché quello di Future
+copia la chiave con un clic. Combattimenti: avversario con il tag dell'alleanza (`foe`), lato (in attacco o in difesa)
+e perdite nemiche (`foeLost`) dai dati grezzi. Nel dettaglio aperto («Più dettagli», `.detail_msg`) ci sono gli
+stessi API e Convertitore (`decorateDetails`): prima il link mancava, ed era quello che Nicola non trovava. La vista a
+lista (13.x, `msgFilteredHeaderRow`) è coperta solo dai test: su s808 c'è la vista a schede.
+
 ## Cosa manca
 
 1. **Dashboard** (fatta il 2026-11-05 al posto della "Plancia", `src/modules/dashboard`): schede

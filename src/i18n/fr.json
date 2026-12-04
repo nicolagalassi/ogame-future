@@ -272,7 +272,6 @@
   "fresh.close": "Fermer",
   "msg.artefacts": "{n} artefacts",
   "msg.msuHint": "Valeur en unités métal (1 cristal = 1,5, 1 deutérium = 3)",
-  "msg.toggle": "Clic : afficher ou masquer le texte du jeu",
   "msg.res.metal": "Métal",
   "msg.res.crystal": "Cristal",
   "msg.res.deuterium": "Deutérium",
@@ -1242,5 +1241,11 @@
   "settings.queues": "Constructions en cours",
   "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle. Désactivé, la ligne ne montre plus aucune construction.",
   "settings.gate": "Recharge de la porte",
-  "settings.gateHint": "Sur la lune dont la porte se recharge : le temps restant, et l’image éteinte jusqu’à ce qu’elle soit prête."
+  "settings.gateHint": "Sur la lune dont la porte se recharge : le temps restant, et l’image éteinte jusqu’à ce qu’elle soit prête.",
+  "msg.gameText": "Rapport du jeu",
+  "msg.apiHint": "Copier la clé API du rapport (pour convertisseurs et simulateurs)",
+  "msg.combat.asAttacker": "en attaque",
+  "msg.combat.asDefender": "en défense",
+  "msg.combat.against": "{role} contre {foe}",
+  "msg.combat.foeLosses": "Pertes ennemies"
 }

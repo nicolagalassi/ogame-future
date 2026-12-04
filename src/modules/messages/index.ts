@@ -66,8 +66,8 @@ export function sharedBy(msg: Element): boolean {
 
 /** Takes our summary, folding and tint off a report (the game's own markup stays). */
 function quiet(msg: Element): void {
-  msg.querySelectorAll(':scope .fut-msg').forEach((n) => n.remove());
-  msg.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1');
+  msg.querySelectorAll(':scope .fut-msg, :scope .fut-msg-acts').forEach((n) => n.remove());
+  msg.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1', 'fut-carded');
   msg.setAttribute('data-fut-quiet', '');
 }
 
@@ -177,6 +177,7 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
         // The symbol tells the resource apart by its shape, not only by its colour.
         s.insertAdjacentHTML('afterbegin', resIconSvg(key, 15));
         s.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
+        s.dataset.l = t(`msg.res.${key}`);
         s.setAttribute('aria-label', s.title);
         body.append(s);
       }
@@ -190,13 +191,15 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
         const s = h(doc, 'span', `fut-u${mode === 'lost' ? ' fut-neg' : ''}`, `${mode === 'found' ? '+' : mode === 'lost' ? '−' : ''}${n.toLocaleString(locale)}`);
         s.prepend(shipIcon(doc, Number(id), name, 'fut-msg-icon'));
         s.title = name;
+        s.dataset.l = name;
         body.append(s);
       }
     },
     /** A short labelled fact ("Difesa 876M"); `tone` warn / neg / muted. */
-    note(text: string, tone = '', title?: string) {
+    note(text: string, tone = '', title?: string, label?: string) {
       const s = h(doc, 'span', `fut-note${tone ? ` fut-${tone}` : ''}`, text);
       if (title) s.title = title;
+      if (label) s.dataset.l = label;
       body.append(s);
       return s;
     },
@@ -217,13 +220,13 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
     },
     /** A small text button that opens an outside tool in a new tab (the player's click). */
     link(text: string, href: string, title: string) {
-      const a = h(doc, 'a', 'fut-msg-link', text);
-      a.href = href;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.title = title;
-      acts.append(a);
+      acts.append(toolLink(doc, text, href, title));
     },
+    /** The report's API key, copied with one click. */
+    api(key: string) {
+      acts.append(apiButton(doc, key, t));
+    },
+    acts,
     /** Depletion of the expedition spot, as three ticks, over the value (call it after `value`). */
     depletion(n: number) {
       const meter = h(doc, 'span', 'fut-depl');
@@ -234,6 +237,50 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
       value.prepend(meter);
     },
   };
+}
+
+/** A link to an outside tool, in a new tab. */
+function toolLink(doc: Document, text: string, href: string, title: string): HTMLAnchorElement {
+  const a = h(doc, 'a', 'fut-msg-link', text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.title = title;
+  a.prepend(icon(doc, 'next', 11));
+  return a;
+}
+
+/**
+ * Future's API button: one click copies the report's key (for converters and simulators), and it says so
+ * for a moment. Not the game's button (its tooltip with the key stays reachable from the game's own footer).
+ */
+export function apiButton(doc: Document, key: string, t: T): HTMLButtonElement {
+  const b = h(doc, 'button', 'fut-msg-link fut-api');
+  b.type = 'button';
+  b.title = `${t('msg.apiHint')}\n${key}`;
+  // Same width before and after: only the symbol and colour change; the words go to screen readers.
+  const label = (sym: Parameters<typeof icon>[1]) => b.replaceChildren(icon(doc, sym, 11), 'API');
+  label('copy');
+  let timer = 0;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const done = (ok: boolean) => {
+      label(ok ? 'check' : 'warn');
+      b.setAttribute('aria-label', t(ok ? 'msg.apiCopied' : 'msg.apiCopyFailed'));
+      b.classList.toggle('fut-api-ok', ok);
+      const w = doc.defaultView ?? globalThis;
+      w.clearTimeout(timer);
+      timer = w.setTimeout(() => {
+        b.classList.remove('fut-api-ok');
+        b.removeAttribute('aria-label');
+        label('copy');
+      }, 1600) as unknown as number;
+    };
+    const clip = doc.defaultView?.navigator?.clipboard;
+    if (clip?.writeText) clip.writeText(key).then(() => done(true), () => done(false));
+    else done(false);
+  });
+  return b;
 }
 
 /** Expedition outcomes the found things already make plain: no pill for these. */
@@ -331,15 +378,24 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       return line.box;
     }
     case 'combat': {
-      line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing');
+      const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing');
+      // Which side, and against whom: the game's title only names the place.
+      const role = t(m.attacker ? 'msg.combat.asAttacker' : 'msg.combat.asDefender');
+      p.append(h(doc, 'span', 'fut-say', m.foe ? t('msg.combat.against', { role, foe: m.foe }) : role));
       const sum = m.loot.metal + m.loot.crystal + m.loot.deuterium;
       if (sum) line.res(m.loot, 1, sum > 0 ? '+' : '');
+      const unitList = (u: Record<number, number>) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(', ');
       const lost = msu(unitsValue(m.lost));
-      if (lost) line.note(`${t('msg.combat.losses')} ${fmt(lost)}`, 'neg', Object.entries(m.lost).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(', '));
+      if (lost) line.note(`−${fmt(lost)}`, 'neg', unitList(m.lost), t('msg.combat.losses'));
+      const foeLost = msu(unitsValue(m.foeLost));
+      if (foeLost) line.note(fmt(foeLost), 'foe', unitList(m.foeLost), t('msg.combat.foeLosses'));
       const debris = m.debris.metal + m.debris.crystal + m.debris.deuterium;
-      if (debris) line.note(`${t('msg.combat.debris')} ${fmt(debris)}`, 'muted');
+      if (debris) line.note(fmt(debris), 'muted', `${Math.round(m.debris.metal).toLocaleString(locale)} / ${Math.round(m.debris.crystal).toLocaleString(locale)} / ${Math.round(m.debris.deuterium).toLocaleString(locale)}`, t('msg.combat.debris'));
       line.value(msu(m.loot) - lost, t('msg.combat.netHint'));
-      if (m.apiKey) line.link(t('msg.combat.converter'), converterLink(m.apiKey, o.spy?.lang || locale), t('msg.combat.converterHint'));
+      if (m.apiKey) {
+        line.api(m.apiKey);
+        line.link(t('msg.combat.converter'), converterLink(m.apiKey, o.spy?.lang || locale), t('msg.combat.converterHint'));
+      }
       return line.box;
     }
   }
@@ -396,8 +452,25 @@ export function copyApiOnClick(doc: Document, t: (k: string, v?: Record<string, 
   );
 }
 
+/** A combat report opened in detail («Più dettagli»): the same API button and converter link as in the list. */
+function decorateDetails(doc: Document, t: T, lang: string): void {
+  for (const d of Array.from(doc.querySelectorAll<HTMLElement>('.detail_msg[data-msg-id]:not([data-fut-done])'))) {
+    d.setAttribute('data-fut-done', '');
+    const b = d.querySelector('.msgApiKeyBtn, .icon_apikey');
+    const key = b ? apiKeyOf(b) : null;
+    if (!key?.startsWith('cr-')) continue;
+    const acts = h(doc, 'div', 'fut-msg-acts fut-detail-acts');
+    acts.append(apiButton(doc, key, t), toolLink(doc, t('msg.combat.converter'), converterLink(key, lang), t('msg.combat.converterHint')));
+    // One row of buttons, as in the list: after the game's own.
+    const at = d.querySelector('.footerHolder message-footer-actions');
+    if (at) at.after(acts);
+    else d.prepend(acts);
+  }
+}
+
 export function processMessages(o: MessagesOptions): number {
   copyApiOnClick(o.doc, o.t);
+  decorateDetails(o.doc, o.t, o.spy?.lang || o.locale);
   const { doc, store, t, locale } = o;
   const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
   const universe = universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null));
@@ -438,38 +511,38 @@ export function processMessages(o: MessagesOptions): number {
     if (silent) msg.setAttribute('data-fut-quiet', '');
     const box = silent ? null : summaryFor(doc, parsed, { locale, t, ships, spy: o.spy, universe, sim });
     if (box) {
-      box.title = [box.dataset.size, t('msg.toggle')].filter(Boolean).join(' · ');
-      // A real control: reachable with Tab, Enter / Space open and close the game's text.
-      box.tabIndex = 0;
-      box.setAttribute('role', 'button');
+      if (box.dataset.size) box.title = box.dataset.size;
       const cell = () => msg.querySelector<HTMLElement>(':scope > .msgFilteredHeaderRow .msgFilteredHeaderCell');
+      // The game's own text, folded under the card: its own button (the card holds other controls).
+      const more = h(doc, 'button', 'fut-msg-link fut-msg-more', t('msg.gameText'));
+      more.type = 'button';
+      more.append(icon(doc, 'chevron', 11));
       const sync = () => {
-        if (!cell()) box.setAttribute('aria-expanded', String(!msg.classList.contains('fut-msg-folded')));
+        if (!cell()) more.setAttribute('aria-expanded', String(!msg.classList.contains('fut-msg-folded')));
       };
-      const toggle = () => {
+      more.addEventListener('click', (e) => {
+        e.stopPropagation();
         // List view: open/close the report the way the game's own header row does.
         const c = cell();
         if (c) return void c.click();
         msg.classList.toggle('fut-msg-folded');
         sync();
-      };
-      box.addEventListener('click', (e) => {
-        if ((e.target as Element).closest('a, button')) return;
-        toggle();
       });
-      box.addEventListener('keydown', (e) => {
-        if (e.target !== box || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        toggle();
-      });
+      box.querySelector('.fut-msg-acts')!.append(more);
       // Loot tiles: each thing found with its symbol over its amount, the value on the right.
       box.classList.add('fut-msg-b');
+      // The whole report drawn as one of Future's cards (CSS on the game's box; nothing of it removed).
+      msg.classList.add('fut-carded');
       place(msg, box);
+      // Card view: the actions join the game's footer row (favourite, share…), one row of buttons.
+      const footer = msg.querySelector(':scope > message-footer > message-footer-actions');
+      const acts = box.querySelector('.fut-msg-acts');
+      if (footer && acts) footer.after(acts);
       // Big and huge finds tint the whole message, not only our line.
       const rar = box.className.match(/fut-rar-([01])/);
       if (rar) msg.classList.add('fut-msgrar', `fut-msgrar-${rar[1]}`);
       // The game's text is long and the same every time: folded for expeditions and recycling.
-      if (fold && (parsed.kind === 'expedition' || parsed.kind === 'discovery' || parsed.kind === 'recycle' || parsed.kind === 'transport' || parsed.kind === 'deploy' || parsed.kind === 'return')) msg.classList.add('fut-msg-folded');
+      if (fold && parsed.kind !== 'spy') msg.classList.add('fut-msg-folded');
       sync();
     }
     // Reports an alliance member shared are not the player's: never in the journal, and taken out
@@ -607,12 +680,14 @@ export function watchMessages(o: MessagesOptions): () => void {
   });
   observer.observe(doc.body, { childList: true, subtree: true });
   function redraw(): void {
-    doc.querySelectorAll('.msg .fut-msg').forEach((n) => n.remove());
+    doc.querySelectorAll('.msg .fut-msg, .msg .fut-msg-acts').forEach((n) => n.remove());
     doc.querySelectorAll('.msg[data-fut-done]').forEach((m) => {
       m.removeAttribute('data-fut-done');
       m.removeAttribute('data-fut-quiet');
-      m.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1');
+      m.classList.remove('fut-msg-folded', 'fut-msgrar', 'fut-msgrar-0', 'fut-msgrar-1', 'fut-carded');
     });
+    doc.querySelectorAll('.fut-detail-acts').forEach((n) => n.remove());
+    doc.querySelectorAll('.detail_msg[data-fut-done]').forEach((m) => m.removeAttribute('data-fut-done'));
     processMessages(o);
   }
   return redraw;

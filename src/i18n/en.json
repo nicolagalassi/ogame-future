@@ -272,7 +272,6 @@
   "fresh.close": "Close",
   "msg.artefacts": "{n} artefacts",
   "msg.msuHint": "Value in metal units (1 crystal = 1.5, 1 deuterium = 3)",
-  "msg.toggle": "Click: show or hide the game's text",
   "msg.res.metal": "Metal",
   "msg.res.crystal": "Crystal",
   "msg.res.deuterium": "Deuterium",
@@ -1242,5 +1241,11 @@
   "settings.queues": "Constructions under way",
   "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip. Off, the row shows no sign of constructions at all.",
   "settings.gate": "Jump gate recharge",
-  "settings.gateHint": "On a moon whose gate is recharging: the time left, and the picture dimmed until it is ready."
+  "settings.gateHint": "On a moon whose gate is recharging: the time left, and the picture dimmed until it is ready.",
+  "msg.gameText": "Game report",
+  "msg.apiHint": "Copy the report's API key (for converters and simulators)",
+  "msg.combat.asAttacker": "attacking",
+  "msg.combat.asDefender": "defending",
+  "msg.combat.against": "{role} against {foe}",
+  "msg.combat.foeLosses": "Enemy losses"
 }

@@ -107,6 +107,10 @@ export interface CombatMessage {
   loot: Res;
   /** Own units destroyed. */
   lost: Record<number, number>;
+  /** The other side's units destroyed. */
+  foeLost: Record<number, number>;
+  /** The other side: its first player's name, with the alliance tag; '' when the report does not say. */
+  foe: string;
   debris: Res;
   /** The report's API key ("cr-…"), for the combat report converter; '' when absent. */
   apiKey: string;
@@ -332,6 +336,8 @@ export function readMessage(msg: Element, ownPlayerId: number): ParsedMessage | 
       winner: 'lost',
       loot: { metal: 0, crystal: 0, deuterium: 0 },
       lost: readUnits(json(d.rawShipslost, {})),
+      foeLost: {},
+      foe: '',
       debris: { metal: 0, crystal: 0, deuterium: 0 },
       apiKey: d.rawHashcode ?? '',
     });
@@ -380,7 +386,7 @@ export function readMessage(msg: Element, ownPlayerId: number): ParsedMessage | 
 interface CombatFleet {
   fleetId?: number;
   side?: string;
-  player?: { id?: number };
+  player?: { id?: number; name?: string; alliance?: { tag?: string } | null };
 }
 interface CombatRound {
   fleets?: { fleetId?: number; technologies?: { technologyId?: number; destroyedTotal?: number }[] }[];
@@ -423,12 +429,17 @@ function readCombat(id: string, at: number, d: DOMStringMap, own: number): Comba
   if (winner === 'won' && attacker) loot = taken;
   else if (winner === 'lost' && defender.owner?.id === own) loot = { metal: -taken.metal, crystal: -taken.crystal, deuterium: -taken.deuterium };
   const lost: Record<number, number> = {};
+  const foeLost: Record<number, number> = {};
   const last = Array.isArray(rounds) ? rounds[rounds.length - 1] : undefined;
-  for (const f of last?.fleets ?? [])
-    if (ownIds.has(f.fleetId)) for (const tech of f.technologies ?? []) if (tech.technologyId && tech.destroyedTotal) lost[tech.technologyId] = (lost[tech.technologyId] ?? 0) + tech.destroyedTotal;
+  for (const f of last?.fleets ?? []) {
+    const into = ownIds.has(f.fleetId) ? lost : foeLost;
+    for (const tech of f.technologies ?? []) if (tech.technologyId && tech.destroyedTotal) into[tech.technologyId] = (into[tech.technologyId] ?? 0) + tech.destroyedTotal;
+  }
+  const other = (Array.isArray(fleets) ? fleets : []).find((f) => f.side && !sides.has(f.side) && f.player?.name)?.player;
+  const foe = other ? `${other.name}${other.alliance?.tag ? ` [${other.alliance.tag}]` : ''}` : '';
   if (!attacker && defender.owner?.id === own)
     for (const r of result.repairedTechnologies ?? []) if (r.technologyId && lost[r.technologyId]) lost[r.technologyId] = Math.max(0, lost[r.technologyId]! - num(r.amount));
-  return { kind: 'combat', id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, debris: pick(result.debris?.resources, 'remaining'), apiKey: d.rawHashcode ?? '', place: { type: defender.type, id: defender.id === undefined ? undefined : String(defender.id) } };
+  return { kind: 'combat', id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, foeLost, foe, debris: pick(result.debris?.resources, 'remaining'), apiKey: d.rawHashcode ?? '', place: { type: defender.type, id: defender.id === undefined ? undefined : String(defender.id) } };
 }
 
 /** The player's id, from the meta tag OGame puts on every game page. */

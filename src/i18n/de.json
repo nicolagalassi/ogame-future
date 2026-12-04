@@ -272,7 +272,6 @@
   "fresh.close": "Schließen",
   "msg.artefacts": "{n} Artefakte",
   "msg.msuHint": "Wert in Metalleinheiten (1 Kristall = 1,5, 1 Deuterium = 3)",
-  "msg.toggle": "Klick: Text des Spiels ein- oder ausblenden",
   "msg.res.metal": "Metall",
   "msg.res.crystal": "Kristall",
   "msg.res.deuterium": "Deuterium",
@@ -1242,5 +1241,11 @@
   "settings.queues": "Laufende Bauaufträge",
   "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip. Aus: Die Zeile zeigt keine Bauaufträge mehr an.",
   "settings.gate": "Sprungtor-Aufladung",
-  "settings.gateHint": "Auf dem Mond, dessen Tor auflädt: die Restzeit und das abgedunkelte Bild, bis es bereit ist."
+  "settings.gateHint": "Auf dem Mond, dessen Tor auflädt: die Restzeit und das abgedunkelte Bild, bis es bereit ist.",
+  "msg.gameText": "Spielbericht",
+  "msg.apiHint": "API-Schlüssel des Berichts kopieren (für Konverter und Simulatoren)",
+  "msg.combat.asAttacker": "als Angreifer",
+  "msg.combat.asDefender": "als Verteidiger",
+  "msg.combat.against": "{role} gegen {foe}",
+  "msg.combat.foeLosses": "Feindliche Verluste"
 }
