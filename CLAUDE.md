@@ -6,6 +6,7 @@
 - Il codice pubblicato non si minifica (`scripts/build.mjs`).
 - Prima di ogni push: `npm run check` (typecheck, regole, test con copertura, build). Leggi [CONSTRAINTS.md](CONSTRAINTS.md) prima di scrivere codice e non indebolirlo per far passare una modifica.
 - Ogni push su main alza `version` in `package.json` (Tampermonkey aggiorna solo se la versione cresce; `@updateURL` punta a `dist/future.user.js` su main).
+- Versioni SemVer `X.Y.Z`, solo numeri (Nicola, 2026-12-04; dalla 1.0.0, pubblicazione finale). Z: correzioni e ritocchi. Y: funzione o scheda nuova, Z riparte da 0. X: i dati salvati vanno migrati o il comportamento cambia in modo incompatibile, Y e Z ripartono da 0. Niente suffissi tipo `-beta`: Chrome e Firefox non li accettano nelle estensioni.
 - A fine lavoro: push sul branch di sviluppo, PR in bozza, poi merge su main subito, senza chiedere conferma a Nicola.
 - Prova in gioco con il browser dev (`npm run dev`, poi `dev:reload` / `dev:eval` / `dev:shot`): vedi `.claude/QUICK_START.md`.
 

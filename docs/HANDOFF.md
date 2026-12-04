@@ -8,6 +8,7 @@ riprende il lavoro (un altro agente o un'altra macchina). Leggi prima `CLAUDE.md
 
 - Repo: `nicolagalassi/ogame-future`.
 - Tutto è su `main`. Ogni lavoro parte da un ramo `claude/<argomento>`, PR in bozza, merge su `main` (versione alzata a ogni push).
+- Versioni SemVer dalla 1.0.0 (2026-12-04, pubblicazione finale; prima 0.3.0–0.3.246 solo con l'ultimo numero): regole in `CLAUDE.md`.
 - Storico: le prime sei PR erano impilate così:
 
 | PR | Ramo | Contenuto |

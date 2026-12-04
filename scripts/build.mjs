@@ -1,6 +1,6 @@
 // Builds dist/future.user.js: one readable (NOT minified) userscript.
 // COMPLIANCE: AGENTS.md §0 — the reviewed source must stay human-readable.
-// Version: bump package.json "version" on every push to main, or Tampermonkey will not update.
+// Version: bump package.json "version" on every push to main, or Tampermonkey will not update. SemVer X.Y.Z (CLAUDE.md).
 // --watch rebuilds on every change in src/ (used by `npm run dev`; the dev browser picks it up on the next page load).
 import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
