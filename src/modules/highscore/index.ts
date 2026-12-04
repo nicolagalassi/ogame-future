@@ -66,7 +66,7 @@ const CSS = `
    galaxy that would otherwise take the click. */
 #ranks td.fut-hs-fl > .fut-mk-flag { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 3; }
 #ranks td.fut-hs-fl .highscoreNameAndTitleHolder { width: calc(100% - 54px) !important; }
-#fut-hs-top { position: fixed; right: 18px; bottom: 44px; z-index: 1000; display: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--fut-line); border-radius: 6px; background: var(--fut-btn); color: var(--fut-txt); }
+#fut-hs-top { position: fixed; right: 18px; bottom: 44px; z-index: 1000; display: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--fut-line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--fut-btn); color: var(--fut-txt); }
 #fut-hs-top.on { display: flex; } #fut-hs-top:hover, #fut-hs-top:focus-visible { border-color: var(--fut-link); color: var(--fut-hi); }
 #fut-hs-top svg { transform: rotate(180deg); }`;
 

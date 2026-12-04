@@ -41,7 +41,7 @@ ${L} { width: 100% !important; display: flex !important; flex-direction: column;
 ${L} .smallplanet.fut-row {
   position: relative !important; display: flex !important; flex-direction: row; align-items: stretch;
   width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
-  border: 1px solid var(--line); border-radius: 7px; background: var(--raised) !important; overflow: hidden; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised) !important; overflow: hidden; box-sizing: border-box;
 }
 ${L} .smallplanet.fut-current { border-color: var(--accent-line); }
 
@@ -79,7 +79,7 @@ ${L} .fut-res {
   position: relative; flex-shrink: 0; width: 42px; display: flex; flex-direction: column; justify-content: center;
   gap: 0; font: 600 condensed 12px/12px var(--display); font-variant-numeric: tabular-nums; text-align: right;
 }
-${L} .fut-cell { display: block; padding: 0 2px; border-radius: 2px; white-space: nowrap; overflow: hidden; }
+${L} .fut-cell { display: block; padding: 0 2px; border-radius: calc(2px * var(--fut-t-round, 1)); white-space: nowrap; overflow: hidden; }
 /* Storage fill painted behind the number (planets only): no extra space needed. */
 ${L} .fut-cell.fut-has-fill {
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
@@ -159,11 +159,11 @@ ${L} .fut-move-warn { color: var(--warn); }
    (both layouts). The row lets the tab out on the right only: still clipped to its rounded left end, and the plan
    column rounds the right end itself. Without room beside the bar the tab sits on the moon tile, over its figures. */
 ${L} .smallplanet.fut-row.fut-gate-out { overflow: visible !important; clip-path: inset(0 -160px 0 0 round 7px 0 0 7px); }
-${L} .fut-gate-out .fut-plancol { border-radius: 0 6px 6px 0; overflow: hidden; }
+${L} .fut-gate-out .fut-plancol { border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0; overflow: hidden; }
 ${L} .fut-gate {
   position: absolute; z-index: 3; left: calc(100% + 1px); top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 6px 6px 0;
+  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0;
   background: color-mix(in srgb, var(--link) 18%, var(--raised)); color: var(--link);
   font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;
 }
@@ -225,7 +225,7 @@ ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 
 /* Data age: minutes since this body's numbers were last read (green < 15, amber < 30, red after). */
 ${L} .fut-age {
-  position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: 4px;
+  position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
   font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85); pointer-events: none;
 }
 ${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
@@ -235,7 +235,7 @@ ${L} .fut-age-old { color: var(--old); }
 
 /* What is being built: one dot per queue kind (OGLight colours) where the game's wrench was; details in the tooltip. */
 ${L} .smallplanet .constructionIcon { display: none !important; }
-${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: rgba(5,10,18,0.85); }
+${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: calc(6px * var(--fut-t-round, 1)); background: rgba(5,10,18,0.85); }
 /* The plan: a slim column at the outer end of each row, right of the moon; one tile per body
    (planet on top, moon below). Quiet where nothing is planned: the column alone says where a plan would show. */
 ${L} .fut-plancol { flex-shrink: 0; display: flex; flex-direction: column; width: 20px; border-left: 1px solid var(--line); background: var(--surface); }
@@ -273,7 +273,7 @@ ${L} .smallplanet a.alert {
    name on top and number below; sync and settings stacked on the right. */
 #planetbarcomponent .fut-toolbar {
   box-sizing: border-box; display: grid !important; height: auto !important; padding: 0 !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; margin: 0 0 3px;
-  border: 0; border-radius: 6px; background: var(--band); overflow: hidden;
+  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--band); overflow: hidden;
 }
 /* The board's band: two printed tiles (production → Dashboard, plan → Plan), figures in the board's face. */
 #planetbarcomponent .fut-toolbar .fut-cell {
@@ -314,7 +314,7 @@ ${L} .smallplanet a.alert {
 
 /* Totals: a table, resource by resource: in stock now, made in a day. Numbers in one bright colour, right-aligned. */
 .fut-totals {
-  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: 6px; background: var(--raised); overflow: hidden;
+  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden;
   font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
 }
 /* The account's purse, as on the player's board: column heads on the board-blue band, one field per line,
@@ -340,7 +340,7 @@ ${L} .smallplanet a.alert {
 
 /* The plan's hover card, in the game's tooltip style (dark blue gradient, thin frame, centred title). */
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
-  border: 1px solid var(--line-strong); border-radius: 6px; background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
+  border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
   box-shadow: 0 6px 18px rgba(0,0,0,0.6); color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
 .fut-plan-tip .fut-pt-head { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
 .fut-info-tip .fut-pt-items li { color: var(--text-2); }
@@ -367,7 +367,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
    with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
    Opens left of the row, never over the moon or the banner. */
 .fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: 6px; background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
   color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
   animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
 @keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }

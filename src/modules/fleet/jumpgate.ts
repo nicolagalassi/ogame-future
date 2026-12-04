@@ -23,10 +23,10 @@ const STYLE = `
 .fut-jgkeep { color: #FF9A6B; font: 11px Arial, sans-serif; text-align: right; }
 .fut-jgbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 4px 0; font: 11px Arial, sans-serif; color: var(--label); }
 .fut-jgbar > span { margin-right: auto; }
-.fut-jgbar button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--bg); color: var(--muted); font: 11px Arial, sans-serif; cursor: pointer; }
+.fut-jgbar button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 11px Arial, sans-serif; cursor: pointer; }
 .fut-jgbar button:hover { color: var(--text); border-color: var(--accent); }
 .fut-jgbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-jgbar .track { position: relative; width: 20px; height: 12px; border-radius: 6px; background: var(--faint); }
+.fut-jgbar .track { position: relative; width: 20px; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--faint); }
 .fut-jgbar .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); }
 .fut-jgbar button[aria-checked="true"] { border-color: #1F5A68; color: var(--text); }
 .fut-jgbar button[aria-checked="true"] .track { background: var(--accent); }

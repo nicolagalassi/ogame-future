@@ -19,22 +19,22 @@ export const ORION_CSS = `
 .och .up { display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
 .och .down { display: flex; align-items: flex-start; justify-content: center; }
 .och .up i, .och .down i { display: block; width: 72%; max-width: 34px; }
-.och .up i { background: #3987E5; border-radius: 3px 3px 0 0; }
-.och .down i { background: #E66767; border-radius: 0 0 3px 3px; }
+.och .up i { background: #3987E5; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
+.och .down i { background: #E66767; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
 .olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
-.olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+.olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-.ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
+.ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
 .ofilters input { width: 200px; }
 .otable th { cursor: pointer; white-space: nowrap; }
 .otable td { white-space: nowrap; }
 .otable td.num, .otable th.num { text-align: right; font-family: var(--mono); }
-.otag { padding: 0 5px; border-radius: 3px; background: var(--line); color: #fff; }
+.otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: #fff; }
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
 .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
 .odel { padding: 0 6px; border: 0; background: none; color: #C06050; font-weight: 700; cursor: pointer; }
-.odel.armed { color: #fff; background: var(--bad); border-radius: 3px; }
+.odel.armed { color: #fff; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
 

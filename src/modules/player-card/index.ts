@@ -37,7 +37,7 @@ const LOOK: [ScoreType, IconName, string][] = [
 const CSS = `
 #${CARD_ID} { ${WINDOW_TOKENS} }
 #${CARD_ID} {
-  position: fixed; z-index: 1000002; width: 260px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px;
+  position: fixed; z-index: 1000002; width: 260px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: calc(8px * var(--fut-t-round, 1));
   background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); font: 12px/16px var(--body); color: var(--text-2);
   text-align: left; pointer-events: none;
 }

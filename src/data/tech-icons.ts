@@ -120,7 +120,7 @@ export function techIcons(doc: Document, store: Store): Record<string, TechIcon>
 export function techIconEl(doc: Document, icon: TechIcon | undefined, px: number, cls = 'tico'): HTMLElement {
   const box = doc.createElement('span');
   box.className = cls;
-  box.style.cssText = `display:inline-block;flex:none;width:${px}px;height:${px}px;overflow:hidden;border-radius:4px;background:#16243A;vertical-align:middle;`;
+  box.style.cssText = `display:inline-block;flex:none;width:${px}px;height:${px}px;overflow:hidden;border-radius:calc(4px * var(--fut-t-round, 1));background:#16243A;vertical-align:middle;`;
   if (!icon) return box;
   const tile = doc.createElement('span');
   tile.style.cssText = `display:block;width:${icon.w}px;height:${icon.w}px;background-image:url("${icon.url}");background-position:${icon.pos};background-size:${icon.size};background-repeat:no-repeat;transform:scale(${px / icon.w});transform-origin:0 0;`;
