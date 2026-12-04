@@ -158,11 +158,37 @@ export function resourcesAfterReserve(available: Resources, reserve: Reserve, fu
 /**
  * The actions whose reserve the player can leave aside in the settings ("Dove valgono le riserve",
  * Nicola 2026-12-04): the collection's transport (also "Su luna") and deploy, the plain Trasporto /
- * Schiera, the planner's "Porta qui le risorse".
+ * Schiera, the planner's "Porta qui le risorse", "Ultima flotta", the game's own select-all-ships and
+ * load-all-resources buttons.
  */
-export type ReserveUse = 'collect' | 'collectDeploy' | 'send' | 'plan';
+export type ReserveUse = 'collect' | 'collectDeploy' | 'send' | 'plan' | 'last' | 'game';
 
-type ReserveSwitches = Pick<FleetSettings, 'collectIgnoreShips' | 'sendIgnoreShips' | 'sendIgnoreResources' | 'planIgnoreShips' | 'planIgnoreResources'>;
+type IgnoreKey =
+  | 'collectIgnoreShips'
+  | 'collectDeployIgnoreShips'
+  | 'sendIgnoreShips'
+  | 'sendIgnoreResources'
+  | 'planIgnoreShips'
+  | 'planIgnoreResources'
+  | 'lastIgnoreShips'
+  | 'gameIgnoreShips'
+  | 'gameIgnoreResources';
+
+/**
+ * Which setting leaves which rule aside, per action; no key = that rule always holds there (the
+ * collection always keeps the resources rule; "Ultima" loads no resources). The settings window draws
+ * its rows from this table, so no setting is left without its control.
+ */
+export const RESERVE_USES: Record<ReserveUse, { ships?: IgnoreKey; resources?: IgnoreKey }> = {
+  collect: { ships: 'collectIgnoreShips' },
+  collectDeploy: { ships: 'collectDeployIgnoreShips' },
+  send: { ships: 'sendIgnoreShips', resources: 'sendIgnoreResources' },
+  plan: { ships: 'planIgnoreShips', resources: 'planIgnoreResources' },
+  last: { ships: 'lastIgnoreShips' },
+  game: { ships: 'gameIgnoreShips', resources: 'gameIgnoreResources' },
+};
+
+type ReserveSwitches = Pick<FleetSettings, IgnoreKey>;
 
 /**
  * What one action keeps home, from the rules left on by the switches (activeProfile): each action's own
@@ -170,8 +196,9 @@ type ReserveSwitches = Pick<FleetSettings, 'collectIgnoreShips' | 'sendIgnoreShi
  * game on this body) always stays, whatever the settings: the collection and the planner pass it.
  */
 export function reserveFor(reserve: Reserve, s: ReserveSwitches, use: ReserveUse, hold: Resources = EMPTY_RESERVE.resources): Reserve {
-  const ignoreShips = use === 'collect' ? s.collectIgnoreShips : use === 'send' ? s.sendIgnoreShips : use === 'plan' ? s.planIgnoreShips : false;
-  const ignoreRes = use === 'send' ? s.sendIgnoreResources : use === 'plan' ? s.planIgnoreResources : false;
+  const keys = RESERVE_USES[use];
+  const ignoreShips = keys.ships ? s[keys.ships] : false;
+  const ignoreRes = keys.resources ? s[keys.resources] : false;
   const r = ignoreRes ? EMPTY_RESERVE.resources : reserve.resources;
   return {
     ships: ignoreShips ? {} : reserve.ships,
@@ -238,14 +265,19 @@ export interface FleetSettings {
   gateOn: boolean;
   /** Food stays home in every fleet, also with the game's own buttons (OGLight precedent). */
   ignoreFood: boolean;
-  /** Where the reserves hold (reserveFor): the collection's transport (also "Su luna") may leave the ships rule aside, */
+  /** Where the reserves hold (reserveFor, RESERVE_USES): the collection's transport (also "Su luna") and deploy may leave the ships rule aside, */
   collectIgnoreShips: boolean;
+  collectDeployIgnoreShips: boolean;
   /** the plain Trasporto / Schiera the ships or the resources rule, */
   sendIgnoreShips: boolean;
   sendIgnoreResources: boolean;
-  /** the planner's "Porta qui le risorse" the ships or the resources rule (what queued levels need still stays). */
+  /** the planner's "Porta qui le risorse" the ships or the resources rule (what queued levels need still stays), */
   planIgnoreShips: boolean;
   planIgnoreResources: boolean;
+  /** "Ultima flotta" the ships rule, the game's own select-all / load-all buttons the ships or the resources rule. */
+  lastIgnoreShips: boolean;
+  gameIgnoreShips: boolean;
+  gameIgnoreResources: boolean;
   /** Expedition collection: the deploy also takes resources along (false = ships only). */
   collectDeployRes: boolean;
   /** Expedition collection: which resource is loaded first, second, third. */
@@ -301,10 +333,14 @@ export const DEFAULT_SETTINGS: FleetSettings = {
   // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
   collectIgnoreShips: false,
   // Off: every action keeps both reserves until the player leaves one aside (Nicola, 2026-12-04).
+  collectDeployIgnoreShips: false,
   sendIgnoreShips: false,
   sendIgnoreResources: false,
   planIgnoreShips: false,
   planIgnoreResources: false,
+  lastIgnoreShips: false,
+  gameIgnoreShips: false,
+  gameIgnoreResources: false,
   collectDeployRes: true,
   loadOrder: ['deuterium', 'crystal', 'metal'],
   sendMode: null,

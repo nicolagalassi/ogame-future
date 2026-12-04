@@ -14,7 +14,7 @@ import { SPY_SHARED_KEY } from '../messages/spy-table';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
-import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
+import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, RESERVE_USES, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings, type ReserveUse } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
 import { BIG_DEBRIS, BIG_DEBRIS_KEY } from '../marks/side';
 import { halfSpeedSteps, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
@@ -268,6 +268,30 @@ export function openSettings(o: SettingsOptions): void {
       store.set(FLEET_SETTINGS_KEY, { ...settingsFrom(store.get<Partial<FleetSettings>>(FLEET_SETTINGS_KEY, {})), ...next });
       o.onFleetChange?.();
     };
+    /**
+     * One action of "Dove valgono le riserve": a chip per rule the settings can leave aside there, lit while
+     * the reserve holds (a rule with no chip always holds, the hint says so). Nicola, 2026-12-04.
+     */
+    const reserveUse = (use: ReserveUse) => {
+      const box = el('span', 'control chips');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', t(`fleet.use.${use}`));
+      for (const rule of ['ships', 'resources'] as const) {
+        const key = RESERVE_USES[use][rule];
+        if (!key) continue;
+        const holds = !f[key];
+        const b = el('button', 'seg', t(`fleet.rule.${rule}`));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(holds));
+        b.title = t(holds ? 'fleet.use.holds' : 'fleet.use.free');
+        b.addEventListener('click', () => {
+          set({ [key]: holds });
+          draw();
+        });
+        box.append(b);
+      }
+      return row(t(`fleet.use.${use}`), t(`settings.use.${use}`), box);
+    };
     const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
     const shipName = (id: number) => ships[String(id)]?.name || (t(`ship.${id}`) !== `ship.${id}` ? t(`ship.${id}`) : `#${id}`);
     const cargo = CARGO_SHIPS.map((id) => [String(id), shipName(id)] as [string, string]);
@@ -337,11 +361,7 @@ export function openSettings(o: SettingsOptions): void {
       ),
       // Where each reserve holds: an action may leave the ships or the resources rule aside (Nicola, 2026-12-04).
       group(t('fleet.reserveUseTitle'), fleetGlyph('reserve')),
-      row(t('fleet.collectIgnoreShips'), t('settings.collectIgnoreShipsHint'), yesNo(f.collectIgnoreShips, (v) => set({ collectIgnoreShips: v }))),
-      row(t('fleet.sendIgnoreShips'), t('settings.sendIgnoreShipsHint'), yesNo(f.sendIgnoreShips, (v) => set({ sendIgnoreShips: v }))),
-      row(t('fleet.sendIgnoreResources'), t('settings.sendIgnoreResourcesHint'), yesNo(f.sendIgnoreResources, (v) => set({ sendIgnoreResources: v }))),
-      row(t('fleet.planIgnoreShips'), t('settings.planIgnoreShipsHint'), yesNo(f.planIgnoreShips, (v) => set({ planIgnoreShips: v }))),
-      row(t('fleet.planIgnoreResources'), t('settings.planIgnoreResourcesHint'), yesNo(f.planIgnoreResources, (v) => set({ planIgnoreResources: v }))),
+      ...(Object.keys(RESERVE_USES) as ReserveUse[]).map(reserveUse),
       group(t('fleet.expeditionTitle'), fleetGlyph('expedition')),
       row(t('fleet.expeditionShip'), t('settings.expShipHint'), select([['0', t('fleet.bestShip')], ...[219, 203, 202].map((id) => [String(id), shipName(id)] as [string, string])], String(f.expeditionShip), (v) => set({ expeditionShip: Number(v) }))),
       row(t('fleet.expeditionValue'), t('settings.expValueHint'), value),

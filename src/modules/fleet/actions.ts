@@ -305,8 +305,9 @@ export function prepareExpedition(
   return { ...finish(fd, EXPEDITION, count, 0), target, system, slots };
 }
 
-/** "Ripeti ultima flotta": the same ships (within what is here after the ships rule), target, mission, speed. */
-export function prepareLast(fd: FleetDispatcher, doc: Document, profile: FleetProfile, last: LastFleet): PrepareResult {
+/** "Ripeti ultima flotta": the same ships (within what is here after the ships rule, unless the settings leave it aside), target, mission, speed. */
+export function prepareLast(fd: FleetDispatcher, doc: Document, profile: FleetProfile, settings: FleetSettings, last: LastFleet): PrepareResult {
+  profile = { ...profile, reserve: reserveFor(profile.reserve, settings, 'last') };
   const left = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
   const ships: Record<number, number> = {};
   for (const [id, n] of Object.entries(last.ships)) ships[Number(id)] = Math.min(n, left[Number(id)] ?? 0);
