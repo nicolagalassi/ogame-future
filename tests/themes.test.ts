@@ -54,7 +54,11 @@ describe.each(THEME_IDS)('theme %s', (id) => {
   // Dark only: the inbox, fleet bar and Orion print fixed text on Future's surfaces.
   it('keeps the fixed text of the game pages at 4.5:1 or more', () => {
     expect(PAGE_TEXT).toHaveLength(4);
-    for (const text of PAGE_TEXT) for (const s of ['bg', 'raised', 'surface'] as ThemeKey[]) expect(contrast(text, color(s)), `${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
+    for (const text of PAGE_TEXT) for (const s of ['bg', 'raised', 'surface', 'chip'] as ThemeKey[]) expect(contrast(text, color(s)), `${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
+    // The spy table's ground: every solid colour of it (a gradient's stops).
+    const ground = resolvedTheme(id)['page-fill'].match(/#[0-9A-F]{6}/gi) ?? [];
+    expect(ground.length).toBeGreaterThan(0);
+    for (const text of PAGE_TEXT) for (const stop of ground) expect(contrast(text, stop), `${text} on the spy table ${stop}`).toBeGreaterThanOrEqual(4.5);
   });
 });
 

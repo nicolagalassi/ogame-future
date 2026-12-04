@@ -17,6 +17,7 @@ const THEME_COLORS = {
   accent: '#F2D04A', 'accent-hi': '#F7DF7A', 'on-accent': '#1A1606', 'accent-soft': '#2A2614', link: '#8FB4D8', selection: '#5A4E1A',
   ok: '#7BC47F', warn: '#F08A3C', bad: '#EF6A60',
   shade: '#000000', glare: '#FFFFFF', signal: '#4FD1E8', amber: '#F5B547', tile: '#7896B4', veil: '#0D1522',
+  'page-fill': '#0A0F14', chip: '#1A2733',
 } as const;
 /**
  * Every other value a theme may change. Some are written out in the module styles rather than through
@@ -38,7 +39,7 @@ const THEME_KNOBS = {
   'act-fill': 'var(--accent)', 'act-text': 'var(--on-accent)', 'act-fill-hover': 'var(--accent-hi)',
   display: DISPLAY_FACE, heading: DISPLAY_FACE,
   'panel-fill': 'var(--raised)', 'panel-blur': 'none', 'scrim-blur': 'none', 'band-fill': 'var(--band)', 'zone-fill': 'var(--surface)',
-  'heading-glow': 'none', 'heading-mark': 'none', 'act-shadow': 'none',
+  'heading-glow': 'none', 'heading-mark': 'none', 'act-shadow': 'none', 'page-heading': 'inherit',
   'tabs-pad': '0 14px', 'tab-gap': '2px', 'tab-radius': 'calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0', 'tab-fill': 'var(--band-2)', 'tab-fill-on': 'var(--raised)', 'tab-shadow-on': '0 0 transparent',
   'row-fill': 'var(--raised)', 'row-line': 'var(--line)', 'row-line-on': 'var(--accent-line)', 'row-shadow': 'none', 'row-shadow-on': 'none',
   body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',

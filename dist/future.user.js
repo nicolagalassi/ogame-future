@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.5.2
+// @version      1.5.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -7877,7 +7877,9 @@
     signal: "#4FD1E8",
     amber: "#F5B547",
     tile: "#7896B4",
-    veil: "#0D1522"
+    veil: "#0D1522",
+    "page-fill": "#0A0F14",
+    chip: "#1A2733"
   };
   var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
   var THEME_KNOBS = {
@@ -7902,6 +7904,7 @@
     "heading-glow": "none",
     "heading-mark": "none",
     "act-shadow": "none",
+    "page-heading": "inherit",
     "tabs-pad": "0 14px",
     "tab-gap": "2px",
     "tab-radius": "calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0",
@@ -11334,6 +11337,9 @@ ${face("Future Nunito", nunito_700_default)}`;
     tile: "#6FA59A",
     veil: "#06110E",
     signal: "#3EE6C1",
+    chip: "#12241F",
+    "page-fill": "repeating-linear-gradient(0deg, rgba(62,230,193,0.035) 0 1px, transparent 1px 3px), #08110F",
+    "page-heading": MONO,
     scrim: "rgba(1,6,4,0.86)",
     "shadow-panel": "0 0 0 1px #2E5248, 0 0 40px rgba(62,230,193,0.1), 0 24px 64px rgba(0,0,0,0.75)",
     round: "0",
@@ -11388,6 +11394,9 @@ ${face("Future Nunito", nunito_700_default)}`;
     tile: "#9A88C8",
     veil: "#140F22",
     signal: "#B48CFF",
+    chip: "#271E43",
+    "page-fill": "radial-gradient(120% 90% at 100% 0%, rgba(180,140,255,0.14), transparent 60%), #120E20",
+    "page-heading": NUNITO,
     scrim: "rgba(12,6,24,0.62)",
     "scrim-blur": "blur(6px)",
     "shadow-panel": "0 30px 90px rgba(20,6,50,0.8), 0 0 0 1px rgba(180,140,255,0.18)",
@@ -11442,6 +11451,9 @@ ${face("Future Nunito", nunito_700_default)}`;
     tile: "#6E8CC4",
     veil: "#060A16",
     signal: "#22D3EE",
+    chip: "#131D40",
+    "page-fill": "linear-gradient(160deg, #0E1634, #080A1C)",
+    "page-heading": RAJDHANI,
     scrim: "rgba(4,4,20,0.55)",
     "scrim-blur": "blur(3px)",
     "shadow-panel": "0 0 0 1px rgba(34,211,238,0.7), 0 0 24px rgba(34,211,238,0.35), 0 0 80px rgba(192,139,255,0.25), 0 24px 64px rgba(0,0,0,0.6)",
@@ -12164,7 +12176,7 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
   --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: #0D1116;
-  --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
+  --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: ${themed("chip")};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
 .fut-msg-pillcell { display: flex; min-width: 0; }
@@ -12309,7 +12321,8 @@ ${outcomeCss}
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
-#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0A0F14; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
+#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("page-fill")};
+  outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
   font-variant-numeric: tabular-nums; }
 #fut-spypanel button { font: inherit; cursor: pointer; }
 #fut-spypanel button:focus-visible, #fut-spypanel a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -12317,7 +12330,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-title { display: flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 26px; padding: 3px 6px;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--hi); text-align: left; }
 #fut-spypanel .fut-sp-title:hover { background: ${tint("tile", 8)}; }
-.fut-sp-title b { font-size: 13px; white-space: nowrap; }
+.fut-sp-title b { font-size: 13px; white-space: nowrap; font-family: ${themed("page-heading")}; text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; text-shadow: ${themed("heading-glow")}; }
 .fut-sp-title span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-sp-chev { align-self: center; flex: none; color: var(--mute); transition: transform 120ms ease-out; }
 .fut-sp-title[aria-expanded="false"] .fut-sp-chev { transform: rotate(-90deg); }
