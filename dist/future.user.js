@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.236
+// @version      0.3.237
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2477,10 +2477,8 @@
     "orion.title": "Diario Orion",
     "orion.sub": "Dalle pagine Orion, dai riscatti, dagli invii e dai report che apri: niente richieste al server",
     "orion.countSwitch": "Conta nel piano del litio",
-    "orion.waiting": "In attesa della prima ondata: ancora niente da riscattare",
     "orion.waitingShort": "in attesa",
     "orion.redeemCost": "costo ricompensa",
-    "orion.collectCost": "da pagare ora",
     "orion.lithiumBack": "litio reso",
     "orion.notCountedHint": "Ricompense non contate nel valore: la pagina dice solo quante, non quali",
     "orion.msuNoCost": "MSU · nessun costo",
@@ -2504,7 +2502,6 @@
     "orion.kBar": "In cassa",
     "orion.kBarSub": "deposito {v}",
     "orion.wholeMission": "intera missione",
-    "orion.extraValue": "altre ricompense (stima)",
     "orion.extraHint": "Budget della scheda ≈{budget} MSU (dal moltiplicatore imparato per questo tipo e modalità); le risorse ne prendono una parte, il resto ≈{extra} va alle altre ricompense, contate al {rate}%.",
     "orion.withExtra": "di cui ≈{v} stimati per le altre ricompense",
     "orion.perMissionHour": "≈{v} MSU/h di missione",
@@ -2514,7 +2511,6 @@
     "tech.iasShort": "Litio +{v}/h",
     "tech.ias": "Produzione di litio di questo scanner durante la conversione: {from}/h → {to}/h al livello {level} (formula della community: 15,36 × L × 1,1^L × velocità economica)",
     "orion.simOpen": "Simula questa ondata in {tool} (nuova scheda): tu attacchi, l’anomalia difende con navi e difese; aggiungi le tue navi nel simulatore",
-    "orion.expected": "Previste alla ricerca (intera missione)",
     "orion.nowLabel": "Da riscattare ora:",
     "orion.nowCost": "per {v} di litio",
     "orion.cargoNeed": "Consegna: solo cargo, con capacità almeno pari alla flotta in arrivo. La più grande: {cap} (ondata {wave}) ≈ {lc} cargo pesanti o {sc} cargo leggeri",
@@ -2771,7 +2767,9 @@
     "orion.sumUnvalued": "{n} con navi non stimate",
     "orion.sumUnvaluedHint": "Il tipo di anomalia non è ancora noto a Future: le sue navi restano fuori dal totale finché lo scanner non mostra una scheda dello stesso tipo con sole risorse.",
     "orion.sumApart": "manufatti ed esperienza a parte",
-    "orion.sumHint": "Le ricompense possibili di tutte le missioni in corso, se riscatti ogni ondata. Navi stimate dal budget del tipo (75%); manufatti ed esperienza non hanno un valore MSU e restano a parte."
+    "orion.sumHint": "Le ricompense possibili di tutte le missioni in corso, se riscatti ogni ondata. Navi stimate dal budget del tipo (75%); manufatti ed esperienza non hanno un valore MSU e restano a parte.",
+    "orion.expectedShort": "Previste:",
+    "orion.extraShort": "altre ricompense ≈{v}"
   };
 
   // src/i18n/en.json
@@ -3696,10 +3694,8 @@
     "orion.title": "Orion journal",
     "orion.sub": "From the Orion pages, your collections, fleets sent and the reports you open: no request to the server",
     "orion.countSwitch": "Count in lithium planning",
-    "orion.waiting": "Waiting for the first wave: nothing to collect yet",
     "orion.waitingShort": "waiting",
     "orion.redeemCost": "reward cost",
-    "orion.collectCost": "to pay now",
     "orion.lithiumBack": "lithium back",
     "orion.notCountedHint": "Rewards not counted in the value: the page gives only how many, not which",
     "orion.msuNoCost": "MSU · no cost",
@@ -3723,7 +3719,6 @@
     "orion.kBar": "In the bar",
     "orion.kBarSub": "storage {v}",
     "orion.wholeMission": "whole mission",
-    "orion.extraValue": "other rewards (estimate)",
     "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",
     "orion.withExtra": "≈{v} of it estimated for the other rewards",
     "orion.perMissionHour": "≈{v} MSU per mission hour",
@@ -3733,7 +3728,6 @@
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithium production of this scanner while converting: {from}/h → {to}/h at level {level} (community formula: 15.36 × L × 1.1^L × economy speed)",
     "orion.simOpen": "Simulate this wave in {tool} (new tab): you attack, the anomaly defends with its ships and defences; add your ships in the simulator",
-    "orion.expected": "Expected when scanned (whole mission)",
     "orion.nowLabel": "To collect now:",
     "orion.nowCost": "for {v} lithium",
     "orion.cargoNeed": "Delivery: cargo ships only, with at least the incoming fleet’s capacity. The largest: {cap} (wave {wave}) ≈ {lc} large or {sc} small cargoes",
@@ -3990,7 +3984,9 @@
     "orion.sumUnvalued": "{n} with ships not valued",
     "orion.sumUnvaluedHint": "Future does not know this anomaly type yet: its ships stay out of the total until the scanner shows a card of the same type with resources only.",
     "orion.sumApart": "artefacts and XP apart",
-    "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart."
+    "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart.",
+    "orion.expectedShort": "Expected:",
+    "orion.extraShort": "other rewards ≈{v}"
   };
 
   // src/i18n/fr.json
@@ -4915,10 +4911,8 @@
     "orion.title": "Journal Orion",
     "orion.sub": "Des pages Orion, de tes rachats, des flottes envoyées et des rapports ouverts : aucune requête au serveur",
     "orion.countSwitch": "Compter dans le plan du lithium",
-    "orion.waiting": "En attente de la première vague : rien à racheter",
     "orion.waitingShort": "en attente",
     "orion.redeemCost": "coût récompense",
-    "orion.collectCost": "à payer maintenant",
     "orion.lithiumBack": "lithium rendu",
     "orion.notCountedHint": "Récompenses non comptées : la page dit combien, pas lesquelles",
     "orion.msuNoCost": "MSU · sans coût",
@@ -4942,7 +4936,6 @@
     "orion.kBar": "En stock",
     "orion.kBarSub": "stockage {v}",
     "orion.wholeMission": "mission entière",
-    "orion.extraValue": "autres récompenses (estimation)",
     "orion.extraHint": "Budget de la carte ≈{budget} MSU (multiplicateur appris pour ce type et ce mode) ; les ressources en prennent une partie, le reste ≈{extra} va aux autres récompenses, comptées à {rate} %.",
     "orion.withExtra": "dont ≈{v} estimés pour les autres récompenses",
     "orion.perMissionHour": "≈{v} MSU/h de mission",
@@ -4952,7 +4945,6 @@
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Production de lithium de ce scanner pendant la conversion : {from}/h → {to}/h au niveau {level} (formule de la communauté : 15,36 × L × 1,1^L × vitesse économique)",
     "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : tu attaques, l’anomalie défend avec ses vaisseaux et ses défenses ; ajoute tes vaisseaux dans le simulateur",
-    "orion.expected": "Prévu au scan (mission entière)",
     "orion.nowLabel": "À racheter maintenant :",
     "orion.nowCost": "pour {v} de lithium",
     "orion.cargoNeed": "Livraison : uniquement des transporteurs, avec au moins la capacité de la flotte entrante. La plus grande : {cap} (vague {wave}) ≈ {lc} grands ou {sc} petits transporteurs",
@@ -5209,7 +5201,9 @@
     "orion.sumUnvalued": "{n} avec vaisseaux non estimés",
     "orion.sumUnvaluedHint": "Future ne connaît pas encore ce type d'anomalie : ses vaisseaux restent hors du total jusqu'à ce que le scanner montre une carte du même type avec seulement des ressources.",
     "orion.sumApart": "artefacts et XP à part",
-    "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part."
+    "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part.",
+    "orion.expectedShort": "Prévues :",
+    "orion.extraShort": "autres récompenses ≈{v}"
   };
 
   // src/i18n/de.json
@@ -6134,10 +6128,8 @@
     "orion.title": "Orion-Tagebuch",
     "orion.sub": "Aus den Orion-Seiten, deinen Einlösungen, gesendeten Flotten und geöffneten Berichten: keine Serveranfrage",
     "orion.countSwitch": "In der Lithiumplanung zählen",
-    "orion.waiting": "Warten auf die erste Welle: noch nichts einzulösen",
     "orion.waitingShort": "wartet",
     "orion.redeemCost": "Belohnungskosten",
-    "orion.collectCost": "jetzt zu zahlen",
     "orion.lithiumBack": "Lithium zurück",
     "orion.notCountedHint": "Nicht gezählte Belohnungen: die Seite nennt nur die Anzahl, nicht welche",
     "orion.msuNoCost": "MSU · ohne Kosten",
@@ -6161,7 +6153,6 @@
     "orion.kBar": "Vorrat",
     "orion.kBarSub": "Speicher {v}",
     "orion.wholeMission": "ganze Mission",
-    "orion.extraValue": "andere Belohnungen (Schätzung)",
     "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",
     "orion.withExtra": "davon ≈{v} geschätzt für andere Belohnungen",
     "orion.perMissionHour": "≈{v} MSU/h Mission",
@@ -6171,7 +6162,6 @@
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithiumproduktion dieses Scanners beim Umwandeln: {from}/h → {to}/h auf Stufe {level} (Community-Formel: 15,36 × L × 1,1^L × Wirtschaftsgeschwindigkeit)",
     "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): du greifst an, die Anomalie verteidigt mit Schiffen und Verteidigung; füge deine Schiffe im Simulator hinzu",
-    "orion.expected": "Beim Scan erwartet (ganze Mission)",
     "orion.nowLabel": "Jetzt einlösbar:",
     "orion.nowCost": "für {v} Lithium",
     "orion.cargoNeed": "Lieferung: nur Transporter, mit mindestens der Kapazität der ankommenden Flotte. Die größte: {cap} (Welle {wave}) ≈ {lc} große oder {sc} kleine Transporter",
@@ -6428,7 +6418,9 @@
     "orion.sumUnvalued": "{n} mit nicht geschätzten Schiffen",
     "orion.sumUnvaluedHint": "Future kennt diesen Anomalietyp noch nicht: seine Schiffe bleiben aus der Summe, bis der Scanner eine Karte desselben Typs nur mit Rohstoffen zeigt.",
     "orion.sumApart": "Artefakte und XP extra",
-    "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra."
+    "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra.",
+    "orion.expectedShort": "Erwartet:",
+    "orion.extraShort": "andere Belohnungen ≈{v}"
   };
 
   // src/core/i18n.ts
@@ -23315,8 +23307,27 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-sort select { height: 22px; padding: 0 6px; border: 1px solid rgba(120, 150, 180, 0.3); border-radius: 4px; background: var(--raised); color: var(--hi); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { border-color: rgba(120, 150, 180, 0.55); } }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-val small.fut-or-rank { color: var(--hi); font-weight: 700; }
-.fut-or-val small.fut-or-rank.none { color: var(--dim); font-weight: 400; }
+/* A card, compact (many missions at a glance): value and facts on one line, the mission's rewards in chips under it. */
+.fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 5px; padding: 7px 12px; }
+.fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.fut-or-compact .fut-or-val b { font-size: 16px; line-height: 20px; }
+.fut-or-compact .fut-or-val small { font-size: 11px; }
+.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; color: var(--mute); }
+.fut-or-facts > span + span::before { content: "·"; margin: 0 7px; color: var(--dim); }
+.fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
+.fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
+.fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
+.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
+.fut-or-chip.neg { color: var(--neg); }
+.fut-or-chip.note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip svg { flex: none; }
+.fut-or-chip small { font-size: 11px; font-weight: 400; color: var(--mute); }
+.fut-or-chip.fut-or-li.neg { padding-left: 12px; border-left: 1px solid rgba(120, 150, 180, 0.25); }
+.fut-or-chips .fut-or-dim { color: var(--mute); font-weight: 400; }
+.fut-or-chips .fut-or-wait { margin-left: auto; }
+.fut-or-compact .fut-or-line { padding-top: 5px; }
 /* The missions under way, whole: their sum under the lithium box. */
 .fut-or-sum { margin: -4px 0 10px; padding: 10px 14px; background: var(--bg); }
 .fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; font-size: 11px; }
@@ -23335,7 +23346,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: 4px; background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: #fff; }
-@media (max-width: 640px) { .fut-or { grid-template-columns: 1fr; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
+@media (max-width: 640px) { .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
 `;
   function h7(doc, tag, cls = "", text) {
     const node = doc.createElement(tag);
@@ -23477,7 +23488,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       },
       true
     );
-    const countSwitch = (coords, label) => {
+    const countSwitch = (coords) => {
       const on = !loadIgnored()[coords];
       const b = h7(doc, "button", "fut-or-sw");
       b.type = "button";
@@ -23485,10 +23496,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       b.setAttribute("aria-checked", String(on));
       b.title = t("orion.toggleHint");
       b.append(h7(doc, "i"));
-      if (label) b.append(h7(doc, "span", "", t("orion.countSwitch")));
-      else b.setAttribute("aria-label", t("orion.countSwitch"));
+      b.setAttribute("aria-label", t("orion.countSwitch"));
       b.dataset.coords = coords;
-      b.dataset.where = label ? "card" : "ledger";
       b.addEventListener("click", (e) => {
         e.preventDefault();
         const ignored = { ...loadIgnored() };
@@ -23498,7 +23507,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         b.setAttribute("aria-checked", String(!ignored[coords]));
         setTimeout(() => {
           redraw();
-          doc.querySelector(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"][data-where="${b.dataset.where}"]`)?.focus();
+          doc.querySelector(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"]`)?.focus();
         }, 140);
       });
       return b;
@@ -23529,6 +23538,27 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       }
       return out;
     };
+    const chip2 = (cls, icon2, amount, label, name) => {
+      const x = h7(doc, "span", `fut-or-chip ${cls}`);
+      if (icon2) x.append(icon2);
+      x.append(amount);
+      if (name) x.append(h7(doc, "small", "", name));
+      x.title = label;
+      return x;
+    };
+    const rewardChips = (r) => {
+      const out = [];
+      for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
+        if (r[k]) out.push(chip2(cls, svg2(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
+      for (const k of REWARD_KINDS) {
+        const x = r[k];
+        if (x && x.max) out.push(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(x), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
+      }
+      if (r.lithium) out.push(chip2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
+      const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
+      if (rest.length) out.push(chip2("note", null, rest.join(", "), t("orion.notCountedHint")));
+      return out;
+    };
     const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
     const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
     const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
@@ -23540,7 +23570,6 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     let rendered = [];
     const renderKind = (kind, l, records) => {
       const perHour = l?.perHour ?? 0;
-      const ledger = loadLedger();
       const mults = { ...store.get(MULT_KEY, {}) };
       let learned = false;
       if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
@@ -23563,56 +23592,45 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const p = profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
-        const box = h7(doc, "div", "fut-or");
-        const tiles = h7(doc, "div", "fut-or-tiles");
+        const box = h7(doc, "div", "fut-or fut-or-compact");
+        const top = h7(doc, "div", "fut-or-top");
         const val = h7(doc, "div", "fut-or-val");
-        const known = m ? ledger[m.coords] : void 0;
-        if (m) {
-          tiles.append(h7(doc, "span", "fut-or-cap", t("orion.expected")));
-          tiles.append(...rewardTiles(m.possible));
-          if (est) {
-            const x = tile2("fut-or-x", null, `≈${fmt(extraMsu)}`, t("orion.extraValue"));
-            x.title = t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
-            tiles.append(x);
-          }
-          if (m.totalCost) tiles.append(tile2("fut-or-li neg", lithiumIcon(), `−${fmt(m.totalCost)}`, t("orion.redeemCost")));
-        } else {
-          tiles.append(...rewardTiles(data.rewards));
-          if (est && !m) {
-            const x = tile2("fut-or-x", null, `≈${fmt(extraMsu)}`, t("orion.extraValue"));
-            x.title = t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
-            tiles.append(x);
-          }
-          if (data.cost) tiles.append(tile2("fut-or-li neg", lithiumIcon(), `−${fmt(data.cost)}`, kind.scanner ? t("orion.redeemCost") : t("orion.collectCost")));
-        }
+        const facts = h7(doc, "div", "fut-or-facts");
         if (!whole.cost) val.append(h7(doc, "b", "", m && !msu(whole.rewards) ? "—" : fmt(p.msu)), h7(doc, "small", "", m && !msu(whole.rewards) ? t("orion.waitingShort") : t("orion.msuNoCost")));
         else if (p.free) {
           val.classList.add("free");
           val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
-        } else {
-          val.append(h7(doc, "b", "", fmt(p.index)), h7(doc, "small", "", t(perHour > 0 ? "orion.unitH" : "orion.unitM")));
-          if (perHour > 0) val.append(h7(doc, "small", "", t("orion.redeemHours", { h: hoursText(p.hours) })));
-          if (m) val.append(h7(doc, "small", "", t("orion.wholeMission")));
-        }
+        } else val.append(h7(doc, "b", "", fmt(p.index)), h7(doc, "small", "", t(perHour > 0 ? "orion.unitH" : "orion.unitM")));
         const by = sortBy();
         const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
         const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
-        if (s && s.hours > 0 && p.msu && by !== "mission") val.append(h7(doc, "small", "", t("orion.perMissionHour", { v: fmt(p.msu / s.hours) })));
+        const fact = (text, cls = "") => facts.append(h7(doc, "span", cls, text));
         if (by !== "lithium" && !p.free) {
           const kindName = by === "mission" ? "" : t(`orion.kind.${by}`);
-          const text = metric === null ? by === "mission" ? t("orion.rankNoLength") : t("orion.rankNone", { kind: kindName }) : by === "mission" ? t("orion.perMissionHour", { v: fmt(metric) }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName });
-          const rank = h7(doc, "small", `fut-or-rank${metric === null ? " none" : ""}`, text);
-          const unit = val.children[1];
-          if (unit) unit.after(rank);
-          else val.append(rank);
+          fact(metric === null ? by === "mission" ? t("orion.rankNoLength") : t("orion.rankNone", { kind: kindName }) : by === "mission" ? t("orion.perMissionHour", { v: fmt(metric) }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? " none" : ""}`);
+        }
+        if (s && s.hours > 0 && p.msu && by !== "mission") fact(t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }));
+        if (whole.cost && !p.free && perHour > 0) fact(t("orion.redeemHours", { h: hoursText(p.hours) }));
+        if (est) {
+          const x = h7(doc, "span", "", t("orion.extraShort", { v: fmt(extraMsu) }));
+          x.title = t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
+          facts.append(x);
         }
         if (combat && p.msu) {
-          const low = h7(doc, "small", "fut-or-risk", t("orion.lowRoll", { v: fmt(p.msu * LOW_ROLL) }));
+          const low = h7(doc, "span", "fut-or-risk", t("orion.lowRoll", { v: fmt(p.msu * LOW_ROLL) }));
           low.title = t("orion.lowRollHint");
-          val.append(low);
+          facts.append(low);
         }
-        val.title = `${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}`;
-        box.append(tiles, val);
+        val.title = `${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`;
+        top.append(val, facts);
+        box.append(top);
+        if (m) {
+          const chips = h7(doc, "div", "fut-or-chips");
+          chips.append(h7(doc, "span", "fut-or-dim", t("orion.expectedShort")), ...rewardChips(m.possible));
+          if (m.totalCost) chips.append(chip2("fut-or-li neg", lithiumIcon(), `−${fmt(m.totalCost)}`, t("orion.redeemCost")));
+          if (!m.cost && !msu(m.rewards) && !m.rewards.lithium) chips.append(h7(doc, "span", "fut-or-dim fut-or-wait", t("orion.waitingShort")));
+          box.append(chips);
+        }
         const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
         if (plan && s) {
           const line = h7(doc, "div", `fut-or-line${plan.covered < plan.waves ? " short" : ""}`);
@@ -23630,8 +23648,7 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
         }
         if (m) {
           const now = h7(doc, "div", "fut-or-line");
-          if (!m.cost && !msu(m.rewards) && !m.rewards.lithium) now.append(h7(doc, "span", "fut-or-dim", t("orion.waiting")));
-          else {
+          if (m.cost || msu(m.rewards) || m.rewards.lithium) {
             now.append(h7(doc, "span", "fut-or-dim", t("orion.nowLabel")));
             const parts = ["metal", "crystal", "deuterium"].filter((k) => m.rewards[k]).map((k) => `${t(`msg.res.${k}`)} ${fmt(m.rewards[k])}`);
             if (m.rewards.lithium) parts.push(`${t("orion.lithiumBack")} ${fmt(m.rewards.lithium)}`);
@@ -23639,26 +23656,20 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
             now.append(h7(doc, "b", "", parts.join(" · ") || "—"));
             if (m.cost) now.append(h7(doc, "span", "fut-or-dim", t("orion.nowCost", { v: fmt(m.cost) })));
           }
-          box.append(now);
+          if (now.childNodes.length) box.append(now);
           if (!combat) {
             const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
             if (waves2.length) {
-              const top = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
+              const top2 = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
               const ships = store.get(SHIPS_INFO_KEY, {});
               const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
               const line = h7(doc, "div", "fut-or-line");
-              line.append(h7(doc, "i", "fut-or-dot"), rich("orion.cargoNeed", { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }));
+              line.append(h7(doc, "i", "fut-or-dot"), rich("orion.cargoNeed", { cap: fmt(top2.cap), wave: top2.n, lc: shipsFor(top2.cap, per(203)).toLocaleString(locale), sc: shipsFor(top2.cap, per(202)).toLocaleString(locale) }));
               line.title = `${t("orion.cargoHint")}
 ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
               box.append(line);
             }
           }
-        }
-        if (m?.coords) {
-          const line = h7(doc, "div", "fut-or-line");
-          line.append(countSwitch(m.coords, true));
-          if (known && known.cost) line.append(h7(doc, "span", "fut-or-dim", `${t("orion.totalCost", { v: fmt(known.cost) })}${known.partial ? ` (${t("orion.soFar")})` : ""}${known.msu ? ` · ≈${fmt(known.msu)} MSU` : ""} · ${endsIn(known)}`));
-          box.append(line);
         }
         const anchor = card.querySelector(kind.after);
         if (anchor) anchor.after(box);
@@ -23687,6 +23698,11 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         store.set(SORT_KEY, sortOf(select.value));
         redraw();
         doc.querySelector(".fut-or-sort select")?.focus();
+      });
+      select.addEventListener("blur", () => {
+        if (!deferred) return;
+        deferred = false;
+        redraw();
       });
       label.append(select);
       return label;
@@ -23747,10 +23763,10 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       kpi(t("orion.kHeld"), fmt(toPay), "", t("orion.kHeldSub", { n: sorted.length }));
       kpi(t("orion.kBar"), fmt(l.now), "", Number.isFinite(l.cap) ? t("orion.kBarSub", { v: fmt(l.cap) }) : "");
       box.append(kpis);
-      const all2 = Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt);
+      const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
-      if (!all2.length) box.append(h7(doc, "p", "fut-or-empty", t("orion.noneRemembered")));
-      else {
+      if (scanner && !all2.length) box.append(h7(doc, "p", "fut-or-empty", t("orion.noneRemembered")));
+      else if (all2.length) {
         const rows = h7(doc, "div", "fut-or-rows");
         for (const r of all2) {
           const off = !!ignored[r.coords];
@@ -23761,7 +23777,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
           const v = h7(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
           v.append(lithiumIcon());
           v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
-          row2.append(countSwitch(r.coords, false), n, v, h7(doc, "span", "e", endsIn(r)));
+          row2.append(countSwitch(r.coords), n, v, h7(doc, "span", "e", endsIn(r)));
           rows.append(row2);
         }
         box.append(rows);
@@ -23825,6 +23841,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       return shown3.length !== rendered.length || shown3.some((c) => !rendered.includes(c));
     };
     let scheduled = false;
+    let deferred = false;
     const watch = () => observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
     const redraw = () => {
       observer.disconnect();
@@ -23841,7 +23858,9 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       (typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb) => setTimeout(cb, 16))(() => {
         scheduled = false;
         if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        if (outOfDate()) redraw();
+        if (!outOfDate()) return;
+        if (doc.activeElement?.closest?.(".fut-or-sort")) deferred = true;
+        else redraw();
       });
     });
     redraw();

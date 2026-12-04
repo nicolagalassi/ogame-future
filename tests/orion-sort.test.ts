@@ -100,5 +100,25 @@ describe('orion page: total and order', () => {
     // The pick survives a redraw: the select shows it.
     expect(document.querySelector<HTMLSelectElement>('.fut-or-sort select')!.value).toBe('crystal');
     expect(readMissionCard(document.querySelector('.anomalyMission')!).possible.ships).toBeUndefined();
+    // The missions tab lists the missions itself: no lithium rows with switches there, and none on the cards.
+    expect(document.querySelector('.fut-or-row, .fut-or-sw')).toBeNull();
+    // Compact: the possible rewards as chips, the redemption cost with them.
+    expect([...document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
+  });
+
+  it('does not redraw under the open sort menu: it waits for the menu to close', async () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Missione Caos', '3:256:10', METAL('182.000.000'), '14.700.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    select.focus();
+    // The game changes a card (its rewards): out of date, but the menu is open.
+    document.querySelector('.anomalyMission .possibleRewardsList')!.closest('.anomalyMission')!.querySelector('.rewardsCell')!.innerHTML = METAL('1.000');
+    await new Promise((r) => setTimeout(r, 40));
+    expect(select.isConnected).toBe(true);
+    select.blur();
+    expect(select.isConnected).toBe(false);
+    expect(document.querySelector('.fut-or-sort select')).not.toBeNull();
   });
 });

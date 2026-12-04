@@ -262,6 +262,13 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     Dashboard → Impianti → «Orion» li mostra da `tech.seen` (`withSeenLevels`, il più alto). Coda del gioco
     sconosciuta: `queueKindOf` dà null (niente risorse trattenute). **Da verificare in gioco**: markup delle tessere
     (`#technologies .technology[data-technology]`, `.level[data-value]`) e pannello costi nella scheda.
+    **0.3.237** (Nicola, 2026-12-04): schede compatte. Su una riga ci sono il valore e i fatti separati da «·» (cifra
+    dell'ordinamento, MSU/h di missione, ore di riscatto, uscita bassa). Sulle missioni c'è una riga «Previste:» con le
+    ricompense come chip (l'etichetta è nel tooltip). Sullo scanner niente tessere di risorse e litio: le mostra già il
+    gioco. Le righe del litio con l'interruttore ci sono solo nello scanner; l'interruttore è sparito dalle schede delle
+    missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
+    attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
+    secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
     **0.3.236** (Nicola, 2026-12-04): menu «Ordina» nel riquadro Litio (`orion.sort`). Le opzioni sono MSU per h di litio
     (predefinito), MSU per h di missione, oppure più metallo, cristallo, deuterio, navi, manufatti o esperienza FdV. Questi ultimi
     contano la quantità per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo, le navi contano

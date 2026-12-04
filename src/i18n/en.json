@@ -919,10 +919,8 @@
   "orion.title": "Orion journal",
   "orion.sub": "From the Orion pages, your collections, fleets sent and the reports you open: no request to the server",
   "orion.countSwitch": "Count in lithium planning",
-  "orion.waiting": "Waiting for the first wave: nothing to collect yet",
   "orion.waitingShort": "waiting",
   "orion.redeemCost": "reward cost",
-  "orion.collectCost": "to pay now",
   "orion.lithiumBack": "lithium back",
   "orion.notCountedHint": "Rewards not counted in the value: the page gives only how many, not which",
   "orion.msuNoCost": "MSU · no cost",
@@ -946,7 +944,6 @@
   "orion.kBar": "In the bar",
   "orion.kBarSub": "storage {v}",
   "orion.wholeMission": "whole mission",
-  "orion.extraValue": "other rewards (estimate)",
   "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",
   "orion.withExtra": "≈{v} of it estimated for the other rewards",
   "orion.perMissionHour": "≈{v} MSU per mission hour",
@@ -956,7 +953,6 @@
   "tech.iasShort": "Lithium +{v}/h",
   "tech.ias": "Lithium production of this scanner while converting: {from}/h → {to}/h at level {level} (community formula: 15.36 × L × 1.1^L × economy speed)",
   "orion.simOpen": "Simulate this wave in {tool} (new tab): you attack, the anomaly defends with its ships and defences; add your ships in the simulator",
-  "orion.expected": "Expected when scanned (whole mission)",
   "orion.nowLabel": "To collect now:",
   "orion.nowCost": "for {v} lithium",
   "orion.cargoNeed": "Delivery: cargo ships only, with at least the incoming fleet’s capacity. The largest: {cap} (wave {wave}) ≈ {lc} large or {sc} small cargoes",
@@ -1213,5 +1209,7 @@
   "orion.sumUnvalued": "{n} with ships not valued",
   "orion.sumUnvaluedHint": "Future does not know this anomaly type yet: its ships stay out of the total until the scanner shows a card of the same type with resources only.",
   "orion.sumApart": "artefacts and XP apart",
-  "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart."
+  "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart.",
+  "orion.expectedShort": "Expected:",
+  "orion.extraShort": "other rewards ≈{v}"
 }
