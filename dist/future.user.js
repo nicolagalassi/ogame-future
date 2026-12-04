@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.237
+// @version      0.3.238
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2769,7 +2769,9 @@
     "orion.sumApart": "manufatti ed esperienza a parte",
     "orion.sumHint": "Le ricompense possibili di tutte le missioni in corso, se riscatti ogni ondata. Navi stimate dal budget del tipo (75%); manufatti ed esperienza non hanno un valore MSU e restano a parte.",
     "orion.expectedShort": "Previste:",
-    "orion.extraShort": "altre ricompense ≈{v}"
+    "orion.extraShort": "altre ricompense ≈{v}",
+    "orion.msuWhole": "≈{v} MSU in tutto",
+    "orion.msuWholeMission": "≈{v} MSU la missione intera"
   };
 
   // src/i18n/en.json
@@ -3986,7 +3988,9 @@
     "orion.sumApart": "artefacts and XP apart",
     "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart.",
     "orion.expectedShort": "Expected:",
-    "orion.extraShort": "other rewards ≈{v}"
+    "orion.extraShort": "other rewards ≈{v}",
+    "orion.msuWhole": "≈{v} MSU in all",
+    "orion.msuWholeMission": "≈{v} MSU the whole mission"
   };
 
   // src/i18n/fr.json
@@ -5203,7 +5207,9 @@
     "orion.sumApart": "artefacts et XP à part",
     "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part.",
     "orion.expectedShort": "Prévues :",
-    "orion.extraShort": "autres récompenses ≈{v}"
+    "orion.extraShort": "autres récompenses ≈{v}",
+    "orion.msuWhole": "≈{v} MSU au total",
+    "orion.msuWholeMission": "≈{v} MSU la mission entière"
   };
 
   // src/i18n/de.json
@@ -6420,7 +6426,9 @@
     "orion.sumApart": "Artefakte und XP extra",
     "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra.",
     "orion.expectedShort": "Erwartet:",
-    "orion.extraShort": "andere Belohnungen ≈{v}"
+    "orion.extraShort": "andere Belohnungen ≈{v}",
+    "orion.msuWhole": "≈{v} MSU insgesamt",
+    "orion.msuWholeMission": "≈{v} MSU die ganze Mission"
   };
 
   // src/core/i18n.ts
@@ -23318,6 +23326,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
 .fut-or-chip.neg { color: var(--neg); }
@@ -23605,6 +23614,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
         const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
         const fact = (text, cls = "") => facts.append(h7(doc, "span", cls, text));
+        if (whole.cost && p.msu) fact(t(m ? "orion.msuWholeMission" : "orion.msuWhole", { v: fmt(p.msu) }), "fut-or-total");
         if (by !== "lithium" && !p.free) {
           const kindName = by === "mission" ? "" : t(`orion.kind.${by}`);
           fact(metric === null ? by === "mission" ? t("orion.rankNoLength") : t("orion.rankNone", { kind: kindName }) : by === "mission" ? t("orion.perMissionHour", { v: fmt(metric) }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? " none" : ""}`);

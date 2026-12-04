@@ -1211,5 +1211,7 @@
   "orion.sumApart": "Artefakte und XP extra",
   "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra.",
   "orion.expectedShort": "Erwartet:",
-  "orion.extraShort": "andere Belohnungen ≈{v}"
+  "orion.extraShort": "andere Belohnungen ≈{v}",
+  "orion.msuWhole": "≈{v} MSU insgesamt",
+  "orion.msuWholeMission": "≈{v} MSU die ganze Mission"
 }

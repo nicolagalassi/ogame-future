@@ -96,6 +96,8 @@ describe('orion page: total and order', () => {
     expect(store.get(SORT_KEY, '')).toBe('crystal');
     expect(names()).toEqual(['Incontro alieno', 'Missione Caos']);
     expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: 2,9M per 1M di litio');
+    // The mission's whole MSU next to the rate.
+    expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera');
     expect(document.querySelector('.anomalyMission')!.classList.contains('fut-or-card')).toBe(true);
     // The pick survives a redraw: the select shows it.
     expect(document.querySelector<HTMLSelectElement>('.fut-or-sort select')!.value).toBe('crystal');

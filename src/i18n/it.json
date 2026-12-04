@@ -1211,5 +1211,7 @@
   "orion.sumApart": "manufatti ed esperienza a parte",
   "orion.sumHint": "Le ricompense possibili di tutte le missioni in corso, se riscatti ogni ondata. Navi stimate dal budget del tipo (75%); manufatti ed esperienza non hanno un valore MSU e restano a parte.",
   "orion.expectedShort": "Previste:",
-  "orion.extraShort": "altre ricompense ≈{v}"
+  "orion.extraShort": "altre ricompense ≈{v}",
+  "orion.msuWhole": "≈{v} MSU in tutto",
+  "orion.msuWholeMission": "≈{v} MSU la missione intera"
 }

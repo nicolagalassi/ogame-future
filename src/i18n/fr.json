@@ -1211,5 +1211,7 @@
   "orion.sumApart": "artefacts et XP à part",
   "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part.",
   "orion.expectedShort": "Prévues :",
-  "orion.extraShort": "autres récompenses ≈{v}"
+  "orion.extraShort": "autres récompenses ≈{v}",
+  "orion.msuWhole": "≈{v} MSU au total",
+  "orion.msuWholeMission": "≈{v} MSU la mission entière"
 }
