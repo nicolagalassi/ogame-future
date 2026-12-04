@@ -78,3 +78,7 @@ a main a fine lavoro (eccezione esplicita alla regola di CLAUDE.md). Si aggiorna
   (anteprime e test). Il test controlla il testo del bottone su ogni colore pieno del suo sfondo.
 - Schermate CDP: con la pagina lenta (ping >1 s) la prima foto può essere un fotogramma vecchio con la
   finestra semitrasparente: rifarla prima di concludere.
+- 1.5.1: la riga del pianeta attuale resta sulla `accent-line` del tema (niente bordo vivo né alone sulla riga):
+  il segno più forte deve essere la cornice del corpo scelto, pianeta o luna, come su Plancia; `signal` di ogni
+  tema nella sua tinta (fondo del corpo scelto). Neon: Rajdhani al posto di Orbitron (troppo largo e pesante).
+- Nicola sta cambiando la tabella spionaggio su main: dopo il merge, guardarla con i quattro temi.

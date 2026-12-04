@@ -4,6 +4,9 @@
  * whole tool changes at once, shadow roots included, and nothing is redrawn. The board (Plancia) sets nothing:
  * it is today's look, the defaults themselves.
  *
+ * The row of the current planet keeps the theme's quiet accent line: the frame of the body you are on (planet
+ * or moon, in the theme's accent) must stay the brightest mark in the list, as on the board.
+ *
  * Rules for a theme (tests/themes.test.ts checks them):
  * - Dark only: the text Future prints on the game's own panels keeps fixed colours (PAGE_TOKENS), so every
  *   surface must keep them at 4.5:1, as it keeps its own text.
@@ -15,7 +18,7 @@
  * Resource, queue and age colours have no hook (DESIGN.md, Product Truth Rule).
  */
 import { THEME_DEFAULTS, type ThemeColor, type ThemeKey } from '../core/sheet';
-import orbitron from './fonts/orbitron-600.woff2';
+import rajdhani from './fonts/rajdhani-600.woff2';
 import nunito from './fonts/nunito-700.woff2';
 
 export type ThemeId = 'plancia' | 'terminale' | 'nebula' | 'neon';
@@ -28,12 +31,12 @@ const FONTS_ID = 'fut-theme-fonts';
 
 const SYSTEM = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
-const ORBITRON = `'Future Orbitron', ${SYSTEM}`;
+const RAJDHANI = `'Future Rajdhani', ${SYSTEM}`;
 const NUNITO = `'Future Nunito', ${SYSTEM}`;
 /** One weight each, matched for the whole range so headings (600) and ghost buttons (500) use it as drawn. */
 const face = (family: string, data: string) =>
   `@font-face { font-family: '${family}'; font-style: normal; font-weight: 400 900; font-display: swap; src: url(data:font/woff2;base64,${data}) format('woff2'); }`;
-const FONT_FACES = `${face('Future Orbitron', orbitron)}\n${face('Future Nunito', nunito)}`;
+const FONT_FACES = `${face('Future Rajdhani', rajdhani)}\n${face('Future Nunito', nunito)}`;
 
 /**
  * Terminale: a phosphor screen. Scanlines on the window, glowing capitals in monospace with a prompt before
@@ -44,7 +47,7 @@ const TERMINALE: ThemeValues = {
   line: '#1D332D', 'line-soft': '#152622', faint: '#3B544C', 'line-strong': '#27443C', 'line-hover': '#3F665B', 'accent-line': '#1F7A68', hover: '#13271F',
   text: '#D8F5EC', 'text-2': '#BBDFD4', label: '#93BDB1', muted: '#86B0A4', quiet: '#7AA498', 'on-band': '#C2E7DC',
   accent: '#3EE6C1', 'accent-hi': '#80F2D9', 'on-accent': '#03110D', 'accent-soft': '#0F2B24', link: '#72D4E9', selection: '#1E5446',
-  tile: '#6FA59A', veil: '#06110E',
+  tile: '#6FA59A', veil: '#06110E', signal: '#3EE6C1',
   scrim: 'rgba(1,6,4,0.86)', 'shadow-panel': '0 0 0 1px #2E5248, 0 0 40px rgba(62,230,193,0.1), 0 24px 64px rgba(0,0,0,0.75)',
   round: '0', 'panel-outline': '1px solid #27443C',
   'panel-fill': 'repeating-linear-gradient(0deg, rgba(62,230,193,0.045) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 0%, #0E1F1B, #08110F)',
@@ -56,7 +59,7 @@ const TERMINALE: ThemeValues = {
   'tab-shadow-on': '0 8px 14px -10px rgba(62,230,193,0.9)',
   'act-fill': 'transparent', 'act-text': '#3EE6C1', 'act-fill-hover': 'rgba(62,230,193,0.12)',
   'act-shadow': '0 0 8px rgba(62,230,193,0.35), inset 0 0 8px rgba(62,230,193,0.15)',
-  'row-fill': 'linear-gradient(90deg, #0B1513, #0E1C18)', 'row-line-on': '#3EE6C1', 'row-shadow-on': '0 0 10px rgba(62,230,193,0.45)',
+  'row-fill': 'linear-gradient(90deg, #0B1513, #0E1C18)',
 };
 
 /**
@@ -68,7 +71,7 @@ const NEBULA: ThemeValues = {
   line: '#2B2444', 'line-soft': '#211B37', faint: '#4D4570', 'line-strong': '#3A3160', 'line-hover': '#5E5390', 'accent-line': '#6E4FB8', hover: '#241D3C',
   text: '#EEE9FA', 'text-2': '#D6CFEA', label: '#B3AACB', muted: '#A59CBE', quiet: '#968DB1', 'on-band': '#DCD5F0',
   accent: '#B48CFF', 'accent-hi': '#CDB2FF', 'on-accent': '#1A0F33', 'accent-soft': '#2A2048', link: '#A3BBFF', selection: '#43327A',
-  tile: '#9A88C8', veil: '#140F22',
+  tile: '#9A88C8', veil: '#140F22', signal: '#B48CFF',
   scrim: 'rgba(12,6,24,0.62)', 'scrim-blur': 'blur(6px)', 'shadow-panel': '0 30px 90px rgba(20,6,50,0.8), 0 0 0 1px rgba(180,140,255,0.18)',
   round: '2.2',
   'panel-fill': 'radial-gradient(120% 70% at 100% 0%, rgba(180,140,255,0.22), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgba(255,138,216,0.14), transparent 65%), #161224',
@@ -79,19 +82,19 @@ const NEBULA: ThemeValues = {
   'tab-shadow-on': '0 -8px 18px -8px rgba(255,138,216,0.7)',
   'act-fill': 'linear-gradient(90deg, #B48CFF, #FF8AD8)', 'act-text': '#1A0F33', 'act-fill-hover': 'linear-gradient(90deg, #CDB2FF, #FFA8E2)',
   'act-shadow': '0 4px 14px rgba(255,138,216,0.35)',
-  'row-fill': 'linear-gradient(90deg, #1D1633, #161224)', 'row-line-on': '#FF8AD8', 'row-shadow-on': '0 0 14px rgba(255,138,216,0.45)',
+  'row-fill': 'linear-gradient(90deg, #1D1633, #161224)',
 };
 
 /**
  * Neon: a night arcade. Navy glass over a blurred page, cyan glow on the window, its zones and the planet
- * rows, the chosen planet ringed in violet, glowing Orbitron capitals, tabs and buttons as lit pills.
+ * rows, glowing Rajdhani capitals, tabs and buttons as lit pills.
  */
 const NEON: ThemeValues = {
   bg: '#070B18', surface: '#0F1730', raised: '#0B1124', band: '#0C1430', 'band-2': '#131D40', 'band-hover': '#1B2856',
   line: '#1C2A50', 'line-soft': '#141F3E', faint: '#3A4A78', 'line-strong': '#25386A', 'line-hover': '#3D5A9A', 'accent-line': '#1592AE', hover: '#142043',
   text: '#EAF6FF', 'text-2': '#CFE0F5', label: '#A3B8D8', muted: '#97ADCF', quiet: '#8CA2C6', 'on-band': '#D4E4F7',
   accent: '#22D3EE', 'accent-hi': '#7DEBFA', 'on-accent': '#03141C', 'accent-soft': '#0A2A3E', link: '#C08BFF', selection: '#1B4A6B',
-  tile: '#6E8CC4', veil: '#060A16',
+  tile: '#6E8CC4', veil: '#060A16', signal: '#22D3EE',
   scrim: 'rgba(4,4,20,0.55)', 'scrim-blur': 'blur(3px)',
   'shadow-panel': '0 0 0 1px rgba(34,211,238,0.7), 0 0 24px rgba(34,211,238,0.35), 0 0 80px rgba(192,139,255,0.25), 0 24px 64px rgba(0,0,0,0.6)',
   round: '2',
@@ -99,14 +102,14 @@ const NEON: ThemeValues = {
   'band-fill': 'linear-gradient(90deg, rgba(34,211,238,0.14), rgba(192,139,255,0.16))',
   'zone-fill': 'rgba(12,20,48,0.62)', 'zone-radius': '12px', 'zone-outline': '1px solid rgba(34,211,238,0.3)',
   'zone-shadow': '0 0 18px rgba(34,211,238,0.14), inset 0 0 22px rgba(34,211,238,0.06)',
-  heading: ORBITRON, 'display-case': 'uppercase', 'display-tracking': '0.04em',
+  heading: RAJDHANI, 'display-case': 'uppercase', 'display-tracking': '0.06em',
   'heading-glow': '0 0 8px rgba(34,211,238,0.75), 0 0 18px rgba(34,211,238,0.35)',
   'tabs-pad': '8px 14px 10px', 'tab-gap': '6px', 'tab-radius': '999px', 'tab-fill': 'rgba(19,29,64,0.65)', 'tab-fill-on': 'rgba(34,211,238,0.16)',
   'tab-mark': '0px', 'tab-shadow-on': '0 0 0 1px #22D3EE, 0 0 14px rgba(34,211,238,0.55)',
   'act-fill': 'transparent', 'act-text': '#7DEBFA', 'act-fill-hover': 'rgba(34,211,238,0.14)',
   'act-shadow': '0 0 10px rgba(34,211,238,0.5), inset 0 0 10px rgba(34,211,238,0.2)',
   'row-fill': 'linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))', 'row-line': 'rgba(34,211,238,0.28)',
-  'row-shadow': '0 0 6px rgba(34,211,238,0.12)', 'row-line-on': '#C08BFF', 'row-shadow-on': '0 0 0 1px #C08BFF, 0 0 16px rgba(192,139,255,0.6)',
+  'row-shadow': '0 0 6px rgba(34,211,238,0.12)',
 };
 
 export const THEMES: Record<ThemeId, ThemeValues> = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };

@@ -73,7 +73,7 @@ describe('applyTheme', () => {
     applyTheme(document, 'neon');
     applyTheme(document, 'plancia');
     expect(document.querySelectorAll('#fut-theme-fonts')).toHaveLength(1);
-    expect(document.getElementById('fut-theme-fonts')?.textContent).toContain("font-family: 'Future Orbitron'");
+    expect(document.getElementById('fut-theme-fonts')?.textContent).toContain("font-family: 'Future Rajdhani'");
   });
 
   it('draws each sample with its own values, nothing left to the page', () => {

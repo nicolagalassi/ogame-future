@@ -5,9 +5,9 @@
     "ignoreValues": [
       {
         "rule": "design-system-font",
-        "value": "future orbitron'\")",
+        "value": "future rajdhani'\")",
         "createdAt": "2026-12-04T19:03:41.285Z",
-        "reason": "Claude: tests/themes.test.ts checks the @font-face of the Neon theme font, which lives only on the theme branch (src/themes/fonts, OFL); DESIGN.md is shared with main"
+        "reason": "Claude: tests/themes.test.ts checks the @font-face of the Neon theme font (Rajdhani), which lives only on the theme branch (src/themes/fonts, OFL); DESIGN.md is shared with main"
       }
     ]
   }
