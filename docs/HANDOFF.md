@@ -262,6 +262,18 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     Dashboard → Impianti → «Orion» li mostra da `tech.seen` (`withSeenLevels`, il più alto). Coda del gioco
     sconosciuta: `queueKindOf` dà null (niente risorse trattenute). **Da verificare in gioco**: markup delle tessere
     (`#technologies .technology[data-technology]`, `.level[data-value]`) e pannello costi nella scheda.
+    **0.3.236** (Nicola, 2026-12-04): menu «Ordina» nel riquadro Litio (`orion.sort`). Le opzioni sono MSU per h di litio
+    (predefinito), MSU per h di missione, oppure più metallo, cristallo, deuterio, navi, manufatti o esperienza FdV. Questi ultimi
+    contano la quantità per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo, le navi contano
+    col centro dell'intervallo. La cornice dorata segue l'ordine scelto. Nella Panoramica missioni c'è il riquadro «Missioni
+    in corso, intere»: somma delle ricompense possibili e del costo di riscatto di tutte le missioni. Le navi sono stimate
+    dal budget del tipo (quelle di un tipo non ancora imparato sono segnate come «non stimate»); manufatti ed esperienza
+    restano a parte, senza MSU. Ricompense lette per tipo: navi da `technology-icon.randomShips` (intervallo «2.320 – 5.796»),
+    manufatti ed esperienza dai nomi di `scannerLoca` (`LOCA_ALL_LIFEFORM_ARTIFACTS`,
+    `LOCA_ORION_REWARD_TYPE_SPECIES_EXPERIENCE`). **Da verificare in gioco**: nessuna riga di manufatti o esperienza era
+    visibile il 2026-12-04. Righe del litio con l'interruttore in testa; quelle escluse dicono «esclusa» e hanno il
+    litio barrato. La tabella tecnica delle schede dello scanner e i dettagli delle missioni sono disegnati come tessere
+    di Future (solo CSS, `!important` perché il CSS del gioco vince).
     **0.3.203**: piano di costruzione, tasto «copia» su ogni pianeta: copia il piano (o le righe scelte) su altri
     pianeti (o lune) senza i livelli già fatti lì (ultimo sync alzato da `tech.seen`) né quelli già in piano; ricerca
     esclusa (vale per l'account), forme di vita solo tra pianeti della stessa specie; costi quelli del pianeta di

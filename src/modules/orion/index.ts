@@ -19,10 +19,10 @@ import { icon } from '../../core/icons';
 import { PAGE_TOKENS, RES_COLORS, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
-import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
+import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, fleetCapacity, shipsFor, cardValue, counted, freeLithium, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, MULT_KEY, multKey, PENDING_KEY, profit, pruneLedger, scansPossible, settle, SHIP_RATE, syncArchive, syncLedger,
-  type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Rewards,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, missionsTotal, MULT_KEY, multKey, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
 
@@ -42,10 +42,11 @@ const STYLE_ID = 'fut-orion-style';
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
 const CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: rgba(120, 150, 180, 0.09); }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: rgba(120, 150, 180, 0.14);
-  --gold: #F5C542; --tile: rgba(120, 150, 180, 0.09);
+  --tile: rgba(120, 150, 180, 0.09);
   box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left;
 }
 .fut-or { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; margin: 8px 0 4px; padding: 8px 12px; border-radius: 4px; background: rgba(13, 21, 34, 0.72); }
@@ -56,6 +57,8 @@ const CSS = `
 .fut-or-t.neg { color: var(--neg); }
 .fut-or-t.note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
+/* The other kinds, in the inbox summaries' colours (messages/style.ts): artifacts gold, lifeform pink. */
+.fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: #D4A93A; } .fut-or-experience { --dot: #E07BC8; }
 .fut-or-t svg { flex: none; }
 .fut-or-val { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 96px; padding-left: 10px; border-left: 1px solid var(--line); white-space: nowrap; }
 .fut-or-val b { font-size: 15px; line-height: 18px; color: var(--accent); }
@@ -66,8 +69,8 @@ const CSS = `
 .fut-or-cap { flex-basis: 100%; color: var(--mute); font-size: 10px; }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
 .fut-or-sim:hover { color: var(--text); }
-.fut-or-best { outline: 1px solid var(--gold, #F5C542); outline-offset: -1px; border-radius: 4px; }
-.fut-or-best .fut-or-val b { color: #F5C542; }
+.fut-or-best { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 4px; }
+.fut-or-best .fut-or-val b { color: var(--accent); }
 .fut-or-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-line b { color: var(--hi); font-weight: 700; }
 .fut-or-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
@@ -75,12 +78,14 @@ const CSS = `
 .fut-or-line.short { color: var(--warn); }
 .fut-or-line .fut-or-dim { color: var(--mute); }
 .fut-or-sw { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: 7px; background: #3A4756; flex: none; transition: background-color 120ms ease-out; }
-.fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 120ms ease-out; }
+.fut-or-sw { position: relative; }
+.fut-or-row .fut-or-sw::before { content: ""; position: absolute; inset: -8px -6px; }
+.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: 7px; background: #3A4756; flex: none; transition: background-color 140ms ease; }
+.fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-or-sw[aria-checked="true"] i { background: var(--accent); }
 .fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
 .fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
-.fut-or-sw:hover span { color: var(--hi); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover span { color: var(--hi); } .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
 .fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: 4px; background: var(--bg); }
 .fut-or-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
 .fut-or-head > b { font-size: 12px; color: var(--hi); }
@@ -93,17 +98,45 @@ const CSS = `
 .fut-or-kpi b.ok { color: var(--ok); } .fut-or-kpi b.neg { color: var(--neg); } .fut-or-kpi b.warn { color: var(--warn); }
 .fut-or-kpi em { font-style: normal; color: var(--dim); font-size: 10px; }
 .fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.fut-or-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 12px; padding: 4px 8px; border-radius: 3px; background: rgba(120, 150, 180, 0.05); }
-.fut-or-row.off { opacity: 0.55; }
+.fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: 4px; background: rgba(120, 150, 180, 0.06); }
 .fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-row .n small { margin-left: 6px; color: var(--mute); }
-.fut-or-row .v { text-align: right; color: var(--hi); font-weight: 700; }
+.fut-or-row .n .tag { margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: rgba(120, 150, 180, 0.12); color: var(--mute); font-style: normal; font-size: 10px; }
+.fut-or-row .v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--hi); font-weight: 700; }
 .fut-or-row .v.partial { color: var(--warn); }
+/* Left out of the lithium plan: no longer held back, so quieter, its lithium struck through; the switch stays bright. */
+.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px rgba(120, 150, 180, 0.12); }
+.fut-or-row.off .n { color: var(--mute); }
+.fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
+.fut-or-row.off .e { color: var(--dim); }
 .fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
 .fut-or-empty { margin-top: 6px; color: var(--mute); }
+/* The order of the cards: the player's pick, on the right of the lithium head. */
+.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
+.fut-or-sort select { height: 22px; padding: 0 6px; border: 1px solid rgba(120, 150, 180, 0.3); border-radius: 4px; background: var(--raised); color: var(--hi); font: inherit; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { border-color: rgba(120, 150, 180, 0.55); } }
+.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-val small.fut-or-rank { color: var(--hi); font-weight: 700; }
+.fut-or-val small.fut-or-rank.none { color: var(--dim); font-weight: 400; }
+/* The missions under way, whole: their sum under the lithium box. */
+.fut-or-sum { margin: -4px 0 10px; padding: 10px 14px; background: var(--bg); }
+.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; font-size: 11px; }
+/* The game's figures of a card (level, target, duration, waves, distance, type, cost) as Future's tiles:
+   label on top, value under it, one tile per column. CSS only: the game's nodes, links and handlers stay. */
+.scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
+.scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
+.scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
+.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: 4px 4px 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 4px 4px !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a { color: var(--link, #8FB4D8) !important; text-decoration: none !important; }
+@media (hover: hover) and (pointer: fine) { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
+.scannerResultCard.fut-or-card .scannerResultRow .headerLabelWithInfo { display: inline-flex !important; align-items: center !important; gap: 3px !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: 4px !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell .cellLabel { margin: 0 0 4px !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; text-align: left !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: 4px; background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: #fff; }
-@media (max-width: 640px) { .fut-or { grid-template-columns: 1fr; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 640px) { .fut-or { grid-template-columns: 1fr; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
 `;
 
 function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -127,6 +160,11 @@ export function watchOrion(o: OrionOptions): void {
   const { doc, store, t, locale } = o;
   const win = pageWindow() as Window & { lithiumProduction?: unknown; scannerLoca?: Record<string, string> };
   const fmt = (n: number) => formatUnits(n, locale);
+  /** The game's own names for artifacts and lifeform experience (scanner localisation), to tell them apart. */
+  const words = rewardWords(win);
+  const sortBy = (): SortBy => sortOf(store.get<string>(SORT_KEY, 'lithium'));
+  const spanText = (x: Span) => (x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`);
+  const KIND_ICON: Record<RewardKind, 'fleet' | 'star' | 'chart'> = { ships: 'fleet', artifacts: 'star', experience: 'chart' };
   /** Text with <b> around each {var} (but `held`, a phrase of its own): the figures stand out. */
   const rich = (key: string, vars: Record<string, string | number>) => {
     const span = h(doc, 'span');
@@ -280,13 +318,20 @@ export function watchOrion(o: OrionOptions): void {
     b.append(h(doc, 'i'));
     if (label) b.append(h(doc, 'span', '', t('orion.countSwitch')));
     else b.setAttribute('aria-label', t('orion.countSwitch'));
+    b.dataset.coords = coords;
+    b.dataset.where = label ? 'card' : 'ledger';
     b.addEventListener('click', (e) => {
       e.preventDefault();
       const ignored = { ...loadIgnored() };
       if (ignored[coords]) delete ignored[coords];
       else ignored[coords] = true;
       store.set(IGNORED_KEY, ignored);
-      redraw();
+      // The knob slides first (a local UI timer), then the page is redrawn; focus stays on the same switch.
+      b.setAttribute('aria-checked', String(!ignored[coords]));
+      setTimeout(() => {
+        redraw();
+        doc.querySelector<HTMLButtonElement>(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"][data-where="${b.dataset.where}"]`)?.focus();
+      }, 140);
     });
     return b;
   };
@@ -304,14 +349,24 @@ export function watchOrion(o: OrionOptions): void {
     const out: HTMLElement[] = [];
     for (const [k, cls] of [['metal', 'fut-or-m'], ['crystal', 'fut-or-c'], ['deuterium', 'fut-or-d']] as const)
       if (r[k]) out.push(tile(cls, svg(resIconSvg(k, 16)), fmt(r[k]), t(`msg.res.${k}`)));
+    // Ships, artifacts and lifeform experience: how many the page says (a range for ships).
+    for (const k of REWARD_KINDS) {
+      const x = r[k];
+      if (x && x.max) out.push(tile(`fut-or-k fut-or-${k}`, icon(doc, KIND_ICON[k], 14), spanText(x), t(`orion.kind.${k}`)));
+    }
     if (r.lithium) out.push(tile('fut-or-li', lithiumIcon(), `+${fmt(r.lithium)}`, t('orion.lithiumBack')));
-    if (r.other.length) {
-      const n = tile('note', null, r.other.join(', '));
+    // Lines of a kind not known yet: their text, as the page gives it.
+    const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
+    if (rest.length) {
+      const n = tile('note', null, rest.join(', '));
       n.title = t('orion.notCountedHint');
       out.push(n);
     }
     return out;
   };
+  /** The other rewards (ships…) valued from the type's learned budget: null when they cannot be (type not learned yet). */
+  const extraOf = (mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards) =>
+    r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
   const endsIn = (r: LedgerRecord) => (r.endAt <= Date.now() ? t('orion.over') : t('orion.endsIn', { h: hoursText((r.endAt - Date.now()) / 3_600_000) }));
   const recordText = (r: LedgerRecord) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t('orion.soFar')})` : ''}${r.lithium ? ` −${fmt(r.lithium)} ${t('orion.back')}` : ''}, ${endsIn(r)}`;
 
@@ -335,20 +390,22 @@ export function watchOrion(o: OrionOptions): void {
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
     }
     if (learned) store.set(MULT_KEY, mults);
-    const scored: { card: Element; index: number }[] = [];
+    const scored: { card: Element; index: number; metric: number | null }[] = [];
     for (const card of Array.from(doc.querySelectorAll(kind.card))) {
       card.setAttribute('data-fut-or', fingerprint(card, kind.rewards));
       card.classList.remove('fut-or-best');
       card.querySelector('.fut-or')?.remove();
-      const s = kind.scanner ? readScanCard(card) : null;
-      const m = kind.scanner ? null : readMissionCard(card);
+      const s = kind.scanner ? readScanCard(card, words) : null;
+      const m = kind.scanner ? null : readMissionCard(card, words);
+      // The game's own figures (level, target, duration, waves…) drawn in Future's tiles (CSS only).
+      card.classList.add('fut-or-card');
       const data = (s ?? m)!;
       // The value: a scanner card's whole redemption; a mission's whole mission (cost and possible
       // rewards from its details), what is waiting now shown in the tiles.
       const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
       // Rewards that are not resources: their share of the card's budget, at the ship rate (an estimate).
       const waves = s ? s.waves : m?.total ?? 0;
-      const est = whole.rewards.other.length ? budgetOf(mults[multKey(s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '')], whole.cost, waves, whole.rewards) : null;
+      const est = extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
       const extraMsu = est ? est.extra * SHIP_RATE : 0;
       const p = profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
       const combat = isCombat(s ? s.type : m?.kind ?? '', win);
@@ -386,7 +443,22 @@ export function watchOrion(o: OrionOptions): void {
         if (m) val.append(h(doc, 'small', '', t('orion.wholeMission')));
       }
       // Per hour of the mission itself (the scanner card gives its length): the other way to choose.
-      if (s && s.hours > 0 && p.msu) val.append(h(doc, 'small', '', t('orion.perMissionHour', { v: fmt(p.msu / s.hours) })));
+      const by = sortBy();
+      const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
+      const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
+      if (s && s.hours > 0 && p.msu && by !== 'mission') val.append(h(doc, 'small', '', t('orion.perMissionHour', { v: fmt(p.msu / s.hours) })));
+      // The figure the cards are ordered by, when it is not the main one: what put this card here.
+      if (by !== 'lithium' && !p.free) {
+        const kindName = by === 'mission' ? '' : t(`orion.kind.${by}`);
+        const text = metric === null ? (by === 'mission' ? t('orion.rankNoLength') : t('orion.rankNone', { kind: kindName }))
+          : by === 'mission' ? t('orion.perMissionHour', { v: fmt(metric) })
+          : t(perHour > 0 ? 'orion.rankPerH' : 'orion.rankPerM', { v: fmt(metric), kind: kindName });
+        // Right under the big figure's unit: the reason the card sits where it does reads first.
+        const rank = h(doc, 'small', `fut-or-rank${metric === null ? ' none' : ''}`, text);
+        const unit = val.children[1];
+        if (unit) unit.after(rank);
+        else val.append(rank);
+      }
       // Combat: all the rewards, or 37.5% of them (deliveries always all).
       if (combat && p.msu) {
         const low = h(doc, 'small', 'fut-or-risk', t('orion.lowRoll', { v: fmt(p.msu * LOW_ROLL) }));
@@ -446,21 +518,72 @@ export function watchOrion(o: OrionOptions): void {
       const anchor = card.querySelector(kind.after);
       if (anchor) anchor.after(box);
       else card.append(box);
-      scored.push({ card, index: p.index });
+      scored.push({ card, index: p.index, metric });
     }
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
-    scored.sort((a, b) => b.index - a.index);
+    // The order the player picked (MSU per hour of lithium unless changed); the gold frame follows it.
+    scored.sort(byRank);
     for (const { card } of scored) card.parentElement?.append(card);
     const shown = scored.filter((x) => isShown(x.card));
-    if (shown.length > 1 && shown[0]!.index >= 0) shown[0]!.card.querySelector('.fut-or')?.classList.add('fut-or-best');
+    if (shown.length > 1 && shown[0]!.metric !== null) shown[0]!.card.querySelector('.fut-or')?.classList.add('fut-or-best');
     return shown.map((x) => x.card);
+  };
+
+  // ---------- the order of the cards: the player's pick ----------
+  const sortControl = () => {
+    const label = h(doc, 'label', 'fut-or-sort');
+    label.append(h(doc, 'span', '', t('orion.sortLabel')));
+    const select = h(doc, 'select');
+    const current = sortBy();
+    for (const by of SORTS) {
+      const opt = h(doc, 'option', '', t(`orion.sort.${by}`));
+      opt.value = by;
+      opt.selected = by === current;
+      select.append(opt);
+    }
+    select.title = t('orion.sortHint');
+    select.addEventListener('change', () => {
+      store.set(SORT_KEY, sortOf(select.value));
+      redraw();
+      doc.querySelector<HTMLSelectElement>('.fut-or-sort select')?.focus();
+    });
+    label.append(select);
+    return label;
+  };
+
+  // ---------- the missions under way, whole: what they are worth together ----------
+  const missionsBox = (): HTMLElement | null => {
+    const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+    if (!read.length) return null;
+    const mults = store.get<Mults>(MULT_KEY, {});
+    const sum = missionsTotal(read.map((m) => {
+      const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
+      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : null) : 0 };
+    }));
+    const box = h(doc, 'div', 'fut-or fut-or-sum');
+    const tiles = h(doc, 'div', 'fut-or-tiles');
+    tiles.append(h(doc, 'span', 'fut-or-cap', t('orion.sumTitle', { n: sum.count })));
+    tiles.append(...rewardTiles({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
+    if (sum.cost) tiles.append(tile('fut-or-li neg', lithiumIcon(), `−${fmt(sum.cost)}`, t('orion.redeemCost')));
+    const val = h(doc, 'div', 'fut-or-val');
+    val.append(h(doc, 'b', '', `≈${fmt(sum.msu + sum.extraMsu)}`), h(doc, 'small', '', t('orion.sumMsu')));
+    if (sum.extraMsu) val.append(h(doc, 'small', '', t('orion.sumExtra', { v: fmt(sum.extraMsu) })));
+    if (sum.unvalued) {
+      const x = h(doc, 'small', 'fut-or-risk', t('orion.sumUnvalued', { n: sum.unvalued }));
+      x.title = t('orion.sumUnvaluedHint');
+      val.append(x);
+    }
+    if (sum.artifacts.max || sum.experience.max) val.append(h(doc, 'small', '', t('orion.sumApart')));
+    val.title = t('orion.sumHint');
+    box.append(tiles, val);
+    return box;
   };
 
   // ---------- the lithium box: above the scanner results and the missions list ----------
   let lastScanCost: number | null = null;
   const renderBox = (l: Lithium | null, records: LedgerRecord[]) => {
-    doc.querySelectorAll('.fut-or-box, .fut-or-warn').forEach((n) => n.remove());
+    doc.querySelectorAll('.fut-or-box, .fut-or-warn, .fut-or-sum').forEach((n) => n.remove());
     const scanner = doc.querySelector('#scannerResultHolder') ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
     const missions = doc.querySelector('.orionTabContentWrapper.anomalyMissions');
     const holder = scanner ?? missions;
@@ -473,6 +596,7 @@ export function watchOrion(o: OrionOptions): void {
     // Production: per hour, until the conversion runs dry or the storage is full.
     if (l.perHour > 0) head.append(h(doc, 'span', '', `${t('orion.prod', { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t('orion.stopsIn', { h: hoursText(l.stopsIn) })}` : ''}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t('orion.fullIn', { h: hoursText((l.cap - l.now) / l.perHour) })}` : ''}`));
     else head.append(h(doc, 'span', 'warn', Number.isFinite(l.cap) && l.now >= l.cap ? t('orion.prodFull') : t('orion.prodStopped')));
+    head.append(sortControl());
     box.append(head);
     const kpis = h(doc, 'div', 'fut-or-kpis');
     const kpi = (label: string, value: string, cls = '', sub = '') => {
@@ -494,19 +618,29 @@ export function watchOrion(o: OrionOptions): void {
     if (!all.length) box.append(h(doc, 'p', 'fut-or-empty', t('orion.noneRemembered')));
     else {
       const rows = h(doc, 'div', 'fut-or-rows');
+      // Switch first: what the row is about (counted or not) reads before its figures. A row left out says so
+      // in words, its lithium struck through: it is not held back.
       for (const r of all) {
-        const row = h(doc, 'div', `fut-or-row${ignored[r.coords] ? ' off' : ''}`);
+        const off = !!ignored[r.coords];
+        const row = h(doc, 'div', `fut-or-row${off ? ' off' : ''}`);
         const n = h(doc, 'span', 'n', r.name);
         n.append(h(doc, 'small', '', `[${r.coords}]`));
+        if (off) n.append(h(doc, 'em', 'tag', t('orion.excluded')));
         const v = h(doc, 'span', `v${r.partial ? ' partial' : ''}`, fmt(r.cost));
+        v.append(lithiumIcon());
         v.title = r.partial ? t('orion.partial') : `${t('orion.totalCost', { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t('orion.back')}` : ''}`;
-        row.append(n, v, h(doc, 'span', 'e', endsIn(r)), countSwitch(r.coords, false));
+        row.append(countSwitch(r.coords, false), n, v, h(doc, 'span', 'e', endsIn(r)));
         rows.append(row);
       }
       box.append(rows);
     }
     // Before the list, not inside it: the game owns that container.
     holder.before(box);
+    // The missions tab: what all the missions under way are worth, whole.
+    if (!scanner && missions) {
+      const sum = missionsBox();
+      if (sum) box.after(sum);
+    }
     lastScanCost = scanCost(doc);
     // The case that costs something: anomalies under way and one more scan would leave one of them
     // unredeemable. Said under the scan panel, read before the Scan button is pressed.
@@ -587,7 +721,8 @@ export function watchOrion(o: OrionOptions): void {
   const observer = new MutationObserver(() => {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => {
+    // The next frame; a timer where there are none (a page being torn down, tests).
+    (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb: () => void) => setTimeout(cb, 16))(() => {
       scheduled = false;
       if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
       if (outOfDate()) redraw();
