@@ -262,6 +262,8 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     Dashboard → Impianti → «Orion» li mostra da `tech.seen` (`withSeenLevels`, il più alto). Coda del gioco
     sconosciuta: `queueKindOf` dà null (niente risorse trattenute). **Da verificare in gioco**: markup delle tessere
     (`#technologies .technology[data-technology]`, `.level[data-value]`) e pannello costi nella scheda.
+    **0.3.238** (Nicola, 2026-12-04): primo fatto della riga, l'MSU totale della scheda («≈X MSU in tutto»; sulle
+    missioni «la missione intera»), stima delle altre ricompense inclusa.
     **0.3.237** (Nicola, 2026-12-04): schede compatte. Su una riga ci sono il valore e i fatti separati da «·» (cifra
     dell'ordinamento, MSU/h di missione, ore di riscatto, uscita bassa). Sulle missioni c'è una riga «Previste:» con le
     ricompense come chip (l'etichetta è nel tooltip). Sullo scanner niente tessere di risorse e litio: le mostra già il

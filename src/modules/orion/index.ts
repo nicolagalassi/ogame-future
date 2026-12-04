@@ -127,6 +127,7 @@ const CSS = `
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
 .fut-or-chip.neg { color: var(--neg); }
@@ -463,6 +464,8 @@ export function watchOrion(o: OrionOptions): void {
       const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
       const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
       const fact = (text: string, cls = '') => facts.append(h(doc, 'span', cls, text));
+      // The whole card's MSU (the other rewards' estimate included), when the big figure is a rate.
+      if (whole.cost && p.msu) fact(t(m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }), 'fut-or-total');
       // The figure the cards are ordered by, when it is not the main one: what put this card here, first.
       if (by !== 'lithium' && !p.free) {
         const kindName = by === 'mission' ? '' : t(`orion.kind.${by}`);

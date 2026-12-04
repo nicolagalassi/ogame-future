@@ -1211,5 +1211,7 @@
   "orion.sumApart": "artefacts and XP apart",
   "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart.",
   "orion.expectedShort": "Expected:",
-  "orion.extraShort": "other rewards ≈{v}"
+  "orion.extraShort": "other rewards ≈{v}",
+  "orion.msuWhole": "≈{v} MSU in all",
+  "orion.msuWholeMission": "≈{v} MSU the whole mission"
 }
