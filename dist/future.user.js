@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.245
+// @version      0.3.246
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1694,7 +1694,6 @@
     "fleet.none": "Nessuna",
     "fleet.expeditionTitle": "Spedizioni",
     "fleet.expeditionShip": "Nave da carico",
-    "fleet.bestShip": "La migliore disponibile",
     "fleet.expeditionValue": "Carico da coprire",
     "fleet.expCalcUnknown": "Apri la pagina flotta per vedere il valore del gioco",
     "fleet.expCalc": "Massimo del gioco: {value}",
@@ -1733,7 +1732,7 @@
     "fleet.tip.moon": "Trasporta le risorse sulla luna di questo pianeta, con i cargo necessari",
     "fleet.tip.transport": "Accende il trasporto: scrivi destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
     "fleet.tip.deploy": "Accende lo schieramento: scegli le navi, destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
-    "fleet.tip.expedition": "Spedizione in posizione 16 di questo sistema, con la nave migliore",
+    "fleet.tip.expedition": "Spedizione in posizione 16 di questo sistema, con la nave scelta nelle impostazioni",
     "fleet.tip.fleetsave": "Prepara il fleetsave di questo pianeta o luna",
     "fleet.ok.cargo": "Pronto: {ships} navi, {cargo} risorse. Premi Avanti e Invia flotta",
     "fleet.ok.ships": "{ships} navi selezionate",
@@ -2188,6 +2187,7 @@
     "fleet.general": "Impostazioni",
     "fleet.generalHint": "Navi da carico, preferiti, spedizione, Ripeti e tasti: nelle Impostazioni di Future",
     "settings.section.fleet": "Flotta",
+    "settings.section.expedition": "Spedizioni",
     "settings.section.keys": "Tasti",
     "settings.mainShipHint": "La nave da carico usata per prima da Trasporto, Schiera e Su luna.",
     "settings.secondShipHint": "Copre quello che la prima non riesce a portare.",
@@ -2220,7 +2220,7 @@
     "settings.keyListen": "Premi il nuovo tasto per “{name}”: una lettera o un numero. Esc annulla, Canc lo toglie.",
     "settings.keyCleared": "“{name}” è ora senza tasto.",
     "settings.keyBad": "Usa una lettera o un numero, senza Ctrl o Alt.",
-    "settings.expShipHint": "Automatica = la migliore che hai su quel pianeta o luna.",
+    "settings.expShipHint": "La nave che porta il carico. Se su quel pianeta o luna non ce n'è, Future non ne prende un'altra al suo posto.",
     "fleet.actionsLabel": "Prepara una flotta",
     "fleet.editRulesHint": "Navi e risorse da lasciare qui, portale e fleetsave.",
     "bar.prod": "Produzione",
@@ -2523,7 +2523,7 @@
     "fleet.expSplitCalc": "{ship}: {n} ÷ {slots} slot = {each} a spedizione",
     "fleet.expSplitUnknown": "Il calcolo compare dopo aver aperto la pagina Flotta.",
     "fleet.expeditionStay": "Spedizioni dallo stesso pianeta",
-    "settings.expStayHint": "Con Ripeti attivo, dopo una spedizione riapre lo stesso pianeta o luna con la spedizione già pronta, finché restano slot liberi. Spento = passa al pianeta successivo.",
+    "settings.expStayHint": "Con Ripeti attivo (scheda Flotta), dopo una spedizione riapre lo stesso pianeta o luna con la spedizione già pronta, finché restano slot liberi. Spento = passa al pianeta successivo.",
     "fleet.ok.expSystem": "verso {coords} (±{n})",
     "fleet.ok.expSplit": "cargo divisi per {slots} slot",
     "fleet.emptyHint": "Nessuna nave qui. Puoi segnare questo corpo da saltare nelle spedizioni.",
@@ -2963,7 +2963,6 @@
     "fleet.none": "None",
     "fleet.expeditionTitle": "Expeditions",
     "fleet.expeditionShip": "Cargo ship",
-    "fleet.bestShip": "Best available",
     "fleet.expeditionValue": "Cargo to cover",
     "fleet.expCalcUnknown": "Open the fleet page to see the game's value",
     "fleet.expCalc": "Game maximum: {value}",
@@ -3002,7 +3001,7 @@
     "fleet.tip.moon": "Transport the resources to this planet's moon with the cargo ships needed",
     "fleet.tip.transport": "Turns transport on: type destination and resources (or click one of your planets in the menu), then light the cargo ships, several kinds in order if you like. Press again to turn it off",
     "fleet.tip.deploy": "Turns deploy on: pick the ships, destination and resources (or click one of your planets in the menu), then light the cargo ships, several kinds in order if you like. Press again to turn it off",
-    "fleet.tip.expedition": "Expedition to position 16 of this system with the best ship",
+    "fleet.tip.expedition": "Expedition to position 16 of this system with the ship chosen in the settings",
     "fleet.tip.fleetsave": "Prepare this planet or moon's fleetsave",
     "fleet.ok.cargo": "Ready: {ships} ships, {cargo} resources. Press Next and Send fleet",
     "fleet.ok.ships": "{ships} ships selected",
@@ -3457,6 +3456,7 @@
     "fleet.general": "Settings",
     "fleet.generalHint": "Cargo ships, favourites, expedition, Repeat and keys: in Future’s settings",
     "settings.section.fleet": "Fleet",
+    "settings.section.expedition": "Expeditions",
     "settings.section.keys": "Keys",
     "settings.mainShipHint": "The cargo ship Transport, Deploy and To moon use first.",
     "settings.secondShipHint": "Carries what the first one cannot.",
@@ -3489,7 +3489,7 @@
     "settings.keyListen": "Press the new key for “{name}”: a letter or a digit. Esc cancels, Delete removes it.",
     "settings.keyCleared": "“{name}” now has no key.",
     "settings.keyBad": "Use a letter or a digit, without Ctrl or Alt.",
-    "settings.expShipHint": "Automatic = the best one you have on that planet or moon.",
+    "settings.expShipHint": "The ship that carries the load. If that planet or moon has none, Future does not take another in its place.",
     "fleet.actionsLabel": "Prepare a fleet",
     "fleet.editRulesHint": "Ships and resources to keep here, jump gate and fleetsave.",
     "bar.prod": "Production",
@@ -3792,7 +3792,7 @@
     "fleet.expSplitCalc": "{ship}: {n} ÷ {slots} slots = {each} per expedition",
     "fleet.expSplitUnknown": "The calculation shows after opening the Fleet page.",
     "fleet.expeditionStay": "Expeditions from the same planet",
-    "settings.expStayHint": "With Repeat on, after an expedition the same planet or moon opens again with the expedition prepared, while slots are free. Off = the next planet.",
+    "settings.expStayHint": "With Repeat on (Fleet tab), after an expedition the same planet or moon opens again with the expedition prepared, while slots are free. Off = the next planet.",
     "fleet.ok.expSystem": "to {coords} (±{n})",
     "fleet.ok.expSplit": "cargo shared over {slots} slots",
     "fleet.emptyHint": "No ships here. You can mark this body to be skipped in expeditions.",
@@ -4232,7 +4232,6 @@
     "fleet.none": "Aucun",
     "fleet.expeditionTitle": "Expéditions",
     "fleet.expeditionShip": "Vaisseau cargo",
-    "fleet.bestShip": "Le meilleur disponible",
     "fleet.expeditionValue": "Fret à couvrir",
     "fleet.expCalcUnknown": "Ouvrez la page flotte pour voir la valeur du jeu",
     "fleet.expCalc": "Maximum du jeu : {value}",
@@ -4271,7 +4270,7 @@
     "fleet.tip.moon": "Transporter les ressources vers la lune de cette planète avec les cargos nécessaires",
     "fleet.tip.transport": "Active le transport : saisissez destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
     "fleet.tip.deploy": "Active le stationnement : choisissez les vaisseaux, destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
-    "fleet.tip.expedition": "Expédition en position 16 de ce système avec le meilleur vaisseau",
+    "fleet.tip.expedition": "Expédition en position 16 de ce système avec le vaisseau choisi dans les paramètres",
     "fleet.tip.fleetsave": "Préparer le fleetsave de cette planète ou lune",
     "fleet.ok.cargo": "Prêt : {ships} vaisseaux, {cargo} ressources. Appuyez sur Suivant puis Envoyer",
     "fleet.ok.ships": "{ships} vaisseaux sélectionnés",
@@ -4726,6 +4725,7 @@
     "fleet.general": "Paramètres",
     "fleet.generalHint": "Transporteurs, favoris, expédition, Répéter et touches : dans les paramètres de Future",
     "settings.section.fleet": "Flotte",
+    "settings.section.expedition": "Expéditions",
     "settings.section.keys": "Touches",
     "settings.mainShipHint": "Le transporteur utilisé d’abord par Transport, Stationner et Vers la lune.",
     "settings.secondShipHint": "Porte ce que le premier ne peut pas.",
@@ -4758,7 +4758,7 @@
     "settings.keyListen": "Appuyez sur la nouvelle touche pour « {name} » : une lettre ou un chiffre. Échap annule, Suppr l’enlève.",
     "settings.keyCleared": "« {name} » n’a plus de touche.",
     "settings.keyBad": "Utilisez une lettre ou un chiffre, sans Ctrl ni Alt.",
-    "settings.expShipHint": "Automatique = le meilleur que vous avez sur cette planète ou lune.",
+    "settings.expShipHint": "Le vaisseau qui porte la charge. S'il n'y en a pas sur cette planète ou lune, Future n'en prend pas un autre à sa place.",
     "fleet.actionsLabel": "Préparer une flotte",
     "fleet.editRulesHint": "Vaisseaux et ressources à garder ici, porte de saut et fleetsave.",
     "bar.prod": "Production",
@@ -5061,7 +5061,7 @@
     "fleet.expSplitCalc": "{ship} : {n} ÷ {slots} empl. = {each} par expédition",
     "fleet.expSplitUnknown": "Le calcul apparaît après avoir ouvert la page Flotte.",
     "fleet.expeditionStay": "Expéditions depuis la même planète",
-    "settings.expStayHint": "Avec Répéter actif, après une expédition la même planète ou lune se rouvre avec l'expédition prête, tant qu'il reste des emplacements. Désactivé = planète suivante.",
+    "settings.expStayHint": "Avec Répéter actif (onglet Flotte), après une expédition la même planète ou lune se rouvre avec l'expédition prête, tant qu'il reste des emplacements. Désactivé = planète suivante.",
     "fleet.ok.expSystem": "vers {coords} (±{n})",
     "fleet.ok.expSplit": "transporteurs répartis sur {slots} empl.",
     "fleet.emptyHint": "Aucun vaisseau ici. Vous pouvez marquer ce corps à ignorer pendant les expéditions.",
@@ -5501,7 +5501,6 @@
     "fleet.none": "Keins",
     "fleet.expeditionTitle": "Expeditionen",
     "fleet.expeditionShip": "Frachtschiff",
-    "fleet.bestShip": "Bestes verfügbares",
     "fleet.expeditionValue": "Abzudeckende Ladung",
     "fleet.expCalcUnknown": "Öffne die Flottenseite, um den Wert des Spiels zu sehen",
     "fleet.expCalc": "Maximum des Spiels: {value}",
@@ -5540,7 +5539,7 @@
     "fleet.tip.moon": "Rohstoffe mit den nötigen Frachtern auf den Mond dieses Planeten bringen",
     "fleet.tip.transport": "Schaltet Transport ein: Ziel und Rohstoffe eingeben (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten",
     "fleet.tip.deploy": "Schaltet Stationieren ein: Schiffe, Ziel und Rohstoffe wählen (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten",
-    "fleet.tip.expedition": "Expedition auf Position 16 dieses Systems mit dem besten Schiff",
+    "fleet.tip.expedition": "Expedition auf Position 16 dieses Systems mit dem in den Einstellungen gewählten Schiff",
     "fleet.tip.fleetsave": "Fleetsave dieses Planeten oder Mondes vorbereiten",
     "fleet.ok.cargo": "Bereit: {ships} Schiffe, {cargo} Rohstoffe. Weiter und Flotte senden drücken",
     "fleet.ok.ships": "{ships} Schiffe ausgewählt",
@@ -5995,6 +5994,7 @@
     "fleet.general": "Einstellungen",
     "fleet.generalHint": "Transporter, Favoriten, Expedition, Wiederholen und Tasten: in den Einstellungen von Future",
     "settings.section.fleet": "Flotte",
+    "settings.section.expedition": "Expeditionen",
     "settings.section.keys": "Tasten",
     "settings.mainShipHint": "Der Transporter, den Transport, Stationieren und Zum Mond zuerst nutzen.",
     "settings.secondShipHint": "Trägt, was der erste nicht schafft.",
@@ -6027,7 +6027,7 @@
     "settings.keyListen": "Neue Taste für „{name}“ drücken: ein Buchstabe oder eine Ziffer. Esc bricht ab, Entf entfernt sie.",
     "settings.keyCleared": "„{name}“ hat jetzt keine Taste.",
     "settings.keyBad": "Einen Buchstaben oder eine Ziffer, ohne Strg oder Alt.",
-    "settings.expShipHint": "Automatisch = das beste, das du auf dem Planeten oder Mond hast.",
+    "settings.expShipHint": "Das Schiff, das die Ladung trägt. Hat der Planet oder Mond keines, nimmt Future kein anderes an seiner Stelle.",
     "fleet.actionsLabel": "Flotte vorbereiten",
     "fleet.editRulesHint": "Schiffe und Rohstoffe, die hier bleiben, Sprungtor und Fleetsave.",
     "bar.prod": "Produktion",
@@ -6330,7 +6330,7 @@
     "fleet.expSplitCalc": "{ship}: {n} ÷ {slots} Slots = {each} pro Expedition",
     "fleet.expSplitUnknown": "Die Berechnung erscheint nach dem Öffnen der Flottenseite.",
     "fleet.expeditionStay": "Expeditionen vom selben Planeten",
-    "settings.expStayHint": "Mit Wiederholen: nach einer Expedition öffnet sich derselbe Planet oder Mond mit vorbereiteter Expedition, solange Slots frei sind. Aus = nächster Planet.",
+    "settings.expStayHint": "Mit Wiederholen (Reiter Flotte): nach einer Expedition öffnet sich derselbe Planet oder Mond mit vorbereiteter Expedition, solange Slots frei sind. Aus = nächster Planet.",
     "fleet.ok.expSystem": "nach {coords} (±{n})",
     "fleet.ok.expSplit": "Transporter auf {slots} Slots verteilt",
     "fleet.emptyHint": "Hier sind keine Schiffe. Du kannst diesen Körper bei Expeditionen überspringen lassen.",
@@ -7145,7 +7145,7 @@
     transportSpeed: 100,
     favTransport: null,
     favDeploy: null,
-    expeditionShip: 0,
+    expeditionShip: 203,
     expeditionValue: "",
     expeditionExtras: true,
     expeditionBig: 0,
@@ -7182,7 +7182,9 @@
     const { reserveOn, ...rest } = stored;
     const legacy = reserveOn === void 0 ? {} : { shipsOn: reserveOn, resourcesOn: reserveOn };
     const big = rest.expeditionBig === void 0 && rest.expeditionExtras === false ? { expeditionBig: -1 } : {};
-    return { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
+    const out = { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
+    if (!EXPEDITION_SHIPS.includes(out.expeditionShip)) out.expeditionShip = DEFAULT_SETTINGS.expeditionShip;
+    return out;
   }
   function pickedLoad(onPlanet2, pick, fuel, capacity) {
     const want = (k, have) => Math.max(0, Math.floor(Math.min(have, pick[k] ?? 0)));
@@ -7283,6 +7285,7 @@
   }
   var EXPEDITION_FACTOR = { 202: 1, 203: 3, 219: 5.75 };
   var EXPEDITION_FILLERS = [218, 213, 211, 215, 207, 206, 205, 204];
+  var EXPEDITION_SHIPS = [203, 202, 219];
   function expeditionSystem(system, spread, u, rand = Math.random) {
     const n = Math.max(0, Math.floor(spread || 0));
     const size = Math.max(1, u.systems);
@@ -7301,7 +7304,7 @@
   function expeditionFleet(stock2, o) {
     const avail = (id) => {
       const n = stock2.find((s) => s.id === id)?.available ?? 0;
-      return o.slots && [219, 203, 202].includes(id) ? expeditionShare(n, o.slots) : n;
+      return o.slots && EXPEDITION_SHIPS.includes(id) ? expeditionShare(n, o.slots) : n;
     };
     const has = (id) => (stock2.find((s) => s.id === id)?.available ?? 0) > 0;
     const need = (id) => {
@@ -7309,14 +7312,7 @@
       if (!s || s.capacity <= 0) return Infinity;
       return Math.max(Math.ceil(o.base / (EXPEDITION_FACTOR[id] ?? 1)), Math.ceil(o.target / s.capacity));
     };
-    let ship = o.ship;
-    if (!ship) {
-      const options = [219, 203, 202].filter(has);
-      ship = options.find((id) => avail(id) >= need(id)) ?? options.sort((a, b) => {
-        const cap = (id) => avail(id) * stock2.find((x) => x.id === id).capacity;
-        return cap(b) - cap(a);
-      })[0] ?? 0;
-    }
+    const ship = o.ship;
     const out = {};
     if (ship && has(ship)) out[ship] = Math.min(avail(ship), need(ship));
     const big = o.big ?? (o.extras ? 0 : -1);
@@ -16909,7 +16905,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   // src/modules/settings/index.ts
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
-  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "bodies", "keys", "data", "ptre", "guide"];
+  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "data", "ptre", "guide"];
   var CSS6 = `
 :host { --panel-w: 620px; }
 .body { display: flex; flex-direction: column; }
@@ -17087,7 +17083,7 @@ input.field { width: 190px; }
       box.append(sel);
       return box;
     };
-    const fleetRows = () => {
+    const fleetRows = (part) => {
       const f = settingsFrom(store.get(SETTINGS_KEY, {}));
       const set2 = (next) => {
         store.set(SETTINGS_KEY, { ...settingsFrom(store.get(SETTINGS_KEY, {})), ...next });
@@ -17130,6 +17126,23 @@ input.field { width: 190px; }
       const splitCalc = el9("div", "calc wide");
       if (shares.length) for (const line of shares) splitCalc.append(el9("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
+      if (part === "expedition")
+        return [
+          group(t("fleet.expeditionTitle"), fleetGlyph("expedition")),
+          // Three ships, always one of them: no automatic pick (Nicola).
+          row2(t("fleet.expeditionShip"), t("settings.expShipHint"), choice(EXPEDITION_SHIPS.map((id) => [id, shipName2(id)]), f.expeditionShip, (v) => set2({ expeditionShip: v }))),
+          row2(t("fleet.expeditionValue"), t("settings.expValueHint"), value),
+          row2(t("fleet.expeditionBig"), t("settings.expBigHint"), select([["0", t("fleet.biggestShip")], ["-1", t("fleet.none")], ...EXPEDITION_FILLERS.map((id) => [String(id), shipName2(id)])], String(f.expeditionBig), (v) => set2({ expeditionBig: Number(v) }))),
+          row2(t("fleet.expeditionExtras"), t("settings.extrasHint"), yesNo(f.expeditionExtras, (v) => set2({ expeditionExtras: v }))),
+          row2(t("fleet.expeditionSpread"), t("settings.expSpreadHint"), spread),
+          (() => {
+            const r = row2(t("fleet.expeditionSplit"), t("settings.expSplitHint"), split);
+            r.append(splitCalc);
+            return r;
+          })(),
+          group(t("fleet.repeatTitle"), fleetGlyph("repeat")),
+          row2(t("fleet.expeditionStay"), t("settings.expStayHint"), yesNo(f.expeditionStay, (v) => set2({ expeditionStay: v })))
+        ];
       return [
         group(t("fleet.transportTitle"), fleetGlyph("transport")),
         row2(t("fleet.mainShip"), t("settings.mainShipHint"), select(cargo, String(f.mainShip), (v) => set2({ mainShip: Number(v) }))),
@@ -17150,20 +17163,8 @@ input.field { width: 190px; }
             (v) => set2({ loadOrder: v.split(",") })
           )
         ),
-        group(t("fleet.expeditionTitle"), fleetGlyph("expedition")),
-        row2(t("fleet.expeditionShip"), t("settings.expShipHint"), select([["0", t("fleet.bestShip")], ...[219, 203, 202].map((id) => [String(id), shipName2(id)])], String(f.expeditionShip), (v) => set2({ expeditionShip: Number(v) }))),
-        row2(t("fleet.expeditionValue"), t("settings.expValueHint"), value),
-        row2(t("fleet.expeditionBig"), t("settings.expBigHint"), select([["0", t("fleet.biggestShip")], ["-1", t("fleet.none")], ...EXPEDITION_FILLERS.map((id) => [String(id), shipName2(id)])], String(f.expeditionBig), (v) => set2({ expeditionBig: Number(v) }))),
-        row2(t("fleet.expeditionExtras"), t("settings.extrasHint"), yesNo(f.expeditionExtras, (v) => set2({ expeditionExtras: v }))),
-        row2(t("fleet.expeditionSpread"), t("settings.expSpreadHint"), spread),
-        (() => {
-          const r = row2(t("fleet.expeditionSplit"), t("settings.expSplitHint"), split);
-          r.append(splitCalc);
-          return r;
-        })(),
         group(t("fleet.repeatTitle"), fleetGlyph("repeat")),
-        row2(t("fleet.repeat"), t("fleet.repeatHint"), yesNo(f.repeat, (v) => set2({ repeat: v }))),
-        row2(t("fleet.expeditionStay"), t("settings.expStayHint"), yesNo(f.expeditionStay, (v) => set2({ expeditionStay: v })))
+        row2(t("fleet.repeat"), t("fleet.repeatHint"), yesNo(f.repeat, (v) => set2({ repeat: v })))
       ];
     };
     let listening = null;
@@ -17505,8 +17506,8 @@ input.field { width: 190px; }
         const st = el9("div", "status", status);
         st.setAttribute("role", "status");
         body.append(row2(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
-      } else if (section3 === "fleet") {
-        body.append(...fleetRows());
+      } else if (section3 === "fleet" || section3 === "expedition") {
+        body.append(...fleetRows(section3));
       } else if (section3 === "bodies" && o.rules) {
         rulesPanel ?? (rulesPanel = bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === "bodies" ? o.rules.bodyId : null, onChange: o.onFleetChange }));
         body.append(rulesPanel);
