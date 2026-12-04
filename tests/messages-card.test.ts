@@ -94,6 +94,20 @@ describe('combat report as a card', () => {
     expect(el.querySelector('.fut-msg-val b')!.textContent).toBe('455k');
   });
 
+  it('says who spied on one compact line, with no button of its own', () => {
+    const el = document.createElement('div');
+    el.className = 'msg';
+    el.setAttribute('data-msg-id', '21');
+    el.innerHTML = `<div class="rawMessageData" data-raw-coordinates="6:109:7" data-raw-targetplayerid="${OWN}" data-raw-resources="-" data-raw-loot="-" data-raw-sourceplayername="BOZZY" data-raw-sourceplanetcoordinates="6:109:8"></div><div class="msgContent"></div>`;
+    document.body.append(el);
+    processMessages({ doc: document, store: new Store(new MemoryStore(), 't'), playerId: OWN, locale: 'it', t });
+    const line = el.querySelector('.fut-msg.fut-msg-one')!;
+    expect(line.querySelector('.fut-pill')!.textContent).toBe('SpiatoBOZZY [6:109:8]');
+    expect(line.querySelector<HTMLAnchorElement>('a.fut-coords')!.getAttribute('href')).toContain('galaxy=6&system=109');
+    expect(line.querySelector('.fut-msg-body')!.childElementCount).toBe(0);
+    expect(el.querySelector('.fut-msg-more')).toBeNull();
+  });
+
   it('puts the same buttons on a report opened in detail', () => {
     document.body.innerHTML = `<div class="detail_msg" data-msg-id="9" data-message-type="25"><div class="detail_msg_head"><span class="msg_title">Rapporto</span><div class="footerHolder"><message-footer><message-footer-actions>${API_BTN}</message-footer-actions></message-footer></div></div></div>`;
     processMessages({ doc: document, store: new Store(new MemoryStore(), 't'), playerId: OWN, locale: 'it', t });

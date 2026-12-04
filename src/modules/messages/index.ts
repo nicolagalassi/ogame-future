@@ -338,15 +338,16 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     }
     case 'spy': {
       if (m.counter) {
-        line.pill(t('msg.spy.counterPill'), 'alien');
-        const who = h(doc, 'span', 'fut-note', `${m.sourceName || '?'} `);
+        // One line: who spied, from where (Nicola: compact).
+        const who = h(doc, 'span', 'fut-say', `${m.sourceName || '?'} `);
         if (m.sourceCoords) {
           const [g, s] = m.sourceCoords.split(':');
           const a = h(doc, 'a', 'fut-coords', `[${m.sourceCoords}]`);
           a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           who.append(a);
         }
-        line.body.append(who);
+        line.pill(t('msg.spy.counterPill'), 'alien').append(who);
+        line.box.classList.add('fut-msg-one');
         return line.box;
       }
       // Spy reports: the spy table above the list already shows all of this, so no summary here.
@@ -544,7 +545,7 @@ export function processMessages(o: MessagesOptions): number {
         msg.classList.toggle('fut-msg-folded');
         sync();
       });
-      if (!combat) box.querySelector('.fut-msg-acts')!.append(more);
+      if (!combat && parsed.kind !== 'spy') box.querySelector('.fut-msg-acts')!.append(more);
       // Loot tiles: each thing found with its symbol over its amount, the value on the right.
       box.classList.add('fut-msg-b');
       // The whole report drawn as one of Future's cards (CSS on the game's box; nothing of it removed).
