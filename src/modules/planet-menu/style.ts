@@ -41,9 +41,9 @@ ${L} { width: 100% !important; display: flex !important; flex-direction: column;
 ${L} .smallplanet.fut-row {
   position: relative !important; display: flex !important; flex-direction: row; align-items: stretch;
   width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
-  border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised) !important; overflow: hidden; box-sizing: border-box;
+  border: 1px solid ${themed('row-line')}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed('row-fill')} !important; box-shadow: ${themed('row-shadow')}; overflow: hidden; box-sizing: border-box;
 }
-${L} .smallplanet.fut-current { border-color: var(--accent-line); }
+${L} .smallplanet.fut-current { border-color: ${themed('row-line-on')}; box-shadow: ${themed('row-shadow-on')}; }
 
 /* Planet: small skin behind name and coords, resources in a column on the right. */
 ${L} a.planetlink {
@@ -273,7 +273,7 @@ ${L} .smallplanet a.alert {
    name on top and number below; sync and settings stacked on the right. */
 #planetbarcomponent .fut-toolbar {
   box-sizing: border-box; display: grid !important; height: auto !important; padding: 0 !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; margin: 0 0 3px;
-  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--band); overflow: hidden;
+  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('band-fill')}; overflow: hidden;
 }
 /* The board's band: two printed tiles (production → Dashboard, plan → Plan), figures in the board's face. */
 #planetbarcomponent .fut-toolbar .fut-cell {
@@ -314,7 +314,7 @@ ${L} .smallplanet a.alert {
 
 /* Totals: a table, resource by resource: in stock now, made in a day. Numbers in one bright colour, right-aligned. */
 .fut-totals {
-  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden;
+  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; overflow: hidden;
   font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
 }
 /* The account's purse, as on the player's board: column heads on the board-blue band, one field per line,

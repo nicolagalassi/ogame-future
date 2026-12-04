@@ -26,6 +26,10 @@ const THEME_COLORS = {
  * `revert`: headings keep inheriting, buttons keep the browser's reset.
  * `display` is the face of figures and dense rows, sized for a condensed face: a theme keeps it narrow.
  * `heading` is the face of window titles, tabs and buttons, where a theme can set any face.
+ * Shape hooks default to the token they replace (`var(--raised)`): a fallback is resolved where it is used,
+ * so it may name a scoped token, while a theme's own value may not. Fills take gradients; `*-blur` is a
+ * backdrop-filter; `heading-mark` is the content before a zone title (a quoted string, or none);
+ * `tab-shadow-on` and `row-shadow*` add to the shadows already there.
  */
 const DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
 const THEME_KNOBS = {
@@ -33,6 +37,10 @@ const THEME_KNOBS = {
   'zone-radius': '0', 'zone-outline': 'none', 'zone-shadow': 'none', 'panel-outline': 'none', 'tab-mark': '3px',
   'act-fill': 'var(--accent)', 'act-text': 'var(--on-accent)', 'act-fill-hover': 'var(--accent-hi)',
   display: DISPLAY_FACE, heading: DISPLAY_FACE,
+  'panel-fill': 'var(--raised)', 'panel-blur': 'none', 'scrim-blur': 'none', 'band-fill': 'var(--band)', 'zone-fill': 'var(--surface)',
+  'heading-glow': 'none', 'heading-mark': 'none', 'act-shadow': 'none',
+  'tabs-pad': '0 14px', 'tab-gap': '2px', 'tab-radius': 'calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0', 'tab-fill': 'var(--band-2)', 'tab-fill-on': 'var(--raised)', 'tab-shadow-on': '0 0 transparent',
+  'row-fill': 'var(--raised)', 'row-line': 'var(--line)', 'row-line-on': 'var(--accent-line)', 'row-shadow': 'none', 'row-shadow-on': 'none',
   body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   'display-weight': '600', 'display-stretch': 'condensed', 'display-case': 'revert', 'display-tracking': 'revert',
 } as const;
@@ -136,7 +144,7 @@ export const WINDOW_SHEET = `
 * { box-sizing: border-box; }
 .backdrop {
   position: fixed; inset: 0; z-index: 1000001; display: flex; justify-content: center; align-items: flex-start;
-  padding: 40px 16px; background: ${themed('scrim')}; overflow-y: auto;
+  padding: 40px 16px; background: ${themed('scrim')}; backdrop-filter: ${themed('scrim-blur')}; overflow-y: auto;
   font: 13px/1.4 var(--body); color: var(--text-2);
   /* Chrome on Android enlarges long paragraphs on its own (text autosizing): the window keeps one scale. */
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
@@ -156,7 +164,7 @@ export const WINDOW_SHEET = `
 .panel {
   width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
   outline: ${themed('panel-outline')}; outline-offset: -1px;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: ${themed('shadow-panel')}; overflow: hidden;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; backdrop-filter: ${themed('panel-blur')}; box-shadow: ${themed('shadow-panel')}; overflow: hidden;
   animation: fut-panel-in 200ms var(--ease-out);
   /* Narrow layouts follow the window's own width (@container), not the page's: on a phone the page is
      980px wide while the window fitted to the screen is about 400. */
@@ -170,7 +178,7 @@ export const WINDOW_SHEET = `
 @media (prefers-reduced-motion: reduce) { .panel { animation-name: fut-fade-in; } }
 /* A window redrawn in place (a tab, a choice) does not open again. */
 .backdrop.again, .backdrop.again .panel { animation: none; }
-.head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: var(--band); }
+.head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: ${themed('band-fill')}; }
 .head + .tabs { margin-top: -10px; }
 .titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
 h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--heading); color: var(--text); }
@@ -178,6 +186,8 @@ h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display
 h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--heading); color: var(--text-2); }
 /* Display lettering a theme may set (capitals, tracking); revert keeps today's look. */
 h2, h3, h4, .tab, .act { text-transform: ${themed('display-case')}; letter-spacing: ${themed('display-tracking')}; }
+h2, h3, h4, .kpi .value { text-shadow: ${themed('heading-glow')}; }
+h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 .sub { color: var(--on-band); font-size: 12px; }
 .close {
   flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -191,14 +201,14 @@ h2, h3, h4, .tab, .act { text-transform: ${themed('display-case')}; letter-spaci
 .neg { color: var(--bad); } .pos { color: var(--ok); }
 
 /* Tabs: printed tabs on the band; the one in use is cut from the board itself, its top edge in pawn yellow. */
-.tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 14px; background: var(--band); }
-.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0; background: var(--band-2); color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
+.tabs { display: flex; flex-wrap: wrap; gap: ${themed('tab-gap')}; padding: ${themed('tabs-pad')}; background: ${themed('band-fill')}; }
+.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: ${themed('tab-radius')}; background: ${themed('tab-fill')}; color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
 .tab:hover { color: var(--text); background: ${themed('band-hover')}; }
-.tab[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: inset 0 ${themed('tab-mark')} 0 var(--accent); }
+.tab[aria-pressed="true"] { background: ${themed('tab-fill-on')}; color: var(--text); box-shadow: inset 0 ${themed('tab-mark')} 0 var(--accent), ${themed('tab-shadow-on')}; }
 
 /* Key numbers: each one printed once, label above, figure in the board's display face. */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
-.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: var(--surface); }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed('zone-fill')}; }
 .kpi .label { color: var(--label); font-size: 12px; }
 .kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
@@ -206,7 +216,7 @@ h2, h3, h4, .tab, .act { text-transform: ${themed('display-case')}; letter-spaci
 .kpi.warn .value { color: var(--warn); }
 
 /* Zones: fields of colour on the board, never bordered boxes. */
-.card { padding: 12px 14px; background: var(--surface); min-width: 0; }
+.card { padding: 12px 14px; background: ${themed('zone-fill')}; min-width: 0; }
 /* On/off switch: a track with a knob, lit and to the right when on (a checked input before it, or aria-checked on its button). */
 .sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
 .sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
@@ -214,12 +224,12 @@ input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(-
 input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
 .hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
-.empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: var(--surface); }
+.empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed('zone-fill')}; }
 /* Theme hooks for zones (DESIGN.md): square and unoutlined unless a theme says otherwise. */
 .card, .kpi, .empty { border-radius: ${themed('zone-radius')}; outline: ${themed('zone-outline')}; outline-offset: -1px; box-shadow: ${themed('zone-shadow')}; }
 
 /* Buttons as printed marks: the one action filled in pawn yellow, the rest a 1px outline; pressed fills, disabled is struck. */
-.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('act-fill')}; color: ${themed('act-text')}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
+.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('act-fill')}; color: ${themed('act-text')}; box-shadow: ${themed('act-shadow')}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
 .act:hover { background: ${themed('act-fill-hover')}; border-color: var(--accent-hi); }
 .act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
 .act.ghost:hover { border-color: var(--line-hover); color: var(--text); }
