@@ -108,6 +108,7 @@ function checkDist() {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')).version;
   const header = text.match(/@version\s+(\S+)/)?.[1];
   if (header !== pkg) fail('versione', d.path, `@version ${header} diverso da package.json ${pkg}: rilanciare npm run build`);
+  if (!/^\d+\.\d+\.\d+$/.test(pkg)) fail('versione', 'package.json', `versione ${pkg} non è X.Y.Z di soli numeri (SemVer senza suffissi, CLAUDE.md)`);
   const base = mergeBase();
   if (!base) cannot('nessuna base con origin/main per il controllo della versione');
   else {
