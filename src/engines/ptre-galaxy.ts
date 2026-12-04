@@ -135,9 +135,10 @@ const PTRE_MARGIN = 10 * 60_000;
  * A player's planets known to the team, into Future's position memory, without spoiling what the galaxy
  * showed here. The same owner: only a moon PTRE saw later is added; activity and time stay Future's own.
  * Another owner, or a position Future saw empty: PTRE's owner only when its reading is at least 10 minutes
- * newer, marked `ptre` (its activity is unknown). Readings dated in the future (another clock) are left out.
+ * newer, marked with its source (`ptre`, or `ostats` for OStats Sync's roster, same rules; its activity is
+ * unknown). Readings dated in the future (another clock) are left out.
  */
-export function mergePtrePlanets(db: Positions, planets: PtrePlanet[], now = Date.now()): Positions | null {
+export function mergePtrePlanets(db: Positions, planets: PtrePlanet[], now = Date.now(), source: 'ptre' | 'ostats' = 'ptre'): Positions | null {
   let next: Positions | null = null;
   for (const p of planets) {
     const mine = db[p.coords];
@@ -151,7 +152,7 @@ export function mergePtrePlanets(db: Positions, planets: PtrePlanet[], now = Dat
     }
     if (mine && p.at <= mine.at + PTRE_MARGIN) continue;
     next ??= { ...db };
-    next[p.coords] = { player: p.playerId, name: '', moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, ptre: true };
+    next[p.coords] = { player: p.playerId, name: '', moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, [source]: true };
   }
   return next;
 }

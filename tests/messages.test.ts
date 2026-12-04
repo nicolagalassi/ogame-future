@@ -88,6 +88,11 @@ describe('inbox reports', () => {
     // The research list, when the report shows it: astrophysics (124) for the player sheet.
     const withAstro = (research: string) => readMessage(msg('23', { coordinates: '1:2:3', targetplayerid: '5', resources: '0', loot: '50', research }), OWN);
     expect(withAstro('{"124":24,"106":20}')).toMatchObject({ astro: 24 });
+    // Ships and defences by tech id (sent with the report to OStats Sync); a hidden fleet has none.
+    const units = readMessage(msg('24', { coordinates: '1:2:3', targetplayerid: '5', resources: '0', loot: '50', fleet: '{"202":"3","204":0}', defense: '{"401":10}' }), OWN);
+    expect(units).toMatchObject({ fleet: { 202: 3 }, defense: { 401: 10 } });
+    expect(readMessage(msg('25', { coordinates: '1:2:3', targetplayerid: '5', resources: '0', loot: '50', fleet: '{"202":3}', hiddenships: '1', defense: '[1]' }), OWN)).toMatchObject({ defense: {} });
+    expect((readMessage(msg('25', { coordinates: '1:2:3', targetplayerid: '5', resources: '0', loot: '50', fleet: '{"202":3}', hiddenships: '1' }), OWN) as { fleet?: unknown }).fleet).toBeUndefined();
     expect(withAstro('{"124":{"level":13}}')).toMatchObject({ astro: 13 });
     expect(withAstro('-')).toMatchObject({ astro: null });
     // Deep space (position 16): nothing to show.

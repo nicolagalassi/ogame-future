@@ -17,6 +17,14 @@
  * - 'user-browse' is only for PTRE's scripts in `PTRE_BROWSE`, as OGLight sends them while the player plays:
  *   once per galaxy system the game drew, once per inbox read, once an hour per player sheet opened. Only
  *   when the player turned on «Send while playing» in Settings › PTRE (data/ptre checks it); never on timers.
+ * - The second outside service is OStats Sync (https://sync.ostats.eu/v1/), the teams' service other tools
+ *   (OGameOne, OGLight, Infinity, AGR) join through the same adapter contract: only the calls listed in
+ *   `OSTATS_SYNC_CALLS` (method and path), only once the player has connected this game account to their own
+ *   OStats account, never with cookies. Connecting and disconnecting go only from the player's click
+ *   ('user-sync'), and so does one spy report from the spy table's send button; the planets of a player only
+ *   when the player opens that player's sheet ('user-browse', at
+ *   most hourly per player, data/ostats-sync). OStats answers without CORS, so these calls go through the
+ *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
  * - Every attempt, allowed or refused, is written to an in-memory log so the
@@ -46,6 +54,22 @@ export const PTRE_SCRIPTS: Record<string, string> = {
 /** The PTRE scripts sent to while the player plays ('user-browse'), never from a timer. */
 export const PTRE_BROWSE = new Set(['oglight_import_player_activity.php', 'api_galaxy_import_infos.php', 'api_galaxy_get_infos.php']);
 
+/** OStats Sync's API: the third-party base Future may call, besides PTRE. */
+export const OSTATS_SYNC_BASE = 'https://sync.ostats.eu/v1/';
+/**
+ * Each OStats Sync call Future makes, by method and path, and why. A call not listed here is refused.
+ * Its token (the player's, one per device) goes in the Authorization header, never in the URL or the log.
+ */
+export const OSTATS_SYNC_CALLS: Record<string, string> = {
+  'POST auth/userscript/exchange': 'the one-time code the player copied from sync.ostats.eu, turned into this device\'s token',
+  'POST me/game-identity': 'the game account this device is (universe, nickname, player id), right after connecting',
+  'DELETE auth/userscript/self': 'disconnecting this device, on the player\'s click',
+  'GET ingest/player-planets': "a player's planets known to the player's teams, when the player opens that player's sheet",
+  'POST ingest/spy-report': 'one spy report the player chose to send to their teams (the spy table\'s send button)',
+};
+/** The OStats Sync calls made while the player plays ('user-browse'), never from a timer. */
+export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets']);
+
 /** A URL as the log shows it: PTRE's team key masked. */
 export function redactUrl(url: string): string {
   return url.replace(/([?&]team_?key=)[^&#]*/gi, '$1***');
@@ -68,6 +92,47 @@ export class GuardError extends Error {
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+// Cross-site request of the userscript manager (OStats Sync has no CORS); declared here, the one file that may use it.
+interface GmXhrDetails {
+  method: string;
+  url: string;
+  headers?: Record<string, string>;
+  data?: string;
+  anonymous?: boolean;
+  timeout?: number;
+  onload?: (r: { status: number; responseText: string }) => void;
+  onerror?: () => void;
+  ontimeout?: () => void;
+}
+declare const GM_xmlhttpRequest: ((details: GmXhrDetails) => unknown) | undefined;
+
+/**
+ * The userscript manager's cross-site request as a fetch, for the outside services that answer without CORS
+ * (OStats Sync). Undefined where there is none (the browser extension): those services are then unavailable.
+ * COMPLIANCE: `anonymous` sends no cookies of any site, as `credentials: 'omit'` does for fetch.
+ */
+export function gmTransport(): FetchLike | undefined {
+  if (typeof GM_xmlhttpRequest !== 'function') return undefined;
+  const gm = GM_xmlhttpRequest;
+  return (url, init = {}) =>
+    new Promise<Response>((resolve, reject) => {
+      gm({
+        method: init.method ?? 'GET',
+        url,
+        headers: (init.headers ?? {}) as Record<string, string>,
+        data: typeof init.body === 'string' ? init.body : undefined,
+        anonymous: true,
+        timeout: 20_000,
+        onload: (r) => {
+          const status = r.status >= 200 && r.status <= 599 ? r.status : 502;
+          resolve(new Response([204, 205, 304].includes(status) ? null : (r.responseText ?? ''), { status }));
+        },
+        onerror: () => reject(new TypeError('network error')),
+        ontimeout: () => reject(new TypeError('timeout')),
+      });
+    });
+}
+
 export class NetworkGuard {
   private pageLoadOpen = true;
   readonly log: GuardLogEntry[] = [];
@@ -76,7 +141,14 @@ export class NetworkGuard {
     private readonly fetchImpl: FetchLike,
     private readonly gameOrigin: string,
     private readonly now: () => number = () => Date.now(),
+    /** Cross-site transport for OStats Sync (gmTransport); without it OStats Sync is refused. */
+    private readonly crossSite?: FetchLike,
   ) {}
+
+  /** Whether OStats Sync can be reached here (not in the browser extension). */
+  get canReachOstatsSync(): boolean {
+    return !!this.crossSite;
+  }
 
   /** Called once bootstrap is done: from here on only user-initiated calls pass. */
   closePageLoadWindow(): void {
@@ -88,7 +160,7 @@ export class NetworkGuard {
   }
 
   async request(url: string, reason: CallReason, init: RequestInit = {}): Promise<Response> {
-    const refusal = this.check(url, reason);
+    const refusal = this.check(url, reason, init.method ?? 'GET');
     this.log.push({ at: this.now(), url: redactUrl(url), reason, allowed: refusal === null, why: refusal ?? undefined });
     if (refusal !== null) throw new GuardError(refusal);
 
@@ -100,6 +172,7 @@ export class NetworkGuard {
         credentials: isGame ? 'include' : 'omit',
         headers: isGame ? { 'X-Requested-With': 'XMLHttpRequest', ...(init.headers ?? {}) } : init.headers,
       });
+    if (this.isOstatsSync(url)) return this.crossSite!(url, { ...init, credentials: 'omit' });
     if (!isGame) return send();
     // One session call at a time: two at once make the game answer one of them with
     // {"components":[],"newAjaxToken":…} instead of the data (seen on s269-it, 2026-11-10).
@@ -114,15 +187,16 @@ export class NetworkGuard {
 
   private sessionQueue: Promise<unknown> = Promise.resolve();
 
-  private check(url: string, reason: CallReason): string | null {
+  private check(url: string, reason: CallReason, method = 'GET'): string | null {
     if (reason === 'page-load' && !this.pageLoadOpen) {
       return 'Background call refused: the page has finished loading (AGENTS.md §4).';
     }
     if (reason === 'user-view' && !this.isPublicApi(url) && !this.isPtre(url)) {
       return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
     }
+    if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
     if (this.isOutside(url) && !this.isPtre(url)) {
-      return 'Call refused: no outside service but the PTRE scripts Future lists (PTRE_SCRIPTS).';
+      return 'Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).';
     }
     if (this.isPtre(url) && reason === 'page-load') {
       return 'Call refused: PTRE only from what the player opens or clicks, never on its own.';
@@ -141,6 +215,23 @@ export class NetworkGuard {
       return 'Call refused: the cp parameter changes the active planet (AGENTS.md §4.2).';
     }
     return null;
+  }
+
+  /** OStats Sync: a listed call, by the way it is listed for, with the transport that reaches it. */
+  private checkOstatsSync(url: string, reason: CallReason, method: string): string | null {
+    const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
+    if (!Object.hasOwn(OSTATS_SYNC_CALLS, call)) return `Call refused: ${call} is not an OStats Sync call Future lists (OSTATS_SYNC_CALLS).`;
+    if (reason === 'page-load' || reason === 'user-view') return 'Call refused: OStats Sync only from what the player opens or clicks, never on its own.';
+    if ((reason === 'user-browse') !== OSTATS_SYNC_BROWSE.has(call)) {
+      return reason === 'user-browse' ? "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE)." : "Call refused: that OStats Sync call goes only as 'user-browse'.";
+    }
+    if (!this.crossSite) return 'Call refused: OStats Sync needs the userscript manager\'s cross-site request (not in the extension).';
+    return null;
+  }
+
+  private isOstatsSync(url: string): boolean {
+    const u = new URL(url, this.gameOrigin);
+    return `${u.origin}${u.pathname}`.startsWith(OSTATS_SYNC_BASE);
   }
 
   private isPublicApi(url: string): boolean {

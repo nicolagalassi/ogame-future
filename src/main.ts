@@ -3,7 +3,9 @@
  * Network calls are allowed only until bootstrap ends (see core/guard.ts).
  */
 import { IRN, LAB } from './engines/tech';
-import { NetworkGuard } from './core/guard';
+import { gmTransport, NetworkGuard } from './core/guard';
+import type { SpyEntry } from './engines/raids';
+import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSendSpy } from './data/ostats-sync';
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
@@ -96,7 +98,8 @@ async function bootstrap(): Promise<void> {
   const firstRun = opened.kv.keys().length === 0;
   installFonts(document);
 
-  const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
+  // OStats Sync answers without CORS: its calls go through the manager's GM_xmlhttpRequest (core/guard).
+  const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin, undefined, gmTransport());
   const gm = opened.kv;
   const store = new Store(gm, namespace);
   // PTRE (team key in Settings › PTRE): Future's version goes with every call, as OGLight sends its own.
@@ -320,6 +323,16 @@ async function bootstrap(): Promise<void> {
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),
       onMailChange: () => refreshInbox?.(),
+      ostats: {
+        available: guard.canReachOstatsSync,
+        connected: () => osyncConnected(store),
+        connectUrl: osyncConnectUrl(location.host, document.querySelector('meta[name="ogame-player-name"]')?.getAttribute('content') ?? ''),
+        connect: (code) => osyncConnect({ guard, store, host: location.host }, code, {
+          nick: document.querySelector('meta[name="ogame-player-name"]')?.getAttribute('content') ?? '',
+          playerId: Number(document.querySelector('meta[name="ogame-player-id"]')?.getAttribute('content')) || 0,
+        }),
+        disconnect: () => osyncDisconnect({ guard, store, host: location.host }),
+      },
       bodies: readPlanetList(document).flatMap((b) => [
         ...(b.planetId ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : []),
         ...(b.moonId ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []),
@@ -675,6 +688,8 @@ async function bootstrap(): Promise<void> {
         lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null),
       // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
       ptre: (apiKey: string) => ptreSaveSpyReport(ptreDeps, apiKey),
+      // OStats Sync, the alternative to PTRE (Settings › OStats): only where it can be reached (not the extension).
+      ostats: guard.canReachOstatsSync ? (entry: SpyEntry) => osyncSendSpy({ guard, store, host: location.host }, entry) : undefined,
     };
     refreshInbox = watchMessages({
       doc: document, store, playerId: ownPlayerId(document), locale, t,

@@ -10,7 +10,8 @@ import type { Store } from '../../core/storage';
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
-import { SPY_SHARED_KEY } from '../messages/spy-table';
+import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
+import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_ORIGIN } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
@@ -29,8 +30,8 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'data' | 'ptre' | 'guide';
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'data', 'ptre', 'guide'];
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'data' | 'ptre' | 'ostats' | 'guide';
+const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'data', 'ptre', 'ostats', 'guide'];
 
 export interface SettingsOptions {
   doc: Document;
@@ -68,6 +69,15 @@ export interface SettingsOptions {
   guide?: (redraw: () => void) => HTMLElement[];
   /** The «?» in the head: this window's own guide. */
   onHelp?: () => void;
+  /** OStats Sync (data/ostats-sync): connect this game account to the player's OStats account; without it no tab. */
+  ostats?: {
+    /** Not in the browser extension (no cross-site request there). */
+    available: boolean;
+    connected: () => boolean;
+    connectUrl: string;
+    connect: (code: string) => Promise<{ ok: boolean; message: string }>;
+    disconnect: () => Promise<void>;
+  };
 }
 
 const CSS = `
@@ -193,7 +203,7 @@ export function openSettings(o: SettingsOptions): void {
   // On a phone showing the page zoomed out: the window over the whole screen, at the phone's own size.
   followViewport(doc, backdrop, 'cover');
 
-  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide));
+  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide) && (s !== 'ostats' || o.ostats));
   let section = o.section ?? store.get<Section>(TAB_KEY, 'menu');
   if (!sections.includes(section)) section = 'menu';
   // Built once per opening: it keeps which body is open while the rest of the window redraws.
@@ -408,6 +418,90 @@ export function openSettings(o: SettingsOptions): void {
    * COMPLIANCE (AGENTS.md §1.9): nothing goes to PTRE until the player types a key here, after reading
    * what is sent; the key stays in this browser (never in a backup file).
    */
+  // OStats Sync: what goes is said before the click that sends it (AGENTS.md §1.9); the code comes back from
+  // OStats' page in a message to this window, or the player pastes it.
+  let osyncBusy = false;
+  const ostatsRows = (os: NonNullable<SettingsOptions['ostats']>): HTMLElement[] => {
+    const intro = el('div', 'notes fut-ptre-intro');
+    for (const line of t('osync.consent').split('\n')) intro.append(el('p', '', line));
+    const rows: HTMLElement[] = [intro];
+    const useCode = (raw: string) => {
+      const code = normalCode(raw);
+      if (!code) {
+        status = t('osync.codeBad');
+        draw();
+        return;
+      }
+      osyncBusy = true;
+      status = t('osync.connecting');
+      draw();
+      void os.connect(code).then((r) => {
+        osyncBusy = false;
+        status = r.ok ? t('osync.connected') : t('osync.failed', { message: r.message === 'account' ? t('osync.noAccount') : r.message });
+        draw();
+      });
+    };
+    const box = el('span', 'control');
+    if (!os.available) {
+      box.append(el('span', 'calc', t('osync.unavailable')));
+      rows.push(row(t('osync.account'), t('osync.unavailableHint'), box));
+    } else if (os.connected()) {
+      const drop = el('button', 'seg', t('osync.disconnect'));
+      drop.type = 'button';
+      drop.addEventListener('click', () => {
+        void os.disconnect().then(() => {
+          status = t('osync.disconnected');
+          draw();
+        });
+      });
+      box.append(el('span', 'fut-ptre-key', t('osync.on')), drop);
+      rows.push(row(t('osync.account'), t('osync.onHint'), box));
+      // PTRE and OStats are alternatives for the spy table's send button: with both set, the player picks.
+      rows.push(row(t('osync.sendTo'), t('osync.sendToHint'), choice<SendTo>([['ptre', 'PTRE'], ['ostats', 'OStats']], store.get<string>(SPY_SEND_KEY, 'ptre') === 'ostats' ? 'ostats' : 'ptre', (v) => {
+        store.set(SPY_SEND_KEY, v);
+        o.onMailChange?.();
+      })));
+    } else {
+      // Opens OStats' page (the player logs in there); its code comes back to this window once, or is pasted.
+      const open = el('button', 'seg', t('osync.open'));
+      open.type = 'button';
+      open.disabled = osyncBusy;
+      open.addEventListener('click', () => {
+        const popup = doc.defaultView?.open(os.connectUrl, '_blank');
+        const receive = (ev: MessageEvent) => {
+          const data = ev.data as { type?: unknown; authorizeCode?: unknown } | null;
+          if (ev.source !== popup || ev.origin !== OSYNC_ORIGIN || data?.type !== OSYNC_CODE_MESSAGE || typeof data.authorizeCode !== 'string') return;
+          doc.defaultView?.removeEventListener('message', receive);
+          useCode(data.authorizeCode);
+        };
+        doc.defaultView?.addEventListener('message', receive);
+        status = t('osync.opened');
+        draw();
+      });
+      box.append(open);
+      rows.push(row(t('osync.account'), t('osync.offHint'), box));
+      const pasteBox = el('span', 'control');
+      const input = el('input', 'field');
+      input.type = 'password';
+      input.autocomplete = 'off';
+      input.setAttribute('aria-label', t('osync.code'));
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') go.click();
+      });
+      const go = el('button', 'seg', t('osync.useCode'));
+      go.type = 'button';
+      go.disabled = osyncBusy;
+      go.addEventListener('click', () => useCode(input.value));
+      pasteBox.append(input, go);
+      rows.push(row(t('osync.code'), t('osync.codeHint'), pasteBox));
+    }
+    const st = el('div', 'status', status);
+    st.setAttribute('role', 'status');
+    rows.push(st);
+    return rows;
+  };
+
   const ptreRows = (): HTMLElement[] => {
     const lang = doc.documentElement.lang || 'it';
     const key = normalTeamKey(store.get<string>(PTRE_TEAM_KEY, ''));
@@ -814,6 +908,8 @@ export function openSettings(o: SettingsOptions): void {
       body.append(...keyRows());
     } else if (section === 'ptre') {
       body.append(...ptreRows());
+    } else if (section === 'ostats' && o.ostats) {
+      body.append(...ostatsRows(o.ostats));
     } else if (section === 'guide' && o.guide) {
       body.append(...o.guide(draw));
     } else {

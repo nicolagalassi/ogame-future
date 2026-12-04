@@ -16,6 +16,11 @@ describe('spy board', () => {
     expect(Object.keys(board).sort()).toEqual(['1:476:11', '1:476:11:m']);
     expect(board['1:476:11']!.id).toBe('a');
     expect(rememberSpies(board, [], 2000 + SPY_MAX_AGE + 1)).toBe(2);
+    // The ships and defences go on the board when the report showed some.
+    const withUnits: SpyBoard = {};
+    rememberSpies(withUnits, [spy({ id: 'u', fleet: { 202: 3 }, defense: {} } as never)], 3000);
+    expect(Object.values(withUnits)[0]).toMatchObject({ fleet: { 202: 3 } });
+    expect(Object.values(withUnits)[0]!.defense).toBeUndefined();
     expect(board).toEqual({});
   });
 

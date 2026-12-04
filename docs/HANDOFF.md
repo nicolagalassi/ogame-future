@@ -79,6 +79,12 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- OStats Sync (2026-12-05, 1.4.0): alternativa a PTRE (Nicola), in Impostazioni › OStats. Collegamento con il
+  codice di OStats. Scarica i pianeti del team nella scheda giocatore e invia la spiata scelta dal pulsante della
+  tabella spiate; con PTRE e OStats entrambi collegati si sceglie dove va il pulsante (`spy.sendTo`). Nessun
+  altro upload. Chiamate e regole in `core/guard.ts` (`OSTATS_SYNC_CALLS`) e in `docs/API-NOTES.md`. Nicola ha
+  scelto di pubblicarlo su main; manca un precedente scritto in OGLIGHT-RULES, quindi l'ok di un ToolDev resta
+  da chiedere.
 - Tabella spiate (2026-12-04, 1.3.0): righe fitte (22px, pulsanti 20px; 28px e 24px su telefono e touch).
   Evidenza a soglie in Impostazioni › Posta e spiate: fino a 3 soglie per Bottino e per Flotta, ognuna con un
   colore della palette `HIGHLIGHT_COLORS`; vale la soglia più alta raggiunta. Predefinite: giallo da 1G, rosso da

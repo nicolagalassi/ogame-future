@@ -29,6 +29,8 @@ const headerFor = (pkg) => `// ==UserScript==
 // @grant        GM_setValue
 // @grant        GM_listValues
 // @grant        GM_deleteValue
+// @grant        GM_xmlhttpRequest
+// @connect      sync.ostats.eu
 // @grant        unsafeWindow
 // @run-at       document-start
 // ==/UserScript==
