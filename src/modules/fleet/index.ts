@@ -1175,7 +1175,8 @@ function destinationMenu(o: FleetOptions, anchor: HTMLElement, current: number |
 
 /**
  * "Raccolta spedizioni": the two collection sends towards the favourite (transport, then deploy,
- * both with the reserves), and the same once towards another body.
+ * both with the reserves). Another body for one round: after C or V, a click on it in the planet list
+ * (Nicola, 2026-12-04, in place of the menu's own "once towards" list; see watchPlanetPick).
  */
 function collectMenu(
   o: FleetOptions,
@@ -1207,22 +1208,7 @@ function collectMenu(
     main('collect', 'transport', t('fleet.collect.transport'), settings.favTransport, keys.transport),
     main('collectDeploy', 'deploy', t('fleet.collect.deploy'), settings.favDeploy, keys.deploy),
   );
-  // Once towards another body: which of the two, then where.
-  let mode: 'collect' | 'collectDeploy' = 'collect';
-  const seg = el(doc, 'div', 'fut-fseg');
-  seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', t('fleet.collectOnce'));
-  const segBtn = (m: typeof mode, label: string) => {
-    const b = button(doc, label, () => {
-      mode = m;
-      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    });
-    b.setAttribute('aria-pressed', String(m === mode));
-    return b;
-  };
-  seg.append(segBtn('collect', t('fleet.collect.transport')), segBtn('collectDeploy', t('fleet.collect.deploy')));
-  menu.append(el(doc, 'p', 'fut-fmsub', t('fleet.collectOnce')), seg);
-  menu.append(...bodyGrid(o, menu, null, (id) => run(mode, id)));
+  menu.append(el(doc, 'p', 'fut-fmsub', t('fleet.collectPick')));
   popup(doc, anchor, menu);
 }
 
@@ -1515,14 +1501,22 @@ function markPicked(doc: Document, id: number | null): void {
   if (id !== null) bodyLink(doc, id)?.classList.add('fut-fpicked');
 }
 
+/** A collection (Accentra, C or V) prepared on page 1: the planet list picks its destination for this round. */
+function collectActive(doc: Document, fd: FleetDispatcher): RepeatState | null {
+  const a = pageState.get(doc)?.active;
+  return a && fd.currentPage === 'fleet1' && (a.mode === 'collect' || a.mode === 'collectDeploy') ? a : null;
+}
+
 /**
- * While the planet list picks a destination: Trasporto / Schiera on, or ships picked by hand on a page opened
- * without a target. Never over a fleet a Future action prepared (expedition, fleetsave, collection, Ultima: its
- * round would go on with another mission) nor on a page opened towards a target (galaxy, spy table): there a
- * click on the list opens the planet as usual. Shown by a crosshair on the other bodies of the list.
+ * While the planet list picks a destination: Trasporto / Schiera on, ships picked by hand on a page opened
+ * without a target, or a collection prepared on page 1 (it is prepared again towards the body clicked). Never
+ * over a fleet another Future action prepared (expedition, fleetsave, Ultima: its round would go on with another
+ * mission) nor on a page opened towards a target (galaxy, spy table): there a click on the list opens the planet
+ * as usual. Shown by a crosshair on the other bodies of the list.
  */
 function pickArmed(o: FleetOptions, fd: FleetDispatcher | null): boolean {
-  if (!fd || (fd.currentPage !== 'fleet1' && fd.currentPage !== 'fleet2') || pageState.get(o.doc)?.active) return false;
+  if (!fd || (fd.currentPage !== 'fleet1' && fd.currentPage !== 'fleet2')) return false;
+  if (pageState.get(o.doc)?.active) return collectActive(o.doc, fd) !== null;
   if (loadSettings(o.store).sendMode) return true;
   return !pageHasTarget(o.href ?? o.doc.location?.href ?? '') && pickedByHand(fd);
 }
@@ -1574,6 +1568,13 @@ function pickDestination(o: FleetOptions, fd: FleetDispatcher, id: number, targe
   const { doc, t } = o;
   const say = (msg: string, err = false) => pageState.get(doc)?.say?.(msg, err);
   const where = `${target.name ?? ''} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${t('fleet.typeMoon')}` : ''}`.trim();
+  // Accentra: the same send prepared again towards this body, which the round keeps (the favourite stays).
+  const collect = collectActive(doc, fd);
+  if (collect) {
+    pageState.get(doc)?.rerun?.(collect.mode, id);
+    markPicked(doc, id);
+    return;
+  }
   if (fd.currentPage === 'fleet2') {
     const box = doc.getElementById('slbox') as HTMLSelectElement | null;
     const option = Array.from(box?.options ?? []).find((x) => x.value.startsWith(`${target.galaxy}#${target.system}#${target.position}#${target.type}#`));
@@ -1765,6 +1766,8 @@ export function renderFleetTools(o: FleetOptions): void {
     state.active = REPEATABLE.includes(mode) ? { mode, first: same ? prev.first : o.bodyId, dest, ...(same && prev.speed ? { speed: prev.speed } : {}) } : null;
     markUsed(mode);
     drawSkip();
+    // C or V by key: the crosshair on the planet list at once (a collection's destination is picked there).
+    showPickArmed(o);
   };
   /** Fleetsave round: the speed the player chose for the rest of it, if any (in place of the preset, only for this round). */
   const roundSpeed = (): number | undefined => state.active?.speed;

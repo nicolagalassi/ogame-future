@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.1.1
+// @version      1.2.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2277,7 +2277,7 @@
     "settings.totalViewHint": "La riga di somma sotto i pianeti: in MSU (metallo:cristallo:deuterio 3:2:1) oppure le tre risorse sommate alla pari.",
     "planetMenu.building": "Costruzione in corso",
     "fleet.jumpgateEdit": "Riserva del portale: apre le Regole di questa luna, dove scegli quante navi restano",
-    "fleet.err.noDefault": "Accentra: nessuna luna principale. Sceglila nelle Impostazioni (ingranaggio) o scegli un corpo nel menu Accentra.",
+    "fleet.err.noDefault": "Accentra: nessuna luna principale. Sceglila nelle Impostazioni (ingranaggio).",
     "fleet.invert": "Inverti la selezione di questa nave",
     "settings.section.galaxy": "Galassia",
     "settings.bigDebris": "Detriti da evidenziare",
@@ -2317,7 +2317,7 @@
     "fleet.tip.collect": "Per chi fa spedizioni da più lune: porta navi e risorse in eccesso alla luna principale, rispettando le riserve",
     "fleet.collect.transport": "1 · Trasporto",
     "fleet.collect.deploy": "2 · Schieramento",
-    "fleet.collectOnce": "Una volta sola verso:",
+    "fleet.collectPick": "Dopo C o V, clicca un pianeta o una luna nella lista a destra per mandarlo lì.",
     "fleet.collectNoFav": "nessuna luna principale (Impostazioni)",
     "fleet.send.label": "Trasporto e Schiera: destinazione e risorse",
     "fleet.send.dest": "Destinazione",
@@ -3549,7 +3549,7 @@
     "settings.totalViewHint": "The sum row under the planets: in MSU (metal:crystal:deuterium 3:2:1) or the three resources added as equals.",
     "planetMenu.building": "Construction in progress",
     "fleet.jumpgateEdit": "Jump gate reserve: opens this moon’s Rules, where you choose how many ships stay",
-    "fleet.err.noDefault": "Expedition collection: no main moon. Choose it in the Settings (gear) or pick a body in the Collection menu.",
+    "fleet.err.noDefault": "Expedition collection: no main moon. Choose it in the Settings (gear).",
     "fleet.invert": "Invert this ship's selection",
     "settings.section.galaxy": "Galaxy",
     "settings.bigDebris": "Debris to highlight",
@@ -3589,7 +3589,7 @@
     "fleet.tip.collect": "For expeditions from several moons: brings the spare ships and resources to the main moon, keeping the reserves",
     "fleet.collect.transport": "1 · Transport",
     "fleet.collect.deploy": "2 · Deploy",
-    "fleet.collectOnce": "Just once, towards:",
+    "fleet.collectPick": "After C or V, click a planet or moon in the list on the right to send it there.",
     "fleet.collectNoFav": "no main moon (Settings)",
     "fleet.send.label": "Transport and Deploy: destination and resources",
     "fleet.send.dest": "Destination",
@@ -4821,7 +4821,7 @@
     "settings.totalViewHint": "La ligne de somme sous les planètes : en MSU (métal:cristal:deutérium 3:2:1) ou les trois ressources additionnées à parts égales.",
     "planetMenu.building": "Construction en cours",
     "fleet.jumpgateEdit": "Réserve de la porte de saut : ouvre les Règles de cette lune, où vous choisissez combien de vaisseaux restent",
-    "fleet.err.noDefault": "Collecte des expéditions : pas de lune principale. Choisissez-la dans les Paramètres (engrenage) ou choisissez un corps dans le menu Collecte.",
+    "fleet.err.noDefault": "Collecte des expéditions : pas de lune principale. Choisissez-la dans les Paramètres (engrenage).",
     "fleet.invert": "Inverser la sélection de ce vaisseau",
     "settings.section.galaxy": "Galaxie",
     "settings.bigDebris": "Débris à mettre en évidence",
@@ -4861,7 +4861,7 @@
     "fleet.tip.collect": "Pour les expéditions depuis plusieurs lunes : amène vaisseaux et ressources en trop sur la lune principale, en gardant les réserves",
     "fleet.collect.transport": "1 · Transport",
     "fleet.collect.deploy": "2 · Stationnement",
-    "fleet.collectOnce": "Une seule fois, vers :",
+    "fleet.collectPick": "Après C ou V, cliquez une planète ou une lune dans la liste à droite pour l’y envoyer.",
     "fleet.collectNoFav": "pas de lune principale (Paramètres)",
     "fleet.send.label": "Transport et Stationner : destination et ressources",
     "fleet.send.dest": "Destination",
@@ -6093,7 +6093,7 @@
     "settings.totalViewHint": "Die Summenzeile unter den Planeten: in MSU (Metall:Kristall:Deuterium 3:2:1) oder die drei Rohstoffe gleich gewichtet addiert.",
     "planetMenu.building": "Bau läuft",
     "fleet.jumpgateEdit": "Sprungtor-Reserve: öffnet die Regeln dieses Mondes, dort wählst du, wie viele Schiffe bleiben",
-    "fleet.err.noDefault": "Expeditionssammlung: kein Hauptmond. In den Einstellungen (Zahnrad) wählen oder im Sammlungsmenü einen Körper wählen.",
+    "fleet.err.noDefault": "Expeditionssammlung: kein Hauptmond. In den Einstellungen (Zahnrad) wählen.",
     "fleet.invert": "Auswahl dieses Schiffs umkehren",
     "settings.section.galaxy": "Galaxie",
     "settings.bigDebris": "Hervorzuhebende Trümmer",
@@ -6133,7 +6133,7 @@
     "fleet.tip.collect": "Für Expeditionen von mehreren Monden: bringt überschüssige Schiffe und Rohstoffe zum Hauptmond, Reserven bleiben",
     "fleet.collect.transport": "1 · Transport",
     "fleet.collect.deploy": "2 · Stationieren",
-    "fleet.collectOnce": "Nur einmal, nach:",
+    "fleet.collectPick": "Nach C oder V einen Planeten oder Mond in der Liste rechts anklicken, um dorthin zu schicken.",
     "fleet.collectNoFav": "kein Hauptmond (Einstellungen)",
     "fleet.send.label": "Transport und Stationieren: Ziel und Rohstoffe",
     "fleet.send.dest": "Ziel",
@@ -14179,11 +14179,11 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fmenu .fut-fbtn.on { border-color: var(--warn); color: var(--warn); }
 .fut-fmenu .fut-fbtn:disabled { background: none; color: var(--dim); opacity: 0.5; cursor: default; border-color: transparent; }
 .fut-fmenu .fut-fbtn.moon svg { color: var(--mute); }
-/* Collection menu: the two sends to the favourite on top, then "once towards…". */
+/* Collection menu: the two sends to the favourite, then how to pick another body (the planet list). */
 .fut-fcollect { min-width: 280px; }
 .fut-fmhead, .fut-fmsub { grid-column: 1 / -1; margin: 4px 4px 2px; color: var(--mute); }
 .fut-fmhead { color: var(--hi); font-weight: 700; }
-.fut-fmsub { margin-top: 8px; }
+.fut-fmsub { margin-top: 8px; max-width: 32ch; line-height: 1.35; }
 .fut-fmenu .fut-fmain { grid-column: 1 / -1; min-height: 40px; gap: 10px; }
 .fut-fmain .ico { display: inline-flex; color: var(--ico); }
 .fut-fmain .txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -14191,8 +14191,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fmain .txt span { color: var(--mute); }
 .fut-fmain kbd { margin-left: auto; color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fmain.dim { opacity: 0.7; }
-.fut-fcollect .fut-fseg { grid-column: 1 / -1; margin: 0 4px 4px; }
-.fut-fcollect .fut-fseg button { flex: 1; font: inherit; cursor: pointer; }
 @media (pointer: coarse) { .fut-fmenu { grid-template-columns: minmax(0, 1fr) 48px; max-height: 60vh; } .fut-fmenu .fut-fbtn { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .fut-fact:active { transform: none; } .fut-fsw .track, .fut-fsw .track::after { transition: none; } }
 `;
@@ -15841,10 +15839,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const menu = el5(doc, "div", "fut-fmenu fut-fcollect");
     menu.setAttribute("role", "menu");
     menu.append(el5(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
-    const main2 = (mode2, ico, label, fav, key) => {
+    const main2 = (mode, ico, label, fav, key) => {
       const b = button(doc, "", () => {
         menu.remove();
-        run(mode2, fav);
+        run(mode, fav);
       }, "fut-fmain");
       b.setAttribute("role", "menuitem");
       const i = el5(doc, "span", "ico");
@@ -15860,21 +15858,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       main2("collect", "transport", t("fleet.collect.transport"), settings.favTransport, keys.transport),
       main2("collectDeploy", "deploy", t("fleet.collect.deploy"), settings.favDeploy, keys.deploy)
     );
-    let mode = "collect";
-    const seg = el5(doc, "div", "fut-fseg");
-    seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", t("fleet.collectOnce"));
-    const segBtn = (m, label) => {
-      const b = button(doc, label, () => {
-        mode = m;
-        seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      });
-      b.setAttribute("aria-pressed", String(m === mode));
-      return b;
-    };
-    seg.append(segBtn("collect", t("fleet.collect.transport")), segBtn("collectDeploy", t("fleet.collect.deploy")));
-    menu.append(el5(doc, "p", "fut-fmsub", t("fleet.collectOnce")), seg);
-    menu.append(...bodyGrid(o, menu, null, (id) => run(mode, id)));
+    menu.append(el5(doc, "p", "fut-fmsub", t("fleet.collectPick")));
     popup(doc, anchor, menu);
   }
   function sendTargetOf(o, t, origin) {
@@ -16123,8 +16107,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     doc.querySelectorAll("#planetList a.fut-fpicked").forEach((a) => a.classList.remove("fut-fpicked"));
     if (id !== null) bodyLink(doc, id)?.classList.add("fut-fpicked");
   }
+  function collectActive(doc, fd) {
+    const a = pageState.get(doc)?.active;
+    return a && fd.currentPage === "fleet1" && (a.mode === "collect" || a.mode === "collectDeploy") ? a : null;
+  }
   function pickArmed(o, fd) {
-    if (!fd || fd.currentPage !== "fleet1" && fd.currentPage !== "fleet2" || pageState.get(o.doc)?.active) return false;
+    if (!fd || fd.currentPage !== "fleet1" && fd.currentPage !== "fleet2") return false;
+    if (pageState.get(o.doc)?.active) return collectActive(o.doc, fd) !== null;
     if (loadSettings(o.store).sendMode) return true;
     return !pageHasTarget(o.href ?? o.doc.location?.href ?? "") && pickedByHand(fd);
   }
@@ -16160,6 +16149,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const { doc, t } = o;
     const say = (msg, err = false) => pageState.get(doc)?.say?.(msg, err);
     const where = `${target.name ?? ""} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${t("fleet.typeMoon")}` : ""}`.trim();
+    const collect = collectActive(doc, fd);
+    if (collect) {
+      pageState.get(doc)?.rerun?.(collect.mode, id);
+      markPicked(doc, id);
+      return;
+    }
     if (fd.currentPage === "fleet2") {
       const box = doc.getElementById("slbox");
       const option = Array.from(box?.options ?? []).find((x) => x.value.startsWith(`${target.galaxy}#${target.system}#${target.position}#${target.type}#`));
@@ -16313,6 +16308,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       state.active = REPEATABLE.includes(mode) ? { mode, first: same ? prev.first : o.bodyId, dest, ...same && prev.speed ? { speed: prev.speed } : {} } : null;
       markUsed(mode);
       drawSkip();
+      showPickArmed(o);
     };
     const roundSpeed = () => state.active?.speed;
     const skipTarget = () => {
