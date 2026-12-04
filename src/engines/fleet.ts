@@ -155,6 +155,30 @@ export function resourcesAfterReserve(available: Resources, reserve: Reserve, fu
   };
 }
 
+/**
+ * The actions whose reserve the player can leave aside in the settings ("Dove valgono le riserve",
+ * Nicola 2026-12-04): the collection's transport (also "Su luna") and deploy, the plain Trasporto /
+ * Schiera, the planner's "Porta qui le risorse".
+ */
+export type ReserveUse = 'collect' | 'collectDeploy' | 'send' | 'plan';
+
+type ReserveSwitches = Pick<FleetSettings, 'collectIgnoreShips' | 'sendIgnoreShips' | 'sendIgnoreResources' | 'planIgnoreShips' | 'planIgnoreResources'>;
+
+/**
+ * What one action keeps home, from the rules left on by the switches (activeProfile): each action's own
+ * settings may leave the ships or the resources rule aside. `hold` (resources of the levels queued in the
+ * game on this body) always stays, whatever the settings: the collection and the planner pass it.
+ */
+export function reserveFor(reserve: Reserve, s: ReserveSwitches, use: ReserveUse, hold: Resources = EMPTY_RESERVE.resources): Reserve {
+  const ignoreShips = use === 'collect' ? s.collectIgnoreShips : use === 'send' ? s.sendIgnoreShips : use === 'plan' ? s.planIgnoreShips : false;
+  const ignoreRes = use === 'send' ? s.sendIgnoreResources : use === 'plan' ? s.planIgnoreResources : false;
+  const r = ignoreRes ? EMPTY_RESERVE.resources : reserve.resources;
+  return {
+    ships: ignoreShips ? {} : reserve.ships,
+    resources: { metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium },
+  };
+}
+
 /** Coordinates of the fleetsave target, filling empty galaxy/system from the origin. */
 export function resolveTarget(save: FleetsaveProfile, origin: { galaxy: number; system: number }) {
   return {
@@ -214,8 +238,14 @@ export interface FleetSettings {
   gateOn: boolean;
   /** Food stays home in every fleet, also with the game's own buttons (OGLight precedent). */
   ignoreFood: boolean;
-  /** Expedition collection: the transport leaves the ships rule aside (only the resources rule counts). */
+  /** Where the reserves hold (reserveFor): the collection's transport (also "Su luna") may leave the ships rule aside, */
   collectIgnoreShips: boolean;
+  /** the plain Trasporto / Schiera the ships or the resources rule, */
+  sendIgnoreShips: boolean;
+  sendIgnoreResources: boolean;
+  /** the planner's "Porta qui le risorse" the ships or the resources rule (what queued levels need still stays). */
+  planIgnoreShips: boolean;
+  planIgnoreResources: boolean;
   /** Expedition collection: the deploy also takes resources along (false = ships only). */
   collectDeployRes: boolean;
   /** Expedition collection: which resource is loaded first, second, third. */
@@ -270,6 +300,11 @@ export const DEFAULT_SETTINGS: FleetSettings = {
   ignoreFood: false,
   // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
   collectIgnoreShips: false,
+  // Off: every action keeps both reserves until the player leaves one aside (Nicola, 2026-12-04).
+  sendIgnoreShips: false,
+  sendIgnoreResources: false,
+  planIgnoreShips: false,
+  planIgnoreResources: false,
   collectDeployRes: true,
   loadOrder: ['deuterium', 'crystal', 'metal'],
   sendMode: null,
