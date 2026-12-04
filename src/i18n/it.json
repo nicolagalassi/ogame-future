@@ -115,7 +115,7 @@
   "fleet.mission": "Missione",
   "fleet.speed": "Velocità",
   "fleet.defaultMission": "Missione di default",
-  "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti, come in PrOGect. Senza posizione il fleetsave è spento.",
+  "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti. Senza posizione il fleetsave è spento.",
   "fleet.save": "Salva",
   "fleet.saved": "Salvato.",
   "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
