@@ -20,4 +20,10 @@ Fatto:
 
 Verificato: npm run check; in gioco (secondo browser di prova sulla 9224, copia del profilo) finestra Regole, Copia su… e il nuovo gruppo su PC e telefono 390. Nessuna flotta inviata.
 
-Punti ancora aperti (prossime fette): tasti del gioco «tutte le navi/risorse» valgono anche negli attacchi a mano; interruttori globali vs valori per corpo (lasciati globali per scelta).
+## Seguito (0.3.242)
+- Nicola: interruttori anche per Ultima flotta, schieramento di Accentra e i tasti del gioco.
+- `RESERVE_USES` (engines/fleet.ts): per azione, quale impostazione lascia da parte navi o risorse; `reserveFor` e la finestra delle impostazioni leggono la stessa tabella. Nuove: `collectDeployIgnoreShips`, `lastIgnoreShips`, `gameIgnoreShips`, `gameIgnoreResources` (spente = come prima).
+- Impostazioni: una riga per azione con i chip Navi / Risorse (acceso = la riserva vale), al posto dei 5 interruttori. Le chiavi del gruppo ora sono `fleet.use.*` / `settings.use.*`.
+- Verificato: npm run check; in gioco su PC e telefono 390, un clic su un chip salva e si annulla.
+
+Punto ancora aperto: interruttori globali vs valori per corpo (lasciati globali per scelta).

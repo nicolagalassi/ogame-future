@@ -825,7 +825,8 @@ function addInvertButtons(o: FleetOptions): void {
 /**
  * The game's orange "select all ships": right after it, the ships reserve (when switched on) is taken
  * back out of the selection, as in Future's own actions. Not during an expedition or a fleetsave round
- * (the expedition keeps no reserve, the fleetsave has its own). Nicola, 2026-11-26.
+ * (the expedition keeps no reserve, the fleetsave has its own), nor when the settings leave the ships rule
+ * aside for the game's buttons (reserveFor 'game'). Nicola, 2026-11-26 / 2026-12-04.
  * COMPLIANCE: only the game's ship fields change, as the invert buttons do; nothing is sent.
  */
 function keepReserveOnSelectAll(o: FleetOptions): void {
@@ -841,7 +842,8 @@ function keepReserveOnSelectAll(o: FleetOptions): void {
       const current = pageState.get(doc)?.o ?? o;
       const mode = pageState.get(doc)?.active?.mode;
       if (mode === 'expedition' || mode === 'fleetsave') return;
-      const keep = activeProfile(profileFor(loadProfiles(current.store), current.bodyId), loadSettings(current.store)).reserve.ships;
+      const settings = loadSettings(current.store);
+      const keep = reserveFor(activeProfile(profileFor(loadProfiles(current.store), current.bodyId), settings).reserve, settings, 'game').ships;
       for (const slot of readShipSlots(doc)) {
         const k = keep[slot.id] ?? 0;
         if (k > 0) typeInto(slot.input, Math.max(0, slot.available - k) || '');
@@ -920,7 +922,8 @@ export function cappedByReserve(loaded: Reserve['resources'], onPlanet: Reserve[
 
 /**
  * The game's orange "all resources" on page 2: right after it, the resources reserve (when switched on)
- * stays home, as in Future's own actions. Not during an expedition or a fleetsave round. Nicola, 2026-11-26.
+ * stays home, as in Future's own actions. Not during an expedition or a fleetsave round, nor when the settings
+ * leave the resources rule aside for the game's buttons (reserveFor 'game'). Nicola, 2026-11-26 / 2026-12-04.
  * COMPLIANCE: only the game's cargo fields change, through its own dispatcher; nothing is sent.
  */
 /**
@@ -961,7 +964,8 @@ function keepReserveOnLoadAll(o: FleetOptions): void {
       const current = pageState.get(doc)?.o ?? o;
       const mode = pageState.get(doc)?.active?.mode;
       if (mode === 'expedition' || mode === 'fleetsave') return;
-      const keep = activeProfile(profileFor(loadProfiles(current.store), current.bodyId), loadSettings(current.store)).reserve.resources;
+      const settings = loadSettings(current.store);
+      const keep = reserveFor(activeProfile(profileFor(loadProfiles(current.store), current.bodyId), settings).reserve, settings, 'game').resources;
       if (!keep.metal && !keep.crystal && !keep.deuterium) return;
       const fd = getDispatcher();
       if (!fd) return;
@@ -1714,7 +1718,7 @@ export function renderFleetTools(o: FleetOptions): void {
         const last = o.store.get<LastFleet | null>(LAST_FLEET_KEY, null);
         if (!last) return say(t('fleet.err.noLast'), true);
         begin('last');
-        report(prepareLast(fd, doc, profile, last), 'fleet.ok.ships');
+        report(prepareLast(fd, doc, profile, settings, last), 'fleet.ok.ships');
       }),
   };
   function toggleSend(mode: 'transport' | 'deploy'): void {
