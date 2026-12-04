@@ -55,10 +55,10 @@ export const CARD_CSS = `
 /* Phone, page zoomed out: a strip along the screen edge, at the phone's own size (core/viewport). */
 .card.docked { max-width: none; border-radius: 0; transform-origin: 0 0; animation: none; }
 @keyframes fut-card-in { from { opacity: 0; transform: translateY(4px); } }
-h3 { margin: 0; font: 600 16px/1.25 var(--display); color: var(--text); }
+h3 { margin: 0; font: var(--fut-t-display-weight, 600) 16px/1.25 var(--display); color: var(--text); }
 p { margin: 6px 0 0; }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: 600 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
 .ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
 .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); }
 .quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
@@ -94,7 +94,7 @@ const CSS = `${CARD_CSS}
 .track i { flex: 1; max-width: 22px; height: 6px; background: var(--line-strong); }
 .track i.done { background: var(--faint); }
 .track i.on { background: var(--accent); }
-.count { font: 600 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.count { font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
 .x:hover { color: var(--text); background: var(--band-2); }

@@ -69,9 +69,9 @@ const CSS = `
 #${DOCK_ID} .card { border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden; }
 /* Head: on the board's band, like a window's; what the card is and, on the right, its one number. */
 #${DOCK_ID} .head { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px; border: 0; background: var(--band); }
-#${DOCK_ID} .head b { flex: 1; min-width: 0; color: var(--text); font: 600 condensed 14px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#${DOCK_ID} .head b { flex: 1; min-width: 0; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #${DOCK_ID} .head svg { flex: none; color: var(--on-band); }
-#${DOCK_ID} .head .n { color: var(--on-band); font: condensed 13px var(--display); }
+#${DOCK_ID} .head .n { color: var(--on-band); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
 /* Hover only where there is a pointer (a tap would leave it stuck on a phone); pressing shows on touch too. */
 @media (hover: hover) and (pointer: fine) {
   #${DOCK_ID} .head:hover { background: var(--band-2); }
@@ -88,7 +88,7 @@ const CSS = `
 #${DOCK_ID} .jday + .jday { padding-top: 0; }
 #${DOCK_ID} .jday .row { display: flex; align-items: baseline; gap: 6px; }
 #${DOCK_ID} .jday .k { flex: 1; min-width: 0; color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#${DOCK_ID} .jday .v { font: 600 condensed 14px var(--display); color: var(--text-2); white-space: nowrap; }
+#${DOCK_ID} .jday .v { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); color: var(--text-2); white-space: nowrap; }
 #${DOCK_ID} .jday.today > .row .v { font-size: 18px; line-height: 20px; color: var(--text); }
 #${DOCK_ID} .jday .v.neg { color: var(--bad); } #${DOCK_ID} .jday .v.none { color: var(--quiet); font-weight: 400; }
 #${DOCK_ID} .src { display: flex; flex-direction: column; gap: 1px; }
@@ -96,8 +96,8 @@ const CSS = `
 /* Resources as chips: the letter in its colour over the figure, on the surface, a 2px edge in the colour. */
 #${DOCK_ID} .res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
 #${DOCK_ID} .res span { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 3px 2px 4px; background: var(--surface); box-shadow: inset 0 2px 0 var(--rc); white-space: nowrap; overflow: hidden; }
-#${DOCK_ID} .res b { font: 600 condensed 11px var(--display); color: var(--rc); }
-#${DOCK_ID} .res i { font: normal 600 condensed 13px var(--display); color: var(--text); }
+#${DOCK_ID} .res b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 11px var(--display); color: var(--rc); }
+#${DOCK_ID} .res i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .res i.neg { color: var(--bad); }
 /* Or one per line: the name with its colour mark, the figure on the right. */
 #${DOCK_ID} .res.rows { display: flex; flex-direction: column; gap: 2px; }
@@ -107,7 +107,7 @@ const CSS = `
 /* Targets: one chip per flag in use. */
 #${DOCK_ID} .flags { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 6px; }
 #${DOCK_ID} .flag { display: flex; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); }
-#${DOCK_ID} .flag i { font: normal condensed 13px var(--display); color: var(--text); }
+#${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
 

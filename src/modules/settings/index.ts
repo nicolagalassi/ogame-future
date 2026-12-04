@@ -139,7 +139,7 @@ input.field { width: 190px; }
 .mini:hover { background: var(--line); color: var(--text); }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 /* Guide tab: a first step already done reads as done, quietly. */
-.fut-done { align-items: center; gap: 6px; color: var(--ok); font: 600 12px var(--display); }
+.fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
 @container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
 `;
