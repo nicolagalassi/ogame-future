@@ -1614,6 +1614,36 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     delete win.fleetDispatcher;
   });
 
+  it('Accentra: after C the planet list picks another body for the round, the main moon stays', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher();
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'acc');
+    store.set('fleet.settings', { favTransport: 11, favDeploy: 11 });
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    // The menu: the two sends and how to pick another body, no list of its own any more.
+    doc.querySelector<HTMLButtonElement>('.fut-fsecond .fut-fact.more')!.click();
+    const menu = doc.querySelector('.fut-fcollect')!;
+    expect(menu.querySelector('.fut-fseg')).toBeNull();
+    expect(menu.querySelector('.fut-fmsub')!.textContent).toBe('fleet.collectPick');
+    menu.querySelector<HTMLButtonElement>('.fut-fmain')!.click();
+    await tick();
+    expect(fd.targetPlanet).toMatchObject({ galaxy: 5, system: 185, position: 8, type: 3 });
+    expect(doc.getElementById('planetList')!.classList.contains('fut-fpickdest')).toBe(true);
+    // Another moon of the list: the same transport, prepared again towards it.
+    expect(clickBody(doc, 12)).toBe(true);
+    await tick();
+    expect(fd.targetPlanet).toMatchObject({ galaxy: 5, system: 186, position: 8, type: 3 });
+    expect(fd.mission).toBe(3);
+    expect(doc.querySelector('#planetList a[href$="cp=12"]')!.classList.contains('fut-fpicked')).toBe(true);
+    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).favTransport).toBe(11);
+    // On page 2 the list opens planets as usual again (the collection is prepared on page 1).
+    fd.currentPage = 'fleet2';
+    expect(clickBody(doc, 2)).toBe(false);
+    delete win.fleetDispatcher;
+  });
+
   it('never over a fleet a Future action prepared: after Spedizione the list opens planets as usual', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = page();

@@ -277,11 +277,11 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 .fut-fmenu .fut-fbtn.on { border-color: var(--warn); color: var(--warn); }
 .fut-fmenu .fut-fbtn:disabled { background: none; color: var(--dim); opacity: 0.5; cursor: default; border-color: transparent; }
 .fut-fmenu .fut-fbtn.moon svg { color: var(--mute); }
-/* Collection menu: the two sends to the favourite on top, then "once towards…". */
+/* Collection menu: the two sends to the favourite, then how to pick another body (the planet list). */
 .fut-fcollect { min-width: 280px; }
 .fut-fmhead, .fut-fmsub { grid-column: 1 / -1; margin: 4px 4px 2px; color: var(--mute); }
 .fut-fmhead { color: var(--hi); font-weight: 700; }
-.fut-fmsub { margin-top: 8px; }
+.fut-fmsub { margin-top: 8px; max-width: 32ch; line-height: 1.35; }
 .fut-fmenu .fut-fmain { grid-column: 1 / -1; min-height: 40px; gap: 10px; }
 .fut-fmain .ico { display: inline-flex; color: var(--ico); }
 .fut-fmain .txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -289,8 +289,6 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 .fut-fmain .txt span { color: var(--mute); }
 .fut-fmain kbd { margin-left: auto; color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fmain.dim { opacity: 0.7; }
-.fut-fcollect .fut-fseg { grid-column: 1 / -1; margin: 0 4px 4px; }
-.fut-fcollect .fut-fseg button { flex: 1; font: inherit; cursor: pointer; }
 @media (pointer: coarse) { .fut-fmenu { grid-template-columns: minmax(0, 1fr) 48px; max-height: 60vh; } .fut-fmenu .fut-fbtn { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .fut-fact:active { transform: none; } .fut-fsw .track, .fut-fsw .track::after { transition: none; } }
 `;
