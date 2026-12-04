@@ -919,10 +919,8 @@
   "orion.title": "Orion-Tagebuch",
   "orion.sub": "Aus den Orion-Seiten, deinen Einlösungen, gesendeten Flotten und geöffneten Berichten: keine Serveranfrage",
   "orion.countSwitch": "In der Lithiumplanung zählen",
-  "orion.waiting": "Warten auf die erste Welle: noch nichts einzulösen",
   "orion.waitingShort": "wartet",
   "orion.redeemCost": "Belohnungskosten",
-  "orion.collectCost": "jetzt zu zahlen",
   "orion.lithiumBack": "Lithium zurück",
   "orion.notCountedHint": "Nicht gezählte Belohnungen: die Seite nennt nur die Anzahl, nicht welche",
   "orion.msuNoCost": "MSU · ohne Kosten",
@@ -946,7 +944,6 @@
   "orion.kBar": "Vorrat",
   "orion.kBarSub": "Speicher {v}",
   "orion.wholeMission": "ganze Mission",
-  "orion.extraValue": "andere Belohnungen (Schätzung)",
   "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",
   "orion.withExtra": "davon ≈{v} geschätzt für andere Belohnungen",
   "orion.perMissionHour": "≈{v} MSU/h Mission",
@@ -956,7 +953,6 @@
   "tech.iasShort": "Lithium +{v}/h",
   "tech.ias": "Lithiumproduktion dieses Scanners beim Umwandeln: {from}/h → {to}/h auf Stufe {level} (Community-Formel: 15,36 × L × 1,1^L × Wirtschaftsgeschwindigkeit)",
   "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): du greifst an, die Anomalie verteidigt mit Schiffen und Verteidigung; füge deine Schiffe im Simulator hinzu",
-  "orion.expected": "Beim Scan erwartet (ganze Mission)",
   "orion.nowLabel": "Jetzt einlösbar:",
   "orion.nowCost": "für {v} Lithium",
   "orion.cargoNeed": "Lieferung: nur Transporter, mit mindestens der Kapazität der ankommenden Flotte. Die größte: {cap} (Welle {wave}) ≈ {lc} große oder {sc} kleine Transporter",
@@ -1213,5 +1209,7 @@
   "orion.sumUnvalued": "{n} mit nicht geschätzten Schiffen",
   "orion.sumUnvaluedHint": "Future kennt diesen Anomalietyp noch nicht: seine Schiffe bleiben aus der Summe, bis der Scanner eine Karte desselben Typs nur mit Rohstoffen zeigt.",
   "orion.sumApart": "Artefakte und XP extra",
-  "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra."
+  "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra.",
+  "orion.expectedShort": "Erwartet:",
+  "orion.extraShort": "andere Belohnungen ≈{v}"
 }

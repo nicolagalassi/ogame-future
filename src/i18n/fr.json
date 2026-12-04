@@ -919,10 +919,8 @@
   "orion.title": "Journal Orion",
   "orion.sub": "Des pages Orion, de tes rachats, des flottes envoyées et des rapports ouverts : aucune requête au serveur",
   "orion.countSwitch": "Compter dans le plan du lithium",
-  "orion.waiting": "En attente de la première vague : rien à racheter",
   "orion.waitingShort": "en attente",
   "orion.redeemCost": "coût récompense",
-  "orion.collectCost": "à payer maintenant",
   "orion.lithiumBack": "lithium rendu",
   "orion.notCountedHint": "Récompenses non comptées : la page dit combien, pas lesquelles",
   "orion.msuNoCost": "MSU · sans coût",
@@ -946,7 +944,6 @@
   "orion.kBar": "En stock",
   "orion.kBarSub": "stockage {v}",
   "orion.wholeMission": "mission entière",
-  "orion.extraValue": "autres récompenses (estimation)",
   "orion.extraHint": "Budget de la carte ≈{budget} MSU (multiplicateur appris pour ce type et ce mode) ; les ressources en prennent une partie, le reste ≈{extra} va aux autres récompenses, comptées à {rate} %.",
   "orion.withExtra": "dont ≈{v} estimés pour les autres récompenses",
   "orion.perMissionHour": "≈{v} MSU/h de mission",
@@ -956,7 +953,6 @@
   "tech.iasShort": "Lithium +{v}/h",
   "tech.ias": "Production de lithium de ce scanner pendant la conversion : {from}/h → {to}/h au niveau {level} (formule de la communauté : 15,36 × L × 1,1^L × vitesse économique)",
   "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : tu attaques, l’anomalie défend avec ses vaisseaux et ses défenses ; ajoute tes vaisseaux dans le simulateur",
-  "orion.expected": "Prévu au scan (mission entière)",
   "orion.nowLabel": "À racheter maintenant :",
   "orion.nowCost": "pour {v} de lithium",
   "orion.cargoNeed": "Livraison : uniquement des transporteurs, avec au moins la capacité de la flotte entrante. La plus grande : {cap} (vague {wave}) ≈ {lc} grands ou {sc} petits transporteurs",
@@ -1213,5 +1209,7 @@
   "orion.sumUnvalued": "{n} avec vaisseaux non estimés",
   "orion.sumUnvaluedHint": "Future ne connaît pas encore ce type d'anomalie : ses vaisseaux restent hors du total jusqu'à ce que le scanner montre une carte du même type avec seulement des ressources.",
   "orion.sumApart": "artefacts et XP à part",
-  "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part."
+  "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part.",
+  "orion.expectedShort": "Prévues :",
+  "orion.extraShort": "autres récompenses ≈{v}"
 }
