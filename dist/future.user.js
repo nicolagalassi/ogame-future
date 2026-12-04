@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.243
+// @version      0.3.244
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -11724,6 +11724,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-cr-foe { flex-basis: 100%; color: var(--mute); }
 .fut-msg-val .fut-cr-with { color: var(--mute); }
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
+.fut-msg.fut-msg-one { margin: 2px 0 6px; }
+.fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
 .fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
@@ -12743,15 +12745,15 @@ ${key}`;
       }
       case "spy": {
         if (m.counter) {
-          line.pill(t("msg.spy.counterPill"), "alien");
-          const who = h3(doc, "span", "fut-note", `${m.sourceName || "?"} `);
+          const who = h3(doc, "span", "fut-say", `${m.sourceName || "?"} `);
           if (m.sourceCoords) {
             const [g, s] = m.sourceCoords.split(":");
             const a = h3(doc, "a", "fut-coords", `[${m.sourceCoords}]`);
             a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
             who.append(a);
           }
-          line.body.append(who);
+          line.pill(t("msg.spy.counterPill"), "alien").append(who);
+          line.box.classList.add("fut-msg-one");
           return line.box;
         }
         return null;
@@ -12918,7 +12920,7 @@ ${key}`;
           msg.classList.toggle("fut-msg-folded");
           sync();
         });
-        if (!combat) box.querySelector(".fut-msg-acts").append(more);
+        if (!combat && parsed.kind !== "spy") box.querySelector(".fut-msg-acts").append(more);
         box.classList.add("fut-msg-b");
         msg.classList.add(combat ? "fut-cr" : "fut-carded");
         const text = combat ? msg.querySelector(":scope > .msgContent") : null;
