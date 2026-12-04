@@ -232,12 +232,14 @@ export function resolveTarget(save: FleetsaveProfile, origin: { galaxy: number; 
   };
 }
 
-/** Parses "1.5M", "250k", "1.000.000", "12000" into a number; invalid = 0. */
+const UNITS = { k: 1e3, m: 1e6, g: 1e9, b: 1e9, bn: 1e9, t: 1e12 };
+/** Parses "1.5M", "250k", "2bn", "1.000.000", "12000" into a number; invalid = 0. */
 export function parseAmount(text: string): number {
   const raw = text.trim().toLowerCase().replace(/\s/g, '');
-  const m = raw.match(/^([\d.,]+)([kmg])?$/);
+  // k, M, G or bn (billion, as OGame and other tools print it), T.
+  const m = raw.match(/^([\d.,]+)(k|m|g|bn?|t)?$/);
   if (!m) return 0;
-  const unit = m[2] === 'k' ? 1e3 : m[2] === 'm' ? 1e6 : m[2] === 'g' ? 1e9 : 1;
+  const unit = (UNITS as Record<string, number>)[m[2] ?? ''] ?? 1;
   let num = m[1]!;
   // With a unit, "," or "." is a decimal mark; without, both are thousands separators.
   num = unit === 1 ? num.replace(/[.,]/g, '') : num.replace(',', '.');

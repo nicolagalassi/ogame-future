@@ -24,6 +24,7 @@ import { SIM_KEY, SIM_TOOLS, simLink, simPrefill, simTool } from '../../engines/
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
 import { ensureMarksStyle, flagButton } from '../marks/picker';
+import { highlights, SPY_HIGHLIGHT_KEY, tierFor, type HlMetric } from './spy-highlight';
 
 export const SPY_PANEL_ID = 'fut-spypanel';
 /** Status chips in the name cell, most telling first (an unknown one after these). */
@@ -36,7 +37,7 @@ export const SPY_SHARED_KEY = 'spy.shared';
 /** Columns the player can sort and move; the row number and the actions stay at the ends. */
 export type ColKey = 'age' | 'act' | 'coords' | 'target' | 'loot' | 'fleet' | 'def';
 export const COLS: ColKey[] = ['age', 'act', 'coords', 'target', 'loot', 'fleet', 'def'];
-const WIDTH: Record<ColKey, string> = { age: '36px', act: '28px', coords: '74px', target: 'minmax(0, 1fr)', loot: '58px', fleet: '50px', def: '50px' };
+const WIDTH: Record<ColKey, string> = { age: '36px', act: '28px', coords: '74px', target: 'minmax(0, 1fr)', loot: '62px', fleet: '56px', def: '50px' };
 const RIGHT: ColKey[] = ['loot', 'fleet', 'def'];
 
 export interface View {
@@ -176,7 +177,7 @@ export function mountSpyPanel(o: SpyPanelOptions): void {
   // A sort saved before 2026-11-10 (MSU per hour, flight) falls back to the loot.
   if (!COLS.includes(view.sort)) view.sort = 'loot';
   view.cols = columnOrder(view.cols);
-  const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get<Record<string, number>>(PTRE_SENT_KEY, {})).length];
+  const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get<Record<string, number>>(PTRE_SENT_KEY, {})).length, o.store.get<unknown>(SPY_HIGHLIGHT_KEY, null)];
   // Own attacks in flight (stored event list): the table redraws when that list lands after the page load.
   const raids = [...raidsByPlace(o.store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
   const sig = JSON.stringify([Object.values(board).map((e) => e.id), view, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 60_000)]);
@@ -223,6 +224,16 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const universe = universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null));
   const showShared = store.get<boolean>(SPY_SHARED_KEY, true);
   const tool = simTool(store.get<string>(SIM_KEY, 'osims'));
+  // Thresholds from the settings: the cell takes the colour of the highest one its value reaches.
+  const hl = highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null));
+  const mark = (c: HTMLElement, v: number, metric: HlMetric) => {
+    const tier = tierFor(v, hl[metric]);
+    if (tier) {
+      c.classList.remove('warm');
+      c.classList.add('fut-sp-hl', `hl-${tier.color}`);
+    }
+    return c;
+  };
   const all = targetRows(board, spy.bases, { capacity: cap(203), speed: ships['203']?.speed ?? 0, universe, now }).filter((r) => showShared || !r.entry.shared);
   const rows = sortRows(all.filter((r) => (!view.hideDefended || !defended(r)) && (!view.inactiveOnly || r.entry.statuses.some((s) => INACTIVE.includes(s)))), view);
   // A base's name from Future's data, else from the game's planet list.
@@ -403,9 +414,9 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
           m: fmt(e.res.metal * e.loot), c: fmt(e.res.crystal * e.loot), d: fmt(e.res.deuterium * e.loot),
           large: Math.ceil(r.lootRes / cap(203)).toLocaleString(locale), small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale),
         });
-        return c;
+        return mark(c, r.lootRes, 'loot');
       },
-      fleet: () => value(e.fleetValue, t('msg.spy.fleet')),
+      fleet: () => mark(value(e.fleetValue, t('msg.spy.fleet')), e.fleetValue, 'fleet'),
       def: () => value(e.defValue, t('msg.spy.def')),
     };
     const value = (v: number, label: string) => {

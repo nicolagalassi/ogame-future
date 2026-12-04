@@ -17,6 +17,7 @@ const THEME_COLORS = {
   accent: '#F2D04A', 'accent-hi': '#F7DF7A', 'on-accent': '#1A1606', 'accent-soft': '#2A2614', link: '#8FB4D8', selection: '#5A4E1A',
   ok: '#7BC47F', warn: '#F08A3C', bad: '#EF6A60',
   shade: '#000000', glare: '#FFFFFF', signal: '#4FD1E8', amber: '#F5B547', tile: '#7896B4', veil: '#0D1522',
+  'page-fill': '#0A0F14', chip: '#1A2733',
 } as const;
 /**
  * Every other value a theme may change. Some are written out in the module styles rather than through
@@ -38,7 +39,7 @@ const THEME_KNOBS = {
   'act-fill': 'var(--accent)', 'act-text': 'var(--on-accent)', 'act-fill-hover': 'var(--accent-hi)',
   display: DISPLAY_FACE, heading: DISPLAY_FACE,
   'panel-fill': 'var(--raised)', 'panel-blur': 'none', 'scrim-blur': 'none', 'band-fill': 'var(--band)', 'zone-fill': 'var(--surface)',
-  'heading-glow': 'none', 'heading-mark': 'none', 'act-shadow': 'none',
+  'heading-glow': 'none', 'heading-mark': 'none', 'act-shadow': 'none', 'page-heading': 'inherit',
   'tabs-pad': '0 14px', 'tab-gap': '2px', 'tab-radius': 'calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0', 'tab-fill': 'var(--band-2)', 'tab-fill-on': 'var(--raised)', 'tab-shadow-on': '0 0 transparent',
   'row-fill': 'var(--raised)', 'row-line': 'var(--line)', 'row-line-on': 'var(--accent-line)', 'row-shadow': 'none', 'row-shadow-on': 'none',
   body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -86,6 +87,9 @@ export const CHART_COLORS = { up: '#3987E5', down: '#E66767', ships: '#2E9E7E' }
 
 /** One colour per score category (player card, side panel of targets), and the fleet's own figure. */
 export const SCORE_COLORS = { total: '#F5B547', economy: '#7FB8FF', research: '#4FE0B0', lifeform: '#E58CDB', military: '#FF7A7A', ships: '#C9D4E2' } as const;
+
+/** Highlight colours the player picks for the spy table's thresholds (Settings › Mail), bright enough on the dark rows. */
+export const HIGHLIGHT_COLORS = { yellow: '#E8C547', orange: '#F0973F', red: '#EF6B5E', green: '#4FC77A', blue: '#4AA3FF', purple: '#B57BFF' } as const;
 
 /** State colours, one value each everywhere: the player's yellow pawn = chosen / you are here, green = fine (not the deuterium green), orange = look at it, red = missing or lost. */
 export const STATE_COLORS = { accent: themed('accent'), ok: themed('ok'), warn: themed('warn'), bad: themed('bad') };

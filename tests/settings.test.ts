@@ -5,6 +5,7 @@ import { translator } from '../src/core/i18n';
 import { closeSettings, openSettings, SETTINGS_ID } from '../src/modules/settings';
 import { SIM_KEY } from '../src/engines/sim-links';
 import { SPY_SHARED_KEY } from '../src/modules/messages/spy-table';
+import { SPY_HIGHLIGHT_KEY } from '../src/modules/messages/spy-highlight';
 
 const t = translator('it');
 const open = (store: Store, over: Partial<Parameters<typeof openSettings>[0]> = {}) => {
@@ -63,6 +64,39 @@ describe('settings window', () => {
     closeSettings(document);
     const again = open(store);
     expect(again.root.querySelector('.tab[aria-selected="true"]')?.textContent).toBe('Posta e spiate');
+    closeSettings(document);
+  });
+
+  it('edits the spy table highlights: thresholds with their colour, added, changed and removed', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    const w = open(store);
+    w.tab('Posta e spiate').click();
+    expect(Array.from(w.root.querySelectorAll('.group'), (g) => g.textContent)).toContain('Evidenza nella tabella spiate');
+    const rowOf = (name: string) => Array.from(w.root.querySelectorAll('.row')).find((x) => x.querySelector('.name')!.textContent === name)!;
+    // The default: yellow from 1G, red from 5G.
+    const inputs = () => Array.from(rowOf('Bottino').querySelectorAll<HTMLInputElement>('.tier input'));
+    expect(inputs().map((i) => i.value)).toEqual(['1,0G', '5,0G']);
+    expect(rowOf('Bottino').querySelector('.tier .swatch[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('Giallo');
+    // A threshold typed as other tools print it.
+    inputs()[0]!.value = '500M';
+    inputs()[0]!.dispatchEvent(new Event('change'));
+    expect(store.get(SPY_HIGHLIGHT_KEY, null)).toMatchObject({ loot: [{ min: 5e8, color: 'yellow' }, { min: 5e9, color: 'red' }] });
+    // A wrong one is refused with a message, nothing saved.
+    inputs()[1]!.value = 'tanto';
+    inputs()[1]!.dispatchEvent(new Event('change'));
+    expect(w.root.querySelector('.status')?.textContent).toContain('Soglia non valida');
+    expect(store.get<{ loot: { min: number }[] }>(SPY_HIGHLIGHT_KEY, { loot: [] }).loot[1]!.min).toBe(5e9);
+    // Colour, then a third threshold (a colour not used yet, five times the top one), then no more than three.
+    rowOf('Flotta').querySelectorAll<HTMLButtonElement>('.tier')[0]!.querySelector<HTMLButtonElement>('.swatch[aria-label="Blu"]')!.click();
+    const add = () => Array.from(rowOf('Bottino').querySelectorAll<HTMLButtonElement>('.seg')).find((b) => b.textContent === 'Aggiungi soglia')!;
+    add().click();
+    expect(store.get(SPY_HIGHLIGHT_KEY, null)).toMatchObject({ loot: [{ min: 5e8 }, { min: 5e9 }, { min: 25e9, color: 'orange' }], fleet: [{ color: 'blue' }, { color: 'red' }] });
+    expect(add().disabled).toBe(true);
+    // Removing every threshold turns the column off (an empty list, not the default back).
+    for (let i = 0; i < 3; i++) rowOf('Bottino').querySelector<HTMLButtonElement>('.tier .mini')!.click();
+    expect(store.get<{ loot: unknown[] }>(SPY_HIGHLIGHT_KEY, { loot: [1] }).loot).toEqual([]);
+    expect(rowOf('Bottino').textContent).toContain('Nessuna soglia');
+    expect(w.onMailChange).toHaveBeenCalledTimes(6);
     closeSettings(document);
   });
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.2.9
+// @version      1.3.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2157,6 +2157,24 @@
     "settings.sharedHint": "Mostra nella tabella spiate anche i rapporti condivisi in Comunicazione, segnati con «ally».",
     "settings.fold": "Testo del gioco ripiegato",
     "settings.foldHint": "Nasconde il testo lungo di spedizioni e trasporti sotto il riepilogo; un clic sul riepilogo lo riapre.",
+    "settings.hlGroup": "Evidenza nella tabella spiate",
+    "settings.hl.loot": "Bottino",
+    "settings.hl.lootHint": "La cella Bottino prende il colore della soglia più alta che raggiunge (risorse che porti via). Esempi: 500M, 1G, 2bn.",
+    "settings.hl.fleet": "Flotta",
+    "settings.hl.fleetHint": "La cella Flotta prende il colore della soglia più alta che raggiunge (valore della flotta in risorse). Una flotta nascosta non si colora.",
+    "settings.hl.add": "Aggiungi soglia",
+    "settings.hl.remove": "Togli questa soglia",
+    "settings.hl.from": "da",
+    "settings.hl.min": "{name}: soglia {n}",
+    "settings.hl.color": "Colore",
+    "settings.hl.none": "Nessuna soglia: la colonna resta senza colori.",
+    "settings.hl.bad": "Soglia non valida: scrivi un numero, anche con k, M, G (per esempio 1G).",
+    "settings.color.yellow": "Giallo",
+    "settings.color.orange": "Arancione",
+    "settings.color.red": "Rosso",
+    "settings.color.green": "Verde",
+    "settings.color.blue": "Blu",
+    "settings.color.purple": "Viola",
     "settings.backupHint": "Tutto Future. L'import sostituisce impostazioni e piano; le statistiche si uniscono.",
     "spy.col.actionsName": "Azioni",
     "hs.ptreAge": "Differenza dalla classifica PTRE del {time}",
@@ -3429,6 +3447,24 @@
     "settings.sharedHint": "Also shows in the spy table the reports shared in Communication, marked «ally».",
     "settings.fold": "Game text folded",
     "settings.foldHint": "Hides the long text of expeditions and transports under the summary; a click on the summary opens it.",
+    "settings.hlGroup": "Highlights in the spy table",
+    "settings.hl.loot": "Loot",
+    "settings.hl.lootHint": "The Loot cell takes the colour of the highest threshold it reaches (resources you carry away). Examples: 500M, 1G, 2bn.",
+    "settings.hl.fleet": "Fleet",
+    "settings.hl.fleetHint": "The Fleet cell takes the colour of the highest threshold it reaches (fleet value in resources). A hidden fleet is never coloured.",
+    "settings.hl.add": "Add threshold",
+    "settings.hl.remove": "Remove this threshold",
+    "settings.hl.from": "from",
+    "settings.hl.min": "{name}: threshold {n}",
+    "settings.hl.color": "Colour",
+    "settings.hl.none": "No thresholds: the column stays uncoloured.",
+    "settings.hl.bad": "Invalid threshold: type a number, k, M, G allowed (for example 1G).",
+    "settings.color.yellow": "Yellow",
+    "settings.color.orange": "Orange",
+    "settings.color.red": "Red",
+    "settings.color.green": "Green",
+    "settings.color.blue": "Blue",
+    "settings.color.purple": "Purple",
     "settings.backupHint": "All of Future. Importing replaces settings and plan; statistics are joined.",
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Difference from PTRE's ranking of {time}",
@@ -4701,6 +4737,24 @@
     "settings.sharedHint": "Affiche aussi dans le tableau les rapports partagés dans Communication, marqués « ally ».",
     "settings.fold": "Texte du jeu replié",
     "settings.foldHint": "Cache le long texte des expéditions et transports sous le résumé ; un clic sur le résumé le rouvre.",
+    "settings.hlGroup": "Mise en évidence dans le tableau d’espionnage",
+    "settings.hl.loot": "Butin",
+    "settings.hl.lootHint": "La cellule Butin prend la couleur du seuil le plus haut qu’elle atteint (ressources que vous emportez). Exemples : 500M, 1G, 2bn.",
+    "settings.hl.fleet": "Flotte",
+    "settings.hl.fleetHint": "La cellule Flotte prend la couleur du seuil le plus haut qu’elle atteint (valeur de la flotte en ressources). Une flotte cachée n’est jamais colorée.",
+    "settings.hl.add": "Ajouter un seuil",
+    "settings.hl.remove": "Retirer ce seuil",
+    "settings.hl.from": "dès",
+    "settings.hl.min": "{name} : seuil {n}",
+    "settings.hl.color": "Couleur",
+    "settings.hl.none": "Aucun seuil : la colonne reste sans couleur.",
+    "settings.hl.bad": "Seuil non valide : tapez un nombre, k, M, G acceptés (par exemple 1G).",
+    "settings.color.yellow": "Jaune",
+    "settings.color.orange": "Orange",
+    "settings.color.red": "Rouge",
+    "settings.color.green": "Vert",
+    "settings.color.blue": "Bleu",
+    "settings.color.purple": "Violet",
     "settings.backupHint": "Tout Future. L'import remplace réglages et plan ; les statistiques sont fusionnées.",
     "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Différence depuis le classement PTRE du {time}",
@@ -5973,6 +6027,24 @@
     "settings.sharedHint": "Zeigt in der Tabelle auch die in Kommunikation geteilten Berichte, markiert mit «ally».",
     "settings.fold": "Spieltext eingeklappt",
     "settings.foldHint": "Versteckt den langen Text von Expeditionen und Transporten unter der Zusammenfassung; ein Klick öffnet ihn.",
+    "settings.hlGroup": "Hervorhebung in der Spionagetabelle",
+    "settings.hl.loot": "Beute",
+    "settings.hl.lootHint": "Die Beute-Zelle nimmt die Farbe der höchsten erreichten Schwelle an (Rohstoffe, die du mitnimmst). Beispiele: 500M, 1G, 2bn.",
+    "settings.hl.fleet": "Flotte",
+    "settings.hl.fleetHint": "Die Flotten-Zelle nimmt die Farbe der höchsten erreichten Schwelle an (Flottenwert in Rohstoffen). Eine verborgene Flotte wird nie eingefärbt.",
+    "settings.hl.add": "Schwelle hinzufügen",
+    "settings.hl.remove": "Diese Schwelle entfernen",
+    "settings.hl.from": "ab",
+    "settings.hl.min": "{name}: Schwelle {n}",
+    "settings.hl.color": "Farbe",
+    "settings.hl.none": "Keine Schwelle: die Spalte bleibt ohne Farbe.",
+    "settings.hl.bad": "Ungültige Schwelle: gib eine Zahl ein, k, M, G erlaubt (zum Beispiel 1G).",
+    "settings.color.yellow": "Gelb",
+    "settings.color.orange": "Orange",
+    "settings.color.red": "Rot",
+    "settings.color.green": "Grün",
+    "settings.color.blue": "Blau",
+    "settings.color.purple": "Violett",
     "settings.backupHint": "Ganz Future. Der Import ersetzt Einstellungen und Plan; Statistiken werden zusammengeführt.",
     "spy.col.actionsName": "Aktionen",
     "hs.ptreAge": "Unterschied zur PTRE-Rangliste vom {time}",
@@ -7140,11 +7212,12 @@
       type: save.type
     };
   }
+  var UNITS = { k: 1e3, m: 1e6, g: 1e9, b: 1e9, bn: 1e9, t: 1e12 };
   function parseAmount(text) {
     const raw = text.trim().toLowerCase().replace(/\s/g, "");
-    const m = raw.match(/^([\d.,]+)([kmg])?$/);
+    const m = raw.match(/^([\d.,]+)(k|m|g|bn?|t)?$/);
     if (!m) return 0;
-    const unit = m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : m[2] === "g" ? 1e9 : 1;
+    const unit = UNITS[m[2] ?? ""] ?? 1;
     let num5 = m[1];
     num5 = unit === 1 ? num5.replace(/[.,]/g, "") : num5.replace(",", ".");
     const value = Number(num5) * unit;
@@ -7763,7 +7836,9 @@
     signal: "#4FD1E8",
     amber: "#F5B547",
     tile: "#7896B4",
-    veil: "#0D1522"
+    veil: "#0D1522",
+    "page-fill": "#0A0F14",
+    chip: "#1A2733"
   };
   var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
   var THEME_KNOBS = {
@@ -7788,6 +7863,7 @@
     "heading-glow": "none",
     "heading-mark": "none",
     "act-shadow": "none",
+    "page-heading": "inherit",
     "tabs-pad": "0 14px",
     "tab-gap": "2px",
     "tab-radius": "calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0",
@@ -7832,6 +7908,7 @@
   var RARITY_COLORS = ["#B57BFF", "#4AA3FF", "#8A9BB0"];
   var CHART_COLORS = { up: "#3987E5", down: "#E66767", ships: "#2E9E7E" };
   var SCORE_COLORS = { total: "#F5B547", economy: "#7FB8FF", research: "#4FE0B0", lifeform: "#E58CDB", military: "#FF7A7A", ships: "#C9D4E2" };
+  var HIGHLIGHT_COLORS = { yellow: "#E8C547", orange: "#F0973F", red: "#EF6B5E", green: "#4FC77A", blue: "#4AA3FF", purple: "#B57BFF" };
   var STATE_COLORS = { accent: themed("accent"), ok: themed("ok"), warn: themed("warn"), bad: themed("bad") };
   var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF", transport: "#9DB85A", deploy: "#3CB38C", last: "#F0973F" };
   var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
@@ -11796,7 +11873,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: ${themed("faint")}; --line: var(--line-strong);
   --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: ${themed("bg")};
-  --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: ${themed("link")}; --chip: ${themed("surface")};
+  --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: ${themed("link")}; --chip: ${themed("chip")};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
 .fut-msg-pillcell { display: flex; min-width: 0; }
@@ -11941,7 +12018,8 @@ ${outcomeCss}
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
-#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("bg")}; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
+#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("page-fill")};
+  outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
   font-variant-numeric: tabular-nums; }
 #fut-spypanel button { font: inherit; cursor: pointer; }
 #fut-spypanel button:focus-visible, #fut-spypanel a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -11949,7 +12027,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-title { display: flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 26px; padding: 3px 6px;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--hi); text-align: left; }
 #fut-spypanel .fut-sp-title:hover { background: ${tint("tile", 8)}; }
-.fut-sp-title b { font-size: 13px; white-space: nowrap; }
+.fut-sp-title b { font-size: 13px; white-space: nowrap; font-family: ${themed("page-heading")}; text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; text-shadow: ${themed("heading-glow")}; }
 .fut-sp-title span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-sp-chev { align-self: center; flex: none; color: var(--mute); transition: transform 120ms ease-out; }
 .fut-sp-title[aria-expanded="false"] .fut-sp-chev { transform: rotate(-90deg); }
@@ -11958,7 +12036,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); }
 #fut-spypanel .fut-sp-chip[aria-pressed="true"] { background: ${tint("signal", 14)}; border-color: var(--accent); color: var(--on-accent); }
 .fut-sp-table { margin-top: 6px; }
-.fut-sp-row { display: grid; column-gap: 6px; align-items: center; min-height: 28px; padding: 0 6px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+.fut-sp-row { display: grid; column-gap: 6px; align-items: center; min-height: 22px; padding: 0 6px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-sp-c { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-sp-c.fut-sp-r { text-align: right; justify-self: stretch; }
 .fut-sp-c.fut-sp-n { color: var(--dim); text-align: right; }
@@ -11983,7 +12061,7 @@ ${outcomeCss}
 .fut-sp-wholine { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: 4px; row-gap: 10px; flex: 0 1 auto; min-width: 0; height: 18px; overflow: hidden; }
 #fut-spypanel a.fut-sp-name { flex: 0 1 auto; min-width: 0; max-width: 100%; line-height: 18px; color: var(--name); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 #fut-spypanel a.fut-sp-name:hover, #fut-spypanel a.fut-sp-name:focus-visible { color: var(--hi); text-decoration: underline; }
-#fut-spypanel .fut-sp-who .fut-mk-flag { flex: none; min-width: 20px; min-height: 20px; margin-left: auto; }
+#fut-spypanel .fut-sp-who .fut-mk-flag { flex: none; min-width: 18px; min-height: 18px; margin-left: auto; }
 .fut-sp-st { flex: none; padding: 0 5px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--chip); font-size: 11px; line-height: 15px; color: var(--txt); }
 .fut-sp-st.st-inactive, .fut-sp-st.st-longinactive { color: var(--ok); }
 .fut-sp-st.st-vacation { color: #7FB8FF; }
@@ -11993,10 +12071,14 @@ ${outcomeCss}
 #fut-spypanel a.fut-sp-coords:hover { color: var(--hi); }
 .fut-sp-kind { flex: none; color: var(--mute); }
 .fut-sp-c.fut-sp-loot { color: var(--loot); font-weight: 700; }
+/* A value past a threshold of the settings: the cell tinted in the chosen colour, a bar under it, bright text. */
+.fut-sp-c.fut-sp-hl { padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); line-height: 18px; font-weight: 700; color: var(--hi);
+  background: color-mix(in srgb, var(--hl) 26%, transparent); box-shadow: inset 0 -2px 0 var(--hl); }
+${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: ${c}; }`).join(" ")}
 #fut-spypanel .fresh { color: var(--ok); } #fut-spypanel .warm { color: var(--warn); } #fut-spypanel .old, #fut-spypanel .bad { color: var(--neg); }
 #fut-spypanel .zero { color: var(--dim); }
 .fut-sp-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: visible; }
-#fut-spypanel .fut-sp-ib { flex: none; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+#fut-spypanel .fut-sp-ib { flex: none; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 10)}; color: var(--mute); }
 #fut-spypanel .fut-sp-ib:hover { color: var(--hi); border-color: var(--line); background: ${tint("tile", 20)}; }
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
@@ -12036,6 +12118,12 @@ ${outcomeCss}
 .fut-sp-foot { min-height: 24px; color: var(--mute); }
 .fut-sp-foot .fut-sp-c.fut-sp-r { color: var(--loot); font-weight: 700; }
 .fut-sp-note { max-width: 62ch; margin: 8px 4px 0; text-wrap: pretty; color: var(--mute); font-size: 11px; line-height: 1.5; }
+/* Fingers: taller rows and the buttons back to 24px on phones and touch screens. */
+@media (max-width: 640px), (pointer: coarse) {
+  .fut-sp-row { min-height: 28px; }
+  #fut-spypanel .fut-sp-ib { width: 24px; height: 24px; }
+  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 20px; min-height: 20px; }
+}
 @media (max-width: 640px) {
   .fut-sp-head { flex-wrap: wrap; }
   .fut-sp-table { overflow-x: auto; }
@@ -12167,6 +12255,34 @@ td.spark-cell { width: 90px; }
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }
 `;
 
+  // src/modules/messages/spy-highlight.ts
+  var SPY_HIGHLIGHT_KEY = "spy.highlight";
+  var HL_COLORS = Object.keys(HIGHLIGHT_COLORS);
+  var HL_METRICS = ["loot", "fleet"];
+  var HL_MAX = 3;
+  var DEFAULT_HIGHLIGHTS = {
+    loot: [{ min: 1e9, color: "yellow" }, { min: 5e9, color: "red" }],
+    fleet: [{ min: 1e9, color: "yellow" }, { min: 5e9, color: "red" }]
+  };
+  var tierOk = (x) => {
+    const t = x;
+    return !!t && typeof t.min === "number" && Number.isFinite(t.min) && t.min > 0 && HL_COLORS.includes(t.color);
+  };
+  function highlights(saved) {
+    const s = saved ?? {};
+    const out = {};
+    for (const k of HL_METRICS) {
+      const list = s[k];
+      out[k] = Array.isArray(list) && list.every(tierOk) ? [...list].sort((a, b) => a.min - b.min).slice(0, HL_MAX) : DEFAULT_HIGHLIGHTS[k];
+    }
+    return out;
+  }
+  function tierFor(value, tiers) {
+    let best = null;
+    for (const t of tiers) if (value >= t.min && (!best || t.min > best.min)) best = t;
+    return best;
+  }
+
   // src/modules/messages/spy-table.ts
   var SPY_PANEL_ID = "fut-spypanel";
   var CHIP_ORDER = ["vacation", "banned", "admin", "noob", "strong", "outlaw", "inactive", "longinactive", "honorableTarget"];
@@ -12174,7 +12290,7 @@ td.spark-cell { width: 90px; }
   var VIEW_KEY2 = "spy.view";
   var SPY_SHARED_KEY = "spy.shared";
   var COLS = ["age", "act", "coords", "target", "loot", "fleet", "def"];
-  var WIDTH = { age: "36px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "58px", fleet: "50px", def: "50px" };
+  var WIDTH = { age: "36px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
   var RIGHT = ["loot", "fleet", "def"];
   var DEFAULT_VIEW = { sort: "loot", desc: true, cols: COLS, hideDefended: false, inactiveOnly: false, open: true };
   var expanded = /* @__PURE__ */ new Set();
@@ -12254,7 +12370,7 @@ td.spark-cell { width: 90px; }
     const view2 = { ...DEFAULT_VIEW, ...o.store.get(VIEW_KEY2, {}) };
     if (!COLS.includes(view2.sort)) view2.sort = "loot";
     view2.cols = columnOrder(view2.cols);
-    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length];
+    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length, o.store.get(SPY_HIGHLIGHT_KEY, null)];
     const raids = [...raidsByPlace(o.store.get(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
     const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
     if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
@@ -12297,6 +12413,15 @@ td.spark-cell { width: 90px; }
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
     const showShared = store.get(SPY_SHARED_KEY, true);
     const tool = simTool(store.get(SIM_KEY, "osims"));
+    const hl = highlights(store.get(SPY_HIGHLIGHT_KEY, null));
+    const mark = (c, v, metric) => {
+      const tier = tierFor(v, hl[metric]);
+      if (tier) {
+        c.classList.remove("warm");
+        c.classList.add("fut-sp-hl", `hl-${tier.color}`);
+      }
+      return c;
+    };
     const all2 = targetRows(board, spy.bases, { capacity: cap(203), speed: ships["203"]?.speed ?? 0, universe, now }).filter((r) => showShared || !r.entry.shared);
     const rows = sortRows(all2.filter((r) => (!view2.hideDefended || !defended(r)) && (!view2.inactiveOnly || r.entry.statuses.some((s) => INACTIVE.includes(s)))), view2);
     const meta = (name) => doc.querySelector(`meta[name="ogame-planet-${name}"]`)?.getAttribute("content") ?? "";
@@ -12454,9 +12579,9 @@ td.spark-cell { width: 90px; }
             large: Math.ceil(r.lootRes / cap(203)).toLocaleString(locale),
             small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale)
           });
-          return c;
+          return mark(c, r.lootRes, "loot");
         },
-        fleet: () => value(e.fleetValue, t("msg.spy.fleet")),
+        fleet: () => mark(value(e.fleetValue, t("msg.spy.fleet")), e.fleetValue, "fleet"),
         def: () => value(e.defValue, t("msg.spy.def"))
       };
       const value = (v, label) => {
@@ -12483,12 +12608,12 @@ td.spark-cell { width: 90px; }
         if (raid?.going && raid.going > 1) sword.append(el9("span", "fut-sp-raidn", String(raid.going)));
         acts.append(sword);
       } else if (raidState) {
-        const mark = el9("span", `fut-sp-ib fut-sp-attack ${raidState}`);
-        mark.title = raidText;
-        mark.setAttribute("role", "img");
-        mark.setAttribute("aria-label", raidText);
-        mark.append(icon(doc, "sword", 14));
-        acts.append(mark);
+        const mark2 = el9("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        mark2.title = raidText;
+        mark2.setAttribute("role", "img");
+        mark2.setAttribute("aria-label", raidText);
+        mark2.append(icon(doc, "sword", 14));
+        acts.append(mark2);
       }
       if (e.apiKey) {
         const key = e.apiKey;
@@ -17045,6 +17170,18 @@ a.seg .fut-ico { color: var(--bad); }
 .chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
 .seg.confirm { border-color: var(--warn); color: var(--warn); font-weight: 700; }
+.row .tiers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.tier { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tier .from { min-width: 14px; color: var(--muted); font-size: 11px; }
+.field.num { width: 72px; text-align: right; box-shadow: inset 3px 0 0 var(--hl); }
+.swatches { display: inline-flex; }
+.swatch { box-sizing: border-box; width: 24px; height: 24px; padding: 3px; border: 2px solid transparent; border-radius: 50%; background: var(--hl) content-box; cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.swatch:active { transform: scale(0.92); }
+@media (hover: hover) { .swatch:hover { border-color: var(--muted); } }
+.swatch[aria-pressed="true"] { border-color: var(--text); }
+.swatch:focus-visible, .tier .mini:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tier .mini { display: inline-flex; align-items: center; margin-left: auto; }
 .status { min-height: 16px; padding: 0 4px; color: var(--accent); font-size: 11px; }
 .notes { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .fut-ptre-intro { margin-bottom: 8px; padding: 0 4px; }
@@ -17577,6 +17714,71 @@ input.field { width: 190px; }
           o.onMailChange?.();
         };
         const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k, v.name]);
+        const lang = doc.documentElement.lang || "it";
+        const hlRow = (metric) => {
+          const all2 = highlights(store.get(SPY_HIGHLIGHT_KEY, null));
+          const tiers = all2[metric];
+          const save = (next) => {
+            set2(SPY_HIGHLIGHT_KEY, { ...all2, [metric]: next });
+            draw();
+          };
+          const add = el9("button", "seg", t("settings.hl.add"));
+          add.type = "button";
+          add.disabled = tiers.length >= HL_MAX;
+          add.addEventListener("click", () => {
+            const top = tiers[tiers.length - 1];
+            save([...tiers, { min: top ? top.min * 5 : 1e9, color: HL_COLORS.find((c) => !tiers.some((x) => x.color === c)) ?? "yellow" }]);
+          });
+          const box = el9("span", "control");
+          box.append(add);
+          const r = row2(t(`settings.hl.${metric}`), t(`settings.hl.${metric}Hint`), box);
+          const list = el9("div", "tiers");
+          if (!tiers.length) list.append(el9("span", "calc", t("settings.hl.none")));
+          tiers.forEach((tier, i) => {
+            const line = el9("div", "tier");
+            line.style.setProperty("--hl", HIGHLIGHT_COLORS[tier.color]);
+            const input = el9("input", "field num");
+            input.type = "text";
+            input.value = formatUnits(tier.min, lang);
+            input.setAttribute("aria-label", t("settings.hl.min", { name: t(`settings.hl.${metric}`), n: i + 1 }));
+            input.addEventListener("keydown", (e) => e.stopPropagation());
+            input.addEventListener("change", () => {
+              const n = parseAmount(input.value);
+              if (n > 0) {
+                status = "";
+                save(tiers.map((x, j) => j === i ? { ...x, min: n } : x));
+              } else {
+                status = t("settings.hl.bad");
+                draw();
+              }
+            });
+            const sw = el9("span", "swatches");
+            sw.setAttribute("role", "group");
+            sw.setAttribute("aria-label", t("settings.hl.color"));
+            for (const c of HL_COLORS) {
+              const b = el9("button", "swatch");
+              b.type = "button";
+              b.style.setProperty("--hl", HIGHLIGHT_COLORS[c]);
+              b.title = t(`settings.color.${c}`);
+              b.setAttribute("aria-label", t(`settings.color.${c}`));
+              b.setAttribute("aria-pressed", String(c === tier.color));
+              b.addEventListener("click", () => save(tiers.map((x, j) => j === i ? { ...x, color: c } : x)));
+              sw.append(b);
+            }
+            const del = el9("button", "mini");
+            del.type = "button";
+            del.title = t("settings.hl.remove");
+            del.setAttribute("aria-label", t("settings.hl.remove"));
+            del.append(icon(doc, "close", 14));
+            del.addEventListener("click", () => save(tiers.filter((_, j) => j !== i)));
+            line.append(el9("span", "from", t("settings.hl.from")), input, sw, del);
+            list.append(line);
+          });
+          r.append(list);
+          return r;
+        };
+        const hlStatus = el9("div", "status", status);
+        hlStatus.setAttribute("role", "status");
         body.append(
           row2(t("settings.sim"), t("settings.simHint"), choice(tools, simTool(store.get(SIM_KEY, "osims")), (v) => set2(SIM_KEY, v))),
           row2(t("settings.shared"), t("settings.sharedHint"), yesNo(store.get(SPY_SHARED_KEY, true), (v) => set2(SPY_SHARED_KEY, v))),
@@ -17589,7 +17791,10 @@ input.field { width: 190px; }
               store.get(EXP_STYLE_KEY, "auto"),
               (v) => set2(EXP_STYLE_KEY, v)
             )
-          )
+          ),
+          group(t("settings.hlGroup"), icon(doc, "sliders", 16)),
+          ...HL_METRICS.map(hlRow),
+          hlStatus
         );
       } else if (section3 === "galaxy") {
         const current3 = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
