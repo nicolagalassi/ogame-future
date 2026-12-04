@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.239
+// @version      0.3.240
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2123,14 +2123,12 @@
     "fleet.rule.ships": "Navi",
     "fleet.rule.resources": "Risorse",
     "fleet.rule.gate": "Portale",
-    "fleet.rule.shipsHint": "Navi che restano sul corpo con Su luna, Trasporto, Schiera, Accentra, Ultima, Porta qui le risorse e con il pulsante del gioco che seleziona tutte le navi. La spedizione non la usa, il fleetsave ha la sua.",
-    "fleet.rule.resourcesHint": "Risorse che restano sul corpo con Su luna, Trasporto, Schiera, Accentra, Porta qui le risorse e con il pulsante del gioco che carica tutte le risorse. La spedizione non la usa, il fleetsave ha la sua.",
+    "fleet.rule.shipsHint": "Navi che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che seleziona tutte le navi. In Impostazioni › Flotta, «Dove valgono le riserve», scegli le azioni che la ignorano. La spedizione non la usa, il fleetsave ha la sua.",
+    "fleet.rule.resourcesHint": "Risorse che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che carica tutte le risorse. In Impostazioni › Flotta, «Dove valgono le riserve», scegli le azioni che la ignorano. La spedizione non la usa, il fleetsave ha la sua.",
     "fleet.rule.gateHint": "Navi che restano sulla luna quando usi il portale del gioco.",
     "fleet.rule.saveShips": "Navi da lasciare",
     "fleet.rule.saveResources": "Risorse da lasciare",
     "fleet.rule.empty": "Vuota",
-    "fleet.rule.on": "Attiva",
-    "fleet.rule.off": "Spenta",
     "fleet.rule.onlyHere": "solo qui",
     "fleet.rule.alsoOn": "uguale su {list}",
     "fleet.rule.sameTitle": "Stessa regola salvata anche su:",
@@ -2140,7 +2138,7 @@
     "fleet.rule.offList": "spente: {list}",
     "fleet.copyTo": "Copia su…",
     "fleet.copyTitle": "Copia su altri pianeti o lune",
-    "fleet.copyHint": "Prima salva quello che hai scritto qui, poi copia solo le regole scelte. Le altre regole dei corpi scelti restano come sono.",
+    "fleet.copyHint": "Quello che hai scritto qui è già salvato: si copiano solo le regole scelte, le altre dei corpi scelti restano come sono. Un fleetsave con galassia e sistema scritti manda tutti i corpi alla stessa destinazione: lasciali vuoti per usare quelli di ciascun corpo.",
     "fleet.copyWhat": "Regole da copiare",
     "fleet.copyWhere": "Su quali corpi",
     "fleet.pickPlanets": "Tutti i pianeti",
@@ -2357,8 +2355,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Trasporto: ignora la riserva navi",
-    "settings.collectIgnoreShipsHint": 'Il trasporto di Accentra (e "Su luna") può usare anche le navi tenute dalla riserva: i cargo tornano indietro. La riserva risorse vale sempre.',
+    "fleet.collectIgnoreShips": "Accentra e Su luna: ignora la riserva navi",
+    "settings.collectIgnoreShipsHint": 'Il trasporto di Accentra e "Su luna" può usare anche le navi tenute dalla riserva: i cargo tornano indietro. La riserva risorse e quello che serve ai livelli in coda nel gioco restano sempre.',
+    "fleet.reserveUseTitle": "Dove valgono le riserve",
+    "fleet.sendIgnoreShips": "Trasporto e Schiera: ignora la riserva navi",
+    "settings.sendIgnoreShipsHint": "Le navi cargo che Future aggiunge possono essere anche quelle tenute dalla riserva. Le navi scelte a mano partono sempre.",
+    "fleet.sendIgnoreResources": "Trasporto e Schiera: ignora la riserva risorse",
+    "settings.sendIgnoreResourcesHint": "Puoi scegliere tutte le risorse del corpo, anche quelle che la riserva tiene.",
+    "fleet.planIgnoreShips": "Porta qui le risorse: ignora la riserva navi",
+    "settings.planIgnoreShipsHint": "Il trasporto del piano può usare anche le navi che la riserva tiene sul corpo da cui parte.",
+    "fleet.planIgnoreResources": "Porta qui le risorse: ignora la riserva risorse",
+    "settings.planIgnoreResourcesHint": "Il trasporto del piano prende anche le risorse che la riserva tiene. Quello che serve ai livelli in coda nel gioco su quel corpo resta comunque.",
     "fleet.collectDeployRes": "Schieramento: porta anche le risorse",
     "settings.collectDeployResHint": "Spento: lo schieramento di Accentra manda solo le navi, le risorse restano.",
     "fleet.loadOrder": "Ordine di carico",
@@ -3364,14 +3371,12 @@
     "fleet.rule.ships": "Ships",
     "fleet.rule.resources": "Resources",
     "fleet.rule.gate": "Jump gate",
-    "fleet.rule.shipsHint": "Ships that stay on the body with To moon, Transport, Deploy, Collection, Last, Bring the resources here and the game's select-all-ships button. Expeditions do not use it; the fleetsave has its own.",
-    "fleet.rule.resourcesHint": "Resources that stay on the body with To moon, Transport, Deploy, Collection, Bring the resources here and the game's load-all-resources button. Expeditions do not use it; the fleetsave has its own.",
+    "fleet.rule.shipsHint": `Ships that stay on the body when Future prepares a fleet and with the game's select-all-ships button. In Settings › Fleet, "Where the reserves hold", pick the actions that ignore it. Expeditions do not use it; the fleetsave has its own.`,
+    "fleet.rule.resourcesHint": `Resources that stay on the body when Future prepares a fleet and with the game's load-all-resources button. In Settings › Fleet, "Where the reserves hold", pick the actions that ignore it. Expeditions do not use it; the fleetsave has its own.`,
     "fleet.rule.gateHint": "Ships that stay on the moon when you use the game's jump gate.",
     "fleet.rule.saveShips": "Ships to keep",
     "fleet.rule.saveResources": "Resources to keep",
     "fleet.rule.empty": "Empty",
-    "fleet.rule.on": "On",
-    "fleet.rule.off": "Off",
     "fleet.rule.onlyHere": "only here",
     "fleet.rule.alsoOn": "same on {list}",
     "fleet.rule.sameTitle": "The same rule is saved on:",
@@ -3381,7 +3386,7 @@
     "fleet.rule.offList": "off: {list}",
     "fleet.copyTo": "Copy to…",
     "fleet.copyTitle": "Copy to other planets or moons",
-    "fleet.copyHint": "What you typed here is saved first, then only the chosen rules are copied. The other rules of the chosen bodies stay as they are.",
+    "fleet.copyHint": "What you typed here is already saved: only the chosen rules are copied, the other rules of the chosen bodies stay as they are. A fleetsave with galaxy and system written out sends every body to the same place: leave them empty to use each body's own.",
     "fleet.copyWhat": "Rules to copy",
     "fleet.copyWhere": "Onto which bodies",
     "fleet.pickPlanets": "All planets",
@@ -3598,8 +3603,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Transport: ignore the ships reserve",
-    "settings.collectIgnoreShipsHint": 'The Collection transport (and "To moon") may also use the ships the reserve keeps: cargo ships come back. The resources reserve always applies.',
+    "fleet.collectIgnoreShips": "Collection and To moon: ignore the ships reserve",
+    "settings.collectIgnoreShipsHint": 'The Collection transport and "To moon" may also use the ships the reserve keeps: cargo ships come back. The resources reserve and what levels queued in the game need always stay.',
+    "fleet.reserveUseTitle": "Where the reserves hold",
+    "fleet.sendIgnoreShips": "Transport and Deploy: ignore the ships reserve",
+    "settings.sendIgnoreShipsHint": "The cargo ships Future adds may include those the reserve keeps. Ships picked by hand always go.",
+    "fleet.sendIgnoreResources": "Transport and Deploy: ignore the resources reserve",
+    "settings.sendIgnoreResourcesHint": "You can pick every resource on the body, also those the reserve keeps.",
+    "fleet.planIgnoreShips": "Bring resources here: ignore the ships reserve",
+    "settings.planIgnoreShipsHint": "The plan's transport may also use the ships the reserve keeps on the body it leaves from.",
+    "fleet.planIgnoreResources": "Bring resources here: ignore the resources reserve",
+    "settings.planIgnoreResourcesHint": "The plan's transport also takes the resources the reserve keeps. What levels queued in the game on that body need still stays.",
     "fleet.collectDeployRes": "Deploy: take resources too",
     "settings.collectDeployResHint": "Off: the Collection deploy sends only the ships, the resources stay.",
     "fleet.loadOrder": "Loading order",
@@ -4605,14 +4619,12 @@
     "fleet.rule.ships": "Vaisseaux",
     "fleet.rule.resources": "Ressources",
     "fleet.rule.gate": "Porte de saut",
-    "fleet.rule.shipsHint": "Vaisseaux qui restent sur le corps avec Vers lune, Transport, Stationner, Collecte, Dernière, Apporter les ressources ici et le bouton du jeu qui sélectionne tous les vaisseaux. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
-    "fleet.rule.resourcesHint": "Ressources qui restent sur le corps avec Vers lune, Transport, Stationner, Collecte, Apporter les ressources ici et le bouton du jeu qui charge toutes les ressources. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
+    "fleet.rule.shipsHint": "Vaisseaux qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui sélectionne tous les vaisseaux. Dans Réglages › Flotte, « Où les réserves s'appliquent », choisis les actions qui l'ignorent. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
+    "fleet.rule.resourcesHint": "Ressources qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui charge toutes les ressources. Dans Réglages › Flotte, « Où les réserves s'appliquent », choisis les actions qui l'ignorent. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
     "fleet.rule.gateHint": "Vaisseaux qui restent sur la lune quand tu utilises la porte de saut du jeu.",
     "fleet.rule.saveShips": "Vaisseaux à garder",
     "fleet.rule.saveResources": "Ressources à garder",
     "fleet.rule.empty": "Vide",
-    "fleet.rule.on": "Active",
-    "fleet.rule.off": "Désactivée",
     "fleet.rule.onlyHere": "seulement ici",
     "fleet.rule.alsoOn": "identique sur {list}",
     "fleet.rule.sameTitle": "La même règle est enregistrée sur :",
@@ -4622,7 +4634,7 @@
     "fleet.rule.offList": "désactivées : {list}",
     "fleet.copyTo": "Copier sur…",
     "fleet.copyTitle": "Copier sur d'autres planètes ou lunes",
-    "fleet.copyHint": "Ce que tu as saisi ici est d'abord enregistré, puis seules les règles choisies sont copiées. Les autres règles des corps choisis ne changent pas.",
+    "fleet.copyHint": "Ce que tu as saisi ici est déjà enregistré : seules les règles choisies sont copiées, les autres règles des corps choisis ne changent pas. Un fleetsave avec galaxie et système écrits envoie tous les corps au même endroit : laisse-les vides pour utiliser ceux de chaque corps.",
     "fleet.copyWhat": "Règles à copier",
     "fleet.copyWhere": "Sur quels corps",
     "fleet.pickPlanets": "Toutes les planètes",
@@ -4839,8 +4851,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Transport : ignorer la réserve de vaisseaux",
-    "settings.collectIgnoreShipsHint": "Le transport de la Collecte (et « Vers lune ») peut utiliser aussi les vaisseaux gardés par la réserve : les transporteurs reviennent. La réserve de ressources s'applique toujours.",
+    "fleet.collectIgnoreShips": "Collecte et Vers lune : ignorer la réserve de vaisseaux",
+    "settings.collectIgnoreShipsHint": "Le transport de la Collecte et « Vers lune » peut utiliser aussi les vaisseaux gardés par la réserve : les transporteurs reviennent. La réserve de ressources et ce qu'il faut aux niveaux en file dans le jeu restent toujours.",
+    "fleet.reserveUseTitle": "Où les réserves s'appliquent",
+    "fleet.sendIgnoreShips": "Transport et Stationner : ignorer la réserve de vaisseaux",
+    "settings.sendIgnoreShipsHint": "Les transporteurs que Future ajoute peuvent être aussi ceux que la réserve garde. Les vaisseaux choisis à la main partent toujours.",
+    "fleet.sendIgnoreResources": "Transport et Stationner : ignorer la réserve de ressources",
+    "settings.sendIgnoreResourcesHint": "Tu peux choisir toutes les ressources du corps, même celles que la réserve garde.",
+    "fleet.planIgnoreShips": "Amener les ressources ici : ignorer la réserve de vaisseaux",
+    "settings.planIgnoreShipsHint": "Le transport du plan peut utiliser aussi les vaisseaux que la réserve garde sur le corps de départ.",
+    "fleet.planIgnoreResources": "Amener les ressources ici : ignorer la réserve de ressources",
+    "settings.planIgnoreResourcesHint": "Le transport du plan prend aussi les ressources que la réserve garde. Ce qu'il faut aux niveaux en file dans le jeu sur ce corps reste quand même.",
     "fleet.collectDeployRes": "Stationnement : prendre aussi les ressources",
     "settings.collectDeployResHint": "Désactivé : le stationnement de la Collecte n'envoie que les vaisseaux, les ressources restent.",
     "fleet.loadOrder": "Ordre de chargement",
@@ -5846,14 +5867,12 @@
     "fleet.rule.ships": "Schiffe",
     "fleet.rule.resources": "Rohstoffe",
     "fleet.rule.gate": "Sprungtor",
-    "fleet.rule.shipsHint": "Schiffe, die bei Zum Mond, Transport, Stationieren, Sammeln, Letzte, Rohstoffe hierher bringen und der Spielschaltfläche «alle Schiffe auswählen» auf dem Körper bleiben. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
-    "fleet.rule.resourcesHint": "Rohstoffe, die bei Zum Mond, Transport, Stationieren, Sammeln, Rohstoffe hierher bringen und der Spielschaltfläche «alle Rohstoffe laden» auf dem Körper bleiben. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
+    "fleet.rule.shipsHint": "Schiffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Schiffe auswählen». In Einstellungen › Flotte, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
+    "fleet.rule.resourcesHint": "Rohstoffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Rohstoffe laden». In Einstellungen › Flotte, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
     "fleet.rule.gateHint": "Schiffe, die auf dem Mond bleiben, wenn du das Sprungtor des Spiels nutzt.",
     "fleet.rule.saveShips": "Schiffe behalten",
     "fleet.rule.saveResources": "Rohstoffe behalten",
     "fleet.rule.empty": "Leer",
-    "fleet.rule.on": "Aktiv",
-    "fleet.rule.off": "Aus",
     "fleet.rule.onlyHere": "nur hier",
     "fleet.rule.alsoOn": "gleich auf {list}",
     "fleet.rule.sameTitle": "Dieselbe Regel ist auch gespeichert auf:",
@@ -5863,7 +5882,7 @@
     "fleet.rule.offList": "aus: {list}",
     "fleet.copyTo": "Kopieren auf…",
     "fleet.copyTitle": "Auf andere Planeten oder Monde kopieren",
-    "fleet.copyHint": "Was du hier eingegeben hast, wird zuerst gespeichert, dann werden nur die gewählten Regeln kopiert. Die anderen Regeln der gewählten Körper bleiben unverändert.",
+    "fleet.copyHint": "Was du hier eingegeben hast, ist schon gespeichert: Nur die gewählten Regeln werden kopiert, die anderen Regeln der gewählten Körper bleiben unverändert. Ein Fleetsave mit eingetragener Galaxie und System schickt alle Körper zum selben Ziel: Lass sie leer, damit jeder Körper seine eigenen nutzt.",
     "fleet.copyWhat": "Zu kopierende Regeln",
     "fleet.copyWhere": "Auf welche Körper",
     "fleet.pickPlanets": "Alle Planeten",
@@ -6080,8 +6099,17 @@
     "res.short.metal": "M",
     "res.short.crystal": "K",
     "res.short.deuterium": "D",
-    "fleet.collectIgnoreShips": "Transport: Schiffsreserve ignorieren",
-    "settings.collectIgnoreShipsHint": "Der Transport der Sammlung (und „Zum Mond“) darf auch die von der Reserve gehaltenen Schiffe nutzen: Frachter kommen zurück. Die Rohstoffreserve gilt immer.",
+    "fleet.collectIgnoreShips": "Sammlung und Zum Mond: Schiffsreserve ignorieren",
+    "settings.collectIgnoreShipsHint": "Der Transport der Sammlung und „Zum Mond“ darf auch die von der Reserve gehaltenen Schiffe nutzen: Frachter kommen zurück. Die Rohstoffreserve und was die im Spiel eingereihten Stufen brauchen, bleiben immer.",
+    "fleet.reserveUseTitle": "Wo die Reserven gelten",
+    "fleet.sendIgnoreShips": "Transport und Stationieren: Schiffsreserve ignorieren",
+    "settings.sendIgnoreShipsHint": "Die Frachter, die Future hinzufügt, dürfen auch die von der Reserve gehaltenen sein. Von Hand gewählte Schiffe fliegen immer.",
+    "fleet.sendIgnoreResources": "Transport und Stationieren: Rohstoffreserve ignorieren",
+    "settings.sendIgnoreResourcesHint": "Du kannst alle Rohstoffe des Körpers wählen, auch die, die die Reserve hält.",
+    "fleet.planIgnoreShips": "Ressourcen hierher bringen: Schiffsreserve ignorieren",
+    "settings.planIgnoreShipsHint": "Der Transport des Plans darf auch die Schiffe nutzen, die die Reserve auf dem Startkörper hält.",
+    "fleet.planIgnoreResources": "Ressourcen hierher bringen: Rohstoffreserve ignorieren",
+    "settings.planIgnoreResourcesHint": "Der Transport des Plans nimmt auch die Rohstoffe mit, die die Reserve hält. Was die im Spiel eingereihten Stufen auf diesem Körper brauchen, bleibt trotzdem.",
     "fleet.collectDeployRes": "Stationieren: auch Rohstoffe mitnehmen",
     "settings.collectDeployResHint": "Aus: das Stationieren der Sammlung schickt nur die Schiffe, die Rohstoffe bleiben.",
     "fleet.loadOrder": "Ladereihenfolge",
@@ -6986,6 +7014,15 @@
       deuterium: Math.max(0, Math.floor(available.deuterium - fuel - reserve.resources.deuterium))
     };
   }
+  function reserveFor(reserve, s, use, hold = EMPTY_RESERVE.resources) {
+    const ignoreShips = use === "collect" ? s.collectIgnoreShips : use === "send" ? s.sendIgnoreShips : use === "plan" ? s.planIgnoreShips : false;
+    const ignoreRes = use === "send" ? s.sendIgnoreResources : use === "plan" ? s.planIgnoreResources : false;
+    const r = ignoreRes ? EMPTY_RESERVE.resources : reserve.resources;
+    return {
+      ships: ignoreShips ? {} : reserve.ships,
+      resources: { metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium }
+    };
+  }
   function resolveTarget(save, origin) {
     return {
       galaxy: save.galaxy ?? origin.galaxy,
@@ -7025,6 +7062,11 @@
     ignoreFood: false,
     // Off (Nicola, 2026-11-26): the ships reserve holds in every mission but the expedition and the fleetsave.
     collectIgnoreShips: false,
+    // Off: every action keeps both reserves until the player leaves one aside (Nicola, 2026-12-04).
+    sendIgnoreShips: false,
+    sendIgnoreResources: false,
+    planIgnoreShips: false,
+    planIgnoreResources: false,
     collectDeployRes: true,
     loadOrder: ["deuterium", "crystal", "metal"],
     sendMode: null,
@@ -13432,8 +13474,8 @@ td.spark-cell { width: 90px; }
     const r = profile.reserve.resources;
     return Math.max(0, fd.metalOnPlanet - r.metal) + Math.max(0, fd.crystalOnPlanet - r.crystal) + Math.max(0, fd.deuteriumOnPlanet - r.deuterium);
   }
-  function prepareTransport(fd, doc, profile, settings, target) {
-    if (settings.collectIgnoreShips) profile = { ...profile, reserve: { ...profile.reserve, ships: {} } };
+  function prepareTransport(fd, doc, profile, settings, target, hold) {
+    profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collect", hold) };
     const amount = toMove(fd, profile);
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
     const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
@@ -13444,7 +13486,8 @@ td.spark-cell { width: 90px; }
     const cargo = count2 > 0 ? loadCargo(fd, profile, settings.loadOrder) : 0;
     return finish(fd, TRANSPORT, count2, cargo);
   }
-  function prepareDeploy(fd, doc, profile, settings, target) {
+  function prepareDeploy(fd, doc, profile, settings, target, hold) {
+    profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collectDeploy", hold) };
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
     const count2 = selectShips(fd, ships);
     setTarget(fd, doc, target);
@@ -13464,8 +13507,7 @@ td.spark-cell { width: 90px; }
     return finish(fd, save.mission, count2, cargo);
   }
   function prepareDelivery(fd, doc, base3, settings, target, need, hold = { metal: 0, crystal: 0, deuterium: 0 }) {
-    const r = base3.reserve.resources;
-    const profile = { ...base3, reserve: { ships: base3.reserve.ships, resources: { ...r, metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium } } };
+    const profile = { ...base3, reserve: reserveFor(base3.reserve, settings, "plan", hold) };
     const free = deliveryLoad(onPlanet(fd), profile.reserve, 0, Number.MAX_SAFE_INTEGER, need);
     const amount = free.metal + free.crystal + free.deuterium;
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
@@ -14875,7 +14917,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const same = sameSection(profiles, o.bodyId, ids, section3);
     const names = same.map((id) => shortName(o, id));
     const where = same.length ? t("fleet.rule.alsoOn", { list: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") }) : t("fleet.rule.onlyHere");
-    badge.textContent = `${on ? t("fleet.rule.on") : t("fleet.rule.off")} · ${where}`;
+    badge.textContent = where;
     badge.title = same.length ? `${t("fleet.rule.sameTitle")}
 ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return badge;
@@ -15011,7 +15053,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     box.append(el5(doc, "h5", "", t("fleet.copyTitle")), el5(doc, "p", "fut-fnote", t("fleet.copyHint")));
     const secRow = el5(doc, "div", "fut-fchecks");
     const sections = RESERVE_SECTIONS.filter((s) => s !== "gate" || moon).map((s) => {
-      const [wrap, input] = checkField(doc, t(s === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${s}`), true);
+      const [wrap, input] = checkField(doc, t(s === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${s}`), s !== "fleetsave");
       secRow.append(wrap);
       return [s, input];
     });
@@ -15917,25 +15959,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       say(`${t(r.reason ?? "fleet.err.noShips")} · ${t("fleet.skipOffer", { body: shortLabel(o, next) })}`, true);
       skipTile?.focus({ preventScroll: true });
     };
+    const queuedHold = () => reservedFor(o.store.get(QUEUED_KEY, {}), o.bodyId);
     const run = {
       moon: () => withDispatcher((fd) => {
         const here = o.bodies.find((b) => b.planetId === o.bodyId);
         const target = here?.moonId ? bodyTarget(o.bodies, here.moonId) : null;
         if (!target) return say(t("fleet.err.noMoon"), true);
         begin("moon");
-        reportRound(prepareTransport(fd, doc, profile, settings, target));
+        reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
       collect: (dest) => withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t("fleet.err.noDest"), true);
         begin("collect", dest);
-        reportRound(prepareTransport(fd, doc, profile, settings, target));
+        reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
       collectDeploy: (dest) => withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t("fleet.err.noDest"), true);
         begin("collectDeploy", dest);
-        reportRound(prepareDeploy(fd, doc, profile, settings, target));
+        reportRound(prepareDeploy(fd, doc, profile, settings, target, queuedHold()));
       }),
       // Plain game actions: destination and resources from the row on page 1, read when pressed.
       // Plain game actions: a switch that stays on; the cargo tiles below then prepare the fleet.
@@ -15961,7 +16004,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!delivery || !dest || delivery.target !== dest || !target) return say(t("fleet.err.noDelivery"), true);
         begin("plan", dest);
-        const r = prepareDelivery(fd, doc, profile, settings, target, delivery.need, reservedFor(o.store.get(QUEUED_KEY, {}), o.bodyId));
+        const r = prepareDelivery(fd, doc, profile, settings, target, delivery.need, queuedHold());
         const left = delivery.need.metal + delivery.need.crystal + delivery.need.deuterium;
         report(r, "fleet.ok.delivery", { left: left.toLocaleString(o.locale) });
       }),
@@ -16011,7 +16054,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type)
           return say(t("fleet.err.sameBody"), true);
         begin(now.sendMode);
-        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, profile.reserve.ships, profile.reserve.resources);
+        const keep = reserveFor(profile.reserve, now, "send");
+        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources);
         if (!order.length && !r.ok) {
           clearOurSelection(fd);
           return say(t("fleet.send.noneLit"));
@@ -16735,7 +16779,6 @@ input.field { width: 190px; }
         group(t("fleet.favTitle"), fleetGlyph("collect")),
         row2(t("fleet.favTransport"), t("settings.favHint"), dest(f.favTransport ?? null, (id) => set2({ favTransport: id }))),
         row2(t("fleet.favDeploy"), t("settings.favHint"), dest(f.favDeploy ?? null, (id) => set2({ favDeploy: id }))),
-        row2(t("fleet.collectIgnoreShips"), t("settings.collectIgnoreShipsHint"), yesNo(f.collectIgnoreShips, (v) => set2({ collectIgnoreShips: v }))),
         row2(t("fleet.collectDeployRes"), t("settings.collectDeployResHint"), yesNo(f.collectDeployRes, (v) => set2({ collectDeployRes: v }))),
         row2(
           t("fleet.loadOrder"),
@@ -16746,6 +16789,13 @@ input.field { width: 190px; }
             (v) => set2({ loadOrder: v.split(",") })
           )
         ),
+        // Where each reserve holds: an action may leave the ships or the resources rule aside (Nicola, 2026-12-04).
+        group(t("fleet.reserveUseTitle"), fleetGlyph("reserve")),
+        row2(t("fleet.collectIgnoreShips"), t("settings.collectIgnoreShipsHint"), yesNo(f.collectIgnoreShips, (v) => set2({ collectIgnoreShips: v }))),
+        row2(t("fleet.sendIgnoreShips"), t("settings.sendIgnoreShipsHint"), yesNo(f.sendIgnoreShips, (v) => set2({ sendIgnoreShips: v }))),
+        row2(t("fleet.sendIgnoreResources"), t("settings.sendIgnoreResourcesHint"), yesNo(f.sendIgnoreResources, (v) => set2({ sendIgnoreResources: v }))),
+        row2(t("fleet.planIgnoreShips"), t("settings.planIgnoreShipsHint"), yesNo(f.planIgnoreShips, (v) => set2({ planIgnoreShips: v }))),
+        row2(t("fleet.planIgnoreResources"), t("settings.planIgnoreResourcesHint"), yesNo(f.planIgnoreResources, (v) => set2({ planIgnoreResources: v }))),
         group(t("fleet.expeditionTitle"), fleetGlyph("expedition")),
         row2(t("fleet.expeditionShip"), t("settings.expShipHint"), select([["0", t("fleet.bestShip")], ...[219, 203, 202].map((id) => [String(id), shipName2(id)])], String(f.expeditionShip), (v) => set2({ expeditionShip: Number(v) }))),
         row2(t("fleet.expeditionValue"), t("settings.expValueHint"), value),

@@ -325,7 +325,6 @@ export function openSettings(o: SettingsOptions): void {
       group(t('fleet.favTitle'), fleetGlyph('collect')),
       row(t('fleet.favTransport'), t('settings.favHint'), dest(f.favTransport ?? null, (id) => set({ favTransport: id }))),
       row(t('fleet.favDeploy'), t('settings.favHint'), dest(f.favDeploy ?? null, (id) => set({ favDeploy: id }))),
-      row(t('fleet.collectIgnoreShips'), t('settings.collectIgnoreShipsHint'), yesNo(f.collectIgnoreShips, (v) => set({ collectIgnoreShips: v }))),
       row(t('fleet.collectDeployRes'), t('settings.collectDeployResHint'), yesNo(f.collectDeployRes, (v) => set({ collectDeployRes: v }))),
       row(
         t('fleet.loadOrder'),
@@ -336,6 +335,13 @@ export function openSettings(o: SettingsOptions): void {
           (v) => set({ loadOrder: v.split(',') as FleetSettings['loadOrder'] }),
         ),
       ),
+      // Where each reserve holds: an action may leave the ships or the resources rule aside (Nicola, 2026-12-04).
+      group(t('fleet.reserveUseTitle'), fleetGlyph('reserve')),
+      row(t('fleet.collectIgnoreShips'), t('settings.collectIgnoreShipsHint'), yesNo(f.collectIgnoreShips, (v) => set({ collectIgnoreShips: v }))),
+      row(t('fleet.sendIgnoreShips'), t('settings.sendIgnoreShipsHint'), yesNo(f.sendIgnoreShips, (v) => set({ sendIgnoreShips: v }))),
+      row(t('fleet.sendIgnoreResources'), t('settings.sendIgnoreResourcesHint'), yesNo(f.sendIgnoreResources, (v) => set({ sendIgnoreResources: v }))),
+      row(t('fleet.planIgnoreShips'), t('settings.planIgnoreShipsHint'), yesNo(f.planIgnoreShips, (v) => set({ planIgnoreShips: v }))),
+      row(t('fleet.planIgnoreResources'), t('settings.planIgnoreResourcesHint'), yesNo(f.planIgnoreResources, (v) => set({ planIgnoreResources: v }))),
       group(t('fleet.expeditionTitle'), fleetGlyph('expedition')),
       row(t('fleet.expeditionShip'), t('settings.expShipHint'), select([['0', t('fleet.bestShip')], ...[219, 203, 202].map((id) => [String(id), shipName(id)] as [string, string])], String(f.expeditionShip), (v) => set({ expeditionShip: Number(v) }))),
       row(t('fleet.expeditionValue'), t('settings.expValueHint'), value),

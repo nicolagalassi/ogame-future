@@ -4,7 +4,7 @@
  * Page 1 bar, one button per kind of send, each preparing the whole form (ships, target,
  * mission, speed, cargo) on the game's own fleetDispatcher, as OGLight does:
  * - Trasporto / Schiera: the plain game actions, towards coordinates typed (or an own body picked)
- *   on page 1, with the resources picked there; no reserve.
+ *   on page 1, with the resources picked there, above the reserves unless the settings leave them aside.
  * - Raccolta spedizioni (secondary, for players who gather fleet and resources on a main moon):
  *   Luna (planet → its moon), then transport or deploy towards the favourite, with the reserves.
  * - Spedizione: best ship and expedition cargo, position 16 of this system.
@@ -31,6 +31,7 @@ import {
   activeProfile,
   copySections,
   RESERVE_SECTIONS,
+  reserveFor,
   sameSection,
   sectionEmpty,
   settingsFrom,
@@ -349,7 +350,8 @@ function ruleBadge(o: FleetOptions, section: ReserveSection): HTMLElement {
   const where = same.length
     ? t('fleet.rule.alsoOn', { list: names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') })
     : t('fleet.rule.onlyHere');
-  badge.textContent = `${on ? t('fleet.rule.on') : t('fleet.rule.off')} · ${where}`;
+  // On or off is the switch's own job, right beside it (global); the badge says only where this body's values are the same.
+  badge.textContent = where;
   badge.title = same.length ? `${t('fleet.rule.sameTitle')}\n${names.join('\n')}` : t('fleet.rule.onlyHereTitle');
   return badge;
 }
@@ -514,7 +516,8 @@ function copyPanel(o: FleetOptions, moon: boolean, onCopy: (sections: ReserveSec
   box.append(el(doc, 'h5', '', t('fleet.copyTitle')), el(doc, 'p', 'fut-fnote', t('fleet.copyHint')));
   const secRow = el(doc, 'div', 'fut-fchecks');
   const sections = RESERVE_SECTIONS.filter((s) => s !== 'gate' || moon).map((s) => {
-    const [wrap, input] = checkField(doc, t(s === 'fleetsave' ? 'fleet.fleetsave' : `fleet.rule.${s}`), true);
+    // The fleetsave is left out until picked: its target may hold coordinates written out, the same for every body.
+    const [wrap, input] = checkField(doc, t(s === 'fleetsave' ? 'fleet.fleetsave' : `fleet.rule.${s}`), s !== 'fleetsave');
     secRow.append(wrap);
     return [s, input] as const;
   });
@@ -1649,6 +1652,8 @@ export function renderFleetTools(o: FleetOptions): void {
     skipTile?.focus({ preventScroll: true });
   };
 
+  /** Resources held on this body for its levels queued in the game: the collection and the plan leave them (Nicola, 2026-12-04). */
+  const queuedHold = () => reservedFor(o.store.get<Queued>(QUEUED_KEY, {}), o.bodyId);
   const run: Record<FleetMode, (dest?: number | null) => void> = {
     moon: () =>
       withDispatcher((fd) => {
@@ -1656,21 +1661,21 @@ export function renderFleetTools(o: FleetOptions): void {
         const target = here?.moonId ? bodyTarget(o.bodies, here.moonId) : null;
         if (!target) return say(t('fleet.err.noMoon'), true);
         begin('moon');
-        reportRound(prepareTransport(fd, doc, profile, settings, target));
+        reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
     collect: (dest) =>
       withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t('fleet.err.noDest'), true);
         begin('collect', dest);
-        reportRound(prepareTransport(fd, doc, profile, settings, target));
+        reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
     collectDeploy: (dest) =>
       withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t('fleet.err.noDest'), true);
         begin('collectDeploy', dest);
-        reportRound(prepareDeploy(fd, doc, profile, settings, target));
+        reportRound(prepareDeploy(fd, doc, profile, settings, target, queuedHold()));
       }),
     // Plain game actions: destination and resources from the row on page 1, read when pressed.
     // Plain game actions: a switch that stays on; the cargo tiles below then prepare the fleet.
@@ -1700,7 +1705,7 @@ export function renderFleetTools(o: FleetOptions): void {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!delivery || !dest || delivery.target !== dest || !target) return say(t('fleet.err.noDelivery'), true);
         begin('plan', dest);
-        const r = prepareDelivery(fd, doc, profile, settings, target, delivery.need, reservedFor(o.store.get<Queued>(QUEUED_KEY, {}), o.bodyId));
+        const r = prepareDelivery(fd, doc, profile, settings, target, delivery.need, queuedHold());
         const left = delivery.need.metal + delivery.need.crystal + delivery.need.deuterium;
         report(r, 'fleet.ok.delivery', { left: left.toLocaleString(o.locale) });
       }),
@@ -1756,8 +1761,9 @@ export function renderFleetTools(o: FleetOptions): void {
       if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type)
         return say(t('fleet.err.sameBody'), true);
       begin(now.sendMode);
-      // The ships reserve (if switched on) stays home here too: only the expedition and the fleetsave go without it.
-      const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, profile.reserve.ships, profile.reserve.resources);
+      // The reserves (if switched on) stay home here too, unless the settings leave them aside for Trasporto / Schiera.
+      const keep = reserveFor(profile.reserve, now, 'send');
+      const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources);
       // Every tile put out and nothing picked by hand: what our tiles selected goes.
       if (!order.length && !r.ok) {
         clearOurSelection(fd);
