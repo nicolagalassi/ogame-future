@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.242
+// @version      0.3.243
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2809,7 +2809,8 @@
     "msg.combat.asAttacker": "in attacco",
     "msg.combat.asDefender": "in difesa",
     "msg.combat.against": "{role} contro {foe}",
-    "msg.combat.foeLosses": "Perdite nemiche"
+    "msg.combat.foeLosses": "Perdite nemiche",
+    "msg.combat.withDebris": "con i detriti {v}"
   };
 
   // src/i18n/en.json
@@ -4066,7 +4067,8 @@
     "msg.combat.asAttacker": "attacking",
     "msg.combat.asDefender": "defending",
     "msg.combat.against": "{role} against {foe}",
-    "msg.combat.foeLosses": "Enemy losses"
+    "msg.combat.foeLosses": "Enemy losses",
+    "msg.combat.withDebris": "with the debris {v}"
   };
 
   // src/i18n/fr.json
@@ -5323,7 +5325,8 @@
     "msg.combat.asAttacker": "en attaque",
     "msg.combat.asDefender": "en défense",
     "msg.combat.against": "{role} contre {foe}",
-    "msg.combat.foeLosses": "Pertes ennemies"
+    "msg.combat.foeLosses": "Pertes ennemies",
+    "msg.combat.withDebris": "avec les débris {v}"
   };
 
   // src/i18n/de.json
@@ -6580,7 +6583,8 @@
     "msg.combat.asAttacker": "als Angreifer",
     "msg.combat.asDefender": "als Verteidiger",
     "msg.combat.against": "{role} gegen {foe}",
-    "msg.combat.foeLosses": "Feindliche Verluste"
+    "msg.combat.foeLosses": "Feindliche Verluste",
+    "msg.combat.withDebris": "mit Trümmern {v}"
   };
 
   // src/core/i18n.ts
@@ -11638,7 +11642,7 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
-.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .detail_msg {
+.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
   --link: #6F9FC8; --ship: #4FE0B0; --on-tone: #0D1116;
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
@@ -11687,8 +11691,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .msg.fut-carded .msgTitle a { color: var(--link) !important; }
 .msg.fut-carded .msgDate { color: var(--mute) !important; }
 /* Future's API button replaces the game's (whose tooltip only shows the key to select). */
-.msg.fut-carded gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
-.msg.fut-carded message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
+.msg:is(.fut-carded, .fut-cr) gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+.msg:is(.fut-carded, .fut-cr) message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
 .fut-msg.fut-msg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 14px; margin: 6px 0 2px; padding: 0 12px; background: none; cursor: default; }
 .fut-msg-b > .fut-msg-pillcell { grid-row: 1; grid-column: 1; }
 .fut-msg-b > .fut-msg-body { grid-row: 2; grid-column: 1; gap: 6px; }
@@ -11711,6 +11715,15 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
 .fut-msg-b .fut-msg-icon { width: 20px; height: 20px; }
 .fut-msg-b .fut-route { flex-basis: 100%; }
+/* A combat, under the game's report: a row per thing (losses, loot, debris), resource by resource. */
+.fut-cr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; }
+.fut-cr-name { min-width: 70px; color: var(--mute); }
+.fut-msg-b .fut-msg-val b.fut-zero { color: var(--mute); }
+.fut-msg-b .fut-cr-row .fut-r { min-width: 96px; padding: 4px 9px; }
+.fut-cr-row [data-l]::after { content: none; }
+.fut-cr-foe { flex-basis: 100%; color: var(--mute); }
+.fut-msg-val .fut-cr-with { color: var(--mute); }
+.msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
@@ -12524,7 +12537,7 @@ td.spark-cell { width: 90px; }
   }
   function quiet(msg) {
     msg.querySelectorAll(":scope .fut-msg, :scope .fut-msg-acts").forEach((n) => n.remove());
-    msg.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded");
+    msg.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded", "fut-cr");
     msg.setAttribute("data-fut-quiet", "");
   }
   var PTRE_COUNTER_KEY = "ptre.counterSent";
@@ -12578,7 +12591,7 @@ td.spark-cell { width: 90px; }
         return p;
       },
       /** Resources, each with its symbol (core/res-icons) in its colour; `sign` −1 for what was taken from you. */
-      res(r, sign = 1, prefix = "") {
+      res(r, sign = 1, prefix = "", into = body) {
         const keys = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["food", "f"], ["darkMatter", "dm"]];
         let any = false;
         for (const [key, c] of keys) {
@@ -12590,7 +12603,7 @@ td.spark-cell { width: 90px; }
           s.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
           s.dataset.l = t(`msg.res.${key}`);
           s.setAttribute("aria-label", s.title);
-          body.append(s);
+          into.append(s);
         }
         return any;
       },
@@ -12772,16 +12785,27 @@ ${key}`;
         const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing");
         const role = t(m.attacker ? "msg.combat.asAttacker" : "msg.combat.asDefender");
         p.append(h3(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
-        const sum = m.loot.metal + m.loot.crystal + m.loot.deuterium;
-        if (sum) line.res(m.loot, 1, sum > 0 ? "+" : "");
         const unitList = (u) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", ");
-        const lost = msu(unitsValue(m.lost));
-        if (lost) line.note(`−${fmt(lost)}`, "neg", unitList(m.lost), t("msg.combat.losses"));
+        const row2 = (label, r, sign, title = "", plus = sign > 0 ? "+" : "") => {
+          const x = h3(doc, "div", "fut-cr-row");
+          const name = h3(doc, "span", "fut-cr-name", label);
+          if (title) name.title = title;
+          x.append(name);
+          if (line.res(r, sign, plus, x)) line.body.append(x);
+        };
+        const lostRes = unitsValue(m.lost);
+        row2(t("msg.combat.losses"), lostRes, -1, unitList(m.lost));
+        const plundered = m.loot.metal + m.loot.crystal + m.loot.deuterium;
+        if (plundered) row2(t(plundered > 0 ? "msg.combat.loot" : "msg.combat.raided"), m.loot, 1);
+        row2(t("msg.combat.debris"), m.debris, 1, "", "");
         const foeLost = msu(unitsValue(m.foeLost));
-        if (foeLost) line.note(fmt(foeLost), "foe", unitList(m.foeLost), t("msg.combat.foeLosses"));
-        const debris = m.debris.metal + m.debris.crystal + m.debris.deuterium;
-        if (debris) line.note(fmt(debris), "muted", `${Math.round(m.debris.metal).toLocaleString(locale)} / ${Math.round(m.debris.crystal).toLocaleString(locale)} / ${Math.round(m.debris.deuterium).toLocaleString(locale)}`, t("msg.combat.debris"));
-        line.value(msu(m.loot) - lost, t("msg.combat.netHint"));
+        if (foeLost) line.body.append(h3(doc, "span", "fut-cr-foe", `${t("msg.combat.foeLosses")} ${fmt(foeLost)} MSU`));
+        const net = msu(m.loot) - msu(lostRes);
+        line.value(net, t("msg.combat.netHint"));
+        const val = line.box.querySelector(".fut-msg-val");
+        if (!net) val.replaceChildren(h3(doc, "b", "fut-zero", "0"), h3(doc, "small", "", "MSU"));
+        const debrisMsu = msu(m.debris);
+        if (debrisMsu) val.append(h3(doc, "small", "fut-cr-with", t("msg.combat.withDebris", { v: `${net + debrisMsu < 0 ? "−" : ""}${fmt(Math.abs(net + debrisMsu))}` })));
         if (m.apiKey) {
           line.api(m.apiKey);
           line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
@@ -12880,6 +12904,7 @@ ${key}`;
       if (box) {
         if (box.dataset.size) box.title = box.dataset.size;
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
+        const combat = parsed.kind === "combat";
         const more = h3(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
         more.type = "button";
         more.append(icon(doc, "chevron", 11));
@@ -12893,16 +12918,18 @@ ${key}`;
           msg.classList.toggle("fut-msg-folded");
           sync();
         });
-        box.querySelector(".fut-msg-acts").append(more);
+        if (!combat) box.querySelector(".fut-msg-acts").append(more);
         box.classList.add("fut-msg-b");
-        msg.classList.add("fut-carded");
-        place(msg, box);
+        msg.classList.add(combat ? "fut-cr" : "fut-carded");
+        const text = combat ? msg.querySelector(":scope > .msgContent") : null;
+        if (text) text.after(box);
+        else place(msg, box);
         const footer = msg.querySelector(":scope > message-footer > message-footer-actions");
         const acts = box.querySelector(".fut-msg-acts");
         if (footer && acts) footer.after(acts);
         const rar = box.className.match(/fut-rar-([01])/);
         if (rar) msg.classList.add("fut-msgrar", `fut-msgrar-${rar[1]}`);
-        if (fold && parsed.kind !== "spy") msg.classList.add("fut-msg-folded");
+        if (fold && parsed.kind !== "spy" && !combat) msg.classList.add("fut-msg-folded");
         sync();
       }
       if (sharedAny || sharedBy(msg)) {
@@ -13021,7 +13048,7 @@ ${key}`;
       doc.querySelectorAll(".msg[data-fut-done]").forEach((m) => {
         m.removeAttribute("data-fut-done");
         m.removeAttribute("data-fut-quiet");
-        m.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded");
+        m.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded", "fut-cr");
       });
       doc.querySelectorAll(".fut-detail-acts").forEach((n) => n.remove());
       doc.querySelectorAll(".detail_msg[data-fut-done]").forEach((m) => m.removeAttribute("data-fut-done"));
