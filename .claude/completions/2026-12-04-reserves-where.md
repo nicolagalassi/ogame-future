@@ -27,3 +27,10 @@ Verificato: npm run check; in gioco (secondo browser di prova sulla 9224, copia 
 - Verificato: npm run check; in gioco su PC e telefono 390, un clic su un chip salva e si annulla.
 
 Punto ancora aperto: interruttori globali vs valori per corpo (lasciati globali per scelta).
+
+## Seguito (0.3.245): scheda Riserve e copia per regola
+- Nicola: raggruppare le impostazioni per capirle meglio; la copia era nascosta. Scelte: «Tutto in una scheda», «Copia per regola».
+- Impostazioni: «Pianeti e lune» diventa «Riserve». In alto Navi / Risorse / Portale per tutti i corpi, poi «Dove valgono le riserve» (tabella raggruppata Raccolta / Invii / Piano / Gioco; «sempre» e «—» dove non si sceglie, da `RESERVE_USES`), poi i valori per corpo. Il gruppo esce da Flotta.
+- Corpo: niente più interruttore per regola né pannello di copia in fondo. Ogni regola ha «Copia su…» nell'intestazione: elenco degli altri corpi col valore attuale (uguale / vuota / navi), Pianeti / Lune / Solo vuote / Nessuno, tasto col conteggio; elenco a scorrimento perché il tasto resti vicino. Portale solo sulle lune.
+- Revisione Emil + impeccable: focus sul primo tasto solo da tastiera, apertura portata in vista con una piccola entrata, niente riempimento giallo sulle righe scelte. La classe `group` collideva con quella della finestra impostazioni: ora `sect`.
+- Verificato: npm run check; in gioco su PC e telefono 390 (pianeta e luna, valori veri nella copia del profilo). Nessuna flotta inviata.

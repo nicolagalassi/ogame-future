@@ -10,6 +10,7 @@ import {
   parseAmount,
   profileFor,
   RESERVE_USES,
+  ignoreKey,
   reserveFor,
   resolveTarget,
   resourcesAfterReserve,
@@ -134,9 +135,15 @@ describe('fleet engine', () => {
     expect(reserveFor(r, { ...DEFAULT_SETTINGS, lastIgnoreShips: true }, 'last')).toEqual(reserve({}, r.resources));
     expect(reserveFor(r, { ...DEFAULT_SETTINGS, gameIgnoreShips: true, gameIgnoreResources: true }, 'game')).toEqual(reserve({}));
     // Every setting of the table exists, off by default, and no two actions share one.
-    const keys = Object.values(RESERVE_USES).flatMap((u) => [u.ships, u.resources]).filter(Boolean);
+    const keys = Object.values(RESERVE_USES).flatMap((u) => [ignoreKey(u.ships), ignoreKey(u.resources)]).filter(Boolean);
     expect(new Set(keys).size).toBe(keys.length);
     for (const k of keys) expect(DEFAULT_SETTINGS[k!]).toBe(false);
+    // The tab lists them grouped: each group's actions one after the other.
+    const groups = Object.values(RESERVE_USES).map((u) => u.group);
+    expect(groups.filter((g, i) => g !== groups[i - 1])).toEqual(['collect', 'send', 'plan', 'game']);
+    // «Ultima» moves no resources; the collection always keeps the resources rule.
+    expect(RESERVE_USES.last.resources).toBe('none');
+    expect(RESERVE_USES.collect.resources).toBe('always');
   });
 });
 
@@ -690,19 +697,64 @@ describe('rules window', () => {
     expect(badges[0]).toBe('fleet.rule.alsoOn:Colonia');
     expect(root.querySelector('.fut-fbadge')!.classList.contains('on')).toBe(true);
     expect(badges[1]).toBe('fleet.rule.empty');
-    // Copy the ships rule onto Terza only.
-    const copy = root.querySelector('.fut-fcopy')!;
-    const checks = [...copy.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
-    const labels = [...copy.querySelectorAll('.fut-fcheck')].map((l) => l.textContent);
-    // Every rule is picked to start with but the fleetsave, whose target may be the same coordinates for every body.
-    expect(checks.slice(0, 3).map((c) => c.checked)).toEqual([true, true, false]);
-    expect(labels[2]).toBe('fleet.fleetsave');
-    checks.forEach((c, i) => (c.checked = labels[i] === 'fleet.rule.ships' || labels[i]!.startsWith('Terza')));
-    (copy.querySelector('.fut-factions:last-child button') as HTMLButtonElement).click();
+    // Each rule has its own «Copia su…»: it opens a picker with every other body and what it keeps now.
+    (root.querySelector('details[data-section="ships"] .fut-fcopyopen') as HTMLButtonElement).click();
+    const copy = root.querySelector('details[data-section="ships"] .fut-fcopy')!;
+    const rows = [...copy.querySelectorAll('.fut-fcopyrow')];
+    expect(rows.map((r) => r.querySelector('.now')!.textContent)).toEqual(['fleet.copy.same', 'fleet.rule.empty', 'fleet.rule.empty']);
+    const go = copy.querySelector<HTMLButtonElement>('.fut-factions .primary')!;
+    // Nothing picked to start with; «Solo vuote» picks Terza and the moon.
+    expect(go.disabled).toBe(true);
+    const quick = [...copy.querySelectorAll<HTMLButtonElement>('.fut-fcopyquick button')];
+    quick.find((b) => b.textContent === 'fleet.copy.onlyEmpty')!.click();
+    expect(rows.map((r) => r.querySelector('input')!.checked)).toEqual([false, true, true]);
+    expect(go.textContent).toBe('fleet.copy.go:2');
+    // Terza only.
+    rows[2]!.querySelector('input')!.checked = false;
+    copy.dispatchEvent(new Event('change'));
+    expect(go.textContent).toBe('fleet.copy.go:1');
+    go.click();
     const profiles = store.get<Record<string, FleetProfile>>('fleet.profiles', {});
     expect(profiles['3']!.reserve.ships).toEqual({ '203': 10 });
     expect(profiles['11']).toBeUndefined();
+    // The picker closes, the badge says where the rule now is the same; the rest of the editor stays.
+    expect(root.querySelector('.fut-fcopy')).toBeNull();
     expect(root.querySelector('.fut-fbadge')!.textContent).toBe('fleet.rule.alsoOn:Colonia, Terza');
+    expect(root.querySelector('.fut-fsaved')!.textContent).toBe('fleet.copied:1');
+  });
+
+  it('the Riserve tab shows the switches for every body and where each reserve holds', async () => {
+    const { bodyRulesPanel } = await import('../src/modules/fleet/index');
+    const doc = fleetPage();
+    const store = new Store(new MemoryStore(), 'tab');
+    store.set('fleet.profiles', { '1': { reserve: reserve({ '203': 10 }), save: null } });
+    store.set('fleet.settings', { resourcesOn: false });
+    let changed = 0;
+    const bodies = [{ planetId: 1, moonId: 11, name: 'Casa', coords: '5:185:8' }];
+    const root = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k) => k, locale: 'it', bodies, onChange: () => changed++ }));
+    // Navi, Risorse and (with a moon) Portale, one switch each for every body.
+    const masters = [...root.querySelectorAll<HTMLButtonElement>('.fut-fmaster .switch')];
+    expect(masters.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'true']);
+    // Four headings, six actions; the collection always keeps the resources rule, «Ultima» loads none.
+    expect([...root.querySelectorAll('.fut-fuse.sect')].map((g) => g.textContent)).toEqual(['fleet.useGroup.collect', 'fleet.useGroup.send', 'fleet.useGroup.plan', 'fleet.useGroup.game']);
+    const actions = [...root.querySelectorAll('.fut-fuse:not(.head):not(.sect)')];
+    expect(actions).toHaveLength(6);
+    expect(actions[0]!.querySelectorAll('.cell')[1]!.textContent).toBe('fleet.use.always');
+    expect(actions[3]!.querySelectorAll('.cell')[1]!.textContent).toBe('—');
+    // The resources switch is off: its column steps back.
+    expect(actions[2]!.querySelectorAll('.cell')[1]!.classList.contains('off')).toBe(true);
+    // «Porta qui»: the ships switch off = the plan leaves the ships reserve aside.
+    (actions[4]!.querySelector('.cell .switch') as HTMLButtonElement).click();
+    expect(store.get<{ planIgnoreShips?: boolean }>('fleet.settings', {}).planIgnoreShips).toBe(true);
+    expect(changed).toBe(1);
+    // The whole tab is drawn again with the new state.
+    const plan = [...root.querySelectorAll('.fut-fuse:not(.head):not(.sect)')][4]!;
+    expect(plan.querySelector('.switch')!.getAttribute('aria-checked')).toBe('false');
+    // A switch for every body turns the rule off; in the body its badge says so.
+    (root.querySelector('.fut-fmaster .switch') as HTMLButtonElement).click();
+    expect(store.get<{ shipsOn?: boolean }>('fleet.settings', {}).shipsOn).toBe(false);
+    (root.querySelector('.fut-fbrow:not(.head)') as HTMLButtonElement).click();
+    expect(root.querySelector('details[data-section="ships"] .fut-fbadge')!.textContent).toBe('fleet.rule.offAll · fleet.rule.onlyHere');
   });
 });
 
