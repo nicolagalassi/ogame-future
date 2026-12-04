@@ -8,9 +8,11 @@ import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
+import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
-import { SPY_SHARED_KEY } from '../messages/spy-table';
+import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
+import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_ORIGIN } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
@@ -29,8 +31,8 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'data' | 'ptre' | 'guide';
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'data', 'ptre', 'guide'];
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'ptre' | 'ostats' | 'guide';
+const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'look', 'data', 'ptre', 'ostats', 'guide'];
 
 export interface SettingsOptions {
   doc: Document;
@@ -68,10 +70,42 @@ export interface SettingsOptions {
   guide?: (redraw: () => void) => HTMLElement[];
   /** The «?» in the head: this window's own guide. */
   onHelp?: () => void;
+  /** OStats Sync (data/ostats-sync): connect this game account to the player's OStats account; without it no tab. */
+  ostats?: {
+    /** Not in the browser extension (no cross-site request there). */
+    available: boolean;
+    connected: () => boolean;
+    connectUrl: string;
+    connect: (code: string) => Promise<{ ok: boolean; message: string }>;
+    disconnect: () => Promise<void>;
+  };
+  /** The look of all of Future (src/themes): the one in use and what to do on a pick; without it the tab is not shown. */
+  theme?: { current: ThemeId; onPick: (id: ThemeId) => void };
 }
 
 const CSS = `
 :host { --panel-w: 620px; }
+/* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
+.look .hint { margin: 0 0 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
+.theme { transition: transform 140ms var(--ease-out); }
+.theme:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .theme:active { transform: none; } }
+@media (hover: hover) { .theme:hover { border-color: var(--line-hover); } }
+.theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.theme .tn { margin-top: 4px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--heading); }
+.theme .td { color: var(--muted); }
+.tp { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--p-r-sample); background: var(--p-panel-fill); outline: 1px solid var(--p-line); outline-offset: -1px; }
+.tp-band { display: flex; flex-direction: column; background: var(--p-band-fill); }
+.tp-head { padding: 6px 8px 4px; color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 13px/1.2 var(--p-heading); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); text-shadow: var(--p-heading-glow); }
+.tp-tabs { display: flex; gap: 3px; padding: 2px 8px 0; }
+.tp-tabs i { width: 34px; height: 12px; border-radius: var(--p-tab-radius); background: var(--p-tab-fill); }
+.tp-tabs i.on { background: var(--p-tab-fill-on); box-shadow: inset 0 var(--p-tab-mark) 0 var(--p-accent), var(--p-tab-shadow-on); }
+.tp-zone { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px; padding: 6px 8px; border-radius: var(--p-zone-radius); background: var(--p-zone-fill); outline: var(--p-zone-outline); outline-offset: -1px; box-shadow: var(--p-zone-shadow); }
+.tp-zone b { color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 15px var(--p-display); text-shadow: var(--p-heading-glow); }
+.tp-zone b::before { content: var(--p-heading-mark); color: var(--p-accent); font-family: var(--p-heading); }
+.tp-act { padding: 2px 10px; border: 1px solid var(--p-accent); border-radius: var(--p-r-mark); background: var(--p-act-fill); box-shadow: var(--p-act-shadow); color: var(--p-act-text); font: var(--p-display-weight) var(--p-display-stretch) 11px var(--p-heading); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
 .body { display: flex; flex-direction: column; }
 /* Rows that follow each other read as one card, split by hairlines. */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 9px 12px;
@@ -193,7 +227,7 @@ export function openSettings(o: SettingsOptions): void {
   // On a phone showing the page zoomed out: the window over the whole screen, at the phone's own size.
   followViewport(doc, backdrop, 'cover');
 
-  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide));
+  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme) && (s !== 'ostats' || o.ostats));
   let section = o.section ?? store.get<Section>(TAB_KEY, 'menu');
   if (!sections.includes(section)) section = 'menu';
   // Built once per opening: it keeps which body is open while the rest of the window redraws.
@@ -202,6 +236,40 @@ export function openSettings(o: SettingsOptions): void {
   let status = '';
   /** The reset waiting for its second press, if any. */
   let resetAsk: ResetKind | null = null;
+
+  /** The themes side by side, each with a sample of itself (its own values, whatever the page wears). */
+  const themeCards = (theme: NonNullable<SettingsOptions['theme']>) => {
+    const box = el('div', 'themes');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', t('settings.section.look'));
+    for (const id of THEME_IDS) {
+      const b = el('button', 'theme');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(id === theme.current));
+      for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
+      const sample = el('span', 'tp');
+      sample.setAttribute('aria-hidden', 'true');
+      const head = el('span', 'tp-head', t(`theme.${id}`));
+      const tabs = el('span', 'tp-tabs');
+      tabs.append(el('i', 'on'), el('i'));
+      const zone = el('span', 'tp-zone');
+      zone.append(el('b', '', '12.345'), el('span', 'tp-act', 'OK'));
+      const band = el('span', 'tp-band');
+      band.append(head, tabs);
+      sample.append(band, zone);
+      b.append(sample, el('span', 'tn', t(`theme.${id}`)), el('span', 'td', t(`theme.${id}.desc`)));
+      b.addEventListener('click', () => {
+        if (id === theme.current) return;
+        theme.onPick(id);
+        theme.current = id;
+        draw();
+      });
+      box.append(b);
+    }
+    const wrap = el('div', 'look');
+    wrap.append(el('p', 'hint', t('settings.themeHint')), box);
+    return wrap;
+  };
 
   /** A choice of two or more: one segmented control, the current value pressed. */
   const choice = <V>(options: [V, string][], current: V, onPick: (v: V) => void, disabled = false) => {
@@ -408,6 +476,93 @@ export function openSettings(o: SettingsOptions): void {
    * COMPLIANCE (AGENTS.md §1.9): nothing goes to PTRE until the player types a key here, after reading
    * what is sent; the key stays in this browser (never in a backup file).
    */
+  // OStats Sync: what goes is said before the click that sends it (AGENTS.md §1.9); the code comes back from
+  // OStats' page in a message to this window, or the player pastes it.
+  let osyncBusy = false;
+  const ostatsRows = (os: NonNullable<SettingsOptions['ostats']>): HTMLElement[] => {
+    const intro = el('div', 'notes fut-ptre-intro');
+    for (const line of t('osync.consent').split('\n')) intro.append(el('p', '', line));
+    const rows: HTMLElement[] = [intro];
+    const useCode = (raw: string) => {
+      const code = normalCode(raw);
+      if (!code) {
+        status = t('osync.codeBad');
+        draw();
+        return;
+      }
+      osyncBusy = true;
+      status = t('osync.connecting');
+      draw();
+      void os.connect(code).then((r) => {
+        osyncBusy = false;
+        status = r.ok ? t('osync.connected') : t('osync.failed', { message: r.message === 'account' ? t('osync.noAccount') : r.message });
+        // The spy table's send button appears (or changes service) at once.
+        if (r.ok) o.onMailChange?.();
+        draw();
+      });
+    };
+    const box = el('span', 'control');
+    if (!os.available) {
+      box.append(el('span', 'calc', t('osync.unavailable')));
+      rows.push(row(t('osync.account'), t('osync.unavailableHint'), box));
+    } else if (os.connected()) {
+      const drop = el('button', 'seg', t('osync.disconnect'));
+      drop.type = 'button';
+      drop.addEventListener('click', () => {
+        void os.disconnect().then(() => {
+          o.onMailChange?.();
+          status = t('osync.disconnected');
+          draw();
+        });
+      });
+      box.append(el('span', 'fut-ptre-key', t('osync.on')), drop);
+      rows.push(row(t('osync.account'), t('osync.onHint'), box));
+      // PTRE and OStats are alternatives for the spy table's send button: with both set, the player picks.
+      rows.push(row(t('osync.sendTo'), t('osync.sendToHint'), choice<SendTo>([['ptre', 'PTRE'], ['ostats', 'OStats']], store.get<string>(SPY_SEND_KEY, 'ptre') === 'ostats' ? 'ostats' : 'ptre', (v) => {
+        store.set(SPY_SEND_KEY, v);
+        o.onMailChange?.();
+      })));
+    } else {
+      // Opens OStats' page (the player logs in there); its code comes back to this window once, or is pasted.
+      const open = el('button', 'seg', t('osync.open'));
+      open.type = 'button';
+      open.disabled = osyncBusy;
+      open.addEventListener('click', () => {
+        const popup = doc.defaultView?.open(os.connectUrl, '_blank');
+        const receive = (ev: MessageEvent) => {
+          const data = ev.data as { type?: unknown; authorizeCode?: unknown } | null;
+          if (ev.source !== popup || ev.origin !== OSYNC_ORIGIN || data?.type !== OSYNC_CODE_MESSAGE || typeof data.authorizeCode !== 'string') return;
+          doc.defaultView?.removeEventListener('message', receive);
+          useCode(data.authorizeCode);
+        };
+        doc.defaultView?.addEventListener('message', receive);
+        status = t('osync.opened');
+        draw();
+      });
+      box.append(open);
+      rows.push(row(t('osync.account'), t('osync.offHint'), box));
+      const pasteBox = el('span', 'control');
+      const input = el('input', 'field');
+      input.type = 'password';
+      input.autocomplete = 'off';
+      input.setAttribute('aria-label', t('osync.code'));
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') go.click();
+      });
+      const go = el('button', 'seg', t('osync.useCode'));
+      go.type = 'button';
+      go.disabled = osyncBusy;
+      go.addEventListener('click', () => useCode(input.value));
+      pasteBox.append(input, go);
+      rows.push(row(t('osync.code'), t('osync.codeHint'), pasteBox));
+    }
+    const st = el('div', 'status', status);
+    st.setAttribute('role', 'status');
+    rows.push(st);
+    return rows;
+  };
+
   const ptreRows = (): HTMLElement[] => {
     const lang = doc.documentElement.lang || 'it';
     const key = normalTeamKey(store.get<string>(PTRE_TEAM_KEY, ''));
@@ -814,8 +969,12 @@ export function openSettings(o: SettingsOptions): void {
       body.append(...keyRows());
     } else if (section === 'ptre') {
       body.append(...ptreRows());
+    } else if (section === 'ostats' && o.ostats) {
+      body.append(...ostatsRows(o.ostats));
     } else if (section === 'guide' && o.guide) {
       body.append(...o.guide(draw));
+    } else if (section === 'look' && o.theme) {
+      body.append(themeCards(o.theme));
     } else {
       if (o.backup) {
         const { onExport, onImport, onImportStats } = o.backup;

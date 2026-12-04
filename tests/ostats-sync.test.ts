@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+// OStats Sync (sync.ostats.eu), the alternative to PTRE (Nicola, 2026-12-05): connect with OStats' one-time code,
+// the planets of a player when their sheet opens, one spy report from the spy table's send button. Nothing else.
+import { describe, expect, it, vi } from 'vitest';
+import { GuardError, NetworkGuard } from '../src/core/guard';
+import { MemoryStore, Store } from '../src/core/storage';
+import { exportBackup } from '../src/core/backup';
+import { translator } from '../src/core/i18n';
+import { mergePtrePlanets } from '../src/engines/ptre-galaxy';
+import { SPY_BOARD_KEY, type SpyEntry } from '../src/engines/raids';
+import { mountSpyPanel, SPY_SEND_KEY, sendTarget } from '../src/modules/messages/spy-table';
+import {
+  normalCode, OSYNC_PLANETS_AT_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
+} from '../src/data/ostats-sync';
+
+const GAME = 'https://s808-en.ogame.gameforge.com';
+const HOST = 's808-en.ogame.gameforge.com';
+const API = 'https://sync.ostats.eu/v1/';
+
+/** A guard whose cross-site transport is a mock; `fetchImpl` must never see OStats. */
+const setup = (answer: (url: string, init: RequestInit) => Response = () => new Response('{}')) => {
+  const fetchImpl = vi.fn(async () => new Response('{}'));
+  const cross = vi.fn(async (url: string, init: RequestInit = {}) => answer(url, init));
+  const guard = new NetworkGuard(fetchImpl, GAME, undefined, cross);
+  guard.closePageLoadWindow();
+  const store = new Store(new MemoryStore(), 'x');
+  return { fetchImpl, cross, guard, store, deps: { guard, store, host: HOST, now: () => 10_000_000 } };
+};
+
+const entry = (over: Partial<SpyEntry> = {}): SpyEntry => ({
+  key: '1:476:11', id: '9001', at: Date.UTC(2026, 11, 5, 10), coords: '1:476:11', moon: false, playerId: 5, playerName: 'Bob', statuses: [],
+  activity: 60, res: { metal: 1e6, crystal: 2e5, deuterium: 3e4 }, loot: 0.5, fleetValue: 1000, defValue: -1, apiKey: 'sr-en-808-ab', fleet: { 202: 3 }, ...over,
+});
+
+describe('OStats Sync in the guard', () => {
+  it('lets through only the listed calls, each by its own way, without cookies, through the cross-site transport', async () => {
+    const { guard, cross, fetchImpl } = setup();
+    await guard.request(`${API}ingest/player-planets?universe=s808-en&player_id=5`, 'user-browse', { method: 'GET' });
+    await guard.request(`${API}auth/userscript/exchange`, 'user-sync', { method: 'POST' });
+    await guard.request(`${API}ingest/spy-report`, 'user-sync', { method: 'POST' });
+    expect(cross).toHaveBeenCalledTimes(3);
+    expect(cross.mock.calls[0]![1]).toMatchObject({ credentials: 'omit' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    // Not listed (upload of planets, galaxy), wrong way, or on its own: refused.
+    await expect(guard.request(`${API}ingest/player-planets`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}ingest/galaxy-scan`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}ingest/player-planets?universe=s808-en&player_id=5`, 'user-sync')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}ingest/spy-report`, 'user-browse', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}ingest/spy-report`, 'user-view', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
+    expect(cross).toHaveBeenCalledTimes(3);
+  });
+
+  it('refuses OStats on page load and where there is no cross-site transport (the extension)', async () => {
+    const open = new NetworkGuard(vi.fn(), GAME, undefined, vi.fn());
+    await expect(open.request(`${API}ingest/player-planets?universe=s808-en&player_id=5`, 'page-load')).rejects.toBeInstanceOf(GuardError);
+    const ext = new NetworkGuard(vi.fn(), GAME);
+    ext.closePageLoadWindow();
+    expect(ext.canReachOstatsSync).toBe(false);
+    await expect(ext.request(`${API}auth/userscript/exchange`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
+  });
+});
+
+describe('connecting', () => {
+  it('turns the code into the token, says which game account this is, and keeps the token out of backups', async () => {
+    const { deps, cross, store } = setup((url) => (url.endsWith('exchange') ? new Response(JSON.stringify({ token: 'oo_secret', session: { id: 's1' } })) : new Response('{}')));
+    expect(osyncUniverse(HOST)).toBe('s808-en');
+    expect(osyncConnectUrl(HOST, 'Dalinar')).toBe('https://sync.ostats.eu/connect?source=userscript&label=s808-en+Dalinar+%C2%B7+Future');
+    expect(normalCode(' abc_DEF-123 ')).toBe('abc_DEF-123');
+    expect(normalCode('no spaces allowed')).toBeNull();
+    expect(await osyncConnect(deps, 'code123', { nick: 'Dalinar', playerId: 113250 })).toEqual({ ok: true, message: '' });
+    expect(store.get(OSYNC_TOKEN_KEY, '')).toBe('oo_secret');
+    // No client name: Future does not borrow another tool's.
+    expect(JSON.parse(String(cross.mock.calls[0]![1]!.body))).toEqual({ authorize_code: 'code123', label: 's808-en Dalinar · Future' });
+    expect(cross.mock.calls[1]![0]).toBe(`${API}me/game-identity`);
+    expect(cross.mock.calls[1]![1]!.headers).toMatchObject({ Authorization: 'Bearer oo_secret' });
+    expect(JSON.parse(String(cross.mock.calls[1]![1]!.body))).toEqual({ universe: 's808-en', nick: 'Dalinar', player_id: 113250 });
+    // The token never reaches the guard's log (it travels in a header) nor a backup file.
+    expect(JSON.stringify(deps.guard.log)).not.toContain('oo_secret');
+    const kv = new MemoryStore();
+    new Store(kv, 'future:s808-en:1').set(OSYNC_TOKEN_KEY, 'oo_secret');
+    expect(exportBackup(kv, 1)).not.toContain('oo_secret');
+    // Disconnecting signs the device out on OStats and forgets the token.
+    await osyncDisconnect(deps);
+    expect(cross.mock.calls[2]).toEqual([`${API}auth/userscript/self`, expect.objectContaining({ method: 'DELETE' })]);
+    expect(store.get(OSYNC_TOKEN_KEY, '')).toBe('');
+  });
+
+  it('reports OStats\' refusal in its words', async () => {
+    const { deps, store } = setup(() => new Response(JSON.stringify({ message: 'authorize_code invalid or expired' }), { status: 401 }));
+    expect(await osyncConnect(deps, 'old', { nick: 'Dalinar', playerId: 1 })).toEqual({ ok: false, message: 'authorize_code invalid or expired' });
+    expect(store.get(OSYNC_TOKEN_KEY, '')).toBe('');
+  });
+});
+
+describe('planets of a player', () => {
+  it('asks only when connected, at most hourly per player, and keeps the owned planets', async () => {
+    const roster = [
+      { coords: '1:2:3', player_id: 5, has_moon: true, timestamp_iso: '2026-12-05T09:00:00.000Z' },
+      { coords: '1:2:4', player_id: 5, is_deleted: true, timestamp_iso: '2026-12-05T09:00:00.000Z' },
+      { coords: 'bad', player_id: 5, timestamp_iso: '2026-12-05T09:00:00.000Z' },
+    ];
+    const { deps, cross, store } = setup(() => new Response(JSON.stringify(roster)));
+    expect(await osyncPlayerPlanets(deps, 5)).toBeNull();
+    expect(cross).not.toHaveBeenCalled();
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    const planets = await osyncPlayerPlanets(deps, 5);
+    expect(planets).toEqual([{ coords: '1:2:3', playerId: 5, moon: true, at: Date.parse('2026-12-05T09:00:00.000Z') }]);
+    expect(cross.mock.calls[0]![0]).toBe(`${API}ingest/player-planets?universe=s808-en&player_id=5`);
+    expect(await osyncPlayerPlanets(deps, 5)).toBeNull();
+    expect(cross).toHaveBeenCalledTimes(1);
+    expect(store.get<Record<string, number>>(OSYNC_PLANETS_AT_KEY, {})['5']).toBe(10_000_000);
+    // Into the positions with their own source mark.
+    const merged = mergePtrePlanets({}, planets!, Date.parse('2026-12-05T10:00:00.000Z'), 'ostats');
+    expect(merged?.['1:2:3']).toMatchObject({ player: 5, moon: true, ostats: true });
+    expect(merged?.['1:2:3']?.ptre).toBeUndefined();
+  });
+
+  it('reads the roster under a key too, and forgets a token OStats refuses', async () => {
+    expect(parseOsyncPlanets({ planets: [{ galaxy: 2, system: 3, position: 4, seen_at: 1_796_000_000 }] }, 7)).toEqual([{ coords: '2:3:4', playerId: 7, moon: false, at: 1_796_000_000_000 }]);
+    const { deps, store } = setup(() => new Response('{}', { status: 401 }));
+    store.set(OSYNC_TOKEN_KEY, 'oo_revoked');
+    expect(await osyncPlayerPlanets(deps, 5)).toBeNull();
+    expect(store.get(OSYNC_TOKEN_KEY, '')).toBe('');
+  });
+});
+
+describe('sending a spy report', () => {
+  it('sends that one report as OStats\' own button does, marked as sent by hand', async () => {
+    const { deps, cross, store } = setup();
+    expect(await osyncSendSpy(deps, entry())).toEqual({ ok: false, message: 'no-token' });
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    expect(await osyncSendSpy(deps, entry())).toEqual({ ok: true, message: '' });
+    const body = JSON.parse(String(cross.mock.calls[0]![1]!.body));
+    expect(body.universe_code).toBe('s808-en');
+    expect(body.events).toEqual([spyEvent('s808-en', entry())]);
+    expect(body.events[0]).toMatchObject({
+      source_message_id: '9001', api_key: 'sr-en-808-ab', coords: '1:476:11', target_player_id: 5, target_player_name: 'Bob', target_type: 1,
+      resources_total: 1_230_000, loot_percent: 50, is_active: false, fleet: { 202: 3 }, hidden_fleet: false, hidden_defense: true, shared: true,
+    });
+    expect(body.events[0].activity).toBeUndefined();
+    expect(body.events[0].defense).toBeUndefined();
+    expect(store.get<Record<string, number>>(OSYNC_SENT_KEY, {})['9001']).toBe(10_000_000);
+    expect(spyEvent('s808-en', entry({ activity: 0, moon: true }))).toMatchObject({ activity: 0, is_active: true, target_type: 3 });
+    // A row read before 1.4.0: a fleet value but no units is not known, never sent as "seen, empty".
+    const old = spyEvent('s808-en', entry({ fleet: undefined, fleetValue: 5000, defValue: 0, defense: undefined }));
+    expect(old.fleet).toBeUndefined();
+    expect(old.hidden_fleet).toBeUndefined();
+    expect(old).toMatchObject({ defense: {}, hidden_defense: false });
+  });
+});
+
+describe('the spy table\'s send button: PTRE or OStats', () => {
+  it('goes to the service set up, to the chosen one when both are, and marks the report sent', async () => {
+    document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'x');
+    store.set(SPY_BOARD_KEY, { '1:476:11': entry() });
+    const ptre = vi.fn(async () => ({ ok: true, message: '' }));
+    const ostats = vi.fn(async (e: SpyEntry) => {
+      store.set(OSYNC_SENT_KEY, { [e.id]: 1 });
+      return { ok: true, message: '' };
+    });
+    const spy = { bases: [], researches: {}, classId: 0, server: 's808-en', lang: 'it', ptre, ostats };
+    const o = { doc: document, store, t: translator('it'), locale: 'it', now: () => 61_000, spy };
+    const button = () => document.querySelector<HTMLButtonElement>('.fut-sp-ptre');
+    expect(sendTarget(store, spy)).toBeNull();
+    mountSpyPanel(o);
+    expect(button()).toBeNull();
+    // OStats only.
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    mountSpyPanel(o);
+    expect(button()!.title).toBe('Invia a OStats');
+    button()!.click();
+    await vi.waitFor(() => expect(button()!.classList.contains('ok')).toBe(true));
+    expect(ostats).toHaveBeenCalledWith(expect.objectContaining({ id: '9001' }));
+    expect(button()!.title).toBe('Inviato a OStats');
+    // Both: PTRE unless OStats is chosen.
+    store.set('ptre.teamKey', 'TM-AAAA-BBBB-CCCC-DDDD');
+    expect(sendTarget(store, spy)).toBe('ptre');
+    mountSpyPanel(o);
+    expect(button()!.title).toBe('Salva su PTRE');
+    store.set(SPY_SEND_KEY, 'ostats');
+    expect(sendTarget(store, spy)).toBe('ostats');
+    mountSpyPanel(o);
+    expect(button()!.title).toBe('Inviato a OStats');
+    expect(ptre).not.toHaveBeenCalled();
+  });
+});

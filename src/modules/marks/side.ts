@@ -33,6 +33,7 @@ import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets,
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
+import { osyncPlayerPlanets } from '../../data/ostats-sync';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 
@@ -544,7 +545,7 @@ function ageCell(doc: Document, t: T, seen: Seen | null, now: number, locale: st
   const ms = now - seen.at;
   const { n, unit } = ageParts(ms);
   const el = h(doc, 'span', `age ${ms < HOUR ? 'fresh' : ms < 3 * 86_400_000 ? 'warm' : 'old'}`, t('marks.ago', { n, u: t(`marks.unit.${unit}`) }));
-  el.title = `${new Date(seen.at).toLocaleString(locale)}${seen.ptre ? ' · PTRE' : ''}`;
+  el.title = `${new Date(seen.at).toLocaleString(locale)}${seen.ptre ? ' · PTRE' : seen.ostats ? ' · OStats' : ''}`;
   return el;
 }
 
@@ -589,6 +590,18 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
           refreshSide();
         });
     }
+    // The same from OStats Sync, once the player connected this account to theirs (Settings › OStats): the
+    // planets their teams saw, at most hourly (data/ostats-sync), merged by the same rules as PTRE's.
+    void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id)
+      .catch(() => null)
+      .then((planets) => {
+        if (!planets?.length) return;
+        const next = mergePtrePlanets(store.get<Positions>(POSITIONS_KEY, {}), planets, Date.now(), 'ostats');
+        if (next) {
+          store.set(POSITIONS_KEY, next);
+          refreshSide();
+        }
+      });
     scroll.append(h(doc, 'p', 'empty', t('galaxy.loading')));
     void playerScores(o.guard, store, doc.location.origin, id, Date.now())
       .catch(() => null)

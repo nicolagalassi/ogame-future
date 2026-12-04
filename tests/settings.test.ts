@@ -100,6 +100,47 @@ describe('settings window', () => {
     closeSettings(document);
   });
 
+  it('connects OStats with the pasted code, then offers where the spy table\'s send button goes', async () => {
+    const store = new Store(new MemoryStore(), 'x');
+    let connected = false;
+    const connect = vi.fn(async (code: string) => {
+      connected = code === 'good_code';
+      return connected ? { ok: true, message: '' } : { ok: false, message: 'authorize_code invalid or expired' };
+    });
+    const disconnect = vi.fn(async () => { connected = false; });
+    const w = open(store, { ostats: { available: true, connected: () => connected, connectUrl: 'https://sync.ostats.eu/connect?x', connect, disconnect } });
+    w.tab('OStats').click();
+    expect(w.root.querySelector('.fut-ptre-intro')?.textContent).toContain('tabella spiate');
+    const input = w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!;
+    input.value = 'not a code';
+    w.seg('Usa il codice', 'Codice di collegamento').click();
+    expect(w.root.querySelector('.status')?.textContent).toContain('Codice non valido');
+    expect(connect).not.toHaveBeenCalled();
+    w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!.value = 'wrong_code';
+    w.seg('Usa il codice', 'Codice di collegamento').click();
+    await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('authorize_code invalid'));
+    w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!.value = 'good_code';
+    w.seg('Usa il codice', 'Codice di collegamento').click();
+    await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('Collegato'));
+    // Connected: PTRE or OStats for the send button (PTRE by default), and Disconnect.
+    expect(w.seg('PTRE', 'Pulsante di invio nella tabella spiate').getAttribute('aria-pressed')).toBe('true');
+    w.seg('OStats', 'Pulsante di invio nella tabella spiate').click();
+    expect(store.get('spy.sendTo', '')).toBe('ostats');
+    expect(w.onMailChange).toHaveBeenCalled();
+    w.seg('Scollega', 'Account OStats').click();
+    await vi.waitFor(() => expect(disconnect).toHaveBeenCalled());
+    await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('Scollegato'));
+    closeSettings(document);
+    // Where it cannot work (the extension), the tab says so; without the option, no tab at all.
+    const ext = open(store, { ostats: { available: false, connected: () => false, connectUrl: '', connect, disconnect } });
+    ext.tab('OStats').click();
+    expect(ext.root.textContent).toContain('Non disponibile');
+    closeSettings(document);
+    const none = open(store);
+    expect(Array.from(none.root.querySelectorAll('.tab'), (b) => b.textContent)).not.toContain('OStats');
+    closeSettings(document);
+  });
+
   it('closes with Escape, with no menu view choice left', () => {
     const w = open(new Store(new MemoryStore(), 'x'));
     const names = Array.from(w.root.querySelectorAll('.row .name')).map((n) => n.textContent);

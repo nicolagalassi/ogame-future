@@ -13,7 +13,8 @@ const VERSION = 1;
  * team's data, like a password (AGENTS.md §1.9). 'ostats.key' is the OStats API key that 0.3.222 let
  * the player save (removed in 0.3.223): it may still sit in their storage, so it stays out of backups too.
  */
-const SECRETS = ['ptre.teamKey', 'ostats.key'];
+// 'ostatsSync.token': this device's OStats Sync token (data/ostats-sync), one per device, never copied to another.
+const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token'];
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`));
 
 export interface BackupFile {

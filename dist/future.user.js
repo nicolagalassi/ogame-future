@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.3.1
+// @version      1.6.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -17,11 +17,14 @@
 // @grant        GM_setValue
 // @grant        GM_listValues
 // @grant        GM_deleteValue
+// @grant        GM_xmlhttpRequest
+// @connect      sync.ostats.eu
 // @grant        unsafeWindow
 // @run-at       document-start
 // ==/UserScript==
 // Portions derived from OGLight, Copyright (c) 2019 Oz, MIT License.
 // Includes Barlow Semi Condensed (base64, src/assets/fonts), Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1.
+// Includes Rajdhani (Copyright (c) 2014 Indian Type Foundry) and Nunito (Copyright 2014 The Nunito Project Authors), base64 in src/themes/fonts, SIL Open Font License 1.1.
 
 "use strict";
 (() => {
@@ -365,6 +368,15 @@
     "oglight_get_player_infos.php": "one player's activity and best spy report in the team's data, when the player asks for them"
   };
   var PTRE_BROWSE = /* @__PURE__ */ new Set(["oglight_import_player_activity.php", "api_galaxy_import_infos.php", "api_galaxy_get_infos.php"]);
+  var OSTATS_SYNC_BASE = "https://sync.ostats.eu/v1/";
+  var OSTATS_SYNC_CALLS = {
+    "POST auth/userscript/exchange": "the one-time code the player copied from sync.ostats.eu, turned into this device's token",
+    "POST me/game-identity": "the game account this device is (universe, nickname, player id), right after connecting",
+    "DELETE auth/userscript/self": "disconnecting this device, on the player's click",
+    "GET ingest/player-planets": "a player's planets known to the player's teams, when the player opens that player's sheet",
+    "POST ingest/spy-report": "one spy report the player chose to send to their teams (the spy table's send button)"
+  };
+  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
   function redactUrl(url) {
     return url.replace(/([?&]team_?key=)[^&#]*/gi, "$1***");
   }
@@ -374,14 +386,39 @@
       this.name = "GuardError";
     }
   };
+  function gmTransport() {
+    if (typeof GM_xmlhttpRequest !== "function") return void 0;
+    const gm = GM_xmlhttpRequest;
+    return (url, init = {}) => new Promise((resolve, reject) => {
+      gm({
+        method: init.method ?? "GET",
+        url,
+        headers: init.headers ?? {},
+        data: typeof init.body === "string" ? init.body : void 0,
+        anonymous: true,
+        timeout: 2e4,
+        onload: (r) => {
+          const status = r.status >= 200 && r.status <= 599 ? r.status : 502;
+          resolve(new Response([204, 205, 304].includes(status) ? null : r.responseText ?? "", { status }));
+        },
+        onerror: () => reject(new TypeError("network error")),
+        ontimeout: () => reject(new TypeError("timeout"))
+      });
+    });
+  }
   var NetworkGuard = class {
-    constructor(fetchImpl, gameOrigin, now = () => Date.now()) {
+    constructor(fetchImpl, gameOrigin, now = () => Date.now(), crossSite) {
       this.fetchImpl = fetchImpl;
       this.gameOrigin = gameOrigin;
       this.now = now;
+      this.crossSite = crossSite;
       this.pageLoadOpen = true;
       this.log = [];
       this.sessionQueue = Promise.resolve();
+    }
+    /** Whether OStats Sync can be reached here (not in the browser extension). */
+    get canReachOstatsSync() {
+      return !!this.crossSite;
     }
     /** Called once bootstrap is done: from here on only user-initiated calls pass. */
     closePageLoadWindow() {
@@ -391,7 +428,7 @@
       return this.pageLoadOpen;
     }
     async request(url, reason, init = {}) {
-      const refusal = this.check(url, reason);
+      const refusal = this.check(url, reason, init.method ?? "GET");
       this.log.push({ at: this.now(), url: redactUrl(url), reason, allowed: refusal === null, why: refusal ?? void 0 });
       if (refusal !== null) throw new GuardError(refusal);
       const isGame = this.isGameUrl(url) && !this.isPublicApi(url);
@@ -400,6 +437,7 @@
         credentials: isGame ? "include" : "omit",
         headers: isGame ? { "X-Requested-With": "XMLHttpRequest", ...init.headers ?? {} } : init.headers
       });
+      if (this.isOstatsSync(url)) return this.crossSite(url, { ...init, credentials: "omit" });
       if (!isGame) return send2();
       const run = this.sessionQueue.then(async () => {
         const res = await send2();
@@ -408,15 +446,16 @@
       this.sessionQueue = run.catch(() => void 0);
       return run;
     }
-    check(url, reason) {
+    check(url, reason, method = "GET") {
       if (reason === "page-load" && !this.pageLoadOpen) {
         return "Background call refused: the page has finished loading (AGENTS.md §4).";
       }
       if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url)) {
         return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
       }
+      if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
       if (this.isOutside(url) && !this.isPtre(url)) {
-        return "Call refused: no outside service but the PTRE scripts Future lists (PTRE_SCRIPTS).";
+        return "Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).";
       }
       if (this.isPtre(url) && reason === "page-load") {
         return "Call refused: PTRE only from what the player opens or clicks, never on its own.";
@@ -433,6 +472,21 @@
       }
       return null;
     }
+    /** OStats Sync: a listed call, by the way it is listed for, with the transport that reaches it. */
+    checkOstatsSync(url, reason, method) {
+      const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
+      if (!Object.hasOwn(OSTATS_SYNC_CALLS, call)) return `Call refused: ${call} is not an OStats Sync call Future lists (OSTATS_SYNC_CALLS).`;
+      if (reason === "page-load" || reason === "user-view") return "Call refused: OStats Sync only from what the player opens or clicks, never on its own.";
+      if (reason === "user-browse" !== OSTATS_SYNC_BROWSE.has(call)) {
+        return reason === "user-browse" ? "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE)." : "Call refused: that OStats Sync call goes only as 'user-browse'.";
+      }
+      if (!this.crossSite) return "Call refused: OStats Sync needs the userscript manager's cross-site request (not in the extension).";
+      return null;
+    }
+    isOstatsSync(url) {
+      const u = new URL(url, this.gameOrigin);
+      return `${u.origin}${u.pathname}`.startsWith(OSTATS_SYNC_BASE);
+    }
     isPublicApi(url) {
       return this.isGameUrl(url) && /^\/api\/\w+\.xml$/.test(new URL(url, this.gameOrigin).pathname);
     }
@@ -448,6 +502,146 @@
       return new URL(url, this.gameOrigin).origin === new URL(this.gameOrigin).origin;
     }
   };
+
+  // src/data/ostats-sync.ts
+  var OSYNC_TOKEN_KEY = "ostatsSync.token";
+  var OSYNC_PLANETS_AT_KEY = "ostatsSync.planetsAt";
+  var OSYNC_SENT_KEY = "ostatsSync.sentReports";
+  var SENT_MAX = 500;
+  var OSYNC_CONNECT_PAGE = "https://sync.ostats.eu/connect";
+  var OSYNC_ORIGIN = "https://sync.ostats.eu";
+  var OSYNC_CODE_MESSAGE = "ostatssync:userscript-authorize-code";
+  var PLANETS_EVERY = 36e5;
+  function osyncUniverse(host) {
+    return host.match(/^(s\d+-[a-z]{2})\./i)?.[1]?.toLowerCase() ?? "";
+  }
+  var osyncConnected = (store) => !!store.get(OSYNC_TOKEN_KEY, "");
+  function osyncConnectUrl(host, nick) {
+    const params = new URLSearchParams({ source: "userscript", label: `${osyncUniverse(host)} ${nick} · Future`.slice(0, 80) });
+    return `${OSYNC_CONNECT_PAGE}?${params}`;
+  }
+  function normalCode(text) {
+    const c = text.trim();
+    return /^[A-Za-z0-9_-]{6,200}$/.test(c) ? c : null;
+  }
+  var authed = (token, extra = {}) => ({ Authorization: `Bearer ${token}`, ...extra });
+  var JSON_TYPE = { "Content-Type": "application/json" };
+  var messageOf = (m) => Array.isArray(m) ? m.join(" · ") : typeof m === "string" ? m : "";
+  async function osyncConnect(deps, code, account) {
+    const universe = osyncUniverse(deps.host);
+    if (!universe || !account.nick || !(account.playerId > 0)) return { ok: false, message: "account" };
+    try {
+      const res = await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/exchange`, "user-sync", {
+        method: "POST",
+        headers: JSON_TYPE,
+        body: JSON.stringify({ authorize_code: code, label: `${universe} ${account.nick} · Future`.slice(0, 80) })
+      });
+      const data = await res.json().catch(() => null);
+      const token = data?.token ?? data?.access_token;
+      if (!res.ok || typeof token !== "string" || !token) return { ok: false, message: messageOf(data?.message) || `HTTP ${res.status}` };
+      deps.store.set(OSYNC_TOKEN_KEY, token);
+      await deps.guard.request(`${OSTATS_SYNC_BASE}me/game-identity`, "user-sync", {
+        method: "POST",
+        headers: authed(token, JSON_TYPE),
+        body: JSON.stringify({ universe, nick: account.nick, player_id: account.playerId })
+      }).catch(() => null);
+      return { ok: true, message: "" };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  async function osyncDisconnect(deps) {
+    const token = deps.store.get(OSYNC_TOKEN_KEY, "");
+    deps.store.delete(OSYNC_TOKEN_KEY);
+    deps.store.delete(OSYNC_PLANETS_AT_KEY);
+    if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, "user-sync", { method: "DELETE", headers: authed(token) }).catch(() => null);
+  }
+  function parseOsyncPlanets(data, playerId) {
+    const d = data;
+    const list = Array.isArray(d) ? d : ["planets", "roster", "items", "data", "events"].map((k) => d?.[k]).find(Array.isArray) ?? [];
+    const out = [];
+    for (const raw of list) {
+      if (!raw || typeof raw !== "object" || raw.is_deleted === true || raw.deleted === true) continue;
+      const coords = typeof raw.coords === "string" ? raw.coords : [raw.galaxy, raw.system, raw.position].every((x) => Number(x) > 0) ? `${raw.galaxy}:${raw.system}:${raw.position}` : "";
+      const owner = Number(raw.player_id ?? playerId);
+      const when = raw.timestamp_iso ?? raw.seen_at ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
+      const at = typeof when === "number" ? when < 1e12 ? when * 1e3 : when : Date.parse(String(when ?? ""));
+      if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
+      out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
+    }
+    return out;
+  }
+  async function osyncPlayerPlanets(deps, playerId) {
+    const token = deps.store.get(OSYNC_TOKEN_KEY, "");
+    const universe = osyncUniverse(deps.host);
+    if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return null;
+    const now = deps.now?.() ?? Date.now();
+    const asked = deps.store.get(OSYNC_PLANETS_AT_KEY, {});
+    if (now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
+    deps.store.set(OSYNC_PLANETS_AT_KEY, Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY)));
+    const params = new URLSearchParams({ universe, player_id: String(playerId) });
+    const res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/player-planets?${params}`, "user-browse", { method: "GET", headers: authed(token) });
+    if (res.status === 401) {
+      deps.store.delete(OSYNC_TOKEN_KEY);
+      return null;
+    }
+    if (!res.ok) return null;
+    return parseOsyncPlanets(await res.json().catch(() => null), playerId);
+  }
+  function units(kind, value, list) {
+    const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
+    if (value < 0) return { [hidden]: true };
+    if (list) return { [kind]: list, [hidden]: false };
+    return value === 0 ? { [kind]: {}, [hidden]: false } : {};
+  }
+  function spyEvent(universe, e) {
+    const res = e.res.metal + e.res.crystal + e.res.deuterium;
+    return {
+      universe_code: universe,
+      timestamp_iso: new Date(e.at).toISOString(),
+      source_message_id: e.id,
+      ...e.apiKey ? { api_key: e.apiKey } : {},
+      coords: e.coords,
+      target_player_id: e.playerId,
+      target_player_name: e.playerName,
+      target_type: e.moon ? 3 : 1,
+      resources_total: res,
+      metal: e.res.metal,
+      crystal: e.res.crystal,
+      deuterium: e.res.deuterium,
+      loot_percent: Math.round(e.loot * 100),
+      // Future keeps 0 = active now, 60 = nothing seen; OStats wants the minutes only when recent.
+      ...e.activity < 60 ? { activity: e.activity } : {},
+      is_active: e.activity < 60,
+      ...units("fleet", e.fleetValue, e.fleet),
+      ...units("defense", e.defValue, e.defense),
+      shared: true
+    };
+  }
+  async function osyncSendSpy(deps, e) {
+    const token = deps.store.get(OSYNC_TOKEN_KEY, "");
+    const universe = osyncUniverse(deps.host);
+    if (!token) return { ok: false, message: "no-token" };
+    if (!universe || !e.id || !(e.playerId > 0)) return { ok: false, message: "report" };
+    try {
+      const res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/spy-report`, "user-sync", {
+        method: "POST",
+        headers: authed(token, JSON_TYPE),
+        body: JSON.stringify({ universe_code: universe, events: [spyEvent(universe, e)] })
+      });
+      if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        return { ok: false, message: res.status === 401 ? "no-token" : messageOf(data?.message) || `HTTP ${res.status}` };
+      }
+      const now = deps.now?.() ?? Date.now();
+      const all2 = { ...deps.store.get(OSYNC_SENT_KEY, {}), [e.id]: now };
+      deps.store.set(OSYNC_SENT_KEY, Object.fromEntries(Object.entries(all2).sort((a, b) => a[1] - b[1]).slice(-SENT_MAX)));
+      return { ok: true, message: "" };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  }
 
   // src/core/storage.ts
   var GMStore = class {
@@ -563,7 +757,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key"];
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token"];
   var secret = (key) => SECRETS.some((s) => key.endsWith(`:${s}`));
   function exportBackup(kv, now) {
     const data = {};
@@ -624,8 +818,8 @@
   }
   function signature(e) {
     if (e.summary || e.combat || e.debris || e.kind !== "expedition") return "";
-    const units = (u) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(",");
-    return [e.at, e.coords ?? "", e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units(e.ships), units(e.lost), e.item ?? ""].join("|");
+    const units3 = (u) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(",");
+    return [e.at, e.coords ?? "", e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units3(e.ships), units3(e.lost), e.item ?? ""].join("|");
   }
   function dedupe(journal) {
     const seen2 = /* @__PURE__ */ new Set();
@@ -713,9 +907,9 @@
     if (entries.length > MAX_ENTRIES) entries.sort((a, b) => b[1].at - a[1].at).splice(MAX_ENTRIES);
     return entries.length === Object.keys(journal).length ? journal : Object.fromEntries(entries);
   }
-  function unitsValue(units) {
+  function unitsValue(units3) {
     const out = ZERO();
-    for (const [id, n] of Object.entries(units)) {
+    for (const [id, n] of Object.entries(units3)) {
       const c = rawCost(Number(id), 1);
       out.metal += c.metal * n;
       out.crystal += c.crystal * n;
@@ -1230,7 +1424,7 @@
     return e.status === "expired" && events.some((ev) => ev.kind === "collect" && ev.entry === e.id) ? "collected" : e.status;
   }
   var noTotals = () => ({ rolled: 0, lowRolls: 0, collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
-  var unitsMsu = (units) => msu(unitsValue(Object.fromEntries(Object.entries(units).map(([k, n]) => [Number(k), n]))));
+  var unitsMsu = (units3) => msu(unitsValue(Object.fromEntries(Object.entries(units3).map(([k, n]) => [Number(k), n]))));
   function orionTotals(events, shipOf) {
     const t = noTotals();
     for (const ev of events) {
@@ -1279,9 +1473,9 @@
   }
   var balance = (t) => t.gain + t.gotMsu - t.lostMsu - t.fuelMsu;
   function balanceRes(t) {
-    const units = (u) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
-    const got = units(t.got);
-    const lost = units(t.lost);
+    const units3 = (u) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
+    const got = units3(t.got);
+    const lost = units3(t.lost);
     return {
       metal: t.res.metal + got.metal - lost.metal,
       crystal: t.res.crystal + got.crystal - lost.crystal,
@@ -2686,6 +2880,33 @@
     "exp.raidAvg": "a raid",
     "exp.raidTargets": "Bersagli migliori",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano. È lo stesso servizio a cui si collegano OGameOne, OGLight, Infinity e AGR.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, al massimo una volta l'ora per giocatore, come con PTRE.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
+    "osync.account": "Account OStats",
+    "osync.offHint": "Apre OStats in una nuova scheda: accedi e conferma. Il codice torna qui da solo; se non torna, copialo e incollalo qui sotto.",
+    "osync.open": "Collega",
+    "osync.opened": "Accedi su OStats nella scheda che si è aperta e conferma.",
+    "osync.code": "Codice di collegamento",
+    "osync.codeHint": "Il codice che OStats mostra dopo l'accesso. Vale un minuto.",
+    "osync.useCode": "Usa il codice",
+    "osync.codeBad": "Codice non valido: copia di nuovo quello che mostra OStats.",
+    "osync.connecting": "Collegamento in corso…",
+    "osync.connected": "Collegato. I pianeti arrivano quando apri la scheda di un giocatore.",
+    "osync.failed": "Collegamento non riuscito: {message}",
+    "osync.noAccount": "apri il gioco con il tuo account",
+    "osync.on": "Collegato",
+    "osync.onHint": "La scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto su OStats. Scollegando, questo dispositivo esce anche da OStats.",
+    "osync.disconnect": "Scollega",
+    "osync.disconnected": "Scollegato: Future non chiede più niente a OStats.",
+    "osync.save": "Invia a OStats",
+    "osync.saving": "Invio a OStats…",
+    "osync.saved": "Inviato a OStats",
+    "osync.saveFailed": "Invio a OStats non riuscito: {message}",
+    "osync.noToken": "collega OStats in Impostazioni › OStats",
+    "osync.sendTo": "Pulsante di invio nella tabella spiate",
+    "osync.sendToHint": "Dove va il rapporto quando clicchi invia, se sono collegati sia PTRE sia OStats.",
+    "osync.unavailable": "Non disponibile",
+    "osync.unavailableHint": "Nella versione estensione Future non può chiamare OStats Sync, perché OStats non accetta chiamate dalla pagina del gioco. Usa la versione userscript (Tampermonkey).",
     "ptre.consent": "PTRE (ptre.chez.gg) è il database del tuo team: rapporti di spionaggio, attività e pianeti dei giocatori, raccolti dai membri del team.\nCon la team key Future invia a PTRE solo quello che scegli tu con un click, come fa OGLight: un rapporto di spionaggio dalla tabella spiate (solo il suo id API); id e nome di un giocatore quando apri le sue info PTRE nella scheda; id e nome dei giocatori con la bandierina PTRE quando sincronizzi i bersagli. Ogni invio porta la team key, il tuo universo e la versione di Future. Senza key non parte niente. Con «Invii mentre giochi» acceso parte anche quello descritto sotto.\nLa key resta in questo browser e non finisce nei backup.",
     "ptre.open": "Apri PTRE",
     "ptre.key": "Team key",
@@ -2842,7 +3063,17 @@
     "fleet.copy.same": "uguale",
     "fleet.copy.onlyEmpty": "Solo vuote",
     "fleet.copy.go": "Copia sui corpi scelti ({n})",
-    "fleet.copy.clear": "Svuota sui corpi scelti ({n})"
+    "fleet.copy.clear": "Svuota sui corpi scelti ({n})",
+    "settings.section.look": "Aspetto",
+    "settings.themeHint": "Cambia colori, angoli, contorni e caratteri di tutto Future, in ogni universo di questo browser. Il gioco resta com'è.",
+    "theme.plancia": "Plancia",
+    "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
+    "theme.terminale": "Terminale",
+    "theme.terminale.desc": "Uno schermo a fosfori: righe di scansione, maiuscole monospazio che brillano, un prompt davanti ai titoli, riquadri tratteggiati.",
+    "theme.nebula": "Nebula",
+    "theme.nebula.desc": "Un sogno: nuvole viola e rosa, riquadri tondi che galleggiano, lettere morbide con una stella, bottone sfumato.",
+    "theme.neon": "Neon",
+    "theme.neon.desc": "Una sala giochi notturna: vetro sulla pagina sfocata, alone ciano su finestra e righe, schede a pillola, maiuscole tecniche luminose."
   };
 
   // src/i18n/en.json
@@ -3976,6 +4207,33 @@
     "exp.raidAvg": "per raid",
     "exp.raidTargets": "Best targets",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it. OGameOne, OGLight, Infinity and AGR connect to the same service.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, at most once an hour per player, as with PTRE.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
+    "osync.account": "OStats account",
+    "osync.offHint": "Opens OStats in a new tab: log in and confirm. The code comes back here by itself; if it does not, copy it and paste it below.",
+    "osync.open": "Connect",
+    "osync.opened": "Log in to OStats in the tab that opened and confirm.",
+    "osync.code": "Connection code",
+    "osync.codeHint": "The code OStats shows after you log in. It lasts one minute.",
+    "osync.useCode": "Use the code",
+    "osync.codeBad": "Invalid code: copy again the one OStats shows.",
+    "osync.connecting": "Connecting…",
+    "osync.connected": "Connected. Planets arrive when you open a player's sheet.",
+    "osync.failed": "Connection failed: {message}",
+    "osync.noAccount": "open the game with your account",
+    "osync.on": "Connected",
+    "osync.onHint": "A player's sheet also shows the planets your teams saw on OStats. Disconnecting also signs this device out of OStats.",
+    "osync.disconnect": "Disconnect",
+    "osync.disconnected": "Disconnected: Future asks OStats nothing any more.",
+    "osync.save": "Send to OStats",
+    "osync.saving": "Sending to OStats…",
+    "osync.saved": "Sent to OStats",
+    "osync.saveFailed": "Sending to OStats failed: {message}",
+    "osync.noToken": "connect OStats in Settings › OStats",
+    "osync.sendTo": "Send button in the spy table",
+    "osync.sendToHint": "Where the report goes when you click send, if both PTRE and OStats are connected.",
+    "osync.unavailable": "Not available",
+    "osync.unavailableHint": "In the extension Future cannot call OStats Sync, because OStats does not accept calls from the game page. Use the userscript (Tampermonkey).",
     "ptre.consent": "PTRE (ptre.chez.gg) is your team's database: spy reports, activity and players' planets, gathered by the team's members.\nWith the team key Future sends PTRE only what you choose with a click, as OGLight does: a spy report from the spy table (its API id only); a player's id and name when you open their PTRE info on the sheet; id and name of the players flagged PTRE when you sync the targets. Every call carries the team key, your universe and Future's version. Without a key nothing is sent. With «Send while playing» on, what is described below goes too.\nThe key stays in this browser and never goes into a backup.",
     "ptre.open": "Open PTRE",
     "ptre.key": "Team key",
@@ -4132,7 +4390,17 @@
     "fleet.copy.same": "same",
     "fleet.copy.onlyEmpty": "Only empty",
     "fleet.copy.go": "Copy to the bodies picked ({n})",
-    "fleet.copy.clear": "Clear on the bodies picked ({n})"
+    "fleet.copy.clear": "Clear on the bodies picked ({n})",
+    "settings.section.look": "Look",
+    "settings.themeHint": "Changes the colours, corners, outlines and lettering of all of Future, in every universe of this browser. The game itself stays as it is.",
+    "theme.plancia": "Board",
+    "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
+    "theme.terminale": "Terminal",
+    "theme.terminale.desc": "A phosphor screen: scanlines, glowing monospace capitals, a prompt before titles, dashed zones.",
+    "theme.nebula": "Nebula",
+    "theme.nebula.desc": "A dream: violet and pink clouds, round floating zones, soft letters with a star, a gradient button.",
+    "theme.neon": "Neon",
+    "theme.neon.desc": "A night arcade: glass over the blurred page, cyan glow on the window and rows, pill tabs, glowing technical capitals."
   };
 
   // src/i18n/fr.json
@@ -5266,6 +5534,33 @@
     "exp.raidAvg": "par raid",
     "exp.raidTargets": "Meilleures cibles",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent. OGameOne, OGLight, Infinity et AGR se connectent au même service.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, au plus une fois par heure et par joueur, comme avec PTRE.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
+    "osync.account": "Compte OStats",
+    "osync.offHint": "Ouvre OStats dans un nouvel onglet : connectez-vous et confirmez. Le code revient ici tout seul ; sinon, copiez-le et collez-le ci-dessous.",
+    "osync.open": "Connecter",
+    "osync.opened": "Connectez-vous à OStats dans l’onglet ouvert et confirmez.",
+    "osync.code": "Code de connexion",
+    "osync.codeHint": "Le code qu’OStats affiche après la connexion. Il vaut une minute.",
+    "osync.useCode": "Utiliser le code",
+    "osync.codeBad": "Code non valide : copiez à nouveau celui qu’affiche OStats.",
+    "osync.connecting": "Connexion…",
+    "osync.connected": "Connecté. Les planètes arrivent quand vous ouvrez la fiche d’un joueur.",
+    "osync.failed": "Échec de la connexion : {message}",
+    "osync.noAccount": "ouvrez le jeu avec votre compte",
+    "osync.on": "Connecté",
+    "osync.onHint": "La fiche d’un joueur affiche aussi les planètes vues par vos équipes sur OStats. Se déconnecter déconnecte aussi cet appareil d’OStats.",
+    "osync.disconnect": "Déconnecter",
+    "osync.disconnected": "Déconnecté : Future ne demande plus rien à OStats.",
+    "osync.save": "Envoyer à OStats",
+    "osync.saving": "Envoi à OStats…",
+    "osync.saved": "Envoyé à OStats",
+    "osync.saveFailed": "Échec de l’envoi à OStats : {message}",
+    "osync.noToken": "connectez OStats dans Paramètres › OStats",
+    "osync.sendTo": "Bouton d’envoi du tableau d’espionnage",
+    "osync.sendToHint": "Où va le rapport quand vous cliquez sur envoyer, si PTRE et OStats sont tous deux connectés.",
+    "osync.unavailable": "Indisponible",
+    "osync.unavailableHint": "Dans l’extension, Future ne peut pas appeler OStats Sync, car OStats n’accepte pas les appels depuis la page du jeu. Utilisez le userscript (Tampermonkey).",
     "ptre.consent": "PTRE (ptre.chez.gg) est la base de données de ton équipe : rapports d'espionnage, activité et planètes des joueurs, réunis par les membres de l'équipe.\nAvec la team key, Future n'envoie à PTRE que ce que tu choisis d'un clic, comme OGLight : un rapport d'espionnage depuis le tableau des espionnages (seulement son id API) ; l'id et le nom d'un joueur quand tu ouvres ses infos PTRE sur sa fiche ; l'id et le nom des joueurs marqués PTRE quand tu synchronises les cibles. Chaque envoi porte la team key, ton univers et la version de Future. Sans key, rien ne part. Avec «Envoyer en jouant» allumé, ce qui est décrit plus bas part aussi.\nLa key reste dans ce navigateur et ne va jamais dans une sauvegarde.",
     "ptre.open": "Ouvrir PTRE",
     "ptre.key": "Team key",
@@ -5422,7 +5717,17 @@
     "fleet.copy.same": "identique",
     "fleet.copy.onlyEmpty": "Seulement vides",
     "fleet.copy.go": "Copier sur les corps choisis ({n})",
-    "fleet.copy.clear": "Vider sur les corps choisis ({n})"
+    "fleet.copy.clear": "Vider sur les corps choisis ({n})",
+    "settings.section.look": "Apparence",
+    "settings.themeHint": "Change les couleurs, les angles, les contours et les caractères de tout Future, dans chaque univers de ce navigateur. Le jeu reste tel quel.",
+    "theme.plancia": "Plateau",
+    "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
+    "theme.terminale": "Terminal",
+    "theme.terminale.desc": "Un écran à phosphore : lignes de balayage, capitales à chasse fixe lumineuses, une invite avant les titres, zones en pointillés.",
+    "theme.nebula": "Nébuleuse",
+    "theme.nebula.desc": "Un rêve : nuages violets et roses, zones rondes flottantes, lettres douces avec une étoile, bouton en dégradé.",
+    "theme.neon": "Néon",
+    "theme.neon.desc": "Une salle d'arcade de nuit : verre sur la page floutée, halo cyan sur la fenêtre et les lignes, onglets en pilule, capitales techniques lumineuses."
   };
 
   // src/i18n/de.json
@@ -6556,6 +6861,33 @@
     "exp.raidAvg": "pro Raid",
     "exp.raidTargets": "Beste Ziele",
     "settings.section.ptre": "PTRE",
+    "settings.section.ostats": "OStats",
+    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen. OGameOne, OGLight, Infinity und AGR verbinden sich mit demselben Dienst.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, höchstens einmal pro Stunde und Spieler, wie bei PTRE.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
+    "osync.account": "OStats-Konto",
+    "osync.offHint": "Öffnet OStats in einem neuen Tab: anmelden und bestätigen. Der Code kommt von selbst hierher; sonst kopiere ihn und füge ihn unten ein.",
+    "osync.open": "Verbinden",
+    "osync.opened": "Melde dich im geöffneten Tab bei OStats an und bestätige.",
+    "osync.code": "Verbindungscode",
+    "osync.codeHint": "Der Code, den OStats nach der Anmeldung zeigt. Er gilt eine Minute.",
+    "osync.useCode": "Code verwenden",
+    "osync.codeBad": "Ungültiger Code: kopiere den von OStats gezeigten erneut.",
+    "osync.connecting": "Verbinde…",
+    "osync.connected": "Verbunden. Die Planeten kommen, wenn du das Blatt eines Spielers öffnest.",
+    "osync.failed": "Verbindung fehlgeschlagen: {message}",
+    "osync.noAccount": "öffne das Spiel mit deinem Konto",
+    "osync.on": "Verbunden",
+    "osync.onHint": "Das Blatt eines Spielers zeigt auch die Planeten, die deine Teams auf OStats gesehen haben. Trennen meldet dieses Gerät auch bei OStats ab.",
+    "osync.disconnect": "Trennen",
+    "osync.disconnected": "Getrennt: Future fragt OStats nichts mehr.",
+    "osync.save": "An OStats senden",
+    "osync.saving": "Sende an OStats…",
+    "osync.saved": "An OStats gesendet",
+    "osync.saveFailed": "Senden an OStats fehlgeschlagen: {message}",
+    "osync.noToken": "verbinde OStats unter Einstellungen › OStats",
+    "osync.sendTo": "Senden-Knopf der Spionagetabelle",
+    "osync.sendToHint": "Wohin der Bericht geht, wenn du auf Senden klickst und PTRE und OStats beide verbunden sind.",
+    "osync.unavailable": "Nicht verfügbar",
+    "osync.unavailableHint": "In der Erweiterung kann Future OStats Sync nicht aufrufen, da OStats keine Aufrufe von der Spielseite annimmt. Nutze das Userscript (Tampermonkey).",
     "ptre.consent": "PTRE (ptre.chez.gg) ist die Datenbank deines Teams: Spionageberichte, Aktivität und Planeten der Spieler, gesammelt von den Mitgliedern.\nMit dem Team Key sendet Future an PTRE nur, was du mit einem Klick wählst, wie OGLight: einen Spionagebericht aus der Spionagetabelle (nur seine API-ID); ID und Name eines Spielers, wenn du seine PTRE-Infos im Steckbrief öffnest; ID und Name der Spieler mit der PTRE-Flagge, wenn du die Ziele synchronisierst. Jede Anfrage trägt den Team Key, dein Universum und die Version von Future. Ohne Key wird nichts gesendet. Mit «Beim Spielen senden» an geht auch das unten Beschriebene.\nDer Key bleibt in diesem Browser und kommt in kein Backup.",
     "ptre.open": "PTRE öffnen",
     "ptre.key": "Team Key",
@@ -6712,7 +7044,17 @@
     "fleet.copy.same": "gleich",
     "fleet.copy.onlyEmpty": "Nur leere",
     "fleet.copy.go": "Auf die gewählten Körper kopieren ({n})",
-    "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})"
+    "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})",
+    "settings.section.look": "Aussehen",
+    "settings.themeHint": "Ändert Farben, Ecken, Konturen und Schrift von ganz Future, in jedem Universum dieses Browsers. Das Spiel selbst bleibt, wie es ist.",
+    "theme.plancia": "Spielbrett",
+    "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
+    "theme.terminale": "Terminal",
+    "theme.terminale.desc": "Ein Phosphorbildschirm: Scanlines, leuchtende Großbuchstaben in Festbreite, ein Prompt vor Titeln, gestrichelte Felder.",
+    "theme.nebula": "Nebel",
+    "theme.nebula.desc": "Ein Traum: violette und rosa Wolken, runde schwebende Felder, weiche Schrift mit Stern, Knopf im Farbverlauf.",
+    "theme.neon": "Neon",
+    "theme.neon.desc": "Eine nächtliche Spielhalle: Glas über der unscharfen Seite, cyanfarbener Schein um Fenster und Zeilen, Reiter als Pillen, leuchtende technische Großbuchstaben."
   };
 
   // src/core/i18n.ts
@@ -7606,7 +7948,7 @@
     return r.data !== null && r.data.code !== void 0 && r.data.code !== "net";
   }
   var PLANETS_AT_KEY = "ptre.planetsAt";
-  var PLANETS_EVERY = 36e5;
+  var PLANETS_EVERY2 = 36e5;
   var ASTRO_KEY = "ptre.astro";
   function noteAstro(db, playerId, level2, at, spy = false) {
     if (!playerId || !(level2 > 0) || !(at > 0) || (db[String(playerId)]?.at ?? 0) >= at) return null;
@@ -7616,8 +7958,8 @@
   async function ptrePlayerPlanets(deps, playerId) {
     const now = deps.now?.() ?? Date.now();
     const asked = deps.store.get(PLANETS_AT_KEY, {});
-    if (!ptreAutoOn(deps.store) || now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
-    const next = Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY));
+    if (!ptreAutoOn(deps.store) || now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY2) return null;
+    const next = Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY2));
     deps.store.set(PLANETS_AT_KEY, next);
     const r = await ptreCall(deps, "api_galaxy_get_infos.php", { player_id: String(playerId) }, {}, "user-browse");
     const list = r.ok && Array.isArray(r.data?.galaxy_array) ? r.data.galaxy_array : [];
@@ -8246,13 +8588,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/core/format.ts
   function formatUnits(value, locale = "it") {
     const abs = Math.abs(value);
-    const units = [
+    const units3 = [
       [1e12, "T"],
       [1e9, "G"],
       [1e6, "M"],
       [1e3, "k"]
     ];
-    for (const [size, suffix] of units) {
+    for (const [size, suffix] of units3) {
       if (abs >= size * 0.9995) {
         const n = value / size;
         const digits = Math.abs(n) >= 100 ? 0 : 1;
@@ -8815,7 +9157,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return { player_id: m.sourceId, teamkey: teamKey, galaxy, system, position, spy_message_ts: m.at, moon: { activity: "*" }, activity: "*" };
   }
   var PTRE_MARGIN = 10 * 6e4;
-  function mergePtrePlanets(db, planets, now = Date.now()) {
+  function mergePtrePlanets(db, planets, now = Date.now(), source = "ptre") {
     let next = null;
     for (const p of planets) {
       const mine = db[p.coords];
@@ -8829,7 +9171,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       if (mine && p.at <= mine.at + PTRE_MARGIN) continue;
       next ?? (next = { ...db });
-      next[p.coords] = { player: p.playerId, name: "", moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, ptre: true };
+      next[p.coords] = { player: p.playerId, name: "", moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, [source]: true };
     }
     return next;
   }
@@ -9432,7 +9774,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const ms = now - seen2.at;
     const { n, unit } = ageParts(ms);
     const el9 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el9.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : ""}`;
+    el9.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
     return el9;
   }
   function coordsButton(doc, t, coords, fresh = false) {
@@ -9468,6 +9810,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
           refreshSide();
         });
       }
+      void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id).catch(() => null).then((planets) => {
+        if (!planets?.length) return;
+        const next = mergePtrePlanets(store.get(POSITIONS_KEY, {}), planets, Date.now(), "ostats");
+        if (next) {
+          store.set(POSITIONS_KEY, next);
+          refreshSide();
+        }
+      });
       scroll.append(h(doc, "p", "empty", t("galaxy.loading")));
       void playerScores(o.guard, store, doc.location.origin, id, Date.now()).catch(() => null).then((fresh) => {
         sheetData.set(id, fresh);
@@ -11250,6 +11600,268 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return wrap;
   }
 
+  // src/themes/fonts/rajdhani-600.woff2
+  var rajdhani_600_default = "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";
+
+  // src/themes/fonts/nunito-700.woff2
+  var nunito_700_default = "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";
+
+  // src/themes/index.ts
+  var THEME_KEY = "theme";
+  var STYLE_ID3 = "fut-theme";
+  var FONTS_ID = "fut-theme-fonts";
+  var SYSTEM = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  var MONO = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
+  var RAJDHANI = `'Future Rajdhani', ${SYSTEM}`;
+  var NUNITO = `'Future Nunito', ${SYSTEM}`;
+  var face = (family, data) => `@font-face { font-family: '${family}'; font-style: normal; font-weight: 400 900; font-display: swap; src: url(data:font/woff2;base64,${data}) format('woff2'); }`;
+  var FONT_FACES = `${face("Future Rajdhani", rajdhani_600_default)}
+${face("Future Nunito", nunito_700_default)}`;
+  var TERMINALE = {
+    bg: "#070F0D",
+    surface: "#0F1C19",
+    raised: "#0B1513",
+    band: "#0C1A17",
+    "band-2": "#12241F",
+    "band-hover": "#183229",
+    line: "#1D332D",
+    "line-soft": "#152622",
+    faint: "#3B544C",
+    "line-strong": "#27443C",
+    "line-hover": "#3F665B",
+    "accent-line": "#1F7A68",
+    hover: "#13271F",
+    text: "#D8F5EC",
+    "text-2": "#BBDFD4",
+    label: "#93BDB1",
+    muted: "#86B0A4",
+    quiet: "#7AA498",
+    "on-band": "#C2E7DC",
+    accent: "#3EE6C1",
+    "accent-hi": "#80F2D9",
+    "on-accent": "#03110D",
+    "accent-soft": "#0F2B24",
+    link: "#72D4E9",
+    selection: "#1E5446",
+    tile: "#6FA59A",
+    veil: "#06110E",
+    signal: "#3EE6C1",
+    chip: "#12241F",
+    "page-fill": "repeating-linear-gradient(0deg, rgba(62,230,193,0.035) 0 1px, transparent 1px 3px), #08110F",
+    "page-heading": MONO,
+    scrim: "rgba(1,6,4,0.86)",
+    "shadow-panel": "0 0 0 1px #2E5248, 0 0 40px rgba(62,230,193,0.1), 0 24px 64px rgba(0,0,0,0.75)",
+    round: "0",
+    "panel-outline": "1px solid #27443C",
+    "panel-fill": "repeating-linear-gradient(0deg, rgba(62,230,193,0.045) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 0%, #0E1F1B, #08110F)",
+    "band-fill": "linear-gradient(180deg, #0F221D, #0A1714)",
+    "zone-fill": "rgba(15,28,25,0.85)",
+    "zone-outline": "1px dashed #2E5248",
+    heading: MONO,
+    "display-case": "uppercase",
+    "display-tracking": "0.08em",
+    "heading-glow": "0 0 6px rgba(62,230,193,0.55)",
+    "heading-mark": '"> "',
+    "tab-gap": "0",
+    "tab-radius": "0",
+    "tab-fill": "transparent",
+    "tab-fill-on": "rgba(62,230,193,0.1)",
+    "tab-mark": "-2px",
+    "tab-shadow-on": "0 8px 14px -10px rgba(62,230,193,0.9)",
+    "act-fill": "transparent",
+    "act-text": "#3EE6C1",
+    "act-fill-hover": "rgba(62,230,193,0.12)",
+    "act-shadow": "0 0 8px rgba(62,230,193,0.35), inset 0 0 8px rgba(62,230,193,0.15)",
+    "row-fill": "linear-gradient(90deg, #0B1513, #0E1C18)"
+  };
+  var NEBULA = {
+    bg: "#110E1B",
+    surface: "#1C172E",
+    raised: "#161224",
+    band: "#1D1633",
+    "band-2": "#271E43",
+    "band-hover": "#322857",
+    line: "#2B2444",
+    "line-soft": "#211B37",
+    faint: "#4D4570",
+    "line-strong": "#3A3160",
+    "line-hover": "#5E5390",
+    "accent-line": "#6E4FB8",
+    hover: "#241D3C",
+    text: "#EEE9FA",
+    "text-2": "#D6CFEA",
+    label: "#B3AACB",
+    muted: "#A59CBE",
+    quiet: "#968DB1",
+    "on-band": "#DCD5F0",
+    accent: "#B48CFF",
+    "accent-hi": "#CDB2FF",
+    "on-accent": "#1A0F33",
+    "accent-soft": "#2A2048",
+    link: "#A3BBFF",
+    selection: "#43327A",
+    tile: "#9A88C8",
+    veil: "#140F22",
+    signal: "#B48CFF",
+    chip: "#271E43",
+    "page-fill": "radial-gradient(120% 90% at 100% 0%, rgba(180,140,255,0.14), transparent 60%), #120E20",
+    "page-heading": NUNITO,
+    scrim: "rgba(12,6,24,0.62)",
+    "scrim-blur": "blur(6px)",
+    "shadow-panel": "0 30px 90px rgba(20,6,50,0.8), 0 0 0 1px rgba(180,140,255,0.18)",
+    round: "2.2",
+    "panel-fill": "radial-gradient(120% 70% at 100% 0%, rgba(180,140,255,0.22), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgba(255,138,216,0.14), transparent 65%), #161224",
+    "band-fill": "linear-gradient(100deg, #2A1D52, #1D1633 55%, #2E1A45)",
+    "zone-fill": "linear-gradient(160deg, rgba(38,30,66,0.92), rgba(26,21,48,0.92))",
+    "zone-radius": "16px",
+    "zone-shadow": "0 10px 28px rgba(8,2,24,0.55)",
+    heading: NUNITO,
+    "display-tracking": "0.01em",
+    "heading-glow": "0 0 14px rgba(180,140,255,0.45)",
+    "heading-mark": '"✦ "',
+    "tabs-pad": "6px 14px 0",
+    "tab-gap": "4px",
+    "tab-radius": "14px 14px 0 0",
+    "tab-fill": "rgba(39,30,67,0.6)",
+    "tab-fill-on": "#1F1838",
+    "tab-shadow-on": "0 -8px 18px -8px rgba(255,138,216,0.7)",
+    "act-fill": "linear-gradient(90deg, #B48CFF, #FF8AD8)",
+    "act-text": "#1A0F33",
+    "act-fill-hover": "linear-gradient(90deg, #CDB2FF, #FFA8E2)",
+    "act-shadow": "0 4px 14px rgba(255,138,216,0.35)",
+    "row-fill": "linear-gradient(90deg, #1D1633, #161224)"
+  };
+  var NEON = {
+    bg: "#070B18",
+    surface: "#0F1730",
+    raised: "#0B1124",
+    band: "#0C1430",
+    "band-2": "#131D40",
+    "band-hover": "#1B2856",
+    line: "#1C2A50",
+    "line-soft": "#141F3E",
+    faint: "#3A4A78",
+    "line-strong": "#25386A",
+    "line-hover": "#3D5A9A",
+    "accent-line": "#1592AE",
+    hover: "#142043",
+    text: "#EAF6FF",
+    "text-2": "#CFE0F5",
+    label: "#A3B8D8",
+    muted: "#97ADCF",
+    quiet: "#8CA2C6",
+    "on-band": "#D4E4F7",
+    accent: "#22D3EE",
+    "accent-hi": "#7DEBFA",
+    "on-accent": "#03141C",
+    "accent-soft": "#0A2A3E",
+    link: "#C08BFF",
+    selection: "#1B4A6B",
+    tile: "#6E8CC4",
+    veil: "#060A16",
+    signal: "#22D3EE",
+    chip: "#131D40",
+    "page-fill": "linear-gradient(160deg, #0E1634, #080A1C)",
+    "page-heading": RAJDHANI,
+    scrim: "rgba(4,4,20,0.55)",
+    "scrim-blur": "blur(3px)",
+    "shadow-panel": "0 0 0 1px rgba(34,211,238,0.7), 0 0 24px rgba(34,211,238,0.35), 0 0 80px rgba(192,139,255,0.25), 0 24px 64px rgba(0,0,0,0.6)",
+    round: "2",
+    "panel-fill": "linear-gradient(160deg, rgba(22,30,72,0.88), rgba(8,10,30,0.92) 55%, rgba(34,14,58,0.9))",
+    "panel-blur": "blur(14px) saturate(1.4)",
+    "band-fill": "linear-gradient(90deg, rgba(34,211,238,0.14), rgba(192,139,255,0.16))",
+    "zone-fill": "rgba(12,20,48,0.62)",
+    "zone-radius": "12px",
+    "zone-outline": "1px solid rgba(34,211,238,0.3)",
+    "zone-shadow": "0 0 18px rgba(34,211,238,0.14), inset 0 0 22px rgba(34,211,238,0.06)",
+    heading: RAJDHANI,
+    "display-case": "uppercase",
+    "display-tracking": "0.06em",
+    "heading-glow": "0 0 8px rgba(34,211,238,0.75), 0 0 18px rgba(34,211,238,0.35)",
+    "tabs-pad": "8px 14px 10px",
+    "tab-gap": "6px",
+    "tab-radius": "999px",
+    "tab-fill": "rgba(19,29,64,0.65)",
+    "tab-fill-on": "rgba(34,211,238,0.16)",
+    "tab-mark": "0px",
+    "tab-shadow-on": "0 0 0 1px #22D3EE, 0 0 14px rgba(34,211,238,0.55)",
+    "act-fill": "transparent",
+    "act-text": "#7DEBFA",
+    "act-fill-hover": "rgba(34,211,238,0.14)",
+    "act-shadow": "0 0 10px rgba(34,211,238,0.5), inset 0 0 10px rgba(34,211,238,0.2)",
+    "row-fill": "linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))",
+    "row-line": "rgba(34,211,238,0.28)",
+    "row-shadow": "0 0 6px rgba(34,211,238,0.12)"
+  };
+  var THEMES = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };
+  var THEME_IDS = Object.keys(THEMES);
+  var isThemeId = (v) => typeof v === "string" && v in THEMES;
+  var themeDeclarations = (values) => Object.entries(values).map(([k, v]) => `--fut-t-${k}: ${v};`).join("\n  ");
+  function resolvedTheme(id) {
+    const v = { ...THEME_DEFAULTS, ...THEMES[id] };
+    const plain2 = (value) => value.replace(/var\(--fut-t-round, 1\)/g, v.round ?? "1").replace(/var\(--([a-z0-9-]+)\)/g, (m, name) => name in v ? plain2(v[name]) : m);
+    return Object.fromEntries(Object.entries(v).map(([k, value]) => [k, plain2(value)]));
+  }
+  var SAMPLE_KEYS = [
+    "accent",
+    "text",
+    "label",
+    "on-band",
+    "line",
+    "display",
+    "heading",
+    "display-weight",
+    "display-stretch",
+    "panel-fill",
+    "band-fill",
+    "zone-fill",
+    "zone-radius",
+    "zone-outline",
+    "zone-shadow",
+    "heading-glow",
+    "heading-mark",
+    "tab-radius",
+    "tab-fill",
+    "tab-fill-on",
+    "tab-mark",
+    "tab-shadow-on",
+    "act-fill",
+    "act-text",
+    "act-shadow"
+  ];
+  function themeSample(id) {
+    const v = resolvedTheme(id);
+    const out = Object.fromEntries(SAMPLE_KEYS.map((k) => [k, v[k]]));
+    out["display-case"] = v["display-case"] === "revert" ? "none" : v["display-case"];
+    out["display-tracking"] = v["display-tracking"] === "revert" ? "normal" : v["display-tracking"];
+    out["r-sample"] = `${6 * Number(v.round)}px`;
+    out["r-mark"] = `${4 * Number(v.round)}px`;
+    return out;
+  }
+  function applyTheme(doc, id) {
+    const parent = doc.head ?? doc.documentElement;
+    if (!doc.getElementById(FONTS_ID)) {
+      const fonts = doc.createElement("style");
+      fonts.id = FONTS_ID;
+      fonts.textContent = FONT_FACES;
+      parent.append(fonts);
+    }
+    const values = THEMES[id];
+    let style = doc.getElementById(STYLE_ID3);
+    if (!Object.keys(values).length) {
+      style?.remove();
+      return;
+    }
+    if (!style) {
+      style = doc.createElement("style");
+      style.id = STYLE_ID3;
+      parent.append(style);
+    }
+    style.textContent = `:root {
+  ${themeDeclarations(values)}
+}`;
+  }
+
   // src/engines/sim-links.ts
   var OSIMS = "https://www.ogameutilities.it/Osims/";
   var OGAME_TOOLS_SIM = "https://simulator.ogame-tools.com/";
@@ -11524,6 +12136,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const coords = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent a")?.textContent ?? msg.querySelector(".msgContent")?.textContent ?? "")?.[1] ?? null;
     return { kind: "anomaly", id, at, coords, res, ships, other };
   }
+  var units2 = (value) => {
+    const raw = json2(value, null);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Number(v)]).filter(([, n]) => Number.isFinite(n) && n > 0));
+  };
   var json2 = (value, fallback) => {
     if (!value || value === "-") return fallback;
     try {
@@ -11657,7 +12274,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         defValue: hiddenDef ? -1 : int2(d.rawDefensevalue),
         attacked: int2(d.rawAttacking) === 1,
         apiKey: d.rawHashcode ?? "",
-        astro: astroOf(json2(d.rawResearch, null))
+        astro: astroOf(json2(d.rawResearch, null)),
+        ...hiddenFleet ? {} : { fleet: units2(d.rawFleet) },
+        ...hiddenDef ? {} : { defense: units2(d.rawDefense) }
       };
     }
     if (d.rawResult !== void 0 && d.rawFleets !== void 0) return spyingOnly(readCombat(id, at, d, ownPlayerId2));
@@ -11799,7 +12418,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         fleetValue: r.fleetValue,
         defValue: r.defValue,
         apiKey: r.apiKey,
-        ...shared ? { shared: true } : {}
+        ...shared ? { shared: true } : {},
+        // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
+        ...r.fleet ? { fleet: r.fleet } : {},
+        ...r.defense ? { defense: r.defense } : {}
       };
       changed++;
     }
@@ -12294,6 +12916,13 @@ td.spark-cell { width: 90px; }
   var RIGHT = ["loot", "fleet", "def"];
   var DEFAULT_VIEW = { sort: "loot", desc: true, cols: COLS, hideDefended: false, inactiveOnly: false, open: true };
   var expanded = /* @__PURE__ */ new Set();
+  var SPY_SEND_KEY = "spy.sendTo";
+  function sendTarget(store, spy) {
+    const ptre = !!(spy.ptre && teamKeyOf(store));
+    const ostats = !!(spy.ostats && osyncConnected(store));
+    if (ptre && ostats) return store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre";
+    return ptre ? "ptre" : ostats ? "ostats" : null;
+  }
   var PTRE_SENT_KEY = "ptre.sentReports";
   var PTRE_SENT_MAX = 500;
   var ptreState = /* @__PURE__ */ new Map();
@@ -12370,7 +12999,7 @@ td.spark-cell { width: 90px; }
     const view2 = { ...DEFAULT_VIEW, ...o.store.get(VIEW_KEY2, {}) };
     if (!COLS.includes(view2.sort)) view2.sort = "loot";
     view2.cols = columnOrder(view2.cols);
-    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length, o.store.get(SPY_HIGHLIGHT_KEY, null)];
+    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], sendTarget(o.store, o.spy), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length, Object.keys(o.store.get(OSYNC_SENT_KEY, {})).length, o.store.get(SPY_HIGHLIGHT_KEY, null)];
     const raids = [...raidsByPlace(o.store.get(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
     const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
     if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
@@ -12427,7 +13056,8 @@ td.spark-cell { width: 90px; }
     const meta = (name) => doc.querySelector(`meta[name="ogame-planet-${name}"]`)?.getAttribute("content") ?? "";
     const here = Number(meta("id")) > 0 ? { id: Number(meta("id")), name: meta("name"), coords: meta("coordinates"), moon: meta("type") === "moon" } : null;
     const baseName = (b) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || "";
-    const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${spy.ptre ? 130 : 104}px`;
+    const sendTo = sendTarget(store, spy);
+    const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${sendTo ? 130 : 104}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const panel = el9("div", "fut-sp");
@@ -12622,22 +13252,24 @@ td.spark-cell { width: 90px; }
           doc.defaultView?.open(simLink(tool, key, spy.lang, prefill), "_blank", "noopener");
         }));
       }
-      if (e.apiKey && spy.ptre && teamKeyOf(store)) {
-        const key = e.apiKey;
-        const save = spy.ptre;
-        const sent = store.get(PTRE_SENT_KEY, {})[key];
-        const state = ptreState.get(key);
-        const label = state?.busy ? t("ptre.saving") : state?.error ? t("ptre.saveFailed", { message: state.error }) : sent ? t("ptre.saved") : t("ptre.save");
+      const send2 = sendTo === "ptre" && e.apiKey && spy.ptre ? { id: e.apiKey, sentKey: PTRE_SENT_KEY, go: () => spy.ptre(e.apiKey), p: "ptre" } : sendTo === "ostats" && e.id && spy.ostats ? { id: e.id, sentKey: OSYNC_SENT_KEY, go: () => spy.ostats(e), p: "osync" } : null;
+      if (send2) {
+        const stateKey = `${sendTo}:${send2.id}`;
+        const sent = store.get(send2.sentKey, {})[send2.id];
+        const state = ptreState.get(stateKey);
+        const label = state?.busy ? t(`${send2.p}.saving`) : state?.error ? t(`${send2.p}.saveFailed`, { message: state.error }) : sent ? t(`${send2.p}.saved`) : t(`${send2.p}.save`);
         const b = iconButton3(`fut-sp-ptre${sent && !state?.error ? " ok" : ""}${state?.error ? " bad" : ""}`, sent && !state?.error ? "check" : "upload", label, () => {
-          if (ptreState.get(key)?.busy) return;
-          ptreState.set(key, { busy: true, error: "" });
+          if (ptreState.get(stateKey)?.busy) return;
+          ptreState.set(stateKey, { busy: true, error: "" });
           mountSpyPanel(o);
-          void save(key).then((r2) => {
+          void send2.go().then((r2) => {
             if (r2.ok) {
-              ptreState.delete(key);
-              const all3 = { ...store.get(PTRE_SENT_KEY, {}), [key]: Date.now() };
-              store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all3).sort((a, b2) => a[1] - b2[1]).slice(-PTRE_SENT_MAX)));
-            } else ptreState.set(key, { busy: false, error: r2.message === "no-key" ? t("ptre.noKey") : r2.message === "server" ? t("ptre.noServer") : r2.message || "?" });
+              ptreState.delete(stateKey);
+              if (sendTo === "ptre") {
+                const all3 = { ...store.get(PTRE_SENT_KEY, {}), [send2.id]: Date.now() };
+                store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all3).sort((a, b2) => a[1] - b2[1]).slice(-PTRE_SENT_MAX)));
+              }
+            } else ptreState.set(stateKey, { busy: false, error: r2.message === "no-key" ? t("ptre.noKey") : r2.message === "no-token" ? t("osync.noToken") : r2.message === "server" ? t("ptre.noServer") : r2.message || "?" });
             mountSpyPanel(o);
           });
         });
@@ -12777,8 +13409,8 @@ td.spark-cell { width: 90px; }
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
       const list = el9("div", "fut-fresh-ships");
-      for (const [units, isLost] of [[found, false], [lost, true]]) {
-        for (const [id, n] of [...units].sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      for (const [units3, isLost] of [[found, false], [lost, true]]) {
+        for (const [id, n] of [...units3].sort((a, b) => Number(a[0]) - Number(b[0]))) {
           const name = shipName(Number(id), ships, t);
           const tile2 = el9("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
           tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
@@ -12886,8 +13518,8 @@ td.spark-cell { width: 90px; }
         return any;
       },
       /** Ships with the game's picture: found (+), lost (−) or just counted. */
-      ships(units, mode) {
-        for (const [id, n] of Object.entries(units).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      ships(units3, mode) {
+        for (const [id, n] of Object.entries(units3).sort((a, b) => Number(a[0]) - Number(b[0]))) {
           if (!n) continue;
           const name = shipName(Number(id), o.ships, t);
           const s = h3(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
@@ -15220,7 +15852,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
 
   // src/modules/fleet/index.ts
-  var STYLE_ID3 = "fut-fleet-style";
+  var STYLE_ID4 = "fut-fleet-style";
   var FLEETSAVE_MISSIONS = [3, 4, 6, 8, 15, 5, 1];
   var pageState = /* @__PURE__ */ new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
@@ -16435,9 +17067,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   function renderFleetTools(o) {
     const { doc, t } = o;
-    if (!doc.getElementById(STYLE_ID3)) {
+    if (!doc.getElementById(STYLE_ID4)) {
       const style = el5(doc, "style");
-      style.id = STYLE_ID3;
+      style.id = STYLE_ID4;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
     }
@@ -16603,8 +17235,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     function toggleSend(mode) {
       const now = loadSettings(o.store);
       const next = now.sendMode === mode ? null : mode;
-      const sendTarget = next && !now.sendTarget ? twinTarget(o.bodies, o.bodyId) : now.sendTarget;
-      o.store.set(SETTINGS_KEY, { ...now, sendMode: next, sendTarget, sendShips: [] });
+      const sendTarget2 = next && !now.sendTarget ? twinTarget(o.bodies, o.bodyId) : now.sendTarget;
+      o.store.set(SETTINGS_KEY, { ...now, sendMode: next, sendTarget: sendTarget2, sendShips: [] });
       const fd = getDispatcher();
       if (fd && next) clearOurSelection(fd);
       redraw();
@@ -17133,9 +17765,30 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   // src/modules/settings/index.ts
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
-  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "data", "ptre", "guide"];
+  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "look", "data", "ptre", "ostats", "guide"];
   var CSS6 = `
 :host { --panel-w: 620px; }
+/* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
+.look .hint { margin: 0 0 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
+.theme { transition: transform 140ms var(--ease-out); }
+.theme:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .theme:active { transform: none; } }
+@media (hover: hover) { .theme:hover { border-color: var(--line-hover); } }
+.theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.theme .tn { margin-top: 4px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--heading); }
+.theme .td { color: var(--muted); }
+.tp { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--p-r-sample); background: var(--p-panel-fill); outline: 1px solid var(--p-line); outline-offset: -1px; }
+.tp-band { display: flex; flex-direction: column; background: var(--p-band-fill); }
+.tp-head { padding: 6px 8px 4px; color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 13px/1.2 var(--p-heading); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); text-shadow: var(--p-heading-glow); }
+.tp-tabs { display: flex; gap: 3px; padding: 2px 8px 0; }
+.tp-tabs i { width: 34px; height: 12px; border-radius: var(--p-tab-radius); background: var(--p-tab-fill); }
+.tp-tabs i.on { background: var(--p-tab-fill-on); box-shadow: inset 0 var(--p-tab-mark) 0 var(--p-accent), var(--p-tab-shadow-on); }
+.tp-zone { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px; padding: 6px 8px; border-radius: var(--p-zone-radius); background: var(--p-zone-fill); outline: var(--p-zone-outline); outline-offset: -1px; box-shadow: var(--p-zone-shadow); }
+.tp-zone b { color: var(--p-text); font: var(--p-display-weight) var(--p-display-stretch) 15px var(--p-display); text-shadow: var(--p-heading-glow); }
+.tp-zone b::before { content: var(--p-heading-mark); color: var(--p-accent); font-family: var(--p-heading); }
+.tp-act { padding: 2px 10px; border: 1px solid var(--p-accent); border-radius: var(--p-r-mark); background: var(--p-act-fill); box-shadow: var(--p-act-shadow); color: var(--p-act-text); font: var(--p-display-weight) var(--p-display-stretch) 11px var(--p-heading); text-transform: var(--p-display-case); letter-spacing: var(--p-display-tracking); }
 .body { display: flex; flex-direction: column; }
 /* Rows that follow each other read as one card, split by hairlines. */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 9px 12px;
@@ -17252,13 +17905,45 @@ input.field { width: 190px; }
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide));
+    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme) && (s !== "ostats" || o.ostats));
     let section3 = o.section ?? store.get(TAB_KEY, "menu");
     if (!sections.includes(section3)) section3 = "menu";
     let rulesPanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
     let resetAsk = null;
+    const themeCards = (theme) => {
+      const box = el9("div", "themes");
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", t("settings.section.look"));
+      for (const id of THEME_IDS) {
+        const b = el9("button", "theme");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(id === theme.current));
+        for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
+        const sample = el9("span", "tp");
+        sample.setAttribute("aria-hidden", "true");
+        const head = el9("span", "tp-head", t(`theme.${id}`));
+        const tabs = el9("span", "tp-tabs");
+        tabs.append(el9("i", "on"), el9("i"));
+        const zone = el9("span", "tp-zone");
+        zone.append(el9("b", "", "12.345"), el9("span", "tp-act", "OK"));
+        const band = el9("span", "tp-band");
+        band.append(head, tabs);
+        sample.append(band, zone);
+        b.append(sample, el9("span", "tn", t(`theme.${id}`)), el9("span", "td", t(`theme.${id}.desc`)));
+        b.addEventListener("click", () => {
+          if (id === theme.current) return;
+          theme.onPick(id);
+          theme.current = id;
+          draw();
+        });
+        box.append(b);
+      }
+      const wrap = el9("div", "look");
+      wrap.append(el9("p", "hint", t("settings.themeHint")), box);
+      return wrap;
+    };
     const choice = (options, current3, onPick, disabled = false) => {
       const box = el9("span", "control");
       box.setAttribute("role", "group");
@@ -17435,6 +18120,87 @@ input.field { width: 190px; }
       }
       return row2(t(`settings.reset.${kind}`), t(`settings.reset.${kind}Hint`), box);
     });
+    let osyncBusy = false;
+    const ostatsRows = (os) => {
+      const intro = el9("div", "notes fut-ptre-intro");
+      for (const line of t("osync.consent").split("\n")) intro.append(el9("p", "", line));
+      const rows = [intro];
+      const useCode = (raw) => {
+        const code = normalCode(raw);
+        if (!code) {
+          status = t("osync.codeBad");
+          draw();
+          return;
+        }
+        osyncBusy = true;
+        status = t("osync.connecting");
+        draw();
+        void os.connect(code).then((r) => {
+          osyncBusy = false;
+          status = r.ok ? t("osync.connected") : t("osync.failed", { message: r.message === "account" ? t("osync.noAccount") : r.message });
+          if (r.ok) o.onMailChange?.();
+          draw();
+        });
+      };
+      const box = el9("span", "control");
+      if (!os.available) {
+        box.append(el9("span", "calc", t("osync.unavailable")));
+        rows.push(row2(t("osync.account"), t("osync.unavailableHint"), box));
+      } else if (os.connected()) {
+        const drop = el9("button", "seg", t("osync.disconnect"));
+        drop.type = "button";
+        drop.addEventListener("click", () => {
+          void os.disconnect().then(() => {
+            o.onMailChange?.();
+            status = t("osync.disconnected");
+            draw();
+          });
+        });
+        box.append(el9("span", "fut-ptre-key", t("osync.on")), drop);
+        rows.push(row2(t("osync.account"), t("osync.onHint"), box));
+        rows.push(row2(t("osync.sendTo"), t("osync.sendToHint"), choice([["ptre", "PTRE"], ["ostats", "OStats"]], store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre", (v) => {
+          store.set(SPY_SEND_KEY, v);
+          o.onMailChange?.();
+        })));
+      } else {
+        const open2 = el9("button", "seg", t("osync.open"));
+        open2.type = "button";
+        open2.disabled = osyncBusy;
+        open2.addEventListener("click", () => {
+          const popup2 = doc.defaultView?.open(os.connectUrl, "_blank");
+          const receive = (ev) => {
+            const data = ev.data;
+            if (ev.source !== popup2 || ev.origin !== OSYNC_ORIGIN || data?.type !== OSYNC_CODE_MESSAGE || typeof data.authorizeCode !== "string") return;
+            doc.defaultView?.removeEventListener("message", receive);
+            useCode(data.authorizeCode);
+          };
+          doc.defaultView?.addEventListener("message", receive);
+          status = t("osync.opened");
+          draw();
+        });
+        box.append(open2);
+        rows.push(row2(t("osync.account"), t("osync.offHint"), box));
+        const pasteBox = el9("span", "control");
+        const input = el9("input", "field");
+        input.type = "password";
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", t("osync.code"));
+        input.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") go.click();
+        });
+        const go = el9("button", "seg", t("osync.useCode"));
+        go.type = "button";
+        go.disabled = osyncBusy;
+        go.addEventListener("click", () => useCode(input.value));
+        pasteBox.append(input, go);
+        rows.push(row2(t("osync.code"), t("osync.codeHint"), pasteBox));
+      }
+      const st = el9("div", "status", status);
+      st.setAttribute("role", "status");
+      rows.push(st);
+      return rows;
+    };
     const ptreRows = () => {
       const lang = doc.documentElement.lang || "it";
       const key = normalTeamKey(store.get(TEAM_KEY, ""));
@@ -17823,8 +18589,12 @@ input.field { width: 190px; }
         body.append(...keyRows());
       } else if (section3 === "ptre") {
         body.append(...ptreRows());
+      } else if (section3 === "ostats" && o.ostats) {
+        body.append(...ostatsRows(o.ostats));
       } else if (section3 === "guide" && o.guide) {
         body.append(...o.guide(draw));
+      } else if (section3 === "look" && o.theme) {
+        body.append(themeCards(o.theme));
       } else {
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
@@ -18933,7 +19703,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     }
     if (on) delete link.dataset.futNoTip;
   }
-  var STYLE_ID4 = "fut-planet-menu-style";
+  var STYLE_ID5 = "fut-planet-menu-style";
   var ICONS2 = {
     journal: '<path d="M5 3.5h11a3 3 0 0 1 3 3V20.5H8a3 3 0 0 1-3-3z" fill="none" stroke-width="2"/><path d="M5 17.5a3 3 0 0 1 3-3h11" fill="none" stroke-width="2"/><path stroke="none" d="M9.5 6.5l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3L6.2 9l2.3-.3z"/>',
     planner: '<path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke-width="2.2"/><path stroke="none" d="M3 4.5h3v3H3zM3 10.5h3v3H3zM3 16.5h3v3H3z"/>',
@@ -19510,9 +20280,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const { doc } = o;
     const list = doc.getElementById("planetList");
     if (!list) return;
-    if (!doc.getElementById(STYLE_ID4)) {
+    if (!doc.getElementById(STYLE_ID5)) {
       const style = el7(doc, "style", "");
-      style.id = STYLE_ID4;
+      style.id = STYLE_ID5;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
     }
@@ -21453,8 +22223,8 @@ td.pos { color: var(--ok); }
   };
   function scrapTab(parent, ctx) {
     const { t } = ctx.o;
-    const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
-    const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
+    const units3 = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
+    const owners = ctx.bodies.filter((b) => units3.some((id) => level(b, id) > 0));
     const s = section2(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
     if (!owners.length) {
       s.append(h4("p", "hint", t("dash.unitsNone")));
@@ -21466,7 +22236,7 @@ td.pos { color: var(--ok); }
     const united = scrapUnited;
     const body = united ? null : owners.find((b) => b.id === scrapBody);
     const have = (id) => body ? level(body, id) : ctx.bodies.reduce((n, b) => n + level(b, id), 0);
-    const shown3 = units.filter((id) => have(id) > 0 && (!united || id < 400 && id !== 212 && id !== 217));
+    const shown3 = units3.filter((id) => have(id) > 0 && (!united || id < 400 && id !== 212 && id !== 217));
     const planets = ctx.bodies.filter((b) => b.type === "planet");
     const autoStore = body ? body.type === "planet" ? body : planets.find((p) => p.coords === body.coords) ?? body : planets[0] ?? owners[0];
     const chosenStore = planets.find((p) => p.id === loadScrapStore(ctx.o)) ?? null;
@@ -21565,7 +22335,7 @@ td.pos { color: var(--ok); }
       return wrap;
     };
     const cols = h4("div", "scrap-cols");
-    for (const part of [unitTable(units.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
+    for (const part of [unitTable(units3.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units3.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
     s.append(cols);
     const RES4 = ["metal", "crystal", "deuterium"];
     const totalCells = [h4("b", "mono m"), h4("b", "mono c"), h4("b", "mono d")];
@@ -23167,9 +23937,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       span.innerHTML = html;
       return span;
     };
-    const shipGrid = (units, lost) => {
+    const shipGrid = (units3, lost) => {
       const list = h6("div", `ships${lost ? " lost" : ""}`);
-      for (const [id, n] of units.sort((x, y) => Number(x[0]) - Number(y[0]))) {
+      for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
         const name = shipName(Number(id), ships, t);
         const tile2 = h6("div", "ship");
         const info = h6("div", "ship-info");
@@ -24413,7 +25183,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/modules/orion/index.ts
-  var STYLE_ID5 = "fut-orion-style";
+  var STYLE_ID6 = "fut-orion-style";
   var CSS10 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
@@ -24572,9 +25342,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       s.innerHTML = html;
       return s.firstElementChild ?? s;
     };
-    if (!doc.getElementById(STYLE_ID5)) {
+    if (!doc.getElementById(STYLE_ID6)) {
       const style = h7(doc, "style");
-      style.id = STYLE_ID5;
+      style.id = STYLE_ID6;
       style.textContent = CSS10;
       doc.head.append(style);
     }
@@ -25059,14 +25829,14 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
 
   // src/core/fonts.ts
   var DISPLAY_FAMILY = "Future Barlow";
-  var STYLE_ID6 = "fut-fonts";
-  var face = (data, weights) => `@font-face { font-family: '${DISPLAY_FAMILY}'; font-style: normal; font-weight: ${weights}; font-stretch: 50% 200%; font-display: block; src: url(data:font/woff2;base64,${data}) format('woff2'); }`;
+  var STYLE_ID7 = "fut-fonts";
+  var face2 = (data, weights) => `@font-face { font-family: '${DISPLAY_FAMILY}'; font-style: normal; font-weight: ${weights}; font-stretch: 50% 200%; font-display: block; src: url(data:font/woff2;base64,${data}) format('woff2'); }`;
   function installFonts(doc) {
-    if (doc.getElementById(STYLE_ID6)) return;
+    if (doc.getElementById(STYLE_ID7)) return;
     const style = doc.createElement("style");
-    style.id = STYLE_ID6;
-    style.textContent = `${face(barlow_semi_condensed_400_default, "100 500")}
-${face(barlow_semi_condensed_600_default, "501 900")}`;
+    style.id = STYLE_ID7;
+    style.textContent = `${face2(barlow_semi_condensed_400_default, "100 500")}
+${face2(barlow_semi_condensed_600_default, "501 900")}`;
     (doc.head ?? doc.documentElement).append(style);
   }
 
@@ -25085,7 +25855,11 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     if (!opened2) return;
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
-    const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
+    const shared = new Store(opened2.kv, "future");
+    const saved = shared.get(THEME_KEY, "plancia");
+    let theme = isThemeId(saved) ? saved : "plancia";
+    applyTheme(document, theme);
+    const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin, void 0, gmTransport());
     const gm = opened2.kv;
     const store = new Store(gm, namespace);
     const ptreDeps = { guard, store, host: location.host, lang: document.querySelector('meta[name="ogame-language"]')?.getAttribute("content") ?? "", version: opened2.version };
@@ -25102,7 +25876,7 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
     for (const type of [0, 1, 2, 3, 8]) if (store.get(`hs.daily.${type}`, null) !== null) store.set(`hs.daily.${type}`, null);
     const locale = detectLocale(document);
     const t = translator(locale);
-    const guide = { doc: document, store: new Store(gm, "future"), t };
+    const guide = { doc: document, store: shared, t };
     markFirstRun(guide.store, firstRun);
     let snapshot = store.get(SNAPSHOT_KEY, null);
     const saver = new IdleSaver(() => {
@@ -25249,6 +26023,14 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         onDockChange: () => drawDock?.(),
+        theme: {
+          current: theme,
+          onPick: (id) => {
+            theme = id;
+            shared.set(THEME_KEY, id);
+            applyTheme(document, id);
+          }
+        },
         backup: {
           onExport: () => downloadBackup(document, gm, Date.now()),
           // Another device's statistics joined in from its backup: nothing else of this device is touched.
@@ -25274,6 +26056,16 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
         onMailChange: () => refreshInbox?.(),
+        ostats: {
+          available: guard.canReachOstatsSync,
+          connected: () => osyncConnected(store),
+          connectUrl: osyncConnectUrl(location.host, document.querySelector('meta[name="ogame-player-name"]')?.getAttribute("content") ?? ""),
+          connect: (code) => osyncConnect({ guard, store, host: location.host }, code, {
+            nick: document.querySelector('meta[name="ogame-player-name"]')?.getAttribute("content") ?? "",
+            playerId: Number(document.querySelector('meta[name="ogame-player-id"]')?.getAttribute("content")) || 0
+          }),
+          disconnect: () => osyncDisconnect({ guard, store, host: location.host })
+        },
         bodies: readPlanetList(document).flatMap((b) => [
           ...b.planetId ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : [],
           ...b.moonId ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []
@@ -25600,7 +26392,9 @@ ${face(barlow_semi_condensed_600_default, "501 900")}`;
         allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
         lf: store.get(LF_BONUS_KEY, null),
         // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
-        ptre: (apiKey) => ptreSaveSpyReport(ptreDeps, apiKey)
+        ptre: (apiKey) => ptreSaveSpyReport(ptreDeps, apiKey),
+        // OStats Sync, the alternative to PTRE (Settings › OStats): only where it can be reached (not the extension).
+        ostats: guard.canReachOstatsSync ? (entry) => osyncSendSpy({ guard, store, host: location.host }, entry) : void 0
       };
       refreshInbox = watchMessages({
         doc: document,

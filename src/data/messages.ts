@@ -72,6 +72,9 @@ export interface SpyMessage {
   apiKey: string;
   /** Astrophysics level when the report shows the research (data-raw-research, as OGLight reads it). */
   astro?: number | null;
+  /** Ships and defences by tech id (data-raw-fleet / data-raw-defense), when the report shows them. */
+  fleet?: Record<string, number>;
+  defense?: Record<string, number>;
 }
 
 export interface Place {
@@ -174,6 +177,12 @@ function readAnomalyReward(msg: Element, id: string, at: number): AnomalyRewardM
   return { kind: 'anomaly', id, at, coords, res, ships, other };
 }
 
+/** Units by tech id from a report's JSON attribute (only counts above 0). */
+const units = (value: string | undefined): Record<string, number> => {
+  const raw = json<unknown>(value, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, Number(v)] as const).filter(([, n]) => Number.isFinite(n) && n > 0));
+};
 const json = <T>(value: string | undefined, fallback: T): T => {
   if (!value || value === '-') return fallback;
   try {
@@ -321,6 +330,8 @@ export function readMessage(msg: Element, ownPlayerId: number): ParsedMessage | 
       attacked: int(d.rawAttacking) === 1,
       apiKey: d.rawHashcode ?? '',
       astro: astroOf(json<Record<string, unknown> | null>(d.rawResearch, null)),
+      ...(hiddenFleet ? {} : { fleet: units(d.rawFleet) }),
+      ...(hiddenDef ? {} : { defense: units(d.rawDefense) }),
     };
   }
 

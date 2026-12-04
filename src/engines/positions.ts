@@ -22,6 +22,8 @@ export interface Seen {
   at: number;
   /** Taken from the team's PTRE, not seen here: its activity is not known. */
   ptre?: boolean;
+  /** Taken from the player's OStats Sync teams, not seen here: its activity is not known. */
+  ostats?: boolean;
 }
 
 export type Positions = Record<string, Seen>;

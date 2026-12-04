@@ -28,6 +28,9 @@ export interface SpyEntry {
   apiKey?: string;
   /** Read from Communication › shared espionage reports: an alliance member's probe, not yours. */
   shared?: boolean;
+  /** Ships and defences by tech id, when the report showed them ({} = seen, none); sent to OStats Sync. */
+  fleet?: Record<string, number>;
+  defense?: Record<string, number>;
 }
 
 export type SpyBoard = Record<string, SpyEntry>;
@@ -74,6 +77,9 @@ export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: numbe
       key, id: r.id, at: r.at, coords: r.coords, moon: r.moon, playerId: r.playerId, playerName: r.playerName, statuses: r.statuses,
       activity: r.activity, res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium }, loot: r.loot, fleetValue: r.fleetValue, defValue: r.defValue, apiKey: r.apiKey,
       ...(shared ? { shared: true } : {}),
+      // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
+      ...(r.fleet ? { fleet: r.fleet } : {}),
+      ...(r.defense ? { defense: r.defense } : {}),
     };
     changed++;
   }

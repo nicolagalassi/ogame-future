@@ -1,0 +1,212 @@
+/**
+ * OStats Sync (https://sync.ostats.eu): the teams' service that OGameOne, OGLight, Infinity and AGR join through
+ * one adapter contract (sync.ostats.eu/integrations/ostatssync-client.js). Future follows the same contract for
+ * this game account: the player connects it to their own OStats account with the one-time code the OStats
+ * site gives, and from then on the sheet of a player shows the planets the player's teams saw.
+ *
+ * COMPLIANCE (AGENTS.md §1.9, §4; core/guard lists every call):
+ * - Nothing goes before the player connects, on their click, after the Settings › OStats tab said what goes:
+ *   the code, then the universe, nickname and player id of this account (as the shared contract sends them).
+ * - Then a pull: a player's planets when the player opens that player's sheet, at most hourly per player, no
+ *   timers. And one upload, by hand: the spy table's send button sends that one report to the player's teams,
+ *   as OStatsSync's own «Send to OStatsSync» button does (PTRE and OStats are alternatives, Nicola 2026-12-05).
+ *   Nothing else is uploaded: no galaxy, no other reports, not the player's own planets.
+ * - The token is the player's, one per device: kept in this browser, out of backups (core/backup SECRETS),
+ *   sent only in the Authorization header to sync.ostats.eu, never logged.
+ * - Future sends no `client` name: the contract's list holds other tools' names and Future does not borrow one.
+ * GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a second outside service and the
+ * upload of a chosen spy report; no OGLight precedent recorded in docs/OGLIGHT-RULES.md). Nicola chose to publish.
+ */
+import { OSTATS_SYNC_BASE, type NetworkGuard } from '../core/guard';
+import type { Store } from '../core/storage';
+import type { PtrePlanet } from '../engines/ptre-galaxy';
+import type { SpyEntry } from '../engines/raids';
+
+export const OSYNC_TOKEN_KEY = 'ostatsSync.token';
+export const OSYNC_PLANETS_AT_KEY = 'ostatsSync.planetsAt';
+/** Reports sent to OStats (message id → when), so the spy table's mark stays after a reload. */
+export const OSYNC_SENT_KEY = 'ostatsSync.sentReports';
+const SENT_MAX = 500;
+/** OStats' page that hands the one-time code (it posts it back to the window that opened it). */
+export const OSYNC_CONNECT_PAGE = 'https://sync.ostats.eu/connect';
+export const OSYNC_ORIGIN = 'https://sync.ostats.eu';
+/** The message type OStats' connect page posts the code with. */
+export const OSYNC_CODE_MESSAGE = 'ostatssync:userscript-authorize-code';
+const PLANETS_EVERY = 3_600_000;
+
+export interface OsyncDeps {
+  guard: NetworkGuard;
+  store: Store;
+  host: string;
+  now?: () => number;
+}
+
+export interface OsyncAccount {
+  nick: string;
+  playerId: number;
+}
+
+/** "s808-en.ogame.gameforge.com" → "s808-en", as OStats names the universes. */
+export function osyncUniverse(host: string): string {
+  return host.match(/^(s\d+-[a-z]{2})\./i)?.[1]?.toLowerCase() ?? '';
+}
+
+export const osyncConnected = (store: Store): boolean => !!store.get<string>(OSYNC_TOKEN_KEY, '');
+
+/** The connect page for this account, labelled as OStats lists the device. */
+export function osyncConnectUrl(host: string, nick: string): string {
+  const params = new URLSearchParams({ source: 'userscript', label: `${osyncUniverse(host)} ${nick} · Future`.slice(0, 80) });
+  return `${OSYNC_CONNECT_PAGE}?${params}`;
+}
+
+/** A one-time code as OStats prints it (letters, digits, - and _), else null. */
+export function normalCode(text: string): string | null {
+  const c = text.trim();
+  return /^[A-Za-z0-9_-]{6,200}$/.test(c) ? c : null;
+}
+
+const authed = (token: string, extra: Record<string, string> = {}) => ({ Authorization: `Bearer ${token}`, ...extra });
+const JSON_TYPE = { 'Content-Type': 'application/json' };
+const messageOf = (m: unknown): string => (Array.isArray(m) ? m.join(' · ') : typeof m === 'string' ? m : '');
+
+/**
+ * The code into this device's token, then the game account it is: one click of the player («Connect»).
+ * `message`: why it failed (OStats' own words when it gave some).
+ */
+export async function osyncConnect(deps: OsyncDeps, code: string, account: OsyncAccount): Promise<{ ok: boolean; message: string }> {
+  const universe = osyncUniverse(deps.host);
+  if (!universe || !account.nick || !(account.playerId > 0)) return { ok: false, message: 'account' };
+  try {
+    const res = await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/exchange`, 'user-sync', {
+      method: 'POST',
+      headers: JSON_TYPE,
+      body: JSON.stringify({ authorize_code: code, label: `${universe} ${account.nick} · Future`.slice(0, 80) }),
+    });
+    const data = (await res.json().catch(() => null)) as { token?: unknown; access_token?: unknown; message?: unknown } | null;
+    const token = data?.token ?? data?.access_token;
+    if (!res.ok || typeof token !== 'string' || !token) return { ok: false, message: messageOf(data?.message) || `HTTP ${res.status}` };
+    deps.store.set(OSYNC_TOKEN_KEY, token);
+    // Which game account this device is: OStats ties the planets and the teams to it.
+    await deps.guard
+      .request(`${OSTATS_SYNC_BASE}me/game-identity`, 'user-sync', {
+        method: 'POST',
+        headers: authed(token, JSON_TYPE),
+        body: JSON.stringify({ universe, nick: account.nick, player_id: account.playerId }),
+      })
+      .catch(() => null);
+    return { ok: true, message: '' };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Disconnects this device on OStats too (its token stops working), then forgets it here whatever the answer. */
+export async function osyncDisconnect(deps: OsyncDeps): Promise<void> {
+  const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
+  deps.store.delete(OSYNC_TOKEN_KEY);
+  deps.store.delete(OSYNC_PLANETS_AT_KEY);
+  if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, 'user-sync', { method: 'DELETE', headers: authed(token) }).catch(() => null);
+}
+
+/** OStats' merged roster of a player: the planets owned now (deleted ones and bad rows left out). */
+export function parseOsyncPlanets(data: unknown, playerId: number): PtrePlanet[] {
+  const d = data as Record<string, unknown> | unknown[] | null;
+  const list = Array.isArray(d) ? d : (['planets', 'roster', 'items', 'data', 'events'].map((k) => d?.[k]).find(Array.isArray) ?? []);
+  const out: PtrePlanet[] = [];
+  for (const raw of list as Record<string, unknown>[]) {
+    if (!raw || typeof raw !== 'object' || raw.is_deleted === true || raw.deleted === true) continue;
+    const coords = typeof raw.coords === 'string' ? raw.coords : [raw.galaxy, raw.system, raw.position].every((x) => Number(x) > 0) ? `${raw.galaxy}:${raw.system}:${raw.position}` : '';
+    const owner = Number(raw.player_id ?? playerId);
+    const when = raw.timestamp_iso ?? raw.seen_at ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
+    const at = typeof when === 'number' ? (when < 1e12 ? when * 1000 : when) : Date.parse(String(when ?? ''));
+    if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
+    out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
+  }
+  return out;
+}
+
+/**
+ * A player's planets the player's teams saw, when the player opens that player's sheet (at most hourly), or
+ * null (not connected, asked within the hour, refused). A refused token (401) is forgotten: the tab says so.
+ */
+export async function osyncPlayerPlanets(deps: OsyncDeps, playerId: number): Promise<PtrePlanet[] | null> {
+  const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
+  const universe = osyncUniverse(deps.host);
+  if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return null;
+  const now = deps.now?.() ?? Date.now();
+  const asked = deps.store.get<Record<string, number>>(OSYNC_PLANETS_AT_KEY, {});
+  if (now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
+  // Remembered before the answer: a second sheet opened meanwhile does not ask again.
+  deps.store.set(OSYNC_PLANETS_AT_KEY, Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY)));
+  const params = new URLSearchParams({ universe, player_id: String(playerId) });
+  const res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/player-planets?${params}`, 'user-browse', { method: 'GET', headers: authed(token) });
+  if (res.status === 401) {
+    deps.store.delete(OSYNC_TOKEN_KEY);
+    return null;
+  }
+  if (!res.ok) return null;
+  return parseOsyncPlanets(await res.json().catch(() => null), playerId);
+}
+
+/**
+ * Ships or defences as OStats reads them: hidden in the report, seen (the units, {} when none), or not known
+ * (a row read before 1.4.0 with a value but no units): then nothing is said, never "seen, empty".
+ */
+function units(kind: 'fleet' | 'defense', value: number, list: Record<string, number> | undefined): Record<string, unknown> {
+  const hidden = kind === 'fleet' ? 'hidden_fleet' : 'hidden_defense';
+  if (value < 0) return { [hidden]: true };
+  if (list) return { [kind]: list, [hidden]: false };
+  return value === 0 ? { [kind]: {}, [hidden]: false } : {};
+}
+
+/** A spy table row as OStats' spy report event (the fields its own button sends), sent by hand (`shared`). */
+export function spyEvent(universe: string, e: SpyEntry): Record<string, unknown> {
+  const res = e.res.metal + e.res.crystal + e.res.deuterium;
+  return {
+    universe_code: universe,
+    timestamp_iso: new Date(e.at).toISOString(),
+    source_message_id: e.id,
+    ...(e.apiKey ? { api_key: e.apiKey } : {}),
+    coords: e.coords,
+    target_player_id: e.playerId,
+    target_player_name: e.playerName,
+    target_type: e.moon ? 3 : 1,
+    resources_total: res,
+    metal: e.res.metal,
+    crystal: e.res.crystal,
+    deuterium: e.res.deuterium,
+    loot_percent: Math.round(e.loot * 100),
+    // Future keeps 0 = active now, 60 = nothing seen; OStats wants the minutes only when recent.
+    ...(e.activity < 60 ? { activity: e.activity } : {}),
+    is_active: e.activity < 60,
+    ...units('fleet', e.fleetValue, e.fleet),
+    ...units('defense', e.defValue, e.defense),
+    shared: true,
+  };
+}
+
+/** One spy report to the player's teams on OStats: one click of the player on the spy table's send button. */
+export async function osyncSendSpy(deps: OsyncDeps, e: SpyEntry): Promise<{ ok: boolean; message: string }> {
+  const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
+  const universe = osyncUniverse(deps.host);
+  if (!token) return { ok: false, message: 'no-token' };
+  if (!universe || !e.id || !(e.playerId > 0)) return { ok: false, message: 'report' };
+  try {
+    const res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/spy-report`, 'user-sync', {
+      method: 'POST',
+      headers: authed(token, JSON_TYPE),
+      body: JSON.stringify({ universe_code: universe, events: [spyEvent(universe, e)] }),
+    });
+    if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { message?: unknown } | null;
+      return { ok: false, message: res.status === 401 ? 'no-token' : messageOf(data?.message) || `HTTP ${res.status}` };
+    }
+    const now = deps.now?.() ?? Date.now();
+    const all = { ...deps.store.get<Record<string, number>>(OSYNC_SENT_KEY, {}), [e.id]: now };
+    deps.store.set(OSYNC_SENT_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => a[1] - b[1]).slice(-SENT_MAX)));
+    return { ok: true, message: '' };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}

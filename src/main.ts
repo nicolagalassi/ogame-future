@@ -3,7 +3,9 @@
  * Network calls are allowed only until bootstrap ends (see core/guard.ts).
  */
 import { IRN, LAB } from './engines/tech';
-import { NetworkGuard } from './core/guard';
+import { gmTransport, NetworkGuard } from './core/guard';
+import type { SpyEntry } from './engines/raids';
+import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSendSpy } from './data/ostats-sync';
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
@@ -72,6 +74,7 @@ import { techIcons } from './data/tech-icons';
 import { isOrionPage } from './data/orion';
 import { watchOrion } from './modules/orion';
 import { installFonts } from './core/fonts';
+import { applyTheme, isThemeId, THEME_KEY, type ThemeId } from './themes';
 import { markFirstRun, showWelcome, welcomeDue } from './modules/welcome';
 import { SIM_KEY, simTool } from './engines/sim-links';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
@@ -95,8 +98,14 @@ async function bootstrap(): Promise<void> {
   // Nothing stored yet: this install's first game page (read before anything below writes).
   const firstRun = opened.kv.keys().length === 0;
   installFonts(document);
+  // The look the player chose (one per browser), on the page before any Future surface is drawn.
+  const shared = new Store(opened.kv, 'future');
+  const saved = shared.get<unknown>(THEME_KEY, 'plancia');
+  let theme: ThemeId = isThemeId(saved) ? saved : 'plancia';
+  applyTheme(document, theme);
 
-  const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin);
+  // OStats Sync answers without CORS: its calls go through the manager's GM_xmlhttpRequest (core/guard).
+  const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin, undefined, gmTransport());
   const gm = opened.kv;
   const store = new Store(gm, namespace);
   // PTRE (team key in Settings › PTRE): Future's version goes with every call, as OGLight sends its own.
@@ -117,7 +126,7 @@ async function bootstrap(): Promise<void> {
   const locale = detectLocale(document);
   const t = translator(locale);
   // Guides seen are shared by every universe of this browser: a guide seen once is seen (modules/guide).
-  const guide: GuideDeps = { doc: document, store: new Store(gm, 'future'), t };
+  const guide: GuideDeps = { doc: document, store: shared, t };
   markFirstRun(guide.store, firstRun);
   let snapshot: AccountSnapshot | null = store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null);
   const saver = new IdleSaver(() => {
@@ -296,6 +305,14 @@ async function bootstrap(): Promise<void> {
         },
       },
       onDockChange: () => drawDock?.(),
+      theme: {
+        current: theme,
+        onPick: (id) => {
+          theme = id;
+          shared.set(THEME_KEY, id);
+          applyTheme(document, id);
+        },
+      },
       backup: {
         onExport: () => downloadBackup(document, gm, Date.now()),
         // Another device's statistics joined in from its backup: nothing else of this device is touched.
@@ -320,6 +337,16 @@ async function bootstrap(): Promise<void> {
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),
       onMailChange: () => refreshInbox?.(),
+      ostats: {
+        available: guard.canReachOstatsSync,
+        connected: () => osyncConnected(store),
+        connectUrl: osyncConnectUrl(location.host, document.querySelector('meta[name="ogame-player-name"]')?.getAttribute('content') ?? ''),
+        connect: (code) => osyncConnect({ guard, store, host: location.host }, code, {
+          nick: document.querySelector('meta[name="ogame-player-name"]')?.getAttribute('content') ?? '',
+          playerId: Number(document.querySelector('meta[name="ogame-player-id"]')?.getAttribute('content')) || 0,
+        }),
+        disconnect: () => osyncDisconnect({ guard, store, host: location.host }),
+      },
       bodies: readPlanetList(document).flatMap((b) => [
         ...(b.planetId ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : []),
         ...(b.moonId ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []),
@@ -675,6 +702,8 @@ async function bootstrap(): Promise<void> {
         lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null),
       // The table shows the button only while a team key is saved (read on every draw): no key, nothing sent.
       ptre: (apiKey: string) => ptreSaveSpyReport(ptreDeps, apiKey),
+      // OStats Sync, the alternative to PTRE (Settings › OStats): only where it can be reached (not the extension).
+      ostats: guard.canReachOstatsSync ? (entry: SpyEntry) => osyncSendSpy({ guard, store, host: location.host }, entry) : undefined,
     };
     refreshInbox = watchMessages({
       doc: document, store, playerId: ownPlayerId(document), locale, t,

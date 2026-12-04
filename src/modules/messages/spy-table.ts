@@ -17,8 +17,9 @@ import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import type { LfBonuses } from '../../data/bonuses';
-import { dismissSpy, raidWaves, SPY_BOARD_KEY, SPY_DISMISSED_KEY, targetRows, type Base, type SpyBoard, type SpyDismissed, type TargetRow, type Universe } from '../../engines/raids';
+import { dismissSpy, raidWaves, SPY_BOARD_KEY, SPY_DISMISSED_KEY, targetRows, type Base, type SpyBoard, type SpyDismissed, type SpyEntry, type TargetRow, type Universe } from '../../engines/raids';
 import { teamKeyOf } from '../../data/ptre';
+import { OSYNC_SENT_KEY, osyncConnected } from '../../data/ostats-sync';
 import { EVENTS_KEY, raidsByPlace, type Events } from '../../data/events';
 import { SIM_KEY, SIM_TOOLS, simLink, simPrefill, simTool } from '../../engines/sim-links';
 import { shipIcon, shipName } from '../../data/ship-icons';
@@ -67,6 +68,20 @@ export interface SpyContext {
   lf?: LfBonuses | null;
   /** Saves one report to the team's PTRE; its button shows only while a team key is saved. */
   ptre?: (apiKey: string) => Promise<{ ok: boolean; message: string }>;
+  /** Sends one report to the player's teams on OStats Sync; its button shows only while this account is connected. */
+  ostats?: (entry: SpyEntry) => Promise<{ ok: boolean; message: string }>;
+}
+
+/** Settings › OStats: where the send button goes when both PTRE and OStats Sync are set (they are alternatives). */
+export const SPY_SEND_KEY = 'spy.sendTo';
+export type SendTo = 'ptre' | 'ostats';
+
+/** The send button's service: the one set up, or the player's choice when both are (PTRE by default). */
+export function sendTarget(store: Store, spy: Pick<SpyContext, 'ptre' | 'ostats'>): SendTo | null {
+  const ptre = !!(spy.ptre && teamKeyOf(store));
+  const ostats = !!(spy.ostats && osyncConnected(store));
+  if (ptre && ostats) return store.get<string>(SPY_SEND_KEY, 'ptre') === 'ostats' ? 'ostats' : 'ptre';
+  return ptre ? 'ptre' : ostats ? 'ostats' : null;
 }
 
 /** Reports saved to PTRE (API id → when), so the mark stays after a reload. */
@@ -177,7 +192,7 @@ export function mountSpyPanel(o: SpyPanelOptions): void {
   // A sort saved before 2026-11-10 (MSU per hour, flight) falls back to the loot.
   if (!COLS.includes(view.sort)) view.sort = 'loot';
   view.cols = columnOrder(view.cols);
-  const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], !!(o.spy.ptre && teamKeyOf(o.store)), [...ptreState], Object.keys(o.store.get<Record<string, number>>(PTRE_SENT_KEY, {})).length, o.store.get<unknown>(SPY_HIGHLIGHT_KEY, null)];
+  const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], sendTarget(o.store, o.spy), [...ptreState], Object.keys(o.store.get<Record<string, number>>(PTRE_SENT_KEY, {})).length, Object.keys(o.store.get<Record<string, number>>(OSYNC_SENT_KEY, {})).length, o.store.get<unknown>(SPY_HIGHLIGHT_KEY, null)];
   // Own attacks in flight (stored event list): the table redraws when that list lands after the page load.
   const raids = [...raidsByPlace(o.store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
   const sig = JSON.stringify([Object.values(board).map((e) => e.id), view, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 60_000)]);
@@ -241,7 +256,8 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const meta = (name: string) => doc.querySelector(`meta[name="ogame-planet-${name}"]`)?.getAttribute('content') ?? '';
   const here: Base | null = Number(meta('id')) > 0 ? { id: Number(meta('id')), name: meta('name'), coords: meta('coordinates'), moon: meta('type') === 'moon' } : null;
   const baseName = (b: Base) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || '';
-  const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${spy.ptre ? 130 : 104}px`;
+  const sendTo = sendTarget(store, spy);
+  const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${sendTo ? 130 : 104}px`;
   // The player's own attacks on their way to each target, or flying home from it (stored event list, no call).
   const raids = raidsByPlace(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], now);
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -461,24 +477,33 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
         doc.defaultView?.open(simLink(tool, key, spy.lang, prefill), '_blank', 'noopener');
       }));
     }
-    // PTRE: one click saves this one report to the team (its API id only), as OGLight's button does.
-    // COMPLIANCE (AGENTS.md §1.1, §1.9): one click, one report; only with the player's team key.
-    if (e.apiKey && spy.ptre && teamKeyOf(store)) {
-      const key = e.apiKey;
-      const save = spy.ptre;
-      const sent = store.get<Record<string, number>>(PTRE_SENT_KEY, {})[key];
-      const state = ptreState.get(key);
-      const label = state?.busy ? t('ptre.saving') : state?.error ? t('ptre.saveFailed', { message: state.error }) : sent ? t('ptre.saved') : t('ptre.save');
+    // Send: one click sends this one report to the player's team, on PTRE (its API id only, as OGLight's
+    // button does) or on OStats Sync (the report's figures, as OStatsSync's own button does). The two are
+    // alternatives: one button, to the service set up or chosen in Settings › OStats.
+    // COMPLIANCE (AGENTS.md §1.1, §1.9): one click, one report; only with the player's team key or connection.
+    const send = sendTo === 'ptre' && e.apiKey && spy.ptre
+      ? { id: e.apiKey, sentKey: PTRE_SENT_KEY, go: () => spy.ptre!(e.apiKey!), p: 'ptre' }
+      : sendTo === 'ostats' && e.id && spy.ostats
+        ? { id: e.id, sentKey: OSYNC_SENT_KEY, go: () => spy.ostats!(e), p: 'osync' }
+        : null;
+    if (send) {
+      const stateKey = `${sendTo}:${send.id}`;
+      const sent = store.get<Record<string, number>>(send.sentKey, {})[send.id];
+      const state = ptreState.get(stateKey);
+      const label = state?.busy ? t(`${send.p}.saving`) : state?.error ? t(`${send.p}.saveFailed`, { message: state.error }) : sent ? t(`${send.p}.saved`) : t(`${send.p}.save`);
       const b = iconButton(`fut-sp-ptre${sent && !state?.error ? ' ok' : ''}${state?.error ? ' bad' : ''}`, sent && !state?.error ? 'check' : 'upload', label, () => {
-        if (ptreState.get(key)?.busy) return;
-        ptreState.set(key, { busy: true, error: '' });
+        if (ptreState.get(stateKey)?.busy) return;
+        ptreState.set(stateKey, { busy: true, error: '' });
         mountSpyPanel(o);
-        void save(key).then((r) => {
+        void send.go().then((r) => {
           if (r.ok) {
-            ptreState.delete(key);
-            const all = { ...store.get<Record<string, number>>(PTRE_SENT_KEY, {}), [key]: Date.now() };
-            store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => a[1] - b[1]).slice(-PTRE_SENT_MAX)));
-          } else ptreState.set(key, { busy: false, error: r.message === 'no-key' ? t('ptre.noKey') : r.message === 'server' ? t('ptre.noServer') : r.message || '?' });
+            ptreState.delete(stateKey);
+            // PTRE's marks are kept here; OStats' by data/ostats-sync.
+            if (sendTo === 'ptre') {
+              const all = { ...store.get<Record<string, number>>(PTRE_SENT_KEY, {}), [send.id]: Date.now() };
+              store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => a[1] - b[1]).slice(-PTRE_SENT_MAX)));
+            }
+          } else ptreState.set(stateKey, { busy: false, error: r.message === 'no-key' ? t('ptre.noKey') : r.message === 'no-token' ? t('osync.noToken') : r.message === 'server' ? t('ptre.noServer') : r.message || '?' });
           mountSpyPanel(o);
         });
       });

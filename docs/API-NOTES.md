@@ -153,3 +153,27 @@ Una lettura al giorno, alla **mezzanotte locale della comunità** dell'universo 
 | br | 04:00: un'ora dopo la mezzanotte di Brasília |
 
 Universi chiusi o accorpati restano all'ultima lettura (s269-it: 1/12). OGame pubblica `highscore.xml` una volta l'ora, quindi i punti di PTRE possono essere fino a un'ora più vecchi dell'etichetta. OStats (API a pagamento, una lettura l'ora) è stato provato in 0.3.222 e tolto in 0.3.223: PTRE copre già tutte le comunità.
+
+## OStats Sync (`https://sync.ostats.eu/v1/`, verificato il 2026-12-05)
+
+Alternativa a PTRE. Contratto condiviso con OGameOne, OGLight, Infinity e AGR:
+`https://sync.ostats.eu/integrations/ostatssync-client.js`. API: `https://sync.ostats.eu/v1/openapi.json`.
+
+- **Niente CORS:** le chiamate dalla pagina del gioco vengono rifiutate, quindi passano da `GM_xmlhttpRequest`.
+  Nell'header ci sono `@connect sync.ostats.eu` e `anonymous: true`, per non mandare cookie. Il trasporto sta in
+  `core/guard.ts` (`gmTransport`). Nell'estensione non c'è, quindi lì la funzione manca.
+- **Collegamento:**
+  - `https://sync.ostats.eu/connect?source=userscript&label=…` dà un codice monouso di 60 secondi. La pagina lo
+    rimanda alla finestra che l'ha aperta con `postMessage` (`{ type: 'ostatssync:userscript-authorize-code',
+    authorizeCode }`, origine `https://sync.ostats.eu`), oppure il giocatore lo incolla.
+  - `POST auth/userscript/exchange` `{ authorize_code, label }` restituisce `{ token: 'oo_…', session }`. Il campo
+    `client` è facoltativo e accetta solo `ogameone`, `oglight`, `infinity`, `antigamereborn` e `connector`;
+    Future non lo manda.
+  - Poi `POST me/game-identity` `{ universe, nick, player_id }`.
+  - `DELETE auth/userscript/self` scollega il dispositivo.
+- **Universo:** si scrive `s808-en`, come lo prende OStatsSync dall'host, non come l'`en123` degli esempi OpenAPI.
+- **Pianeti:** `GET ingest/player-planets?universe=&player_id=`, con risposta 401 se manca il token. Future lo
+  chiama all'apertura della scheda giocatore, al massimo una volta l'ora per giocatore, e lo unisce alle posizioni
+  con `mergePtrePlanets(…, 'ostats')`.
+- **Spiata:** `POST ingest/spy-report` `{ universe_code, events: [RawSpyReportEventDto] }`, con `shared: true`
+  perché è inviata a mano. Le navi e le difese per id arrivano da `data-raw-fleet` e `data-raw-defense`.
