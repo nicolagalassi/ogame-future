@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { afterJump, gateClock, gateCooldownMs, gateShort, GATE_KEY, liveTimers } from '../src/engines/jumpgate';
+import { afterJump, gateClock, gateCooldownMs, GATE_KEY, liveTimers } from '../src/engines/jumpgate';
 import { gateLevelInList, recordJump, watchJumpgate } from '../src/modules/fleet/jumpgate';
 import { readPlanetList } from '../src/data/planet-list';
 import { renderPlanetMenu } from '../src/modules/planet-menu';
@@ -40,8 +40,6 @@ describe('jump gate recharge', () => {
     expect(gateClock(65_000, 0)).toBe('1:05');
     expect(gateClock(3_601_000, 0)).toBe('1:00:01');
     expect(gateClock(0, 10)).toBe('0:00');
-    expect(gateShort(12 * 60_000 + 1_000, 0)).toBe('13m');
-    expect(gateShort(45_000, 0)).toBe('0:45');
   });
 
   it('records the game reply to a jump: both moons, or the departure only', () => {
@@ -91,39 +89,78 @@ describe('jump gate recharge', () => {
     expect(gateLevelInList(document, 99)).toBeNull();
   });
 
-  it('shows the time left on the planet row and greys the moon until the gate is ready', () => {
+  const draw = (now: number, gates: Record<string, number>, events?: Parameters<typeof renderPlanetMenu>[0]['events']) =>
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now, locale: 'it', t, onSync: vi.fn(async () => true), events, gates });
+  /** Lays the tab out at x 300–360 in a 1000px-wide window, with the banner starting at `bannerLeft`. */
+  const layout = (bannerLeft: number | null) => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1000 });
+    if (bannerLeft !== null) {
+      const banner = document.createElement('div');
+      banner.id = 'bannerskyscrapercomponent';
+      banner.getBoundingClientRect = () => ({ left: bannerLeft, right: bannerLeft + 160, width: 160, top: 0, bottom: 600, height: 600 }) as DOMRect;
+      document.body.append(banner);
+    }
+    return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return (this.classList.contains('fut-gate') ? { left: 300, right: 360, width: 60, top: 10, bottom: 32, height: 22 } : { left: 0, right: 0, width: 0, top: 0, bottom: 0, height: 0 }) as DOMRect;
+    });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(document.documentElement, 'clientWidth');
+  });
+
+  it('hangs the time left off the planet row, ticks it, and greys the moon until the gate is ready', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     document.body.innerHTML = PLANET_LIST_HTML;
-    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true),
-      gates: { '2': 65_000 } });
-    const chip = document.querySelector<HTMLElement>('#planet-1 .fut-line3 .fut-gate')!;
-    expect(chip.querySelector('.t')!.textContent).toBe('1:05');
-    expect(chip.title).toMatch(/^Portale della luna in ricarica: di nuovo pronto alle /);
-    const moon = document.querySelector<HTMLElement>('#planet-1 a.moonlink')!;
+    layout(400);
+    draw(0, { '2': 65_000 });
+    const row = document.querySelector<HTMLElement>('#planet-1')!;
+    const tab = row.querySelector<HTMLElement>(':scope > .fut-gate')!;
+    expect(row.classList.contains('fut-gate-out')).toBe(true);
+    expect(tab.querySelector('.t')!.textContent).toBe('1:05');
+    expect(tab.title).toMatch(/^Portale della luna in ricarica: di nuovo pronto alle /);
+    // Nothing on the planet's own lines: the flights keep their room.
+    expect(row.querySelector('.fut-line3')).toBeNull();
+    const moon = row.querySelector<HTMLElement>('a.moonlink')!;
     expect(moon.classList.contains('fut-gate-wait')).toBe(true);
-    expect(moon.querySelector('.fut-gate-sr')!.textContent).toBe(chip.title);
+    expect(moon.querySelector('.fut-gate-sr')!.textContent).toBe(tab.title);
     expect(document.querySelector('#planet-3 .fut-gate')).toBeNull();
     vi.advanceTimersByTime(5_000);
-    expect(chip.querySelector('.t')!.textContent).toBe('1:00');
+    expect(tab.querySelector('.t')!.textContent).toBe('1:00');
     vi.advanceTimersByTime(60_000);
-    expect(chip.isConnected).toBe(false);
-    expect(document.querySelector('#planet-1 .fut-line3')).toBeNull();
-    expect(document.querySelector('#planet-1')!.classList.contains('fut-has-flights')).toBe(false);
+    expect(tab.isConnected).toBe(false);
+    expect(row.classList.contains('fut-gate-out')).toBe(false);
     expect(moon.classList.contains('fut-gate-wait')).toBe(false);
     expect(moon.querySelector('.fut-gate-sr')).toBeNull();
     // A redraw leaves nothing behind.
-    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), gates: { '2': 65_000 } });
-    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 70_000, locale: 'it', t, onSync: vi.fn(async () => true), gates: {} });
-    expect(document.querySelector('.fut-gate, .fut-gate-wait, .fut-gate-sr')).toBeNull();
+    draw(0, { '2': 65_000 });
+    draw(70_000, {});
+    expect(document.querySelector('.fut-gate, .fut-gate-wait, .fut-gate-sr, .fut-gate-out')).toBeNull();
   });
 
-  it('keeps to the minutes when fleets in flight share the line', () => {
+  it('never lays the tab over the banner or past the screen: it sits on the moon tile instead', () => {
     document.body.innerHTML = PLANET_LIST_HTML;
+    layout(340);
+    draw(0, { '2': 65_000 });
+    const row = document.querySelector<HTMLElement>('#planet-1')!;
+    expect(row.classList.contains('fut-gate-out')).toBe(false);
+    expect(row.querySelector('a.moonlink > .fut-gate.fut-gate-in .t')!.textContent).toBe('1:05');
+    // No banner, but a window that ends before the tab does.
+    document.body.innerHTML = PLANET_LIST_HTML;
+    layout(null);
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 350 });
+    draw(0, { '2': 65_000 });
+    expect(document.querySelector('#planet-1 a.moonlink > .fut-gate-in')).not.toBeNull();
+  });
+
+  it('leaves the line of fleets in flight alone', () => {
+    document.body.innerHTML = PLANET_LIST_HTML;
+    layout(null);
     const entries = readPlanetList(document);
-    const events = new Map([[`${entries[0]!.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: 3_000 }] }]]);
-    renderPlanetMenu({ doc: document, entries, snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), events, gates: { '2': 12 * 60_000 + 1_000 } });
-    expect(document.querySelector('#planet-1 .fut-gate .t')!.textContent).toBe('13m');
+    draw(0, { '2': 12 * 60_000 + 1_000 }, new Map([[`${entries[0]!.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: 3_000 }] }]]));
+    expect(document.querySelector('#planet-1 .fut-line3 .fut-gate')).toBeNull();
     expect(document.querySelector('#planet-1 .fut-line3 .fut-flights')).not.toBeNull();
+    expect(document.querySelector('#planet-1 > .fut-gate .t')!.textContent).toBe('12:01');
   });
 });

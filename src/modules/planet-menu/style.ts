@@ -154,13 +154,28 @@ ${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: 
 ${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 ${L} .fut-move svg { flex: none; stroke-width: 2.6; }
 ${L} .fut-move-warn { color: var(--warn); }
-/* A jump gate recharging: the gate glyph and the time left in the plan's blue ("not yet"), ticking by the second;
-   the moon's picture greys out until the gate is ready (both layouts). */
-${L} .fut-gate { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-top: 1px; color: var(--link); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+/* A jump gate recharging: the gate glyph and the time left in the plan's blue ("not yet"), ticking by the second,
+   on a tab hanging off the row's outer end (placeGateTab); the moon's picture greys out until the gate is ready
+   (both layouts). The row lets the tab out on the right only: still clipped to its rounded left end, and the plan
+   column rounds the right end itself. Without room beside the bar the tab sits on the moon tile, over its figures. */
+${L} .smallplanet.fut-row.fut-gate-out { overflow: visible !important; clip-path: inset(0 -160px 0 0 round 7px 0 0 7px); }
+${L} .fut-gate-out .fut-plancol { border-radius: 0 6px 6px 0; overflow: hidden; }
+${L} .fut-gate {
+  position: absolute; z-index: 3; left: calc(100% + 1px); top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--link) 18%, var(--raised)); color: var(--link);
+  font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;
+}
 ${L} .fut-gate svg { flex: none; fill: currentColor; }
+${L} a.moonlink .fut-gate.fut-gate-in {
+  left: 20px; right: 1px; top: 0; bottom: 0; transform: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
+  flex-direction: column; justify-content: center; gap: 1px; font: 700 condensed 12px/12px var(--display);
+}
+${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
 #planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
 #planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { ${L} .fut-flights [hidden] { display: none; }
+${L} .fut-flights [hidden] { display: none; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }

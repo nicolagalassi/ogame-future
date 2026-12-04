@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.234
+// @version      0.3.235
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -17425,13 +17425,28 @@ ${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: 
 ${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 ${L} .fut-move svg { flex: none; stroke-width: 2.6; }
 ${L} .fut-move-warn { color: var(--warn); }
-/* A jump gate recharging: the gate glyph and the time left in the plan's blue ("not yet"), ticking by the second;
-   the moon's picture greys out until the gate is ready (both layouts). */
-${L} .fut-gate { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-top: 1px; color: var(--link); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+/* A jump gate recharging: the gate glyph and the time left in the plan's blue ("not yet"), ticking by the second,
+   on a tab hanging off the row's outer end (placeGateTab); the moon's picture greys out until the gate is ready
+   (both layouts). The row lets the tab out on the right only: still clipped to its rounded left end, and the plan
+   column rounds the right end itself. Without room beside the bar the tab sits on the moon tile, over its figures. */
+${L} .smallplanet.fut-row.fut-gate-out { overflow: visible !important; clip-path: inset(0 -160px 0 0 round 7px 0 0 7px); }
+${L} .fut-gate-out .fut-plancol { border-radius: 0 6px 6px 0; overflow: hidden; }
+${L} .fut-gate {
+  position: absolute; z-index: 3; left: calc(100% + 1px); top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--link) 18%, var(--raised)); color: var(--link);
+  font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;
+}
 ${L} .fut-gate svg { flex: none; fill: currentColor; }
+${L} a.moonlink .fut-gate.fut-gate-in {
+  left: 20px; right: 1px; top: 0; bottom: 0; transform: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
+  flex-direction: column; justify-content: center; gap: 1px; font: 700 condensed 12px/12px var(--display);
+}
+${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
 #planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
 #planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { ${L} .fut-flights [hidden] { display: none; }
+${L} .fut-flights [hidden] { display: none; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
@@ -17649,10 +17664,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const ss = String(s % 60).padStart(2, "0");
     return h8 ? `${h8}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
-  function gateShort(until, now) {
-    const s = Math.max(0, Math.ceil((until - now) / 1e3));
-    return s < 60 ? `0:${String(s).padStart(2, "0")}` : `${Math.ceil(s / 60)}m`;
-  }
 
   // src/modules/planet-menu/index.ts
   function setGameTip(link, on) {
@@ -17834,16 +17845,28 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     box.append(chip2);
     return box;
   }
-  function gateChip(doc, until, o, compact) {
-    const chip2 = el6(doc, "span", "fut-gate");
-    chip2.dataset.end = String(until);
-    if (compact) chip2.dataset.short = "1";
-    chip2.innerHTML = iconSvg("gate", 11);
-    chip2.append(el6(doc, "span", "t", (compact ? gateShort : gateClock)(until, o.now)));
+  function gateTab(doc, until, o) {
+    const tab2 = el6(doc, "span", "fut-gate");
+    tab2.dataset.end = String(until);
+    tab2.innerHTML = iconSvg("gate", 14);
+    tab2.append(el6(doc, "span", "t", gateClock(until, o.now)));
     const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
-    chip2.title = text;
-    chip2.setAttribute("aria-label", text);
-    return chip2;
+    tab2.title = text;
+    tab2.setAttribute("aria-label", text);
+    return tab2;
+  }
+  function placeGateTab(doc, row2, moon, tab2) {
+    row2.classList.add("fut-gate-out");
+    row2.append(tab2);
+    const box = tab2.getBoundingClientRect();
+    let limit = doc.documentElement.clientWidth;
+    const banner = doc.getElementById("bannerskyscrapercomponent")?.getBoundingClientRect();
+    if (banner && banner.width > 0 && banner.right > box.left) limit = Math.min(limit, banner.left);
+    const hit = box.width > 0 ? doc.elementFromPoint?.(box.left + box.width / 2, box.top + box.height / 2) : null;
+    if (box.width > 0 && box.right <= limit && (!hit || tab2.contains(hit))) return;
+    row2.classList.remove("fut-gate-out");
+    tab2.classList.add("fut-gate-in");
+    moon.append(tab2);
   }
   function markGate(doc, moon, until, o) {
     if (!moon || !until || until <= o.now) return;
@@ -17860,15 +17883,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       doc.querySelectorAll(".fut-gate[data-end]").forEach((chip2) => {
         const end = Number(chip2.dataset.end);
         if (end > now) {
-          chip2.querySelector(".t").textContent = (chip2.dataset.short ? gateShort : gateClock)(end, now);
+          chip2.querySelector(".t").textContent = gateClock(end, now);
           return;
         }
-        const line = chip2.closest(".fut-line3");
+        chip2.closest(".fut-row")?.classList.remove("fut-gate-out");
         chip2.remove();
-        if (line && !line.childElementCount) {
-          line.closest(".fut-row")?.classList.remove("fut-has-flights");
-          line.remove();
-        }
       });
       doc.querySelectorAll("[data-fut-gate]").forEach((moon) => {
         if (Number(moon.dataset.futGate) > now) return;
@@ -17973,9 +17992,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - hgt / 2, vh - hgt - 4))}px`;
   }
   function clearPlanetMenu(doc) {
-    doc.querySelectorAll(".fut-res, .fut-line3, .fut-fleet, .fut-fleet-peek, .fut-moon-label, .fut-menu-bar, .fut-toolbar, .fut-settings, .fut-totals, .fut-nomoon, .fut-age, .fut-queue, .fut-plancol, #fut-plan-tip").forEach((n) => n.remove());
+    doc.querySelectorAll(".fut-res, .fut-line3, .fut-gate, .fut-fleet, .fut-fleet-peek, .fut-moon-label, .fut-menu-bar, .fut-toolbar, .fut-settings, .fut-totals, .fut-nomoon, .fut-age, .fut-queue, .fut-plancol, #fut-plan-tip").forEach((n) => n.remove());
     doc.querySelectorAll(".fut-name").forEach((wrap) => wrap.replaceWith(...Array.from(wrap.childNodes)));
-    doc.querySelectorAll(".fut-row").forEach((n) => n.classList.remove("fut-row", "fut-current", "fut-has-flights"));
+    doc.querySelectorAll(".fut-row").forEach((n) => n.classList.remove("fut-row", "fut-current", "fut-has-flights", "fut-gate-out"));
     doc.querySelectorAll("[data-fut-gate]").forEach((n) => {
       n.classList.remove("fut-gate-wait");
       delete n.dataset.futGate;
@@ -18242,11 +18261,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           third.append(moving);
           entry.element.classList.add("fut-has-flights");
         }
-        const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
-        if (gateUntil && gateUntil > o.now) {
-          third.append(gateChip(doc, gateUntil, o, !!flights));
-          entry.element.classList.add("fut-has-flights");
-        }
         if (view2.fleet) {
           const line = fleetLine(doc, planetBody, entry.moonId ? byId.get(entry.moonId) : void 0, o.locale, o.t);
           if (line) third.append(line);
@@ -18307,6 +18321,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         else entry.element.append(col);
       }
       entry.element.querySelectorAll("img.planetPic, img.icon-moon").forEach(guardSkin);
+      const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
+      if (moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
     }
     const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
     fit();
