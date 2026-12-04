@@ -90,6 +90,10 @@ copia la chiave con un clic. Combattimenti: avversario con il tag dell'alleanza 
 e perdite nemiche (`foeLost`) dai dati grezzi. Nel dettaglio aperto («Più dettagli», `.detail_msg`) ci sono gli
 stessi API e Convertitore (`decorateDetails`): prima il link mancava, ed era quello che Nicola non trovava. La vista a
 lista (13.x, `msgFilteredHeaderRow`) è coperta solo dai test: su s808 c'è la vista a schede.
+**Combattimenti come OGLight (0.3.243, Nicola, 2026-12-04).** Il rapporto del gioco resta primo e intero: niente
+`fut-carded` e niente piega, la classe è `.msg.fut-cr`. Sotto il suo testo ci sono il dettaglio di Future (righe
+Perdite, al costo delle unità, Bottino e Detriti, risorsa per risorsa), le perdite nemiche in MSU e il valore netto
+con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
 
 ## Cosa manca
 

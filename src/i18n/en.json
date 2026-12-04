@@ -1251,5 +1251,6 @@
   "msg.combat.asAttacker": "attacking",
   "msg.combat.asDefender": "defending",
   "msg.combat.against": "{role} against {foe}",
-  "msg.combat.foeLosses": "Enemy losses"
+  "msg.combat.foeLosses": "Enemy losses",
+  "msg.combat.withDebris": "with the debris {v}"
 }

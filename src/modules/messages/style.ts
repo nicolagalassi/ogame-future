@@ -39,7 +39,7 @@ export const MESSAGES_CSS = `
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
-.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .detail_msg {
+.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
   --link: #6F9FC8; --ship: #4FE0B0; --on-tone: #0D1116;
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
@@ -88,8 +88,8 @@ export const MESSAGES_CSS = `
 .msg.fut-carded .msgTitle a { color: var(--link) !important; }
 .msg.fut-carded .msgDate { color: var(--mute) !important; }
 /* Future's API button replaces the game's (whose tooltip only shows the key to select). */
-.msg.fut-carded gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
-.msg.fut-carded message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
+.msg:is(.fut-carded, .fut-cr) gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+.msg:is(.fut-carded, .fut-cr) message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
 .fut-msg.fut-msg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 14px; margin: 6px 0 2px; padding: 0 12px; background: none; cursor: default; }
 .fut-msg-b > .fut-msg-pillcell { grid-row: 1; grid-column: 1; }
 .fut-msg-b > .fut-msg-body { grid-row: 2; grid-column: 1; gap: 6px; }
@@ -112,6 +112,15 @@ export const MESSAGES_CSS = `
 .fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
 .fut-msg-b .fut-msg-icon { width: 20px; height: 20px; }
 .fut-msg-b .fut-route { flex-basis: 100%; }
+/* A combat, under the game's report: a row per thing (losses, loot, debris), resource by resource. */
+.fut-cr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; }
+.fut-cr-name { min-width: 70px; color: var(--mute); }
+.fut-msg-b .fut-msg-val b.fut-zero { color: var(--mute); }
+.fut-msg-b .fut-cr-row .fut-r { min-width: 96px; padding: 4px 9px; }
+.fut-cr-row [data-l]::after { content: none; }
+.fut-cr-foe { flex-basis: 100%; color: var(--mute); }
+.fut-msg-val .fut-cr-with { color: var(--mute); }
+.msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
