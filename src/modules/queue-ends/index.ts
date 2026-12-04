@@ -7,6 +7,7 @@
  * redraws its box; it never calls the server.
  */
 import { formatEnd } from '../../core/format';
+import { themed } from '../../core/sheet';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -33,7 +34,7 @@ export function markQueueEnds(doc: Document, t: T, locale: string, offset: numbe
     label.dataset.end = time.dataset.end;
     label.textContent = `→ ${formatEnd(end, now, locale)}`;
     label.title = t('queue.endsAt', { time: new Date(end).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) });
-    label.style.cssText = 'margin-left: 6px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;';
+    label.style.cssText = `margin-left: 6px; color: ${themed('label')}; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;`;
     if (!old) time.after(label);
   }
 }
