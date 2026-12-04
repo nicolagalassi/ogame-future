@@ -6,11 +6,12 @@
  * no timer that comes back (AGENTS.md §1.3, §4). It changes only when the player opens another page.
  */
 import { pageTiming, pingLevel, type PageTiming } from '../../engines/ping';
+import { AGE_COLORS } from '../../core/sheet';
 
 export const PING_ID = 'fut-ping';
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-const COLORS = { fresh: '#38C56E', warm: '#E3BB28', old: '#EF7676' } as const;
+const COLORS = AGE_COLORS;
 
 export function drawPing(doc: Document, t: T, timing: PageTiming | null, locale: string): HTMLElement | null {
   doc.getElementById(PING_ID)?.remove();

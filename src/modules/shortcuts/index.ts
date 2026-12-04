@@ -1,4 +1,4 @@
-import { toneRules, WINDOW_TOKENS } from '../../core/sheet';
+import { MISSION_TONES, tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 /**
  * Shortcuts, as in OGLight: one key or one tap = one action of the player (switch planet, prepare a
@@ -248,7 +248,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 .fut-touch-pad { height: 72px; }
 /* A message carried by the bar, standing on top of its keys (it scales and moves with the bar). */
 #${TOUCH_ID} .note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px rgba(0, 0, 0, 0.6); color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
+  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint('shade', 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
 #${TOUCH_ID} .note .q { flex: 1 1 200px; }
 #${TOUCH_ID} .note .q b, #${TOUCH_ID} .note .q .l { display: block; }
 #${TOUCH_ID} .note .q .l { font-weight: 400; color: var(--text-2); }

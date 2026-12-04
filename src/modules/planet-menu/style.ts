@@ -4,7 +4,7 @@
  * The game positions everything absolutely with its own rules, so ours use two ids
  * plus !important on layout properties to win reliably.
  */
-import { RES_COLORS, STATE_COLORS, WINDOW_TOKENS } from '../../core/sheet';
+import { RES_COLORS, STATE_COLORS, themed, tint, WINDOW_TOKENS } from '../../core/sheet';
 /** Width of the side-by-side menu (tolerated OGLight uses 208px; ours is a bit wider for larger text). */
 export const MENU_WIDTH = 225;
 /** Native width of the planet column (#rechts) in OGame 13. */
@@ -60,7 +60,7 @@ ${L} .planetBarSpaceObjectHighlightContainer { display: none !important; }
 ${L} a.planetlink img.planetPic { position: static !important; width: 40px !important; height: 40px !important; margin: 0 !important; }
 ${L} .fut-name {
   position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
-  text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 6px #000;
+  text-shadow: 0 1px 2px ${themed('shade')}, 0 0 4px ${themed('shade')}, 0 0 6px ${themed('shade')};
 }
 ${L} .fut-name .planet-name,
 ${L} .fut-name .planet-koords {
@@ -83,7 +83,7 @@ ${L} .fut-cell { display: block; padding: 0 2px; border-radius: calc(2px * var(-
 /* Storage fill painted behind the number (planets only): no extra space needed. */
 ${L} .fut-cell.fut-has-fill {
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
-    rgba(255,255,255,0.04) var(--fut-fill)) !important;
+    ${tint('glare', 4)} var(--fut-fill)) !important;
 }
 ${L} .fut-m, .fut-totals .fut-m .fut-tname { color: ${RES_COLORS.metal}; }
 ${L} .fut-c, .fut-totals .fut-c .fut-tname { color: ${RES_COLORS.crystal}; }
@@ -115,7 +115,7 @@ ${L} .fut-fleet-peek {
   pointer-events: none; animation: fut-peek-in 140ms ease-out;
 }
 ${L} .fut-peek-v { display: inline-flex; align-items: center; gap: 5px; font: var(--fut-t-display-weight, 600) 15px/1 var(--display); font-variant-numeric: tabular-nums;
-  color: #F2A3A3; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+  color: #F2A3A3; white-space: nowrap; text-shadow: 0 1px 2px ${themed('shade')}; }
 ${L} .fut-peek-moonmark { display: inline-flex; margin-left: -2px; color: #D8A0A0; }
 /* The moon's veil: right edge on the moon tile's left edge, as wide as the planet (set on hover, see index.ts). */
 ${L} .fut-peek-moon { left: auto; right: calc(100% + 1px); width: var(--fut-peek-w, 170px); box-sizing: border-box; }
@@ -203,11 +203,11 @@ ${L} .fut-nomoon { flex-shrink: 0; width: ${MOON_W}px; border-left: 1px solid va
 /* Only in Future's side-by-side menu: in the game's own layout the moon link is placed absolutely. */
 ${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
 #planetbarcomponent #planetList a.fut-attack {
-  background: rgba(239, 106, 96, 0.24) !important; box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 0 0 18px rgba(239, 106, 96, 0.6) !important; }
+  background: ${tint('bad', 24)} !important; box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 0 0 18px ${tint('bad', 60)} !important; }
 #planetbarcomponent #planetList a.fut-spy {
-  background: rgba(239, 106, 96, 0.14) !important; box-shadow: inset 0 0 0 2px rgba(239, 106, 96, 0.85), inset 0 0 12px rgba(239, 106, 96, 0.35) !important; }
+  background: ${tint('bad', 14)} !important; box-shadow: inset 0 0 0 2px ${tint('bad', 85)}, inset 0 0 12px ${tint('bad', 35)} !important; }
 #planetbarcomponent #planetList a.active.fut-attack, #planetbarcomponent #planetList a.active.fut-spy {
-  box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px rgba(239, 106, 96, 0.6) !important; }
+  box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px ${tint('bad', 60)} !important; }
 /* The arrival time, for screen readers only: nothing is drawn over the skin. */
 #planetbarcomponent .fut-threat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -219,7 +219,7 @@ ${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
 
 /* Selection: the body you are on (planet OR moon) gets a cyan frame and a bar on the left. */
 ${L} a.planetlink.active, ${L} a.moonlink.active {
-  background: rgba(79,209,232,0.18) !important; box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent) !important;
+  background: ${tint('signal', 18)} !important; box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent) !important;
 }
 ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 
@@ -341,11 +341,11 @@ ${L} .smallplanet a.alert {
 /* The plan's hover card, in the game's tooltip style (dark blue gradient, thin frame, centred title). */
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
   border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
-  box-shadow: 0 6px 18px rgba(0,0,0,0.6); color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
+  box-shadow: 0 6px 18px ${tint('shade', 60)}; color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
 .fut-plan-tip .fut-pt-head { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
 .fut-info-tip .fut-pt-items li { color: var(--text-2); }
 ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
-.fut-plan-tip .fut-pt-head b { color: #fff; font-size: 13px; }
+.fut-plan-tip .fut-pt-head b { color: ${themed('glare')}; font-size: 13px; }
 .fut-plan-tip .fut-pt-head span { color: var(--muted); font-size: 10px; }
 .fut-plan-tip .fut-pt-title { display: flex; align-items: center; gap: 5px; padding: 4px 0 3px; border-top: 1px solid var(--line-strong); color: var(--label); font-weight: 700; }
 .fut-plan-tip .fut-pt-items { margin: 0 0 6px; padding: 0; list-style: none; }
@@ -367,7 +367,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
    with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
    Opens left of the row, never over the moon or the banner. */
 .fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint('shade', 60)};
   color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
   animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
 @keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }

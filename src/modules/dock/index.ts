@@ -1,4 +1,4 @@
-import { RES_COLORS, WINDOW_TOKENS } from '../../core/sheet';
+import { FLAG_COLORS, RES_COLORS, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Future's dock: a small panel in the free space under the game's left menu, as OGLight does with
  * its own. Two cards that say something before they are opened: the journal (today and yesterday, by
@@ -12,7 +12,7 @@ import { icon, type IconName } from '../../core/icons';
 import { formatUnits } from '../../core/format';
 import { FLAGS, type Flag, type Marks } from '../../engines/marks';
 import { addSources, SOURCES, type Source, type SourceTotals } from '../../engines/expeditions';
-import { FLAG_COLORS, markIcon } from '../marks/picker';
+import { markIcon } from '../marks/picker';
 
 export const DOCK_ID = 'fut-dock';
 

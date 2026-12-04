@@ -1,4 +1,4 @@
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Targets side bar, after OGLight's side panel: it stays open on the left while the player moves in
  * the galaxy, and across pages. Lists the flagged players (one tab per flag, plus the ones opened
@@ -31,7 +31,7 @@ import { statusNames, universePlayers, type UniversePlayers } from '../../data/u
 import { UNIVERSE_RANKS_KEY, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
-import { FLAG_COLORS, flagButton, markIcon, MARKS_CSS } from './picker';
+import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
@@ -89,8 +89,8 @@ let ranksLoading = false;
 const STATUS_ORDER = ['banned', 'vacation', 'longinactive', 'inactive', 'outlaw', 'admin'];
 
 const SCORE_LOOK: [ScoreType, IconName, string][] = [
-  ['total', 'star', '#F5B547'], ['economy', 'swap', '#7FB8FF'], ['research', 'eye', '#4FE0B0'],
-  ['lifeform', 'user', '#E58CDB'], ['military', 'fleet', '#FF7A7A'],
+  ['total', 'star', SCORE_COLORS.total], ['economy', 'swap', SCORE_COLORS.economy], ['research', 'eye', SCORE_COLORS.research],
+  ['lifeform', 'user', SCORE_COLORS.lifeform], ['military', 'fleet', SCORE_COLORS.military],
 ];
 
 const CSS = `
@@ -102,7 +102,7 @@ const CSS = `
 .side {
   container-type: inline-size;
   position: fixed; left: 0; top: 0; bottom: 0; z-index: 1000000; width: var(--w, ${SIDE_W}px); max-width: 100vw; display: flex; flex-direction: column; gap: 6px;
-  padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px rgba(0,0,0,0.45);
+  padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px ${tint('shade', 45)};
   font: 12px/1.3 var(--body); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden;
 }
 button, input, textarea { font: inherit; color: inherit; }
@@ -623,12 +623,12 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     const seenAt = live?.fromPage[key];
     if (seenAt) cell.title = t('marks.fromHighscore', { time: new Date(seenAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) });
   }
-  score('fleet', '#C9D4E2', t('marks.ships'), data?.ships ? data.ships.toLocaleString(locale) : '—', '');
+  score('fleet', SCORE_COLORS.ships, t('marks.ships'), data?.ships ? data.ships.toLocaleString(locale) : '—', '');
   // Military split into fleet and defences, from the other scores (engines/military): an estimate, no rank.
   const split = data ? splitMilitary(pts) : null;
   if (split) {
     for (const [key, ico, value] of [['fleet', 'fleet', split.fleet], ['defence', 'shield', split.defence]] as const) {
-      score(ico, '#FF7A7A', t(`galaxy.score.${key}`), formatUnits(value, locale), t('marks.estimate'), 'half').title = t('galaxy.splitHint');
+      score(ico, SCORE_COLORS.military, t(`galaxy.score.${key}`), formatUnits(value, locale), t('marks.estimate'), 'half').title = t('galaxy.splitHint');
     }
   }
   side.append(scores);

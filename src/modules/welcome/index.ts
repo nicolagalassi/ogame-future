@@ -12,6 +12,7 @@ import { icon, type IconName } from '../../core/icons';
 import { CARD_CSS } from '../../core/tour';
 import { followViewport, ZOOMED_OUT } from '../../core/viewport';
 import logo from '../../assets/logo-mark.png';
+import { tint } from '../../core/sheet';
 
 /** In the store shared by every universe: 'pending' from the first run until the player answers, then the time. */
 export const WELCOME_KEY = 'welcome';
@@ -50,7 +51,7 @@ const CSS = `${CARD_CSS}
 /* The screen's middle, without a veil: the wrapper lets every click through to the page. */
 .center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
 .card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px rgba(0, 0, 0, 0.6); }
+  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px ${tint('shade', 60)}; }
 .card:focus { outline: none; }
 /* Docked on a phone: its height is capped from the script (a part of the screen), it scrolls inside. */
 .card.docked { position: fixed; overflow: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
