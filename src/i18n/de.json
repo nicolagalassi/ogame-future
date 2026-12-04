@@ -272,7 +272,6 @@
   "fresh.close": "Schließen",
   "msg.artefacts": "{n} Artefakte",
   "msg.msuHint": "Wert in Metalleinheiten (1 Kristall = 1,5, 1 Deuterium = 3)",
-  "msg.toggle": "Klick: Text des Spiels ein- oder ausblenden",
   "msg.res.metal": "Metall",
   "msg.res.crystal": "Kristall",
   "msg.res.deuterium": "Deuterium",
@@ -1213,5 +1212,11 @@
   "orion.expectedShort": "Erwartet:",
   "orion.extraShort": "andere Belohnungen ≈{v}",
   "orion.msuWhole": "≈{v} MSU insgesamt",
-  "orion.msuWholeMission": "≈{v} MSU die ganze Mission"
+  "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
+  "msg.gameText": "Spielbericht",
+  "msg.apiHint": "API-Schlüssel des Berichts kopieren (für Konverter und Simulatoren)",
+  "msg.combat.asAttacker": "als Angreifer",
+  "msg.combat.asDefender": "als Verteidiger",
+  "msg.combat.against": "{role} gegen {foe}",
+  "msg.combat.foeLosses": "Feindliche Verluste"
 }

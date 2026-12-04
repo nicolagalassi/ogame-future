@@ -224,7 +224,10 @@ describe('inbox page, list view', () => {
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
     const box = exp.querySelector<HTMLElement>('.fut-msg')!;
     expect(box.previousElementSibling?.className).toBe('msgFilteredHeaderRow');
+    // The card's own button opens the game's report the way the row does; the card itself is not a button.
     box.click();
+    expect(opened).toBe(0);
+    exp.querySelector<HTMLButtonElement>('.fut-msg-more')!.click();
     expect(opened).toBe(1);
   });
 });
@@ -241,19 +244,19 @@ describe('inbox page', () => {
     expect(first.querySelector('.fut-msg')?.textContent).toMatch(/\+2\.?720/);
     expect(first.querySelector<HTMLImageElement>('.fut-msg img.fut-msg-icon')?.alt).toBe('Caccia Pesante');
     expect(first.classList.contains('fut-msg-folded')).toBe(true);
-    // Clicking the summary shows the game's text again.
-    (first.querySelector('.fut-msg') as HTMLElement).click();
+    // The report is one of Future's cards; its «game report» button shows the game's text again, and says so.
+    expect(first.classList.contains('fut-carded')).toBe(true);
+    const more = first.querySelector<HTMLButtonElement>('.fut-msg-more')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.click();
     expect(first.classList.contains('fut-msg-folded')).toBe(false);
-    // The keyboard does the same: Tab reaches the summary, Enter folds and unfolds, the state is announced.
-    const line = first.querySelector<HTMLElement>('.fut-msg')!;
-    expect(line.tabIndex).toBe(0);
-    expect(line.getAttribute('role')).toBe('button');
-    expect(line.getAttribute('aria-expanded')).toBe('true');
-    line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    more.click();
     expect(first.classList.contains('fut-msg-folded')).toBe(true);
-    expect(line.getAttribute('aria-expanded')).toBe('false');
-    line.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    more.click();
     expect(first.classList.contains('fut-msg-folded')).toBe(false);
+    // The card holds other controls (API, converter): it is not a button itself.
+    expect(first.querySelector('.fut-msg')!.getAttribute('role')).toBeNull();
     // Each resource carries its symbol (the shared one), not only the colour.
     expect(document.querySelectorAll('.fut-r svg.fut-res-ico').length).toBe(document.querySelectorAll('.fut-r').length);
     // Processing again does nothing new.

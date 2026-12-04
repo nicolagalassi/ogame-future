@@ -39,17 +39,12 @@ export const MESSAGES_CSS = `
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
-.fut-msg, .fut-fresh, #fut-spypanel {
+.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
   --link: #6F9FC8; --ship: #4FE0B0; --on-tone: #0D1116;
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
 }
-.fut-msg { display: grid; grid-template-columns: 124px minmax(0, 1fr) minmax(84px, auto) auto; align-items: center; column-gap: 10px;
-  box-sizing: border-box; margin: 4px 0 6px; padding: 5px 16px; min-height: 30px;
-  border-radius: 0; background: rgba(120, 150, 180, 0.06); cursor: pointer; text-align: left;
-  font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
-.fut-msg:hover { background: rgba(120, 150, 180, 0.11); }
-.fut-msg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
 .fut-msg-pillcell { display: flex; min-width: 0; }
 /* "Just read": what the reports read a moment ago brought, above the reports, gone after a countdown. */
 .fut-fresh { box-sizing: border-box; margin: 0 0 10px; padding: 0 16px 10px; border-radius: 0; overflow: hidden;
@@ -81,60 +76,59 @@ export const MESSAGES_CSS = `
 .fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
 @media (max-width: 640px) { .fut-fresh-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* B · Loot: each thing found is a tile, its symbol over its amount; an outcome the tiles do not show
-   gets a wide tile with its word and what happened; the value stands on the right, after a rule. */
-.fut-msg.fut-msg-b { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: stretch; column-gap: 8px; margin: 2px 0 4px; padding: 8px 12px 10px; background: none; }
-.fut-msg.fut-msg-b:hover { background: rgba(120, 150, 180, 0.05); }
-.fut-msg-b .fut-msg-pillcell:empty { display: none; }
-/* Fixed columns: a missing outcome tile or action must not shift the tiles under the value. */
-.fut-msg-b > .fut-msg-pillcell { grid-column: 1; } .fut-msg-b > .fut-msg-body { grid-column: 2; }
-.fut-msg-b > .fut-msg-val { grid-column: 3; } .fut-msg-b > .fut-msg-acts { grid-column: 4; }
-.fut-msg-b .fut-msg-body { align-items: stretch; gap: 6px; }
-/* The title already says delivery, return, recycling: no outcome word for those. */
-.fut-msg-b.fut-msg-transport .fut-msg-pillcell, .fut-msg-b.fut-msg-deploy .fut-msg-pillcell,
-.fut-msg-b.fut-msg-return .fut-msg-pillcell, .fut-msg-b.fut-msg-recycle .fut-msg-pillcell { display: none; }
-.fut-msg-b .fut-route { flex-basis: 100%; margin-bottom: 2px; }
-.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note {
-  box-sizing: border-box; flex-direction: column; justify-content: center; gap: 3px; min-width: 64px; padding: 6px 9px 5px;
-  border-radius: 4px; background: rgba(120, 150, 180, 0.09); font-size: 12px; line-height: 15px; font-weight: 700; }
+/* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
+   fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
+   and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
+.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid rgba(120, 150, 180, 0.16) !important; border-radius: 6px !important; background: #0E141C !important; box-shadow: none !important; }
+.msg.fut-carded .msgHead, .msg.fut-carded .msgFilteredHeaderRow, .msg.fut-carded message-footer, .msg.fut-carded .msg_actions { background: none !important; border: 0 !important; box-shadow: none !important; }
+.msg.fut-carded .underTitle, .msg.fut-carded .msgHead > br { display: none !important; }
+.msg.fut-carded .msgHead { min-height: 0 !important; align-items: center; }
+.msg.fut-carded .msgHeadItem { min-height: 0 !important; height: auto !important; }
+.msg.fut-carded .msgTitle, .msg.fut-carded .msgTitle .middlemark { color: var(--hi) !important; font-weight: 700; }
+.msg.fut-carded .msgTitle a { color: var(--link) !important; }
+.msg.fut-carded .msgDate { color: var(--mute) !important; }
+/* Future's API button replaces the game's (whose tooltip only shows the key to select). */
+.msg.fut-carded gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+.msg.fut-carded message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
+.fut-msg.fut-msg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 14px; margin: 6px 0 2px; padding: 0 12px; background: none; cursor: default; }
+.fut-msg-b > .fut-msg-pillcell { grid-row: 1; grid-column: 1; }
+.fut-msg-b > .fut-msg-body { grid-row: 2; grid-column: 1; gap: 6px; }
+.fut-msg-b > .fut-msg-val { grid-row: 1 / 3; grid-column: 2; }
+.fut-msg-b > .fut-msg-acts { grid-row: 3; grid-column: 1 / -1; }
+.fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
+/* Outcome: a coloured word, what happened beside it in grey. */
+.fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, #fff); font-size: 12px; font-weight: 700; }
+.fut-pill::before { content: ""; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.fut-say { font-size: 11px; font-weight: 400; color: var(--mute); }
+/* Tiles: symbol and amount, the name under them (data-l). */
+.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note { display: inline-grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 1px 5px;
+  box-sizing: border-box; min-width: 72px; padding: 6px 10px; border-radius: 4px; background: rgba(120, 150, 180, 0.08); font-size: 13px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+.fut-msg-b [data-l]::after { content: attr(data-l); grid-column: 1 / -1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 13px; font-weight: 400; color: var(--mute); }
 .fut-msg-b .fut-r { color: var(--dot); }
 .fut-msg-b .fut-u { color: var(--ship); }
-.fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg { color: var(--neg); }
-.fut-msg-b .fut-r .fut-res-ico { width: 20px; height: 20px; }
-.fut-msg-b .fut-msg-icon { width: 24px; height: 24px; }
-/* Ships can be many (resources are three at most): smaller tiles, they wrap onto more lines. */
-.fut-msg-b .fut-u { min-width: 52px; padding: 5px 6px 4px; gap: 2px; font-size: 11px; }
-.fut-msg-b .fut-u .fut-msg-icon { width: 22px; height: 22px; }
-.fut-msg-b .fut-note { flex-direction: row; font-weight: 400; color: var(--txt); }
-.fut-msg-b .fut-pill { display: flex; align-items: center; gap: 10px; height: 100%; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 4px;
-  background: rgba(120, 150, 180, 0.09); color: color-mix(in srgb, var(--tone) 85%, #fff); font-size: 12px; }
-.fut-msg-b .fut-say { font-size: 11px; font-weight: 400; color: var(--mute); white-space: normal; }
-.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; padding-left: 10px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
-/* Value column, top to bottom: depletion ticks, the amount, its unit. */
+.fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg, .fut-msg-b .fut-note.fut-neg { color: var(--neg); }
+.fut-msg-b .fut-note.fut-foe { color: var(--loot); }
+.fut-msg-b .fut-note.fut-muted { color: var(--txt); }
+.fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
+.fut-msg-b .fut-msg-icon { width: 20px; height: 20px; }
+.fut-msg-b .fut-route { flex-basis: 100%; }
+.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
 .fut-msg-b .fut-msg-val:not(:has(b)):not(:has(.fut-depl)) { display: none; }
-.fut-msg-b .fut-msg-val b { font-size: 15px; line-height: 18px; }
+.fut-msg-b .fut-msg-val:not(:has(b)) { border-left: 0; }
+.fut-msg-b .fut-msg-val b { font-size: 18px; line-height: 22px; }
 .fut-msg-b .fut-msg-val small { font-size: 10px; }
 .msg.fut-msgrar .fut-msg-b .fut-r, .msg.fut-msgrar .fut-msg-b .fut-u { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 55%, transparent); }
-.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 17px; }
-.fut-pill { --tone: var(--muted); display: inline-block; max-width: 100%; box-sizing: border-box; padding: 1px 8px; border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 9%, transparent);
-  color: color-mix(in srgb, var(--tone) 78%, #fff); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Expedition size as game rarity. Normal finds keep the game's look; big (rare, blue) and huge (epic,
-   purple) tint the WHOLE message, the game's own box included, with a visible edge all round. */
+.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 20px; }
+/* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
 ${RARITY.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(' ')}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
-.fut-msg.fut-rar-0 .fut-msg-val b { font-size: 14px; }
-.msg.fut-msgrar { border-radius: 4px; background: color-mix(in srgb, var(--rar) 13%, #141C26) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 70%, transparent) !important; }
-.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #141C26) !important; box-shadow: inset 0 0 0 1px var(--rar), 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
-/* Inside, the game's own panels let the tint through; the summary has no band of its own. */
-.msg.fut-msgrar .msgHead, .msg.fut-msgrar .msgContent, .msg.fut-msgrar .msgFilteredHeaderRow, .msg.fut-msgrar .messageContentWrapper,
-.msg.fut-msgrar message-footer, .msg.fut-msgrar .msg_actions, .msg.fut-msgrar .fut-msg { background: transparent !important; box-shadow: none !important; }
-.msg.fut-msgrar .fut-msg:hover { background: color-mix(in srgb, var(--rar) 8%, transparent) !important; }
+.msg.fut-msgrar { background: color-mix(in srgb, var(--rar) 13%, #0E141C) !important; border-color: color-mix(in srgb, var(--rar) 70%, transparent) !important; }
+.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #0E141C) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
+.msg.fut-msgrar .msgContent, .msg.fut-msgrar .messageContentWrapper { background: transparent !important; box-shadow: none !important; }
 ${outcomeCss}
 .fut-msg-body { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
-/* Resources: the shared symbol (core/res-icons) in the resource's colour; its shape is the cue, not only the colour. */
 .fut-r { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .fut-r .fut-res-ico { flex: none; color: var(--dot); }
 .fut-r-m { --dot: ${RES_COLORS.metal}; } .fut-r-c { --dot: ${RES_COLORS.crystal}; } .fut-r-d { --dot: ${RES_COLORS.deuterium}; } .fut-r-f { --dot: ${RES_COLORS.food}; } .fut-r-dm { --dot: ${RES_COLORS.darkMatter}; }
@@ -144,7 +138,6 @@ ${outcomeCss}
 .fut-note { white-space: nowrap; color: var(--txt); }
 .fut-msg .fut-muted { color: var(--mute); } .fut-msg .fut-warn { color: var(--warn); } .fut-msg .fut-neg { color: var(--neg); }
 .fut-msg .fut-item { color: #D08A5B; } .fut-msg .fut-lf { color: #E07BC8; } .fut-msg .fut-art { color: #D4A93A; }
-/* The route takes the first line on its own: what was carried is all on the line under it. */
 .fut-route { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; flex-basis: 100%; color: var(--txt); }
 .fut-place { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .fut-msg .fut-coords { color: var(--link); text-decoration: none; }
@@ -160,16 +153,26 @@ ${outcomeCss}
 .fut-msg-val b.fut-dm { color: ${RES_COLORS.darkMatter}; }
 .fut-msg-val small { font-size: 11px; color: var(--mute); }
 .fut-dash { color: var(--dim); }
-.fut-msg-acts { display: flex; gap: 4px; }
+/* Actions: Future's buttons, in the game's footer row when the report has one in view. */
+.fut-msg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fut-msg-acts:empty { display: none; }
-.fut-msg a.fut-msg-link { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
-  color: var(--sim); text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.fut-msg a.fut-msg-link:hover, .fut-msg a.fut-msg-link:focus-visible { border-color: var(--link); color: var(--hi); outline: none; }
-@media (max-width: 640px) {
-  .fut-msg { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
-  .fut-msg-body { grid-column: 1 / -1; grid-row: 2; }
-  .fut-msg-acts { grid-column: 1 / -1; grid-row: 3; }
-}
+.fut-msg-acts .fut-msg-more { margin-left: auto; }
+.detail_msg message-footer:has(.fut-detail-acts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Future's secondary button: an outline (core/sheet .act.ghost); the fold is the quietest of them. */
+.fut-msg-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line, #33415A);
+  background: none; color: var(--txt, #D2DAE4) !important; font: 700 11px Verdana, Arial, sans-serif; text-decoration: none !important; white-space: nowrap; cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-msg-link:active { transform: scale(0.97); }
+.fut-msg-link.fut-msg-more { border-color: transparent; color: var(--mute, #9AA3AE) !important; }
+.fut-msg-link svg { transition: transform 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .fut-msg-link, .fut-msg-link svg { transition: none; } .fut-msg-link:active { transform: none; } }
+.fut-msg-link:focus-visible { outline: 2px solid #F2D04A; outline-offset: 1px; }
+.fut-msg-link svg { flex: none; color: #8FB4D8; }
+.fut-msg-link.fut-api-ok { border-color: #4FD1A0; color: #4FD1A0 !important; }
+.fut-msg-link.fut-api-ok svg { color: currentColor; }
+.fut-msg-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) { .fut-msg-link:hover { border-color: #56657C; color: var(--hi, #fff) !important; } }
+@media (max-width: 640px) { .fut-msg.fut-msg-b { padding: 0 8px; } }
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */

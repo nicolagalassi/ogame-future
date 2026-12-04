@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.238
+// @version      0.3.239
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1830,7 +1830,6 @@
     "fresh.close": "Chiudi",
     "msg.artefacts": "{n} artefatti",
     "msg.msuHint": "Valore in unità metallo (1 cristallo = 1,5, 1 deuterio = 3)",
-    "msg.toggle": "Clic: mostra o nasconde il testo del gioco",
     "msg.res.metal": "Metallo",
     "msg.res.crystal": "Cristallo",
     "msg.res.deuterium": "Deuterio",
@@ -2771,7 +2770,13 @@
     "orion.expectedShort": "Previste:",
     "orion.extraShort": "altre ricompense ≈{v}",
     "orion.msuWhole": "≈{v} MSU in tutto",
-    "orion.msuWholeMission": "≈{v} MSU la missione intera"
+    "orion.msuWholeMission": "≈{v} MSU la missione intera",
+    "msg.gameText": "Rapporto del gioco",
+    "msg.apiHint": "Copia la chiave API del rapporto (per convertitori e simulatori)",
+    "msg.combat.asAttacker": "in attacco",
+    "msg.combat.asDefender": "in difesa",
+    "msg.combat.against": "{role} contro {foe}",
+    "msg.combat.foeLosses": "Perdite nemiche"
   };
 
   // src/i18n/en.json
@@ -3049,7 +3054,6 @@
     "fresh.close": "Close",
     "msg.artefacts": "{n} artefacts",
     "msg.msuHint": "Value in metal units (1 crystal = 1.5, 1 deuterium = 3)",
-    "msg.toggle": "Click: show or hide the game's text",
     "msg.res.metal": "Metal",
     "msg.res.crystal": "Crystal",
     "msg.res.deuterium": "Deuterium",
@@ -3990,7 +3994,13 @@
     "orion.expectedShort": "Expected:",
     "orion.extraShort": "other rewards ≈{v}",
     "orion.msuWhole": "≈{v} MSU in all",
-    "orion.msuWholeMission": "≈{v} MSU the whole mission"
+    "orion.msuWholeMission": "≈{v} MSU the whole mission",
+    "msg.gameText": "Game report",
+    "msg.apiHint": "Copy the report's API key (for converters and simulators)",
+    "msg.combat.asAttacker": "attacking",
+    "msg.combat.asDefender": "defending",
+    "msg.combat.against": "{role} against {foe}",
+    "msg.combat.foeLosses": "Enemy losses"
   };
 
   // src/i18n/fr.json
@@ -4268,7 +4278,6 @@
     "fresh.close": "Fermer",
     "msg.artefacts": "{n} artefacts",
     "msg.msuHint": "Valeur en unités métal (1 cristal = 1,5, 1 deutérium = 3)",
-    "msg.toggle": "Clic : afficher ou masquer le texte du jeu",
     "msg.res.metal": "Métal",
     "msg.res.crystal": "Cristal",
     "msg.res.deuterium": "Deutérium",
@@ -5209,7 +5218,13 @@
     "orion.expectedShort": "Prévues :",
     "orion.extraShort": "autres récompenses ≈{v}",
     "orion.msuWhole": "≈{v} MSU au total",
-    "orion.msuWholeMission": "≈{v} MSU la mission entière"
+    "orion.msuWholeMission": "≈{v} MSU la mission entière",
+    "msg.gameText": "Rapport du jeu",
+    "msg.apiHint": "Copier la clé API du rapport (pour convertisseurs et simulateurs)",
+    "msg.combat.asAttacker": "en attaque",
+    "msg.combat.asDefender": "en défense",
+    "msg.combat.against": "{role} contre {foe}",
+    "msg.combat.foeLosses": "Pertes ennemies"
   };
 
   // src/i18n/de.json
@@ -5487,7 +5502,6 @@
     "fresh.close": "Schließen",
     "msg.artefacts": "{n} Artefakte",
     "msg.msuHint": "Wert in Metalleinheiten (1 Kristall = 1,5, 1 Deuterium = 3)",
-    "msg.toggle": "Klick: Text des Spiels ein- oder ausblenden",
     "msg.res.metal": "Metall",
     "msg.res.crystal": "Kristall",
     "msg.res.deuterium": "Deuterium",
@@ -6428,7 +6442,13 @@
     "orion.expectedShort": "Erwartet:",
     "orion.extraShort": "andere Belohnungen ≈{v}",
     "orion.msuWhole": "≈{v} MSU insgesamt",
-    "orion.msuWholeMission": "≈{v} MSU die ganze Mission"
+    "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
+    "msg.gameText": "Spielbericht",
+    "msg.apiHint": "API-Schlüssel des Berichts kopieren (für Konverter und Simulatoren)",
+    "msg.combat.asAttacker": "als Angreifer",
+    "msg.combat.asDefender": "als Verteidiger",
+    "msg.combat.against": "{role} gegen {foe}",
+    "msg.combat.foeLosses": "Feindliche Verluste"
   };
 
   // src/core/i18n.ts
@@ -11209,6 +11229,8 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
         winner: "lost",
         loot: { metal: 0, crystal: 0, deuterium: 0 },
         lost: readUnits(json2(d.rawShipslost, {})),
+        foeLost: {},
+        foe: "",
         debris: { metal: 0, crystal: 0, deuterium: 0 },
         apiKey: d.rawHashcode ?? ""
       });
@@ -11276,15 +11298,18 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
     if (winner === "won" && attacker) loot = taken;
     else if (winner === "lost" && defender.owner?.id === own) loot = { metal: -taken.metal, crystal: -taken.crystal, deuterium: -taken.deuterium };
     const lost = {};
+    const foeLost = {};
     const last2 = Array.isArray(rounds) ? rounds[rounds.length - 1] : void 0;
-    for (const f of last2?.fleets ?? [])
-      if (ownIds.has(f.fleetId)) {
-        for (const tech of f.technologies ?? []) if (tech.technologyId && tech.destroyedTotal) lost[tech.technologyId] = (lost[tech.technologyId] ?? 0) + tech.destroyedTotal;
-      }
+    for (const f of last2?.fleets ?? []) {
+      const into = ownIds.has(f.fleetId) ? lost : foeLost;
+      for (const tech of f.technologies ?? []) if (tech.technologyId && tech.destroyedTotal) into[tech.technologyId] = (into[tech.technologyId] ?? 0) + tech.destroyedTotal;
+    }
+    const other = (Array.isArray(fleets) ? fleets : []).find((f) => f.side && !sides.has(f.side) && f.player?.name)?.player;
+    const foe = other ? `${other.name}${other.alliance?.tag ? ` [${other.alliance.tag}]` : ""}` : "";
     if (!attacker && defender.owner?.id === own) {
       for (const r of result.repairedTechnologies ?? []) if (r.technologyId && lost[r.technologyId]) lost[r.technologyId] = Math.max(0, lost[r.technologyId] - num3(r.amount));
     }
-    return { kind: "combat", id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, debris: pick(result.debris?.resources, "remaining"), apiKey: d.rawHashcode ?? "", place: { type: defender.type, id: defender.id === void 0 ? void 0 : String(defender.id) } };
+    return { kind: "combat", id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, foeLost, foe, debris: pick(result.debris?.resources, "remaining"), apiKey: d.rawHashcode ?? "", place: { type: defender.type, id: defender.id === void 0 ? void 0 : String(defender.id) } };
   }
   function ownPlayerId(doc) {
     return int2(doc.querySelector('meta[name="ogame-player-id"]')?.getAttribute("content") ?? "");
@@ -11420,17 +11445,12 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
-.fut-msg, .fut-fresh, #fut-spypanel {
+.fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
   --link: #6F9FC8; --ship: #4FE0B0; --on-tone: #0D1116;
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
 }
-.fut-msg { display: grid; grid-template-columns: 124px minmax(0, 1fr) minmax(84px, auto) auto; align-items: center; column-gap: 10px;
-  box-sizing: border-box; margin: 4px 0 6px; padding: 5px 16px; min-height: 30px;
-  border-radius: 0; background: rgba(120, 150, 180, 0.06); cursor: pointer; text-align: left;
-  font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
-.fut-msg:hover { background: rgba(120, 150, 180, 0.11); }
-.fut-msg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
 .fut-msg-pillcell { display: flex; min-width: 0; }
 /* "Just read": what the reports read a moment ago brought, above the reports, gone after a countdown. */
 .fut-fresh { box-sizing: border-box; margin: 0 0 10px; padding: 0 16px 10px; border-radius: 0; overflow: hidden;
@@ -11462,60 +11482,59 @@ kbd { padding: 0 4px; border: 0; border-radius: 3px; background: var(--surface);
 .fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
 @media (max-width: 640px) { .fut-fresh-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* B · Loot: each thing found is a tile, its symbol over its amount; an outcome the tiles do not show
-   gets a wide tile with its word and what happened; the value stands on the right, after a rule. */
-.fut-msg.fut-msg-b { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: stretch; column-gap: 8px; margin: 2px 0 4px; padding: 8px 12px 10px; background: none; }
-.fut-msg.fut-msg-b:hover { background: rgba(120, 150, 180, 0.05); }
-.fut-msg-b .fut-msg-pillcell:empty { display: none; }
-/* Fixed columns: a missing outcome tile or action must not shift the tiles under the value. */
-.fut-msg-b > .fut-msg-pillcell { grid-column: 1; } .fut-msg-b > .fut-msg-body { grid-column: 2; }
-.fut-msg-b > .fut-msg-val { grid-column: 3; } .fut-msg-b > .fut-msg-acts { grid-column: 4; }
-.fut-msg-b .fut-msg-body { align-items: stretch; gap: 6px; }
-/* The title already says delivery, return, recycling: no outcome word for those. */
-.fut-msg-b.fut-msg-transport .fut-msg-pillcell, .fut-msg-b.fut-msg-deploy .fut-msg-pillcell,
-.fut-msg-b.fut-msg-return .fut-msg-pillcell, .fut-msg-b.fut-msg-recycle .fut-msg-pillcell { display: none; }
-.fut-msg-b .fut-route { flex-basis: 100%; margin-bottom: 2px; }
-.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note {
-  box-sizing: border-box; flex-direction: column; justify-content: center; gap: 3px; min-width: 64px; padding: 6px 9px 5px;
-  border-radius: 4px; background: rgba(120, 150, 180, 0.09); font-size: 12px; line-height: 15px; font-weight: 700; }
+/* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
+   fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
+   and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
+.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid rgba(120, 150, 180, 0.16) !important; border-radius: 6px !important; background: #0E141C !important; box-shadow: none !important; }
+.msg.fut-carded .msgHead, .msg.fut-carded .msgFilteredHeaderRow, .msg.fut-carded message-footer, .msg.fut-carded .msg_actions { background: none !important; border: 0 !important; box-shadow: none !important; }
+.msg.fut-carded .underTitle, .msg.fut-carded .msgHead > br { display: none !important; }
+.msg.fut-carded .msgHead { min-height: 0 !important; align-items: center; }
+.msg.fut-carded .msgHeadItem { min-height: 0 !important; height: auto !important; }
+.msg.fut-carded .msgTitle, .msg.fut-carded .msgTitle .middlemark { color: var(--hi) !important; font-weight: 700; }
+.msg.fut-carded .msgTitle a { color: var(--link) !important; }
+.msg.fut-carded .msgDate { color: var(--mute) !important; }
+/* Future's API button replaces the game's (whose tooltip only shows the key to select). */
+.msg.fut-carded gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+.msg.fut-carded message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
+.fut-msg.fut-msg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 14px; margin: 6px 0 2px; padding: 0 12px; background: none; cursor: default; }
+.fut-msg-b > .fut-msg-pillcell { grid-row: 1; grid-column: 1; }
+.fut-msg-b > .fut-msg-body { grid-row: 2; grid-column: 1; gap: 6px; }
+.fut-msg-b > .fut-msg-val { grid-row: 1 / 3; grid-column: 2; }
+.fut-msg-b > .fut-msg-acts { grid-row: 3; grid-column: 1 / -1; }
+.fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
+/* Outcome: a coloured word, what happened beside it in grey. */
+.fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, #fff); font-size: 12px; font-weight: 700; }
+.fut-pill::before { content: ""; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.fut-say { font-size: 11px; font-weight: 400; color: var(--mute); }
+/* Tiles: symbol and amount, the name under them (data-l). */
+.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note { display: inline-grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 1px 5px;
+  box-sizing: border-box; min-width: 72px; padding: 6px 10px; border-radius: 4px; background: rgba(120, 150, 180, 0.08); font-size: 13px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+.fut-msg-b [data-l]::after { content: attr(data-l); grid-column: 1 / -1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 13px; font-weight: 400; color: var(--mute); }
 .fut-msg-b .fut-r { color: var(--dot); }
 .fut-msg-b .fut-u { color: var(--ship); }
-.fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg { color: var(--neg); }
-.fut-msg-b .fut-r .fut-res-ico { width: 20px; height: 20px; }
-.fut-msg-b .fut-msg-icon { width: 24px; height: 24px; }
-/* Ships can be many (resources are three at most): smaller tiles, they wrap onto more lines. */
-.fut-msg-b .fut-u { min-width: 52px; padding: 5px 6px 4px; gap: 2px; font-size: 11px; }
-.fut-msg-b .fut-u .fut-msg-icon { width: 22px; height: 22px; }
-.fut-msg-b .fut-note { flex-direction: row; font-weight: 400; color: var(--txt); }
-.fut-msg-b .fut-pill { display: flex; align-items: center; gap: 10px; height: 100%; min-height: 34px; padding: 6px 12px; border: 0; border-radius: 4px;
-  background: rgba(120, 150, 180, 0.09); color: color-mix(in srgb, var(--tone) 85%, #fff); font-size: 12px; }
-.fut-msg-b .fut-say { font-size: 11px; font-weight: 400; color: var(--mute); white-space: normal; }
-.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; padding-left: 10px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
-/* Value column, top to bottom: depletion ticks, the amount, its unit. */
+.fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg, .fut-msg-b .fut-note.fut-neg { color: var(--neg); }
+.fut-msg-b .fut-note.fut-foe { color: var(--loot); }
+.fut-msg-b .fut-note.fut-muted { color: var(--txt); }
+.fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
+.fut-msg-b .fut-msg-icon { width: 20px; height: 20px; }
+.fut-msg-b .fut-route { flex-basis: 100%; }
+.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
 .fut-msg-b .fut-msg-val:not(:has(b)):not(:has(.fut-depl)) { display: none; }
-.fut-msg-b .fut-msg-val b { font-size: 15px; line-height: 18px; }
+.fut-msg-b .fut-msg-val:not(:has(b)) { border-left: 0; }
+.fut-msg-b .fut-msg-val b { font-size: 18px; line-height: 22px; }
 .fut-msg-b .fut-msg-val small { font-size: 10px; }
 .msg.fut-msgrar .fut-msg-b .fut-r, .msg.fut-msgrar .fut-msg-b .fut-u { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 55%, transparent); }
-.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 17px; }
-.fut-pill { --tone: var(--muted); display: inline-block; max-width: 100%; box-sizing: border-box; padding: 1px 8px; border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 9%, transparent);
-  color: color-mix(in srgb, var(--tone) 78%, #fff); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Expedition size as game rarity. Normal finds keep the game's look; big (rare, blue) and huge (epic,
-   purple) tint the WHOLE message, the game's own box included, with a visible edge all round. */
+.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 20px; }
+/* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
 ${RARITY.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(" ")}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
-.fut-msg.fut-rar-0 .fut-msg-val b { font-size: 14px; }
-.msg.fut-msgrar { border-radius: 4px; background: color-mix(in srgb, var(--rar) 13%, #141C26) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 70%, transparent) !important; }
-.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #141C26) !important; box-shadow: inset 0 0 0 1px var(--rar), 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
-/* Inside, the game's own panels let the tint through; the summary has no band of its own. */
-.msg.fut-msgrar .msgHead, .msg.fut-msgrar .msgContent, .msg.fut-msgrar .msgFilteredHeaderRow, .msg.fut-msgrar .messageContentWrapper,
-.msg.fut-msgrar message-footer, .msg.fut-msgrar .msg_actions, .msg.fut-msgrar .fut-msg { background: transparent !important; box-shadow: none !important; }
-.msg.fut-msgrar .fut-msg:hover { background: color-mix(in srgb, var(--rar) 8%, transparent) !important; }
+.msg.fut-msgrar { background: color-mix(in srgb, var(--rar) 13%, #0E141C) !important; border-color: color-mix(in srgb, var(--rar) 70%, transparent) !important; }
+.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #0E141C) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
+.msg.fut-msgrar .msgContent, .msg.fut-msgrar .messageContentWrapper { background: transparent !important; box-shadow: none !important; }
 ${outcomeCss}
 .fut-msg-body { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
-/* Resources: the shared symbol (core/res-icons) in the resource's colour; its shape is the cue, not only the colour. */
 .fut-r { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .fut-r .fut-res-ico { flex: none; color: var(--dot); }
 .fut-r-m { --dot: ${RES_COLORS.metal}; } .fut-r-c { --dot: ${RES_COLORS.crystal}; } .fut-r-d { --dot: ${RES_COLORS.deuterium}; } .fut-r-f { --dot: ${RES_COLORS.food}; } .fut-r-dm { --dot: ${RES_COLORS.darkMatter}; }
@@ -11525,7 +11544,6 @@ ${outcomeCss}
 .fut-note { white-space: nowrap; color: var(--txt); }
 .fut-msg .fut-muted { color: var(--mute); } .fut-msg .fut-warn { color: var(--warn); } .fut-msg .fut-neg { color: var(--neg); }
 .fut-msg .fut-item { color: #D08A5B; } .fut-msg .fut-lf { color: #E07BC8; } .fut-msg .fut-art { color: #D4A93A; }
-/* The route takes the first line on its own: what was carried is all on the line under it. */
 .fut-route { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; flex-basis: 100%; color: var(--txt); }
 .fut-place { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .fut-msg .fut-coords { color: var(--link); text-decoration: none; }
@@ -11541,16 +11559,26 @@ ${outcomeCss}
 .fut-msg-val b.fut-dm { color: ${RES_COLORS.darkMatter}; }
 .fut-msg-val small { font-size: 11px; color: var(--mute); }
 .fut-dash { color: var(--dim); }
-.fut-msg-acts { display: flex; gap: 4px; }
+/* Actions: Future's buttons, in the game's footer row when the report has one in view. */
+.fut-msg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fut-msg-acts:empty { display: none; }
-.fut-msg a.fut-msg-link { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
-  color: var(--sim); text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.fut-msg a.fut-msg-link:hover, .fut-msg a.fut-msg-link:focus-visible { border-color: var(--link); color: var(--hi); outline: none; }
-@media (max-width: 640px) {
-  .fut-msg { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
-  .fut-msg-body { grid-column: 1 / -1; grid-row: 2; }
-  .fut-msg-acts { grid-column: 1 / -1; grid-row: 3; }
-}
+.fut-msg-acts .fut-msg-more { margin-left: auto; }
+.detail_msg message-footer:has(.fut-detail-acts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Future's secondary button: an outline (core/sheet .act.ghost); the fold is the quietest of them. */
+.fut-msg-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: 4px; border: 1px solid var(--line, #33415A);
+  background: none; color: var(--txt, #D2DAE4) !important; font: 700 11px Verdana, Arial, sans-serif; text-decoration: none !important; white-space: nowrap; cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-msg-link:active { transform: scale(0.97); }
+.fut-msg-link.fut-msg-more { border-color: transparent; color: var(--mute, #9AA3AE) !important; }
+.fut-msg-link svg { transition: transform 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .fut-msg-link, .fut-msg-link svg { transition: none; } .fut-msg-link:active { transform: none; } }
+.fut-msg-link:focus-visible { outline: 2px solid #F2D04A; outline-offset: 1px; }
+.fut-msg-link svg { flex: none; color: #8FB4D8; }
+.fut-msg-link.fut-api-ok { border-color: #4FD1A0; color: #4FD1A0 !important; }
+.fut-msg-link.fut-api-ok svg { color: currentColor; }
+.fut-msg-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) { .fut-msg-link:hover { border-color: #56657C; color: var(--hi, #fff) !important; } }
+@media (max-width: 640px) { .fut-msg.fut-msg-b { padding: 0 8px; } }
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
@@ -12302,8 +12330,8 @@ td.spark-cell { width: 90px; }
     return !!msg.querySelector(":scope .msgHead .delActions .player, :scope .msgHead .delActions [data-playerid]");
   }
   function quiet(msg) {
-    msg.querySelectorAll(":scope .fut-msg").forEach((n) => n.remove());
-    msg.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1");
+    msg.querySelectorAll(":scope .fut-msg, :scope .fut-msg-acts").forEach((n) => n.remove());
+    msg.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded");
     msg.setAttribute("data-fut-quiet", "");
   }
   var PTRE_COUNTER_KEY = "ptre.counterSent";
@@ -12367,6 +12395,7 @@ td.spark-cell { width: 90px; }
           const s = h3(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
           s.insertAdjacentHTML("afterbegin", resIconSvg(key, 15));
           s.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
+          s.dataset.l = t(`msg.res.${key}`);
           s.setAttribute("aria-label", s.title);
           body.append(s);
         }
@@ -12380,13 +12409,15 @@ td.spark-cell { width: 90px; }
           const s = h3(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
           s.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           s.title = name;
+          s.dataset.l = name;
           body.append(s);
         }
       },
       /** A short labelled fact ("Difesa 876M"); `tone` warn / neg / muted. */
-      note(text, tone = "", title) {
+      note(text, tone = "", title, label) {
         const s = h3(doc, "span", `fut-note${tone ? ` fut-${tone}` : ""}`, text);
         if (title) s.title = title;
+        if (label) s.dataset.l = label;
         body.append(s);
         return s;
       },
@@ -12407,13 +12438,13 @@ td.spark-cell { width: 90px; }
       },
       /** A small text button that opens an outside tool in a new tab (the player's click). */
       link(text, href, title) {
-        const a = h3(doc, "a", "fut-msg-link", text);
-        a.href = href;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.title = title;
-        acts.append(a);
+        acts.append(toolLink(doc, text, href, title));
       },
+      /** The report's API key, copied with one click. */
+      api(key) {
+        acts.append(apiButton(doc, key, t));
+      },
+      acts,
       /** Depletion of the expedition spot, as three ticks, over the value (call it after `value`). */
       depletion(n) {
         const meter = h3(doc, "span", "fut-depl");
@@ -12424,6 +12455,43 @@ td.spark-cell { width: 90px; }
         value.prepend(meter);
       }
     };
+  }
+  function toolLink(doc, text, href, title) {
+    const a = h3(doc, "a", "fut-msg-link", text);
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.title = title;
+    a.prepend(icon(doc, "next", 11));
+    return a;
+  }
+  function apiButton(doc, key, t) {
+    const b = h3(doc, "button", "fut-msg-link fut-api");
+    b.type = "button";
+    b.title = `${t("msg.apiHint")}
+${key}`;
+    const label = (sym) => b.replaceChildren(icon(doc, sym, 11), "API");
+    label("copy");
+    let timer2 = 0;
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const done = (ok) => {
+        label(ok ? "check" : "warn");
+        b.setAttribute("aria-label", t(ok ? "msg.apiCopied" : "msg.apiCopyFailed"));
+        b.classList.toggle("fut-api-ok", ok);
+        const w = doc.defaultView ?? globalThis;
+        w.clearTimeout(timer2);
+        timer2 = w.setTimeout(() => {
+          b.classList.remove("fut-api-ok");
+          b.removeAttribute("aria-label");
+          label("copy");
+        }, 1600);
+      };
+      const clip = doc.defaultView?.navigator?.clipboard;
+      if (clip?.writeText) clip.writeText(key).then(() => done(true), () => done(false));
+      else done(false);
+    });
+    return b;
   }
   var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
   function summaryFor(doc, m, o) {
@@ -12508,15 +12576,23 @@ td.spark-cell { width: 90px; }
         return line.box;
       }
       case "combat": {
-        line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing");
+        const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing");
+        const role = t(m.attacker ? "msg.combat.asAttacker" : "msg.combat.asDefender");
+        p.append(h3(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
         const sum = m.loot.metal + m.loot.crystal + m.loot.deuterium;
         if (sum) line.res(m.loot, 1, sum > 0 ? "+" : "");
+        const unitList = (u) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", ");
         const lost = msu(unitsValue(m.lost));
-        if (lost) line.note(`${t("msg.combat.losses")} ${fmt(lost)}`, "neg", Object.entries(m.lost).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", "));
+        if (lost) line.note(`−${fmt(lost)}`, "neg", unitList(m.lost), t("msg.combat.losses"));
+        const foeLost = msu(unitsValue(m.foeLost));
+        if (foeLost) line.note(fmt(foeLost), "foe", unitList(m.foeLost), t("msg.combat.foeLosses"));
         const debris = m.debris.metal + m.debris.crystal + m.debris.deuterium;
-        if (debris) line.note(`${t("msg.combat.debris")} ${fmt(debris)}`, "muted");
+        if (debris) line.note(fmt(debris), "muted", `${Math.round(m.debris.metal).toLocaleString(locale)} / ${Math.round(m.debris.crystal).toLocaleString(locale)} / ${Math.round(m.debris.deuterium).toLocaleString(locale)}`, t("msg.combat.debris"));
         line.value(msu(m.loot) - lost, t("msg.combat.netHint"));
-        if (m.apiKey) line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
+        if (m.apiKey) {
+          line.api(m.apiKey);
+          line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
+        }
         return line.box;
       }
     }
@@ -12558,8 +12634,22 @@ td.spark-cell { width: 90px; }
       true
     );
   }
+  function decorateDetails(doc, t, lang) {
+    for (const d of Array.from(doc.querySelectorAll(".detail_msg[data-msg-id]:not([data-fut-done])"))) {
+      d.setAttribute("data-fut-done", "");
+      const b = d.querySelector(".msgApiKeyBtn, .icon_apikey");
+      const key = b ? apiKeyOf(b) : null;
+      if (!key?.startsWith("cr-")) continue;
+      const acts = h3(doc, "div", "fut-msg-acts fut-detail-acts");
+      acts.append(apiButton(doc, key, t), toolLink(doc, t("msg.combat.converter"), converterLink(key, lang), t("msg.combat.converterHint")));
+      const at = d.querySelector(".footerHolder message-footer-actions");
+      if (at) at.after(acts);
+      else d.prepend(acts);
+    }
+  }
   function processMessages(o) {
     copyApiOnClick(o.doc, o.t);
+    decorateDetails(o.doc, o.t, o.spy?.lang || o.locale);
     const { doc, store, t, locale } = o;
     const ships = store.get(SHIPS_INFO_KEY, {});
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
@@ -12595,33 +12685,31 @@ td.spark-cell { width: 90px; }
       if (silent) msg.setAttribute("data-fut-quiet", "");
       const box = silent ? null : summaryFor(doc, parsed, { locale, t, ships, spy: o.spy, universe, sim });
       if (box) {
-        box.title = [box.dataset.size, t("msg.toggle")].filter(Boolean).join(" · ");
-        box.tabIndex = 0;
-        box.setAttribute("role", "button");
+        if (box.dataset.size) box.title = box.dataset.size;
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
+        const more = h3(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
+        more.type = "button";
+        more.append(icon(doc, "chevron", 11));
         const sync = () => {
-          if (!cell()) box.setAttribute("aria-expanded", String(!msg.classList.contains("fut-msg-folded")));
+          if (!cell()) more.setAttribute("aria-expanded", String(!msg.classList.contains("fut-msg-folded")));
         };
-        const toggle = () => {
+        more.addEventListener("click", (e) => {
+          e.stopPropagation();
           const c = cell();
           if (c) return void c.click();
           msg.classList.toggle("fut-msg-folded");
           sync();
-        };
-        box.addEventListener("click", (e) => {
-          if (e.target.closest("a, button")) return;
-          toggle();
         });
-        box.addEventListener("keydown", (e) => {
-          if (e.target !== box || e.key !== "Enter" && e.key !== " ") return;
-          e.preventDefault();
-          toggle();
-        });
+        box.querySelector(".fut-msg-acts").append(more);
         box.classList.add("fut-msg-b");
+        msg.classList.add("fut-carded");
         place(msg, box);
+        const footer = msg.querySelector(":scope > message-footer > message-footer-actions");
+        const acts = box.querySelector(".fut-msg-acts");
+        if (footer && acts) footer.after(acts);
         const rar = box.className.match(/fut-rar-([01])/);
         if (rar) msg.classList.add("fut-msgrar", `fut-msgrar-${rar[1]}`);
-        if (fold && (parsed.kind === "expedition" || parsed.kind === "discovery" || parsed.kind === "recycle" || parsed.kind === "transport" || parsed.kind === "deploy" || parsed.kind === "return")) msg.classList.add("fut-msg-folded");
+        if (fold && parsed.kind !== "spy") msg.classList.add("fut-msg-folded");
         sync();
       }
       if (sharedAny || sharedBy(msg)) {
@@ -12736,12 +12824,14 @@ td.spark-cell { width: 90px; }
     });
     observer.observe(doc.body, { childList: true, subtree: true });
     function redraw() {
-      doc.querySelectorAll(".msg .fut-msg").forEach((n) => n.remove());
+      doc.querySelectorAll(".msg .fut-msg, .msg .fut-msg-acts").forEach((n) => n.remove());
       doc.querySelectorAll(".msg[data-fut-done]").forEach((m) => {
         m.removeAttribute("data-fut-done");
         m.removeAttribute("data-fut-quiet");
-        m.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1");
+        m.classList.remove("fut-msg-folded", "fut-msgrar", "fut-msgrar-0", "fut-msgrar-1", "fut-carded");
       });
+      doc.querySelectorAll(".fut-detail-acts").forEach((n) => n.remove());
+      doc.querySelectorAll(".detail_msg[data-fut-done]").forEach((m) => m.removeAttribute("data-fut-done"));
       processMessages(o);
     }
     return redraw;
@@ -23221,8 +23311,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var isDisabled = (el8) => !!(el8.disabled || el8.classList.contains("disabled") || el8.getAttribute("aria-disabled") === "true");
   var WAVE_SIM = ".waveSimButton";
   var WAVE_API = ".waveApiButton";
-  function readWaveFleet(apiButton) {
-    const tip = apiButton.getAttribute("data-tooltip-title") ?? apiButton.getAttribute("title") ?? "";
+  function readWaveFleet(apiButton2) {
+    const tip = apiButton2.getAttribute("data-tooltip-title") ?? apiButton2.getAttribute("title") ?? "";
     const raw = /value='([^']*)'/.exec(tip)?.[1] ?? /value="([^"]*)"/.exec(tip)?.[1];
     if (!raw) return null;
     try {

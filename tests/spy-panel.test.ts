@@ -203,7 +203,7 @@ describe('reports shared by the alliance', () => {
 describe('combat report summary', () => {
   it('links the converter with the report key', async () => {
     const { summaryFor } = await import('../src/modules/messages');
-    const box = summaryFor(document, { kind: 'combat', id: '1', at: 0, coords: '1:2:3', attacker: true, winner: 'won', loot: { metal: 0, crystal: 0, deuterium: 0 }, lost: {}, debris: { metal: 0, crystal: 0, deuterium: 0 }, apiKey: 'cr-en-808-cd' }, { locale: 'it', t: translator('it'), ships: {} })!;
+    const box = summaryFor(document, { kind: 'combat', id: '1', at: 0, coords: '1:2:3', attacker: true, winner: 'won', loot: { metal: 0, crystal: 0, deuterium: 0 }, lost: {}, foeLost: {}, foe: '', debris: { metal: 0, crystal: 0, deuterium: 0 }, apiKey: 'cr-en-808-cd' }, { locale: 'it', t: translator('it'), ships: {} })!;
     const a = box.querySelector<HTMLAnchorElement>('a.fut-msg-link')!;
     expect(a.href).toBe('https://ogotcha.oplanet.eu/it?CR_KEY=cr-en-808-cd');
     expect(a.target).toBe('_blank');
