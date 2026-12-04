@@ -14,6 +14,8 @@
  * - The token is the player's, one per device: kept in this browser, out of backups (core/backup SECRETS),
  *   sent only in the Authorization header to sync.ostats.eu, never logged.
  * - Future sends no `client` name: the contract's list holds other tools' names and Future does not borrow one.
+ * GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a second outside service and the
+ * upload of a chosen spy report; no OGLight precedent recorded in docs/OGLIGHT-RULES.md). Nicola chose to publish.
  */
 import { OSTATS_SYNC_BASE, type NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
@@ -146,6 +148,17 @@ export async function osyncPlayerPlanets(deps: OsyncDeps, playerId: number): Pro
   return parseOsyncPlanets(await res.json().catch(() => null), playerId);
 }
 
+/**
+ * Ships or defences as OStats reads them: hidden in the report, seen (the units, {} when none), or not known
+ * (a row read before 1.4.0 with a value but no units): then nothing is said, never "seen, empty".
+ */
+function units(kind: 'fleet' | 'defense', value: number, list: Record<string, number> | undefined): Record<string, unknown> {
+  const hidden = kind === 'fleet' ? 'hidden_fleet' : 'hidden_defense';
+  if (value < 0) return { [hidden]: true };
+  if (list) return { [kind]: list, [hidden]: false };
+  return value === 0 ? { [kind]: {}, [hidden]: false } : {};
+}
+
 /** A spy table row as OStats' spy report event (the fields its own button sends), sent by hand (`shared`). */
 export function spyEvent(universe: string, e: SpyEntry): Record<string, unknown> {
   const res = e.res.metal + e.res.crystal + e.res.deuterium;
@@ -166,10 +179,8 @@ export function spyEvent(universe: string, e: SpyEntry): Record<string, unknown>
     // Future keeps 0 = active now, 60 = nothing seen; OStats wants the minutes only when recent.
     ...(e.activity < 60 ? { activity: e.activity } : {}),
     is_active: e.activity < 60,
-    ...(e.fleetValue >= 0 && e.fleet ? { fleet: e.fleet } : {}),
-    ...(e.defValue >= 0 && e.defense ? { defense: e.defense } : {}),
-    hidden_fleet: e.fleetValue < 0,
-    hidden_defense: e.defValue < 0,
+    ...units('fleet', e.fleetValue, e.fleet),
+    ...units('defense', e.defValue, e.defense),
     shared: true,
   };
 }

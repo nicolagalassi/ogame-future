@@ -587,6 +587,12 @@
     if (!res.ok) return null;
     return parseOsyncPlanets(await res.json().catch(() => null), playerId);
   }
+  function units(kind, value, list) {
+    const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
+    if (value < 0) return { [hidden]: true };
+    if (list) return { [kind]: list, [hidden]: false };
+    return value === 0 ? { [kind]: {}, [hidden]: false } : {};
+  }
   function spyEvent(universe, e) {
     const res = e.res.metal + e.res.crystal + e.res.deuterium;
     return {
@@ -606,10 +612,8 @@
       // Future keeps 0 = active now, 60 = nothing seen; OStats wants the minutes only when recent.
       ...e.activity < 60 ? { activity: e.activity } : {},
       is_active: e.activity < 60,
-      ...e.fleetValue >= 0 && e.fleet ? { fleet: e.fleet } : {},
-      ...e.defValue >= 0 && e.defense ? { defense: e.defense } : {},
-      hidden_fleet: e.fleetValue < 0,
-      hidden_defense: e.defValue < 0,
+      ...units("fleet", e.fleetValue, e.fleet),
+      ...units("defense", e.defValue, e.defense),
       shared: true
     };
   }
@@ -813,8 +817,8 @@
   }
   function signature(e) {
     if (e.summary || e.combat || e.debris || e.kind !== "expedition") return "";
-    const units2 = (u) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(",");
-    return [e.at, e.coords ?? "", e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units2(e.ships), units2(e.lost), e.item ?? ""].join("|");
+    const units3 = (u) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(",");
+    return [e.at, e.coords ?? "", e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units3(e.ships), units3(e.lost), e.item ?? ""].join("|");
   }
   function dedupe(journal) {
     const seen2 = /* @__PURE__ */ new Set();
@@ -902,9 +906,9 @@
     if (entries.length > MAX_ENTRIES) entries.sort((a, b) => b[1].at - a[1].at).splice(MAX_ENTRIES);
     return entries.length === Object.keys(journal).length ? journal : Object.fromEntries(entries);
   }
-  function unitsValue(units2) {
+  function unitsValue(units3) {
     const out = ZERO();
-    for (const [id, n] of Object.entries(units2)) {
+    for (const [id, n] of Object.entries(units3)) {
       const c = rawCost(Number(id), 1);
       out.metal += c.metal * n;
       out.crystal += c.crystal * n;
@@ -1419,7 +1423,7 @@
     return e.status === "expired" && events.some((ev) => ev.kind === "collect" && ev.entry === e.id) ? "collected" : e.status;
   }
   var noTotals = () => ({ rolled: 0, lowRolls: 0, collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
-  var unitsMsu = (units2) => msu(unitsValue(Object.fromEntries(Object.entries(units2).map(([k, n]) => [Number(k), n]))));
+  var unitsMsu = (units3) => msu(unitsValue(Object.fromEntries(Object.entries(units3).map(([k, n]) => [Number(k), n]))));
   function orionTotals(events, shipOf) {
     const t = noTotals();
     for (const ev of events) {
@@ -1468,9 +1472,9 @@
   }
   var balance = (t) => t.gain + t.gotMsu - t.lostMsu - t.fuelMsu;
   function balanceRes(t) {
-    const units2 = (u) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
-    const got = units2(t.got);
-    const lost = units2(t.lost);
+    const units3 = (u) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
+    const got = units3(t.got);
+    const lost = units3(t.lost);
     return {
       metal: t.res.metal + got.metal - lost.metal,
       crystal: t.res.crystal + got.crystal - lost.crystal,
@@ -8543,13 +8547,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/core/format.ts
   function formatUnits(value, locale = "it") {
     const abs = Math.abs(value);
-    const units2 = [
+    const units3 = [
       [1e12, "T"],
       [1e9, "G"],
       [1e6, "M"],
       [1e3, "k"]
     ];
-    for (const [size, suffix] of units2) {
+    for (const [size, suffix] of units3) {
       if (abs >= size * 0.9995) {
         const n = value / size;
         const digits = Math.abs(n) >= 100 ? 0 : 1;
@@ -11829,7 +11833,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const coords = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent a")?.textContent ?? msg.querySelector(".msgContent")?.textContent ?? "")?.[1] ?? null;
     return { kind: "anomaly", id, at, coords, res, ships, other };
   }
-  var units = (value) => {
+  var units2 = (value) => {
     const raw = json2(value, null);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
     return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Number(v)]).filter(([, n]) => Number.isFinite(n) && n > 0));
@@ -11968,8 +11972,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         attacked: int2(d.rawAttacking) === 1,
         apiKey: d.rawHashcode ?? "",
         astro: astroOf(json2(d.rawResearch, null)),
-        ...hiddenFleet ? {} : { fleet: units(d.rawFleet) },
-        ...hiddenDef ? {} : { defense: units(d.rawDefense) }
+        ...hiddenFleet ? {} : { fleet: units2(d.rawFleet) },
+        ...hiddenDef ? {} : { defense: units2(d.rawDefense) }
       };
     }
     if (d.rawResult !== void 0 && d.rawFleets !== void 0) return spyingOnly(readCombat(id, at, d, ownPlayerId2));
@@ -12112,8 +12116,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         defValue: r.defValue,
         apiKey: r.apiKey,
         ...shared ? { shared: true } : {},
-        ...r.fleet && Object.keys(r.fleet).length ? { fleet: r.fleet } : {},
-        ...r.defense && Object.keys(r.defense).length ? { defense: r.defense } : {}
+        // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
+        ...r.fleet ? { fleet: r.fleet } : {},
+        ...r.defense ? { defense: r.defense } : {}
       };
       changed++;
     }
@@ -13101,8 +13106,8 @@ td.spark-cell { width: 90px; }
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
       const list = el9("div", "fut-fresh-ships");
-      for (const [units2, isLost] of [[found, false], [lost, true]]) {
-        for (const [id, n] of [...units2].sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      for (const [units3, isLost] of [[found, false], [lost, true]]) {
+        for (const [id, n] of [...units3].sort((a, b) => Number(a[0]) - Number(b[0]))) {
           const name = shipName(Number(id), ships, t);
           const tile2 = el9("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
           tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
@@ -13210,8 +13215,8 @@ td.spark-cell { width: 90px; }
         return any;
       },
       /** Ships with the game's picture: found (+), lost (−) or just counted. */
-      ships(units2, mode) {
-        for (const [id, n] of Object.entries(units2).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      ships(units3, mode) {
+        for (const [id, n] of Object.entries(units3).sort((a, b) => Number(a[0]) - Number(b[0]))) {
           if (!n) continue;
           const name = shipName(Number(id), o.ships, t);
           const s = h3(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
@@ -17777,6 +17782,7 @@ input.field { width: 190px; }
         void os.connect(code).then((r) => {
           osyncBusy = false;
           status = r.ok ? t("osync.connected") : t("osync.failed", { message: r.message === "account" ? t("osync.noAccount") : r.message });
+          if (r.ok) o.onMailChange?.();
           draw();
         });
       };
@@ -17789,6 +17795,7 @@ input.field { width: 190px; }
         drop.type = "button";
         drop.addEventListener("click", () => {
           void os.disconnect().then(() => {
+            o.onMailChange?.();
             status = t("osync.disconnected");
             draw();
           });
@@ -21858,8 +21865,8 @@ td.pos { color: var(--ok); }
   };
   function scrapTab(parent, ctx) {
     const { t } = ctx.o;
-    const units2 = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
-    const owners = ctx.bodies.filter((b) => units2.some((id) => level(b, id) > 0));
+    const units3 = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
+    const owners = ctx.bodies.filter((b) => units3.some((id) => level(b, id) > 0));
     const s = section2(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
     if (!owners.length) {
       s.append(h4("p", "hint", t("dash.unitsNone")));
@@ -21871,7 +21878,7 @@ td.pos { color: var(--ok); }
     const united = scrapUnited;
     const body = united ? null : owners.find((b) => b.id === scrapBody);
     const have = (id) => body ? level(body, id) : ctx.bodies.reduce((n, b) => n + level(b, id), 0);
-    const shown3 = units2.filter((id) => have(id) > 0 && (!united || id < 400 && id !== 212 && id !== 217));
+    const shown3 = units3.filter((id) => have(id) > 0 && (!united || id < 400 && id !== 212 && id !== 217));
     const planets = ctx.bodies.filter((b) => b.type === "planet");
     const autoStore = body ? body.type === "planet" ? body : planets.find((p) => p.coords === body.coords) ?? body : planets[0] ?? owners[0];
     const chosenStore = planets.find((p) => p.id === loadScrapStore(ctx.o)) ?? null;
@@ -21970,7 +21977,7 @@ td.pos { color: var(--ok); }
       return wrap;
     };
     const cols = h4("div", "scrap-cols");
-    for (const part of [unitTable(units2.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units2.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
+    for (const part of [unitTable(units3.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units3.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
     s.append(cols);
     const RES4 = ["metal", "crystal", "deuterium"];
     const totalCells = [h4("b", "mono m"), h4("b", "mono c"), h4("b", "mono d")];
@@ -23572,9 +23579,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       span.innerHTML = html;
       return span;
     };
-    const shipGrid = (units2, lost) => {
+    const shipGrid = (units3, lost) => {
       const list = h6("div", `ships${lost ? " lost" : ""}`);
-      for (const [id, n] of units2.sort((x, y) => Number(x[0]) - Number(y[0]))) {
+      for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
         const name = shipName(Number(id), ships, t);
         const tile2 = h6("div", "ship");
         const info = h6("div", "ship-info");

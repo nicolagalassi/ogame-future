@@ -141,6 +141,11 @@ describe('sending a spy report', () => {
     expect(body.events[0].defense).toBeUndefined();
     expect(store.get<Record<string, number>>(OSYNC_SENT_KEY, {})['9001']).toBe(10_000_000);
     expect(spyEvent('s808-en', entry({ activity: 0, moon: true }))).toMatchObject({ activity: 0, is_active: true, target_type: 3 });
+    // A row read before 1.4.0: a fleet value but no units is not known, never sent as "seen, empty".
+    const old = spyEvent('s808-en', entry({ fleet: undefined, fleetValue: 5000, defValue: 0, defense: undefined }));
+    expect(old.fleet).toBeUndefined();
+    expect(old.hidden_fleet).toBeUndefined();
+    expect(old).toMatchObject({ defense: {}, hidden_defense: false });
   });
 });
 

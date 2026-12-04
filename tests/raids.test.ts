@@ -20,7 +20,7 @@ describe('spy board', () => {
     const withUnits: SpyBoard = {};
     rememberSpies(withUnits, [spy({ id: 'u', fleet: { 202: 3 }, defense: {} } as never)], 3000);
     expect(Object.values(withUnits)[0]).toMatchObject({ fleet: { 202: 3 } });
-    expect(Object.values(withUnits)[0]!.defense).toBeUndefined();
+    expect(Object.values(withUnits)[0]!.defense).toEqual({});
     expect(board).toEqual({});
   });
 

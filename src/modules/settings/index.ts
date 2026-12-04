@@ -438,6 +438,8 @@ export function openSettings(o: SettingsOptions): void {
       void os.connect(code).then((r) => {
         osyncBusy = false;
         status = r.ok ? t('osync.connected') : t('osync.failed', { message: r.message === 'account' ? t('osync.noAccount') : r.message });
+        // The spy table's send button appears (or changes service) at once.
+        if (r.ok) o.onMailChange?.();
         draw();
       });
     };
@@ -450,6 +452,7 @@ export function openSettings(o: SettingsOptions): void {
       drop.type = 'button';
       drop.addEventListener('click', () => {
         void os.disconnect().then(() => {
+          o.onMailChange?.();
           status = t('osync.disconnected');
           draw();
         });
