@@ -1311,5 +1311,15 @@
   "fleet.copy.same": "same",
   "fleet.copy.onlyEmpty": "Only empty",
   "fleet.copy.go": "Copy to the bodies picked ({n})",
-  "fleet.copy.clear": "Clear on the bodies picked ({n})"
+  "fleet.copy.clear": "Clear on the bodies picked ({n})",
+  "settings.section.look": "Look",
+  "settings.themeHint": "Changes the colours, corners, outlines and lettering of all of Future, in every universe of this browser. The game itself stays as it is.",
+  "theme.plancia": "Board",
+  "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
+  "theme.terminale": "Terminal",
+  "theme.terminale.desc": "A phosphor screen: scanlines, glowing monospace capitals, a prompt before titles, dashed zones.",
+  "theme.nebula": "Nebula",
+  "theme.nebula.desc": "A dream: violet and pink clouds, round floating zones, soft letters with a star, a gradient button.",
+  "theme.neon": "Neon",
+  "theme.neon.desc": "A night arcade: glass over the blurred page, cyan glow on the window and rows, pill tabs, glowing technical capitals."
 }

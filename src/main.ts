@@ -74,6 +74,7 @@ import { techIcons } from './data/tech-icons';
 import { isOrionPage } from './data/orion';
 import { watchOrion } from './modules/orion';
 import { installFonts } from './core/fonts';
+import { applyTheme, isThemeId, THEME_KEY, type ThemeId } from './themes';
 import { markFirstRun, showWelcome, welcomeDue } from './modules/welcome';
 import { SIM_KEY, simTool } from './engines/sim-links';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
@@ -97,6 +98,11 @@ async function bootstrap(): Promise<void> {
   // Nothing stored yet: this install's first game page (read before anything below writes).
   const firstRun = opened.kv.keys().length === 0;
   installFonts(document);
+  // The look the player chose (one per browser), on the page before any Future surface is drawn.
+  const shared = new Store(opened.kv, 'future');
+  const saved = shared.get<unknown>(THEME_KEY, 'plancia');
+  let theme: ThemeId = isThemeId(saved) ? saved : 'plancia';
+  applyTheme(document, theme);
 
   // OStats Sync answers without CORS: its calls go through the manager's GM_xmlhttpRequest (core/guard).
   const guard = new NetworkGuard((input, init) => fetch(input, init), window.location.origin, undefined, gmTransport());
@@ -120,7 +126,7 @@ async function bootstrap(): Promise<void> {
   const locale = detectLocale(document);
   const t = translator(locale);
   // Guides seen are shared by every universe of this browser: a guide seen once is seen (modules/guide).
-  const guide: GuideDeps = { doc: document, store: new Store(gm, 'future'), t };
+  const guide: GuideDeps = { doc: document, store: shared, t };
   markFirstRun(guide.store, firstRun);
   let snapshot: AccountSnapshot | null = store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null);
   const saver = new IdleSaver(() => {
@@ -299,6 +305,14 @@ async function bootstrap(): Promise<void> {
         },
       },
       onDockChange: () => drawDock?.(),
+      theme: {
+        current: theme,
+        onPick: (id) => {
+          theme = id;
+          shared.set(THEME_KEY, id);
+          applyTheme(document, id);
+        },
+      },
       backup: {
         onExport: () => downloadBackup(document, gm, Date.now()),
         // Another device's statistics joined in from its backup: nothing else of this device is touched.

@@ -36,6 +36,7 @@ const headerFor = (pkg) => `// ==UserScript==
 // ==/UserScript==
 // Portions derived from OGLight, Copyright (c) 2019 Oz, MIT License.
 // Includes Barlow Semi Condensed (base64, src/assets/fonts), Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1.
+// Includes Rajdhani (Copyright (c) 2014 Indian Type Foundry) and Nunito (Copyright 2014 The Nunito Project Authors), base64 in src/themes/fonts, SIL Open Font License 1.1.
 `;
 
 const ctx = await context({

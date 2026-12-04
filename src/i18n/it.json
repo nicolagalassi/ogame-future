@@ -1311,5 +1311,15 @@
   "fleet.copy.same": "uguale",
   "fleet.copy.onlyEmpty": "Solo vuote",
   "fleet.copy.go": "Copia sui corpi scelti ({n})",
-  "fleet.copy.clear": "Svuota sui corpi scelti ({n})"
+  "fleet.copy.clear": "Svuota sui corpi scelti ({n})",
+  "settings.section.look": "Aspetto",
+  "settings.themeHint": "Cambia colori, angoli, contorni e caratteri di tutto Future, in ogni universo di questo browser. Il gioco resta com'è.",
+  "theme.plancia": "Plancia",
+  "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
+  "theme.terminale": "Terminale",
+  "theme.terminale.desc": "Uno schermo a fosfori: righe di scansione, maiuscole monospazio che brillano, un prompt davanti ai titoli, riquadri tratteggiati.",
+  "theme.nebula": "Nebula",
+  "theme.nebula.desc": "Un sogno: nuvole viola e rosa, riquadri tondi che galleggiano, lettere morbide con una stella, bottone sfumato.",
+  "theme.neon": "Neon",
+  "theme.neon.desc": "Una sala giochi notturna: vetro sulla pagina sfocata, alone ciano su finestra e righe, schede a pillola, maiuscole tecniche luminose."
 }
