@@ -121,6 +121,8 @@ export const MESSAGES_CSS = `
 .fut-cr-foe { flex-basis: 100%; color: var(--mute); }
 .fut-msg-val .fut-cr-with { color: var(--mute); }
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
+.fut-msg.fut-msg-one { margin: 2px 0 6px; }
+.fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
 .fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid rgba(120, 150, 180, 0.14); }
 .fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
 .fut-msg-b .fut-dash { display: none; }
