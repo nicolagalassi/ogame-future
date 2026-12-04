@@ -283,7 +283,12 @@ td.guess { font-style: italic; opacity: 0.7; }
 .scrap-card .field { height: 32px; font-size: 14px; }
 .scrap-card .field.rate { width: 56px; }
 .scrap-card .bpick-btn { height: 32px; font-size: 14px; }
+/* The whole fleet's table alone: the whole row, as wide as its columns (not stretching the names across it). */
 .scrap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; align-items: start; }
+.scrap-cols > .table-wrap:only-child { grid-column: 1 / -1; }
+.scrap-cols > .table-wrap:only-child table.scrap { width: auto; }
+/* «Tutta la flotta» and «Automatico (…)» are choices, not empty pickers: written like a chosen body. */
+.scrap-bar .bpick-btn b.none { font-weight: 600; color: var(--text); margin-right: auto; }
 table.scrap { width: 100%; font-size: 14px; }
 table.scrap th { padding: 4px 8px 6px; font-size: 13px; }
 table.scrap td { padding: 3px 8px; }

@@ -198,10 +198,11 @@ describe('dashboard panel', () => {
 });
 
 describe('dashboard maths', () => {
-  it('scrap return follows the rate and caps at 90%', () => {
+  it('scrap return follows the rate and caps at 100%', () => {
     expect(scrapReturn({ 202: 10 }, 35)).toEqual({ metal: 7000, crystal: 7000, deuterium: 0 });
-    expect(scrapReturn({ 202: 10 }, 95)).toEqual(scrapReturn({ 202: 10 }, 90));
+    expect(scrapReturn({ 202: 10 }, 105)).toEqual(scrapReturn({ 202: 10 }, 100));
     expect(scrapReturn({ 202: 10 }, 90)).toEqual({ metal: 18000, crystal: 18000, deuterium: 0 });
+    expect(scrapReturn({ 202: 10 }, 100)).toEqual({ metal: 20000, crystal: 20000, deuterium: 0 });
   });
   it('names: learned beats built-in, lifeforms fall back to English', () => {
     expect(techName(1, 'it')).toBe('Miniera di metallo');
@@ -308,6 +309,47 @@ describe('one page at a time', () => {
     const [storeM, storeC] = [...root().querySelectorAll('.scrap-total .store')];
     expect(storeM!.textContent).toContain('Nel deposito');
     expect(storeC!.textContent).toBe('');
+    closeDashboard(document);
+  });
+
+  it('Rottamatore: a typed 100% stays 100%, no quick rate pressed', async () => {
+    const { root, go } = await setup();
+    go('scrap');
+    const rate = root().querySelector<HTMLInputElement>('.scrap-bar input.rate')!;
+    rate.value = '100';
+    rate.dispatchEvent(new Event('input'));
+    const ship = root().querySelector<HTMLInputElement>('.scrap-cols input.qty')!;
+    ship.value = '10';
+    ship.dispatchEvent(new Event('input'));
+    expect(root().querySelector('.scrap-total b.m')!.textContent).toBe('20,0k');
+    expect(root().querySelectorAll('.scrap-rates .rate-chip[aria-pressed="true"]')).toHaveLength(0);
+    closeDashboard(document);
+  });
+
+  it('Rottamatore: the whole fleet as one, ships only; the storage of the chosen planet, automatic from a moon', async () => {
+    const { root, go } = await setup();
+    go('scrap');
+    const pickers = () => [...root().querySelectorAll('.scrap-bar .bpick')];
+    // From the moon: its own planet's storage, chosen automatically (a moon has none of its own).
+    pickers()[0]!.querySelector<HTMLButtonElement>('.bmenu button.moon')!.click();
+    expect(pickers()[1]!.querySelector('.bpick-btn')!.textContent).toContain('Automatico');
+    let ship = root().querySelector<HTMLInputElement>('.scrap-cols input.qty')!;
+    ship.value = '10';
+    ship.dispatchEvent(new Event('input'));
+    expect(root().querySelector('.scrap-total .store')!.textContent).toContain('Nel deposito');
+    // A planet set as storage stays chosen; the first row puts it back to automatic.
+    pickers()[1]!.querySelector<HTMLButtonElement>('.bmenu button.planet')!.click();
+    expect(pickers()[1]!.querySelector('.bpick-btn')!.textContent).not.toContain('Automatico');
+    pickers()[1]!.querySelector<HTMLButtonElement>('.bmenu button.clear')!.click();
+    expect(pickers()[1]!.querySelector('.bpick-btn')!.textContent).toContain('Automatico');
+    // The whole fleet: one table (no defences), each ship type summed over every planet and moon.
+    pickers()[0]!.querySelector<HTMLButtonElement>('.bmenu button.clear')!.click();
+    expect(pickers()[0]!.querySelector('.bpick-btn')!.textContent).toContain('Tutta la flotta');
+    expect(root().querySelectorAll('.scrap-cols table.scrap')).toHaveLength(1);
+    ship = root().querySelector<HTMLInputElement>('.scrap-cols input.qty')!;
+    expect(ship.max).toBe('20');
+    // Back to one body for the other tests (the choice lives while the page does).
+    pickers()[0]!.querySelector<HTMLButtonElement>('.bmenu button.planet')!.click();
     closeDashboard(document);
   });
 });
