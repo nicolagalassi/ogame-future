@@ -1428,7 +1428,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const outs = new Map<number, HTMLElement[]>();
   const picks = new Map<number, HTMLButtonElement>();
   const unitTable = (list: readonly number[], title: string): HTMLElement | null => {
-    const owned = list.filter((id) => shown.includes(id));
+    const owned = list.filter((id) => (shown as readonly number[]).includes(id));
     if (!owned.length) return null;
     const wrap = h('div', 'table-wrap');
     const table = h('table', 'scrap');
