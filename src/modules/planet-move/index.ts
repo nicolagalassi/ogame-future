@@ -10,6 +10,7 @@ import type { Store } from '../../core/storage';
 import { MOVE_REMIND_BEFORE, type PlanetMove } from '../../data/planet-move';
 import type { Reminder } from '../../engines/reminders';
 import { bellButton } from '../reminders';
+import { themed } from '../../core/sheet';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -34,12 +35,12 @@ export function moveBell(doc: Document, store: Store, t: T, r: Reminder, cls: st
 
 const CSS = `
 /* The game floats its countdown left on a 17px line: the arrival and the bell join it on that line. */
-.fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+.fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: ${themed('label')}; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
-  border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
-.fut-move-obell:focus-visible { border-color: #E3BB28; color: #ECE6D6; outline: none; }
+  border: 1px solid ${themed('line')}; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('bg')}; color: ${themed('muted')}; cursor: pointer; }
+.fut-move-obell:focus-visible { border-color: #E3BB28; color: ${themed('text')}; outline: none; }
 .fut-move-obell.on { border-color: #E3BB28; color: #E3BB28; }
-@media (hover: hover) and (pointer: fine) { .fut-move-obell:hover { border-color: #E3BB28; color: #ECE6D6; } }`;
+@media (hover: hover) and (pointer: fine) { .fut-move-obell:hover { border-color: #E3BB28; color: ${themed('text')}; } }`;
 
 /** On the overview: "→ gio 14:20" after the game's countdown, then the bell. */
 export function decorateOverviewMove(o: { doc: Document; store: Store; t: T; locale: string; planetId: string; move: PlanetMove; offset: number; name: string }): void {

@@ -29,7 +29,7 @@ body.fut-banner-shift #bannerskyscrapercomponent { margin-left: ${MENU_WIDTH - N
 
 /* Phones lay the page out at 980px and the banner reaches past it; the game paints its background on
    body only, so Chrome on Android leaves that overflow white. A dark root, as OGLight does (html,body). */
-html { background-color: #030408 !important; }
+html { background-color: ${themed('shade')} !important; }
 
 /* The colony counter makes room for Future's toolbar, as OGLight does (#countColonies hidden);
    the count stays available in the toolbar tooltip and in the settings panel. */
@@ -226,7 +226,7 @@ ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 /* Data age: minutes since this body's numbers were last read (green < 15, amber < 30, red after). */
 ${L} .fut-age {
   position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
-  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85); pointer-events: none;
+  font: 700 11px/13px Arial, sans-serif; text-align: center; background: ${tint('veil', 85)}; pointer-events: none;
 }
 ${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
 ${L} .fut-age-fresh { color: var(--fresh); }
@@ -235,7 +235,7 @@ ${L} .fut-age-old { color: var(--old); }
 
 /* What is being built: one dot per queue kind (OGLight colours) where the game's wrench was; details in the tooltip. */
 ${L} .smallplanet .constructionIcon { display: none !important; }
-${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: calc(6px * var(--fut-t-round, 1)); background: rgba(5,10,18,0.85); }
+${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${tint('veil', 85)}; }
 /* The plan: a slim column at the outer end of each row, right of the moon; one tile per body
    (planet on top, moon below). Quiet where nothing is planned: the column alone says where a plan would show. */
 ${L} .fut-plancol { flex-shrink: 0; display: flex; flex-direction: column; width: 20px; border-left: 1px solid var(--line); background: var(--surface); }

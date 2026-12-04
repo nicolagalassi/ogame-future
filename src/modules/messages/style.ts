@@ -20,16 +20,16 @@ export const MESSAGES_CSS = `
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
-  ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
-  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: #0D1116;
-  --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: #1A2733;
+  ${PAGE_TOKENS} --faint: ${themed('faint')}; --line: var(--line-strong);
+  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: ${themed('bg')};
+  --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: ${themed('link')}; --chip: ${themed('surface')};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
 .fut-msg-pillcell { display: flex; min-width: 0; }
 /* "Just read": what the reports read a moment ago brought, above the reports, gone after a countdown. */
 .fut-fresh { box-sizing: border-box; margin: 0 0 10px; padding: 0 16px 10px; border-radius: 0; overflow: hidden;
   background: var(--bg); font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
-.fut-fresh-timer { height: 3px; margin: 0 -16px 8px; background: #1A2530; }
+.fut-fresh-timer { height: 3px; margin: 0 -16px 8px; background: ${themed('surface')}; }
 .fut-fresh-timer i { display: block; height: 100%; background: #F5A623; transform-origin: left center; animation: fut-fresh-countdown linear forwards; }
 .fut-fresh:hover .fut-fresh-timer i, .fut-fresh:focus-within .fut-fresh-timer i { animation-play-state: paused; }
 @keyframes fut-fresh-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -59,7 +59,7 @@ export const MESSAGES_CSS = `
 /* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
    fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
    and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
-.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid ${tint('tile', 16)} !important; border-radius: calc(6px * var(--fut-t-round, 1)) !important; background: #0E141C !important; box-shadow: none !important; }
+.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid ${tint('tile', 16)} !important; border-radius: calc(6px * var(--fut-t-round, 1)) !important; background: ${themed('bg')} !important; box-shadow: none !important; }
 .msg.fut-carded .msgHead, .msg.fut-carded .msgFilteredHeaderRow, .msg.fut-carded message-footer, .msg.fut-carded .msg_actions { background: none !important; border: 0 !important; box-shadow: none !important; }
 .msg.fut-carded .underTitle, .msg.fut-carded .msgHead > br { display: none !important; }
 .msg.fut-carded .msgHead { min-height: 0 !important; align-items: center; }
@@ -115,8 +115,8 @@ export const MESSAGES_CSS = `
 /* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
 ${RARITY_COLORS.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(' ')}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
-.msg.fut-msgrar { background: color-mix(in srgb, var(--rar) 13%, #0E141C) !important; border-color: color-mix(in srgb, var(--rar) 70%, transparent) !important; }
-.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #0E141C) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
+.msg.fut-msgrar { background: color-mix(in srgb, var(--rar) 13%, ${themed('bg')}) !important; border-color: color-mix(in srgb, var(--rar) 70%, transparent) !important; }
+.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, ${themed('bg')}) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
 .msg.fut-msgrar .msgContent, .msg.fut-msgrar .messageContentWrapper { background: transparent !important; box-shadow: none !important; }
 ${outcomeCss}
 .fut-msg-body { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
@@ -136,7 +136,7 @@ ${outcomeCss}
 .fut-arrow { flex: none; color: var(--mute); }
 .fut-msg-moon { color: var(--mute); }
 .fut-depl { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px 0; }
-.fut-depl i { width: 4px; height: 10px; border-radius: calc(1px * var(--fut-t-round, 1)); background: #26323F; }
+.fut-depl i { width: 4px; height: 10px; border-radius: calc(1px * var(--fut-t-round, 1)); background: ${themed('line')}; }
 .fut-depl i.on { background: var(--mute); }
 .fut-msg-val { justify-self: end; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .fut-msg-val b { font-size: 13px; color: var(--hi); }
@@ -151,7 +151,7 @@ ${outcomeCss}
 .detail_msg message-footer:has(.fut-detail-acts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* Future's secondary button: an outline (core/sheet .act.ghost); the fold is the quietest of them. */
 .fut-msg-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 1px solid var(--line, ${themed('line-strong')});
-  background: none; color: var(--txt, #D2DAE4) !important; font: 700 11px Verdana, Arial, sans-serif; text-decoration: none !important; white-space: nowrap; cursor: pointer;
+  background: none; color: var(--txt, ${themed('on-band')}) !important; font: 700 11px Verdana, Arial, sans-serif; text-decoration: none !important; white-space: nowrap; cursor: pointer;
   transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-msg-link:active { transform: scale(0.97); }
 .fut-msg-link.fut-msg-more { border-color: transparent; color: var(--mute, ${themed('muted')}) !important; }
@@ -167,7 +167,7 @@ ${outcomeCss}
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
-#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0A0F14; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
+#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('bg')}; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
   font-variant-numeric: tabular-nums; }
 #fut-spypanel button { font: inherit; cursor: pointer; }
 #fut-spypanel button:focus-visible, #fut-spypanel a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
