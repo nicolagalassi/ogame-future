@@ -166,7 +166,9 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
     nessuna richiesta). Galassia: colonna giocatore come OGLight (stato prima del nome, rank e bandierina a
     destra, colonna più larga del nome pianeta), via il pulsante Bersagli.
 17. **Piano: coda e invio** (2026-11-13, 0.3.59): il trasporto del piano ignora la riserva navi (resta la
-    riserva risorse). Clic sul badge del piano nel menu pianeti = finestra Piano per pianeta con quel corpo in
+    riserva risorse). Superato: dal 2026-11-26 la tiene; dal 2026-12-04 (0.3.240) lo decide il giocatore in
+    Impostazioni › Flotta › «Dove valgono le riserve» (navi e risorse separate, anche per Trasporto/Schiera;
+    `reserveFor` in `engines/fleet.ts`); le risorse dei livelli in coda restano sempre, anche con Accentra e Su luna. Clic sul badge del piano nel menu pianeti = finestra Piano per pianeta con quel corpo in
     cima, evidenziato, aperto, con «Porta tutto» a fuoco (Invio prepara). Vista per pianeta divisa in sezioni:
     Da rifornire (i numeri sono quello che manca = quello che porta il tasto), In arrivo, Risorse non note,
     Pronti (i numeri sono il costo). **Coda del gioco** (`plan.queued`, `releaseQueued` in `engines/planner.ts`):
