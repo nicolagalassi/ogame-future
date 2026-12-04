@@ -364,18 +364,61 @@ export const RULES_CSS = `
 .fut-frulehead::-webkit-details-marker { display: none; }
 .fut-frulehead:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 7px; }
 .fut-fruleico { display: inline-flex; color: var(--accent); }
-.fut-fswitch { margin-left: auto; display: inline-flex; align-items: center; padding: 8px 0 8px 8px; cursor: pointer; }
-.fut-fswitch input { position: absolute; opacity: 0; pointer-events: none; }
-.fut-fswitch input:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fbadge { padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line-strong); color: var(--muted); font-size: 11px; cursor: default; }
 .fut-fbadge.on { border-color: var(--fresh); color: var(--fresh); }
 .fut-fbadge.off { border-color: #C9853A; color: #FFB15C; }
-.fut-fchecks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; }
-.fut-fchecks .fut-fcheck { align-self: auto; min-height: 22px; }
-.fut-fcopy .fut-factions { margin-top: 6px; }
+/* Riserve tab, top: headings of its three parts, the switches for every body, where each reserve holds. */
+.fut-frules-panel h5.fut-fsec { margin: 16px 2px 6px; font-size: 12px; font-weight: 700; color: var(--text); }
+.fut-frules-panel > .fut-fnote + h5.fut-fsec { margin-top: 8px; }
+.fut-fbtop h5.fut-fsec { margin: 0; }
+.fut-fmasters { display: flex; flex-wrap: wrap; gap: 6px; }
+.fut-fmaster { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); color: var(--text); }
+.fut-fmaster .switch { margin-left: 4px; }
+/* One line per action: its name and what it does, then a column per rule (a switch, «sempre» or —). */
+.fut-fuses { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--raised); }
+.fut-fuse { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; }
+.fut-fuse + .fut-fuse { border-top: 1px solid var(--line-soft); }
+.fut-fuse.head { min-height: 0; padding: 6px 10px 4px; background: var(--surface); color: var(--muted); font-size: 11px; }
+.fut-fuse.head span { text-align: center; }
+.fut-fuse.group { display: block; min-height: 0; padding: 8px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.fut-fuse.group + .fut-fuse { border-top: 0; }
+.fut-fuse .nm { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fut-fuse .nm b { color: var(--text); font-size: 12px; }
+.fut-fuse .nm small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.fut-fuse .cell { display: flex; justify-content: center; }
+.fut-fuse .cell.fixed { color: var(--muted); font-size: 11px; }
+/* That rule is off for every body: the column steps back, its choices stay. */
+.fut-fuse .cell.off { opacity: 0.4; }
+/* "Copia su…" of one rule, in its head; the picker opens under its fields. */
+.fut-frulehead .fut-fcopyopen { margin-left: auto; height: 28px; }
+.fut-frulehead .fut-fcopyopen[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.fut-fcopy { margin-top: 10px; padding: 10px 12px 12px; border-radius: 7px; background: var(--surface); }
+.fut-fcopy h6:first-child { margin: 0 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
+.fut-fcopysrc { margin: 0 0 8px; color: var(--text-2); font-size: 11px; }
+.fut-fnote.warn { margin: 0 0 8px; color: var(--warn); }
+.fut-fcopyquick { display: flex; flex-wrap: wrap; gap: 6px; }
+.fut-fcopylist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--raised); }
+.fut-fcopyrow { display: grid; grid-template-columns: 18px minmax(110px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 10px; min-height: 40px; padding: 2px 10px; cursor: pointer; }
+.fut-fcopyrow + .fut-fcopyrow { border-top: 1px solid var(--line-soft); }
+@media (hover: hover) and (pointer: fine) { .fut-fcopyrow:hover { background: var(--hover); } }
+.fut-fcopyrow:has(input:checked) { background: var(--accent-soft); }
+.fut-fcopyrow .nm { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.fut-fcopyrow .nm b { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.fut-fcopyrow .nm small { color: var(--muted); font-size: 11px; }
+.fut-fcopyrow .now { min-width: 0; overflow: hidden; color: var(--text-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.fut-fcopyrow .now.unset { color: var(--muted); font-style: italic; }
+.fut-fcopyrow .now.same { color: var(--fresh); }
+.fut-fcopy .fut-factions { margin-top: 10px; }
+.fut-fbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (pointer: coarse) { .fut-fcopyrow { min-height: 44px; } .fut-fcopyquick .fut-fbtn, .fut-frulehead .fut-fcopyopen { min-height: 36px; } }
+@container (max-width: 560px) {
+  /* Phone: the action's description under its name stays; the two columns narrow. */
+  .fut-fuse { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 6px; }
+  .fut-fcopyrow { grid-template-columns: 18px minmax(0, 1fr); row-gap: 0; padding: 6px 10px; }
+  .fut-fcopyrow .now { grid-column: 2; white-space: normal; }
+}
 .fut-feditor h6 { margin: 10px 0 4px; font-size: 11px; font-weight: 400; color: var(--muted); }
 .fut-fnote { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
 .fut-factions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.fut-feditor > .fut-factions { position: sticky; bottom: 0; z-index: 1; margin: 10px -8px -8px; padding: 10px 8px; border-top: 1px solid var(--line); background: var(--bg); }
 `;

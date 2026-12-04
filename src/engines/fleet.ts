@@ -175,18 +175,32 @@ type IgnoreKey =
   | 'gameIgnoreResources';
 
 /**
- * Which setting leaves which rule aside, per action; no key = that rule always holds there (the
- * collection always keeps the resources rule; "Ultima" loads no resources). The settings window draws
- * its rows from this table, so no setting is left without its control.
+ * One rule in one action: the setting that may leave it aside there, 'always' (it holds there whatever
+ * the settings: the collection keeps the resources rule) or 'none' (that action moves none of it:
+ * "Ultima" loads no resources).
  */
-export const RESERVE_USES: Record<ReserveUse, { ships?: IgnoreKey; resources?: IgnoreKey }> = {
-  collect: { ships: 'collectIgnoreShips' },
-  collectDeploy: { ships: 'collectDeployIgnoreShips' },
-  send: { ships: 'sendIgnoreShips', resources: 'sendIgnoreResources' },
-  plan: { ships: 'planIgnoreShips', resources: 'planIgnoreResources' },
-  last: { ships: 'lastIgnoreShips' },
-  game: { ships: 'gameIgnoreShips', resources: 'gameIgnoreResources' },
+export type ReserveCell = IgnoreKey | 'always' | 'none';
+
+/** The headings the actions sit under in the Riserve tab. */
+export type ReserveGroup = 'collect' | 'send' | 'plan' | 'game';
+
+/**
+ * Which setting leaves which rule aside, per action, in the order the Riserve tab lists them (grouped).
+ * The tab draws its table from here, so no setting is left without its control.
+ */
+export const RESERVE_USES: Record<ReserveUse, { group: ReserveGroup; ships: ReserveCell; resources: ReserveCell }> = {
+  collect: { group: 'collect', ships: 'collectIgnoreShips', resources: 'always' },
+  collectDeploy: { group: 'collect', ships: 'collectDeployIgnoreShips', resources: 'always' },
+  send: { group: 'send', ships: 'sendIgnoreShips', resources: 'sendIgnoreResources' },
+  last: { group: 'send', ships: 'lastIgnoreShips', resources: 'none' },
+  plan: { group: 'plan', ships: 'planIgnoreShips', resources: 'planIgnoreResources' },
+  game: { group: 'game', ships: 'gameIgnoreShips', resources: 'gameIgnoreResources' },
 };
+
+/** The setting behind a cell of the table, or null when the cell has no switch. */
+export function ignoreKey(cell: ReserveCell): IgnoreKey | null {
+  return cell === 'always' || cell === 'none' ? null : cell;
+}
 
 type ReserveSwitches = Pick<FleetSettings, IgnoreKey>;
 
@@ -196,9 +210,11 @@ type ReserveSwitches = Pick<FleetSettings, IgnoreKey>;
  * game on this body) always stays, whatever the settings: the collection and the planner pass it.
  */
 export function reserveFor(reserve: Reserve, s: ReserveSwitches, use: ReserveUse, hold: Resources = EMPTY_RESERVE.resources): Reserve {
-  const keys = RESERVE_USES[use];
-  const ignoreShips = keys.ships ? s[keys.ships] : false;
-  const ignoreRes = keys.resources ? s[keys.resources] : false;
+  const cells = RESERVE_USES[use];
+  const ship = ignoreKey(cells.ships);
+  const res = ignoreKey(cells.resources);
+  const ignoreShips = ship ? s[ship] : false;
+  const ignoreRes = res ? s[res] : false;
   const r = ignoreRes ? EMPTY_RESERVE.resources : reserve.resources;
   return {
     ships: ignoreShips ? {} : reserve.ships,
