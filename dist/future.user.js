@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      0.3.244
+// @version      0.3.245
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1673,7 +1673,7 @@
     "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti, come in PrOGect. Senza posizione il fleetsave è spento.",
     "fleet.save": "Salva",
     "fleet.saved": "Salvato.",
-    "fleet.copied": "Copiato su {count} corpi.",
+    "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
     "fleet.reserve": "Riserva",
     "fleet.noReserve": "Nessuna regola attiva",
     "fleet.resMinusReserve": "Risorse − riserva",
@@ -2122,8 +2122,8 @@
     "fleet.rule.ships": "Navi",
     "fleet.rule.resources": "Risorse",
     "fleet.rule.gate": "Portale",
-    "fleet.rule.shipsHint": "Navi che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che seleziona tutte le navi. In Impostazioni › Flotta, «Dove valgono le riserve», scegli le azioni che la ignorano. La spedizione non la usa, il fleetsave ha la sua.",
-    "fleet.rule.resourcesHint": "Risorse che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che carica tutte le risorse. In Impostazioni › Flotta, «Dove valgono le riserve», scegli le azioni che la ignorano. La spedizione non la usa, il fleetsave ha la sua.",
+    "fleet.rule.shipsHint": "Navi che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che seleziona tutte le navi. In cima a questa scheda, «Dove valgono le riserve», scegli le azioni che la ignorano.",
+    "fleet.rule.resourcesHint": "Risorse che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che carica tutte le risorse. In cima a questa scheda, «Dove valgono le riserve», scegli le azioni che la ignorano.",
     "fleet.rule.gateHint": "Navi che restano sulla luna quando usi il portale del gioco.",
     "fleet.rule.saveShips": "Navi da lasciare",
     "fleet.rule.saveResources": "Risorse da lasciare",
@@ -2132,19 +2132,11 @@
     "fleet.rule.alsoOn": "uguale su {list}",
     "fleet.rule.sameTitle": "Stessa regola salvata anche su:",
     "fleet.rule.onlyHereTitle": "Nessun altro pianeta o luna ha questa stessa regola.",
-    "fleet.rule.switch": "Attiva",
-    "fleet.rule.switchHint": "Interruttore unico per tutti i pianeti e le lune: spegne la regola senza cancellarla.",
     "fleet.rule.offList": "spente: {list}",
     "fleet.copyTo": "Copia su…",
-    "fleet.copyTitle": "Copia su altri pianeti o lune",
-    "fleet.copyHint": "Quello che hai scritto qui è già salvato: si copiano solo le regole scelte, le altre dei corpi scelti restano come sono. Un fleetsave con galassia e sistema scritti manda tutti i corpi alla stessa destinazione: lasciali vuoti per usare quelli di ciascun corpo.",
-    "fleet.copyWhat": "Regole da copiare",
-    "fleet.copyWhere": "Su quali corpi",
     "fleet.pickPlanets": "Tutti i pianeti",
     "fleet.pickMoons": "Tutte le lune",
     "fleet.pickNone": "Nessuno",
-    "fleet.copyGo": "Copia",
-    "fleet.copyNothing": "Scegli almeno una regola e un corpo.",
     "spy.col.fleet": "Flotta",
     "spy.report": "Rapporto di spionaggio",
     "spy.reportHint": "Apre il report completo su {name}",
@@ -2355,17 +2347,17 @@
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
     "fleet.use.collect": "Su luna e Accentra: trasporto",
-    "settings.use.collect": "Navi spenta: partono anche le navi della riserva, i cargo tornano indietro. La riserva risorse e le risorse dei livelli in coda restano sempre.",
+    "settings.use.collect": "Spenta: partono anche i cargo della riserva, poi tornano.",
     "fleet.use.collectDeploy": "Accentra: schieramento",
-    "settings.use.collectDeploy": "Navi spenta: si schiera tutta la flotta del corpo. Le risorse portate lasciano sempre la riserva e quelle dei livelli in coda.",
+    "settings.use.collectDeploy": "Spenta: si schiera tutta la flotta del corpo.",
     "fleet.use.send": "Trasporto e Schiera",
-    "settings.use.send": "Navi: i cargo che Future aggiunge lasciano la riserva; quelli scelti a mano partono sempre. Risorse: puoi scegliere solo quelle sopra la riserva.",
+    "settings.use.send": "Navi: solo i cargo che aggiunge Future; quelli scelti a mano partono sempre.",
     "fleet.use.plan": "Porta qui le risorse",
-    "settings.use.plan": "Il trasporto del piano dal corpo in cui sei. Le risorse dei livelli in coda nel gioco su quel corpo restano sempre.",
+    "settings.use.plan": "Il trasporto del piano dal corpo in cui sei.",
     "fleet.use.last": "Ultima flotta",
-    "settings.use.last": "Le stesse navi dell'ultimo invio, meno la riserva. Non carica risorse.",
+    "settings.use.last": "Le stesse navi dell'ultimo invio.",
     "fleet.use.game": "Tasti del gioco",
-    "settings.use.game": "«Tutte le navi» e «tutte le risorse» del gioco, anche nelle missioni fatte a mano. Non dopo una spedizione o un fleetsave preparati da Future.",
+    "settings.use.game": "«Tutte le navi» e «tutte le risorse», anche nelle missioni fatte a mano.",
     "fleet.use.holds": "Acceso: la riserva resta sul corpo. Tocca per ignorarla qui.",
     "fleet.use.free": "Spento: qui la riserva non vale. Tocca per riattivarla.",
     "fleet.reserveUseTitle": "Dove valgono le riserve",
@@ -2553,8 +2545,8 @@
     "fleet.btn.touchSubTransport": "trasporto",
     "fleet.btn.touchSubDeploy": "schiera",
     "fleet.rulesShort": "Regole",
-    "settings.section.bodies": "Pianeti e lune",
-    "fleet.bodiesHint": "Riserve, portale e fleetsave di ogni pianeta e luna. Tocca un corpo per cambiarne le regole; le modifiche valgono subito.",
+    "settings.section.bodies": "Riserve",
+    "fleet.bodiesHint": "Cosa resta su ogni pianeta e luna quando prepari una flotta, e per quali azioni. Le modifiche valgono subito.",
     "fleet.bodiesAll": "Tutti i corpi",
     "fleet.rule.saveReserveOnly": "senza destinazione",
     "threat.attack": "Attacco in arrivo alle {time}",
@@ -2604,7 +2596,7 @@
     "tour.step.sync": "Sincronizza i dati",
     "tour.step.syncHint": "Il pulsante con le frecce sopra i pianeti.",
     "tour.step.fleetsave": "Bersaglio del fleetsave",
-    "tour.step.fleetsaveHint": "In Pianeti e lune: dove fugge la flotta di ogni corpo.",
+    "tour.step.fleetsaveHint": "In Riserve: dove fugge la flotta di ogni corpo.",
     "tour.step.mainShip": "Nave principale",
     "tour.step.mainShipHint": "Nella pagina Flotta, il simbolo sul cargo che usi di più.",
     "tour.step.plan": "Una costruzione nel Piano",
@@ -2621,7 +2613,7 @@
     "tour.resetDo": "Ripristina",
     "tour.settings.0": "Impostazioni|Divise per argomento. Ogni scelta vale subito e resta in questo browser.",
     "tour.settings.1": "Una riga, una scelta|Il nome, sotto la spiegazione, a destra l'interruttore o il valore.",
-    "tour.settings.2": "Pianeti e lune|Fleetsave e riserve di ogni corpo. Scegli Pianeti o Lune, poi tocca un corpo per modificarlo.",
+    "tour.settings.2": "Riserve|In alto dove valgono, sotto i valori di ogni corpo. Scegli Pianeti o Lune, poi tocca un corpo per modificarlo.",
     "tour.settings.3": "Tasti|Cambia le scorciatoie e scegli quando mostrare la barra da toccare.",
     "tour.settings.4": "Dati|Salva o ripristina tutto ciò che Future ricorda; importa i dati di OGLight.",
     "tour.settings.5": "Guida|I primi passi da completare, tutte le guide e gli inviti.",
@@ -2810,7 +2802,26 @@
     "msg.combat.asDefender": "in difesa",
     "msg.combat.against": "{role} contro {foe}",
     "msg.combat.foeLosses": "Perdite nemiche",
-    "msg.combat.withDebris": "con i detriti {v}"
+    "msg.combat.withDebris": "con i detriti {v}",
+    "fleet.rule.offAll": "spenta per tutti i corpi",
+    "fleet.rules.masters": "Accese per tutti i corpi",
+    "fleet.rules.mastersHint": "Spenta: la riserva non vale da nessuna parte, i valori restano salvati.",
+    "fleet.rules.values": "Valori per corpo",
+    "fleet.useGroup.collect": "Raccolta",
+    "fleet.useGroup.send": "Invii",
+    "fleet.useGroup.plan": "Piano",
+    "fleet.useGroup.game": "Gioco",
+    "fleet.use.always": "sempre",
+    "fleet.use.alwaysHint": "Qui la riserva vale sempre.",
+    "fleet.use.none": "Questa azione non carica risorse.",
+    "fleet.use.foot": "Le risorse dei livelli in coda nel gioco restano sul corpo nella raccolta e nel piano. La spedizione non usa riserve; il fleetsave ha le sue.",
+    "fleet.copy.title": "Copia «{rule}» di {body} su:",
+    "fleet.copy.srcEmpty": "Qui la regola è vuota: copiarla la svuota sui corpi scelti.",
+    "fleet.copy.saveWarn": "Galassia e sistema sono scritti: tutti i corpi andranno alla stessa destinazione. Lasciali vuoti per usare quelli di ciascun corpo.",
+    "fleet.copy.same": "uguale",
+    "fleet.copy.onlyEmpty": "Solo vuote",
+    "fleet.copy.go": "Copia sui corpi scelti ({n})",
+    "fleet.copy.clear": "Svuota sui corpi scelti ({n})"
   };
 
   // src/i18n/en.json
@@ -2931,7 +2942,7 @@
     "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's, as in PrOGect. No position = fleetsave off.",
     "fleet.save": "Save",
     "fleet.saved": "Saved.",
-    "fleet.copied": "Copied to {count} bodies.",
+    "fleet.copied": "Copied. Bodies updated: {count}.",
     "fleet.reserve": "Reserve",
     "fleet.noReserve": "No rule active",
     "fleet.resMinusReserve": "Resources − reserve",
@@ -3380,8 +3391,8 @@
     "fleet.rule.ships": "Ships",
     "fleet.rule.resources": "Resources",
     "fleet.rule.gate": "Jump gate",
-    "fleet.rule.shipsHint": `Ships that stay on the body when Future prepares a fleet and with the game's select-all-ships button. In Settings › Fleet, "Where the reserves hold", pick the actions that ignore it. Expeditions do not use it; the fleetsave has its own.`,
-    "fleet.rule.resourcesHint": `Resources that stay on the body when Future prepares a fleet and with the game's load-all-resources button. In Settings › Fleet, "Where the reserves hold", pick the actions that ignore it. Expeditions do not use it; the fleetsave has its own.`,
+    "fleet.rule.shipsHint": `Ships that stay on the body when Future prepares a fleet and with the game's select-all-ships button. At the top of this tab, "Where the reserves hold", pick the actions that ignore it.`,
+    "fleet.rule.resourcesHint": `Resources that stay on the body when Future prepares a fleet and with the game's load-all-resources button. At the top of this tab, "Where the reserves hold", pick the actions that ignore it.`,
     "fleet.rule.gateHint": "Ships that stay on the moon when you use the game's jump gate.",
     "fleet.rule.saveShips": "Ships to keep",
     "fleet.rule.saveResources": "Resources to keep",
@@ -3390,19 +3401,11 @@
     "fleet.rule.alsoOn": "same on {list}",
     "fleet.rule.sameTitle": "The same rule is saved on:",
     "fleet.rule.onlyHereTitle": "No other planet or moon has this same rule.",
-    "fleet.rule.switch": "On",
-    "fleet.rule.switchHint": "One switch for every planet and moon: turns the rule off without deleting it.",
     "fleet.rule.offList": "off: {list}",
     "fleet.copyTo": "Copy to…",
-    "fleet.copyTitle": "Copy to other planets or moons",
-    "fleet.copyHint": "What you typed here is already saved: only the chosen rules are copied, the other rules of the chosen bodies stay as they are. A fleetsave with galaxy and system written out sends every body to the same place: leave them empty to use each body's own.",
-    "fleet.copyWhat": "Rules to copy",
-    "fleet.copyWhere": "Onto which bodies",
     "fleet.pickPlanets": "All planets",
     "fleet.pickMoons": "All moons",
     "fleet.pickNone": "None",
-    "fleet.copyGo": "Copy",
-    "fleet.copyNothing": "Pick at least one rule and one body.",
     "spy.col.fleet": "Fleet",
     "spy.report": "Espionage report",
     "spy.reportHint": "Opens the full report on {name}",
@@ -3613,17 +3616,17 @@
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
     "fleet.use.collect": "To moon and Collection: transport",
-    "settings.use.collect": "Ships off: the reserve's ships go too, the cargo ships come back. The resources reserve and the resources of queued levels always stay.",
+    "settings.use.collect": "Off: the reserve's cargo ships go too, then come back.",
     "fleet.use.collectDeploy": "Collection: deploy",
-    "settings.use.collectDeploy": "Ships off: the body's whole fleet is deployed. The resources taken always leave the reserve and those of queued levels.",
+    "settings.use.collectDeploy": "Off: the body's whole fleet is deployed.",
     "fleet.use.send": "Transport and Deploy",
-    "settings.use.send": "Ships: the cargo ships Future adds leave the reserve; those picked by hand always go. Resources: you can pick only what is above the reserve.",
+    "settings.use.send": "Ships: only the cargo ships Future adds; those picked by hand always go.",
     "fleet.use.plan": "Bring resources here",
-    "settings.use.plan": "The plan's transport from the body you are on. The resources of levels queued in the game on that body always stay.",
+    "settings.use.plan": "The plan's transport from the body you are on.",
     "fleet.use.last": "Last fleet",
-    "settings.use.last": "The same ships as the last send, minus the reserve. Loads no resources.",
+    "settings.use.last": "The same ships as the last send.",
     "fleet.use.game": "Game buttons",
-    "settings.use.game": `The game's "all ships" and "all resources", also for missions made by hand. Not after an expedition or a fleetsave prepared by Future.`,
+    "settings.use.game": '"All ships" and "all resources", also in missions made by hand.',
     "fleet.use.holds": "On: the reserve stays on the body. Tap to ignore it here.",
     "fleet.use.free": "Off: the reserve does not hold here. Tap to turn it back on.",
     "fleet.reserveUseTitle": "Where the reserves hold",
@@ -3811,8 +3814,8 @@
     "fleet.btn.touchSubTransport": "transport",
     "fleet.btn.touchSubDeploy": "deploy",
     "fleet.rulesShort": "Rules",
-    "settings.section.bodies": "Planets and moons",
-    "fleet.bodiesHint": "Reserves, jump gate and fleetsave of every planet and moon. Tap a body to change its rules; changes apply at once.",
+    "settings.section.bodies": "Reserves",
+    "fleet.bodiesHint": "What stays on each planet and moon when you prepare a fleet, and for which actions. Changes apply at once.",
     "fleet.bodiesAll": "All bodies",
     "fleet.rule.saveReserveOnly": "no target",
     "threat.attack": "Attack landing at {time}",
@@ -3862,7 +3865,7 @@
     "tour.step.sync": "Sync the data",
     "tour.step.syncHint": "The arrows button above the planets.",
     "tour.step.fleetsave": "Fleetsave target",
-    "tour.step.fleetsaveHint": "In Planets and moons: where each body's fleet flees.",
+    "tour.step.fleetsaveHint": "In Reserves: where each body's fleet flees.",
     "tour.step.mainShip": "Main ship",
     "tour.step.mainShipHint": "On the Fleet page, the mark on the cargo ship you use most.",
     "tour.step.plan": "A building in the Plan",
@@ -3879,7 +3882,7 @@
     "tour.resetDo": "Reset",
     "tour.settings.0": "Settings|Split by topic. Each choice applies at once and stays in this browser.",
     "tour.settings.1": "One row, one choice|The name, the explanation below, the switch or value on the right.",
-    "tour.settings.2": "Planets and moons|Fleetsave and reserves of each body. Pick Planets or Moons, then tap a body to edit it.",
+    "tour.settings.2": "Reserves|On top where they hold, below each body's values. Pick Planets or Moons, then tap a body to edit it.",
     "tour.settings.3": "Keys|Change the shortcuts and choose when to show the touch bar.",
     "tour.settings.4": "Data|Save or restore everything Future remembers; import OGLight's data.",
     "tour.settings.5": "Guide|First steps to complete, every guide and the invites.",
@@ -4068,7 +4071,26 @@
     "msg.combat.asDefender": "defending",
     "msg.combat.against": "{role} against {foe}",
     "msg.combat.foeLosses": "Enemy losses",
-    "msg.combat.withDebris": "with the debris {v}"
+    "msg.combat.withDebris": "with the debris {v}",
+    "fleet.rule.offAll": "off for every body",
+    "fleet.rules.masters": "On for every body",
+    "fleet.rules.mastersHint": "Off: the reserve holds nowhere, its values stay saved.",
+    "fleet.rules.values": "Values per body",
+    "fleet.useGroup.collect": "Collection",
+    "fleet.useGroup.send": "Sends",
+    "fleet.useGroup.plan": "Plan",
+    "fleet.useGroup.game": "Game",
+    "fleet.use.always": "always",
+    "fleet.use.alwaysHint": "The reserve always holds here.",
+    "fleet.use.none": "This action loads no resources.",
+    "fleet.use.foot": "The resources of levels queued in the game stay on the body in the collection and the plan. Expeditions use no reserve; the fleetsave has its own.",
+    "fleet.copy.title": 'Copy "{rule}" of {body} to:',
+    "fleet.copy.srcEmpty": "This rule is empty here: copying it clears it on the bodies picked.",
+    "fleet.copy.saveWarn": "Galaxy and system are written out: every body will go to the same place. Leave them empty to use each body's own.",
+    "fleet.copy.same": "same",
+    "fleet.copy.onlyEmpty": "Only empty",
+    "fleet.copy.go": "Copy to the bodies picked ({n})",
+    "fleet.copy.clear": "Clear on the bodies picked ({n})"
   };
 
   // src/i18n/fr.json
@@ -4189,7 +4211,7 @@
     "fleet.fleetsaveHint": "Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs vaisseaux, ressources et porte de saut. Galaxie et système vides = ceux de la planète de départ. Sans position, fleetsave désactivé.",
     "fleet.save": "Enregistrer",
     "fleet.saved": "Enregistré.",
-    "fleet.copied": "Copié sur {count} corps.",
+    "fleet.copied": "Copié. Corps mis à jour : {count}.",
     "fleet.reserve": "Réserve",
     "fleet.noReserve": "Aucune règle active",
     "fleet.resMinusReserve": "Ressources − réserve",
@@ -4638,8 +4660,8 @@
     "fleet.rule.ships": "Vaisseaux",
     "fleet.rule.resources": "Ressources",
     "fleet.rule.gate": "Porte de saut",
-    "fleet.rule.shipsHint": "Vaisseaux qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui sélectionne tous les vaisseaux. Dans Réglages › Flotte, « Où les réserves s'appliquent », choisis les actions qui l'ignorent. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
-    "fleet.rule.resourcesHint": "Ressources qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui charge toutes les ressources. Dans Réglages › Flotte, « Où les réserves s'appliquent », choisis les actions qui l'ignorent. L'expédition ne l'utilise pas ; le fleetsave a la sienne.",
+    "fleet.rule.shipsHint": "Vaisseaux qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui sélectionne tous les vaisseaux. En haut de cet onglet, « Où les réserves s'appliquent », choisis les actions qui l'ignorent.",
+    "fleet.rule.resourcesHint": "Ressources qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui charge toutes les ressources. En haut de cet onglet, « Où les réserves s'appliquent », choisis les actions qui l'ignorent.",
     "fleet.rule.gateHint": "Vaisseaux qui restent sur la lune quand tu utilises la porte de saut du jeu.",
     "fleet.rule.saveShips": "Vaisseaux à garder",
     "fleet.rule.saveResources": "Ressources à garder",
@@ -4648,19 +4670,11 @@
     "fleet.rule.alsoOn": "identique sur {list}",
     "fleet.rule.sameTitle": "La même règle est enregistrée sur :",
     "fleet.rule.onlyHereTitle": "Aucune autre planète ou lune n'a cette règle.",
-    "fleet.rule.switch": "Active",
-    "fleet.rule.switchHint": "Un seul interrupteur pour toutes les planètes et lunes : désactive la règle sans l'effacer.",
     "fleet.rule.offList": "désactivées : {list}",
     "fleet.copyTo": "Copier sur…",
-    "fleet.copyTitle": "Copier sur d'autres planètes ou lunes",
-    "fleet.copyHint": "Ce que tu as saisi ici est déjà enregistré : seules les règles choisies sont copiées, les autres règles des corps choisis ne changent pas. Un fleetsave avec galaxie et système écrits envoie tous les corps au même endroit : laisse-les vides pour utiliser ceux de chaque corps.",
-    "fleet.copyWhat": "Règles à copier",
-    "fleet.copyWhere": "Sur quels corps",
     "fleet.pickPlanets": "Toutes les planètes",
     "fleet.pickMoons": "Toutes les lunes",
     "fleet.pickNone": "Aucun",
-    "fleet.copyGo": "Copier",
-    "fleet.copyNothing": "Choisis au moins une règle et un corps.",
     "spy.col.fleet": "Flotte",
     "spy.report": "Rapport d’espionnage",
     "spy.reportHint": "Ouvre le rapport complet sur {name}",
@@ -4871,17 +4885,17 @@
     "res.short.crystal": "C",
     "res.short.deuterium": "D",
     "fleet.use.collect": "Vers lune et Collecte : transport",
-    "settings.use.collect": "Vaisseaux désactivé : les vaisseaux de la réserve partent aussi, les transporteurs reviennent. La réserve de ressources et les ressources des niveaux en file restent toujours.",
+    "settings.use.collect": "Désactivé : les transporteurs de la réserve partent aussi, puis reviennent.",
     "fleet.use.collectDeploy": "Collecte : stationnement",
-    "settings.use.collectDeploy": "Vaisseaux désactivé : toute la flotte du corps est stationnée. Les ressources emportées laissent toujours la réserve et celles des niveaux en file.",
+    "settings.use.collectDeploy": "Désactivé : toute la flotte du corps est stationnée.",
     "fleet.use.send": "Transport et Stationner",
-    "settings.use.send": "Vaisseaux : les transporteurs que Future ajoute laissent la réserve ; ceux choisis à la main partent toujours. Ressources : tu ne peux choisir que ce qui dépasse la réserve.",
+    "settings.use.send": "Vaisseaux : seulement les transporteurs que Future ajoute ; ceux choisis à la main partent toujours.",
     "fleet.use.plan": "Amener les ressources ici",
-    "settings.use.plan": "Le transport du plan depuis le corps où tu es. Les ressources des niveaux en file dans le jeu sur ce corps restent toujours.",
+    "settings.use.plan": "Le transport du plan depuis le corps où tu es.",
     "fleet.use.last": "Dernière flotte",
-    "settings.use.last": "Les mêmes vaisseaux que le dernier envoi, moins la réserve. Ne charge pas de ressources.",
+    "settings.use.last": "Les mêmes vaisseaux que le dernier envoi.",
     "fleet.use.game": "Boutons du jeu",
-    "settings.use.game": "« Tous les vaisseaux » et « toutes les ressources » du jeu, aussi pour les missions faites à la main. Pas après une expédition ou un fleetsave préparés par Future.",
+    "settings.use.game": "« Tous les vaisseaux » et « toutes les ressources », aussi dans les missions faites à la main.",
     "fleet.use.holds": "Activé : la réserve reste sur le corps. Touche pour l'ignorer ici.",
     "fleet.use.free": "Désactivé : ici la réserve ne s'applique pas. Touche pour la réactiver.",
     "fleet.reserveUseTitle": "Où les réserves s'appliquent",
@@ -5069,8 +5083,8 @@
     "fleet.btn.touchSubTransport": "transport",
     "fleet.btn.touchSubDeploy": "stationner",
     "fleet.rulesShort": "Règles",
-    "settings.section.bodies": "Planètes et lunes",
-    "fleet.bodiesHint": "Réserves, porte de saut et fleetsave de chaque planète et lune. Touchez un corps pour changer ses règles ; les changements s’appliquent tout de suite.",
+    "settings.section.bodies": "Réserves",
+    "fleet.bodiesHint": "Ce qui reste sur chaque planète et lune quand tu prépares une flotte, et pour quelles actions. Les changements s'appliquent tout de suite.",
     "fleet.bodiesAll": "Tous les corps",
     "fleet.rule.saveReserveOnly": "sans cible",
     "threat.attack": "Attaque à {time}",
@@ -5120,7 +5134,7 @@
     "tour.step.sync": "Synchroniser les données",
     "tour.step.syncHint": "Le bouton à flèches au-dessus des planètes.",
     "tour.step.fleetsave": "Cible du fleetsave",
-    "tour.step.fleetsaveHint": "Dans Planètes et lunes : où fuit la flotte de chaque corps.",
+    "tour.step.fleetsaveHint": "Dans Réserves : où fuit la flotte de chaque corps.",
     "tour.step.mainShip": "Vaisseau principal",
     "tour.step.mainShipHint": "Sur la page Flotte, la marque sur le transporteur que tu utilises le plus.",
     "tour.step.plan": "Un bâtiment dans le Plan",
@@ -5137,7 +5151,7 @@
     "tour.resetDo": "Réinitialiser",
     "tour.settings.0": "Réglages|Rangés par thème. Chaque choix s'applique tout de suite et reste dans ce navigateur.",
     "tour.settings.1": "Une ligne, un choix|Le nom, l'explication dessous, l'interrupteur ou la valeur à droite.",
-    "tour.settings.2": "Planètes et lunes|Fleetsave et réserves de chaque corps. Choisis Planètes ou Lunes, puis touche un corps.",
+    "tour.settings.2": "Réserves|En haut où elles s'appliquent, dessous les valeurs de chaque corps. Choisis Planètes ou Lunes, puis touche un corps.",
     "tour.settings.3": "Touches|Change les raccourcis et choisis quand montrer la barre tactile.",
     "tour.settings.4": "Données|Sauvegarde ou restaure tout ce que Future retient ; importe les données d'OGLight.",
     "tour.settings.5": "Guide|Premiers pas, tous les guides et les invitations.",
@@ -5326,7 +5340,26 @@
     "msg.combat.asDefender": "en défense",
     "msg.combat.against": "{role} contre {foe}",
     "msg.combat.foeLosses": "Pertes ennemies",
-    "msg.combat.withDebris": "avec les débris {v}"
+    "msg.combat.withDebris": "avec les débris {v}",
+    "fleet.rule.offAll": "désactivée pour tous les corps",
+    "fleet.rules.masters": "Activées pour tous les corps",
+    "fleet.rules.mastersHint": "Désactivée : la réserve ne s'applique nulle part, ses valeurs restent enregistrées.",
+    "fleet.rules.values": "Valeurs par corps",
+    "fleet.useGroup.collect": "Collecte",
+    "fleet.useGroup.send": "Envois",
+    "fleet.useGroup.plan": "Plan",
+    "fleet.useGroup.game": "Jeu",
+    "fleet.use.always": "toujours",
+    "fleet.use.alwaysHint": "Ici la réserve s'applique toujours.",
+    "fleet.use.none": "Cette action ne charge pas de ressources.",
+    "fleet.use.foot": "Les ressources des niveaux en file dans le jeu restent sur le corps dans la collecte et le plan. L'expédition n'utilise pas de réserve ; le fleetsave a la sienne.",
+    "fleet.copy.title": "Copier « {rule} » de {body} sur :",
+    "fleet.copy.srcEmpty": "Cette règle est vide ici : la copier la vide sur les corps choisis.",
+    "fleet.copy.saveWarn": "Galaxie et système sont écrits : tous les corps iront au même endroit. Laisse-les vides pour utiliser ceux de chaque corps.",
+    "fleet.copy.same": "identique",
+    "fleet.copy.onlyEmpty": "Seulement vides",
+    "fleet.copy.go": "Copier sur les corps choisis ({n})",
+    "fleet.copy.clear": "Vider sur les corps choisis ({n})"
   };
 
   // src/i18n/de.json
@@ -5447,7 +5480,7 @@
     "fleet.fleetsaveHint": "Er hat eigene Schiffe und Rohstoffe zum Behalten und ignoriert die Schalter für Schiffe, Rohstoffe und Sprungtor. Galaxie und System leer = die des Startplaneten. Ohne Position ist Fleetsave aus.",
     "fleet.save": "Speichern",
     "fleet.saved": "Gespeichert.",
-    "fleet.copied": "Auf {count} Körper kopiert.",
+    "fleet.copied": "Kopiert. Aktualisierte Körper: {count}.",
     "fleet.reserve": "Reserve",
     "fleet.noReserve": "Keine Regel aktiv",
     "fleet.resMinusReserve": "Rohstoffe − Reserve",
@@ -5896,8 +5929,8 @@
     "fleet.rule.ships": "Schiffe",
     "fleet.rule.resources": "Rohstoffe",
     "fleet.rule.gate": "Sprungtor",
-    "fleet.rule.shipsHint": "Schiffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Schiffe auswählen». In Einstellungen › Flotte, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
-    "fleet.rule.resourcesHint": "Rohstoffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Rohstoffe laden». In Einstellungen › Flotte, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren. Expeditionen nutzen sie nicht; der Fleetsave hat seine eigene.",
+    "fleet.rule.shipsHint": "Schiffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Schiffe auswählen». Oben in diesem Reiter, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren.",
+    "fleet.rule.resourcesHint": "Rohstoffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Rohstoffe laden». Oben in diesem Reiter, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren.",
     "fleet.rule.gateHint": "Schiffe, die auf dem Mond bleiben, wenn du das Sprungtor des Spiels nutzt.",
     "fleet.rule.saveShips": "Schiffe behalten",
     "fleet.rule.saveResources": "Rohstoffe behalten",
@@ -5906,19 +5939,11 @@
     "fleet.rule.alsoOn": "gleich auf {list}",
     "fleet.rule.sameTitle": "Dieselbe Regel ist auch gespeichert auf:",
     "fleet.rule.onlyHereTitle": "Kein anderer Planet oder Mond hat dieselbe Regel.",
-    "fleet.rule.switch": "Aktiv",
-    "fleet.rule.switchHint": "Ein Schalter für alle Planeten und Monde: schaltet die Regel aus, ohne sie zu löschen.",
     "fleet.rule.offList": "aus: {list}",
     "fleet.copyTo": "Kopieren auf…",
-    "fleet.copyTitle": "Auf andere Planeten oder Monde kopieren",
-    "fleet.copyHint": "Was du hier eingegeben hast, ist schon gespeichert: Nur die gewählten Regeln werden kopiert, die anderen Regeln der gewählten Körper bleiben unverändert. Ein Fleetsave mit eingetragener Galaxie und System schickt alle Körper zum selben Ziel: Lass sie leer, damit jeder Körper seine eigenen nutzt.",
-    "fleet.copyWhat": "Zu kopierende Regeln",
-    "fleet.copyWhere": "Auf welche Körper",
     "fleet.pickPlanets": "Alle Planeten",
     "fleet.pickMoons": "Alle Monde",
     "fleet.pickNone": "Keiner",
-    "fleet.copyGo": "Kopieren",
-    "fleet.copyNothing": "Wähle mindestens eine Regel und einen Körper.",
     "spy.col.fleet": "Flotte",
     "spy.report": "Spionagebericht",
     "spy.reportHint": "Öffnet den ganzen Bericht über {name}",
@@ -6129,17 +6154,17 @@
     "res.short.crystal": "K",
     "res.short.deuterium": "D",
     "fleet.use.collect": "Zum Mond und Sammlung: Transport",
-    "settings.use.collect": "Schiffe aus: Auch die Schiffe der Reserve fliegen, die Frachter kommen zurück. Die Rohstoffreserve und die Rohstoffe eingereihter Stufen bleiben immer.",
+    "settings.use.collect": "Aus: Auch die Frachter der Reserve fliegen und kommen zurück.",
     "fleet.use.collectDeploy": "Sammlung: Stationieren",
-    "settings.use.collectDeploy": "Schiffe aus: Die ganze Flotte des Körpers wird stationiert. Mitgenommene Rohstoffe lassen immer die Reserve und die der eingereihten Stufen da.",
+    "settings.use.collectDeploy": "Aus: Die ganze Flotte des Körpers wird stationiert.",
     "fleet.use.send": "Transport und Stationieren",
-    "settings.use.send": "Schiffe: Die Frachter, die Future hinzufügt, lassen die Reserve da; von Hand gewählte fliegen immer. Rohstoffe: Du kannst nur wählen, was über der Reserve liegt.",
+    "settings.use.send": "Schiffe: nur die Frachter, die Future hinzufügt; von Hand gewählte fliegen immer.",
     "fleet.use.plan": "Ressourcen hierher bringen",
-    "settings.use.plan": "Der Transport des Plans vom Körper, auf dem du bist. Die Rohstoffe der im Spiel eingereihten Stufen dort bleiben immer.",
+    "settings.use.plan": "Der Transport des Plans vom Körper, auf dem du bist.",
     "fleet.use.last": "Letzte Flotte",
-    "settings.use.last": "Dieselben Schiffe wie beim letzten Versand, ohne die Reserve. Lädt keine Rohstoffe.",
+    "settings.use.last": "Dieselben Schiffe wie beim letzten Versand.",
     "fleet.use.game": "Spielschaltflächen",
-    "settings.use.game": "«Alle Schiffe» und «alle Rohstoffe» des Spiels, auch bei Missionen von Hand. Nicht nach einer Expedition oder einem Fleetsave, die Future vorbereitet hat.",
+    "settings.use.game": "«Alle Schiffe» und «alle Rohstoffe», auch bei Missionen von Hand.",
     "fleet.use.holds": "An: Die Reserve bleibt auf dem Körper. Tippen, um sie hier zu ignorieren.",
     "fleet.use.free": "Aus: Hier gilt die Reserve nicht. Tippen, um sie wieder einzuschalten.",
     "fleet.reserveUseTitle": "Wo die Reserven gelten",
@@ -6327,8 +6352,8 @@
     "fleet.btn.touchSubTransport": "Transport",
     "fleet.btn.touchSubDeploy": "Stationieren",
     "fleet.rulesShort": "Regeln",
-    "settings.section.bodies": "Planeten und Monde",
-    "fleet.bodiesHint": "Reserven, Sprungtor und Fleetsave jedes Planeten und Mondes. Tippe auf einen Körper, um seine Regeln zu ändern; Änderungen gelten sofort.",
+    "settings.section.bodies": "Reserven",
+    "fleet.bodiesHint": "Was auf jedem Planeten und Mond bleibt, wenn du eine Flotte vorbereitest, und bei welchen Aktionen. Änderungen gelten sofort.",
     "fleet.bodiesAll": "Alle Körper",
     "fleet.rule.saveReserveOnly": "kein Ziel",
     "threat.attack": "Angriff landet um {time}",
@@ -6378,7 +6403,7 @@
     "tour.step.sync": "Daten abgleichen",
     "tour.step.syncHint": "Der Pfeil-Knopf über den Planeten.",
     "tour.step.fleetsave": "Ziel des Fleetsave",
-    "tour.step.fleetsaveHint": "In Planeten und Monde: wohin die Flotte jedes Körpers flieht.",
+    "tour.step.fleetsaveHint": "In Reserven: wohin die Flotte jedes Körpers flieht.",
     "tour.step.mainShip": "Hauptschiff",
     "tour.step.mainShipHint": "Auf der Flottenseite das Zeichen auf dem meistgenutzten Transporter.",
     "tour.step.plan": "Ein Gebäude im Plan",
@@ -6395,7 +6420,7 @@
     "tour.resetDo": "Zurücksetzen",
     "tour.settings.0": "Einstellungen|Nach Thema geordnet. Jede Wahl gilt sofort und bleibt in diesem Browser.",
     "tour.settings.1": "Eine Zeile, eine Wahl|Der Name, darunter die Erklärung, rechts Schalter oder Wert.",
-    "tour.settings.2": "Planeten und Monde|Fleetsave und Reserven jedes Körpers. Wähle Planeten oder Monde, dann tippe einen Körper an.",
+    "tour.settings.2": "Reserven|Oben, wo sie gelten, darunter die Werte jedes Körpers. Wähle Planeten oder Monde, dann tippe einen Körper an.",
     "tour.settings.3": "Tasten|Kürzel ändern und wählen, wann die Tastenleiste erscheint.",
     "tour.settings.4": "Daten|Alles sichern oder wiederherstellen, was Future speichert; OGLight-Daten importieren.",
     "tour.settings.5": "Anleitung|Erste Schritte, alle Anleitungen und die Einladungen.",
@@ -6584,7 +6609,26 @@
     "msg.combat.asDefender": "als Verteidiger",
     "msg.combat.against": "{role} gegen {foe}",
     "msg.combat.foeLosses": "Feindliche Verluste",
-    "msg.combat.withDebris": "mit Trümmern {v}"
+    "msg.combat.withDebris": "mit Trümmern {v}",
+    "fleet.rule.offAll": "für alle Körper aus",
+    "fleet.rules.masters": "An für alle Körper",
+    "fleet.rules.mastersHint": "Aus: Die Reserve gilt nirgends, ihre Werte bleiben gespeichert.",
+    "fleet.rules.values": "Werte je Körper",
+    "fleet.useGroup.collect": "Sammlung",
+    "fleet.useGroup.send": "Versand",
+    "fleet.useGroup.plan": "Plan",
+    "fleet.useGroup.game": "Spiel",
+    "fleet.use.always": "immer",
+    "fleet.use.alwaysHint": "Hier gilt die Reserve immer.",
+    "fleet.use.none": "Diese Aktion lädt keine Rohstoffe.",
+    "fleet.use.foot": "Die Rohstoffe der im Spiel eingereihten Stufen bleiben bei Sammlung und Plan auf dem Körper. Expeditionen nutzen keine Reserve; der Fleetsave hat seine eigene.",
+    "fleet.copy.title": "«{rule}» von {body} kopieren auf:",
+    "fleet.copy.srcEmpty": "Diese Regel ist hier leer: Kopieren leert sie auf den gewählten Körpern.",
+    "fleet.copy.saveWarn": "Galaxie und System sind eingetragen: Alle Körper fliegen zum selben Ziel. Lass sie leer, damit jeder Körper seine eigenen nutzt.",
+    "fleet.copy.same": "gleich",
+    "fleet.copy.onlyEmpty": "Nur leere",
+    "fleet.copy.go": "Auf die gewählten Körper kopieren ({n})",
+    "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})"
   };
 
   // src/core/i18n.ts
@@ -6994,7 +7038,6 @@
       gate: s.gateOn ? p.gate : {}
     };
   }
-  var RESERVE_SECTIONS = ["ships", "resources", "gate", "fleetsave"];
   var positive = (ships) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
   function sectionValue(p, section3) {
     switch (section3) {
@@ -7055,17 +7098,22 @@
     };
   }
   var RESERVE_USES = {
-    collect: { ships: "collectIgnoreShips" },
-    collectDeploy: { ships: "collectDeployIgnoreShips" },
-    send: { ships: "sendIgnoreShips", resources: "sendIgnoreResources" },
-    plan: { ships: "planIgnoreShips", resources: "planIgnoreResources" },
-    last: { ships: "lastIgnoreShips" },
-    game: { ships: "gameIgnoreShips", resources: "gameIgnoreResources" }
+    collect: { group: "collect", ships: "collectIgnoreShips", resources: "always" },
+    collectDeploy: { group: "collect", ships: "collectDeployIgnoreShips", resources: "always" },
+    send: { group: "send", ships: "sendIgnoreShips", resources: "sendIgnoreResources" },
+    last: { group: "send", ships: "lastIgnoreShips", resources: "none" },
+    plan: { group: "plan", ships: "planIgnoreShips", resources: "planIgnoreResources" },
+    game: { group: "game", ships: "gameIgnoreShips", resources: "gameIgnoreResources" }
   };
+  function ignoreKey(cell) {
+    return cell === "always" || cell === "none" ? null : cell;
+  }
   function reserveFor(reserve, s, use, hold = EMPTY_RESERVE.resources) {
-    const keys = RESERVE_USES[use];
-    const ignoreShips = keys.ships ? s[keys.ships] : false;
-    const ignoreRes = keys.resources ? s[keys.resources] : false;
+    const cells = RESERVE_USES[use];
+    const ship = ignoreKey(cells.ships);
+    const res = ignoreKey(cells.resources);
+    const ignoreShips = ship ? s[ship] : false;
+    const ignoreRes = res ? s[res] : false;
     const r = ignoreRes ? EMPTY_RESERVE.resources : reserve.resources;
     return {
       ships: ignoreShips ? {} : reserve.ships,
@@ -14202,20 +14250,73 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-frulehead::-webkit-details-marker { display: none; }
 .fut-frulehead:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 7px; }
 .fut-fruleico { display: inline-flex; color: var(--accent); }
-.fut-fswitch { margin-left: auto; display: inline-flex; align-items: center; padding: 8px 0 8px 8px; cursor: pointer; }
-.fut-fswitch input { position: absolute; opacity: 0; pointer-events: none; }
-.fut-fswitch input:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fbadge { padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line-strong); color: var(--muted); font-size: 11px; cursor: default; }
 .fut-fbadge.on { border-color: var(--fresh); color: var(--fresh); }
 .fut-fbadge.off { border-color: #C9853A; color: #FFB15C; }
-.fut-fchecks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 12px; }
-.fut-fchecks .fut-fcheck { align-self: auto; min-height: 22px; }
-.fut-fcopy .fut-factions { margin-top: 6px; }
+/* Riserve tab, top: headings of its three parts, the switches for every body, where each reserve holds. */
+.fut-frules-panel h5.fut-fsec { margin: 16px 2px 6px; font-size: 12px; font-weight: 700; color: var(--text); }
+.fut-frules-panel > .fut-fnote + h5.fut-fsec { margin-top: 8px; }
+.fut-fbtop h5.fut-fsec { margin: 0; }
+.fut-fmasters { display: flex; flex-wrap: wrap; gap: 6px; }
+.fut-fmaster { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); color: var(--text); }
+.fut-fmaster .switch { margin-left: 4px; }
+/* One line per action: its name and what it does, then a column per rule (a switch, «sempre» or —). */
+.fut-fuses { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--raised); }
+.fut-fuse { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; }
+.fut-fuse + .fut-fuse { border-top: 1px solid var(--line-soft); }
+.fut-fuse.head { min-height: 0; padding: 6px 10px 4px; background: var(--surface); color: var(--muted); font-size: 11px; }
+.fut-fuse.head span { text-align: center; }
+.fut-fuse.sect { display: block; min-height: 0; padding: 8px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.fut-fuse.sect + .fut-fuse { border-top: 0; }
+.fut-fuse .nm { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fut-fuse .nm b { color: var(--text); font-size: 12px; }
+.fut-fuse .nm small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.fut-fuse .cell { display: flex; justify-content: center; }
+.fut-fuse .cell.fixed { color: var(--muted); font-size: 11px; }
+/* That rule is off for every body: the column steps back, its choices stay. */
+.fut-fuse .cell.off { opacity: 0.4; }
+/* "Copia su…" of one rule, in its head; the picker opens under its fields. */
+.fut-frulehead .fut-fcopyopen { margin-left: auto; height: 28px; }
+.fut-frulehead .fut-fcopyopen[aria-expanded="true"] { border-color: var(--accent); }
+.fut-fcopy { margin-top: 10px; padding: 10px 12px 12px; border-radius: 7px; background: var(--surface); transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+@starting-style { .fut-fcopy { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .fut-fcopy { transition: none; } }
+.fut-fcopy h6:first-child { margin: 0 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
+.fut-fcopysrc { margin: 0 0 8px; color: var(--text-2); font-size: 11px; }
+.fut-fnote.warn { margin: 0 0 8px; color: var(--warn); }
+.fut-fcopyquick { display: flex; flex-wrap: wrap; gap: 6px; }
+.fut-fcopylist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--raised); }
+.fut-fcopyrow { display: grid; grid-template-columns: 18px minmax(110px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 10px; min-height: 40px; padding: 2px 10px; cursor: pointer; }
+.fut-fcopyrow + .fut-fcopyrow { border-top: 1px solid var(--line-soft); }
+@media (hover: hover) and (pointer: fine) { .fut-fcopyrow:hover { background: var(--hover); } }
+/* The yellow checkbox already says chosen: no fill (Printed Edge Rule); thirteen filled rows read as a wall. */
+.fut-fcopyrow:active { background: var(--hover); }
+.fut-fcopyrow .nm { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.fut-fcopyrow .nm b { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.fut-fcopyrow .nm small { color: var(--muted); font-size: 11px; }
+.fut-fcopyrow .now { min-width: 0; overflow: hidden; color: var(--text-2); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.fut-fcopyrow .now.unset { color: var(--muted); font-style: italic; }
+.fut-fcopyrow .now.same { color: var(--fresh); }
+/* With thirty bodies the button would sit far below: only the list scrolls, the button stays right under it.
+   (The settings window clips its panel, so a sticky button cannot work there.) */
+.fut-fcopyscroll { max-height: min(55vh, 440px); margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; }
+.fut-fcopyscroll > h6:first-child { margin-top: 0; }
+.fut-fcopy .fut-factions { margin-top: 10px; }
+.fut-fbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (pointer: coarse) { .fut-fcopyrow { min-height: 44px; } .fut-fcopyquick .fut-fbtn, .fut-frulehead .fut-fcopyopen { min-height: 36px; } }
+@container (max-width: 560px) {
+  /* Phone: the action's description under its name stays; the two columns narrow. */
+  .fut-fuse { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 6px; }
+  .fut-fcopyrow { grid-template-columns: 18px minmax(0, 1fr); row-gap: 0; padding: 6px 10px; }
+  .fut-fcopyrow .now { grid-column: 2; white-space: normal; }
+  /* «Valori per corpo» on its own line: beside it, Pianeti / Lune broke onto two lines. */
+  .fut-fbtop:has(> h5.fut-fsec) { flex-wrap: wrap; row-gap: 6px; }
+  .fut-fbtop > h5.fut-fsec { flex: 1 0 100%; }
+}
 .fut-feditor h6 { margin: 10px 0 4px; font-size: 11px; font-weight: 400; color: var(--muted); }
 .fut-fnote { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
 .fut-factions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.fut-feditor > .fut-factions { position: sticky; bottom: 0; z-index: 1; margin: 10px -8px -8px; padding: 10px 8px; border-top: 1px solid var(--line); background: var(--bg); }
 `;
 
   // src/modules/fleet/acs.ts
@@ -14972,14 +15073,6 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     wrap.append(sel);
     return [wrap, sel];
   }
-  function checkField(doc, label, checked) {
-    const wrap = el5(doc, "label", "fut-fcheck");
-    const input = el5(doc, "input");
-    input.type = "checkbox";
-    input.checked = checked;
-    wrap.append(input, el5(doc, "span", "", label));
-    return [wrap, input];
-  }
   function bodyTarget(bodies, id) {
     for (const b of bodies) {
       const c = parseCoords(b.coords);
@@ -15006,14 +15099,10 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   function shipFields(o, ships) {
     const grid2 = el5(o.doc, "div", "fut-fgrid");
     const inputs = [];
-    const onPage = readShipSlots(o.doc);
-    const info = o.store.get(SHIPS_INFO_KEY, {});
-    const learned = o.store.get(TECH_NAMES_KEY, {});
-    const slots = onPage.length ? onPage : FLEET_PAGE_SHIPS.map((id) => ({ id, name: info[id]?.name || techName(Number(id), o.locale, learned) }));
-    for (const slot of slots) {
-      const [wrap, input] = numberField(o.doc, slot.name, ships[slot.id] ?? null, "0", o.locale);
+    for (const [id, name] of shipNames(o)) {
+      const [wrap, input] = numberField(o.doc, name, ships[id] ?? null, "0", o.locale);
       grid2.append(wrap);
-      inputs.push([slot.id, input]);
+      inputs.push([id, input]);
     }
     if (!inputs.length) grid2.append(el5(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
     return {
@@ -15049,6 +15138,41 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return b ? `${b.name}${b.moonId === id ? " ☾" : ""}` : String(id);
   }
   var SWITCH = { ships: "shipsOn", resources: "resourcesOn", gate: "gateOn" };
+  function ruleName(t, section3) {
+    return t(section3 === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${section3}`);
+  }
+  function shipNames(o) {
+    const onPage = readShipSlots(o.doc);
+    if (onPage.length) return onPage.map((s) => [s.id, s.name]);
+    const info = o.store.get(SHIPS_INFO_KEY, {});
+    const learned = o.store.get(TECH_NAMES_KEY, {});
+    return FLEET_PAGE_SHIPS.map((id) => [String(id), info[id]?.name || techName(Number(id), o.locale, learned)]);
+  }
+  function ruleText(o, p, id, section3, brief = false) {
+    const { t, locale } = o;
+    if (sectionEmpty(p, section3)) return t("fleet.rule.empty");
+    const ships = (list) => {
+      if (brief) return formatUnits(Object.values(list).reduce((a, n) => a + n, 0), locale);
+      const names = new Map(shipNames(o));
+      return Object.entries(list).filter(([, n]) => n > 0).map(([sid, n]) => `${names.get(sid) ?? `#${sid}`} ${formatUnits(n, locale)}`).join(", ");
+    };
+    switch (section3) {
+      case "ships":
+        return ships(p.reserve.ships);
+      case "gate":
+        return ships(p.gate);
+      case "resources": {
+        const r = p.reserve.resources;
+        if (brief) return formatUnits(r.metal + r.crystal + r.deuterium, locale);
+        return ["metal", "crystal", "deuterium"].filter((k) => r[k] > 0).map((k) => `${t(`res.short.${k}`)} ${formatUnits(r[k], locale)}`).join(" · ");
+      }
+      case "fleetsave": {
+        if (!p.save) return t("fleet.rule.saveReserveOnly");
+        const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "").split(":");
+        return `${p.save.galaxy ?? g}:${p.save.system ?? sys}:${p.save.position} ${t(`mission.${p.save.mission}`)}`;
+      }
+    }
+  }
   function ruleBadge(o, section3) {
     const { doc, t } = o;
     const profiles = loadProfiles(o.store);
@@ -15066,37 +15190,45 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const same = sameSection(profiles, o.bodyId, ids, section3);
     const names = same.map((id) => shortName(o, id));
     const where = same.length ? t("fleet.rule.alsoOn", { list: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") }) : t("fleet.rule.onlyHere");
-    badge.textContent = where;
+    badge.textContent = on ? where : `${t("fleet.rule.offAll")} · ${where}`;
     badge.title = same.length ? `${t("fleet.rule.sameTitle")}
 ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return badge;
   }
-  function ruleBox(o, section3, title, hint, fields, onSwitch) {
+  function ruleBox(o, section3, hint, fields, picker) {
     const { doc, t } = o;
+    const title = ruleName(t, section3);
     const box = el5(doc, "details", "fut-freserve");
+    box.dataset.section = section3;
     box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
     const head = el5(doc, "summary", "fut-frulehead");
     const mark = el5(doc, "span", "fut-fruleico");
     mark.innerHTML = iconSvg(section3, 18);
-    head.append(iconEl(doc), mark, el5(doc, "h5", "", title), ruleBadge(o, section3));
-    const key = SWITCH[section3];
-    if (key) {
-      const wrap = el5(doc, "label", "fut-fswitch");
-      wrap.title = t("fleet.rule.switchHint");
-      const input = el5(doc, "input");
-      input.type = "checkbox";
-      input.setAttribute("role", "switch");
-      input.setAttribute("aria-label", `${title}: ${t("fleet.rule.switch")}`);
-      input.checked = loadSettings(o.store)[key];
-      wrap.append(input, el5(doc, "i", "sw-track"));
-      input.addEventListener("change", () => {
-        o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: input.checked });
-        head.querySelector(".fut-fbadge")?.replaceWith(ruleBadge(o, section3));
-        onSwitch();
-      });
-      head.append(wrap);
-    }
     const inner = el5(doc, "div", "fut-frulebody");
+    const copy = el5(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
+    copy.type = "button";
+    copy.setAttribute("aria-expanded", "false");
+    copy.setAttribute("aria-label", `${t("fleet.copyTo")} ${title}`);
+    const close = () => {
+      inner.querySelector(".fut-fcopy")?.remove();
+      copy.setAttribute("aria-expanded", "false");
+    };
+    copy.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (inner.querySelector(".fut-fcopy")) return close();
+      box.open = true;
+      const p = picker(() => {
+        close();
+        head.querySelector(".fut-fbadge")?.replaceWith(ruleBadge(o, section3));
+        copy.focus();
+      });
+      inner.append(p);
+      copy.setAttribute("aria-expanded", "true");
+      p.scrollIntoView?.({ block: "nearest" });
+      if (e.detail === 0) p.querySelector("button")?.focus();
+    });
+    head.append(iconEl(doc), mark, el5(doc, "h5", "", title), ruleBadge(o, section3), copy);
     inner.append(el5(doc, "p", "fut-fnote", hint), ...fields);
     box.append(head, inner);
     return box;
@@ -15114,13 +15246,17 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const profile = profileFor(loadProfiles(o.store), o.bodyId);
     const moon = isMoon(o.bodies, o.bodyId);
     const panel = el5(doc, "div", "fut-feditor");
-    const refresh = () => onSaved("");
+    const copyOf = (section3) => (done) => copyPicker(o, section3, store, (ids) => {
+      o.store.set(PROFILES_KEY, copySections(loadProfiles(o.store), o.bodyId, ids, [section3]));
+      onSaved(t("fleet.copied", { count: ids.length }));
+      done();
+    });
     const ships = shipFields(o, profile.reserve.ships);
-    panel.append(ruleBox(o, "ships", t("fleet.rule.ships"), t("fleet.rule.shipsHint"), [ships.el], refresh));
+    panel.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships")));
     const res = resourceFields(o, profile.reserve.resources);
-    panel.append(ruleBox(o, "resources", t("fleet.rule.resources"), t("fleet.rule.resourcesHint"), [res.el], refresh));
+    panel.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources")));
     const gate = moon ? shipFields(o, profile.gate) : null;
-    if (gate) panel.append(ruleBox(o, "gate", t("fleet.rule.gate"), t("fleet.rule.gateHint"), [gate.el], refresh));
+    if (gate) panel.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate")));
     const saveGrid = el5(doc, "div", "fut-fgrid wide");
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
     const origin = own && own.length === 3 ? { galaxy: own[0], system: own[1] } : originCoords(doc);
@@ -15145,13 +15281,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const saveShips = shipFields(o, profile.saveReserve.ships);
     const saveRes = resourceFields(o, profile.saveReserve.resources);
     panel.append(
-      ruleBox(o, "fleetsave", t("fleet.fleetsave"), t("fleet.fleetsaveHint"), [
+      ruleBox(o, "fleetsave", t("fleet.fleetsaveHint"), [
         saveGrid,
         el5(doc, "h6", "", t("fleet.rule.saveShips")),
         saveShips.el,
         el5(doc, "h6", "", t("fleet.rule.saveResources")),
         saveRes.el
-      ], refresh)
+      ], copyOf("fleetsave"))
     );
     const read = () => {
       const position = parseAmount(pIn.value);
@@ -15170,82 +15306,86 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         save
       };
     };
-    const store = () => {
+    function store() {
       const all2 = loadProfiles(o.store);
       all2[String(o.bodyId)] = read();
       o.store.set(PROFILES_KEY, all2);
-      return all2;
-    };
-    const copyBox = copyPanel(o, moon, (sections, ids) => {
-      o.store.set(PROFILES_KEY, copySections(store(), o.bodyId, ids, sections));
-      onSaved(t("fleet.copied", { count: ids.length }));
-    });
-    copyBox.hidden = true;
+    }
     panel.addEventListener("change", (e) => {
-      if (e.target.closest(".fut-fcopy, .fut-fswitch")) return;
+      if (e.target.closest(".fut-fcopy")) return;
       store();
       onSaved("");
       statusOf(panel)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
     });
-    const actions = el5(doc, "div", "fut-factions");
-    actions.append(
-      button(doc, t("fleet.copyTo"), () => {
-        copyBox.hidden = !copyBox.hidden;
-      })
-    );
-    panel.append(copyBox, actions);
     return panel;
   }
-  function copyPanel(o, moon, onCopy) {
+  function copyPicker(o, section3, save, onCopy) {
     const { doc, t } = o;
-    const box = el5(doc, "div", "fut-freserve fut-fcopy");
-    box.append(el5(doc, "h5", "", t("fleet.copyTitle")), el5(doc, "p", "fut-fnote", t("fleet.copyHint")));
-    const secRow = el5(doc, "div", "fut-fchecks");
-    const sections = RESERVE_SECTIONS.filter((s) => s !== "gate" || moon).map((s) => {
-      const [wrap, input] = checkField(doc, t(s === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${s}`), s !== "fleetsave");
-      secRow.append(wrap);
-      return [s, input];
-    });
-    box.append(el5(doc, "h6", "", t("fleet.copyWhat")), secRow);
-    const planetRow = el5(doc, "div", "fut-fchecks");
-    const moonRow = el5(doc, "div", "fut-fchecks");
-    const targets = [];
-    for (const b of o.bodies) {
-      for (const [id, isMoonId] of [[b.planetId, false], [b.moonId, true]]) {
-        if (id === null || id === o.bodyId) continue;
-        const [wrap, input] = checkField(doc, `${shortName(o, id)} [${b.coords}]`, false);
-        (isMoonId ? moonRow : planetRow).append(wrap);
-        targets.push([id, isMoonId, input]);
+    save();
+    const profiles = loadProfiles(o.store);
+    const src = profileFor(profiles, o.bodyId);
+    const empty = sectionEmpty(src, section3);
+    const box = el5(doc, "div", "fut-fcopy");
+    box.setAttribute("role", "group");
+    const rule = ruleName(t, section3);
+    box.setAttribute("aria-label", t("fleet.copy.title", { rule, body: shortName(o, o.bodyId) }));
+    box.append(el5(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName(o, o.bodyId) })));
+    box.append(el5(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
+    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el5(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
+    const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null && x !== o.bodyId);
+    const same = new Set(sameSection(profiles, o.bodyId, ids, section3));
+    const rows = [];
+    const list = (moon) => {
+      const wrap = el5(doc, "div", "fut-fcopylist");
+      for (const id of ids.filter((x) => isMoon(o.bodies, x) === moon)) {
+        if (section3 === "gate" && !moon) continue;
+        const p = profileFor(profiles, id);
+        const isEmpty = sectionEmpty(p, section3);
+        const label = el5(doc, "label", "fut-fcopyrow");
+        const input = el5(doc, "input");
+        input.type = "checkbox";
+        const name = el5(doc, "span", "nm");
+        name.append(el5(doc, "b", "", shortName(o, id)), el5(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const now = el5(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
+        now.title = ruleText(o, p, id, section3);
+        label.append(input, name, now);
+        wrap.append(label);
+        rows.push({ id, moon, empty: isEmpty, input });
       }
-    }
-    const bodyRow = el5(doc, "div", "fut-fcopywhere");
-    if (planetRow.childElementCount) bodyRow.append(el5(doc, "h6", "", o.t("dash.planets")), planetRow);
-    if (moonRow.childElementCount) bodyRow.append(el5(doc, "h6", "", o.t("dash.moons")), moonRow);
-    const pick = (which) => {
-      for (const [, isMoonId, input] of targets) input.checked = which === "moons" ? isMoonId : which === "planets" ? !isMoonId : false;
+      return wrap;
     };
-    const quick = el5(doc, "div", "fut-factions");
-    quick.append(
-      button(doc, t("fleet.pickPlanets"), () => pick("planets")),
-      button(doc, t("fleet.pickMoons"), () => pick("moons")),
-      button(doc, t("fleet.pickNone"), () => pick("none"))
-    );
-    box.append(el5(doc, "h6", "", t("fleet.copyWhere")), quick, bodyRow);
-    const status = el5(doc, "span", "fut-fnote");
-    const go = el5(doc, "div", "fut-factions");
-    go.append(
-      button(doc, t("fleet.copyGo"), () => {
-        const chosen = sections.filter(([, i]) => i.checked).map(([s]) => s);
-        const ids = targets.filter(([, , i]) => i.checked).map(([id]) => id);
-        if (!chosen.length || !ids.length) {
-          status.textContent = t("fleet.copyNothing");
-          return;
-        }
-        onCopy(chosen, ids);
-      }, "primary"),
-      status
-    );
-    box.append(go);
+    const planets = list(false);
+    const moons = list(true);
+    const go = el5(doc, "button", "fut-fbtn primary");
+    go.type = "button";
+    const count2 = () => {
+      const n = rows.filter((r) => r.input.checked).length;
+      go.disabled = n === 0;
+      go.textContent = t(empty ? "fleet.copy.clear" : "fleet.copy.go", { n });
+    };
+    const pick = (which) => {
+      for (const r of rows) r.input.checked = which(r);
+      count2();
+    };
+    const quick = el5(doc, "div", "fut-fcopyquick");
+    if (planets.childElementCount) quick.append(button(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
+    if (moons.childElementCount) quick.append(button(doc, t("fleet.pickMoons"), () => pick((r) => r.moon)));
+    if (!empty) quick.append(button(doc, t("fleet.copy.onlyEmpty"), () => pick((r) => r.empty)));
+    quick.append(button(doc, t("fleet.pickNone"), () => pick(() => false)));
+    const scroll = el5(doc, "div", "fut-fcopyscroll");
+    if (planets.childElementCount) scroll.append(el5(doc, "h6", "", t("dash.planets")), planets);
+    if (moons.childElementCount) scroll.append(el5(doc, "h6", "", t("dash.moons")), moons);
+    box.append(quick, scroll);
+    box.addEventListener("change", count2);
+    go.addEventListener("click", (e) => {
+      e.preventDefault();
+      const chosen = rows.filter((r) => r.input.checked).map((r) => r.id);
+      if (chosen.length) onCopy(chosen);
+    });
+    const actions = el5(doc, "div", "fut-factions");
+    actions.append(go);
+    box.append(actions);
+    count2();
     return box;
   }
   function topScore(store) {
@@ -15256,6 +15396,91 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function universeSpeed(doc) {
     const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
     return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+  function switchButton(doc, label, on, onFlip, title = "") {
+    const b = el5(doc, "button", "switch");
+    b.type = "button";
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", String(on));
+    b.setAttribute("aria-label", label);
+    if (title) b.title = title;
+    b.append(el5(doc, "i", "sw-track"));
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      onFlip();
+    });
+    return b;
+  }
+  function reserveOverview(r, moons, redraw) {
+    const { doc, t } = r;
+    const settings = loadSettings(r.store);
+    const set2 = (next) => {
+      r.store.set(SETTINGS_KEY, { ...loadSettings(r.store), ...next });
+      r.onChange?.();
+      redraw();
+    };
+    const masters = el5(doc, "div", "fut-fmasters");
+    masters.setAttribute("role", "group");
+    masters.setAttribute("aria-label", t("fleet.rules.masters"));
+    for (const section3 of ["ships", "resources", "gate"]) {
+      if (section3 === "gate" && !moons) continue;
+      const key = SWITCH[section3];
+      const item = el5(doc, "span", "fut-fmaster");
+      const ico = el5(doc, "span", "fut-fruleico");
+      ico.innerHTML = iconSvg(section3, 16);
+      item.append(ico, el5(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key], () => set2({ [key]: !settings[key] }), t("fleet.rules.mastersHint")));
+      masters.append(item);
+    }
+    const table = el5(doc, "div", "fut-fuses");
+    table.setAttribute("role", "table");
+    table.setAttribute("aria-label", t("fleet.reserveUseTitle"));
+    const head = el5(doc, "div", "fut-fuse head");
+    head.setAttribute("role", "row");
+    for (const text of ["", ruleName(t, "ships"), ruleName(t, "resources")]) {
+      const c = el5(doc, "span", "", text);
+      c.setAttribute("role", "columnheader");
+      head.append(c);
+    }
+    table.append(head);
+    let group = "";
+    for (const [use, cells] of Object.entries(RESERVE_USES)) {
+      if (cells.group !== group) {
+        group = cells.group;
+        const g = el5(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
+        g.setAttribute("role", "row");
+        table.append(g);
+      }
+      const row2 = el5(doc, "div", "fut-fuse");
+      row2.setAttribute("role", "row");
+      const name = el5(doc, "span", "nm");
+      name.setAttribute("role", "rowheader");
+      name.append(el5(doc, "b", "", t(`fleet.use.${use}`)), el5(doc, "small", "", t(`settings.use.${use}`)));
+      row2.append(name);
+      for (const rule of ["ships", "resources"]) {
+        const cell = el5(doc, "span", "cell");
+        cell.setAttribute("role", "cell");
+        const master = settings[SWITCH[rule]];
+        if (!master) cell.classList.add("off");
+        const key = ignoreKey(cells[rule]);
+        if (key) {
+          const holds = !settings[key];
+          cell.append(switchButton(doc, `${t(`fleet.use.${use}`)}: ${ruleName(t, rule)}`, holds, () => set2({ [key]: holds }), t(holds ? "fleet.use.holds" : "fleet.use.free")));
+        } else {
+          cell.classList.add("fixed");
+          cell.textContent = cells[rule] === "always" ? t("fleet.use.always") : "—";
+          cell.title = t(cells[rule] === "always" ? "fleet.use.alwaysHint" : "fleet.use.none");
+        }
+        row2.append(cell);
+      }
+      table.append(row2);
+    }
+    return [
+      el5(doc, "h5", "fut-fsec", t("fleet.rules.masters")),
+      masters,
+      el5(doc, "h5", "fut-fsec", t("fleet.reserveUseTitle")),
+      table,
+      el5(doc, "p", "fut-fnote", t("fleet.use.foot"))
+    ];
   }
   function bodyRulesPanel(r) {
     const { doc, t } = r;
@@ -15290,42 +15515,30 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       table.setAttribute("role", "list");
       const head = el5(doc, "div", "fut-fbrow head");
       head.setAttribute("aria-hidden", "true");
-      head.append(el5(doc, "span", "", ""), ...sections.map((sec) => el5(doc, "span", "", t(sec === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${sec}`))));
+      head.append(el5(doc, "span", "", ""), ...sections.map((sec) => el5(doc, "span", "", ruleName(t, sec))));
       table.append(head);
       for (const id of shown3) {
         const o = opts(id);
-        const moon = isMoon(r.bodies, id);
         const p = profileFor(profiles, id);
         const row2 = el5(doc, "button", "fut-fbrow");
         row2.type = "button";
         row2.setAttribute("role", "listitem");
         const name = el5(doc, "span", "nm");
         name.append(el5(doc, "b", "", shortLabel(o, id)), el5(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
-        const cell = (section3, text) => {
+        row2.append(name);
+        for (const section3 of sections) {
           const empty = sectionEmpty(p, section3);
-          const c = el5(doc, "span", empty ? "unset" : "set", empty ? t("fleet.rule.unset") : text());
-          c.dataset.l = t(section3 === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${section3}`);
-          return c;
-        };
-        const shipsSum = (ships) => formatUnits(Object.values(ships).reduce((a, n) => a + n, 0), r.locale);
-        row2.append(
-          name,
-          cell("ships", () => shipsSum(p.reserve.ships)),
-          cell("resources", () => formatUnits(p.reserve.resources.metal + p.reserve.resources.crystal + p.reserve.resources.deuterium, r.locale)),
-          ...moon ? [cell("gate", () => shipsSum(p.gate))] : [],
-          cell("fleetsave", () => {
-            if (!p.save) return t("fleet.rule.saveReserveOnly");
-            const [g, sys] = (r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "").split(":");
-            return `${p.save.galaxy ?? g}:${p.save.system ?? sys}:${p.save.position} ${t(`mission.${p.save.mission}`)}`;
-          })
-        );
+          const c = el5(doc, "span", empty ? "unset" : "set", empty ? t("fleet.rule.unset") : ruleText(o, p, id, section3, true));
+          c.dataset.l = ruleName(t, section3);
+          row2.append(c);
+        }
         row2.setAttribute("aria-label", bodyLabel(o, id));
         row2.addEventListener("click", () => showBody(id));
         table.append(row2);
       }
       const top = el5(doc, "div", "fut-fbtop");
-      top.append(switcher);
-      root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.bodiesHint")), top, table);
+      top.append(el5(doc, "h5", "fut-fsec", t("fleet.rules.values")), switcher);
+      root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
     };
     const showBody = (id) => {
       const o = opts(id);
@@ -15341,9 +15554,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const saved = (msg) => {
         r.onChange?.();
         status.textContent = msg;
-        if (msg) {
-          root.replaceChildren(top, title, reserveEditor(o, saved));
-        }
       };
       root.replaceChildren(top, title, reserveEditor(o, saved));
     };
@@ -16883,26 +17093,6 @@ input.field { width: 190px; }
         store.set(SETTINGS_KEY, { ...settingsFrom(store.get(SETTINGS_KEY, {})), ...next });
         o.onFleetChange?.();
       };
-      const reserveUse = (use) => {
-        const box = el9("span", "control chips");
-        box.setAttribute("role", "group");
-        box.setAttribute("aria-label", t(`fleet.use.${use}`));
-        for (const rule of ["ships", "resources"]) {
-          const key = RESERVE_USES[use][rule];
-          if (!key) continue;
-          const holds = !f[key];
-          const b = el9("button", "seg", t(`fleet.rule.${rule}`));
-          b.type = "button";
-          b.setAttribute("aria-pressed", String(holds));
-          b.title = t(holds ? "fleet.use.holds" : "fleet.use.free");
-          b.addEventListener("click", () => {
-            set2({ [key]: holds });
-            draw();
-          });
-          box.append(b);
-        }
-        return row2(t(`fleet.use.${use}`), t(`settings.use.${use}`), box);
-      };
       const ships = store.get(SHIPS_INFO_KEY, {});
       const shipName2 = (id) => ships[String(id)]?.name || (t(`ship.${id}`) !== `ship.${id}` ? t(`ship.${id}`) : `#${id}`);
       const cargo = CARGO_SHIPS.map((id) => [String(id), shipName2(id)]);
@@ -16960,9 +17150,6 @@ input.field { width: 190px; }
             (v) => set2({ loadOrder: v.split(",") })
           )
         ),
-        // Where each reserve holds: an action may leave the ships or the resources rule aside (Nicola, 2026-12-04).
-        group(t("fleet.reserveUseTitle"), fleetGlyph("reserve")),
-        ...Object.keys(RESERVE_USES).map(reserveUse),
         group(t("fleet.expeditionTitle"), fleetGlyph("expedition")),
         row2(t("fleet.expeditionShip"), t("settings.expShipHint"), select([["0", t("fleet.bestShip")], ...[219, 203, 202].map((id) => [String(id), shipName2(id)])], String(f.expeditionShip), (v) => set2({ expeditionShip: Number(v) }))),
         row2(t("fleet.expeditionValue"), t("settings.expValueHint"), value),
