@@ -4,7 +4,7 @@
  */
 import { icon } from '../../core/icons';
 import { helpButton } from '../../core/tour';
-import { WINDOW_SHEET } from '../../core/sheet';
+import { CHART_COLORS, OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
@@ -15,7 +15,7 @@ import { iconSvg } from '../fleet/icons';
 import { FOLD_KEY } from './index';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
-import { JOURNAL_CSS, OUTCOME_COLORS } from './style';
+import { JOURNAL_CSS } from './style';
 import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionValues, orionView } from './orion-view';
 import { followViewport, revealActiveTabs } from '../../core/viewport';
 
@@ -80,7 +80,7 @@ export function openJournal(o: JournalOptions): void {
   const orion = orionState();
   /** The chart column picked (its start), whose outcomes and ships are shown; null = the whole period. */
   let focus: number | null = null;
-  const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: '#2E9E7E' } as const;
+  const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
   const svg = (html: string) => {
     const span = h('span', 'gi');
     span.innerHTML = html;
@@ -241,7 +241,7 @@ export function openJournal(o: JournalOptions): void {
       const track = h('span', 'track');
       const fill = h('i');
       fill.style.width = `${(n / top1) * 100}%`;
-      fill.style.background = OUTCOME_COLORS[k] ?? '#5B6B80';
+      fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
       track.append(fill);
       list.append(h('span', 'o-l', t(`msg.out.${k}`)), track, h('span', 'o-n', n.toLocaleString(locale)), h('span', 'o-p', (n / total).toLocaleString(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })));
     }
@@ -683,12 +683,12 @@ export function openJournal(o: JournalOptions): void {
         if (!n) continue;
         const seg = h('span');
         seg.style.width = `${(n / total) * 100}%`;
-        seg.style.background = OUTCOME_COLORS[key] ?? '#5B6B80';
+        seg.style.background = OUTCOME_COLORS[key] ?? OUTCOME_COLORS.unknown;
         seg.title = `${t(`msg.out.${key}`)}: ${n}`;
         bar.append(seg);
         const row = h('div');
         const dot = h('span', 'dot');
-        dot.style.background = OUTCOME_COLORS[key] ?? '#5B6B80';
+        dot.style.background = OUTCOME_COLORS[key] ?? OUTCOME_COLORS.unknown;
         row.append(dot, h('span', '', t(`msg.out.${key}`)), h('span', 'n', n.toLocaleString(locale)), h('span', 'pct', (n / total).toLocaleString(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })));
         legend.append(row);
       }

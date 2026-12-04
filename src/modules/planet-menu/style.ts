@@ -111,7 +111,7 @@ ${L} a.planetlink:focus-visible .fut-peek-planet, ${L} a.moonlink:focus-visible 
 ${L} a.planetlink:focus-visible:has(.fut-peek-planet) .fut-res, ${L} .fut-row:has(a.moonlink:focus-visible .fut-peek-moon) a.planetlink .fut-res { visibility: hidden; }
 ${L} .fut-fleet-peek {
   position: absolute; inset: 0; z-index: 1; align-items: center; justify-content: flex-end; padding: 0 6px 0 0;
-  background: linear-gradient(90deg, rgba(13,21,34,0.15) 0%, rgba(13,21,34,0.78) 38%, rgba(13,21,34,0.94) 70%);
+  background: linear-gradient(90deg, ${tint('veil', 15)} 0%, ${tint('veil', 78)} 38%, ${tint('veil', 94)} 70%);
   pointer-events: none; animation: fut-peek-in 140ms ease-out;
 }
 ${L} .fut-peek-v { display: inline-flex; align-items: center; gap: 5px; font: var(--fut-t-display-weight, 600) 15px/1 var(--display); font-variant-numeric: tabular-nums;

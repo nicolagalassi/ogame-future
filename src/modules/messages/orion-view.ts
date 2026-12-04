@@ -11,6 +11,7 @@ import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech
 import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
 import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
+import { CHART_COLORS, themed } from '../../core/sheet';
 
 export const ORION_CSS = `
 .och { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: 200px; }
@@ -19,8 +20,8 @@ export const ORION_CSS = `
 .och .up { display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
 .och .down { display: flex; align-items: flex-start; justify-content: center; }
 .och .up i, .och .down i { display: block; width: 72%; max-width: 34px; }
-.och .up i { background: #3987E5; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
-.och .down i { background: #E66767; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
+.och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
+.och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
 .olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
 .olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
@@ -30,11 +31,11 @@ export const ORION_CSS = `
 .otable th { cursor: pointer; white-space: nowrap; }
 .otable td { white-space: nowrap; }
 .otable td.num, .otable th.num { text-align: right; font-family: var(--mono); }
-.otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: #fff; }
+.otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: ${themed('glare')}; }
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
 .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
 .odel { padding: 0 6px; border: 0; background: none; color: #C06050; font-weight: 700; cursor: pointer; }
-.odel.armed { color: #fff; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
+.odel.armed { color: ${themed('glare')}; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
 
@@ -208,8 +209,8 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     s.append(sw, text);
     legend.append(s);
   };
-  key('#3987E5', t('orion.legendUp'));
-  key('#E66767', t('orion.legendDown'));
+  key(CHART_COLORS.up, t('orion.legendUp'));
+  key(CHART_COLORS.down, t('orion.legendDown'));
   card.append(head, legend);
   const chart = h('div', `och${cols.length > 14 ? ' dense' : ''}`);
   chart.style.setProperty('--n', String(cols.length));
