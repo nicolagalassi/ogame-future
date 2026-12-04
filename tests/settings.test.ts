@@ -109,12 +109,29 @@ describe('expedition share calculator', () => {
   it('one line per cargo ship under the row, not in the switch column', () => {
     const store = new Store(new MemoryStore(), 'split');
     store.set('fleet.expeditionMax', { max: 1, at: 0, cargo: { 202: 4643, 203: 4445, 219: 0 }, free: 6 });
-    const w = open(store, { section: 'fleet' });
+    const w = open(store, { section: 'expedition' });
     const row = [...w.root.querySelectorAll<HTMLElement>('.row')].find((r) => r.querySelector('.name')?.textContent === 'Dividi i cargo tra gli slot')!;
     const lines = [...row.querySelectorAll(':scope > .calc.wide > div')].map((d) => d.textContent);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('4643 ÷ 6 slot = 773');
     expect(row.querySelector('.control .calc')).toBeNull();
+  });
+
+  it('Spedizioni has its own tab; the cargo ship is large, small or pathfinder, never automatic', () => {
+    const store = new Store(new MemoryStore(), 'exp');
+    const w = open(store, { section: 'fleet' });
+    const names = () => Array.from(w.root.querySelectorAll('.row .name')).map((n) => n.textContent);
+    expect(names()).not.toContain('Dividi i cargo tra gli slot');
+    expect(names()).toContain("Dopo l'invio passa al pianeta o luna successivo, già pronto");
+    w.tab('Spedizioni').click();
+    expect(names()).toContain('Dividi i cargo tra gli slot');
+    expect(names()).not.toContain("Dopo l'invio passa al pianeta o luna successivo, già pronto");
+    expect(names()).toContain('Spedizioni dallo stesso pianeta');
+    expect(w.seg('Cargo Pesante', 'Nave da carico').getAttribute('aria-pressed')).toBe('true');
+    expect(w.root.textContent).not.toContain('La migliore disponibile');
+    w.seg('Pathfinder', 'Nave da carico').click();
+    expect(store.get<{ expeditionShip: number }>('fleet.settings', { expeditionShip: 0 }).expeditionShip).toBe(219);
+    expect(w.seg('Pathfinder', 'Nave da carico').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('Dati: statistics join, full backup, OGLight; no «Da un altro universo» any more', () => {

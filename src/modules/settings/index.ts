@@ -14,7 +14,7 @@ import { SPY_SHARED_KEY } from '../messages/spy-table';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
-import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
+import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, EXPEDITION_SHIPS, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
 import { BIG_DEBRIS, BIG_DEBRIS_KEY } from '../marks/side';
 import { halfSpeedSteps, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
@@ -28,8 +28,8 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'bodies' | 'keys' | 'data' | 'ptre' | 'guide';
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'bodies', 'keys', 'data', 'ptre', 'guide'];
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'data' | 'ptre' | 'guide';
+const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'data', 'ptre', 'guide'];
 
 export interface SettingsOptions {
   doc: Document;
@@ -261,8 +261,9 @@ export function openSettings(o: SettingsOptions): void {
     return box;
   };
 
-  /* Fleet: the general settings of the fleet bar (this body's rules stay on the fleet page). */
-  const fleetRows = (): HTMLElement[] => {
+  /* Fleet and Spedizioni: the general settings of the fleet bar (this body's rules stay on the fleet page).
+     The expeditions have a tab of their own (Nicola): with Ripeti and the share calculator they were half of Flotta. */
+  const fleetRows = (part: 'fleet' | 'expedition'): HTMLElement[] => {
     const f = settingsFrom(store.get<Partial<FleetSettings>>(FLEET_SETTINGS_KEY, {}));
     const set = (next: Partial<FleetSettings>) => {
       store.set(FLEET_SETTINGS_KEY, { ...settingsFrom(store.get<Partial<FleetSettings>>(FLEET_SETTINGS_KEY, {})), ...next });
@@ -315,6 +316,23 @@ export function openSettings(o: SettingsOptions): void {
     const splitCalc = el('div', 'calc wide');
     if (shares.length) for (const line of shares) splitCalc.append(el('div', '', line));
     else splitCalc.textContent = t('fleet.expSplitUnknown');
+    if (part === 'expedition')
+      return [
+        group(t('fleet.expeditionTitle'), fleetGlyph('expedition')),
+        // Three ships, always one of them: no automatic pick (Nicola).
+        row(t('fleet.expeditionShip'), t('settings.expShipHint'), choice(EXPEDITION_SHIPS.map((id) => [id, shipName(id)] as [number, string]), f.expeditionShip, (v) => set({ expeditionShip: v }))),
+        row(t('fleet.expeditionValue'), t('settings.expValueHint'), value),
+        row(t('fleet.expeditionBig'), t('settings.expBigHint'), select([['0', t('fleet.biggestShip')], ['-1', t('fleet.none')], ...EXPEDITION_FILLERS.map((id) => [String(id), shipName(id)] as [string, string])], String(f.expeditionBig), (v) => set({ expeditionBig: Number(v) }))),
+        row(t('fleet.expeditionExtras'), t('settings.extrasHint'), yesNo(f.expeditionExtras, (v) => set({ expeditionExtras: v }))),
+        row(t('fleet.expeditionSpread'), t('settings.expSpreadHint'), spread),
+        (() => {
+          const r = row(t('fleet.expeditionSplit'), t('settings.expSplitHint'), split);
+          r.append(splitCalc);
+          return r;
+        })(),
+        group(t('fleet.repeatTitle'), fleetGlyph('repeat')),
+        row(t('fleet.expeditionStay'), t('settings.expStayHint'), yesNo(f.expeditionStay, (v) => set({ expeditionStay: v }))),
+      ];
     return [
       group(t('fleet.transportTitle'), fleetGlyph('transport')),
       row(t('fleet.mainShip'), t('settings.mainShipHint'), select(cargo, String(f.mainShip), (v) => set({ mainShip: Number(v) }))),
@@ -335,20 +353,8 @@ export function openSettings(o: SettingsOptions): void {
           (v) => set({ loadOrder: v.split(',') as FleetSettings['loadOrder'] }),
         ),
       ),
-      group(t('fleet.expeditionTitle'), fleetGlyph('expedition')),
-      row(t('fleet.expeditionShip'), t('settings.expShipHint'), select([['0', t('fleet.bestShip')], ...[219, 203, 202].map((id) => [String(id), shipName(id)] as [string, string])], String(f.expeditionShip), (v) => set({ expeditionShip: Number(v) }))),
-      row(t('fleet.expeditionValue'), t('settings.expValueHint'), value),
-      row(t('fleet.expeditionBig'), t('settings.expBigHint'), select([['0', t('fleet.biggestShip')], ['-1', t('fleet.none')], ...EXPEDITION_FILLERS.map((id) => [String(id), shipName(id)] as [string, string])], String(f.expeditionBig), (v) => set({ expeditionBig: Number(v) }))),
-      row(t('fleet.expeditionExtras'), t('settings.extrasHint'), yesNo(f.expeditionExtras, (v) => set({ expeditionExtras: v }))),
-      row(t('fleet.expeditionSpread'), t('settings.expSpreadHint'), spread),
-      (() => {
-        const r = row(t('fleet.expeditionSplit'), t('settings.expSplitHint'), split);
-        r.append(splitCalc);
-        return r;
-      })(),
       group(t('fleet.repeatTitle'), fleetGlyph('repeat')),
       row(t('fleet.repeat'), t('fleet.repeatHint'), yesNo(f.repeat, (v) => set({ repeat: v }))),
-      row(t('fleet.expeditionStay'), t('settings.expStayHint'), yesNo(f.expeditionStay, (v) => set({ expeditionStay: v }))),
     ];
   };
 
@@ -717,8 +723,8 @@ export function openSettings(o: SettingsOptions): void {
       const st = el('div', 'status', status);
       st.setAttribute('role', 'status');
       body.append(row(t('settings.bigDebris'), t('settings.bigDebrisHint'), box), st);
-    } else if (section === 'fleet') {
-      body.append(...fleetRows());
+    } else if (section === 'fleet' || section === 'expedition') {
+      body.append(...fleetRows(section));
     } else if (section === 'bodies' && o.rules) {
       rulesPanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'bodies' ? o.rules.bodyId : null, onChange: o.onFleetChange });
       body.append(rulesPanel);

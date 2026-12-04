@@ -259,7 +259,7 @@ export interface FleetSettings {
   /** Favourite destination body id for "Trasporto" and for "Schiera". */
   favTransport: number | null;
   favDeploy: number | null;
-  /** Expedition: ship id, 0 = pick the best one available. */
+  /** Expedition cargo ship: one of EXPEDITION_SHIPS, the large cargo unless the player picks another (no automatic pick). */
   expeditionShip: number;
   /** Expedition cargo: '' = calculated, '50%' = share of the calculated one, '2000000' = fixed. */
   expeditionValue: string;
@@ -334,7 +334,7 @@ export const DEFAULT_SETTINGS: FleetSettings = {
   transportSpeed: 100,
   favTransport: null,
   favDeploy: null,
-  expeditionShip: 0,
+  expeditionShip: 203,
   expeditionValue: '',
   expeditionExtras: true,
   expeditionBig: 0,
@@ -374,7 +374,10 @@ export function settingsFrom(stored: Partial<FleetSettings> & { reserveOn?: bool
   const legacy = reserveOn === undefined ? {} : { shipsOn: reserveOn, resourcesOn: reserveOn };
   // Before the big ship had its own choice, one switch added it with the probe and the pathfinder.
   const big = rest.expeditionBig === undefined && rest.expeditionExtras === false ? { expeditionBig: -1 } : {};
-  return { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
+  const out = { ...DEFAULT_SETTINGS, ...legacy, ...big, ...rest };
+  // The old «best available» (0) is gone (Nicola: an automatic pick makes no sense): it becomes the large cargo.
+  if (!EXPEDITION_SHIPS.includes(out.expeditionShip)) out.expeditionShip = DEFAULT_SETTINGS.expeditionShip;
+  return out;
 }
 
 /**
@@ -573,6 +576,8 @@ export function expeditionTarget(calculated: number, value: string): number {
 const EXPEDITION_FACTOR: Record<number, number> = { 202: 1, 203: 3, 219: 5.75 };
 /** Biggest combat ship first: one of them makes the expedition fleet count as strong. */
 export const EXPEDITION_FILLERS = [218, 213, 211, 215, 207, 206, 205, 204];
+/** The cargo ships an expedition can carry its load in: large cargo (the default), small cargo, pathfinder. */
+export const EXPEDITION_SHIPS = [203, 202, 219];
 
 /**
  * OGLight's random system: a system within ±`spread` of the origin's, each equally likely.
@@ -605,7 +610,7 @@ export function expeditionFleet(
   // Shared out over the free slots: each cargo ship counts only for this expedition's share.
   const avail = (id: number) => {
     const n = stock.find((s) => s.id === id)?.available ?? 0;
-    return o.slots && [219, 203, 202].includes(id) ? expeditionShare(n, o.slots) : n;
+    return o.slots && EXPEDITION_SHIPS.includes(id) ? expeditionShare(n, o.slots) : n;
   };
   const has = (id: number) => (stock.find((s) => s.id === id)?.available ?? 0) > 0;
   const need = (id: number) => {
@@ -613,19 +618,8 @@ export function expeditionFleet(
     if (!s || s.capacity <= 0) return Infinity;
     return Math.max(Math.ceil(o.base / (EXPEDITION_FACTOR[id] ?? 1)), Math.ceil(o.target / s.capacity));
   };
-  let ship = o.ship;
-  if (!ship) {
-    // Best ship: the first of pathfinder, large, small cargo that alone covers the target,
-    // otherwise the one that carries the most.
-    const options = [219, 203, 202].filter(has);
-    ship =
-      options.find((id) => avail(id) >= need(id)) ??
-      options.sort((a, b) => {
-        const cap = (id: number) => avail(id) * stock.find((x) => x.id === id)!.capacity;
-        return cap(b) - cap(a);
-      })[0] ??
-      0;
-  }
+  // The ship the player chose: none is picked in its place when this body has none of it.
+  const ship = o.ship;
   const out: Record<number, number> = {};
   if (ship && has(ship)) out[ship] = Math.min(avail(ship), need(ship));
   const big = o.big ?? (o.extras ? 0 : -1);

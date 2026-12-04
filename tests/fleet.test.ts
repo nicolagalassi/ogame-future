@@ -216,17 +216,23 @@ describe('fleet engine, round 2', () => {
     expect(expeditionTarget(1000, '2k')).toBe(2000);
   });
 
-  it('picks the best expedition ship and the extras', () => {
+  it('takes the chosen expedition ship and the extras', () => {
     const s = [
       { id: 219, available: 2, capacity: 10_000 },
       { id: 203, available: 500, capacity: 1_000 },
       { id: 210, available: 5, capacity: 0 },
       { id: 218, available: 1, capacity: 10_000 },
     ];
-    expect(expeditionFleet(s, { ship: 0, target: 100_000, base: 10, extras: true })).toEqual({ 203: 100, 218: 1, 210: 1, 219: 1 });
+    expect(expeditionFleet(s, { ship: 203, target: 100_000, base: 10, extras: true })).toEqual({ 203: 100, 218: 1, 210: 1, 219: 1 });
+    // No automatic pick: without small cargo here, none goes in its place (only the extras).
+    expect(expeditionFleet(s, { ship: 202, target: 100_000, base: 10, extras: true })).toEqual({ 218: 1, 210: 1, 219: 1 });
+    // Large cargo by default; the old «best available» (0) becomes the large cargo.
+    expect(DEFAULT_SETTINGS.expeditionShip).toBe(203);
+    expect(settingsFrom({ expeditionShip: 0 }).expeditionShip).toBe(203);
+    expect(settingsFrom({ expeditionShip: 219 }).expeditionShip).toBe(219);
     expect(expeditionFleet(s, { ship: 219, target: 10_000, base: 10, extras: false })).toEqual({ 219: 2 });
     // The big ship is its own choice: a given one, none, or the biggest when the given one is missing.
-    expect(expeditionFleet(s, { ship: 0, target: 100_000, base: 10, extras: true, big: -1 })).toEqual({ 203: 100, 210: 1, 219: 1 });
+    expect(expeditionFleet(s, { ship: 203, target: 100_000, base: 10, extras: true, big: -1 })).toEqual({ 203: 100, 210: 1, 219: 1 });
     expect(expeditionFleet(s, { ship: 219, target: 10_000, base: 10, extras: false, big: 0 })).toEqual({ 219: 2, 218: 1 });
     expect(expeditionFleet(s, { ship: 219, target: 10_000, base: 10, extras: false, big: 207 })).toEqual({ 219: 2, 218: 1 });
     // Old saves: the single switch off meant no big ship either.
