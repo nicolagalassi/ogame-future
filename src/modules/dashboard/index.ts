@@ -76,6 +76,8 @@ export type Tab = (typeof TABS)[number];
 const HOST_ID = 'fut-dashboard';
 let tab: Tab = 'summary';
 let scrapBody: number | null = null;
+/** Rottamatore: every planet's and moon's fleet as one (Nicola, 2026-12-04), instead of one body's units. */
+let scrapUnited = false;
 let scrapRate = 35;
 /** Ships and defences: planets and moons on separate pages. */
 let unitScope: 'planet' | 'moon' = 'planet';
@@ -165,12 +167,12 @@ export function dayFigures(snapshot: AccountSnapshot | null): { prodDay: number;
   return { prodDay: Math.round(prod), fleet: Math.round(fleetValueOf(snapshot.bodies).value) };
 }
 
-/** Resources the scrap merchant gives back for `amounts`, at `rate` percent. */
-/** Highest rate the calculator takes: the highest quick rate Nicola uses (the game's own ceiling is not documented here). */
-export const SCRAP_MAX = 90;
+/** Highest rate the calculator takes: all of the cost back (Nicola, 2026-12-04: 100 must stay 100). */
+export const SCRAP_MAX = 100;
 /** Quick rates, one click each, beside the field that still takes any value. */
 export const SCRAP_RATES = [75, 81, 83, 85, 87, 90] as const;
 
+/** Resources the scrap merchant gives back for `amounts`, at `rate` percent. */
 export function scrapReturn(amounts: Record<number, number>, rate: number): { metal: number; crystal: number; deuterium: number } {
   const out = { metal: 0, crystal: 0, deuterium: 0 };
   const k = Math.min(SCRAP_MAX, Math.max(0, rate)) / 100;
@@ -1318,21 +1320,32 @@ function unitsTab(parent: HTMLElement, ctx: Ctx, ids: readonly number[], ships: 
  * Picks one planet or moon, as the destination list of the fleet bar does: one row per position,
  * the planet on the left and its moon on the right; bodies outside `ids` are shown but off.
  */
-function bodyPicker(ctx: Ctx, ids: Set<number>, current: OwnBody, onPick: (id: number) => void): HTMLElement {
+/** `none`: a first row standing for no single body (onPick(null)), shown on the button while `current` is null. */
+function bodyPicker(ctx: Ctx, ids: Set<number>, current: OwnBody | null, onPick: (id: number | null) => void, none?: string): HTMLElement {
   const { doc, t } = ctx.o;
   return sharedPicker(doc, {
     bodies: ctx.bodies.map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === 'moon' })),
-    current: current.id,
+    current: current?.id ?? null,
     enabled: ids,
     moonWord: t('dash.moon'),
     label: t('dash.moon'),
+    ...(none !== undefined ? { none } : {}),
     // The picker opens the row: lined up on its left edge, the list stays inside the window.
     align: 'left',
     onPick: (id) => {
-      if (id !== null) onPick(id);
+      if (id !== null || none !== undefined) onPick(id);
     },
   });
 }
+
+/** Rottamatore: the planet whose storage takes the return, chosen once (null = automatic). */
+const SCRAP_STORE_KEY = 'dash.scrapStore';
+let sessionScrapStore: number | null = null;
+const loadScrapStore = (o: DashboardOptions): number | null => (o.store ? o.store.get<number | null>(SCRAP_STORE_KEY, null) : sessionScrapStore);
+const saveScrapStore = (o: DashboardOptions, id: number | null) => {
+  if (o.store) o.store.set(SCRAP_STORE_KEY, id);
+  else sessionScrapStore = id;
+};
 
 function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const { t } = ctx.o;
@@ -1347,13 +1360,29 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   s.classList.add('scrap-card');
   s.append(h('p', 'inv-intro', t('dash.scrapIntro')));
   if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0]!.id;
-  const body = owners.find((b) => b.id === scrapBody)!;
+  // One body's units, or the whole fleet as one: every planet's and moon's ships, without what cannot fly
+  // (solar satellites, crawlers) and without defences, which stay where they are built.
+  const united = scrapUnited;
+  const body = united ? null : owners.find((b) => b.id === scrapBody)!;
+  const have = (id: number) => (body ? level(body, id) : ctx.bodies.reduce((n, b) => n + level(b, id), 0));
+  const shown = units.filter((id) => have(id) > 0 && (!united || (id < 400 && id !== 212 && id !== 217)));
+  // The storage that takes the return: the planet chosen once, else the source planet (a moon's own planet,
+  // a moon has no storage), else for the whole fleet the first planet.
+  const planets = ctx.bodies.filter((b) => b.type === 'planet');
+  const autoStore = body ? (body.type === 'planet' ? body : planets.find((p) => p.coords === body.coords) ?? body) : planets[0] ?? owners[0]!;
+  const chosenStore = planets.find((p) => p.id === loadScrapStore(ctx.o)) ?? null;
+  const storeBody = chosenStore ?? autoStore;
 
   const bar = h('div', 'scrap-bar');
   const pick = bodyPicker(ctx, new Set(owners.map((b) => b.id)), body, (id) => {
-    scrapBody = id;
+    scrapUnited = id === null;
+    if (id !== null) scrapBody = id;
     ctx.redraw();
-  });
+  }, t('dash.scrapUnited'));
+  const storePick = bodyPicker(ctx, new Set(planets.map((p) => p.id)), chosenStore, (id) => {
+    saveScrapStore(ctx.o, id);
+    ctx.redraw();
+  }, t('dash.scrapStoreAuto', { name: autoStore.name }));
   const rateLabel = h('label', 'field-label');
   const rate = h('input', 'field rate');
   rate.type = 'number';
@@ -1390,7 +1419,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     g.append(row);
     return g;
   };
-  bar.append(group(t('dash.scrapFrom'), pick), group(t('dash.scrapRate'), quick, rateLabel), group(t('dash.scrapPickAll'), all, none));
+  bar.append(group(t('dash.scrapFrom'), pick), group(t('dash.scrapStore'), storePick), group(t('dash.scrapRate'), quick, rateLabel), group(t('dash.scrapPickAll'), all, none));
   s.append(bar);
 
   // Ships on the left, defences on the right (one column on a narrow window): half the height of one long list.
@@ -1399,7 +1428,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const outs = new Map<number, HTMLElement[]>();
   const picks = new Map<number, HTMLButtonElement>();
   const unitTable = (list: readonly number[], title: string): HTMLElement | null => {
-    const owned = list.filter((id) => level(body, id) > 0);
+    const owned = list.filter((id) => shown.includes(id));
     if (!owned.length) return null;
     const wrap = h('div', 'table-wrap');
     const table = h('table', 'scrap');
@@ -1410,7 +1439,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     table.append(thead);
     const tbody = h('tbody');
     for (const id of owned) {
-      const n = level(body, id);
+      const n = have(id);
       const tr = h('tr');
       const nameCell = h('td', 'unit');
       // The picture and the name are one button: all of this unit, or none again.
@@ -1468,9 +1497,9 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     for (const b of quickBtns) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === scrapRate));
     const amounts: Record<number, number> = {};
     for (const [id, input] of inputs) {
-      const n = Math.min(level(body, id), Math.max(0, Math.floor(Number(input.value) || 0)));
+      const n = Math.min(have(id), Math.max(0, Math.floor(Number(input.value) || 0)));
       amounts[id] = n;
-      picks.get(id)!.setAttribute('aria-pressed', String(n === level(body, id)));
+      picks.get(id)!.setAttribute('aria-pressed', String(n === have(id)));
       const r = scrapReturn({ [id]: n }, scrapRate);
       const [m, c, d] = outs.get(id)!;
       m!.textContent = n ? ctx.fmt(r.metal) : '·';
@@ -1482,8 +1511,8 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     totalCells[1]!.textContent = ctx.fmt(total.crystal);
     totalCells[2]!.textContent = ctx.fmt(total.deuterium);
     msuCell.textContent = `${ctx.fmt(msu(total))} MSU`;
-    // Does it fit the storage here? The estimated stock now plus the return, against today's capacity.
-    const fit = storageAfter(body, ctx.o.now, total);
+    // Does it fit the chosen storage? The estimated stock now plus the return, against today's capacity.
+    const fit = storageAfter(storeBody, ctx.o.now, total);
     RES.forEach((k, i) => {
       const f = fit[k];
       const cell = storeCells[i]!;
@@ -1503,20 +1532,20 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     input.addEventListener('input', update);
     // Leaving the field: an amount past what is there (or below zero) is written back as the amount used.
     input.addEventListener('change', () => {
-      const n = Math.min(level(body, id), Math.max(0, Math.floor(Number(input.value) || 0)));
+      const n = Math.min(have(id), Math.max(0, Math.floor(Number(input.value) || 0)));
       if (String(n) !== input.value) input.value = String(n);
     });
   }
   for (const [id, label] of picks) {
     label.addEventListener('click', () => {
       const input = inputs.get(id)!;
-      input.value = Number(input.value) === level(body, id) ? '0' : String(level(body, id));
+      input.value = Number(input.value) === have(id) ? '0' : String(have(id));
       update();
     });
   }
   rate.addEventListener('input', update);
   all.addEventListener('click', () => {
-    for (const [id, input] of inputs) input.value = String(level(body, id));
+    for (const [id, input] of inputs) input.value = String(have(id));
     update();
   });
   none.addEventListener('click', () => {

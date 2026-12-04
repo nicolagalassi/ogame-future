@@ -1604,8 +1604,11 @@
     "dash.colInvest": "Investimento",
     "dash.colWhere": "Dove",
     "dash.colPayback": "Rientro",
-    "dash.scrapIntro": "Scegli il pianeta o la luna, la resa e quante unità: il totale dice quanto torna e se ci sta nel deposito. Solo calcolo: la vendita la fai dal Mercante.",
+    "dash.scrapIntro": "Scegli da dove (un pianeta, una luna o tutta la flotta unita), il pianeta che fa da deposito, la resa e quante unità: il totale dice quanto torna e se ci sta nel deposito. Solo calcolo: la vendita la fai dal Mercante.",
     "dash.scrapFrom": "Da dove",
+    "dash.scrapUnited": "Tutta la flotta",
+    "dash.scrapStore": "Deposito",
+    "dash.scrapStoreAuto": "Automatico ({name})",
     "dash.scrapPickAll": "Unità",
     "dash.scrapStoreNote": "in unità metallo (MSU)",
     "dash.storeFits": "Nel deposito: {after} su {cap}",
@@ -1932,7 +1935,7 @@
     "lf.4": "Kaelesh",
     "dash.unitsNone": "Nessuna unità nei dati salvati.",
     "dash.valueMsu": "Valore",
-    "dash.scrapHint": "Solo calcolo: il Rottamatore del gioco restituisce dal 35% del costo in su, contrattando (qui fino al 90%). La vendita la fai nella pagina del Mercante.",
+    "dash.scrapHint": "Solo calcolo: il Rottamatore del gioco restituisce dal 35% del costo in su, contrattando (qui fino al 100%). La vendita la fai nella pagina del Mercante.",
     "dash.scrapRate": "Resa",
     "dash.scrapAll": "Tutto",
     "dash.scrapNone": "Azzera",
@@ -2873,8 +2876,11 @@
     "dash.colInvest": "Investment",
     "dash.colWhere": "Where",
     "dash.colPayback": "Payback",
-    "dash.scrapIntro": "Pick the planet or moon, the rate and how many units: the total says what comes back and whether the storage holds it. Calculation only: you sell at the Merchant.",
+    "dash.scrapIntro": "Pick where from (a planet, a moon or the whole fleet together), the planet whose storage takes it, the rate and how many units: the total says what comes back and whether the storage holds it. Calculation only: you sell at the Merchant.",
     "dash.scrapFrom": "From",
+    "dash.scrapUnited": "Whole fleet",
+    "dash.scrapStore": "Storage",
+    "dash.scrapStoreAuto": "Automatic ({name})",
     "dash.scrapPickAll": "Units",
     "dash.scrapStoreNote": "in metal units (MSU)",
     "dash.storeFits": "In storage: {after} of {cap}",
@@ -3201,7 +3207,7 @@
     "lf.4": "Kaelesh",
     "dash.unitsNone": "No units in the stored data.",
     "dash.valueMsu": "Value",
-    "dash.scrapHint": "Calculation only: the game's scrap merchant gives back from 35% of the cost upwards by bargaining (up to 90% here). You sell on the Merchant page.",
+    "dash.scrapHint": "Calculation only: the game's scrap merchant gives back from 35% of the cost upwards by bargaining (up to 100% here). You sell on the Merchant page.",
     "dash.scrapRate": "Rate",
     "dash.scrapAll": "All",
     "dash.scrapNone": "Clear",
@@ -4142,8 +4148,11 @@
     "dash.colInvest": "Investissement",
     "dash.colWhere": "Où",
     "dash.colPayback": "Retour",
-    "dash.scrapIntro": "Choisissez la planète ou la lune, le taux et combien d’unités : le total indique ce qui revient et si l’entrepôt le contient. Calcul seulement : la vente se fait chez le Marchand.",
+    "dash.scrapIntro": "Choisissez d’où (une planète, une lune ou toute la flotte réunie), la planète dont l’entrepôt reçoit le retour, le taux et combien d’unités : le total indique ce qui revient et si l’entrepôt le contient. Calcul seulement : la vente se fait chez le Marchand.",
     "dash.scrapFrom": "D’où",
+    "dash.scrapUnited": "Toute la flotte",
+    "dash.scrapStore": "Entrepôt",
+    "dash.scrapStoreAuto": "Automatique ({name})",
     "dash.scrapPickAll": "Unités",
     "dash.scrapStoreNote": "en unités métal (MSU)",
     "dash.storeFits": "Dans l’entrepôt : {after} sur {cap}",
@@ -4470,7 +4479,7 @@
     "lf.4": "Kaelesh",
     "dash.unitsNone": "Aucune unité dans les données.",
     "dash.valueMsu": "Valeur",
-    "dash.scrapHint": "Calcul uniquement : le ferrailleur rend à partir de 35 % du coût en négociant (jusqu'à 90 % ici). La vente se fait sur la page du Marchand.",
+    "dash.scrapHint": "Calcul uniquement : le ferrailleur rend à partir de 35 % du coût en négociant (jusqu'à 100 % ici). La vente se fait sur la page du Marchand.",
     "dash.scrapRate": "Taux",
     "dash.scrapAll": "Tout",
     "dash.scrapNone": "Vider",
@@ -5411,8 +5420,11 @@
     "dash.colInvest": "Investition",
     "dash.colWhere": "Wo",
     "dash.colPayback": "Amortisation",
-    "dash.scrapIntro": "Wähle Planet oder Mond, die Quote und wie viele Einheiten: die Summe zeigt, was zurückkommt und ob der Speicher es fasst. Nur Berechnung: verkauft wird beim Händler.",
+    "dash.scrapIntro": "Wähle von wo (ein Planet, ein Mond oder die ganze Flotte zusammen), den Planeten, dessen Speicher es aufnimmt, die Quote und wie viele Einheiten: die Summe zeigt, was zurückkommt und ob der Speicher es fasst. Nur Berechnung: verkauft wird beim Händler.",
     "dash.scrapFrom": "Von wo",
+    "dash.scrapUnited": "Ganze Flotte",
+    "dash.scrapStore": "Speicher",
+    "dash.scrapStoreAuto": "Automatisch ({name})",
     "dash.scrapPickAll": "Einheiten",
     "dash.scrapStoreNote": "in Metalleinheiten (MSU)",
     "dash.storeFits": "Im Speicher: {after} von {cap}",
@@ -5739,7 +5751,7 @@
     "lf.4": "Kaelesh",
     "dash.unitsNone": "Keine Einheiten in den gespeicherten Daten.",
     "dash.valueMsu": "Wert",
-    "dash.scrapHint": "Nur Berechnung: der Schrotthändler gibt ab 35 % der Kosten zurück, mit Verhandeln mehr (hier bis 90 %). Verkauft wird auf der Händlerseite.",
+    "dash.scrapHint": "Nur Berechnung: der Schrotthändler gibt ab 35 % der Kosten zurück, mit Verhandeln mehr (hier bis 100 %). Verkauft wird auf der Händlerseite.",
     "dash.scrapRate": "Quote",
     "dash.scrapAll": "Alle",
     "dash.scrapNone": "Leeren",
@@ -19985,7 +19997,12 @@ td.guess { font-style: italic; opacity: 0.7; }
 .scrap-card .field { height: 32px; font-size: 14px; }
 .scrap-card .field.rate { width: 56px; }
 .scrap-card .bpick-btn { height: 32px; font-size: 14px; }
+/* The whole fleet's table alone: the whole row, as wide as its columns (not stretching the names across it). */
 .scrap-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; align-items: start; }
+.scrap-cols > .table-wrap:only-child { grid-column: 1 / -1; }
+.scrap-cols > .table-wrap:only-child table.scrap { width: auto; }
+/* «Tutta la flotta» and «Automatico (…)» are choices, not empty pickers: written like a chosen body. */
+.scrap-bar .bpick-btn b.none { font-weight: 600; color: var(--text); margin-right: auto; }
 table.scrap { width: 100%; font-size: 14px; }
 table.scrap th { padding: 4px 8px 6px; font-size: 13px; }
 table.scrap td { padding: 3px 8px; }
@@ -20068,6 +20085,7 @@ td.pos { color: var(--ok); }
   var HOST_ID2 = "fut-dashboard";
   var tab = "summary";
   var scrapBody = null;
+  var scrapUnited = false;
   var scrapRate = 35;
   var unitScope = "planet";
   var facScope = "planet";
@@ -20133,7 +20151,7 @@ td.pos { color: var(--ok); }
     const prod = snapshot.bodies.reduce((s, b) => s + msu2(b.production), 0) * 24;
     return { prodDay: Math.round(prod), fleet: Math.round(fleetValueOf(snapshot.bodies).value) };
   }
-  var SCRAP_MAX = 90;
+  var SCRAP_MAX = 100;
   var SCRAP_RATES = [75, 81, 83, 85, 87, 90];
   function scrapReturn(amounts, rate) {
     const out = { metal: 0, crystal: 0, deuterium: 0 };
@@ -21119,21 +21137,29 @@ td.pos { color: var(--ok); }
     }
     s.append(bodyMatrix(ctx, bodies, shown3, { units: true, foot: "sum", extra: [{ label: t("dash.valueMsu"), value: (b) => ctx.fmt(unitsValue2(b, shown3).value) }] }));
   }
-  function bodyPicker2(ctx, ids, current3, onPick) {
+  function bodyPicker2(ctx, ids, current3, onPick, none) {
     const { doc, t } = ctx.o;
     return bodyPicker(doc, {
       bodies: ctx.bodies.map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
-      current: current3.id,
+      current: current3?.id ?? null,
       enabled: ids,
       moonWord: t("dash.moon"),
       label: t("dash.moon"),
+      ...none !== void 0 ? { none } : {},
       // The picker opens the row: lined up on its left edge, the list stays inside the window.
       align: "left",
       onPick: (id) => {
-        if (id !== null) onPick(id);
+        if (id !== null || none !== void 0) onPick(id);
       }
     });
   }
+  var SCRAP_STORE_KEY = "dash.scrapStore";
+  var sessionScrapStore = null;
+  var loadScrapStore = (o) => o.store ? o.store.get(SCRAP_STORE_KEY, null) : sessionScrapStore;
+  var saveScrapStore = (o, id) => {
+    if (o.store) o.store.set(SCRAP_STORE_KEY, id);
+    else sessionScrapStore = id;
+  };
   function scrapTab(parent, ctx) {
     const { t } = ctx.o;
     const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
@@ -21146,12 +21172,24 @@ td.pos { color: var(--ok); }
     s.classList.add("scrap-card");
     s.append(h4("p", "inv-intro", t("dash.scrapIntro")));
     if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0].id;
-    const body = owners.find((b) => b.id === scrapBody);
+    const united = scrapUnited;
+    const body = united ? null : owners.find((b) => b.id === scrapBody);
+    const have = (id) => body ? level(body, id) : ctx.bodies.reduce((n, b) => n + level(b, id), 0);
+    const shown3 = units.filter((id) => have(id) > 0 && (!united || id < 400 && id !== 212 && id !== 217));
+    const planets = ctx.bodies.filter((b) => b.type === "planet");
+    const autoStore = body ? body.type === "planet" ? body : planets.find((p) => p.coords === body.coords) ?? body : planets[0] ?? owners[0];
+    const chosenStore = planets.find((p) => p.id === loadScrapStore(ctx.o)) ?? null;
+    const storeBody = chosenStore ?? autoStore;
     const bar = h4("div", "scrap-bar");
     const pick = bodyPicker2(ctx, new Set(owners.map((b) => b.id)), body, (id) => {
-      scrapBody = id;
+      scrapUnited = id === null;
+      if (id !== null) scrapBody = id;
       ctx.redraw();
-    });
+    }, t("dash.scrapUnited"));
+    const storePick = bodyPicker2(ctx, new Set(planets.map((p) => p.id)), chosenStore, (id) => {
+      saveScrapStore(ctx.o, id);
+      ctx.redraw();
+    }, t("dash.scrapStoreAuto", { name: autoStore.name }));
     const rateLabel = h4("label", "field-label");
     const rate = h4("input", "field rate");
     rate.type = "number";
@@ -21187,13 +21225,13 @@ td.pos { color: var(--ok); }
       g.append(row2);
       return g;
     };
-    bar.append(group(t("dash.scrapFrom"), pick), group(t("dash.scrapRate"), quick, rateLabel), group(t("dash.scrapPickAll"), all2, none));
+    bar.append(group(t("dash.scrapFrom"), pick), group(t("dash.scrapStore"), storePick), group(t("dash.scrapRate"), quick, rateLabel), group(t("dash.scrapPickAll"), all2, none));
     s.append(bar);
     const inputs = /* @__PURE__ */ new Map();
     const outs = /* @__PURE__ */ new Map();
     const picks = /* @__PURE__ */ new Map();
     const unitTable = (list, title) => {
-      const owned = list.filter((id) => level(body, id) > 0);
+      const owned = list.filter((id) => shown3.includes(id));
       if (!owned.length) return null;
       const wrap = h4("div", "table-wrap");
       const table = h4("table", "scrap");
@@ -21204,7 +21242,7 @@ td.pos { color: var(--ok); }
       table.append(thead);
       const tbody = h4("tbody");
       for (const id of owned) {
-        const n = level(body, id);
+        const n = have(id);
         const tr = h4("tr");
         const nameCell = h4("td", "unit");
         const label = h4("button", "unit-label");
@@ -21259,9 +21297,9 @@ td.pos { color: var(--ok); }
       for (const b of quickBtns) b.setAttribute("aria-pressed", String(Number(b.dataset.rate) === scrapRate));
       const amounts = {};
       for (const [id, input] of inputs) {
-        const n = Math.min(level(body, id), Math.max(0, Math.floor(Number(input.value) || 0)));
+        const n = Math.min(have(id), Math.max(0, Math.floor(Number(input.value) || 0)));
         amounts[id] = n;
-        picks.get(id).setAttribute("aria-pressed", String(n === level(body, id)));
+        picks.get(id).setAttribute("aria-pressed", String(n === have(id)));
         const r = scrapReturn({ [id]: n }, scrapRate);
         const [m, c, d] = outs.get(id);
         m.textContent = n ? ctx.fmt(r.metal) : "·";
@@ -21273,7 +21311,7 @@ td.pos { color: var(--ok); }
       totalCells[1].textContent = ctx.fmt(total.crystal);
       totalCells[2].textContent = ctx.fmt(total.deuterium);
       msuCell.textContent = `${ctx.fmt(msu2(total))} MSU`;
-      const fit = storageAfter(body, ctx.o.now, total);
+      const fit = storageAfter(storeBody, ctx.o.now, total);
       RES4.forEach((k, i) => {
         const f = fit[k];
         const cell = storeCells[i];
@@ -21291,20 +21329,20 @@ td.pos { color: var(--ok); }
     for (const [id, input] of inputs) {
       input.addEventListener("input", update);
       input.addEventListener("change", () => {
-        const n = Math.min(level(body, id), Math.max(0, Math.floor(Number(input.value) || 0)));
+        const n = Math.min(have(id), Math.max(0, Math.floor(Number(input.value) || 0)));
         if (String(n) !== input.value) input.value = String(n);
       });
     }
     for (const [id, label] of picks) {
       label.addEventListener("click", () => {
         const input = inputs.get(id);
-        input.value = Number(input.value) === level(body, id) ? "0" : String(level(body, id));
+        input.value = Number(input.value) === have(id) ? "0" : String(have(id));
         update();
       });
     }
     rate.addEventListener("input", update);
     all2.addEventListener("click", () => {
-      for (const [id, input] of inputs) input.value = String(level(body, id));
+      for (const [id, input] of inputs) input.value = String(have(id));
       update();
     });
     none.addEventListener("click", () => {

@@ -8,6 +8,7 @@ riprende il lavoro (un altro agente o un'altra macchina). Leggi prima `CLAUDE.md
 
 - Repo: `nicolagalassi/ogame-future`.
 - Tutto è su `main`. Ogni lavoro parte da un ramo `claude/<argomento>`, PR in bozza, merge su `main` (versione alzata a ogni push).
+- Rottamatore (1.1.0, Nicola, 2026-12-04): «Da dove» ha «Tutta la flotta» (le navi di tutti i corpi sommate, senza satelliti, crawler e difese); «Deposito» sceglie il pianeta il cui deposito riceve il ritorno (salvato; automatico = il pianeta di partenza, da una luna il suo pianeta, dalla flotta unita il primo pianeta); la resa arriva al 100%.
 - Versioni SemVer dalla 1.0.0 (2026-12-04, pubblicazione finale; prima 0.3.0–0.3.246 solo con l'ultimo numero): regole in `CLAUDE.md`.
 - Storico: le prime sei PR erano impilate così:
 
