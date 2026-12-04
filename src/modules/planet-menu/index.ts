@@ -23,7 +23,7 @@ import { MISSION_TONES } from '../../core/sheet';
 import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
-import { gateClock, type GateTimers } from '../../engines/jumpgate';
+import { gateClock, gateShort, type GateTimers } from '../../engines/jumpgate';
 
 export interface MenuSettings {
   showTotals: boolean;
@@ -324,13 +324,15 @@ function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, 
 
 /**
  * A jump gate recharging (both moons of a jump wait): the gate glyph and the time left, ticking by the
- * second, on the planet's third line. The moon's picture dims until the gate is ready (markGate).
+ * second, on the planet's third line. `compact` when fleets in flight share the line: minutes only, so they
+ * keep their room. The moon's picture dims until the gate is ready (markGate).
  */
-function gateChip(doc: Document, until: number, o: PlanetMenuOptions): HTMLElement {
+function gateChip(doc: Document, until: number, o: PlanetMenuOptions, compact: boolean): HTMLElement {
   const chip = el(doc, 'span', 'fut-gate');
   chip.dataset.end = String(until);
+  if (compact) chip.dataset.short = '1';
   chip.innerHTML = iconSvg('gate', 11);
-  chip.append(el(doc, 'span', 't', gateClock(until, o.now)));
+  chip.append(el(doc, 'span', 't', (compact ? gateShort : gateClock)(until, o.now)));
   const text = o.t('planetMenu.gateWait', { time: new Date(until).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) });
   chip.title = text;
   chip.setAttribute('aria-label', text);
@@ -357,8 +359,17 @@ function startGateClock(doc: Document): void {
     const now = Date.now();
     doc.querySelectorAll<HTMLElement>('.fut-gate[data-end]').forEach((chip) => {
       const end = Number(chip.dataset.end);
-      if (end <= now) chip.remove();
-      else chip.querySelector('.t')!.textContent = gateClock(end, now);
+      if (end > now) {
+        chip.querySelector('.t')!.textContent = (chip.dataset.short ? gateShort : gateClock)(end, now);
+        return;
+      }
+      const line = chip.closest('.fut-line3');
+      chip.remove();
+      // The third line goes with its last chip, and the row gets its full name size back.
+      if (line && !line.childElementCount) {
+        line.closest('.fut-row')?.classList.remove('fut-has-flights');
+        line.remove();
+      }
     });
     doc.querySelectorAll<HTMLElement>('[data-fut-gate]').forEach((moon) => {
       if (Number(moon.dataset.futGate) > now) return;
@@ -828,7 +839,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       }
       const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
       if (gateUntil && gateUntil > o.now) {
-        third.append(gateChip(doc, gateUntil, o));
+        third.append(gateChip(doc, gateUntil, o, !!flights));
         entry.element.classList.add('fut-has-flights');
       }
       if (view.fleet) {

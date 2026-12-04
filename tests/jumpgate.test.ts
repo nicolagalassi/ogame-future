@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { afterJump, gateClock, gateCooldownMs, GATE_KEY, liveTimers } from '../src/engines/jumpgate';
+import { afterJump, gateClock, gateCooldownMs, gateShort, GATE_KEY, liveTimers } from '../src/engines/jumpgate';
 import { gateLevelInList, recordJump, watchJumpgate } from '../src/modules/fleet/jumpgate';
 import { readPlanetList } from '../src/data/planet-list';
 import { renderPlanetMenu } from '../src/modules/planet-menu';
@@ -40,6 +40,8 @@ describe('jump gate recharge', () => {
     expect(gateClock(65_000, 0)).toBe('1:05');
     expect(gateClock(3_601_000, 0)).toBe('1:00:01');
     expect(gateClock(0, 10)).toBe('0:00');
+    expect(gateShort(12 * 60_000 + 1_000, 0)).toBe('13m');
+    expect(gateShort(45_000, 0)).toBe('0:45');
   });
 
   it('records the game reply to a jump: both moons, or the departure only', () => {
@@ -106,11 +108,22 @@ describe('jump gate recharge', () => {
     expect(chip.querySelector('.t')!.textContent).toBe('1:00');
     vi.advanceTimersByTime(60_000);
     expect(chip.isConnected).toBe(false);
+    expect(document.querySelector('#planet-1 .fut-line3')).toBeNull();
+    expect(document.querySelector('#planet-1')!.classList.contains('fut-has-flights')).toBe(false);
     expect(moon.classList.contains('fut-gate-wait')).toBe(false);
     expect(moon.querySelector('.fut-gate-sr')).toBeNull();
     // A redraw leaves nothing behind.
     renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), gates: { '2': 65_000 } });
     renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 70_000, locale: 'it', t, onSync: vi.fn(async () => true), gates: {} });
     expect(document.querySelector('.fut-gate, .fut-gate-wait, .fut-gate-sr')).toBeNull();
+  });
+
+  it('keeps to the minutes when fleets in flight share the line', () => {
+    document.body.innerHTML = PLANET_LIST_HTML;
+    const entries = readPlanetList(document);
+    const events = new Map([[`${entries[0]!.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: 3_000 }] }]]);
+    renderPlanetMenu({ doc: document, entries, snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), events, gates: { '2': 12 * 60_000 + 1_000 } });
+    expect(document.querySelector('#planet-1 .fut-gate .t')!.textContent).toBe('13m');
+    expect(document.querySelector('#planet-1 .fut-line3 .fut-flights')).not.toBeNull();
   });
 });

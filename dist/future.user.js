@@ -17649,6 +17649,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const ss = String(s % 60).padStart(2, "0");
     return h8 ? `${h8}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
+  function gateShort(until, now) {
+    const s = Math.max(0, Math.ceil((until - now) / 1e3));
+    return s < 60 ? `0:${String(s).padStart(2, "0")}` : `${Math.ceil(s / 60)}m`;
+  }
 
   // src/modules/planet-menu/index.ts
   function setGameTip(link, on) {
@@ -17830,11 +17834,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     box.append(chip2);
     return box;
   }
-  function gateChip(doc, until, o) {
+  function gateChip(doc, until, o, compact) {
     const chip2 = el6(doc, "span", "fut-gate");
     chip2.dataset.end = String(until);
+    if (compact) chip2.dataset.short = "1";
     chip2.innerHTML = iconSvg("gate", 11);
-    chip2.append(el6(doc, "span", "t", gateClock(until, o.now)));
+    chip2.append(el6(doc, "span", "t", (compact ? gateShort : gateClock)(until, o.now)));
     const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
     chip2.title = text;
     chip2.setAttribute("aria-label", text);
@@ -17854,8 +17859,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const now = Date.now();
       doc.querySelectorAll(".fut-gate[data-end]").forEach((chip2) => {
         const end = Number(chip2.dataset.end);
-        if (end <= now) chip2.remove();
-        else chip2.querySelector(".t").textContent = gateClock(end, now);
+        if (end > now) {
+          chip2.querySelector(".t").textContent = (chip2.dataset.short ? gateShort : gateClock)(end, now);
+          return;
+        }
+        const line = chip2.closest(".fut-line3");
+        chip2.remove();
+        if (line && !line.childElementCount) {
+          line.closest(".fut-row")?.classList.remove("fut-has-flights");
+          line.remove();
+        }
       });
       doc.querySelectorAll("[data-fut-gate]").forEach((moon) => {
         if (Number(moon.dataset.futGate) > now) return;
@@ -18231,7 +18244,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         }
         const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
         if (gateUntil && gateUntil > o.now) {
-          third.append(gateChip(doc, gateUntil, o));
+          third.append(gateChip(doc, gateUntil, o, !!flights));
           entry.element.classList.add("fut-has-flights");
         }
         if (view2.fleet) {
