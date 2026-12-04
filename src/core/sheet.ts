@@ -7,7 +7,8 @@
 /**
  * Every colour a theme may change (DESIGN.md «Theme hooks»), with today's value. The board's tokens come
  * first; then roles shared by several surfaces that are no token of the board: shade (shadows and text
- * halos), glare (white sheen and rules), signal (cyan: own and highlighted rows, reminders), amber.
+ * halos), glare (white sheen and rules), signal (cyan: own and highlighted rows, reminders), amber, tile (the
+ * blue-grey wash of tiles and rules on the game's pages) and veil (the dark wash under labels on game art).
  */
 const THEME_COLORS = {
   bg: '#0F141B', surface: '#1A2230', raised: '#151C26', band: '#152036', 'band-2': '#1C2940', 'band-hover': '#29395A',
@@ -15,7 +16,7 @@ const THEME_COLORS = {
   text: '#ECE6D6', 'text-2': '#D2CCBE', label: '#A9B2BE', muted: '#9AA3AE', quiet: '#8A95A3', 'on-band': '#D3DAE4',
   accent: '#F2D04A', 'accent-hi': '#F7DF7A', 'on-accent': '#1A1606', 'accent-soft': '#2A2614', link: '#8FB4D8', selection: '#5A4E1A',
   ok: '#7BC47F', warn: '#F08A3C', bad: '#EF6A60',
-  shade: '#000000', glare: '#FFFFFF', signal: '#4FD1E8', amber: '#F5B547',
+  shade: '#000000', glare: '#FFFFFF', signal: '#4FD1E8', amber: '#F5B547', tile: '#7896B4', veil: '#0D1522',
 } as const;
 /**
  * Every other value a theme may change. Some are written out in the module styles rather than through
@@ -61,6 +62,16 @@ export const FLAG_COLORS = { watch: '#4FD1E8', target: '#FF7A7A', farm: '#7BC47F
 
 /** Species chips on the Dashboard, one colour each (Nicola: humans green, Rock'tal orange, Mecha blue, Kaelesh violet). */
 export const SPECIES_COLORS = ['#7ED48C', '#F2A15C', '#7DB0F2', '#BB9EF2'] as const;
+
+/** Expedition outcomes, shared by the inbox chips, the journal and Orion (fixed by meaning). */
+export const OUTCOME_COLORS: Record<string, string> & { unknown: string } = {
+  resource: '#4FD1E8', darkmatter: '#B58CDB', ship: '#4FE0B0', nothing: '#8A9BB0', trader: '#F59E4B', item: '#D08A5B', blackhole: '#9AA3AD',
+  early: '#7FA7FF', late: '#E06A6A', pirate: '#F5D547', alien: '#7EE05A', artefact: '#D4A93A', lifeform: '#E07BC8', unknown: '#5B6B80',
+};
+/** Expedition size as game rarity, by size index (0 huge, 1 big, 2 normal): epic purple, rare blue, common grey. */
+export const RARITY_COLORS = ['#B57BFF', '#4AA3FF', '#8A9BB0'] as const;
+/** Chart series: Orion's gains and losses, the journal's ships beside the resources. */
+export const CHART_COLORS = { up: '#3987E5', down: '#E66767', ships: '#2E9E7E' } as const;
 
 /** One colour per score category (player card, side panel of targets), and the fleet's own figure. */
 export const SCORE_COLORS = { total: '#F5B547', economy: '#7FB8FF', research: '#4FE0B0', lifeform: '#E58CDB', military: '#FF7A7A', ships: '#C9D4E2' } as const;
