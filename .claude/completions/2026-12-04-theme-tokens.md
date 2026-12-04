@@ -50,3 +50,18 @@ a main a fine lavoro (eccezione esplicita alla regola di CLAUDE.md). Si aggiorna
   gioco: dashboard, galassia, posta, flotta da guardare con ciascun tema.
 - Aggiornare il branch: `git merge origin/main`, su conflitto di `package.json` tenere la versione del
   branch (> main), poi `npm run build` per `dist/`, mai unire a mano.
+
+## 1.4.0 (branch theme) e #244/#245 su main
+- Lezione: `display` è il carattere di cifre e righe fitte (lista pianeti, Dashboard), misurato sul Barlow
+  stretto; un carattere largo le fa sforare. Su main l'aggancio `heading` (titoli, schede, bottoni) e
+  `zone-shadow`; i temi cambiano solo `heading`, `tests/themes.test.ts` vieta `display`/`display-stretch`.
+- Tema Neon (ispirato a OGame One): vetro blu notte, alone ciano su finestra e riquadri, link viola.
+- Provato in gioco con un Chrome dev a parte (CDP 9224, profilo `~/.cache/future-dev-chrome-theme`,
+  `FUTDEV_CDP_PORT=9224` per dev:eval/shot/reload; tema in `localStorage['__futdev_gm:future:theme']`):
+  pagina e Dashboard nei quattro temi, lista pianeti con lo stesso unico taglio («First of The Sun») di Plancia.
+- Da fare: sulla pagina del gioco Neon e gli altri si vedono poco (solo riga scelta e riquadri laterali);
+  per l'alone sulle righe dei pianeti servirebbe un aggancio in `planet-menu/style.ts` (su main).
+  Riquadri delle ricerche senza immagine: fondo `#16243A` fisso, stona in Terminale.
+- Errore: un collegamento `node_modules` in un worktree è finito in #244 (`.gitignore` copriva solo la
+  cartella); tolto in #245, ora `.gitignore` ha `node_modules` senza barra. Il merge aveva sostituito la
+  cartella di questo worktree: `npm ci`.
