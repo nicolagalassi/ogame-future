@@ -12,7 +12,7 @@
  *   dims nothing and blocks nothing (modules/guide).
  * - No timer, no network: positions follow the player's own scroll, zoom and resize.
  */
-import { WINDOW_TOKENS } from './sheet';
+import { tint, WINDOW_TOKENS } from './sheet';
 import { icon } from './icons';
 import { placeOnViewport, ZOOMED_OUT } from './viewport';
 
@@ -47,7 +47,7 @@ export const CARD_CSS = `
 * { box-sizing: border-box; }
 .card {
   position: fixed; padding: 14px 16px 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 10px 30px ${tint('shade', 60)};
   font: 13px/1.45 var(--body); color: var(--text-2); text-align: left;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -moz-text-size-adjust: none;
   animation: fut-card-in 180ms var(--ease-out);

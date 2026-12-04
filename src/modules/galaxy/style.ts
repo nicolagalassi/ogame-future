@@ -1,4 +1,4 @@
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { tint, WINDOW_TOKENS } from '../../core/sheet';
 /** Galaxy view: summary strip, row marks, debris values, target list and the scores card (prefixed classes). */
 export const GALAXY_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
@@ -55,12 +55,12 @@ export const GALAXY_CSS = `
 #galaxyContent .ctContentRow[class*="filtered_filter_empty"] .galaxyCell { background: var(--bg) !important; }
 #galaxyContent .ctContentRow .cellPlanetName { justify-content: flex-start !important; padding: 0 5px; box-sizing: border-box; }
 #galaxyContent .galaxyRow.fut-g-inactive .galaxyCell { box-shadow: inset 0 0 0 100px rgba(155,227,109,0.06); }
-#galaxyContent .galaxyRow.fut-g-own .galaxyCell { box-shadow: inset 0 0 0 100px rgba(79,209,232,0.07); }
+#galaxyContent .galaxyRow.fut-g-own .galaxyCell { box-shadow: inset 0 0 0 100px ${tint('signal', 7)}; }
 
 /* The position the side bar (or the link) asked for: the planet menu's cyan frame. */
 /* On the cells, not the row: a frame on the row showed between the cells as odd blue brackets. */
-#galaxyContent .galaxyRow.fut-g-hl .galaxyCell { box-shadow: inset 0 0 0 100px rgba(79,209,232,0.10); }
-#galaxyContent .galaxyRow.fut-g-hl .cellPosition { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 100px rgba(79,209,232,0.18); color: var(--accent-hi); }
+#galaxyContent .galaxyRow.fut-g-hl .galaxyCell { box-shadow: inset 0 0 0 100px ${tint('signal', 10)}; }
+#galaxyContent .galaxyRow.fut-g-hl .cellPosition { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 100px ${tint('signal', 18)}; color: var(--accent-hi); }
 
 #galaxyContent .cellPlanetName { position: relative; }
 /* Planet colour: at the right of the name, faint until the row is pointed at or the planet has one. */
@@ -89,7 +89,7 @@ export const GALAXY_CSS = `
 #galaxyContent .cellDebris > a, #galaxyContent .cellDebris .microdebris { position: absolute !important; inset: 0; width: auto !important; height: auto !important; margin: 0 !important; }
 .fut-g-dval { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: var(--text-2); font: 11px/12px Consolas, "JetBrains Mono", monospace; white-space: nowrap; pointer-events: none; }
-.fut-g-dval.big { color: var(--warn); font-weight: 700; text-shadow: 0 0 6px rgba(245, 181, 71, 0.45); }
+.fut-g-dval.big { color: var(--warn); font-weight: 700; text-shadow: 0 0 6px ${tint('amber', 45)}; }
 .fut-g-dval.deep { position: static; display: inline-flex; margin-left: 6px; font-size: 12px; }
 
 `;

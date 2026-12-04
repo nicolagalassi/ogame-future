@@ -1,3 +1,4 @@
+import { SPECIES_COLORS, tint } from '../../core/sheet';
 /** Dashboard styles. They live inside the panel's Shadow DOM, so the game's CSS cannot reach them. */
 export const DASHBOARD_CSS = `
 :host { --panel-w: 1120px; }
@@ -70,7 +71,7 @@ th.num, td.num { text-align: right; }
 .sort { all: unset; cursor: pointer; }
 .sort:hover { color: var(--text); }
 td { padding: 5px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
-tr.moon td { background: rgba(15,20,27,0.35); color: var(--text-2); }
+tr.moon td { background: ${tint('bg', 35)}; color: var(--text-2); }
 tbody tr:hover td { background: var(--hover); }
 td.name a { color: var(--text); text-decoration: none; font-weight: 700; }
 td.name a:hover { color: var(--accent-hi); }
@@ -139,7 +140,7 @@ td.guess { font-style: italic; opacity: 0.7; }
 .matrix.lf td.tech span:not(.pic) { color: var(--text); }
 /* Species chips, one colour each (Nicola: humans green, Rock'tal orange, Mecha blue, Kaelesh violet). */
 .sp-chip { display: inline-block; padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--sp); background: color-mix(in srgb, var(--sp) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp) 40%, transparent); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); white-space: nowrap; }
-.sp-1 { --sp: #7ED48C; } .sp-2 { --sp: #F2A15C; } .sp-3 { --sp: #7DB0F2; } .sp-4 { --sp: #BB9EF2; }
+${SPECIES_COLORS.map((c, i) => `.sp-${i + 1} { --sp: ${c}; }`).join(' ')}
 .matrix.lf th.col { min-width: 0; max-width: none; padding: 6px 0 4px; vertical-align: bottom; }
 /* Upright names, read bottom to top, never cut inside a word; a very long one ends in an ellipsis (full name in the title). */
 .matrix.lf .col-name { display: inline-block; max-height: 104px; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
