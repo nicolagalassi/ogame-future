@@ -3,6 +3,10 @@
 Mappa delle API OGame sfruttabili da PrOGect e di come usarle **in modo leggero e conforme**.
 Ogni endpoint riporta il suo vincolo di conformità **al punto d'uso** (riferimenti a `AGENTS.md`).
 
+> **PrOGect** è un vecchio progetto di Nicola, abbandonato. Il suo codice (`PrOGect.user.js`) resta
+> solo come fonte di dati utili allo sviluppo (endpoint, forme degli URL, harness del browser dev).
+> Future non lo nomina nei testi del gioco né nei commenti del codice pubblicato.
+
 **Fonti:** `AGENTS.md` §1.3/§1.5.1/§4/§6 (autorevoli) · doc `ogame-one/docs/EXTERNALDATAEXPORT.md`
 (verificata live su Singularity `s808-en`, 13.0.0-beta) · endpoint realmente usati in `PrOGect.user.js`.
 
