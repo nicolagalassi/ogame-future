@@ -12,6 +12,7 @@
   "settings.on": "Sì",
   "settings.off": "No",
   "planetMenu.age": "Minuti dall'ultima volta che hai aperto questo pianeta o luna (la sincronizzazione non lo azzera)",
+  "planetMenu.gateWait": "Portale della luna in ricarica: di nuovo pronto alle {time} (stima dal livello del portale)",
   "dash.title": "Dashboard",
   "dash.close": "Chiudi",
   "dash.noData": "nessun dato: premi Sincronizza",

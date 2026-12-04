@@ -12,6 +12,7 @@
   "settings.on": "On",
   "settings.off": "Off",
   "planetMenu.age": "Minutes since you last opened this planet or moon (a sync does not reset it)",
+  "planetMenu.gateWait": "Moon's jump gate recharging: ready again at {time} (estimated from the gate's level)",
   "dash.title": "Dashboard",
   "dash.close": "Close",
   "dash.noData": "no data: press Sync",

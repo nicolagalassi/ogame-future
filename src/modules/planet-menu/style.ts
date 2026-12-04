@@ -154,6 +154,12 @@ ${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: 
 ${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 ${L} .fut-move svg { flex: none; stroke-width: 2.6; }
 ${L} .fut-move-warn { color: var(--warn); }
+/* A jump gate recharging: the gate glyph and the time left in the plan's blue ("not yet"), ticking by the second;
+   the moon's picture greys out until the gate is ready (both layouts). */
+${L} .fut-gate { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-top: 1px; color: var(--link); font: 600 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+${L} .fut-gate svg { flex: none; fill: currentColor; }
+#planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
+#planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { ${L} .fut-flights [hidden] { display: none; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }

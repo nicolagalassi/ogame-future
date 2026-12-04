@@ -20,7 +20,7 @@ import { SCORE_KEY, watchScore, type Score } from './data/score';
 import { HISTORY_KEY, recordDay, type History } from './engines/history';
 import { resetKeys } from './engines/reset';
 import { ptreSaveSpyReport } from './data/ptre';
-import { loadServerDataOnPageLoad } from './data/server-data';
+import { loadServerDataOnPageLoad, SERVER_DATA_KEY, type ServerData } from './data/server-data';
 import { highlightPosition, isGalaxyPage, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
 import { galaxyDrawn, nextInSide, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
 import { DOCK_JOURNAL_KEY, dockJournal, renderDock, type DockJournal } from './modules/dock';
@@ -49,7 +49,8 @@ const SEEN_LEVELS_KEY = 'tech.seen';
 import { isFleetDispatch } from './data/fleet-page';
 import { universeRanks } from './data/universe-ranks';
 import { loadProfiles, renderFleetTools } from './modules/fleet';
-import { watchJumpgate } from './modules/fleet/jumpgate';
+import { gateLevelInList, watchJumpgate } from './modules/fleet/jumpgate';
+import { GATE_KEY, liveTimers, type GateTimers } from './engines/jumpgate';
 import { mountTouchBar, registerActions, setTouchSettings, switchBodyUrl } from './modules/shortcuts';
 import { nextBody, SETTINGS_KEY as FLEET_SETTINGS_KEY } from './engines/fleet';
 import { syncTechList, watchTechPages } from './modules/tech';
@@ -462,6 +463,7 @@ async function bootstrap(): Promise<void> {
       flying: flyingTotal(store.get<Flights | null>(FLIGHTS_KEY, null), Date.now()),
       events: eventsByBody(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
       moves,
+      gates: liveTimers(store.get<GateTimers>(GATE_KEY, {}), Date.now()),
       offset: serverOffset,
       moveClash: new Set(moveViews().filter((v) => v.clash).map((v) => String(v.planetId))),
       settings,
@@ -521,7 +523,12 @@ async function bootstrap(): Promise<void> {
     };
     registerActions(document, store, t, { 'planet.prev': () => go(true), 'planet.next': () => go(false) });
     // Jump gate dialog: keeps the moon's gate reserve at home; its button opens this moon's Regole, where it is set.
-    watchJumpgate(document, store, currentId, t, () => openFutureSettings('bodies'));
+    // Its reply to a jump also starts the recharge clock of both moons, shown in the planet list.
+    watchJumpgate(document, store, currentId, t, () => openFutureSettings('bodies'), {
+      levelOf: (id) => gateLevelInList(document, id) ?? (snapshot?.bodies.find((b) => b.id === id)?.levels['43'] || null),
+      warSpeed: () => store.get<ServerData | null>(SERVER_DATA_KEY, null)?.speedFleetWar || Number(document.querySelector('meta[name="ogame-universe-speed-fleet-war"]')?.getAttribute('content')) || 1,
+      onJump: () => draw(),
+    });
   });
 
   // Building, research, shipyard and defence pages: cost panel and construction plan.

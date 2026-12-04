@@ -23,6 +23,7 @@ import { MISSION_TONES } from '../../core/sheet';
 import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
+import { gateClock, type GateTimers } from '../../engines/jumpgate';
 
 export interface MenuSettings {
   showTotals: boolean;
@@ -96,6 +97,8 @@ export interface PlanetMenuOptions {
   /** Relocations in progress by planet id (data/planet-move), with server time minus local time. */
   moves?: PlanetMoves;
   offset?: number;
+  /** Jump gates recharging (engines/jumpgate): moon id → when it is ready again (local clock). */
+  gates?: GateTimers;
   /** Planet ids whose relocation an own fleet would break (still flying when it lands). */
   moveClash?: Set<string>;
 }
@@ -320,6 +323,57 @@ function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, 
 }
 
 /**
+ * A jump gate recharging (both moons of a jump wait): the gate glyph and the time left, ticking by the
+ * second, on the planet's third line. The moon's picture dims until the gate is ready (markGate).
+ */
+function gateChip(doc: Document, until: number, o: PlanetMenuOptions): HTMLElement {
+  const chip = el(doc, 'span', 'fut-gate');
+  chip.dataset.end = String(until);
+  chip.innerHTML = iconSvg('gate', 11);
+  chip.append(el(doc, 'span', 't', gateClock(until, o.now)));
+  const text = o.t('planetMenu.gateWait', { time: new Date(until).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) });
+  chip.title = text;
+  chip.setAttribute('aria-label', text);
+  return chip;
+}
+
+/** The moon link while its gate recharges: dimmed picture, and the time for screen readers (both layouts). */
+function markGate(doc: Document, moon: HTMLAnchorElement | null, until: number | undefined, o: PlanetMenuOptions): void {
+  if (!moon || !until || until <= o.now) return;
+  moon.classList.add('fut-gate-wait');
+  moon.dataset.futGate = String(until);
+  const sr = el(doc, 'span', 'fut-gate-sr', o.t('planetMenu.gateWait', { time: new Date(until).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) }));
+  moon.append(sr);
+}
+
+/**
+ * Ticks the gate clocks once a second while any is running, then stops. Display only: it reads the
+ * clock and rewrites text already on the page; at zero the chip goes and the moon lights up again.
+ */
+let gateTimer: ReturnType<typeof setInterval> | null = null;
+function startGateClock(doc: Document): void {
+  if (gateTimer !== null || !doc.querySelector('[data-fut-gate]')) return;
+  gateTimer = setInterval(() => {
+    const now = Date.now();
+    doc.querySelectorAll<HTMLElement>('.fut-gate[data-end]').forEach((chip) => {
+      const end = Number(chip.dataset.end);
+      if (end <= now) chip.remove();
+      else chip.querySelector('.t')!.textContent = gateClock(end, now);
+    });
+    doc.querySelectorAll<HTMLElement>('[data-fut-gate]').forEach((moon) => {
+      if (Number(moon.dataset.futGate) > now) return;
+      moon.classList.remove('fut-gate-wait');
+      delete moon.dataset.futGate;
+      moon.querySelector('.fut-gate-sr')?.remove();
+    });
+    if (!doc.querySelector('[data-fut-gate]') && gateTimer !== null) {
+      clearInterval(gateTimer);
+      gateTimer = null;
+    }
+  }, 1000);
+}
+
+/**
  * What is being built on a body: one dot per running queue kind, in OGLight's colours, where the
  * game's wrench was. `building` = the game marks a construction here: when the queues were never
  * read (or are older than it) a single plain dot still says so. Details in the tooltip.
@@ -431,6 +485,11 @@ export function clearPlanetMenu(doc: Document): void {
     .forEach((n) => n.remove());
   doc.querySelectorAll('.fut-name').forEach((wrap) => wrap.replaceWith(...Array.from(wrap.childNodes)));
   doc.querySelectorAll('.fut-row').forEach((n) => n.classList.remove('fut-row', 'fut-current', 'fut-has-flights'));
+  doc.querySelectorAll<HTMLElement>('[data-fut-gate]').forEach((n) => {
+    n.classList.remove('fut-gate-wait');
+    delete n.dataset.futGate;
+  });
+  doc.querySelectorAll('.fut-gate-sr').forEach((n) => n.remove());
 }
 
 /**
@@ -744,6 +803,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   for (const entry of o.entries) {
     markThreat(entry.planetLink, o.events?.get(`${entry.coords}|p`), o);
     markThreat(entry.moonLink, o.events?.get(`${entry.coords}|m`), o);
+    markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : undefined, o);
   }
   for (const entry of roomy ? o.entries : []) {
     setGameTip(entry.planetLink, gameTips);
@@ -764,6 +824,11 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       const moving = o.settings.showMoves === false ? null : moveChip(doc, entry.planetId, o, !!flights);
       if (moving) {
         third.append(moving);
+        entry.element.classList.add('fut-has-flights');
+      }
+      const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
+      if (gateUntil && gateUntil > o.now) {
+        third.append(gateChip(doc, gateUntil, o));
         entry.element.classList.add('fut-has-flights');
       }
       if (view.fleet) {
@@ -844,6 +909,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   if (doc.fonts?.status === 'loading') void doc.fonts.ready.then(fit);
 
   startAgeClock(doc);
+  startGateClock(doc);
   const colonies = (doc.getElementById('countColonies')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   list.before(toolbar(o, colonies));
 
