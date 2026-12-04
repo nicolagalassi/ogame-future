@@ -112,7 +112,7 @@
   "fleet.mission": "Mission",
   "fleet.speed": "Speed",
   "fleet.defaultMission": "Default mission",
-  "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's, as in PrOGect. No position = fleetsave off.",
+  "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's. No position = fleetsave off.",
   "fleet.save": "Save",
   "fleet.saved": "Saved.",
   "fleet.copied": "Copied. Bodies updated: {count}.",

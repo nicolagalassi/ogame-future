@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.0.1
+// @version      1.0.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1670,7 +1670,7 @@
     "fleet.mission": "Missione",
     "fleet.speed": "Velocità",
     "fleet.defaultMission": "Missione di default",
-    "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti, come in PrOGect. Senza posizione il fleetsave è spento.",
+    "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti. Senza posizione il fleetsave è spento.",
     "fleet.save": "Salva",
     "fleet.saved": "Salvato.",
     "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
@@ -2939,7 +2939,7 @@
     "fleet.mission": "Mission",
     "fleet.speed": "Speed",
     "fleet.defaultMission": "Default mission",
-    "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's, as in PrOGect. No position = fleetsave off.",
+    "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's. No position = fleetsave off.",
     "fleet.save": "Save",
     "fleet.saved": "Saved.",
     "fleet.copied": "Copied. Bodies updated: {count}.",

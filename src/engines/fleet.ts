@@ -11,7 +11,7 @@ export interface Reserve {
   resources: Resources;
 }
 
-/** Fleetsave target. Empty galaxy/system = the origin's own (as in PrOGect). */
+/** Fleetsave target. Empty galaxy/system = the origin's own. */
 export interface FleetsaveProfile {
   galaxy: number | null;
   system: number | null;

@@ -1,7 +1,7 @@
 /**
  * Links to the community battle simulators and the combat report converter, built from the
  * report's API key (the code the game itself offers "for a compatible battle simulator").
- * Same tools and URL shapes as OGLight / PrOGect.
+ * Same tools and URL shapes as OGLight.
  *
  * COMPLIANCE (AGENTS.md §1.9): nothing is sent by Future. The player clicks a link that opens the
  * tool in a new tab with the report's API key and, for the simulators, the player's own combat
