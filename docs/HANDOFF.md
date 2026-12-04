@@ -183,7 +183,9 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
 17. **Piano: coda e invio** (2026-11-13, 0.3.59): il trasporto del piano ignora la riserva navi (resta la
     riserva risorse). Superato: dal 2026-11-26 la tiene; dal 2026-12-04 (0.3.240) lo decide il giocatore in
     Impostazioni › Flotta › «Dove valgono le riserve» (navi e risorse separate, anche per Trasporto/Schiera;
-    `reserveFor` in `engines/fleet.ts`); le risorse dei livelli in coda restano sempre, anche con Accentra e Su luna. Clic sul badge del piano nel menu pianeti = finestra Piano per pianeta con quel corpo in
+    `reserveFor` in `engines/fleet.ts`); le risorse dei livelli in coda restano sempre, anche con Accentra e Su luna. Dal 0.3.242 anche Ultima flotta, schieramento di
+    Accentra e i tasti del gioco «tutte le navi / tutte le risorse»; una riga per azione con i chip Navi / Risorse,
+    disegnata da `RESERVE_USES`. Clic sul badge del piano nel menu pianeti = finestra Piano per pianeta con quel corpo in
     cima, evidenziato, aperto, con «Porta tutto» a fuoco (Invio prepara). Vista per pianeta divisa in sezioni:
     Da rifornire (i numeri sono quello che manca = quello che porta il tasto), In arrivo, Risorse non note,
     Pronti (i numeri sono il costo). **Coda del gioco** (`plan.queued`, `releaseQueued` in `engines/planner.ts`):

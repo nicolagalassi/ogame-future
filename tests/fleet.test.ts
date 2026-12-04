@@ -9,6 +9,7 @@ import {
   settingsFrom,
   parseAmount,
   profileFor,
+  RESERVE_USES,
   reserveFor,
   resolveTarget,
   resourcesAfterReserve,
@@ -128,6 +129,14 @@ describe('fleet engine', () => {
     const collect = { ...DEFAULT_SETTINGS, collectIgnoreShips: true };
     expect(reserveFor(r, collect, 'collect', hold)).toEqual(reserve({}, { metal: 107, crystal: 0, deuterium: 1 }));
     expect(reserveFor(r, collect, 'collectDeploy').ships).toEqual({ '203': 4 });
+    expect(reserveFor(r, { ...DEFAULT_SETTINGS, collectDeployIgnoreShips: true }, 'collectDeploy', hold)).toEqual(reserve({}, { metal: 107, crystal: 0, deuterium: 1 }));
+    // «Ultima» has only the ships switch; the game's buttons have both.
+    expect(reserveFor(r, { ...DEFAULT_SETTINGS, lastIgnoreShips: true }, 'last')).toEqual(reserve({}, r.resources));
+    expect(reserveFor(r, { ...DEFAULT_SETTINGS, gameIgnoreShips: true, gameIgnoreResources: true }, 'game')).toEqual(reserve({}));
+    // Every setting of the table exists, off by default, and no two actions share one.
+    const keys = Object.values(RESERVE_USES).flatMap((u) => [u.ships, u.resources]).filter(Boolean);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const k of keys) expect(DEFAULT_SETTINGS[k!]).toBe(false);
   });
 });
 
@@ -578,13 +587,14 @@ describe('shortcuts, last fleet and jump gate', () => {
   it('repeats the last fleet within the reserve', async () => {
     const { prepareLast, snapshotFleet } = await import('../src/modules/fleet/actions');
     const fd = fakeDispatcher();
-    prepareLast(fd, fleetPage(), { reserve: { ships: { '203': 90 }, resources: { metal: 0, crystal: 0, deuterium: 0 } }, save: null }, {
-      ships: { '203': 20, '202': 5 },
-      target: { galaxy: 1, system: 2, position: 3, type: 1 },
-      mission: 3,
-      speed: 50,
-    });
+    const profile = { reserve: { ships: { '203': 90 }, resources: { metal: 0, crystal: 0, deuterium: 0 } }, save: null };
+    const last = { ships: { '203': 20, '202': 5 }, target: { galaxy: 1, system: 2, position: 3, type: 1 }, mission: 3, speed: 50 };
+    prepareLast(fd, fleetPage(), profile, DEFAULT_SETTINGS, last);
     expect(fd.selected).toEqual({ 203: 10, 202: 5 });
+    // With the reserve left aside for «Ultima flotta»: all 20 again.
+    const loose = fakeDispatcher();
+    prepareLast(loose, fleetPage(), profile, { ...DEFAULT_SETTINGS, lastIgnoreShips: true }, last);
+    expect(loose.selected).toEqual({ 203: 20, 202: 5 });
     expect(fd.mission).toBe(3);
     fd.shipsToSend = [{ id: 203, number: 10 }];
     expect(snapshotFleet(fd)).toMatchObject({ ships: { '203': 10 }, mission: 3, speed: 50 });
@@ -1154,6 +1164,14 @@ describe("the game's select-all ships", () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(field(doc, '203')).toBe('5000');
   });
+
+  it('not when the settings leave the ships reserve aside for the game buttons', async () => {
+    const { doc, store } = await setup('https://x/game/index.php?page=ingame&component=fleetdispatch&game-off');
+    store.set('fleet.settings', { gameIgnoreShips: true });
+    doc.getElementById('sendall')!.click();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(field(doc, '203')).toBe('5000');
+  });
 });
 
 describe("the game's all-resources on page 2", () => {
@@ -1168,7 +1186,7 @@ describe("the game's all-resources on page 2", () => {
 
   it('after the button, the cargo leaves the resources reserve home; not in an expedition round', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
-    const run = async (href: string) => {
+    const run = async (href: string, settings: Record<string, unknown> = {}) => {
       const doc = document.implementation.createHTMLDocument();
       doc.body.innerHTML = '<div id="fleetdispatchcomponent"><div id="fleet2"><div id="buttonz"></div><a id="allresources"></a></div></div>';
       const fd = fakeDispatcher();
@@ -1180,6 +1198,7 @@ describe("the game's all-resources on page 2", () => {
       });
       const store = new Store(new MemoryStore(), `res-${href.length}`);
       store.set('fleet.profiles', { 1: { reserve: { ships: {}, resources: { metal: 100_000, crystal: 0, deuterium: 5_000 } } } });
+      store.set('fleet.settings', settings);
       renderFleetTools({ doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string) => k, locale: 'en', href });
       doc.getElementById('allresources')!.click();
       await new Promise((r) => setTimeout(r, 5));
@@ -1187,6 +1206,8 @@ describe("the game's all-resources on page 2", () => {
     };
     expect(await run('https://x/game/index.php?page=ingame&component=fleetdispatch')).toEqual([50_000, 50_000, 14_000]);
     expect(await run('https://x/game/index.php?page=ingame&component=fleetdispatch&futmode=expedition&futfirst=1')).toEqual([150_000, 50_000, 19_000]);
+    // The resources reserve left aside for the game buttons: everything stays loaded.
+    expect(await run('https://x/game/index.php?page=ingame&component=fleetdispatch&off', { gameIgnoreResources: true })).toEqual([150_000, 50_000, 19_000]);
   });
 });
 
