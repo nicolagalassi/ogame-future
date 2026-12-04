@@ -46,7 +46,7 @@ export const CARD_CSS = `
 :host { all: initial; ${WINDOW_TOKENS} }
 * { box-sizing: border-box; }
 .card {
-  position: fixed; padding: 14px 16px 12px; border-radius: 6px; background: var(--raised);
+  position: fixed; padding: 14px 16px 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   font: 13px/1.45 var(--body); color: var(--text-2); text-align: left;
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -moz-text-size-adjust: none;
@@ -58,7 +58,7 @@ export const CARD_CSS = `
 h3 { margin: 0; font: 600 16px/1.25 var(--display); color: var(--text); }
 p { margin: 6px 0 0; }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.b { height: 30px; padding: 0 14px; border: 0; border-radius: 4px; font: 600 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: 600 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
 .ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
 .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); }
 .quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
@@ -76,7 +76,7 @@ const CSS = `${CARD_CSS}
 .veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 .shield { position: fixed; z-index: ${Z}; }
 /* The lit control: a pawn-yellow ring printed around it, nothing over it. */
-.ring { position: fixed; z-index: ${Z + 1}; border-radius: 6px; box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
+.ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
 /* From one control to the next: moving on screen, so it eases in and out. */
 .veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
 .card { z-index: ${Z + 2}; width: 340px; max-width: calc(100vw - 24px); }
@@ -96,7 +96,7 @@ const CSS = `${CARD_CSS}
 .track i.on { background: var(--accent); }
 .count { font: 600 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
-  border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
 .x:hover { color: var(--text); background: var(--band-2); }
 @media (pointer: coarse) { .x { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }

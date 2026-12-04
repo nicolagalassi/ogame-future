@@ -18,8 +18,8 @@ export const TECH_CSS = `
 #technologydetails.fut-tp-unit .content .shipyardSelection label { float: none; display: flex; align-items: center; margin: 0; padding: 0 10px; width: auto;
   border: 0; background: rgba(21,28,38,0.92); color: var(--label); font: 600 condensed 13px/20px var(--display); cursor: pointer; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label::before, #technologydetails.fut-tp-unit .content .shipyardSelection label::after { display: none !important; }
-#technologydetails.fut-tp-unit .content .shipyardSelection label:first-of-type { border-radius: 4px 0 0 4px; }
-#technologydetails.fut-tp-unit .content .shipyardSelection label:last-of-type { border-radius: 0 4px 4px 0; }
+#technologydetails.fut-tp-unit .content .shipyardSelection label:first-of-type { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); }
+#technologydetails.fut-tp-unit .content .shipyardSelection label:last-of-type { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label + input + label { margin-left: 2px; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label:hover { color: var(--text); }
 #technologydetails.fut-tp-unit .content .shipyardSelection input:checked + label { background: rgba(33,43,58,0.96); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
@@ -28,10 +28,10 @@ export const TECH_CSS = `
   display: flex; align-items: center; gap: 4px; }
 #technologydetails.fut-tp-unit .content .build_amount label { display: none; }
 #technologydetails.fut-tp-unit .content .build_amount input, #technologydetails.fut-tp-unit #build_amount { position: static; float: none; flex: 1; min-width: 0; width: auto; height: 26px; margin: 0; padding: 0 6px; box-sizing: border-box;
-  border: 0; border-radius: 4px; background: rgba(21,28,38,0.92) none; color: var(--text); font: 600 condensed 15px var(--display); text-align: right; box-shadow: none; }
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92) none; color: var(--text); font: 600 condensed 15px var(--display); text-align: right; box-shadow: none; }
 #technologydetails.fut-tp-unit #build_amount:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 #technologydetails.fut-tp-unit .content .build_amount .maximum { position: static; float: none; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: auto; height: 26px; margin: 0; padding: 0 4px;
-  background: rgba(21,28,38,0.92) none !important; border: 0; border-radius: 4px; color: var(--label); font: 12px var(--body); cursor: pointer; }
+  background: rgba(21,28,38,0.92) none !important; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--label); font: 12px var(--body); cursor: pointer; }
 #technologydetails.fut-tp-unit .content .build_amount .maximum::before, #technologydetails.fut-tp-unit .content .build_amount .maximum::after { display: none !important; }
 #technologydetails.fut-tp-unit .content .build_amount .maximum:hover { background: rgba(33,43,58,0.96) none !important; color: var(--text); }
 #technologydetails.fut-tp-unit .fut-tp { right: 158px; }
@@ -43,7 +43,7 @@ export const TECH_CSS = `
 .fut-tp { position: absolute; top: 24px; left: 6px; right: 138px; bottom: 6px; display: flex; flex-direction: column; gap: 6px;
   font: 12px/15px var(--body); color: var(--text); text-align: left; }
 /* The ledger, printed on the board: hairlines between rows, figures right-aligned in the board's face. */
-.fut-tp-grid { display: grid; align-content: start; border-radius: 4px; background: rgba(21,28,38,0.92); padding: 2px 0; }
+.fut-tp-grid { display: grid; align-content: start; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92); padding: 2px 0; }
 .fut-tp-grid > span { min-width: 0; padding: 3px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-tp-h { color: var(--label); font: 12px/15px var(--body); text-align: right; }
 .fut-tp-h:first-child { text-align: left; }
@@ -63,7 +63,7 @@ export const TECH_CSS = `
 .fut-tp-miss.fut-tp-none { background: rgba(123,196,127,0.07); }
 .fut-tp-h.fut-tp-miss { color: var(--warn); } .fut-tp-h.fut-tp-none { color: var(--ok); }
 .fut-tp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
-.fut-tp-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; box-sizing: border-box; padding: 0 8px; border: 1px solid transparent; border-radius: 4px;
+.fut-tp-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; box-sizing: border-box; padding: 0 8px; border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1));
   background: rgba(21,28,38,0.92); color: var(--text-2); font: 12px/20px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fut-tp-chip svg { flex: none; color: var(--muted); }
 .fut-tp-energy svg { color: var(--energy); } .fut-tp-start svg { color: var(--accent); }
@@ -78,7 +78,7 @@ export const TECH_CSS = `
    as the board's rung track. Filled pawn yellow to add; outlined with a tick once it is in the plan. */
 .fut-tp-tools { position: absolute; top: 4px; left: 4px; right: 4px; display: flex; gap: 4px; z-index: 2; }
 #technologydetails .fut-tp-btn { height: 26px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 6px; margin: 0;
-  border: 0; border-radius: 4px; background: rgba(21,28,38,0.92); color: var(--text-2); font: 600 condensed 13px var(--display); cursor: pointer; }
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(21,28,38,0.92); color: var(--text-2); font: 600 condensed 13px var(--display); cursor: pointer; }
 #technologydetails .fut-tp-btn:hover:not(:disabled) { background: rgba(33,43,58,0.96); color: var(--text); }
 #technologydetails .fut-tp-btn:disabled { color: var(--quiet); cursor: default; }
 #technologydetails .fut-tp-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -97,7 +97,7 @@ export const TECH_CSS = `
 /* The game's field stays (it is what the game reads to build) but ours is the one shown. */
 #technologydetails .fut-tp-gamefield { display: none !important; }
 #technologydetails .fut-tp-tools .fut-tp-amount { flex: 1; min-width: 0; }
-#technologydetails .fut-tp-tools .fut-tp-amount, #technologydetails .build_amount .fut-tp-amount { flex: 1 0 84px; min-width: 84px; height: 26px; box-sizing: border-box; margin: 0; padding: 0 5px; border: 0; border-radius: 4px;
+#technologydetails .fut-tp-tools .fut-tp-amount, #technologydetails .build_amount .fut-tp-amount { flex: 1 0 84px; min-width: 84px; height: 26px; box-sizing: border-box; margin: 0; padding: 0 5px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
   background: rgba(21,28,38,0.92) none; color: var(--text); font: 600 condensed 15px var(--display); text-align: right; box-shadow: none; }
 #technologydetails .fut-tp-tools .fut-tp-amount:focus, #technologydetails .build_amount .fut-tp-amount:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
 `;
@@ -112,7 +112,7 @@ export const PLANNER_CSS = `
 .okv { color: var(--ok); }
 .groups { display: flex; flex-direction: column; gap: 3px; }
 /* One tile per technology, the planet menu's rows. */
-.group { border: 1px solid var(--line); border-radius: 7px; background: var(--raised); overflow: hidden; }
+.group { border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden; }
 .ghead, .grow { display: grid; grid-template-columns: 28px minmax(0, 1fr) 70px 70px 70px 68px; gap: 8px; align-items: center; padding: 4px 6px; }
 .grow { grid-template-columns: minmax(0, 1fr) 70px 70px 70px 68px; min-height: 26px; padding: 2px 6px 2px 42px; border-top: 1px solid var(--line-soft); background: var(--surface); }
 .ghead.clickable .gname { cursor: pointer; }
@@ -126,7 +126,7 @@ export const PLANNER_CSS = `
 .num { text-align: right; font-family: var(--mono); white-space: nowrap; }
 .num.short { color: var(--warn) !important; }
 .acts { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
-.ib, .x { width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; font: 11px Arial, sans-serif; }
+.ib, .x { width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; font: 11px Arial, sans-serif; }
 .ib:hover { border-color: var(--accent); color: var(--text); }
 .ib.bring { color: var(--warn); }
 .x:hover { border-color: var(--bad); color: var(--bad); }
@@ -141,14 +141,14 @@ export const PLANNER_CSS = `
 .sent { display: inline-flex; color: var(--accent); }
 .okmark { display: inline-flex; width: 22px; justify-content: center; color: var(--ok); }
 /* By planet | by technology. */
-.seg { align-self: flex-start; display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg { align-self: flex-start; display: inline-flex; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; }
 .seg button { height: 26px; padding: 0 12px; border: 0; background: var(--bg); color: var(--muted); font: 12px Arial, sans-serif; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button:hover { color: var(--text); }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
 /* Planet view: one line per planet. Who, what is planned (a picture and a level each, picked with a
    click), what it costs, the one button that brings it. Tiles sit flush, as rows of one list. */
-.groups:has(.group.body) { gap: 0; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.groups:has(.group.body) { gap: 0; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; }
 .group.body { border: 0; border-radius: 0; }
 .group.body + .group.body { border-top: 1px solid var(--line-soft); }
 .group.body .ghead, .group.body .grow { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr) 62px 62px 62px 158px; min-height: 32px; padding: 2px 6px 2px 10px; }
@@ -156,14 +156,14 @@ export const PLANNER_CSS = `
 .group.body .gtitle { display: flex; align-items: center; gap: 5px; font-weight: 700; }
 .group.body .gtitle svg { flex: none; color: var(--muted); }
 .pchips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
-.pchip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px 0 2px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--text-2); font: 12px var(--mono); cursor: pointer; }
+.pchip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px 0 2px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 12px var(--mono); cursor: pointer; }
 .pchip:hover { border-color: var(--accent); color: var(--text); }
 .pchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 700; }
 .group.body .grow { background: var(--surface); border-top: 1px solid var(--line-soft); }
 .group.body .grow .gbody { grid-column: 1 / span 1; }
-.bring-all { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid var(--warn); border-radius: 6px; background: rgba(245, 181, 71, 0.1); color: var(--warn); font: 700 12px Arial, sans-serif; white-space: nowrap; cursor: pointer; }
+.bring-all { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid var(--warn); border-radius: calc(6px * var(--fut-t-round, 1)); background: rgba(245, 181, 71, 0.1); color: var(--warn); font: 700 12px Arial, sans-serif; white-space: nowrap; cursor: pointer; }
 .bring-all:hover { background: rgba(245, 181, 71, 0.2); color: var(--text); }
-button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid transparent; border-radius: 5px; background: none; font: 12px Arial, sans-serif; text-align: left; cursor: pointer; }
+button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; font: 12px Arial, sans-serif; text-align: left; cursor: pointer; }
 button.gbody:hover { border-color: var(--line); color: var(--text); }
 .grow.pick.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .grow.pick.on button.gbody { color: var(--text); font-weight: 700; }
@@ -185,6 +185,6 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
 .pchip.qchip:hover { border-color: var(--line); color: var(--muted); }
 .grow.queued .gbody { align-items: center; padding-left: 2px; color: var(--muted); white-space: nowrap; }
 .grow.queued .gbody > span { white-space: nowrap; }
-.qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--muted); font-size: 10px; white-space: nowrap; }
 @container (max-width: 640px) { .kpis { grid-template-columns: 1fr; } }
 `;

@@ -9,20 +9,20 @@ export const GALAXY_CSS = `
    same surface, dark fields, flat buttons. Nothing is moved or hidden, only its look changes. */
 #galaxycomponent #galaxyHeader {
   box-sizing: border-box; display: flex !important; align-items: center; height: 36px !important; margin: 0 !important; padding: 0 8px !important;
-  border: 1px solid var(--line) !important; border-radius: 7px 7px 0 0 !important; background: var(--raised) !important;
+  border: 1px solid var(--line) !important; border-radius: calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)) 0 0 !important; background: var(--raised) !important;
 }
 #galaxycomponent #galaxyHeader form { display: flex; align-items: center; gap: 3px; width: 100%; margin: 0; }
 #galaxycomponent #galaxyHeader .galaxy_icons { flex: none; float: none !important; margin: 0 !important; }
 #galaxycomponent #galaxyHeader .galaxy_icons.solarsystem { margin-left: 6px !important; }
 #galaxycomponent #galaxyHeader input {
   box-sizing: border-box; float: none !important; width: 46px !important; height: 24px !important; margin: 0 !important; padding: 0 4px !important;
-  border: 1px solid var(--line) !important; border-radius: 5px !important; background: var(--bg) !important; color: var(--text) !important;
+  border: 1px solid var(--line) !important; border-radius: calc(5px * var(--fut-t-round, 1)) !important; background: var(--bg) !important; color: var(--text) !important;
   font: 700 13px/22px Consolas, "JetBrains Mono", monospace !important; text-align: center; box-shadow: none !important;
 }
 #galaxycomponent #galaxyHeader input:focus { outline: none; border-color: var(--accent) !important; }
 #galaxycomponent #galaxyHeader .btn_blue {
   box-sizing: border-box; float: none !important; display: inline-flex !important; align-items: center; gap: 5px; height: 24px !important; margin: 0 !important; padding: 0 10px !important;
-  border: 1px solid var(--accent-line) !important; border-radius: 5px !important; background: var(--accent-soft) !important; box-shadow: none !important; text-shadow: none !important;
+  border: 1px solid var(--accent-line) !important; border-radius: calc(5px * var(--fut-t-round, 1)) !important; background: var(--accent-soft) !important; box-shadow: none !important; text-shadow: none !important;
   color: var(--text) !important; font: 700 11px/22px Verdana, Arial, sans-serif !important; white-space: nowrap; cursor: pointer;
 }
 #galaxycomponent #galaxyHeader .btn_blue:hover { border-color: var(--accent) !important; background: #16344A !important; }
@@ -33,15 +33,15 @@ export const GALAXY_CSS = `
 #galaxycomponent #galaxyHeader .systembuttons .btn_blue { min-width: 0; padding: 0 6px !important; font-weight: 400 !important; overflow: hidden; }
 .fut-g-bar {
   box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 28px; margin: 0 0 6px; padding: 4px 10px;
-  border: 1px solid var(--line); border-top: 0; border-radius: 0 0 7px 7px; background: var(--bg);
+  border: 1px solid var(--line); border-top: 0; border-radius: 0 0 calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)); background: var(--bg);
   font: 11px/16px Verdana, Arial, sans-serif; color: var(--text-2); text-align: left;
 }
 /* The game's rows under the table (fleets in the system, colonised planets, legend): the same quiet strip. */
 #galaxyContent .galaxyRow.ctGalaxyFleetInfo, #galaxyContent .galaxyRow.ctGalaxyFooter {
   box-sizing: border-box; background: var(--bg) !important; border: 1px solid var(--line) !important; color: var(--label) !important;
 }
-#galaxyContent .galaxyRow.ctGalaxyFleetInfo { border-bottom: 0 !important; border-radius: 7px 7px 0 0; margin-top: 6px; }
-#galaxyContent .galaxyRow.ctGalaxyFooter { border-radius: 0 0 7px 7px; }
+#galaxyContent .galaxyRow.ctGalaxyFleetInfo { border-bottom: 0 !important; border-radius: calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)) 0 0; margin-top: 6px; }
+#galaxyContent .galaxyRow.ctGalaxyFooter { border-radius: 0 0 calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)); }
 #galaxyContent .galaxyRow.ctGalaxyFooter #colonized { color: var(--label) !important; }
 .fut-g-bar b { color: var(--text); font-family: Consolas, "JetBrains Mono", monospace; }
 .fut-g-muted { color: var(--muted); }
@@ -51,7 +51,7 @@ export const GALAXY_CSS = `
 /* Dark table, as OGLight: flat dark cells on an almost black table, empty positions darker still.
    Row marks are inset shadows, so they sit over the cell's own background. */
 #galaxycomponent .galaxyTable, #galaxyContent .expeditionDebrisSlotBox { background: var(--bg) !important; }
-#galaxyContent .ctContentRow .galaxyCell { background: linear-gradient(192deg, var(--line-soft), var(--bg) 70%) !important; border-radius: 2px !important; }
+#galaxyContent .ctContentRow .galaxyCell { background: linear-gradient(192deg, var(--line-soft), var(--bg) 70%) !important; border-radius: calc(2px * var(--fut-t-round, 1)) !important; }
 #galaxyContent .ctContentRow[class*="filtered_filter_empty"] .galaxyCell { background: var(--bg) !important; }
 #galaxyContent .ctContentRow .cellPlanetName { justify-content: flex-start !important; padding: 0 5px; box-sizing: border-box; }
 #galaxyContent .galaxyRow.fut-g-inactive .galaxyCell { box-shadow: inset 0 0 0 100px rgba(155,227,109,0.06); }
@@ -74,7 +74,7 @@ export const GALAXY_CSS = `
 #galaxyContent .cellPlayerName > pre { order: -1; flex: none; margin: 0; }
 #galaxyContent .cellPlayerName > .playerName { flex: 0 1 auto; min-width: 0; }
 .fut-g-rank {
-  margin-left: auto; flex: none; padding: 0 2px; border: 0; border-radius: 3px; background: none;
+  margin-left: auto; flex: none; padding: 0 2px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: none;
   color: var(--muted); font: 10px/14px Consolas, "JetBrains Mono", monospace; text-decoration: none; cursor: pointer;
 }
 .fut-g-rank:hover { background: var(--line); color: var(--text); }
