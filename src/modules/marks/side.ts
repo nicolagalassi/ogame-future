@@ -32,7 +32,7 @@ import { FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, noteP
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
-import { OSYNC_PULLS_KEY, OSYNC_SCOPES, osyncConnected, osyncHours, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncHours, type OsyncPull, type OsyncScope } from '../../data/ostats-sync';
+import { OSYNC_ORIGIN, OSYNC_PULLS_KEY, OSYNC_SCOPES, osyncConnected, osyncHours, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncHours, type OsyncPull, type OsyncScope } from '../../data/ostats-sync';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 
@@ -249,8 +249,9 @@ summary.cols:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
 .foot.osync { align-items: center; margin-top: 4px; }
-.foot.osync .mini { flex: none; min-height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--label); font: inherit; cursor: pointer; }
-.foot.osync .mini:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.foot.osync > span { flex: 1; }
+.foot.osync .mini { display: inline-flex; align-items: center; text-decoration: none; flex: none; min-height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--label); font: inherit; cursor: pointer; }
+.foot.osync .mini:hover:not(:disabled), .foot.osync a.mini:focus-visible { color: var(--text); border-color: var(--accent); }
 .foot.osync .mini:disabled { opacity: .5; cursor: progress; }
 kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
@@ -641,7 +642,14 @@ function osyncLine(o: SideOptions, id: number): HTMLElement | null {
   update.disabled = osyncBusy.has(id);
   update.title = t('osync.updateHint');
   update.addEventListener('click', () => pullOstats(o, id, true));
-  line.append(label, update);
+  // The site of OStats Sync, where the teams' data lives (asked by Nicola, 2026-12-05): a plain link in a new
+  // tab, no request of ours. Here and not among the actions, whose seven labels would no longer fit.
+  const site = h(doc, 'a', 'mini', 'sync.ostats.eu');
+  site.href = `${OSYNC_ORIGIN}/`;
+  site.target = '_blank';
+  site.rel = 'noopener noreferrer';
+  site.title = t('osync.siteHint');
+  line.append(label, update, site);
   return line;
 }
 
