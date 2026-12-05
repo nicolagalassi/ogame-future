@@ -232,6 +232,8 @@
   "plan.empty": "Der Plan ist leer. Öffne ein Gebäude oder eine Forschung und nutze „Planen“.",
   "plan.grandTotal": "Gesamtkosten des Plans",
   "tech.rangeShort": "{from}→{to}",
+  "tech.packsShort": "{n} Pakete",
+  "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
   "tech.discountShort": "−{pct}%",
   "fleet.foodShort": "Nahrung ignorieren",
   "fleet.foodHint": "Nahrung bleibt bei jeder Flotte auf dem Planeten, auch mit den Knöpfen des Spiels.",

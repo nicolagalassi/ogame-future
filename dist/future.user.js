@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.9.2
+// @version      1.10.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2152,6 +2152,8 @@
     "plan.empty": "Il piano è vuoto. Apri un edificio o una ricerca e usa «Pianifica».",
     "plan.grandTotal": "Costo totale del piano",
     "tech.rangeShort": "{from}→{to}",
+    "tech.packsShort": "{n} pacchetti",
+    "tech.packs": "Vale {msu} MSU (3:2:1) = {n} Pacchetti Metallo. Un pacchetto vale un giorno di produzione di metallo dell'account: {day}.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignora cibo",
     "fleet.foodHint": "Il cibo resta sul pianeta in ogni flotta, anche con i tasti del gioco.",
@@ -3521,6 +3523,8 @@
     "plan.empty": "The plan is empty. Open a building or research and use “Plan”.",
     "plan.grandTotal": "Total plan cost",
     "tech.rangeShort": "{from}→{to}",
+    "tech.packsShort": "{n} packages",
+    "tech.packs": "Worth {msu} MSU (3:2:1) = {n} Metal Packages. One package is one day of the account's metal production: {day}.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignore food",
     "fleet.foodHint": "Food stays on the planet in every fleet, also with the game's own buttons.",
@@ -4890,6 +4894,8 @@
     "plan.empty": "Le plan est vide. Ouvrez un bâtiment ou une recherche et utilisez « Planifier ».",
     "plan.grandTotal": "Coût total du plan",
     "tech.rangeShort": "{from}→{to}",
+    "tech.packsShort": "{n} paquets",
+    "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignorer la nourriture",
     "fleet.foodHint": "La nourriture reste sur la planète dans chaque flotte, même avec les boutons du jeu.",
@@ -6259,6 +6265,8 @@
     "plan.empty": "Der Plan ist leer. Öffne ein Gebäude oder eine Forschung und nutze „Planen“.",
     "plan.grandTotal": "Gesamtkosten des Plans",
     "tech.rangeShort": "{from}→{to}",
+    "tech.packsShort": "{n} Pakete",
+    "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Nahrung ignorieren",
     "fleet.foodHint": "Nahrung bleibt bei jeder Flotte auf dem Planeten, auch mit den Knöpfen des Spiels.",
@@ -14836,6 +14844,11 @@ ${key}`;
   // src/engines/account.ts
   var KEYS3 = ["metal", "crystal", "deuterium"];
   var msu2 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+  var metalPackages = (cost, metalPerDay2) => metalPerDay2 > 0 ? msu2(cost) / metalPerDay2 : null;
+  var metalPerDay = (snapshot) => {
+    const day = (snapshot?.bodies ?? []).reduce((s, b) => s + b.production.metal, 0) * 24;
+    return day > 0 ? day : null;
+  };
   var FLYING = [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 218, 219];
   function fleetValue(body) {
     let total = 0;
@@ -20613,7 +20626,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const bar = el7(doc, "div", "fut-toolbar");
     if (colonies) bar.title = colonies;
     const fmt = (n) => formatUnits(n, o.locale);
-    const msu4 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+    const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
       const b = el7(doc, "button", "fut-cell");
       b.type = "button";
@@ -20630,7 +20643,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       else b.disabled = true;
       bar.append(b);
     };
-    const perDay = o.snapshot ? msu4(totals(o.snapshot, o.now).perHour) * 24 : null;
+    const perDay = o.snapshot ? msu3(totals(o.snapshot, o.now).perHour) * 24 : null;
     cell("dashboard", t("bar.prod"), perDay === null ? "—" : `+${fmt(perDay)}`, perDay === null ? "" : t("bar.msuDay"), "", `${t("dash.title")}${perDay === null ? "" : ` · ${t("bar.dashHint")}`}`, o.onOpenDashboard);
     const count2 = o.planCount ?? 0;
     const gap = o.planGap;
@@ -20971,7 +20984,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const perHour = base3.perHour;
       const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
       const stock2 = { metal: base3.stock.metal + fly.metal, crystal: base3.stock.crystal + fly.crystal, deuterium: base3.stock.deuterium + fly.deuterium };
-      const msu4 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+      const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
       const box = el7(doc, "div", "fut-totals");
       box.setAttribute("role", "table");
       const row2 = (cls, cells, glyph2) => {
@@ -21000,8 +21013,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       line(o.t("res.deuterium"), stock2.deuterium, perHour.deuterium, "fut-d", "deuterium");
       const plain2 = (r) => r.metal + r.crystal + r.deuterium;
       if (o.settings.totalView === "sum") line(o.t("totals.sum"), plain2(stock2), plain2(perHour), "fut-msu", "total");
-      else line("MSU", msu4(stock2), msu4(perHour), "fut-msu", "total");
-      const flyTotal = o.settings.totalView === "sum" ? plain2(fly) : msu4(fly);
+      else line("MSU", msu3(stock2), msu3(perHour), "fut-msu", "total");
+      const flyTotal = o.settings.totalView === "sum" ? plain2(fly) : msu3(fly);
       if (flyTotal > 0) {
         row2("fut-flyrow", [o.t("totals.flying"), formatUnits(flyTotal, o.locale), ""], "transport");
         const r = box.lastElementChild;
@@ -23477,7 +23490,6 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     const running = listLevel !== void 0 && built !== void 0 && listLevel > built;
     return { level: running ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
   }
-  var msu3 = (c) => c.metal + c.crystal * 1.5 + c.deuterium * 3;
   function button2(doc, cls, html, title, onClick) {
     const b = el8(doc, "button", cls);
     b.type = "button";
@@ -23500,6 +23512,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     start: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
     sat: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2 9h5v6H2zM17 9h5v6h-5zM7 12h2M15 12h2M12 9V5"/></svg>',
     lab: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>',
+    pack: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>',
     pop: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8M18.5 15c1.5.9 2.3 2.6 2.6 5"/></svg>'
   };
   var ROW_ICON = {
@@ -23512,7 +23525,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     const { doc, t, locale } = o;
     const g = el8(doc, "div", "fut-tp-grid");
     g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
-    const band = (col) => col.short ? msu3(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
+    const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
     g.append(el8(doc, "span", "fut-tp-h"));
     view2.heads.forEach((h8, i) => g.append(el8(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
     const rows = RES.filter(([key]) => view2.cols.some((c) => !c.short && c.cost[key] > 0));
@@ -23535,7 +23548,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     }
     g.append(el8(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
     for (const col of view2.cols) {
-      const v = msu3(col.cost);
+      const v = msu2(col.cost);
       if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
       else g.append(cell(v, `${col.cls ?? ""} fut-tp-msu fut-tp-total`));
     }
@@ -23547,6 +23560,13 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     c.append(el8(doc, "span", "", text));
     c.title = title;
     return c;
+  }
+  function packChip(o, cost) {
+    const day = o.metalPerDay?.() ?? null;
+    const n = day === null ? null : metalPackages(cost, day);
+    if (n === null || day === null) return null;
+    const v = n < 0.05 ? `<${0.1.toLocaleString(o.locale)}` : n.toLocaleString(o.locale, { maximumFractionDigits: n < 10 ? 1 : 0, minimumFractionDigits: n < 10 ? 1 : 0 });
+    return chip(o.doc, ICON.pack, o.t("tech.packsShort", { n: v }), o.t("tech.packs", { msu: groupInt(Math.round(msu2(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) }), "fut-tp-pack");
   }
   function timeChip(o, text, totalMs, title) {
     const now = Date.now();
@@ -23751,6 +23771,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const gain = iasProduction(to, eco) - from;
           row2.append(chip(doc, "", t("tech.iasShort", { v: formatUnits(gain, locale) }), t("tech.ias", { from: groupInt(from, locale), to: groupInt(from + gain, locale), level: to }), "fut-tp-ias"));
         }
+        const pack = packChip(o, total);
+        if (pack) row2.append(pack);
         if (start2.discount > 5e-4) row2.append(chip(doc, "", t("tech.discountShort", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
         box.replaceChildren(grid(o, view2, have !== null), row2);
       };
@@ -23797,6 +23819,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const sat = satelliteChip(o, 0, details.amountInput);
           if (sat) row2.append(sat);
         }
+        const pack = packChip(o, total);
+        if (pack) row2.append(pack);
         box.replaceChildren(grid(o, view2, have !== null), row2);
       };
       const input = details.amountInput;
@@ -26845,6 +26869,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         energy: () => readCurrentEnergy(document),
         maxTemp: currentMaxTemperature(document),
         onPlanChange: () => draw(),
+        metalPerDay: () => metalPerDay(snapshot),
         // Research network: lab levels from the last sync (no network call here).
         labs: () => {
           const planets = (snapshot?.bodies ?? []).filter((b) => b.type === "planet");

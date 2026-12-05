@@ -62,6 +62,19 @@ describe('account engine', () => {
   });
 });
 
+describe('Metal Packages', () => {
+  it('values a cost in days of the account metal production, at 3:2:1', async () => {
+    const { metalPackages, metalPerDay } = await import('../src/engines/account');
+    const body = (metal: number) => ({ production: { metal, crystal: 0, deuterium: 0 } }) as never;
+    expect(metalPerDay({ bodies: [body(1000), body(500), body(0)] })).toBe(36000);
+    expect(metalPerDay({ bodies: [] })).toBeNull();
+    expect(metalPerDay(null)).toBeNull();
+    // 12,000 + 8,000 × 1.5 + 4,000 × 3 = 36,000 MSU = one day.
+    expect(metalPackages({ metal: 12000, crystal: 8000, deuterium: 4000 }, 36000)).toBe(1);
+    expect(metalPackages({ metal: 1, crystal: 0, deuterium: 0 }, 0)).toBeNull();
+  });
+});
+
 describe('to-check alerts on a grown account', () => {
   it('lists what is ready first, keeps idle planets only with something to do, and flags stock left lying', () => {
     const entries = readPlanetList(document);

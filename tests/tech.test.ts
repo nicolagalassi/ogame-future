@@ -220,6 +220,25 @@ describe('tech panel', () => {
     expect(box.parentElement!.classList.contains('content')).toBe(true);
   });
 
+  it('prices the levels picked in Metal Packages (one day of account metal production, 3:2:1)', () => {
+    const raw = rawCost(1, 31);
+    const html = techPage({ id: 1, built: 30, shown: { metal: raw.metal, crystal: raw.crystal } });
+    const { o } = setup(html);
+    document.getElementById('technologydetails_content')!.innerHTML = html;
+    const value = raw.metal + raw.crystal * 1.5;
+    renderTechPanel({ ...o, metalPerDay: () => value / 4 }, readTechDetails(document)!);
+    const pack = () => document.querySelector('.fut-tp-pack')!;
+    expect(pack().textContent).toBe('4,0 pacchetti');
+    expect(pack().getAttribute('title')).toContain('Pacchetti Metallo');
+    btn(2).click();
+    const range = rangeCost(1, 31, 32);
+    // 4 packages for level 31 alone; 31→32 is past ten, so whole packages.
+    expect(pack().textContent).toBe(`${Math.round((range.metal + range.crystal * 1.5) / (value / 4))} pacchetti`);
+    // No sync yet: no chip.
+    renderTechPanel(o, readTechDetails(document)!);
+    expect(document.querySelector('.fut-tp-pack')).toBeNull();
+  });
+
   it('prints the hour the build would end if started now, for the range too', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 28, 12, 0));

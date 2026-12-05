@@ -77,6 +77,7 @@ import { installFonts } from './core/fonts';
 import { applyTheme, isThemeId, THEME_KEY, type ThemeId } from './themes';
 import { markFirstRun, showWelcome, welcomeDue } from './modules/welcome';
 import { SIM_KEY, simTool } from './engines/sim-links';
+import { metalPerDay } from './engines/account';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
 
 /**
@@ -549,7 +550,7 @@ async function bootstrap(): Promise<void> {
 
   // Building, research, shipyard and defence pages: cost panel and construction plan.
   if (currentId) safely('tech', () => {
-    const techOptions = { doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(),
+    const techOptions = { doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(), metalPerDay: () => metalPerDay(snapshot),
       // Research network: lab levels from the last sync (no network call here).
       labs: () => {
         const planets = (snapshot?.bodies ?? []).filter((b) => b.type === 'planet');

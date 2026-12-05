@@ -232,6 +232,8 @@
   "plan.empty": "Le plan est vide. Ouvrez un bâtiment ou une recherche et utilisez « Planifier ».",
   "plan.grandTotal": "Coût total du plan",
   "tech.rangeShort": "{from}→{to}",
+  "tech.packsShort": "{n} paquets",
+  "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
   "tech.discountShort": "−{pct}%",
   "fleet.foodShort": "Ignorer la nourriture",
   "fleet.foodHint": "La nourriture reste sur la planète dans chaque flotte, même avec les boutons du jeu.",
