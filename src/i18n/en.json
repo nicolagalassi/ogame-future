@@ -1153,6 +1153,8 @@
   "osync.sheetNever": "OStats Sync: no answer yet for this player",
   "osync.sheetErr": "OStats Sync: no valid answer (HTTP {status}) at {time}",
   "osync.sheetHint": "Asked each time the sheet opens; not again within two minutes, so from {next}. «Update» asks at once.",
+  "osync.goneAll": "OStats has all {n} of their planets",
+  "osync.goneAllHint": "OStats Sync just gave as many planets as the API lists: the team knows where they are now. These are the positions left, useful only to follow a move.",
   "osync.update": "Update",
   "osync.updateHint": "Ask OStats now for this player's planets your teams saw",
   "osync.last": "Last OStats answer about planets",

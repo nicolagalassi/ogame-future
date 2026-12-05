@@ -88,6 +88,40 @@ describe('OStats Sync on the player sheet', () => {
     closeSide(document, store);
   });
 
+  it('folds «Non più suoi» under one line when OStats has as many planets as the API lists', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet5');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    const when = new Date(Date.now() - 60_000).toISOString();
+    // Another player than the tests above: the sheet's public API answer stays cached for the page.
+    // The API still lists 1:300:6, the galaxy showed it empty; the player moved it to 3:40:5 (OStats knows).
+    const api = '<?xml version="1.0"?><playerData id="9" name="Ann" timestamp="1"><positions></positions><planets><planet id="1" name="Home" coords="1:300:4"/><planet id="2" name="Lost" coords="1:300:6"/></planets></playerData>';
+    store.set(POSITIONS_KEY, { '1:300:6': { player: 0, name: '', moon: false, debris: 0, act: [null, null], at: Date.now() - 3_600_000 } });
+    let roster = [{ coords: '1:300:4', captured_at: when }, { coords: '3:40:5', captured_at: when }];
+    const cross = vi.fn(async () => new Response(JSON.stringify(roster)));
+    const guard = new NetworkGuard(vi.fn(async () => new Response(api)), location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    const o = { doc: document, store, guard, t, locale: 'it' };
+    openSide(o, { player: 9 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelector('details.pl.gone')).not.toBeNull());
+    const fold = root().querySelector<HTMLDetailsElement>('details.pl.gone')!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')!.textContent).toBe('Non più suoi · 1 · OStats ha tutti i suoi 2 pianeti');
+    // Unfolded by a click, it stays open through a redraw.
+    fold.open = true;
+    fold.dispatchEvent(new Event('toggle'));
+    openSide(o, {});
+    expect(root().querySelector<HTMLDetailsElement>('details.pl.gone')!.open).toBe(true);
+    // OStats with fewer planets than the API: the old positions may help find one, shown as before.
+    roster = [{ coords: '1:300:4', captured_at: when }];
+    root().querySelector<HTMLButtonElement>('.foot.osync button')!.click();
+    await vi.waitFor(() => expect(root().querySelector('div.pl.gone')).not.toBeNull());
+    expect(root().querySelector('details.pl.gone')).toBeNull();
+    closeSide(document, store);
+  });
+
   it('says nothing about OStats when the account is not connected', async () => {
     resetSideCache();
     const store = new Store(new MemoryStore(), 'osheet2');

@@ -1153,6 +1153,8 @@
   "osync.sheetNever": "OStats Sync : pas encore de réponse pour ce joueur",
   "osync.sheetErr": "OStats Sync : pas de réponse valide (HTTP {status}) à {time}",
   "osync.sheetHint": "Demandées à chaque ouverture de la fiche ; pas de nouveau dans les deux minutes, donc dès {next}. « Mettre à jour » demande tout de suite.",
+  "osync.goneAll": "OStats a ses {n} planètes",
+  "osync.goneAllHint": "OStats Sync vient de donner autant de planètes que l’API en liste : l’équipe sait où elles sont maintenant. Ce sont les positions quittées, utiles seulement pour suivre un déplacement.",
   "osync.update": "Mettre à jour",
   "osync.updateHint": "Demander tout de suite à OStats les planètes de ce joueur vues par vos équipes",
   "osync.last": "Dernière réponse d’OStats sur les planètes",

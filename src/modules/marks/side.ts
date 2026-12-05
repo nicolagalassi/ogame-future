@@ -77,10 +77,13 @@ let uni: UniversePlayers | null = null;
 /** OStats Sync in this page: the sheets asking now, and how many positions each answer added or changed. */
 const osyncBusy = new Set<number>();
 const osyncAdded = new Map<number, number>();
+/** Players whose folded «No longer theirs» the player unfolded in this page. */
+const goneOpen = new Set<number>();
 /** Test helper: forget the statuses read in this page. */
 export function resetSideCache(): void {
   osyncBusy.clear();
   osyncAdded.clear();
+  goneOpen.clear();
   loadingSince = 0;
   uni = null;
   ranksLoading = false;
@@ -226,6 +229,12 @@ a.act:hover { background: var(--hover); }
 /* No longer the player's: a quieter list of its own under the planets. */
 .pl.gone { margin-top: 10px; }
 .pl.gone .cols { display: block; line-height: 24px; }
+summary.cols { cursor: pointer; list-style: none; }
+summary.cols::-webkit-details-marker { display: none; }
+summary.cols::before { content: '▸'; display: inline-block; width: 12px; color: var(--label); }
+details[open] > summary.cols::before { content: '▾'; }
+summary.cols .synced { color: var(--label); font-weight: 400; }
+summary.cols:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
@@ -241,7 +250,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 @container (max-width: 350px) {
   .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
   .pl .idx, .pl .pn { display: none; }
-  .pl .cols > :first-child, .pl .cols > :nth-child(3) { display: none; }
+  .pl:not(.gone) .cols > :first-child, .pl:not(.gone) .cols > :nth-child(3) { display: none; }
   .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
   .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -819,9 +828,22 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   // apart, under the list, with the API's name, until the API's next list drops them.
   const gone = gonePlanetsOf(id, data, positions);
   if (gone.length) {
-    const box = h(doc, 'div', 'pl gone');
-    const head = h(doc, 'div', 'cols', t('marks.gone', { n: gone.length }));
+    // When OStats Sync's last answer holds as many planets as the API lists, the team already knows where they
+    // all are now: the old positions only matter to find a moved planet, so they fold under one line (Nicola,
+    // 2026-12-05). Unfolded by a click, kept so through redraws in this page.
+    const pull = osyncConnected(store) ? store.get<Record<string, OsyncPull>>(OSYNC_PULLS_KEY, {})[String(id)] : undefined;
+    const apiCount = (data.planets ?? []).length;
+    const synced = pull?.status === 200 && apiCount > 0 && pull.planets >= apiCount;
+    const box = h(doc, synced ? 'details' : 'div', 'pl gone');
+    const head = h(doc, synced ? 'summary' : 'div', 'cols', t('marks.gone', { n: gone.length }));
     head.title = t('marks.goneHint');
+    if (synced) {
+      head.append(h(doc, 'span', 'synced', ` · ${t('osync.goneAll', { n: pull.planets })}`));
+      head.title = t('osync.goneAllHint');
+      const details = box as HTMLDetailsElement;
+      details.open = goneOpen.has(id);
+      details.addEventListener('toggle', () => (details.open ? goneOpen.add(id) : goneOpen.delete(id)));
+    }
     box.append(head);
     for (const g of gone) {
       const row = h(doc, 'div', `row${g.coords.startsWith(`${here}:`) ? ' active' : ''}`);
