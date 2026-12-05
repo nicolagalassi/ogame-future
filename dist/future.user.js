@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.7.1
+// @version      1.7.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2927,6 +2927,8 @@
     "osync.sheetNever": "OStats Sync: ancora nessuna risposta per questo giocatore",
     "osync.sheetErr": "OStats Sync: nessuna risposta valida (HTTP {status}) alle {time}",
     "osync.sheetHint": "Si chiedono a ogni apertura della scheda; riaprendola entro due minuti no, di nuovo dalle {next}. «Aggiorna» chiede subito.",
+    "osync.goneAll": "OStats ha tutti i suoi {n} pianeti",
+    "osync.goneAllHint": "OStats Sync ha appena dato tanti pianeti quanti ne elenca l'API: il team sa dove sono ora. Queste sono le posizioni lasciate, utili solo per seguire uno spostamento.",
     "osync.update": "Aggiorna",
     "osync.updateHint": "Chiede subito a OStats i pianeti di questo giocatore visti dai tuoi team",
     "osync.last": "Ultima risposta di OStats sui pianeti",
@@ -4267,6 +4269,8 @@
     "osync.sheetNever": "OStats Sync: no answer yet for this player",
     "osync.sheetErr": "OStats Sync: no valid answer (HTTP {status}) at {time}",
     "osync.sheetHint": "Asked each time the sheet opens; not again within two minutes, so from {next}. «Update» asks at once.",
+    "osync.goneAll": "OStats has all {n} of their planets",
+    "osync.goneAllHint": "OStats Sync just gave as many planets as the API lists: the team knows where they are now. These are the positions left, useful only to follow a move.",
     "osync.update": "Update",
     "osync.updateHint": "Ask OStats now for this player's planets your teams saw",
     "osync.last": "Last OStats answer about planets",
@@ -5607,6 +5611,8 @@
     "osync.sheetNever": "OStats Sync : pas encore de réponse pour ce joueur",
     "osync.sheetErr": "OStats Sync : pas de réponse valide (HTTP {status}) à {time}",
     "osync.sheetHint": "Demandées à chaque ouverture de la fiche ; pas de nouveau dans les deux minutes, donc dès {next}. « Mettre à jour » demande tout de suite.",
+    "osync.goneAll": "OStats a ses {n} planètes",
+    "osync.goneAllHint": "OStats Sync vient de donner autant de planètes que l’API en liste : l’équipe sait où elles sont maintenant. Ce sont les positions quittées, utiles seulement pour suivre un déplacement.",
     "osync.update": "Mettre à jour",
     "osync.updateHint": "Demander tout de suite à OStats les planètes de ce joueur vues par vos équipes",
     "osync.last": "Dernière réponse d’OStats sur les planètes",
@@ -6947,6 +6953,8 @@
     "osync.sheetNever": "OStats Sync: noch keine Antwort zu diesem Spieler",
     "osync.sheetErr": "OStats Sync: keine gültige Antwort (HTTP {status}) um {time}",
     "osync.sheetHint": "Bei jedem Öffnen des Blatts gefragt; nicht erneut innerhalb von zwei Minuten, also ab {next}. «Aktualisieren» fragt sofort.",
+    "osync.goneAll": "OStats hat alle {n} Planeten",
+    "osync.goneAllHint": "OStats Sync hat eben so viele Planeten geliefert, wie die API listet: das Team weiß, wo sie jetzt sind. Das sind die verlassenen Positionen, nur nützlich, um einem Umzug zu folgen.",
     "osync.update": "Aktualisieren",
     "osync.updateHint": "OStats sofort nach den Planeten dieses Spielers fragen, die deine Teams gesehen haben",
     "osync.last": "Letzte Antwort von OStats zu Planeten",
@@ -9446,6 +9454,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var uni = null;
   var osyncBusy = /* @__PURE__ */ new Set();
   var osyncAdded = /* @__PURE__ */ new Map();
+  var goneOpen = /* @__PURE__ */ new Set();
   var ranksLoading = false;
   var STATUS_ORDER = ["banned", "vacation", "longinactive", "inactive", "outlaw", "admin"];
   var SCORE_LOOK = [
@@ -9582,6 +9591,12 @@ a.act:hover { background: var(--hover); }
 /* No longer the player's: a quieter list of its own under the planets. */
 .pl.gone { margin-top: 10px; }
 .pl.gone .cols { display: block; line-height: 24px; }
+summary.cols { cursor: pointer; list-style: none; }
+summary.cols::-webkit-details-marker { display: none; }
+summary.cols::before { content: '▸'; display: inline-block; width: 12px; color: var(--label); }
+details[open] > summary.cols::before { content: '▾'; }
+summary.cols .synced { color: var(--label); font-weight: 400; }
+summary.cols:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
@@ -9597,7 +9612,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 @container (max-width: 350px) {
   .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
   .pl .idx, .pl .pn { display: none; }
-  .pl .cols > :first-child, .pl .cols > :nth-child(3) { display: none; }
+  .pl:not(.gone) .cols > :first-child, .pl:not(.gone) .cols > :nth-child(3) { display: none; }
   .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
   .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -10069,9 +10084,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (osync) scroll.append(osync);
     const gone = gonePlanetsOf(id, data, positions);
     if (gone.length) {
-      const box = h(doc, "div", "pl gone");
-      const head = h(doc, "div", "cols", t("marks.gone", { n: gone.length }));
+      const pull = osyncConnected(store) ? store.get(OSYNC_PULLS_KEY, {})[String(id)] : void 0;
+      const apiCount = (data.planets ?? []).length;
+      const synced = pull?.status === 200 && apiCount > 0 && pull.planets >= apiCount;
+      const box = h(doc, synced ? "details" : "div", "pl gone");
+      const head = h(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
       head.title = t("marks.goneHint");
+      if (synced) {
+        head.append(h(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
+        head.title = t("osync.goneAllHint");
+        const details = box;
+        details.open = goneOpen.has(id);
+        details.addEventListener("toggle", () => details.open ? goneOpen.add(id) : goneOpen.delete(id));
+      }
       box.append(head);
       for (const g of gone) {
         const row2 = h(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);

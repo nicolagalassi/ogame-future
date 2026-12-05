@@ -1153,6 +1153,8 @@
   "osync.sheetNever": "OStats Sync: ancora nessuna risposta per questo giocatore",
   "osync.sheetErr": "OStats Sync: nessuna risposta valida (HTTP {status}) alle {time}",
   "osync.sheetHint": "Si chiedono a ogni apertura della scheda; riaprendola entro due minuti no, di nuovo dalle {next}. «Aggiorna» chiede subito.",
+  "osync.goneAll": "OStats ha tutti i suoi {n} pianeti",
+  "osync.goneAllHint": "OStats Sync ha appena dato tanti pianeti quanti ne elenca l'API: il team sa dove sono ora. Queste sono le posizioni lasciate, utili solo per seguire uno spostamento.",
   "osync.update": "Aggiorna",
   "osync.updateHint": "Chiede subito a OStats i pianeti di questo giocatore visti dai tuoi team",
   "osync.last": "Ultima risposta di OStats sui pianeti",

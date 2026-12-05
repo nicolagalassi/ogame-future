@@ -79,6 +79,9 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- «Non più suoi» piegato (2026-12-05, 1.7.2): se l'ultima risposta di OStats ha almeno tanti pianeti quanti ne
+  elenca l'API, la sezione è un `<details>` chiuso («· OStats ha tutti i suoi N pianeti»). Nicola: le posizioni
+  lasciate servono solo per trovare un pianeta spostato.
 - OStats, risposta vera (2026-12-05, 1.7.1): le righe hanno `captured_at` e non `player_id` (15 righe, 0 lette
   prima della correzione). I pianeti si chiedono a ogni apertura della scheda, non di nuovo entro due minuti (Nicola:
   niente limite orario). `activity_min`, `moon_activity_min` e `debris` arrivano ma Future non li usa ancora.
