@@ -12,6 +12,7 @@ utili allo sviluppo (endpoint, URL, harness), ma Future non lo nomina nei testi 
 - Repo: `nicolagalassi/ogame-future`.
 - Tutto è su `main`. Ogni lavoro parte da un ramo `claude/<argomento>`, PR in bozza, merge su `main` (versione alzata a ogni push).
 - Accentra (1.2.0, Nicola, 2026-12-04): niente più «Una volta sola verso» nel menu; dopo C o V un clic su un pianeta o una luna della lista pianeti riprepara lo stesso invio verso quel corpo per il giro (la luna principale resta). `pickArmed` / `collectActive` in `modules/fleet/index.ts`; solo pagina 1.
+- Pianifica (1.10.0, Nicola, 2026-12-05): chip col costo in Pacchetti Metallo (MSU 3:2:1 / un giorno di produzione di metallo dell'account, come in OValue).
 - Rottamatore (1.1.0, Nicola, 2026-12-04): «Da dove» ha «Tutta la flotta» (le navi di tutti i corpi sommate, senza satelliti, crawler e difese); «Deposito» sceglie il pianeta il cui deposito riceve il ritorno (salvato; automatico = il pianeta di partenza, da una luna il suo pianeta, dalla flotta unita il primo pianeta); la resa arriva al 100%.
 - Versioni SemVer dalla 1.0.0 (2026-12-04, pubblicazione finale; prima 0.3.0–0.3.246 solo con l'ultimo numero): regole in `CLAUDE.md`.
 - Storico: le prime sei PR erano impilate così:
