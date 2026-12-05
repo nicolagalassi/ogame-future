@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.7.2
+// @version      1.8.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -374,7 +374,8 @@
     "POST me/game-identity": "the game account this device is (universe, nickname, player id), right after connecting",
     "DELETE auth/userscript/self": "disconnecting this device, on the player's click",
     "GET ingest/player-planets": "a player's planets known to the player's teams, when the player opens that player's sheet",
-    "POST ingest/spy-report": "one spy report the player chose to send to their teams (the spy table's send button)"
+    "POST ingest/spy-report": "one spy report the player chose to send to their teams (the spy table's send button)",
+    "GET ingest/target-notes": "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list"
   };
   var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
   function redactUrl(url) {
@@ -556,6 +557,21 @@
     deps.store.delete(OSYNC_PLANETS_AT_KEY);
     if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, "user-sync", { method: "DELETE", headers: authed(token) }).catch(() => null);
   }
+  function activityOf(min) {
+    if (min === null || min === void 0 || min === "" || !Number.isFinite(Number(min)) || Number(min) < 0) return "?";
+    const m = Number(min);
+    return m < 15 ? "*" : m < 60 ? Math.floor(m) : null;
+  }
+  function debrisOf(d) {
+    if (typeof d === "number" || typeof d === "string") return Number.isFinite(Number(d)) && Number(d) >= 0 ? Math.round(Number(d)) : null;
+    if (d && typeof d === "object") {
+      const o = d;
+      const parts = "total" in o ? [o.total] : Object.values(o);
+      const sum = parts.reduce((a, v) => a + (Number.isFinite(Number(v)) ? Number(v) : 0), 0);
+      return Math.round(sum);
+    }
+    return null;
+  }
   function parseOsyncPlanets(data, playerId) {
     const list = rowsOf(data);
     const out = [];
@@ -566,7 +582,9 @@
       const when = raw.captured_at ?? raw.timestamp_iso ?? raw.seen_at ?? raw.last_seen_at ?? raw.last_seen ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
       const at = typeof when === "number" ? when < 1e12 ? when * 1e3 : when : Date.parse(String(when ?? ""));
       if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
-      out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
+      const moon = raw.has_moon === true || raw.moon === true;
+      const debris = debrisOf(raw.debris);
+      out.push({ coords, playerId: owner, moon, at, act: [activityOf(raw.activity_min), moon ? activityOf(raw.moon_activity_min) : null], ...debris === null ? {} : { debris } });
     }
     return out;
   }
@@ -609,6 +627,46 @@
     const fields = first && typeof first === "object" ? Object.keys(first) : data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
     note({ at: now, status: res.status, rows: rows.length, planets: planets.length }, fields.slice(0, 20));
     return res.ok ? planets : null;
+  }
+  var OSYNC_TARGETS_LAST_KEY = "ostatsSync.targetsLast";
+  function parseOsyncTargets(data) {
+    const d = data;
+    const list = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
+    const out = [];
+    const seen2 = /* @__PURE__ */ new Set();
+    for (const raw of list) {
+      if (!raw || typeof raw !== "object") continue;
+      const id = Number(raw.player_id ?? raw.target_player_id ?? raw.targetPlayerId ?? raw.playerId);
+      if (!Number.isInteger(id) || id <= 0 || seen2.has(id)) continue;
+      seen2.add(id);
+      const name = String(raw.player_name ?? raw.playerName ?? raw.label ?? raw.name ?? "").trim().slice(0, 40);
+      const note = String(raw.notes_md ?? raw.notesMd ?? raw.note ?? raw.notes ?? "");
+      out.push({ id, name, note });
+    }
+    return out;
+  }
+  async function osyncTargets(deps) {
+    const token = deps.store.get(OSYNC_TOKEN_KEY, "");
+    const universe = osyncUniverse(deps.host);
+    if (!token || !universe || !deps.guard.canReachOstatsSync) return { ok: false, message: "no-token", targets: [] };
+    const now = deps.now?.() ?? Date.now();
+    let res;
+    try {
+      res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/target-notes?${new URLSearchParams({ universe })}`, "user-sync", { method: "GET", headers: authed(token) });
+    } catch {
+      deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: 0, rows: 0, targets: 0, fields: [] });
+      return { ok: false, message: "net", targets: [] };
+    }
+    if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+    const data = res.ok ? await res.json().catch(() => null) : null;
+    const d = data;
+    const rows = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
+    const targets = res.ok ? parseOsyncTargets(data) : [];
+    const first = rows[0];
+    const fields = first && typeof first === "object" ? Object.keys(first) : d && typeof d === "object" && !Array.isArray(d) ? Object.keys(d) : [];
+    deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: res.status, rows: rows.length, targets: targets.length, fields: fields.slice(0, 20) });
+    if (!res.ok) return { ok: false, message: res.status === 401 ? "no-token" : `HTTP ${res.status}`, targets: [] };
+    return { ok: true, message: "", targets };
   }
   function units(kind, value, list) {
     const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
@@ -2903,7 +2961,7 @@
     "exp.raidTargets": "Bersagli migliori",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano. È lo stesso servizio a cui si collegano OGameOne, OGLight, Infinity e AGR.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano. È lo stesso servizio a cui si collegano OGameOne, OGLight, Infinity e AGR.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
     "osync.account": "Account OStats",
     "osync.offHint": "Apre OStats in una nuova scheda: accedi e conferma. Il codice torna qui da solo; se non torna, copialo e incollalo qui sotto.",
     "osync.open": "Collega",
@@ -2929,6 +2987,15 @@
     "osync.sheetHint": "Si chiedono a ogni apertura della scheda; riaprendola entro due minuti no, di nuovo dalle {next}. «Aggiorna» chiede subito.",
     "osync.goneAll": "OStats ha tutti i suoi {n} pianeti",
     "osync.goneAllHint": "OStats Sync ha appena dato tanti pianeti quanti ne elenca l'API: il team sa dove sono ora. Queste sono le posizioni lasciate, utili solo per seguire uno spostamento.",
+    "mark.flag.ostats": "OStats (team)",
+    "osync.targetsSync": "Scarica da OStats",
+    "osync.targetsSyncHint": "Porta qui la bacheca bersagli dei tuoi team su OStats, con le note. Solo lettura: Future non invia niente.",
+    "osync.targetsSynced": "Il team ha {n} bersagli su OStats; {added} nuovi qui.",
+    "osync.notesTaken": "{n} note prese.",
+    "osync.notesDiffer": "{n} note diverse dalle tue, lasciate com'erano.",
+    "osync.targetsFailed": "OStats non ha dato i bersagli: {message}",
+    "osync.targetsLast": "Ultima risposta di OStats sui bersagli",
+    "osync.targetsLastLine": "{when}: HTTP {status}, {rows} righe, {targets} bersagli letti.",
     "osync.update": "Aggiorna",
     "osync.updateHint": "Chiede subito a OStats i pianeti di questo giocatore visti dai tuoi team",
     "osync.last": "Ultima risposta di OStats sui pianeti",
@@ -4245,7 +4312,7 @@
     "exp.raidTargets": "Best targets",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it. OGameOne, OGLight, Infinity and AGR connect to the same service.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it. OGameOne, OGLight, Infinity and AGR connect to the same service.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
     "osync.account": "OStats account",
     "osync.offHint": "Opens OStats in a new tab: log in and confirm. The code comes back here by itself; if it does not, copy it and paste it below.",
     "osync.open": "Connect",
@@ -4271,6 +4338,15 @@
     "osync.sheetHint": "Asked each time the sheet opens; not again within two minutes, so from {next}. «Update» asks at once.",
     "osync.goneAll": "OStats has all {n} of their planets",
     "osync.goneAllHint": "OStats Sync just gave as many planets as the API lists: the team knows where they are now. These are the positions left, useful only to follow a move.",
+    "mark.flag.ostats": "OStats (team)",
+    "osync.targetsSync": "Bring from OStats",
+    "osync.targetsSyncHint": "Brings your OStats teams' target board here, with its notes. Reading only: Future sends nothing.",
+    "osync.targetsSynced": "The team has {n} targets on OStats; {added} new here.",
+    "osync.notesTaken": "{n} notes taken.",
+    "osync.notesDiffer": "{n} notes differ from yours, left as they were.",
+    "osync.targetsFailed": "OStats gave no targets: {message}",
+    "osync.targetsLast": "Last OStats answer about targets",
+    "osync.targetsLastLine": "{when}: HTTP {status}, {rows} rows, {targets} targets read.",
     "osync.update": "Update",
     "osync.updateHint": "Ask OStats now for this player's planets your teams saw",
     "osync.last": "Last OStats answer about planets",
@@ -5587,7 +5663,7 @@
     "exp.raidTargets": "Meilleures cibles",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent. OGameOne, OGLight, Infinity et AGR se connectent au même service.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent. OGameOne, OGLight, Infinity et AGR se connectent au même service.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
     "osync.account": "Compte OStats",
     "osync.offHint": "Ouvre OStats dans un nouvel onglet : connectez-vous et confirmez. Le code revient ici tout seul ; sinon, copiez-le et collez-le ci-dessous.",
     "osync.open": "Connecter",
@@ -5613,6 +5689,15 @@
     "osync.sheetHint": "Demandées à chaque ouverture de la fiche ; pas de nouveau dans les deux minutes, donc dès {next}. « Mettre à jour » demande tout de suite.",
     "osync.goneAll": "OStats a ses {n} planètes",
     "osync.goneAllHint": "OStats Sync vient de donner autant de planètes que l’API en liste : l’équipe sait où elles sont maintenant. Ce sont les positions quittées, utiles seulement pour suivre un déplacement.",
+    "mark.flag.ostats": "OStats (équipe)",
+    "osync.targetsSync": "Récupérer d’OStats",
+    "osync.targetsSyncHint": "Apporte ici le tableau des cibles de vos équipes OStats, avec les notes. Lecture seule : Future n’envoie rien.",
+    "osync.targetsSynced": "L’équipe a {n} cibles sur OStats ; {added} nouvelles ici.",
+    "osync.notesTaken": "{n} notes reprises.",
+    "osync.notesDiffer": "{n} notes différentes des vôtres, laissées telles quelles.",
+    "osync.targetsFailed": "OStats n’a pas donné les cibles : {message}",
+    "osync.targetsLast": "Dernière réponse d’OStats sur les cibles",
+    "osync.targetsLastLine": "{when} : HTTP {status}, {rows} lignes, {targets} cibles lues.",
     "osync.update": "Mettre à jour",
     "osync.updateHint": "Demander tout de suite à OStats les planètes de ce joueur vues par vos équipes",
     "osync.last": "Dernière réponse d’OStats sur les planètes",
@@ -6929,7 +7014,7 @@
     "exp.raidTargets": "Beste Ziele",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen. OGameOne, OGLight, Infinity und AGR verbinden sich mit demselben Dienst.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen. OGameOne, OGLight, Infinity und AGR verbinden sich mit demselben Dienst.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
     "osync.account": "OStats-Konto",
     "osync.offHint": "Öffnet OStats in einem neuen Tab: anmelden und bestätigen. Der Code kommt von selbst hierher; sonst kopiere ihn und füge ihn unten ein.",
     "osync.open": "Verbinden",
@@ -6955,6 +7040,15 @@
     "osync.sheetHint": "Bei jedem Öffnen des Blatts gefragt; nicht erneut innerhalb von zwei Minuten, also ab {next}. «Aktualisieren» fragt sofort.",
     "osync.goneAll": "OStats hat alle {n} Planeten",
     "osync.goneAllHint": "OStats Sync hat eben so viele Planeten geliefert, wie die API listet: das Team weiß, wo sie jetzt sind. Das sind die verlassenen Positionen, nur nützlich, um einem Umzug zu folgen.",
+    "mark.flag.ostats": "OStats (Team)",
+    "osync.targetsSync": "Von OStats holen",
+    "osync.targetsSyncHint": "Holt das Zielbrett deiner OStats-Teams mit den Notizen hierher. Nur lesen: Future sendet nichts.",
+    "osync.targetsSynced": "Das Team hat {n} Ziele auf OStats; {added} neu hier.",
+    "osync.notesTaken": "{n} Notizen übernommen.",
+    "osync.notesDiffer": "{n} Notizen weichen von deinen ab, unverändert gelassen.",
+    "osync.targetsFailed": "OStats hat keine Ziele geliefert: {message}",
+    "osync.targetsLast": "Letzte Antwort von OStats zu Zielen",
+    "osync.targetsLastLine": "{when}: HTTP {status}, {rows} Zeilen, {targets} Ziele gelesen.",
     "osync.update": "Aktualisieren",
     "osync.updateHint": "OStats sofort nach den Planeten dieses Spielers fragen, die deine Teams gesehen haben",
     "osync.last": "Letzte Antwort von OStats zu Planeten",
@@ -8089,7 +8183,8 @@
   }
 
   // src/engines/marks.ts
-  var FLAGS = ["watch", "target", "farm", "danger", "friend", "trade", "ptre"];
+  var FLAGS = ["watch", "target", "farm", "danger", "friend", "trade", "ptre", "ostats"];
+  var NOTE_MAX = 500;
   var MARKS_KEY = "marks";
   var RECENT_MAX = 30;
   var EMPTY_MARKS = { players: {}, recent: [], lastFlag: "watch" };
@@ -8120,11 +8215,33 @@
     }
     return { marks: { ...m, players }, added };
   }
+  function mergeOsyncTargets(m, targets, now) {
+    const players = { ...m.players };
+    let added = 0;
+    let notes2 = 0;
+    let differ = 0;
+    for (const { id, name, note } of targets) {
+      if (!(id > 0)) continue;
+      const key = String(id);
+      const mine = players[key];
+      const next = mine ? { ...mine, ...name && mine.name !== name ? { name } : {} } : { flag: "ostats", name, at: now };
+      if (!mine) added++;
+      const text = note.trim().slice(0, NOTE_MAX);
+      if (text) {
+        if (!next.note) {
+          next.note = text;
+          notes2++;
+        } else if (next.note !== text) differ++;
+      }
+      players[key] = next;
+    }
+    return { marks: { ...m, players }, added, notes: notes2, differ };
+  }
   function notePlayer(m, id, note) {
     const mark = m.players[String(id)];
     if (!mark) return m;
     const next = { ...mark };
-    const text = note.trim().slice(0, 500);
+    const text = note.trim().slice(0, NOTE_MAX);
     if (text) next.note = text;
     else delete next.note;
     return { ...m, players: { ...m.players, [String(id)]: next } };
@@ -8311,7 +8428,7 @@
   var tokens = (...names) => names.map((k) => `--${k}: ${themed(k)};`).join(" ");
   var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
   var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
-  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", farm: "#7BC47F", danger: "#F5B547", friend: "#7FB8FF", trade: "#B58CDB", ptre: "#3FC9A0" };
+  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", farm: "#7BC47F", danger: "#F5B547", friend: "#7FB8FF", trade: "#B58CDB", ptre: "#3FC9A0", ostats: "#E5975C" };
   var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
   var OUTCOME_COLORS = {
     resource: "#4FD1E8",
@@ -8551,6 +8668,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     trade: '<path d="M2.5 6.2h12.3V2.6L21.5 8l-6.7 5.4V9.8H2.5z"/><path d="M21.5 17.8H9.2v3.6L2.5 16l6.7-5.4v3.6h12.3z" opacity=".6"/>',
     // PTRE: the team, three heads side by side.
     ptre: '<circle cx="12" cy="7.2" r="3.2"/><path d="M5.6 20.5c.6-4.2 3.1-6.6 6.4-6.6s5.8 2.4 6.4 6.6z"/><circle cx="4.9" cy="9.4" r="2.3" opacity=".6"/><circle cx="19.1" cy="9.4" r="2.3" opacity=".6"/><path d="M.8 18.6c.4-3 2-4.7 4.1-4.7 1 0 1.9.3 2.6 1-1.2 1.1-2 2.6-2.4 4.4H.8zM23.2 18.6c-.4-3-2-4.7-4.1-4.7-1 0-1.9.3-2.6 1 1.2 1.1 2 2.6 2.4 4.4h4.3z" opacity=".6"/>',
+    // OStats: the team's stats, three bars.
+    ostats: '<rect x="3" y="12.5" width="4.6" height="8.5" rx="1.2"/><rect x="9.7" y="7.5" width="4.6" height="13.5" rx="1.2"/><rect x="16.4" y="3" width="4.6" height="18" rx="1.2" opacity=".6"/>',
     none: '<rect x="4.2" y="2" width="2.2" height="20" rx="1.1"/><path d="M6.4 3.2h13.4l-3.3 4.9 3.3 4.9H6.4z" opacity=".6"/>'
   };
   function markIcon(doc, flag, size = 14) {
@@ -8646,7 +8765,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const m = readMarks(store);
       const current3 = m.players[String(id)]?.flag;
       if (e.shiftKey) return set2(current3 === m.lastFlag ? null : m.lastFlag);
-      const items = [...FLAGS.filter((f) => f !== "ptre" || current3 === "ptre" || teamKeyOf(store)), null].map((flag) => {
+      const offered = (f) => (f !== "ptre" || current3 === "ptre" || !!teamKeyOf(store)) && (f !== "ostats" || current3 === "ostats" || osyncConnected(store));
+      const items = [...FLAGS.filter(offered), null].map((flag) => {
         const it = doc.createElement("button");
         it.type = "button";
         it.setAttribute("role", "menuitemradio");
@@ -9245,6 +9365,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const mine = db[p.coords];
       if (!/^\d+:\d+:\d+$/.test(p.coords) || !(p.playerId > 0) || !(p.at > 0) || p.at > now + PTRE_MARGIN) continue;
       if (mine?.player === p.playerId) {
+        if (p.act && p.at > mine.at) {
+          next ?? (next = { ...db });
+          const seen2 = { ...mine, moon: mine.moon || p.moon, act: p.act, debris: p.debris ?? mine.debris, at: p.at, [source]: true };
+          delete seen2.ptre;
+          next[p.coords] = seen2;
+          continue;
+        }
         if (p.moon && !mine.moon && p.at > mine.at) {
           next ?? (next = { ...db });
           next[p.coords] = { ...mine, moon: true };
@@ -9253,7 +9380,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       if (mine && p.at <= mine.at + PTRE_MARGIN) continue;
       next ?? (next = { ...db });
-      next[p.coords] = { player: p.playerId, name: "", moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, [source]: true };
+      next[p.coords] = { player: p.playerId, name: "", moon: p.moon, debris: p.debris ?? mine?.debris ?? 0, act: p.act ?? [null, null], at: p.at, [source]: true };
     }
     return next;
   }
@@ -9450,6 +9577,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var ptreFrame = "week";
   var ptreAnswers = /* @__PURE__ */ new Map();
   var ptreSync = null;
+  var osyncSync = null;
   var sheetData = /* @__PURE__ */ new Map();
   var uni = null;
   var osyncBusy = /* @__PURE__ */ new Set();
@@ -9777,8 +9905,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const chips = h(doc, "div", "chips");
     const counts = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
     const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
+    const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
     for (const f of [...FLAGS, "recent"]) {
       if (f === "ptre" && !ptre && !counts.ptre) continue;
+      if (f === "ostats" && !osync && !counts.ostats) continue;
       const b = h(doc, "button", "chip");
       b.type = "button";
       b.title = t(f === "recent" ? "marks.recent" : `mark.flag.${f}`);
@@ -9808,6 +9938,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const rankOf = (id) => ranks?.ranks[String(id)]?.[0] ?? cache[String(id)]?.scores.total?.rank ?? null;
     const byRank2 = (a, b) => (rankOf(a.id) ?? Infinity) - (rankOf(b.id) ?? Infinity) || a.name.localeCompare(b.name);
     if (view2.flagTab === "ptre" && ptre) side.append(ptreSyncBar(o, ptre));
+    if (view2.flagTab === "ostats" && osync) side.append(osyncSyncBar(o));
     const list = view2.flagTab === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === view2.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank2);
     if (!list.length) {
       scroll.append(h(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
@@ -9856,7 +9987,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen2 || seen2.ptre || seen2.ostats || now - seen2.at > HOUR2) {
+    if (!seen2 || seen2.ptre || value === "?" || now - seen2.at > HOUR2) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -10198,6 +10329,38 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (profile) link(t("ptre.profile"), profile);
     if (links.childElementCount) box.append(links);
     return box;
+  }
+  function osyncSyncBar(o) {
+    const { doc, t, store } = o;
+    const bar = h(doc, "div", "psync");
+    const b = h(doc, "button");
+    b.type = "button";
+    b.append(icon(doc, "swap", 13), h(doc, "span", "", t("osync.targetsSync")));
+    b.title = t("osync.targetsSyncHint");
+    if (osyncSync?.busy) b.setAttribute("aria-busy", "true");
+    b.addEventListener("click", () => {
+      if (osyncSync?.busy) return;
+      osyncSync = { busy: true, ok: true, text: "" };
+      refreshSide();
+      void osyncTargets({ guard: o.guard, store, host: doc.location.host }).catch(() => ({ ok: false, message: "net", targets: [] })).then((r) => {
+        if (r.ok) {
+          const m = mergeOsyncTargets(readMarks2(store), r.targets, Date.now());
+          store.set(MARKS_KEY, m.marks);
+          const parts = [t("osync.targetsSynced", { n: r.targets.length, added: m.added }), m.notes ? t("osync.notesTaken", { n: m.notes }) : "", m.differ ? t("osync.notesDiffer", { n: m.differ }) : ""];
+          osyncSync = { busy: false, ok: true, text: parts.filter(Boolean).join(" ") };
+        } else {
+          osyncSync = { busy: false, ok: false, text: t("osync.targetsFailed", { message: r.message === "no-token" ? t("osync.noToken") : r.message }) };
+        }
+        refreshSide();
+      });
+    });
+    bar.append(b);
+    if (osyncSync && !osyncSync.busy) {
+      const m = h(doc, "span", `msg${osyncSync.ok ? "" : " err"}`, osyncSync.text);
+      m.setAttribute("role", "status");
+      bar.append(m);
+    }
+    return bar;
   }
   function ptreSyncBar(o, ptre) {
     const { doc, t, store } = o;
@@ -18346,6 +18509,14 @@ input.field { width: 190px; }
           if (lastPull.fields.length) box2.append(el9("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
         }
         rows.push(box2);
+        const lastTargets = store.get(OSYNC_TARGETS_LAST_KEY, null);
+        if (lastTargets) {
+          const tbox = el9("div", "notes fut-ptre-errors");
+          const when = new Date(lastTargets.at).toLocaleString(doc.documentElement.lang || "it", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          tbox.append(el9("b", "", t("osync.targetsLast")), el9("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
+          if (lastTargets.fields.length) tbox.append(el9("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
+          rows.push(tbox);
+        }
       }
       return rows;
     };
@@ -20389,7 +20560,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!gameCards.has(link) || !gameCards.get(link)) gameCards.set(link, readGameCard(link));
     return gameCards.get(link) ?? null;
   }
-  function activityOf(entry, moon, o) {
+  function activityOf2(entry, moon, o) {
     const now = Date.now();
     const lines = [];
     const ev = o.events?.get(`${entry.coords}|${moon ? "m" : "p"}`);
@@ -20421,7 +20592,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const body = id ? byId.get(id) : void 0;
       const pic = link.querySelector(moon ? "img.icon-moon" : "img.planetPic");
       const name = (moon ? pic?.getAttribute("alt") || body?.name : entry.name) || entry.name;
-      return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf(entry, moon, o) }, { t: o.t, techName: techName2, parts });
+      return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf2(entry, moon, o) }, { t: o.t, techName: techName2, parts });
     };
   }
   function renderPlanetMenu(o) {

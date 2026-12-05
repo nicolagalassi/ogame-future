@@ -79,6 +79,8 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- 1.8.1 (2026-12-05): la 1.8.0 era su main senza `dist` ricostruito (commit fatto prima del build). `check:push`
+  ora fallisce se il `dist` ricostruito differisce da quello del commit.
 - OStats, attività e bacheca (2026-12-05, 1.8.0): le righe dei pianeti di OStats portano attività e detriti
   (`SeenActivity` ammette '?' = non noto). Nuova bandierina `ostats` con la sua lista nel pannello laterale e
   «Scarica da OStats» (GET target-notes, sola lettura): i nuovi bersagli prendono la bandierina OStats, una nota del
