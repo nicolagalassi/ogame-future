@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.9.0
+// @version      1.9.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2019,7 +2019,7 @@
     "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrofisica",
     "dash.movesNone": "Servono i livelli delle miniere: premi Sincronizza.",
-    "dash.movesHint": "Come gli ammortamenti di InfoCompte: miniere, plasma e nuova colonia (astrofisica + attrezzatura media di un pianeta) per giorni di ritorno ai tassi scelti; ogni passo conta i precedenti. Non conta energia né sconti delle forme di vita.",
+    "dash.movesHint": "Miniere, plasma e nuova colonia (astrofisica + attrezzatura media di un pianeta) per giorni di ritorno ai tassi scelti; ogni passo conta i precedenti. Non conta energia né sconti delle forme di vita.",
     "mine.metal": "Miniera di metallo",
     "mine.crystal": "Miniera di cristallo",
     "mine.deuterium": "Sintetizzatore di deuterio",
@@ -2064,13 +2064,13 @@
     "fleet.expCalc": "Massimo del gioco: {value}",
     "fleet.auto": "automatico",
     "fleet.expeditionExtras": "Aggiungi 1 sonda e 1 pathfinder",
-    "settings.expBigHint": "Una nave da battaglia in più nella spedizione. Automatica = la più grossa che hai; se quella scelta manca, si usa la più grossa.",
+    "settings.expBigHint": "Una nave da battaglia in più; Automatica = la più grossa che hai.",
     "fleet.biggestShip": "Automatica: la più grossa",
     "fleet.expeditionBig": "Nave grande",
     "fleet.expeditionHint": "Automatico = il massimo che una spedizione può riportare (classe, velocità universo, bonus classe). Puoi scrivere un valore fisso (es. 150M) o una percentuale (es. 50%).",
     "fleet.repeatTitle": "Ripeti",
     "fleet.repeat": "Dopo l'invio passa al pianeta o luna successivo, già pronto",
-    "fleet.repeatHint": "Vale per Luna, Trasporto, Schiera, Spedizione e Fleetsave. L'invio resta sempre un tuo click; il giro si ferma quando torna al primo.",
+    "fleet.repeatHint": "Per Luna, Trasporto, Schiera, Spedizione e Fleetsave; invii sempre tu.",
     "fleet.repeatShort": "Ripeti",
     "fleet.speedAsk.q": "Velocità {pct}% anche per i prossimi fleetsave del giro?",
     "fleet.speedAsk.yes": "Sì",
@@ -2392,7 +2392,7 @@
     "move.bellOff": "Togli l'avviso di un'ora prima",
     "settings.remindNoSupport": "Questo browser non mostra notifiche dalle pagine: resta l'avviso nella pagina.",
     "settings.remindBlocked": "Il browser ha bloccato le notifiche per questo sito: riattivale dalle impostazioni del sito (icona a sinistra dell'indirizzo).",
-    "settings.remindDesktopHint": "Quando scade una campanella che hai messo tu, oltre all'avviso nella pagina arriva la notifica del browser sul computer. Solo con la pagina del gioco aperta; il browser chiede il permesso la prima volta.",
+    "settings.remindDesktopHint": "Quando scade una tua campanella, anche la notifica del browser.",
     "settings.remindDesktop": "Avvisa anche con una notifica del PC",
     "settings.remindGroup": "Promemoria",
     "remind.return": "(ritorno)",
@@ -2459,9 +2459,9 @@
     "settings.oglightDone": "Da OGLight: {players} giocatori, {seen} posizioni, {exp} spedizioni e {raids} raid su {days} giorni. Ricarica la pagina.",
     "settings.backupImportHint": "Un backup di Future o il file «Export data» di OGLight (dello stesso universo)",
     "settings.reset.stats": "Azzera le statistiche",
-    "settings.reset.statsHint": "Svuota diario di spedizioni e raid, storico di punti e produzione e Orion di questo universo. I rapporti ancora nella posta verranno riletti. Prima fai un Esporta.",
+    "settings.reset.statsHint": "Svuota diario, storico e Orion di questo universo. Prima fai un Esporta.",
     "settings.reset.settings": "Azzera le impostazioni",
-    "settings.reset.settingsHint": "Tutte le scelte di Future in questo universo tornano come all'inizio, regole e fleetsave di pianeti e lune e team key PTRE compresi. Bersagli, note, piani e statistiche restano.",
+    "settings.reset.settingsHint": "Tutte le scelte tornano all’inizio, team key compresa; bersagli, note, piani e statistiche restano.",
     "settings.resetDo": "Azzera",
     "settings.resetYes": "Sì, azzera",
     "settings.resetNo": "Annulla",
@@ -2512,18 +2512,18 @@
     "settings.section.menu": "Menu pianeti",
     "settings.section.mail": "Posta e spiate",
     "settings.section.data": "Dati",
-    "settings.totalsHint": "Il riquadro sotto i pianeti con le risorse di tutto l’account e la produzione al giorno.",
+    "settings.totalsHint": "Risorse e produzione di tutto l’account, sotto i pianeti.",
     "settings.sim": "Simulatore",
-    "settings.simHint": "Si apre con il pulsante Simula nella tabella spiate e nei rapporti, già compilato con le tue ricerche.",
+    "settings.simHint": "Il simulatore del pulsante Simula, già con le tue ricerche.",
     "settings.shared": "Spiate condivise dall’alleanza",
-    "settings.sharedHint": "Mostra nella tabella spiate anche i rapporti condivisi in Comunicazione, segnati con «ally».",
+    "settings.sharedHint": "Anche i rapporti condivisi in Comunicazione, segnati «ally».",
     "settings.fold": "Testo del gioco ripiegato",
-    "settings.foldHint": "Nasconde il testo lungo di spedizioni e trasporti sotto il riepilogo; un clic sul riepilogo lo riapre.",
+    "settings.foldHint": "Il testo lungo di spedizioni e trasporti, piegato sotto il riepilogo.",
     "settings.hlGroup": "Evidenza nella tabella spiate",
     "settings.hl.loot": "Bottino",
-    "settings.hl.lootHint": "La cella Bottino prende il colore della soglia più alta che raggiunge (risorse che porti via). Esempi: 500M, 1G, 2bn.",
+    "settings.hl.lootHint": "Il colore della cella Bottino, per soglia (es. 500M, 1G).",
     "settings.hl.fleet": "Flotta",
-    "settings.hl.fleetHint": "La cella Flotta prende il colore della soglia più alta che raggiunge (valore della flotta in risorse). Una flotta nascosta non si colora.",
+    "settings.hl.fleetHint": "Il colore della cella Flotta, per soglia; non per una flotta nascosta.",
     "settings.hl.add": "Aggiungi soglia",
     "settings.hl.remove": "Togli questa soglia",
     "settings.hl.from": "da",
@@ -2575,12 +2575,12 @@
     "settings.mainShipHint": "La nave da carico usata per prima da Trasporto, Schiera e Su luna.",
     "settings.secondShipHint": "Copre quello che la prima non riesce a portare.",
     "settings.speedHint": "Velocità di Trasporto, Schiera e Su luna.",
-    "settings.defaultMissionHint": "Scegli navi a mano senza altro: la flotta va sulla luna di questo pianeta (sul pianeta da una luna) con questa missione, come in OGLight. Con navi scelte, un clic su un tuo pianeta o luna nel menu lo imposta come destinazione.",
+    "settings.defaultMissionHint": "Con le navi scelte a mano, la flotta va sulla luna (o sul pianeta) con questa missione.",
     "settings.favHint": "Dove Accentra porta flotta e risorse in eccesso, con i limiti delle riserve.",
     "settings.expValueHint": "Vuoto = calcolato; 50% = metà del calcolato; un numero = carico fisso.",
-    "settings.extrasHint": "Aggiunge una sonda e un pathfinder, come OGLight.",
+    "settings.extrasHint": "Aggiunge una sonda e un pathfinder.",
     "settings.touch": "Barra da toccare",
-    "settings.touchHint": "In basso sullo schermo: le scorciatoie di questa pagina e, in Flotta, il pulsante Avanti / Invia del gioco.",
+    "settings.touchHint": "Le scorciatoie della pagina in basso; in Flotta, Avanti / Invia.",
     "settings.touchAuto": "Su touch",
     "settings.touchOn": "Sempre",
     "settings.touchOff": "Mai",
@@ -2603,7 +2603,7 @@
     "settings.keyListen": "Premi il nuovo tasto per “{name}”: una lettera o un numero. Esc annulla, Canc lo toglie.",
     "settings.keyCleared": "“{name}” è ora senza tasto.",
     "settings.keyBad": "Usa una lettera o un numero, senza Ctrl o Alt.",
-    "settings.expShipHint": "La nave che porta il carico. Se su quel pianeta o luna non ce n'è, Future non ne prende un'altra al suo posto.",
+    "settings.expShipHint": "La nave che porta il carico; se manca, nessun’altra al suo posto.",
     "fleet.actionsLabel": "Prepara una flotta",
     "fleet.editRulesHint": "Navi e risorse da lasciare qui, portale e fleetsave.",
     "bar.prod": "Produzione",
@@ -2634,11 +2634,11 @@
     "planetMenu.fleet": "Flotta",
     "planetMenu.fleetHint": "Valore delle navi su questo corpo (costo in risorse, 1:1:1), all’ultimo aggiornamento dei suoi dati",
     "settings.fleetPill": "Valore della flotta",
-    "settings.fleetPillHint": "Una pillola sotto le risorse con il valore delle navi ferme su quel pianeta o luna (costo in risorse, 1:1:1).",
+    "settings.fleetPillHint": "Il valore delle navi ferme su quel pianeta o luna.",
     "settings.flights": "Flotte in volo",
-    "settings.flightsHint": "Sulla terza riga di ogni pianeta le tue flotte in partenza, in arrivo o di ritorno, con missione e numero. Gli attacchi in arrivo restano comunque in rosso.",
+    "settings.flightsHint": "Le tue flotte in partenza, in arrivo o di ritorno, sotto il pianeta.",
     "settings.moves": "Trasferimenti",
-    "settings.movesHint": "Sul pianeta che si sta trasferendo: icona e tempo che manca (in arancione se qualcosa lo ferma), destinazione e arrivo nel suggerimento. La campanella per l'avviso è nel Riepilogo del pianeta e nella Dashboard. Si legge aprendo il Riepilogo di quel pianeta.",
+    "settings.movesHint": "Tempo e destinazione del pianeta che si sta trasferendo.",
     "settings.dockGroup": "Diario sotto il menu",
     "settings.dockView": "Vista",
     "settings.dockViewHint": "Cosa mostra il riquadro Diario sotto il menu del gioco.",
@@ -2654,14 +2654,14 @@
     "settings.dockRes.off": "Nascoste",
     "totals.sum": "Totale",
     "settings.totalView": "Totale nel riepilogo",
-    "settings.totalViewHint": "La riga di somma sotto i pianeti: in MSU (metallo:cristallo:deuterio 3:2:1) oppure le tre risorse sommate alla pari.",
+    "settings.totalViewHint": "Somma in MSU (3:2:1) o delle tre risorse alla pari.",
     "planetMenu.building": "Costruzione in corso",
     "fleet.jumpgateEdit": "Riserva del portale: apre le Regole di questa luna, dove scegli quante navi restano",
     "fleet.err.noDefault": "Accentra: nessuna luna principale. Sceglila nelle Impostazioni (ingranaggio).",
     "fleet.invert": "Inverti la selezione di questa nave",
     "settings.section.galaxy": "Galassia",
     "settings.bigDebris": "Detriti da evidenziare",
-    "settings.bigDebrisHint": "Da questo valore in su (metallo + cristallo + deuterio) il campo detriti è evidenziato, in galassia, nello spazio profondo e nella barra dei bersagli. Esempi: 500k, 1M, 2,5G.",
+    "settings.bigDebrisHint": "Detriti evidenziati da questo totale in su (es. 500k, 1M).",
     "settings.bigDebrisSaved": "Evidenziati da {n} in su.",
     "settings.bigDebrisBad": "Scrivi un numero, per esempio 1M.",
     "marks.home": "Pianeta madre",
@@ -2747,7 +2747,7 @@
     "fleet.collectDeployRes": "Schieramento: porta anche le risorse",
     "settings.collectDeployResHint": "Spento: lo schieramento di Accentra manda solo le navi, le risorse restano.",
     "fleet.loadOrder": "Ordine di carico",
-    "settings.loadOrderHint": "Quale risorsa riempie per prima i cargo di Accentra, poi la seconda e la terza (il gioco fa D → C → M).",
+    "settings.loadOrderHint": "L’ordine in cui Accentra riempie i cargo (il gioco: D → C → M).",
     "msg.say.late": "la flotta rientra più tardi",
     "msg.say.early": "la flotta rientra prima",
     "msg.say.nothing": "non è stato trovato niente",
@@ -2781,7 +2781,7 @@
     "fleet.mainShipIs": "Nave principale dei trasporti automatici",
     "fleet.mainShipPick": "Usa questa nave per i trasporti automatici (luna, Accentra, piano)",
     "settings.expStyle": "Riepilogo spedizioni",
-    "settings.expStyleHint": "Con un altro tool che decora i messaggi (OGame Tracker, OGLight, …) Future si fa da parte e registra soltanto, come OGLight. Il diario registra sempre.",
+    "settings.expStyleHint": "Se un altro tool decora i messaggi, Future registra soltanto.",
     "settings.expStyle.auto": "Automatico",
     "settings.expStyle.always": "Sempre Future",
     "settings.expStyle.never": "Solo registra",
@@ -2900,13 +2900,13 @@
     "orion.cargoHint": "Capacità delle flotte NPC in arrivo (capacità base delle loro navi, col loro bonus), dai dati dell’ondata; i cargo del giocatore con la capacità letta dalla pagina flotta. Navi da guerra nella flotta = nessuna ricompensa.",
     "orion.waveN": "Ondata {n}",
     "fleet.expeditionSpread": "Sistema casuale ±",
-    "settings.expSpreadHint": "Come OGLight: la spedizione va in un sistema a caso tra quello di partenza meno N e più N. 0 = sempre il sistema di partenza.",
+    "settings.expSpreadHint": "Un sistema a caso entro ±N da quello di partenza; 0 = lo stesso.",
     "fleet.expeditionSplit": "Dividi i cargo tra gli slot",
-    "settings.expSplitHint": "Per gli universi giovani: ogni spedizione prende al massimo i cargo del pianeta divisi per gli slot spedizione ancora liberi, così la prima non li porta via tutti.",
+    "settings.expSplitHint": "Universi giovani: i cargo divisi tra gli slot spedizione liberi.",
     "fleet.expSplitCalc": "{ship}: {n} ÷ {slots} slot = {each} a spedizione",
     "fleet.expSplitUnknown": "Il calcolo compare dopo aver aperto la pagina Flotta.",
     "fleet.expeditionStay": "Spedizioni dallo stesso pianeta",
-    "settings.expStayHint": "Con Ripeti attivo (scheda Flotta), dopo una spedizione riapre lo stesso pianeta o luna con la spedizione già pronta, finché restano slot liberi. Spento = passa al pianeta successivo.",
+    "settings.expStayHint": "Con Ripeti, resta sullo stesso pianeta finché ci sono slot liberi.",
     "fleet.ok.expSystem": "verso {coords} (±{n})",
     "fleet.ok.expSplit": "cargo divisi per {slots} slot",
     "fleet.emptyHint": "Nessuna nave qui. Puoi segnare questo corpo da saltare nelle spedizioni.",
@@ -3049,9 +3049,9 @@
     "exp.raidTargets": "Bersagli migliori",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano. È lo stesso servizio a cui si collegano OGameOne, OGLight, Infinity e AGR.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
     "osync.account": "Account OStats",
-    "osync.offHint": "Apre OStats in una nuova scheda: accedi e conferma. Il codice torna qui da solo; se non torna, copialo e incollalo qui sotto.",
+    "osync.offHint": "Apre OStats in una nuova scheda: accedi e conferma.",
     "osync.open": "Collega",
     "osync.opened": "Accedi su OStats nella scheda che si è aperta e conferma.",
     "osync.code": "Codice di collegamento",
@@ -3063,7 +3063,7 @@
     "osync.failed": "Collegamento non riuscito: {message}",
     "osync.noAccount": "apri il gioco con il tuo account",
     "osync.on": "Collegato",
-    "osync.onHint": "La scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto su OStats. Scollegando, questo dispositivo esce anche da OStats.",
+    "osync.onHint": "Scollegando, questo dispositivo esce anche da OStats.",
     "osync.disconnect": "Scollega",
     "osync.disconnected": "Scollegato: Future non chiede più niente a OStats.",
     "osync.sheet": "OStats Sync: {n} pianeti del team, alle {time}",
@@ -3094,7 +3094,7 @@
     "osync.saving": "Invio a OStats…",
     "osync.saved": "Inviato a OStats",
     "osync.saveFailed": "Invio a OStats non riuscito: {message}",
-    "osync.noToken": "collega OStats in Impostazioni › OStats",
+    "osync.noToken": "collega OStats in Impostazioni › Team",
     "osync.hours": "Orari",
     "osync.hoursHint": "Le ore in cui i tuoi team su OStats Sync hanno visto attivo questo giocatore. Si chiede solo a questo clic; con l'id del giocatore parte il fuso orario del browser.",
     "osync.hoursAll": "Tutti",
@@ -3108,12 +3108,12 @@
     "osync.sendTo": "Pulsante di invio nella tabella spiate",
     "osync.sendToHint": "Dove va il rapporto quando clicchi invia, se sono collegati sia PTRE sia OStats.",
     "osync.unavailable": "Non disponibile",
-    "osync.unavailableHint": "Nella versione estensione Future non può chiamare OStats Sync, perché OStats non accetta chiamate dalla pagina del gioco. Usa la versione userscript (Tampermonkey).",
-    "ptre.consent": "PTRE (ptre.chez.gg) è il database del tuo team: rapporti di spionaggio, attività e pianeti dei giocatori, raccolti dai membri del team.\nCon la team key Future invia a PTRE solo quello che scegli tu con un click, come fa OGLight: un rapporto di spionaggio dalla tabella spiate (solo il suo id API); id e nome di un giocatore quando apri le sue info PTRE nella scheda; id e nome dei giocatori con la bandierina PTRE quando sincronizzi i bersagli. Ogni invio porta la team key, il tuo universo e la versione di Future. Senza key non parte niente. Con «Invii mentre giochi» acceso parte anche quello descritto sotto.\nLa key resta in questo browser e non finisce nei backup.",
+    "osync.unavailableHint": "Non disponibile nell’estensione: usa la versione userscript.",
+    "ptre.consent": "PTRE (ptre.chez.gg) è il database del tuo team: rapporti di spionaggio, attività e pianeti dei giocatori, raccolti dai membri del team.\nCon la team key Future invia a PTRE solo quello che scegli tu con un click: un rapporto di spionaggio dalla tabella spiate (solo il suo id API); id e nome di un giocatore quando apri le sue info PTRE nella scheda; id e nome dei giocatori con la bandierina PTRE quando sincronizzi i bersagli. Ogni invio porta la team key, il tuo universo e la versione di Future. Senza key non parte niente. Con «Invii mentre giochi» acceso parte anche quello descritto sotto.\nLa key resta in questo browser e non finisce nei backup.",
     "ptre.open": "Apri PTRE",
     "ptre.key": "Team key",
     "ptre.keyHint": "La trovi su PTRE, nella pagina del tuo team. Salvandola accetti gli invii descritti sopra.",
-    "ptre.keyOnHint": "Attiva: «Salva su PTRE» nella tabella spiate, il pulsante PTRE nella scheda dei giocatori e la bandierina PTRE con la sincronizzazione dei bersagli.",
+    "ptre.keyOnHint": "«Salva su PTRE», il pulsante PTRE nelle schede e la bandierina PTRE.",
     "ptre.keySave": "Salva",
     "ptre.keySaved": "Team key salvata.",
     "ptre.keyBad": "Non è una team key: deve essere TM-XXXX-XXXX-XXXX-XXXX.",
@@ -3149,7 +3149,14 @@
     "ptre.synced": "Il team ha {n} bersagli su PTRE; {added} nuovi qui.",
     "ptre.manage": "Gestisci su PTRE",
     "ptre.auto": "Invii mentre giochi",
-    "ptre.autoHint": "Spento finché non lo accendi. Acceso, Future manda a PTRE senza un click per ogni invio, come OGLight: per ogni sistema che apri in galassia, i pianeti e le lune nuovi, cambiati o spariti (la prima volta che apri un sistema, tutte le posizioni occupate, di ogni giocatore) (id, giocatore, nome, classifica e stato) e l'attività dei giocatori che segui (bandierina o aperti di recente); i controspionaggi che leggi in posta (chi ti ha spiato, da dove, quando); e quando apri la scheda di un giocatore chiede a PTRE i suoi pianeti, al massimo una volta l'ora.",
+    "ptre.autoHint": "Galassia, attività e controspionaggi a PTRE mentre giochi, senza click.",
+    "osync.diag": "Ultime risposte di OStats",
+    "ptre.errorsCount": "Ultimi errori di PTRE ({n})",
+    "osync.sentTitle": "Cosa invia Future a OStats",
+    "ptre.sentTitle": "Cosa invia Future a PTRE",
+    "settings.section.team": "Team",
+    "ptre.autoWhatTitle": "Cosa parte mentre giochi",
+    "ptre.autoWhat": "Spento finché non lo accendi. Acceso, Future manda a PTRE senza un click per ogni invio: per ogni sistema che apri in galassia, i pianeti e le lune nuovi, cambiati o spariti (la prima volta che apri un sistema, tutte le posizioni occupate, di ogni giocatore) (id, giocatore, nome, classifica e stato) e l'attività dei giocatori che segui (bandierina o aperti di recente); i controspionaggi che leggi in posta (chi ti ha spiato, da dove, quando); e quando apri la scheda di un giocatore chiede a PTRE i suoi pianeti, al massimo una volta l'ora.",
     "ptre.autoOn": "Invii mentre giochi accesi.",
     "ptre.autoOff": "Invii mentre giochi spenti: parte solo quello che fai con un click.",
     "ptre.last": "Ultimo invio a PTRE",
@@ -3219,12 +3226,12 @@
     "card.activity": "In corso",
     "settings.cardGroup": "Scheda del pianeta",
     "settings.card": "Scheda al passaggio",
-    "settings.cardHint": "Cosa si apre quando il mouse si ferma su un pianeta o una luna. Future: a sinistra della riga, senza coprire la luna, con flotte, costruzioni, portale, miniere, strutture, forma di vita e i collegamenti del gioco. Gioco: la scheda originale. Nessuna: il pianeta si apre solo con un clic.",
+    "settings.cardHint": "Cosa si apre fermando il mouse su un pianeta o una luna.",
     "settings.card.future": "Future",
     "settings.card.game": "Gioco",
     "settings.card.off": "Nessuna",
     "settings.cardParts": "Cosa mostra",
-    "settings.cardPartsHint": "Le parti della scheda di Future. I collegamenti sono quelli della scheda del gioco.",
+    "settings.cardPartsHint": "Le parti della scheda di Future.",
     "settings.cardPart.activity": "In corso",
     "settings.cardPart.mines": "Miniere",
     "settings.cardPart.facilities": "Strutture",
@@ -3233,13 +3240,13 @@
     "settings.rowsGroup": "Sulle righe dei pianeti",
     "settings.totalsGroup": "Sotto i pianeti",
     "settings.storage": "Riempimento depositi",
-    "settings.storageHint": "Dietro ogni cifra del pianeta, quanto è pieno il deposito di quella risorsa.",
+    "settings.storageHint": "Quanto è pieno il deposito, dietro ogni cifra.",
     "settings.age": "Età dei dati",
     "settings.ageHint": "I minuti da quando hai aperto il pianeta o la luna l’ultima volta.",
     "settings.queues": "Costruzioni in corso",
-    "settings.queuesHint": "Un punto per ogni coda attiva al posto della chiave inglese del gioco; i dettagli nel suggerimento. Spento, sulla riga non resta nessun segno delle costruzioni.",
+    "settings.queuesHint": "Un punto per ogni coda attiva, al posto della chiave inglese.",
     "settings.gate": "Ricarica del portale",
-    "settings.gateHint": "Sulla luna col portale in ricarica: il tempo che manca e l’immagine spenta finché è pronto.",
+    "settings.gateHint": "Il tempo di ricarica del portale, sulla luna.",
     "msg.gameText": "Rapporto del gioco",
     "msg.apiHint": "Copia la chiave API del rapporto (per convertitori e simulatori)",
     "msg.combat.asAttacker": "in attacco",
@@ -3267,7 +3274,7 @@
     "fleet.copy.go": "Copia sui corpi scelti ({n})",
     "fleet.copy.clear": "Svuota sui corpi scelti ({n})",
     "settings.section.look": "Aspetto",
-    "settings.themeHint": "Cambia colori, angoli, contorni e caratteri di tutto Future, in ogni universo di questo browser. Il gioco resta com'è.",
+    "settings.themeHint": "Colori e caratteri di tutto Future; il gioco resta com’è.",
     "theme.plancia": "Plancia",
     "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
     "theme.terminale": "Terminale",
@@ -3380,7 +3387,7 @@
     "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrophysics",
     "dash.movesNone": "Mine levels needed: press Sync.",
-    "dash.movesHint": "As InfoCompte's amortizations: mines, plasma and a new colony (astrophysics + a planet's average equipment) by payback days at your trade rates; each step counts the ones before. Energy and lifeform discounts not counted.",
+    "dash.movesHint": "Mines, plasma and a new colony (astrophysics + a planet's average equipment) by payback days at your trade rates; each step counts the ones before. Energy and lifeform discounts not counted.",
     "mine.metal": "Metal mine",
     "mine.crystal": "Crystal mine",
     "mine.deuterium": "Deuterium synthesizer",
@@ -3425,13 +3432,13 @@
     "fleet.expCalc": "Game maximum: {value}",
     "fleet.auto": "automatic",
     "fleet.expeditionExtras": "Add 1 probe and 1 pathfinder",
-    "settings.expBigHint": "One extra combat ship in the expedition. Automatic = the biggest you have; if the chosen one is missing, the biggest is used.",
+    "settings.expBigHint": "One extra battleship; Automatic = the biggest you have.",
     "fleet.biggestShip": "Automatic: the biggest",
     "fleet.expeditionBig": "Big ship",
     "fleet.expeditionHint": "Automatic = the most an expedition can bring back (class, universe speed, class bonus). You can type a fixed value (e.g. 150M) or a percentage (e.g. 50%).",
     "fleet.repeatTitle": "Repeat",
     "fleet.repeat": "After sending, open the next planet or moon already prepared",
-    "fleet.repeatHint": "Works for Moon, Transport, Deploy, Expedition and Fleetsave. Sending is always your click; the round stops when it gets back to the first.",
+    "fleet.repeatHint": "For Moon, Transport, Deploy, Expedition and Fleetsave; you always send.",
     "fleet.repeatShort": "Repeat",
     "fleet.speedAsk.q": "Use {pct}% speed for the next fleetsaves of the round too?",
     "fleet.speedAsk.yes": "Yes",
@@ -3753,7 +3760,7 @@
     "move.bellOff": "Remove the reminder an hour before",
     "settings.remindNoSupport": "This browser shows no notifications from pages: the message on the page stays.",
     "settings.remindBlocked": "The browser blocked notifications for this site: turn them back on in the site settings (icon left of the address).",
-    "settings.remindDesktopHint": "When a bell you set is due, the browser's notification on the computer comes too, besides the message on the page. Only while the game page is open; the browser asks for permission the first time.",
+    "settings.remindDesktopHint": "When one of your bells is due, a browser notification too.",
     "settings.remindDesktop": "Also notify on the computer",
     "settings.remindGroup": "Reminders",
     "remind.return": "(return)",
@@ -3820,9 +3827,9 @@
     "settings.oglightDone": "From OGLight: {players} players, {seen} positions, {exp} expeditions and {raids} raids over {days} days. Reload the page.",
     "settings.backupImportHint": "A Future backup or OGLight's “Export data” file (same universe)",
     "settings.reset.stats": "Reset statistics",
-    "settings.reset.statsHint": "Empties this universe's expedition and raid journal, points and production history and Orion. Reports still in your inbox will be read again. Export first.",
+    "settings.reset.statsHint": "Empties journal, history and Orion of this universe. Export first.",
     "settings.reset.settings": "Reset settings",
-    "settings.reset.settingsHint": "Every Future choice in this universe goes back to the start, planet and moon rules, fleetsave and the PTRE team key included. Targets, notes, plans and statistics stay.",
+    "settings.reset.settingsHint": "Every choice goes back to the start, team key included; targets, notes, plans and statistics stay.",
     "settings.resetDo": "Reset",
     "settings.resetYes": "Yes, reset",
     "settings.resetNo": "Cancel",
@@ -3873,18 +3880,18 @@
     "settings.section.menu": "Planet menu",
     "settings.section.mail": "Inbox and spying",
     "settings.section.data": "Data",
-    "settings.totalsHint": "The box under the planets with the whole account’s resources and daily production.",
+    "settings.totalsHint": "Resources and production of the whole account, under the planets.",
     "settings.sim": "Simulator",
-    "settings.simHint": "Opens from the Simulate button in the spy table and in the reports, already filled with your research.",
+    "settings.simHint": "The simulator behind Simulate, with your research filled in.",
     "settings.shared": "Spy reports shared by the alliance",
-    "settings.sharedHint": "Also shows in the spy table the reports shared in Communication, marked «ally».",
+    "settings.sharedHint": "Also the reports shared in Communication, marked «ally».",
     "settings.fold": "Game text folded",
-    "settings.foldHint": "Hides the long text of expeditions and transports under the summary; a click on the summary opens it.",
+    "settings.foldHint": "The long text of expeditions and transports, folded under the summary.",
     "settings.hlGroup": "Highlights in the spy table",
     "settings.hl.loot": "Loot",
-    "settings.hl.lootHint": "The Loot cell takes the colour of the highest threshold it reaches (resources you carry away). Examples: 500M, 1G, 2bn.",
+    "settings.hl.lootHint": "The Loot cell’s colour, by threshold (e.g. 500M, 1G).",
     "settings.hl.fleet": "Fleet",
-    "settings.hl.fleetHint": "The Fleet cell takes the colour of the highest threshold it reaches (fleet value in resources). A hidden fleet is never coloured.",
+    "settings.hl.fleetHint": "The Fleet cell’s colour, by threshold; not for a hidden fleet.",
     "settings.hl.add": "Add threshold",
     "settings.hl.remove": "Remove this threshold",
     "settings.hl.from": "from",
@@ -3936,12 +3943,12 @@
     "settings.mainShipHint": "The cargo ship Transport, Deploy and To moon use first.",
     "settings.secondShipHint": "Carries what the first one cannot.",
     "settings.speedHint": "Speed of Transport, Deploy and To moon.",
-    "settings.defaultMissionHint": "Pick ships by hand and nothing else: the fleet goes to this planet’s moon (to the planet from a moon) with this mission, as in OGLight. With ships picked, a click on one of your planets or moons in the menu sets it as destination.",
+    "settings.defaultMissionHint": "With ships picked by hand, the fleet goes to the moon (or planet) with this mission.",
     "settings.favHint": "Where the Expedition collection brings the spare fleet and resources, within the reserves.",
     "settings.expValueHint": "Empty = calculated; 50% = half of it; a number = fixed cargo.",
-    "settings.extrasHint": "Adds one probe and one pathfinder, like OGLight.",
+    "settings.extrasHint": "Adds one probe and one pathfinder.",
     "settings.touch": "Touch bar",
-    "settings.touchHint": "At the bottom of the screen: this page’s shortcuts and, on the Fleet page, the game’s Next / Send button.",
+    "settings.touchHint": "This page’s shortcuts at the bottom; on Fleet, Next / Send.",
     "settings.touchAuto": "On touch",
     "settings.touchOn": "Always",
     "settings.touchOff": "Never",
@@ -3964,7 +3971,7 @@
     "settings.keyListen": "Press the new key for “{name}”: a letter or a digit. Esc cancels, Delete removes it.",
     "settings.keyCleared": "“{name}” now has no key.",
     "settings.keyBad": "Use a letter or a digit, without Ctrl or Alt.",
-    "settings.expShipHint": "The ship that carries the load. If that planet or moon has none, Future does not take another in its place.",
+    "settings.expShipHint": "The ship carrying the load; if missing, none takes its place.",
     "fleet.actionsLabel": "Prepare a fleet",
     "fleet.editRulesHint": "Ships and resources to keep here, jump gate and fleetsave.",
     "bar.prod": "Production",
@@ -3995,11 +4002,11 @@
     "planetMenu.fleet": "Fleet",
     "planetMenu.fleetHint": "Value of the ships on this body (cost in resources, 1:1:1), as of its last data update",
     "settings.fleetPill": "Fleet value",
-    "settings.fleetPillHint": "A pill under the resources with the value of the ships sitting on that planet or moon (cost in resources, 1:1:1).",
+    "settings.fleetPillHint": "The value of the ships parked on that planet or moon.",
     "settings.flights": "Fleets in flight",
-    "settings.flightsHint": "On each planet's third line your fleets leaving, arriving or coming back, with mission and count. Incoming attacks stay red anyway.",
+    "settings.flightsHint": "Your fleets leaving, arriving or coming back, under the planet.",
     "settings.moves": "Relocations",
-    "settings.movesHint": "On the relocating planet: icon and time left (in orange when something stands in the way), destination and arrival in the tooltip. The reminder bell is on the planet's Overview and in the Dashboard. Read when you open that planet's Overview.",
+    "settings.movesHint": "Time left and destination of a relocating planet.",
     "settings.dockGroup": "Journal under the menu",
     "settings.dockView": "View",
     "settings.dockViewHint": "What the Journal card under the game menu shows.",
@@ -4015,14 +4022,14 @@
     "settings.dockRes.off": "Hidden",
     "totals.sum": "Total",
     "settings.totalView": "Sum in the totals",
-    "settings.totalViewHint": "The sum row under the planets: in MSU (metal:crystal:deuterium 3:2:1) or the three resources added as equals.",
+    "settings.totalViewHint": "Sum in MSU (3:2:1) or of the three resources at par.",
     "planetMenu.building": "Construction in progress",
     "fleet.jumpgateEdit": "Jump gate reserve: opens this moon’s Rules, where you choose how many ships stay",
     "fleet.err.noDefault": "Expedition collection: no main moon. Choose it in the Settings (gear).",
     "fleet.invert": "Invert this ship's selection",
     "settings.section.galaxy": "Galaxy",
     "settings.bigDebris": "Debris to highlight",
-    "settings.bigDebrisHint": "From this size up (metal + crystal + deuterium) a debris field is highlighted, in the galaxy, in deep space and in the targets bar. Examples: 500k, 1M, 2.5G.",
+    "settings.bigDebrisHint": "Debris highlighted from this total up (e.g. 500k, 1M).",
     "settings.bigDebrisSaved": "Highlighted from {n} up.",
     "settings.bigDebrisBad": "Type a number, for example 1M.",
     "marks.home": "Home planet",
@@ -4108,7 +4115,7 @@
     "fleet.collectDeployRes": "Deploy: take resources too",
     "settings.collectDeployResHint": "Off: the Collection deploy sends only the ships, the resources stay.",
     "fleet.loadOrder": "Loading order",
-    "settings.loadOrderHint": "Which resource fills the Collection cargo first, then second and third (the game does D → C → M).",
+    "settings.loadOrderHint": "The order Collection fills the cargo in (the game: D → C → M).",
     "msg.say.late": "the fleet comes back later",
     "msg.say.early": "the fleet comes back early",
     "msg.say.nothing": "nothing was found",
@@ -4142,7 +4149,7 @@
     "fleet.mainShipIs": "Main ship for automatic transports",
     "fleet.mainShipPick": "Use this ship for automatic transports (moon, collection, plan)",
     "settings.expStyle": "Expedition summary",
-    "settings.expStyleHint": "With another tool decorating the reports (OGame Tracker, OGLight, …) Future steps aside and only records, as OGLight does. The journal always records.",
+    "settings.expStyleHint": "If another tool decorates the reports, Future only records.",
     "settings.expStyle.auto": "Automatic",
     "settings.expStyle.always": "Always Future",
     "settings.expStyle.never": "Record only",
@@ -4261,13 +4268,13 @@
     "orion.cargoHint": "Capacity of the incoming NPC fleets (their ships’ base capacity, with their bonus), from the wave data; the player’s cargoes at the capacity read on the fleet page. Warships in the fleet = no reward.",
     "orion.waveN": "Wave {n}",
     "fleet.expeditionSpread": "Random system ±",
-    "settings.expSpreadHint": "Like OGLight: the expedition goes to a random system between the origin minus N and plus N. 0 = always the origin system.",
+    "settings.expSpreadHint": "A random system within ±N of the start; 0 = the same one.",
     "fleet.expeditionSplit": "Share cargo over the slots",
-    "settings.expSplitHint": "For young universes: each expedition takes at most the cargo ships here divided by the expedition slots still free, so the first one does not take them all.",
+    "settings.expSplitHint": "Young universes: cargo ships split across the free expedition slots.",
     "fleet.expSplitCalc": "{ship}: {n} ÷ {slots} slots = {each} per expedition",
     "fleet.expSplitUnknown": "The calculation shows after opening the Fleet page.",
     "fleet.expeditionStay": "Expeditions from the same planet",
-    "settings.expStayHint": "With Repeat on (Fleet tab), after an expedition the same planet or moon opens again with the expedition prepared, while slots are free. Off = the next planet.",
+    "settings.expStayHint": "With Repeat, stay on the same planet while slots are free.",
     "fleet.ok.expSystem": "to {coords} (±{n})",
     "fleet.ok.expSplit": "cargo shared over {slots} slots",
     "fleet.emptyHint": "No ships here. You can mark this body to be skipped in expeditions.",
@@ -4410,9 +4417,9 @@
     "exp.raidTargets": "Best targets",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it. OGameOne, OGLight, Infinity and AGR connect to the same service.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
     "osync.account": "OStats account",
-    "osync.offHint": "Opens OStats in a new tab: log in and confirm. The code comes back here by itself; if it does not, copy it and paste it below.",
+    "osync.offHint": "Opens OStats in a new tab: sign in and confirm.",
     "osync.open": "Connect",
     "osync.opened": "Log in to OStats in the tab that opened and confirm.",
     "osync.code": "Connection code",
@@ -4424,7 +4431,7 @@
     "osync.failed": "Connection failed: {message}",
     "osync.noAccount": "open the game with your account",
     "osync.on": "Connected",
-    "osync.onHint": "A player's sheet also shows the planets your teams saw on OStats. Disconnecting also signs this device out of OStats.",
+    "osync.onHint": "Disconnecting also signs this device out of OStats.",
     "osync.disconnect": "Disconnect",
     "osync.disconnected": "Disconnected: Future asks OStats nothing any more.",
     "osync.sheet": "OStats Sync: {n} team planets, at {time}",
@@ -4455,7 +4462,7 @@
     "osync.saving": "Sending to OStats…",
     "osync.saved": "Sent to OStats",
     "osync.saveFailed": "Sending to OStats failed: {message}",
-    "osync.noToken": "connect OStats in Settings › OStats",
+    "osync.noToken": "connect OStats in Settings › Team",
     "osync.hours": "Hours",
     "osync.hoursHint": "The hours your teams on OStats Sync saw this player active. Asked only on this click; your browser's time zone goes with the player's id.",
     "osync.hoursAll": "All",
@@ -4469,12 +4476,12 @@
     "osync.sendTo": "Send button in the spy table",
     "osync.sendToHint": "Where the report goes when you click send, if both PTRE and OStats are connected.",
     "osync.unavailable": "Not available",
-    "osync.unavailableHint": "In the extension Future cannot call OStats Sync, because OStats does not accept calls from the game page. Use the userscript (Tampermonkey).",
-    "ptre.consent": "PTRE (ptre.chez.gg) is your team's database: spy reports, activity and players' planets, gathered by the team's members.\nWith the team key Future sends PTRE only what you choose with a click, as OGLight does: a spy report from the spy table (its API id only); a player's id and name when you open their PTRE info on the sheet; id and name of the players flagged PTRE when you sync the targets. Every call carries the team key, your universe and Future's version. Without a key nothing is sent. With «Send while playing» on, what is described below goes too.\nThe key stays in this browser and never goes into a backup.",
+    "osync.unavailableHint": "Not available in the extension: use the userscript.",
+    "ptre.consent": "PTRE (ptre.chez.gg) is your team's database: spy reports, activity and players' planets, gathered by the team's members.\nWith the team key Future sends PTRE only what you choose with a click: a spy report from the spy table (its API id only); a player's id and name when you open their PTRE info on the sheet; id and name of the players flagged PTRE when you sync the targets. Every call carries the team key, your universe and Future's version. Without a key nothing is sent. With «Send while playing» on, what is described below goes too.\nThe key stays in this browser and never goes into a backup.",
     "ptre.open": "Open PTRE",
     "ptre.key": "Team key",
     "ptre.keyHint": "You find it on PTRE, on your team's page. Saving it, you accept the calls described above.",
-    "ptre.keyOnHint": "On: «Save to PTRE» in the spy table, the PTRE button on players' sheets and the PTRE flag with the target sync.",
+    "ptre.keyOnHint": "«Save to PTRE», the PTRE button on sheets and the PTRE flag.",
     "ptre.keySave": "Save",
     "ptre.keySaved": "Team key saved.",
     "ptre.keyBad": "Not a team key: it must look like TM-XXXX-XXXX-XXXX-XXXX.",
@@ -4510,7 +4517,14 @@
     "ptre.synced": "The team has {n} targets on PTRE; {added} new here.",
     "ptre.manage": "Manage on PTRE",
     "ptre.auto": "Send while playing",
-    "ptre.autoHint": "Off until you turn it on. On, Future sends PTRE without a click for each call, as OGLight does: for every system you open in the galaxy, the planets and moons that are new, changed or gone (the first time you open a system, every occupied position, of every player) (id, player, name, rank and status) and the activity of the players you follow (a flag, or opened lately); the counter-espionage you read in the inbox (who spied on you, from where, when); and when you open a player's sheet it asks PTRE for their planets, at most once an hour.",
+    "ptre.autoHint": "Galaxy, activity and counter-espionage to PTRE while you play, no click.",
+    "osync.diag": "OStats’ latest answers",
+    "ptre.errorsCount": "PTRE’s latest errors ({n})",
+    "osync.sentTitle": "What Future sends to OStats",
+    "ptre.sentTitle": "What Future sends to PTRE",
+    "settings.section.team": "Team",
+    "ptre.autoWhatTitle": "What goes while you play",
+    "ptre.autoWhat": "Off until you turn it on. On, Future sends PTRE without a click for each call: for every system you open in the galaxy, the planets and moons that are new, changed or gone (the first time you open a system, every occupied position, of every player) (id, player, name, rank and status) and the activity of the players you follow (a flag, or opened lately); the counter-espionage you read in the inbox (who spied on you, from where, when); and when you open a player's sheet it asks PTRE for their planets, at most once an hour.",
     "ptre.autoOn": "Send while playing is on.",
     "ptre.autoOff": "Send while playing is off: only what you do with a click is sent.",
     "ptre.last": "Last call to PTRE",
@@ -4580,12 +4594,12 @@
     "card.activity": "Under way",
     "settings.cardGroup": "Planet card",
     "settings.card": "Card on hover",
-    "settings.cardHint": "What opens when the pointer rests on a planet or moon. Future: left of the row, never over the moon, with fleets, constructions, gate, mines, facilities, lifeform and the game’s links. Game: the original card. None: the planet only opens with a click.",
+    "settings.cardHint": "What opens when the pointer rests on a planet or moon.",
     "settings.card.future": "Future",
     "settings.card.game": "Game",
     "settings.card.off": "None",
     "settings.cardParts": "What it shows",
-    "settings.cardPartsHint": "The parts of Future’s card. The links are the ones on the game’s card.",
+    "settings.cardPartsHint": "The parts of Future’s card.",
     "settings.cardPart.activity": "Under way",
     "settings.cardPart.mines": "Mines",
     "settings.cardPart.facilities": "Facilities",
@@ -4594,13 +4608,13 @@
     "settings.rowsGroup": "On the planet rows",
     "settings.totalsGroup": "Below the planets",
     "settings.storage": "Storage fill",
-    "settings.storageHint": "Behind each planet figure, how full that resource’s storage is.",
+    "settings.storageHint": "How full the storage is, behind each figure.",
     "settings.age": "Data age",
     "settings.ageHint": "Minutes since you last opened the planet or moon.",
     "settings.queues": "Constructions under way",
-    "settings.queuesHint": "One dot per running queue in place of the game’s wrench; details in the tooltip. Off, the row shows no sign of constructions at all.",
+    "settings.queuesHint": "One dot per running queue, in place of the wrench.",
     "settings.gate": "Jump gate recharge",
-    "settings.gateHint": "On a moon whose gate is recharging: the time left, and the picture dimmed until it is ready.",
+    "settings.gateHint": "The jump gate’s recharge time, on the moon.",
     "msg.gameText": "Game report",
     "msg.apiHint": "Copy the report's API key (for converters and simulators)",
     "msg.combat.asAttacker": "attacking",
@@ -4628,7 +4642,7 @@
     "fleet.copy.go": "Copy to the bodies picked ({n})",
     "fleet.copy.clear": "Clear on the bodies picked ({n})",
     "settings.section.look": "Look",
-    "settings.themeHint": "Changes the colours, corners, outlines and lettering of all of Future, in every universe of this browser. The game itself stays as it is.",
+    "settings.themeHint": "Colours and type of all of Future; the game stays as it is.",
     "theme.plancia": "Board",
     "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
     "theme.terminale": "Terminal",
@@ -4741,7 +4755,7 @@
     "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrophysique",
     "dash.movesNone": "Niveaux des mines requis : Synchroniser.",
-    "dash.movesHint": "Comme les amortissements d'InfoCompte : mines, plasma et nouvelle colonie (astrophysique + équipement moyen d'une planète) par jours d'amortissement à vos taux ; chaque étape compte les précédentes. Sans énergie ni réductions formes de vie.",
+    "dash.movesHint": "Mines, plasma et nouvelle colonie (astrophysique + équipement moyen d'une planète) par jours d'amortissement à vos taux ; chaque étape compte les précédentes. Sans énergie ni réductions formes de vie.",
     "mine.metal": "Mine de métal",
     "mine.crystal": "Mine de cristal",
     "mine.deuterium": "Synthétiseur de deutérium",
@@ -4786,13 +4800,13 @@
     "fleet.expCalc": "Maximum du jeu : {value}",
     "fleet.auto": "automatique",
     "fleet.expeditionExtras": "Ajouter 1 sonde et 1 éclaireur",
-    "settings.expBigHint": "Un vaisseau de combat en plus dans l'expédition. Automatique = le plus gros que vous avez ; si celui choisi manque, le plus gros est utilisé.",
+    "settings.expBigHint": "Un vaisseau de combat en plus ; Automatique = le plus gros que vous avez.",
     "fleet.biggestShip": "Automatique : le plus gros",
     "fleet.expeditionBig": "Gros vaisseau",
     "fleet.expeditionHint": "Automatique = le maximum qu'une expédition peut rapporter (classe, vitesse de l'univers, bonus de classe). Vous pouvez saisir une valeur fixe (ex. 150M) ou un pourcentage (ex. 50%).",
     "fleet.repeatTitle": "Répéter",
     "fleet.repeat": "Après l'envoi, ouvrir la planète ou lune suivante déjà prête",
-    "fleet.repeatHint": "Pour Lune, Transport, Stationner, Expédition et Fleetsave. L'envoi reste votre clic ; le tour s'arrête au retour au premier.",
+    "fleet.repeatHint": "Pour Lune, Transport, Stationner, Expédition et Fleetsave ; l’envoi reste à vous.",
     "fleet.repeatShort": "Répéter",
     "fleet.speedAsk.q": "Vitesse {pct}% aussi pour les fleetsaves suivants de la tournée ?",
     "fleet.speedAsk.yes": "Oui",
@@ -5114,7 +5128,7 @@
     "move.bellOff": "Retirer le rappel une heure avant",
     "settings.remindNoSupport": "Ce navigateur n'affiche pas de notifications depuis les pages : le message dans la page reste.",
     "settings.remindBlocked": "Le navigateur a bloqué les notifications pour ce site : réactivez-les dans les paramètres du site (icône à gauche de l'adresse).",
-    "settings.remindDesktopHint": "Quand une cloche que vous avez posée arrive à échéance, la notification du navigateur s'affiche aussi sur l'ordinateur, en plus du message dans la page. Seulement avec la page du jeu ouverte ; le navigateur demande l'autorisation la première fois.",
+    "settings.remindDesktopHint": "Quand une de vos cloches arrive, aussi une notification du navigateur.",
     "settings.remindDesktop": "Avertir aussi par une notification de l'ordinateur",
     "settings.remindGroup": "Rappels",
     "remind.return": "(retour)",
@@ -5181,9 +5195,9 @@
     "settings.oglightDone": "Depuis OGLight : {players} joueurs, {seen} positions, {exp} expéditions et {raids} raids sur {days} jours. Rechargez la page.",
     "settings.backupImportHint": "Une sauvegarde Future ou le fichier « Export data » d'OGLight (même univers)",
     "settings.reset.stats": "Remettre à zéro les statistiques",
-    "settings.reset.statsHint": "Vide le journal des expéditions et raids, l'historique des points et de la production et Orion de cet univers. Les rapports encore dans ta messagerie seront relus. Exporte d'abord.",
+    "settings.reset.statsHint": "Vide journal, historique et Orion de cet univers. Exportez d’abord.",
     "settings.reset.settings": "Remettre à zéro les réglages",
-    "settings.reset.settingsHint": "Tous les choix de Future dans cet univers reviennent au départ, règles et fleetsave des planètes et lunes et team key PTRE compris. Cibles, notes, plans et statistiques restent.",
+    "settings.reset.settingsHint": "Tous les choix reviennent au départ, team key comprise ; cibles, notes, plans et statistiques restent.",
     "settings.resetDo": "Remettre à zéro",
     "settings.resetYes": "Oui, remettre à zéro",
     "settings.resetNo": "Annuler",
@@ -5234,18 +5248,18 @@
     "settings.section.menu": "Menu des planètes",
     "settings.section.mail": "Messagerie et espionnage",
     "settings.section.data": "Données",
-    "settings.totalsHint": "Le cadre sous les planètes avec les ressources de tout le compte et la production par jour.",
+    "settings.totalsHint": "Ressources et production de tout le compte, sous les planètes.",
     "settings.sim": "Simulateur",
-    "settings.simHint": "S’ouvre avec le bouton Simuler du tableau d’espionnage et des rapports, déjà rempli avec vos recherches.",
+    "settings.simHint": "Le simulateur du bouton Simuler, avec vos recherches.",
     "settings.shared": "Rapports partagés par l’alliance",
-    "settings.sharedHint": "Affiche aussi dans le tableau les rapports partagés dans Communication, marqués « ally ».",
+    "settings.sharedHint": "Aussi les rapports partagés dans Communication, marqués « ally ».",
     "settings.fold": "Texte du jeu replié",
-    "settings.foldHint": "Cache le long texte des expéditions et transports sous le résumé ; un clic sur le résumé le rouvre.",
+    "settings.foldHint": "Le long texte des expéditions et transports, replié sous le résumé.",
     "settings.hlGroup": "Mise en évidence dans le tableau d’espionnage",
     "settings.hl.loot": "Butin",
-    "settings.hl.lootHint": "La cellule Butin prend la couleur du seuil le plus haut qu’elle atteint (ressources que vous emportez). Exemples : 500M, 1G, 2bn.",
+    "settings.hl.lootHint": "La couleur de la cellule Butin, par seuil (ex. 500M, 1G).",
     "settings.hl.fleet": "Flotte",
-    "settings.hl.fleetHint": "La cellule Flotte prend la couleur du seuil le plus haut qu’elle atteint (valeur de la flotte en ressources). Une flotte cachée n’est jamais colorée.",
+    "settings.hl.fleetHint": "La couleur de la cellule Flotte, par seuil ; pas pour une flotte cachée.",
     "settings.hl.add": "Ajouter un seuil",
     "settings.hl.remove": "Retirer ce seuil",
     "settings.hl.from": "dès",
@@ -5297,12 +5311,12 @@
     "settings.mainShipHint": "Le transporteur utilisé d’abord par Transport, Stationner et Vers la lune.",
     "settings.secondShipHint": "Porte ce que le premier ne peut pas.",
     "settings.speedHint": "Vitesse de Transport, Stationner et Vers la lune.",
-    "settings.defaultMissionHint": "Choisissez des vaisseaux à la main sans rien d’autre : la flotte va sur la lune de cette planète (sur la planète depuis une lune) avec cette mission, comme dans OGLight. Avec des vaisseaux choisis, un clic sur une de vos planètes ou lunes dans le menu la fixe comme destination.",
+    "settings.defaultMissionHint": "Avec des vaisseaux choisis à la main, la flotte va sur la lune (ou la planète) avec cette mission.",
     "settings.favHint": "Où la Collecte des expéditions amène la flotte et les ressources en trop, dans les limites des réserves.",
     "settings.expValueHint": "Vide = calculé ; 50% = la moitié ; un nombre = chargement fixe.",
-    "settings.extrasHint": "Ajoute une sonde et un éclaireur, comme OGLight.",
+    "settings.extrasHint": "Ajoute une sonde et un éclaireur.",
     "settings.touch": "Barre tactile",
-    "settings.touchHint": "En bas de l’écran : les raccourcis de cette page et, sur Flotte, le bouton Suivant / Envoyer du jeu.",
+    "settings.touchHint": "Les raccourcis de la page en bas ; sur Flotte, Suivant / Envoyer.",
     "settings.touchAuto": "Sur tactile",
     "settings.touchOn": "Toujours",
     "settings.touchOff": "Jamais",
@@ -5325,7 +5339,7 @@
     "settings.keyListen": "Appuyez sur la nouvelle touche pour « {name} » : une lettre ou un chiffre. Échap annule, Suppr l’enlève.",
     "settings.keyCleared": "« {name} » n’a plus de touche.",
     "settings.keyBad": "Utilisez une lettre ou un chiffre, sans Ctrl ni Alt.",
-    "settings.expShipHint": "Le vaisseau qui porte la charge. S'il n'y en a pas sur cette planète ou lune, Future n'en prend pas un autre à sa place.",
+    "settings.expShipHint": "Le vaisseau qui porte la charge ; s’il manque, aucun autre ne le remplace.",
     "fleet.actionsLabel": "Préparer une flotte",
     "fleet.editRulesHint": "Vaisseaux et ressources à garder ici, porte de saut et fleetsave.",
     "bar.prod": "Production",
@@ -5356,11 +5370,11 @@
     "planetMenu.fleet": "Flotte",
     "planetMenu.fleetHint": "Valeur des vaisseaux sur ce corps (coût en ressources, 1:1:1), à la dernière mise à jour de ses données",
     "settings.fleetPill": "Valeur de la flotte",
-    "settings.fleetPillHint": "Une pastille sous les ressources avec la valeur des vaisseaux stationnés sur cette planète ou lune (coût en ressources, 1:1:1).",
+    "settings.fleetPillHint": "La valeur des vaisseaux stationnés sur cette planète ou lune.",
     "settings.flights": "Flottes en vol",
-    "settings.flightsHint": "Sur la troisième ligne de chaque planète vos flottes en départ, en arrivée ou en retour, avec mission et nombre. Les attaques en approche restent en rouge.",
+    "settings.flightsHint": "Vos flottes en départ, en arrivée ou en retour, sous la planète.",
     "settings.moves": "Déplacements",
-    "settings.movesHint": "Sur la planète qui se déplace : icône et temps restant (en orange si quelque chose l'empêche), destination et arrivée dans l'infobulle. La cloche du rappel est dans la Vue d'ensemble de la planète et dans le Tableau de bord. Lu en ouvrant la Vue d'ensemble de cette planète.",
+    "settings.movesHint": "Temps restant et destination de la planète qui se déplace.",
     "settings.dockGroup": "Journal sous le menu",
     "settings.dockView": "Vue",
     "settings.dockViewHint": "Ce que montre la carte Journal sous le menu du jeu.",
@@ -5376,14 +5390,14 @@
     "settings.dockRes.off": "Masquées",
     "totals.sum": "Total",
     "settings.totalView": "Somme dans les totaux",
-    "settings.totalViewHint": "La ligne de somme sous les planètes : en MSU (métal:cristal:deutérium 3:2:1) ou les trois ressources additionnées à parts égales.",
+    "settings.totalViewHint": "Somme en MSU (3:2:1) ou des trois ressources à parité.",
     "planetMenu.building": "Construction en cours",
     "fleet.jumpgateEdit": "Réserve de la porte de saut : ouvre les Règles de cette lune, où vous choisissez combien de vaisseaux restent",
     "fleet.err.noDefault": "Collecte des expéditions : pas de lune principale. Choisissez-la dans les Paramètres (engrenage).",
     "fleet.invert": "Inverser la sélection de ce vaisseau",
     "settings.section.galaxy": "Galaxie",
     "settings.bigDebris": "Débris à mettre en évidence",
-    "settings.bigDebrisHint": "À partir de cette taille (métal + cristal + deutérium) le champ de débris est mis en évidence, dans la galaxie, l'espace profond et la barre des cibles. Exemples : 500k, 1M, 2,5G.",
+    "settings.bigDebrisHint": "Débris mis en évidence à partir de ce total (ex. 500k, 1M).",
     "settings.bigDebrisSaved": "Mis en évidence à partir de {n}.",
     "settings.bigDebrisBad": "Écrivez un nombre, par exemple 1M.",
     "marks.home": "Planète mère",
@@ -5469,7 +5483,7 @@
     "fleet.collectDeployRes": "Stationnement : prendre aussi les ressources",
     "settings.collectDeployResHint": "Désactivé : le stationnement de la Collecte n'envoie que les vaisseaux, les ressources restent.",
     "fleet.loadOrder": "Ordre de chargement",
-    "settings.loadOrderHint": "Quelle ressource remplit d'abord les transporteurs de la Collecte, puis la deuxième et la troisième (le jeu fait D → C → M).",
+    "settings.loadOrderHint": "L’ordre de remplissage des transporteurs de la Collecte (le jeu : D → C → M).",
     "msg.say.late": "la flotte rentre plus tard",
     "msg.say.early": "la flotte rentre plus tôt",
     "msg.say.nothing": "rien n'a été trouvé",
@@ -5503,7 +5517,7 @@
     "fleet.mainShipIs": "Vaisseau principal des transports automatiques",
     "fleet.mainShipPick": "Utiliser ce vaisseau pour les transports automatiques (lune, collecte, plan)",
     "settings.expStyle": "Résumé des expéditions",
-    "settings.expStyleHint": "Si un autre outil décore les rapports (OGame Tracker, OGLight, …), Future s'efface et enregistre seulement, comme OGLight. Le journal enregistre toujours.",
+    "settings.expStyleHint": "Si un autre outil décore les rapports, Future enregistre seulement.",
     "settings.expStyle.auto": "Automatique",
     "settings.expStyle.always": "Toujours Future",
     "settings.expStyle.never": "Enregistrer seulement",
@@ -5622,13 +5636,13 @@
     "orion.cargoHint": "Capacité des flottes PNJ entrantes (capacité de base de leurs vaisseaux, avec leur bonus), d’après les données de la vague ; tes transporteurs à la capacité lue sur la page flotte. Vaisseaux de guerre dans la flotte = aucune récompense.",
     "orion.waveN": "Vague {n}",
     "fleet.expeditionSpread": "Système aléatoire ±",
-    "settings.expSpreadHint": "Comme OGLight : l'expédition part vers un système au hasard entre celui de départ moins N et plus N. 0 = toujours le système de départ.",
+    "settings.expSpreadHint": "Un système au hasard à ±N du départ ; 0 = le même.",
     "fleet.expeditionSplit": "Répartir les transporteurs",
-    "settings.expSplitHint": "Pour les univers jeunes : chaque expédition prend au plus les transporteurs de la planète divisés par les emplacements d'expédition encore libres, pour que la première ne les prenne pas tous.",
+    "settings.expSplitHint": "Univers jeunes : transporteurs répartis entre les emplacements libres.",
     "fleet.expSplitCalc": "{ship} : {n} ÷ {slots} empl. = {each} par expédition",
     "fleet.expSplitUnknown": "Le calcul apparaît après avoir ouvert la page Flotte.",
     "fleet.expeditionStay": "Expéditions depuis la même planète",
-    "settings.expStayHint": "Avec Répéter actif (onglet Flotte), après une expédition la même planète ou lune se rouvre avec l'expédition prête, tant qu'il reste des emplacements. Désactivé = planète suivante.",
+    "settings.expStayHint": "Avec Répéter, rester sur la même planète tant qu’il reste des emplacements.",
     "fleet.ok.expSystem": "vers {coords} (±{n})",
     "fleet.ok.expSplit": "transporteurs répartis sur {slots} empl.",
     "fleet.emptyHint": "Aucun vaisseau ici. Vous pouvez marquer ce corps à ignorer pendant les expéditions.",
@@ -5771,9 +5785,9 @@
     "exp.raidTargets": "Meilleures cibles",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent. OGameOne, OGLight, Infinity et AGR se connectent au même service.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
     "osync.account": "Compte OStats",
-    "osync.offHint": "Ouvre OStats dans un nouvel onglet : connectez-vous et confirmez. Le code revient ici tout seul ; sinon, copiez-le et collez-le ci-dessous.",
+    "osync.offHint": "Ouvre OStats dans un nouvel onglet : connectez-vous et confirmez.",
     "osync.open": "Connecter",
     "osync.opened": "Connectez-vous à OStats dans l’onglet ouvert et confirmez.",
     "osync.code": "Code de connexion",
@@ -5785,7 +5799,7 @@
     "osync.failed": "Échec de la connexion : {message}",
     "osync.noAccount": "ouvrez le jeu avec votre compte",
     "osync.on": "Connecté",
-    "osync.onHint": "La fiche d’un joueur affiche aussi les planètes vues par vos équipes sur OStats. Se déconnecter déconnecte aussi cet appareil d’OStats.",
+    "osync.onHint": "Se déconnecter déconnecte aussi cet appareil d’OStats.",
     "osync.disconnect": "Déconnecter",
     "osync.disconnected": "Déconnecté : Future ne demande plus rien à OStats.",
     "osync.sheet": "OStats Sync : {n} planètes de l’équipe, à {time}",
@@ -5816,7 +5830,7 @@
     "osync.saving": "Envoi à OStats…",
     "osync.saved": "Envoyé à OStats",
     "osync.saveFailed": "Échec de l’envoi à OStats : {message}",
-    "osync.noToken": "connectez OStats dans Paramètres › OStats",
+    "osync.noToken": "connectez OStats dans Paramètres › Équipe",
     "osync.hours": "Horaires",
     "osync.hoursHint": "Les heures où vos équipes sur OStats Sync ont vu ce joueur actif. Demandées seulement à ce clic ; le fuseau horaire du navigateur part avec l’id du joueur.",
     "osync.hoursAll": "Tous",
@@ -5830,12 +5844,12 @@
     "osync.sendTo": "Bouton d’envoi du tableau d’espionnage",
     "osync.sendToHint": "Où va le rapport quand vous cliquez sur envoyer, si PTRE et OStats sont tous deux connectés.",
     "osync.unavailable": "Indisponible",
-    "osync.unavailableHint": "Dans l’extension, Future ne peut pas appeler OStats Sync, car OStats n’accepte pas les appels depuis la page du jeu. Utilisez le userscript (Tampermonkey).",
-    "ptre.consent": "PTRE (ptre.chez.gg) est la base de données de ton équipe : rapports d'espionnage, activité et planètes des joueurs, réunis par les membres de l'équipe.\nAvec la team key, Future n'envoie à PTRE que ce que tu choisis d'un clic, comme OGLight : un rapport d'espionnage depuis le tableau des espionnages (seulement son id API) ; l'id et le nom d'un joueur quand tu ouvres ses infos PTRE sur sa fiche ; l'id et le nom des joueurs marqués PTRE quand tu synchronises les cibles. Chaque envoi porte la team key, ton univers et la version de Future. Sans key, rien ne part. Avec «Envoyer en jouant» allumé, ce qui est décrit plus bas part aussi.\nLa key reste dans ce navigateur et ne va jamais dans une sauvegarde.",
+    "osync.unavailableHint": "Indisponible dans l’extension : utilisez le userscript.",
+    "ptre.consent": "PTRE (ptre.chez.gg) est la base de données de ton équipe : rapports d'espionnage, activité et planètes des joueurs, réunis par les membres de l'équipe.\nAvec la team key, Future n'envoie à PTRE que ce que tu choisis d'un clic : un rapport d'espionnage depuis le tableau des espionnages (seulement son id API) ; l'id et le nom d'un joueur quand tu ouvres ses infos PTRE sur sa fiche ; l'id et le nom des joueurs marqués PTRE quand tu synchronises les cibles. Chaque envoi porte la team key, ton univers et la version de Future. Sans key, rien ne part. Avec «Envoyer en jouant» allumé, ce qui est décrit plus bas part aussi.\nLa key reste dans ce navigateur et ne va jamais dans une sauvegarde.",
     "ptre.open": "Ouvrir PTRE",
     "ptre.key": "Team key",
     "ptre.keyHint": "Tu la trouves sur PTRE, sur la page de ton équipe. En l'enregistrant, tu acceptes les envois décrits ci-dessus.",
-    "ptre.keyOnHint": "Active : «Enregistrer sur PTRE» dans le tableau des espionnages, le bouton PTRE sur la fiche des joueurs et le drapeau PTRE avec la synchronisation des cibles.",
+    "ptre.keyOnHint": "« Enregistrer sur PTRE », le bouton PTRE des fiches et le drapeau PTRE.",
     "ptre.keySave": "Enregistrer",
     "ptre.keySaved": "Team key enregistrée.",
     "ptre.keyBad": "Ce n'est pas une team key : elle doit être TM-XXXX-XXXX-XXXX-XXXX.",
@@ -5871,7 +5885,14 @@
     "ptre.synced": "L'équipe a {n} cibles sur PTRE ; {added} nouvelles ici.",
     "ptre.manage": "Gérer sur PTRE",
     "ptre.auto": "Envoyer en jouant",
-    "ptre.autoHint": "Éteint tant que tu ne l'allumes pas. Allumé, Future envoie à PTRE sans un clic par envoi, comme OGLight : pour chaque système que tu ouvres dans la galaxie, les planètes et lunes nouvelles, changées ou disparues (la première fois que tu ouvres un système, toutes les positions occupées, de chaque joueur) (id, joueur, nom, classement et statut) et l'activité des joueurs que tu suis (drapeau ou ouverts récemment) ; les contre-espionnages que tu lis dans la messagerie (qui t'a espionné, d'où, quand) ; et quand tu ouvres la fiche d'un joueur, il demande à PTRE ses planètes, au plus une fois par heure.",
+    "ptre.autoHint": "Galaxie, activité et contre-espionnages vers PTRE en jouant, sans clic.",
+    "osync.diag": "Dernières réponses d’OStats",
+    "ptre.errorsCount": "Dernières erreurs de PTRE ({n})",
+    "osync.sentTitle": "Ce que Future envoie à OStats",
+    "ptre.sentTitle": "Ce que Future envoie à PTRE",
+    "settings.section.team": "Équipe",
+    "ptre.autoWhatTitle": "Ce qui part pendant que vous jouez",
+    "ptre.autoWhat": "Éteint tant que tu ne l'allumes pas. Allumé, Future envoie à PTRE sans un clic par envoi : pour chaque système que tu ouvres dans la galaxie, les planètes et lunes nouvelles, changées ou disparues (la première fois que tu ouvres un système, toutes les positions occupées, de chaque joueur) (id, joueur, nom, classement et statut) et l'activité des joueurs que tu suis (drapeau ou ouverts récemment) ; les contre-espionnages que tu lis dans la messagerie (qui t'a espionné, d'où, quand) ; et quand tu ouvres la fiche d'un joueur, il demande à PTRE ses planètes, au plus une fois par heure.",
     "ptre.autoOn": "Envoyer en jouant est allumé.",
     "ptre.autoOff": "Envoyer en jouant est éteint : seul ce que tu fais d'un clic part.",
     "ptre.last": "Dernier envoi à PTRE",
@@ -5941,12 +5962,12 @@
     "card.activity": "En cours",
     "settings.cardGroup": "Fiche de la planète",
     "settings.card": "Fiche au survol",
-    "settings.cardHint": "Ce qui s’ouvre quand la souris s’arrête sur une planète ou une lune. Future : à gauche de la ligne, sans couvrir la lune, avec flottes, constructions, porte, mines, installations, forme de vie et les liens du jeu. Jeu : la fiche d’origine. Aucune : la planète s’ouvre seulement d’un clic.",
+    "settings.cardHint": "Ce qui s’ouvre quand la souris s’arrête sur une planète ou une lune.",
     "settings.card.future": "Future",
     "settings.card.game": "Jeu",
     "settings.card.off": "Aucune",
     "settings.cardParts": "Ce qu’elle montre",
-    "settings.cardPartsHint": "Les parties de la fiche de Future. Les liens sont ceux de la fiche du jeu.",
+    "settings.cardPartsHint": "Les parties de la fiche de Future.",
     "settings.cardPart.activity": "En cours",
     "settings.cardPart.mines": "Mines",
     "settings.cardPart.facilities": "Installations",
@@ -5955,13 +5976,13 @@
     "settings.rowsGroup": "Sur les lignes des planètes",
     "settings.totalsGroup": "Sous les planètes",
     "settings.storage": "Remplissage des hangars",
-    "settings.storageHint": "Derrière chaque chiffre de la planète, le remplissage du hangar de cette ressource.",
+    "settings.storageHint": "Le remplissage du dépôt, derrière chaque chiffre.",
     "settings.age": "Âge des données",
     "settings.ageHint": "Les minutes depuis la dernière ouverture de la planète ou de la lune.",
     "settings.queues": "Constructions en cours",
-    "settings.queuesHint": "Un point par file active à la place de la clé du jeu ; les détails dans l’infobulle. Désactivé, la ligne ne montre plus aucune construction.",
+    "settings.queuesHint": "Un point par file active, à la place de la clé.",
     "settings.gate": "Recharge de la porte",
-    "settings.gateHint": "Sur la lune dont la porte se recharge : le temps restant, et l’image éteinte jusqu’à ce qu’elle soit prête.",
+    "settings.gateHint": "Le temps de recharge de la porte, sur la lune.",
     "msg.gameText": "Rapport du jeu",
     "msg.apiHint": "Copier la clé API du rapport (pour convertisseurs et simulateurs)",
     "msg.combat.asAttacker": "en attaque",
@@ -5989,7 +6010,7 @@
     "fleet.copy.go": "Copier sur les corps choisis ({n})",
     "fleet.copy.clear": "Vider sur les corps choisis ({n})",
     "settings.section.look": "Apparence",
-    "settings.themeHint": "Change les couleurs, les angles, les contours et les caractères de tout Future, dans chaque univers de ce navigateur. Le jeu reste tel quel.",
+    "settings.themeHint": "Couleurs et caractères de tout Future ; le jeu reste tel quel.",
     "theme.plancia": "Plateau",
     "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
     "theme.terminale": "Terminal",
@@ -6102,7 +6123,7 @@
     "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrophysik",
     "dash.movesNone": "Minenstufen nötig: Synchronisieren.",
-    "dash.movesHint": "Wie die Amortisation von InfoCompte: Minen, Plasma und neue Kolonie (Astrophysik + durchschnittliche Ausstattung eines Planeten) nach Amortisationstagen zu deinen Kursen; jeder Schritt zählt die vorherigen. Ohne Energie und Lebensform-Rabatte.",
+    "dash.movesHint": "Minen, Plasma und neue Kolonie (Astrophysik + durchschnittliche Ausstattung eines Planeten) nach Amortisationstagen zu deinen Kursen; jeder Schritt zählt die vorherigen. Ohne Energie und Lebensform-Rabatte.",
     "mine.metal": "Metallmine",
     "mine.crystal": "Kristallmine",
     "mine.deuterium": "Deuteriumsynthetisierer",
@@ -6147,13 +6168,13 @@
     "fleet.expCalc": "Maximum des Spiels: {value}",
     "fleet.auto": "automatisch",
     "fleet.expeditionExtras": "1 Spionagesonde und 1 Pathfinder hinzufügen",
-    "settings.expBigHint": "Ein zusätzliches Kampfschiff in der Expedition. Automatisch = das größte, das du hast; fehlt das gewählte, wird das größte genommen.",
+    "settings.expBigHint": "Ein Kampfschiff mehr; Automatisch = das größte, das du hast.",
     "fleet.biggestShip": "Automatisch: das größte",
     "fleet.expeditionBig": "Großes Schiff",
     "fleet.expeditionHint": "Automatisch = das Maximum, das eine Expedition bringen kann (Klasse, Universumsgeschwindigkeit, Klassenbonus). Du kannst einen festen Wert (z. B. 150M) oder Prozent (z. B. 50%) eingeben.",
     "fleet.repeatTitle": "Wiederholen",
     "fleet.repeat": "Nach dem Senden den nächsten Planeten oder Mond vorbereitet öffnen",
-    "fleet.repeatHint": "Für Mond, Transport, Stationieren, Expedition und Fleetsave. Senden bleibt dein Klick; die Runde endet beim ersten.",
+    "fleet.repeatHint": "Für Mond, Transport, Stationieren, Expedition und Fleetsave; senden tust immer du.",
     "fleet.repeatShort": "Wiederholen",
     "fleet.speedAsk.q": "Geschwindigkeit {pct}% auch für die nächsten Fleetsaves der Runde?",
     "fleet.speedAsk.yes": "Ja",
@@ -6475,7 +6496,7 @@
     "move.bellOff": "Erinnerung eine Stunde vorher entfernen",
     "settings.remindNoSupport": "Dieser Browser zeigt keine Benachrichtigungen von Seiten: die Meldung auf der Seite bleibt.",
     "settings.remindBlocked": "Der Browser hat Benachrichtigungen für diese Seite blockiert: schalte sie in den Website-Einstellungen wieder ein (Symbol links neben der Adresse).",
-    "settings.remindDesktopHint": "Wenn eine von dir gesetzte Glocke fällig ist, kommt neben der Meldung auf der Seite auch die Browser-Benachrichtigung am Computer. Nur bei geöffneter Spielseite; der Browser fragt beim ersten Mal nach der Erlaubnis.",
+    "settings.remindDesktopHint": "Wenn eine deiner Glocken fällig ist, auch eine Browser-Benachrichtigung.",
     "settings.remindDesktop": "Auch als Benachrichtigung am PC",
     "settings.remindGroup": "Erinnerungen",
     "remind.return": "(Rückflug)",
@@ -6542,9 +6563,9 @@
     "settings.oglightDone": "Aus OGLight: {players} Spieler, {seen} Positionen, {exp} Expeditionen und {raids} Raids an {days} Tagen. Seite neu laden.",
     "settings.backupImportHint": "Ein Future-Backup oder die „Export data“-Datei von OGLight (gleiches Universum)",
     "settings.reset.stats": "Statistiken zurücksetzen",
-    "settings.reset.statsHint": "Leert das Expeditions- und Raid-Journal, den Punkte- und Produktionsverlauf und Orion dieses Universums. Berichte, die noch im Posteingang liegen, werden erneut gelesen. Vorher exportieren.",
+    "settings.reset.statsHint": "Leert Journal, Verlauf und Orion dieses Universums. Vorher exportieren.",
     "settings.reset.settings": "Einstellungen zurücksetzen",
-    "settings.reset.settingsHint": "Alle Entscheidungen in Future für dieses Universum gehen auf den Anfang zurück, auch Regeln und Fleetsave der Planeten und Monde und der PTRE Team Key. Ziele, Notizen, Pläne und Statistiken bleiben.",
+    "settings.reset.settingsHint": "Alle Einstellungen zurück auf Anfang, Team Key inklusive; Ziele, Notizen, Pläne und Statistiken bleiben.",
     "settings.resetDo": "Zurücksetzen",
     "settings.resetYes": "Ja, zurücksetzen",
     "settings.resetNo": "Abbrechen",
@@ -6595,18 +6616,18 @@
     "settings.section.menu": "Planetenmenü",
     "settings.section.mail": "Posteingang und Spionage",
     "settings.section.data": "Daten",
-    "settings.totalsHint": "Der Kasten unter den Planeten mit den Rohstoffen des ganzen Kontos und der Tagesproduktion.",
+    "settings.totalsHint": "Rohstoffe und Produktion des ganzen Kontos, unter den Planeten.",
     "settings.sim": "Simulator",
-    "settings.simHint": "Öffnet sich mit Simulieren in der Spionagetabelle und in den Berichten, schon mit deinen Forschungen ausgefüllt.",
+    "settings.simHint": "Der Simulator hinter Simulieren, mit deinen Forschungen.",
     "settings.shared": "Von der Allianz geteilte Berichte",
-    "settings.sharedHint": "Zeigt in der Tabelle auch die in Kommunikation geteilten Berichte, markiert mit «ally».",
+    "settings.sharedHint": "Auch die in Kommunikation geteilten Berichte, markiert «ally».",
     "settings.fold": "Spieltext eingeklappt",
-    "settings.foldHint": "Versteckt den langen Text von Expeditionen und Transporten unter der Zusammenfassung; ein Klick öffnet ihn.",
+    "settings.foldHint": "Der lange Text von Expeditionen und Transporten, unter der Zusammenfassung.",
     "settings.hlGroup": "Hervorhebung in der Spionagetabelle",
     "settings.hl.loot": "Beute",
-    "settings.hl.lootHint": "Die Beute-Zelle nimmt die Farbe der höchsten erreichten Schwelle an (Rohstoffe, die du mitnimmst). Beispiele: 500M, 1G, 2bn.",
+    "settings.hl.lootHint": "Die Farbe der Beute-Zelle, nach Schwelle (z. B. 500M, 1G).",
     "settings.hl.fleet": "Flotte",
-    "settings.hl.fleetHint": "Die Flotten-Zelle nimmt die Farbe der höchsten erreichten Schwelle an (Flottenwert in Rohstoffen). Eine verborgene Flotte wird nie eingefärbt.",
+    "settings.hl.fleetHint": "Die Farbe der Flotten-Zelle, nach Schwelle; nicht bei verdeckter Flotte.",
     "settings.hl.add": "Schwelle hinzufügen",
     "settings.hl.remove": "Diese Schwelle entfernen",
     "settings.hl.from": "ab",
@@ -6658,12 +6679,12 @@
     "settings.mainShipHint": "Der Transporter, den Transport, Stationieren und Zum Mond zuerst nutzen.",
     "settings.secondShipHint": "Trägt, was der erste nicht schafft.",
     "settings.speedHint": "Geschwindigkeit von Transport, Stationieren und Zum Mond.",
-    "settings.defaultMissionHint": "Schiffe von Hand wählen und sonst nichts: die Flotte fliegt zum Mond dieses Planeten (vom Mond zum Planeten) mit diesem Auftrag, wie in OGLight. Mit gewählten Schiffen setzt ein Klick auf einen deiner Planeten oder Monde im Menü das Ziel.",
+    "settings.defaultMissionHint": "Mit von Hand gewählten Schiffen fliegt die Flotte mit diesem Auftrag zum Mond (oder Planeten).",
     "settings.favHint": "Wohin die Expeditionssammlung überschüssige Flotte und Rohstoffe bringt, innerhalb der Reserven.",
     "settings.expValueHint": "Leer = berechnet; 50% = die Hälfte; eine Zahl = feste Ladung.",
-    "settings.extrasHint": "Fügt eine Spionagesonde und einen Pathfinder hinzu, wie OGLight.",
+    "settings.extrasHint": "Fügt eine Spionagesonde und einen Pathfinder hinzu.",
     "settings.touch": "Touch-Leiste",
-    "settings.touchHint": "Unten am Bildschirm: die Kurzbefehle dieser Seite und auf der Flottenseite der Weiter-/Senden-Knopf des Spiels.",
+    "settings.touchHint": "Die Kurzbefehle der Seite unten; auf der Flottenseite Weiter / Senden.",
     "settings.touchAuto": "Bei Touch",
     "settings.touchOn": "Immer",
     "settings.touchOff": "Nie",
@@ -6686,7 +6707,7 @@
     "settings.keyListen": "Neue Taste für „{name}“ drücken: ein Buchstabe oder eine Ziffer. Esc bricht ab, Entf entfernt sie.",
     "settings.keyCleared": "„{name}“ hat jetzt keine Taste.",
     "settings.keyBad": "Einen Buchstaben oder eine Ziffer, ohne Strg oder Alt.",
-    "settings.expShipHint": "Das Schiff, das die Ladung trägt. Hat der Planet oder Mond keines, nimmt Future kein anderes an seiner Stelle.",
+    "settings.expShipHint": "Das Schiff für die Ladung; fehlt es, ersetzt es keines.",
     "fleet.actionsLabel": "Flotte vorbereiten",
     "fleet.editRulesHint": "Schiffe und Rohstoffe, die hier bleiben, Sprungtor und Fleetsave.",
     "bar.prod": "Produktion",
@@ -6717,11 +6738,11 @@
     "planetMenu.fleet": "Flotte",
     "planetMenu.fleetHint": "Wert der Schiffe auf diesem Körper (Kosten in Rohstoffen, 1:1:1), Stand der letzten Datenaktualisierung",
     "settings.fleetPill": "Flottenwert",
-    "settings.fleetPillHint": "Eine Pille unter den Rohstoffen mit dem Wert der Schiffe auf diesem Planeten oder Mond (Kosten in Rohstoffen, 1:1:1).",
+    "settings.fleetPillHint": "Der Wert der Schiffe auf diesem Planeten oder Mond.",
     "settings.flights": "Flotten unterwegs",
-    "settings.flightsHint": "In der dritten Zeile jedes Planeten deine abfliegenden, ankommenden oder zurückkehrenden Flotten, mit Mission und Anzahl. Ankommende Angriffe bleiben trotzdem rot.",
+    "settings.flightsHint": "Deine abfliegenden, ankommenden oder zurückkehrenden Flotten, unter dem Planeten.",
     "settings.moves": "Umsiedlungen",
-    "settings.movesHint": "Auf dem umziehenden Planeten: Symbol und verbleibende Zeit (orange, wenn etwas im Weg steht), Ziel und Ankunft im Tooltip. Die Erinnerungsglocke ist in der Übersicht des Planeten und im Dashboard. Gelesen, wenn du die Übersicht dieses Planeten öffnest.",
+    "settings.movesHint": "Restzeit und Ziel des umziehenden Planeten.",
     "settings.dockGroup": "Tagebuch unter dem Menü",
     "settings.dockView": "Ansicht",
     "settings.dockViewHint": "Was die Tagebuch-Karte unter dem Spielmenü zeigt.",
@@ -6737,14 +6758,14 @@
     "settings.dockRes.off": "Ausgeblendet",
     "totals.sum": "Summe",
     "settings.totalView": "Summe in der Übersicht",
-    "settings.totalViewHint": "Die Summenzeile unter den Planeten: in MSU (Metall:Kristall:Deuterium 3:2:1) oder die drei Rohstoffe gleich gewichtet addiert.",
+    "settings.totalViewHint": "Summe in MSU (3:2:1) oder der drei Rohstoffe gleichwertig.",
     "planetMenu.building": "Bau läuft",
     "fleet.jumpgateEdit": "Sprungtor-Reserve: öffnet die Regeln dieses Mondes, dort wählst du, wie viele Schiffe bleiben",
     "fleet.err.noDefault": "Expeditionssammlung: kein Hauptmond. In den Einstellungen (Zahnrad) wählen.",
     "fleet.invert": "Auswahl dieses Schiffs umkehren",
     "settings.section.galaxy": "Galaxie",
     "settings.bigDebris": "Hervorzuhebende Trümmer",
-    "settings.bigDebrisHint": "Ab dieser Größe (Metall + Kristall + Deuterium) wird ein Trümmerfeld hervorgehoben: in der Galaxie, im Tiefenraum und in der Zielleiste. Beispiele: 500k, 1M, 2,5G.",
+    "settings.bigDebrisHint": "Trümmerfelder ab dieser Summe hervorgehoben (z. B. 500k, 1M).",
     "settings.bigDebrisSaved": "Hervorgehoben ab {n}.",
     "settings.bigDebrisBad": "Gib eine Zahl ein, zum Beispiel 1M.",
     "marks.home": "Heimatplanet",
@@ -6830,7 +6851,7 @@
     "fleet.collectDeployRes": "Stationieren: auch Rohstoffe mitnehmen",
     "settings.collectDeployResHint": "Aus: das Stationieren der Sammlung schickt nur die Schiffe, die Rohstoffe bleiben.",
     "fleet.loadOrder": "Ladereihenfolge",
-    "settings.loadOrderHint": "Welcher Rohstoff die Frachter der Sammlung zuerst füllt, dann der zweite und dritte (das Spiel macht D → K → M).",
+    "settings.loadOrderHint": "Die Reihenfolge, in der die Sammlung die Frachter füllt (das Spiel: D → K → M).",
     "msg.say.late": "die Flotte kehrt später zurück",
     "msg.say.early": "die Flotte kehrt früher zurück",
     "msg.say.nothing": "es wurde nichts gefunden",
@@ -6864,7 +6885,7 @@
     "fleet.mainShipIs": "Hauptschiff für automatische Transporte",
     "fleet.mainShipPick": "Dieses Schiff für automatische Transporte nutzen (Mond, Sammeln, Plan)",
     "settings.expStyle": "Expeditionsübersicht",
-    "settings.expStyleHint": "Schmückt ein anderes Tool die Berichte (OGame Tracker, OGLight, …), tritt Future zurück und zeichnet nur auf, wie OGLight. Das Journal zeichnet immer auf.",
+    "settings.expStyleHint": "Schmückt ein anderes Tool die Berichte, zeichnet Future nur auf.",
     "settings.expStyle.auto": "Automatisch",
     "settings.expStyle.always": "Immer Future",
     "settings.expStyle.never": "Nur aufzeichnen",
@@ -6983,13 +7004,13 @@
     "orion.cargoHint": "Kapazität der ankommenden NPC-Flotten (Grundkapazität ihrer Schiffe, mit Bonus), aus den Wellendaten; deine Transporter mit der Kapazität von der Flottenseite. Kriegsschiffe in der Flotte = keine Belohnung.",
     "orion.waveN": "Welle {n}",
     "fleet.expeditionSpread": "Zufälliges System ±",
-    "settings.expSpreadHint": "Wie OGLight: die Expedition fliegt in ein zufälliges System zwischen Start minus N und plus N. 0 = immer das Startsystem.",
+    "settings.expSpreadHint": "Ein zufälliges System bis ±N vom Start; 0 = dasselbe.",
     "fleet.expeditionSplit": "Transporter auf Slots verteilen",
-    "settings.expSplitHint": "Für junge Universen: jede Expedition nimmt höchstens die Transporter hier geteilt durch die noch freien Expeditionsslots, damit die erste nicht alle mitnimmt.",
+    "settings.expSplitHint": "Junge Universen: Transporter auf die freien Expeditionsslots verteilt.",
     "fleet.expSplitCalc": "{ship}: {n} ÷ {slots} Slots = {each} pro Expedition",
     "fleet.expSplitUnknown": "Die Berechnung erscheint nach dem Öffnen der Flottenseite.",
     "fleet.expeditionStay": "Expeditionen vom selben Planeten",
-    "settings.expStayHint": "Mit Wiederholen (Reiter Flotte): nach einer Expedition öffnet sich derselbe Planet oder Mond mit vorbereiteter Expedition, solange Slots frei sind. Aus = nächster Planet.",
+    "settings.expStayHint": "Mit Wiederholen auf demselben Planeten bleiben, solange Slots frei sind.",
     "fleet.ok.expSystem": "nach {coords} (±{n})",
     "fleet.ok.expSplit": "Transporter auf {slots} Slots verteilt",
     "fleet.emptyHint": "Hier sind keine Schiffe. Du kannst diesen Körper bei Expeditionen überspringen lassen.",
@@ -7132,9 +7153,9 @@
     "exp.raidTargets": "Beste Ziele",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen. OGameOne, OGLight, Infinity und AGR verbinden sich mit demselben Dienst.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
     "osync.account": "OStats-Konto",
-    "osync.offHint": "Öffnet OStats in einem neuen Tab: anmelden und bestätigen. Der Code kommt von selbst hierher; sonst kopiere ihn und füge ihn unten ein.",
+    "osync.offHint": "Öffnet OStats in einem neuen Tab: anmelden und bestätigen.",
     "osync.open": "Verbinden",
     "osync.opened": "Melde dich im geöffneten Tab bei OStats an und bestätige.",
     "osync.code": "Verbindungscode",
@@ -7146,7 +7167,7 @@
     "osync.failed": "Verbindung fehlgeschlagen: {message}",
     "osync.noAccount": "öffne das Spiel mit deinem Konto",
     "osync.on": "Verbunden",
-    "osync.onHint": "Das Blatt eines Spielers zeigt auch die Planeten, die deine Teams auf OStats gesehen haben. Trennen meldet dieses Gerät auch bei OStats ab.",
+    "osync.onHint": "Trennen meldet dieses Gerät auch bei OStats ab.",
     "osync.disconnect": "Trennen",
     "osync.disconnected": "Getrennt: Future fragt OStats nichts mehr.",
     "osync.sheet": "OStats Sync: {n} Team-Planeten, um {time}",
@@ -7177,7 +7198,7 @@
     "osync.saving": "Sende an OStats…",
     "osync.saved": "An OStats gesendet",
     "osync.saveFailed": "Senden an OStats fehlgeschlagen: {message}",
-    "osync.noToken": "verbinde OStats unter Einstellungen › OStats",
+    "osync.noToken": "verbinde OStats unter Einstellungen › Team",
     "osync.hours": "Zeiten",
     "osync.hoursHint": "Die Stunden, in denen deine Teams auf OStats Sync diesen Spieler aktiv gesehen haben. Nur bei diesem Klick gefragt; mit der Spieler-ID geht die Zeitzone deines Browsers mit.",
     "osync.hoursAll": "Alle",
@@ -7191,12 +7212,12 @@
     "osync.sendTo": "Senden-Knopf der Spionagetabelle",
     "osync.sendToHint": "Wohin der Bericht geht, wenn du auf Senden klickst und PTRE und OStats beide verbunden sind.",
     "osync.unavailable": "Nicht verfügbar",
-    "osync.unavailableHint": "In der Erweiterung kann Future OStats Sync nicht aufrufen, da OStats keine Aufrufe von der Spielseite annimmt. Nutze das Userscript (Tampermonkey).",
-    "ptre.consent": "PTRE (ptre.chez.gg) ist die Datenbank deines Teams: Spionageberichte, Aktivität und Planeten der Spieler, gesammelt von den Mitgliedern.\nMit dem Team Key sendet Future an PTRE nur, was du mit einem Klick wählst, wie OGLight: einen Spionagebericht aus der Spionagetabelle (nur seine API-ID); ID und Name eines Spielers, wenn du seine PTRE-Infos im Steckbrief öffnest; ID und Name der Spieler mit der PTRE-Flagge, wenn du die Ziele synchronisierst. Jede Anfrage trägt den Team Key, dein Universum und die Version von Future. Ohne Key wird nichts gesendet. Mit «Beim Spielen senden» an geht auch das unten Beschriebene.\nDer Key bleibt in diesem Browser und kommt in kein Backup.",
+    "osync.unavailableHint": "In der Erweiterung nicht verfügbar: nutze das Userscript.",
+    "ptre.consent": "PTRE (ptre.chez.gg) ist die Datenbank deines Teams: Spionageberichte, Aktivität und Planeten der Spieler, gesammelt von den Mitgliedern.\nMit dem Team Key sendet Future an PTRE nur, was du mit einem Klick wählst: einen Spionagebericht aus der Spionagetabelle (nur seine API-ID); ID und Name eines Spielers, wenn du seine PTRE-Infos im Steckbrief öffnest; ID und Name der Spieler mit der PTRE-Flagge, wenn du die Ziele synchronisierst. Jede Anfrage trägt den Team Key, dein Universum und die Version von Future. Ohne Key wird nichts gesendet. Mit «Beim Spielen senden» an geht auch das unten Beschriebene.\nDer Key bleibt in diesem Browser und kommt in kein Backup.",
     "ptre.open": "PTRE öffnen",
     "ptre.key": "Team Key",
     "ptre.keyHint": "Du findest ihn auf PTRE, auf der Seite deines Teams. Mit dem Speichern stimmst du den oben beschriebenen Anfragen zu.",
-    "ptre.keyOnHint": "Aktiv: «In PTRE speichern» in der Spionagetabelle, der PTRE-Knopf im Steckbrief der Spieler und die PTRE-Flagge mit der Synchronisierung der Ziele.",
+    "ptre.keyOnHint": "«In PTRE speichern», der PTRE-Knopf im Steckbrief und die PTRE-Flagge.",
     "ptre.keySave": "Speichern",
     "ptre.keySaved": "Team Key gespeichert.",
     "ptre.keyBad": "Kein Team Key: er muss TM-XXXX-XXXX-XXXX-XXXX lauten.",
@@ -7232,7 +7253,14 @@
     "ptre.synced": "Das Team hat {n} Ziele auf PTRE; {added} neu hier.",
     "ptre.manage": "Auf PTRE verwalten",
     "ptre.auto": "Beim Spielen senden",
-    "ptre.autoHint": "Aus, bis du es einschaltest. Eingeschaltet sendet Future an PTRE ohne einen Klick pro Anfrage, wie OGLight: für jedes System, das du in der Galaxie öffnest, neue, geänderte oder verschwundene Planeten und Monde (beim ersten Öffnen eines Systems alle besetzten Positionen, jedes Spielers) (ID, Spieler, Name, Rang und Status) und die Aktivität der Spieler, denen du folgst (Flagge oder kürzlich geöffnet); die Spionageabwehr, die du im Posteingang liest (wer dich ausspioniert hat, von wo, wann); und wenn du den Steckbrief eines Spielers öffnest, fragt es PTRE nach seinen Planeten, höchstens einmal pro Stunde.",
+    "ptre.autoHint": "Galaxie, Aktivität und Spionageabwehr an PTRE beim Spielen, ohne Klick.",
+    "osync.diag": "Letzte Antworten von OStats",
+    "ptre.errorsCount": "Letzte Fehler von PTRE ({n})",
+    "osync.sentTitle": "Was Future an OStats sendet",
+    "ptre.sentTitle": "Was Future an PTRE sendet",
+    "settings.section.team": "Team",
+    "ptre.autoWhatTitle": "Was beim Spielen gesendet wird",
+    "ptre.autoWhat": "Aus, bis du es einschaltest. Eingeschaltet sendet Future an PTRE ohne einen Klick pro Anfrage: für jedes System, das du in der Galaxie öffnest, neue, geänderte oder verschwundene Planeten und Monde (beim ersten Öffnen eines Systems alle besetzten Positionen, jedes Spielers) (ID, Spieler, Name, Rang und Status) und die Aktivität der Spieler, denen du folgst (Flagge oder kürzlich geöffnet); die Spionageabwehr, die du im Posteingang liest (wer dich ausspioniert hat, von wo, wann); und wenn du den Steckbrief eines Spielers öffnest, fragt es PTRE nach seinen Planeten, höchstens einmal pro Stunde.",
     "ptre.autoOn": "Beim Spielen senden ist an.",
     "ptre.autoOff": "Beim Spielen senden ist aus: nur was du mit einem Klick tust, wird gesendet.",
     "ptre.last": "Letzte Anfrage an PTRE",
@@ -7302,12 +7330,12 @@
     "card.activity": "Laufend",
     "settings.cardGroup": "Planetenkarte",
     "settings.card": "Karte beim Überfahren",
-    "settings.cardHint": "Was sich öffnet, wenn der Mauszeiger auf einem Planeten oder Mond ruht. Future: links der Zeile, nie über dem Mond, mit Flotten, Bauaufträgen, Sprungtor, Minen, Anlagen, Lebensform und den Links des Spiels. Spiel: die Originalkarte. Keine: Der Planet öffnet sich nur per Klick.",
+    "settings.cardHint": "Was sich öffnet, wenn der Mauszeiger auf einem Planeten oder Mond ruht.",
     "settings.card.future": "Future",
     "settings.card.game": "Spiel",
     "settings.card.off": "Keine",
     "settings.cardParts": "Was sie zeigt",
-    "settings.cardPartsHint": "Die Teile der Future-Karte. Die Links sind die der Spielkarte.",
+    "settings.cardPartsHint": "Die Teile von Futures Karte.",
     "settings.cardPart.activity": "Laufend",
     "settings.cardPart.mines": "Minen",
     "settings.cardPart.facilities": "Anlagen",
@@ -7316,13 +7344,13 @@
     "settings.rowsGroup": "In den Planetenzeilen",
     "settings.totalsGroup": "Unter den Planeten",
     "settings.storage": "Speicherfüllung",
-    "settings.storageHint": "Hinter jeder Zahl des Planeten, wie voll der Speicher dieser Ressource ist.",
+    "settings.storageHint": "Wie voll das Lager ist, hinter jeder Zahl.",
     "settings.age": "Alter der Daten",
     "settings.ageHint": "Minuten seit du den Planeten oder Mond zuletzt geöffnet hast.",
     "settings.queues": "Laufende Bauaufträge",
-    "settings.queuesHint": "Ein Punkt pro laufender Warteschlange statt des Schraubenschlüssels des Spiels; Details im Tooltip. Aus: Die Zeile zeigt keine Bauaufträge mehr an.",
+    "settings.queuesHint": "Ein Punkt pro laufender Warteschlange, statt des Schlüssels.",
     "settings.gate": "Sprungtor-Aufladung",
-    "settings.gateHint": "Auf dem Mond, dessen Tor auflädt: die Restzeit und das abgedunkelte Bild, bis es bereit ist.",
+    "settings.gateHint": "Die Ladezeit des Sprungtors, auf dem Mond.",
     "msg.gameText": "Spielbericht",
     "msg.apiHint": "API-Schlüssel des Berichts kopieren (für Konverter und Simulatoren)",
     "msg.combat.asAttacker": "als Angreifer",
@@ -7350,7 +7378,7 @@
     "fleet.copy.go": "Auf die gewählten Körper kopieren ({n})",
     "fleet.copy.clear": "Auf den gewählten Körpern leeren ({n})",
     "settings.section.look": "Aussehen",
-    "settings.themeHint": "Ändert Farben, Ecken, Konturen und Schrift von ganz Future, in jedem Universum dieses Browsers. Das Spiel selbst bleibt, wie es ist.",
+    "settings.themeHint": "Farben und Schrift von ganz Future; das Spiel bleibt, wie es ist.",
     "theme.plancia": "Spielbrett",
     "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
     "theme.terminale": "Terminal",
@@ -18259,7 +18287,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   // src/modules/settings/index.ts
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
-  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "look", "data", "ptre", "ostats", "guide"];
+  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "look", "data", "team", "guide"];
+  var OLD_TABS = { ptre: "team", ostats: "team" };
   var CSS6 = `
 :host { --panel-w: 620px; }
 /* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
@@ -18337,6 +18366,16 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-errors { margin-top: 4px; }
 .fut-ptre-errors .bad { color: var(--warn); }
 .fut-ptre-errors b { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
+/* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
+.fut-fold { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.fut-fold > summary { width: fit-content; padding: 2px 0; color: var(--text-2, var(--text)); font-size: 12px; cursor: pointer; }
+.fut-fold > summary:hover { color: var(--text); }
+.fut-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-fold[open] > summary { margin-bottom: 4px; }
+.fut-fold p { margin: 0 0 6px; }
+.fut-fold .bad { color: var(--warn); }
+.fut-fold a { color: var(--accent); }
+.row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
 input.field { width: 190px; }
@@ -18399,12 +18438,20 @@ input.field { width: 190px; }
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme) && (s !== "ostats" || o.ostats));
-    let section3 = o.section ?? store.get(TAB_KEY, "menu");
+    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme));
+    const saved = store.get(TAB_KEY, "menu");
+    let section3 = o.section ?? OLD_TABS[saved] ?? saved;
     if (!sections.includes(section3)) section3 = "menu";
     let rulesPanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
+    let osyncStatus = "";
+    const fold = (summary, open2 = false, cls = "") => {
+      const d = el9("details", `fut-fold${cls ? ` ${cls}` : ""}`);
+      d.open = open2;
+      d.append(el9("summary", "", summary));
+      return d;
+    };
     let resetAsk = null;
     const themeCards = (theme) => {
       const box = el9("div", "themes");
@@ -18616,22 +18663,23 @@ input.field { width: 190px; }
     });
     let osyncBusy2 = false;
     const ostatsRows = (os) => {
-      const intro = el9("div", "notes fut-ptre-intro");
+      const connected = os.available && os.connected();
+      const intro = connected ? fold(t("osync.sentTitle")) : el9("div", "notes fut-ptre-intro");
       for (const line of t("osync.consent").split("\n")) intro.append(el9("p", "", line));
       const rows = [intro];
       const useCode = (raw) => {
         const code = normalCode(raw);
         if (!code) {
-          status = t("osync.codeBad");
+          osyncStatus = t("osync.codeBad");
           draw();
           return;
         }
         osyncBusy2 = true;
-        status = t("osync.connecting");
+        osyncStatus = t("osync.connecting");
         draw();
         void os.connect(code).then((r) => {
           osyncBusy2 = false;
-          status = r.ok ? t("osync.connected") : t("osync.failed", { message: r.message === "account" ? t("osync.noAccount") : r.message });
+          osyncStatus = r.ok ? t("osync.connected") : t("osync.failed", { message: r.message === "account" ? t("osync.noAccount") : r.message });
           if (r.ok) o.onMailChange?.();
           draw();
         });
@@ -18646,7 +18694,7 @@ input.field { width: 190px; }
         drop.addEventListener("click", () => {
           void os.disconnect().then(() => {
             o.onMailChange?.();
-            status = t("osync.disconnected");
+            osyncStatus = t("osync.disconnected");
             draw();
           });
         });
@@ -18669,7 +18717,7 @@ input.field { width: 190px; }
             useCode(data.authorizeCode);
           };
           doc.defaultView?.addEventListener("message", receive);
-          status = t("osync.opened");
+          osyncStatus = t("osync.opened");
           draw();
         });
         box.append(open2);
@@ -18690,10 +18738,11 @@ input.field { width: 190px; }
         pasteBox.append(input, go);
         rows.push(row2(t("osync.code"), t("osync.codeHint"), pasteBox));
       }
-      const st = el9("div", "status", status);
+      const st = el9("div", "status", osyncStatus);
       st.setAttribute("role", "status");
       rows.push(st);
-      if (os.available && os.connected()) {
+      if (connected) {
+        const diag = fold(t("osync.diag"));
         const lastPull = store.get(OSYNC_LAST_KEY, null);
         const box2 = el9("div", "notes fut-ptre-errors");
         box2.append(el9("b", "", t("osync.last")));
@@ -18703,22 +18752,23 @@ input.field { width: 190px; }
           box2.append(el9("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
           if (lastPull.fields.length) box2.append(el9("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
         }
-        rows.push(box2);
+        diag.append(box2);
         const lastTargets = store.get(OSYNC_TARGETS_LAST_KEY, null);
         if (lastTargets) {
           const tbox = el9("div", "notes fut-ptre-errors");
           const when = new Date(lastTargets.at).toLocaleString(doc.documentElement.lang || "it", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
           tbox.append(el9("b", "", t("osync.targetsLast")), el9("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
           if (lastTargets.fields.length) tbox.append(el9("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
-          rows.push(tbox);
+          diag.append(tbox);
         }
+        rows.push(diag);
       }
       return rows;
     };
     const ptreRows = () => {
       const lang = doc.documentElement.lang || "it";
       const key = normalTeamKey(store.get(TEAM_KEY, ""));
-      const intro = el9("div", "notes fut-ptre-intro");
+      const intro = key ? fold(t("ptre.sentTitle")) : el9("div", "notes fut-ptre-intro");
       for (const line of t("ptre.consent").split("\n")) intro.append(el9("p", "", line));
       const link = el9("a", "", t("ptre.open"));
       link.href = "https://ptre.chez.gg/";
@@ -18757,10 +18807,16 @@ input.field { width: 190px; }
         box.append(input, save);
       }
       const rows = [intro, row2(t("ptre.key"), t(key ? "ptre.keyOnHint" : "ptre.keyHint"), box)];
-      if (key) rows.push(row2(t("ptre.auto"), t("ptre.autoHint"), yesNo(store.get(AUTO_KEY, false), (v) => {
-        store.set(AUTO_KEY, v);
-        status = t(v ? "ptre.autoOn" : "ptre.autoOff");
-      })));
+      if (key) {
+        const auto = store.get(AUTO_KEY, false);
+        rows.push(row2(t("ptre.auto"), t("ptre.autoHint"), yesNo(auto, (v) => {
+          store.set(AUTO_KEY, v);
+          status = t(v ? "ptre.autoOn" : "ptre.autoOff");
+        })));
+        const what = fold(t("ptre.autoWhatTitle"), !auto);
+        what.append(el9("p", "", t("ptre.autoWhat")));
+        rows.push(what);
+      }
       const st = el9("div", "status", status);
       st.setAttribute("role", "status");
       rows.push(st);
@@ -18776,9 +18832,8 @@ input.field { width: 190px; }
       }
       rows.push(lastBox);
       const errors = store.get(ERRORS_KEY, []);
-      const list = el9("div", "notes fut-ptre-errors");
-      list.append(el9("b", "", t("ptre.errors")));
-      if (!errors.length) list.append(el9("p", "", t("ptre.noErrors")));
+      const list = errors.length ? fold(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el9("div", "notes fut-ptre-errors");
+      if (!errors.length) list.append(el9("b", "", t("ptre.errors")), el9("p", "", t("ptre.noErrors")));
       for (const e of [...errors].reverse()) {
         const when = new Date(e.at).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         list.append(el9("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
@@ -18903,6 +18958,7 @@ input.field { width: 190px; }
         b.addEventListener("click", () => {
           section3 = s;
           status = "";
+          osyncStatus = "";
           listening = null;
           store.set(TAB_KEY, s);
           draw();
@@ -19101,10 +19157,10 @@ input.field { width: 190px; }
         body.append(rulesPanel);
       } else if (section3 === "keys") {
         body.append(...keyRows());
-      } else if (section3 === "ptre") {
+      } else if (section3 === "team") {
+        if (o.ostats) body.append(group("PTRE", icon(doc, "chart", 14)));
         body.append(...ptreRows());
-      } else if (section3 === "ostats" && o.ostats) {
-        body.append(...ostatsRows(o.ostats));
+        if (o.ostats) body.append(group("OStats Sync", icon(doc, "swap", 14)), ...ostatsRows(o.ostats));
       } else if (section3 === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else if (section3 === "look" && o.theme) {

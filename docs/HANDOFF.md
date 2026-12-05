@@ -79,6 +79,15 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- Impostazioni più snelle (2026-12-05, 1.9.1), chieste da Nicola:
+  - Una riga breve per ogni descrizione: cosa fa l'opzione, non come.
+  - PTRE e OStats sono nella stessa scheda «Team»; una scheda salvata `ptre` o `ostats` apre «Team».
+    I commenti nel codice e questi documenti dicono ancora «Impostazioni › PTRE/OStats»: vuol dire «Team».
+  - Il consenso si piega sotto «Cosa invia Future» una volta data la key o fatto il collegamento.
+    «Cosa parte mentre giochi» resta aperto finché l'invio automatico è spento (§1.9).
+  - Errori e risposte di diagnostica sono piegati.
+  - Regola di Nicola: nell'interfaccia nessun «come OGLight» né altri tool citati. I nomi restano solo dove
+    servono (import del file di OGLight, link al convertitore Ogotcha); i riferimenti vanno nella presentazione.
 - OStats, orari di un giocatore (2026-12-05, 1.9.0), chiesto da Nicola («orari di presenza, come PTRE»):
   - Nella scheda giocatore c'è il pulsante «Orari», solo se collegati. Al clic mostra le 24 ore viste dai team
     (`activity-matrix`), per tutti i giorni o per un giorno della settimana, nel fuso del browser.

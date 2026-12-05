@@ -109,19 +109,27 @@ describe('settings window', () => {
     });
     const disconnect = vi.fn(async () => { connected = false; });
     const w = open(store, { ostats: { available: true, connected: () => connected, connectUrl: 'https://sync.ostats.eu/connect?x', connect, disconnect } });
-    w.tab('OStats').click();
-    expect(w.root.querySelector('.fut-ptre-intro')?.textContent).toContain('tabella spiate');
+    // One «Team» tab for PTRE and OStats; OStats' status line is its own (the last one).
+    w.tab('Team').click();
+    const ostatus = () => [...w.root.querySelectorAll('.status')].pop()?.textContent ?? '';
+    // Not connected: what goes is open (AGENTS.md §1.9), not folded.
+    expect([...w.root.querySelectorAll('.fut-ptre-intro')].pop()?.textContent).toContain('tabella spiate');
     const input = w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!;
     input.value = 'not a code';
     w.seg('Usa il codice', 'Codice di collegamento').click();
-    expect(w.root.querySelector('.status')?.textContent).toContain('Codice non valido');
+    expect(ostatus()).toContain('Codice non valido');
     expect(connect).not.toHaveBeenCalled();
     w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!.value = 'wrong_code';
     w.seg('Usa il codice', 'Codice di collegamento').click();
-    await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('authorize_code invalid'));
+    await vi.waitFor(() => expect(ostatus()).toContain('authorize_code invalid'));
     w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!.value = 'good_code';
     w.seg('Usa il codice', 'Codice di collegamento').click();
-    await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('Collegato'));
+    await vi.waitFor(() => expect(ostatus()).toContain('Collegato'));
+    // Connected: the consent folds under «Cosa invia Future a OStats», the answers under their own fold.
+    const folds = () => [...w.root.querySelectorAll<HTMLDetailsElement>('details.fut-fold')];
+    expect(folds().map((d) => d.querySelector('summary')!.textContent)).toEqual(['Cosa invia Future a OStats', 'Ultime risposte di OStats']);
+    expect(folds().every((d) => !d.open)).toBe(true);
+    expect(folds()[0]!.textContent).toContain('tabella spiate');
     // Connected: the last answer about planets (none yet), so an unread format shows.
     expect(w.root.textContent).toContain('Ancora nessuna: apri la scheda di un giocatore.');
     store.set('ostatsSync.last', { at: Date.UTC(2026, 11, 5, 9, 30), status: 200, rows: 3, planets: 0, playerId: 8, fields: ['coords', 'seen'] });
@@ -136,15 +144,16 @@ describe('settings window', () => {
     expect(w.onMailChange).toHaveBeenCalled();
     w.seg('Scollega', 'Account OStats').click();
     await vi.waitFor(() => expect(disconnect).toHaveBeenCalled());
-    await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('Scollegato'));
+    await vi.waitFor(() => expect(ostatus()).toContain('Scollegato'));
     closeSettings(document);
-    // Where it cannot work (the extension), the tab says so; without the option, no tab at all.
+    // Where it cannot work (the extension), the Team tab says so; without the option, no OStats part at all.
     const ext = open(store, { ostats: { available: false, connected: () => false, connectUrl: '', connect, disconnect } });
-    ext.tab('OStats').click();
+    ext.tab('Team').click();
     expect(ext.root.textContent).toContain('Non disponibile');
     closeSettings(document);
     const none = open(store);
-    expect(Array.from(none.root.querySelectorAll('.tab'), (b) => b.textContent)).not.toContain('OStats');
+    none.tab('Team').click();
+    expect(none.root.textContent).not.toContain('OStats');
     closeSettings(document);
   });
 
@@ -238,7 +247,7 @@ describe('expedition share calculator', () => {
   it('PTRE: the key is checked, kept masked, removed on request', () => {
     const store = new Store(new MemoryStore(), 'x');
     const w = open(store);
-    w.tab('PTRE').click();
+    w.tab('Team').click();
     const input = () => w.root.querySelector<HTMLInputElement>('input[type="password"]')!;
     input().value = 'not a key';
     w.seg('Salva', 'Team key').click();
@@ -254,21 +263,37 @@ describe('expedition share calculator', () => {
     expect(store.get('ptre.teamKey', null)).toBeNull();
   });
 
-  it('OStats is gone (0.3.223): no tab, a saved tab falls back to the menu, a leftover key is never shown', () => {
+  it('PTRE and OStats share the «Team» tab: an old saved tab opens it, a leftover OStats key is never shown', () => {
     const store = new Store(new MemoryStore(), 'x');
     store.set('settings.tab', 'ostats');
     store.set('ostats.key', 'osk_test00000000000000Wxyz');
     const w = open(store);
     const names = Array.from(w.root.querySelectorAll('.tab')).map((b) => b.textContent);
     expect(names).not.toContain('OStats');
-    expect(names).toContain('PTRE');
-    expect(w.root.querySelector('.tab[data-section="ostats"]')).toBeNull();
-    expect(w.root.querySelector('.tab[aria-selected="true"]')!.textContent).toBe('Menu pianeti');
+    expect(names).not.toContain('PTRE');
+    expect(w.root.querySelector('.tab[aria-selected="true"]')!.textContent).toBe('Team');
     expect(w.root.textContent).not.toContain('osk_');
     expect(w.root.textContent).not.toContain('Wxyz');
-    w.tab('PTRE').click();
-    expect(w.root.textContent).not.toContain('osk_');
+    // Without OStats Sync (the extension) the tab holds PTRE only.
     expect(w.root.textContent).not.toContain('OStats');
+  });
+
+  it('PTRE: once a key is saved what goes folds; «Send while playing» keeps its list open while off; errors fold', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    store.set('ptre.teamKey', 'TM-AAAA-BBBB-CCCC-DDDD');
+    store.set('ptre.errors', [{ at: Date.UTC(2026, 11, 5, 9), code: '14', message: 'Player not found.' }, { at: Date.UTC(2026, 11, 5, 10), code: '14', message: 'Player not found.' }]);
+    const w = open(store);
+    w.tab('Team').click();
+    const fold = (name: string) => [...w.root.querySelectorAll<HTMLDetailsElement>('details.fut-fold')].find((d) => d.querySelector('summary')!.textContent === name)!;
+    expect(fold('Cosa invia Future a PTRE').open).toBe(false);
+    expect(fold('Cosa parte mentre giochi').open).toBe(true);
+    expect(fold('Ultimi errori di PTRE (2)').open).toBe(false);
+    expect(fold('Ultimi errori di PTRE (2)').querySelectorAll('p')).toHaveLength(2);
+    w.root.querySelector<HTMLButtonElement>('button[aria-label="Invii mentre giochi"]')!.click();
+    expect(store.get('ptre.auto', false)).toBe(true);
+    expect(fold('Cosa parte mentre giochi').open).toBe(false);
+    // No other tool is named in the tab's text (Nicola, 2026-12-05: references only in the presentation).
+    expect(w.root.textContent).not.toMatch(/OGLight/);
   });
 
   it('resets only on the second press, and «Annulla» leaves everything as it was', () => {
