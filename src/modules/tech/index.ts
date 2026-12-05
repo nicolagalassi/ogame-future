@@ -12,6 +12,7 @@
  */
 import { rememberTechIcons } from '../../data/tech-icons';
 import { iasProduction } from '../../engines/orion';
+import { metalPackages, msu } from '../../engines/account';
 
 /** The interstellar anomaly scanner (Project Orion). */
 const IAS = 45;
@@ -56,6 +57,8 @@ export interface TechOptions {
   onPlanChange?: () => void;
   /** Research labs from the last sync: this planet's, the other planets', and the network level. */
   labs?: () => { here: number; others: number[]; irn: number } | null;
+  /** The account's metal production per day (last sync): the value of a Metal Package. */
+  metalPerDay?: () => number | null;
   /** The technology list arrives after the page, inside a tab (Project Orion's control centre). */
   late?: boolean;
 }
@@ -122,8 +125,6 @@ function startLevel(details: TechDetails, listLevel: number | undefined, built: 
   return { level: running ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
 }
 
-const msu = (c: Cost): number => c.metal + c.crystal * 1.5 + c.deuterium * 3;
-
 function button(doc: Document, cls: string, html: string, title: string, onClick: () => void): HTMLButtonElement {
   const b = el(doc, 'button', cls);
   b.type = 'button';
@@ -149,6 +150,7 @@ const ICON = {
   start: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
   sat: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2 9h5v6H2zM17 9h5v6h-5zM7 12h2M15 12h2M12 9V5"/></svg>',
   lab: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>',
+  pack: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>',
   pop: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8M18.5 15c1.5.9 2.3 2.6 2.6 5"/></svg>',
 };
 
@@ -212,6 +214,15 @@ function chip(doc: Document, icon: string, text: string, title: string, cls = ''
   c.append(el(doc, 'span', '', text));
   c.title = title;
   return c;
+}
+
+/** What a cost is worth in Metal Packages (one day of the account's metal production each, at 3:2:1). */
+function packChip(o: TechOptions, cost: Cost): HTMLElement | null {
+  const day = o.metalPerDay?.() ?? null;
+  const n = day === null ? null : metalPackages(cost, day);
+  if (n === null || day === null) return null;
+  const v = n < 0.05 ? `<${(0.1).toLocaleString(o.locale)}` : n.toLocaleString(o.locale, { maximumFractionDigits: n < 10 ? 1 : 0, minimumFractionDigits: n < 10 ? 1 : 0 });
+  return chip(o.doc, ICON.pack, o.t('tech.packsShort', { n: v }), o.t('tech.packs', { msu: groupInt(Math.round(msu(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) }), 'fut-tp-pack');
 }
 
 /** The build time, followed by the hour it would end if started now (read when the panel is drawn). */
@@ -465,6 +476,8 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         const gain = iasProduction(to, eco) - from;
         row.append(chip(doc, '', t('tech.iasShort', { v: formatUnits(gain, locale) }), t('tech.ias', { from: groupInt(from, locale), to: groupInt(from + gain, locale), level: to }), 'fut-tp-ias'));
       }
+      const pack = packChip(o, total);
+      if (pack) row.append(pack);
       if (start.discount > 0.0005) row.append(chip(doc, '', t('tech.discountShort', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t('tech.discount', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), 'fut-tp-disc'));
       box.replaceChildren(grid(o, view, have !== null), row);
     };
@@ -518,6 +531,8 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         const sat = satelliteChip(o, 0, details.amountInput);
         if (sat) row.append(sat);
       }
+      const pack = packChip(o, total);
+      if (pack) row.append(pack);
       box.replaceChildren(grid(o, view, have !== null), row);
     };
     const input = details.amountInput;

@@ -14,6 +14,15 @@ type Key = (typeof KEYS)[number];
 /** Metal-standard units at 3:2:1. */
 export const msu = (r: Resources): number => r.metal + r.crystal * 1.5 + r.deuterium * 3;
 
+/** A Metal Package from the shop holds one day of the account's metal production: a cost in packages, at 3:2:1. */
+export const metalPackages = (cost: Resources, metalPerDay: number): number | null => (metalPerDay > 0 ? msu(cost) / metalPerDay : null);
+
+/** The account's metal production per day, all bodies, from the last sync (null without one). */
+export const metalPerDay = (snapshot: Pick<AccountSnapshot, 'bodies'> | null): number | null => {
+  const day = (snapshot?.bodies ?? []).reduce((s, b) => s + b.production.metal, 0) * 24;
+  return day > 0 ? day : null;
+};
+
 /** Ships that fly: everything in the shipyard but solar satellites and crawlers. */
 const FLYING = [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 218, 219];
 /** What the ships on a body cost, the three resources summed 1:1:1 (as of the last reading of that body). */
