@@ -233,7 +233,7 @@
   "plan.grandTotal": "Total plan cost",
   "tech.rangeShort": "{from}→{to}",
   "fleetSim.simulate": "Simulate",
-  "fleetSim.hint": "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with that body's ships and defences; your own fleet attacks its target; otherwise you attack them where they land.",
+  "fleetSim.hint": "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with that body's ships and defences; otherwise you attack them where they land.",
   "fleetSim.scanAge": "Time since the last scan",
   "tech.packsShort": "{n} packages",
   "tech.packs": "Worth {msu} MSU (3:2:1) = {n} Metal Packages. One package is one day of the account's metal production: {day}.",

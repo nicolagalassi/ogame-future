@@ -75,13 +75,6 @@ describe('a fleet seen in the event list or the phalanx, in the simulator', () =
     expect(d[1][0].defence).toEqual({ 401: { count: 100 } });
   });
 
-  it('the player own fleet: the player attacks with it, the target defends empty', () => {
-    const d = read(fleetSimPrefill('s808-en', fleet, player, 'own'));
-    expect(d[0][0].ships).toEqual({ 204: { count: 300 }, 207: { count: 12 } });
-    expect(d[0][0].research[109].level).toBe(20);
-    expect(d[1][0].defence).toEqual({});
-  });
-
   it('anyone else s fleet: the player attacks it where it lands, its cargo is the loot', () => {
     const d = read(fleetSimPrefill('s808-en', fleet, player, 'hit'));
     expect(d[0][0].ships).toBeUndefined();

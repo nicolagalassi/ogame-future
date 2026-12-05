@@ -159,14 +159,14 @@ export interface HomeUnits {
 const counts = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([, n]) => n > 0).map(([id, n]) => [id, { count: n }]));
 
 /**
- * A fleet seen in the event list or the phalanx, in the simulator, the three cases OGLight has:
+ * An enemy fleet seen in the event list or the phalanx, in the simulator (OGLight's cases, own fleets left out:
+ * Nicola, 2026-12-05):
  * - `role: 'defend'`, it comes at one of the player's bodies: the fleet attacks (side 0, its research is not
  *   known), the player defends there with that body's ships and defences (`home`) and their research;
- * - `role: 'own'`, it leaves from one of the player's bodies: the player attacks with it, its target defends empty;
- * - `role: 'hit'`, anyone else's: the player attacks it (research and bonuses; the ships are added in the
+ * - `role: 'hit'`, anywhere else: the player attacks it (research and bonuses; the ships are added in the
  *   simulator), the fleet defends where it lands, with its cargo as the loot.
  */
-export function fleetSimPrefill(server: string, fleet: SeenFleet, player: Attacker | null, role: 'defend' | 'own' | 'hit', home: HomeUnits | null = null): string {
+export function fleetSimPrefill(server: string, fleet: SeenFleet, player: Attacker | null, role: 'defend' | 'hit', home: HomeUnits | null = null): string {
   const me = playerSide(player);
   const ships = counts(fleet.ships);
   const loot = { metal: fleet.cargo.metal, crystal: fleet.cargo.crystal, deuterium: fleet.cargo.deuterium };
@@ -177,17 +177,11 @@ export function fleetSimPrefill(server: string, fleet: SeenFleet, player: Attack
           0: [{ planet: planetOf(fleet.origin), research: {}, ships }],
           1: [{ planet: planetOf(fleet.destination), ...me, ships: counts(home?.ships ?? {}), defence: counts(home?.defence ?? {}), resources: {} }],
         }
-      : role === 'own'
-        ? {
-            settings: { server },
-            0: [{ planet: planetOf(fleet.origin), ...me, ships }],
-            1: [{ planet: planetOf(fleet.destination), research: {}, resources: {}, defence: {} }],
-          }
-        : {
-            settings: { server },
-            0: [{ planet: planetOf(player?.coords ?? '0:0:0'), ...me }],
-            1: [{ planet: planetOf(fleet.destination), research: {}, ships, defence: {}, resources: loot }],
-          };
+      : {
+          settings: { server },
+          0: [{ planet: planetOf(player?.coords ?? '0:0:0'), ...me }],
+          1: [{ planet: planetOf(fleet.destination), research: {}, ships, defence: {}, resources: loot }],
+        };
   return btoa(JSON.stringify(data));
 }
 

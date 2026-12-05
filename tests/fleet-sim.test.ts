@@ -90,8 +90,23 @@ describe('fleets in the event list and the phalanx', () => {
     open.mockRestore();
   });
 
+  it('only enemy fleets: never the player own, in the event list only hostile ones', () => {
+    document.body.innerHTML = EVENT_ROW_V13;
+    const row = document.querySelector('.eventFleet')!;
+    expect(rowSimLink(options(), row)).toBeNull();
+    row.querySelector('.countDown span')!.className = 'neutral textBeefy';
+    expect(rowSimLink(options(), row)).toBeNull();
+    row.querySelector('.countDown span')!.className = 'hostile textBeefy';
+    expect(rowSimLink(options(), row)).toMatch(/#prefill=/);
+    document.body.innerHTML = PHALANX_V13;
+    const phx = document.querySelector('#phalanxEventContent .eventFleet')!;
+    phx.querySelector('.countDown span')!.className = 'friendly textBeefy';
+    expect(rowSimLink(options(), phx)).toBeNull();
+  });
+
   it('the watcher decorates tooltips as the game adds them to the page', async () => {
     document.body.innerHTML = EVENT_ROW_V13;
+    document.querySelector('.countDown span')!.className = 'hostile textBeefy';
     watchFleetSim(options());
     const ref = document.querySelector('#eventContent .icon_movement span')!;
     ref.setAttribute('aria-describedby', 'tippy-3');

@@ -2153,7 +2153,7 @@
     "plan.grandTotal": "Costo totale del piano",
     "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simula",
-    "fleetSim.hint": "Apre il simulatore con queste navi, in una nuova scheda: se arrivano su un tuo pianeta o luna difendi tu, con navi e difese di quel corpo; la tua flotta attacca il suo bersaglio; altrimenti le attacchi tu dove arrivano.",
+    "fleetSim.hint": "Apre il simulatore con queste navi, in una nuova scheda: se arrivano su un tuo pianeta o luna difendi tu, con navi e difese di quel corpo; altrimenti le attacchi tu dove arrivano.",
     "fleetSim.scanAge": "Tempo dall'ultima scansione",
     "tech.packsShort": "{n} pacchetti",
     "tech.packs": "Vale {msu} MSU (3:2:1) = {n} Pacchetti Metallo. Un pacchetto vale un giorno di produzione di metallo dell'account: {day}.",
@@ -3527,7 +3527,7 @@
     "plan.grandTotal": "Total plan cost",
     "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simulate",
-    "fleetSim.hint": "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with that body's ships and defences; your own fleet attacks its target; otherwise you attack them where they land.",
+    "fleetSim.hint": "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with that body's ships and defences; otherwise you attack them where they land.",
     "fleetSim.scanAge": "Time since the last scan",
     "tech.packsShort": "{n} packages",
     "tech.packs": "Worth {msu} MSU (3:2:1) = {n} Metal Packages. One package is one day of the account's metal production: {day}.",
@@ -4901,7 +4901,7 @@
     "plan.grandTotal": "Coût total du plan",
     "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simuler",
-    "fleetSim.hint": "Ouvre le simulateur avec ces vaisseaux dans un nouvel onglet : s'ils viennent sur ta planète ou ta lune, tu défends avec les vaisseaux et défenses de ce corps ; ta propre flotte attaque sa cible ; sinon tu les attaques là où ils arrivent.",
+    "fleetSim.hint": "Ouvre le simulateur avec ces vaisseaux dans un nouvel onglet : s'ils viennent sur ta planète ou ta lune, tu défends avec les vaisseaux et défenses de ce corps ; sinon tu les attaques là où ils arrivent.",
     "fleetSim.scanAge": "Temps depuis le dernier scan",
     "tech.packsShort": "{n} paquets",
     "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
@@ -6275,7 +6275,7 @@
     "plan.grandTotal": "Gesamtkosten des Plans",
     "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simulieren",
-    "fleetSim.hint": "Öffnet den Simulator mit diesen Schiffen in einem neuen Tab: Fliegen sie deinen Planeten oder Mond an, verteidigst du mit dessen Schiffen und Verteidigung; deine eigene Flotte greift ihr Ziel an; sonst greifst du sie dort an, wo sie ankommen.",
+    "fleetSim.hint": "Öffnet den Simulator mit diesen Schiffen in einem neuen Tab: Fliegen sie deinen Planeten oder Mond an, verteidigst du mit dessen Schiffen und Verteidigung; sonst greifst du sie dort an, wo sie ankommen.",
     "fleetSim.scanAge": "Zeit seit dem letzten Scan",
     "tech.packsShort": "{n} Pakete",
     "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
@@ -12488,10 +12488,6 @@ ${face("Future Nunito", nunito_700_default)}`;
       settings: { server },
       0: [{ planet: planetOf(fleet.origin), research: {}, ships }],
       1: [{ planet: planetOf(fleet.destination), ...me, ships: counts(home?.ships ?? {}), defence: counts(home?.defence ?? {}), resources: {} }]
-    } : role === "own" ? {
-      settings: { server },
-      0: [{ planet: planetOf(fleet.origin), ...me, ships }],
-      1: [{ planet: planetOf(fleet.destination), research: {}, resources: {}, defence: {} }]
     } : {
       settings: { server },
       0: [{ planet: planetOf(player?.coords ?? "0:0:0"), ...me }],
@@ -23055,10 +23051,10 @@ td.pos { color: var(--ok); }
   }
   function rowSimLink(o, row2) {
     const fleet = readFleetRow(row2, o.names());
-    if (!fleet || !Object.keys(fleet.ships).length) return null;
+    if (!fleet || fleet.side === "own" || fleet.side !== "hostile" && row2.closest("#eventContent")) return null;
+    if (!Object.keys(fleet.ships).length) return null;
     const home = o.home(fleet.destination, fleet.destMoon);
-    const role = fleet.side === "own" ? "own" : home ? "defend" : "hit";
-    return prefillLink(o.sim.tool(), o.sim.lang, fleetSimPrefill(o.sim.server, fleet, o.sim.player(), role, home));
+    return prefillLink(o.sim.tool(), o.sim.lang, fleetSimPrefill(o.sim.server, fleet, o.sim.player(), home ? "defend" : "hit", home));
   }
   function decorateTooltip(o, root, retry = true) {
     const box = root.querySelector(".htmlTooltip");

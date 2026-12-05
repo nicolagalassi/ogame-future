@@ -1,8 +1,9 @@
 /**
  * Fleets seen in the game's event list and in the sensor phalanx:
- * - a «Simula» button inside the fleet tooltip (the ships of that fleet), which opens the picked simulator
- *   prefilled: coming at one of the player's bodies, the player defends there with that body's ships and
- *   defences; the player's own fleet attacks its target; anyone else's fleet is attacked where it lands;
+ * - a «Simula» button inside the tooltip of an enemy fleet (Nicola, 2026-12-05: never on the player's own;
+ *   in the event list only on the hostile ones), which opens the picked simulator prefilled: coming at one of
+ *   the player's bodies, the player defends there with that body's ships and defences; elsewhere the player
+ *   attacks it where it lands;
  * - in the phalanx window's title, the seconds since the last scan (a new scan starts again from 0).
  * Precedent: OGLight's fleet tooltip «Simulate» and `ogl_phalanxLastRefresh` (MIT, © 2019 Oz).
  *
@@ -54,13 +55,16 @@ export function readFleetRow(row: Element, names: Map<string, number>): (SeenFle
   return { origin, destination, ships, cargo: parseFleetTooltip(html, doc).cargo, side, destMoon: !!row.querySelector('.destFleet figure.moon') };
 }
 
-/** The simulator link for a row, or null when its ships are not known (too little espionage, nothing read). */
+/**
+ * The simulator link for a row, or null: the player's own fleet, a peaceful one in the event list (only hostile
+ * ones there; in the phalanx every fleet but the player's), or ships not known (too little espionage).
+ */
 export function rowSimLink(o: FleetSimOptions, row: Element): string | null {
   const fleet = readFleetRow(row, o.names());
-  if (!fleet || !Object.keys(fleet.ships).length) return null;
+  if (!fleet || fleet.side === 'own' || (fleet.side !== 'hostile' && row.closest('#eventContent'))) return null;
+  if (!Object.keys(fleet.ships).length) return null;
   const home = o.home(fleet.destination, fleet.destMoon);
-  const role = fleet.side === 'own' ? 'own' : home ? 'defend' : 'hit';
-  return prefillLink(o.sim.tool(), o.sim.lang, fleetSimPrefill(o.sim.server, fleet, o.sim.player(), role, home));
+  return prefillLink(o.sim.tool(), o.sim.lang, fleetSimPrefill(o.sim.server, fleet, o.sim.player(), home ? 'defend' : 'hit', home));
 }
 
 type Tippy = { setProps?: (p: { interactive: boolean }) => void; props?: { interactive?: boolean } };
