@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/brand/future-logo-320.png" alt="Future" width="160"></p>
+<p align="center"><img src="docs/brand/future-wordmark.png" alt="Future" width="420"></p>
 
 # Future for OGame
 

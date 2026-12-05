@@ -20,6 +20,7 @@ const headerFor = (pkg) => `// ==UserScript==
 // @description:de Future for OGame: Plane und entwickle deinen Account direkt in den Spielseiten (Plan, ROI, Übersicht, Planetenmenü, Flotte, Journal, Orion). Hält sich an die Regeln des OGame-Teams, die Daten bleiben im Browser.
 // @author       Nicola Galassi
 // @license      MIT
+// @icon         https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/src/extension/icons/icon-48.png
 // @homepageURL  https://github.com/nicolagalassi/ogame-future
 // @supportURL   https://github.com/nicolagalassi/ogame-future/issues
 // @updateURL    https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js

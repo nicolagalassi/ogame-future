@@ -24,7 +24,7 @@ await build({
   logLevel: 'warning',
 });
 
-// Icons cut from docs/brand/future-logo.png: 128 and 48 the whole mark, 32 and 16 closer on the F.
+// Icons cut from docs/brand/future-logo.png: 128 and 48 the whole icon, 32 and 16 a little closer on the mark.
 const SIZES = [16, 32, 48, 128];
 for (const size of SIZES) copyFileSync(`src/extension/icons/icon-${size}.png`, `${OUT}/icons/icon-${size}.png`);
 const icons = Object.fromEntries(SIZES.map((size) => [String(size), `icons/icon-${size}.png`]));

@@ -4,7 +4,7 @@ Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for O
 
 ## Nome
 
-- Logo (Nicola, 2026-12-01): `docs/brand/future-logo.png` (originale 1254×1254), `future-logo-320.png` per il README.
+- Logo (Nicola, 2026-12-05, sostituisce quello del 2026-12-01): F gialla con orbita su blu notte, piatto, nei colori del tema (oro `#F2D04A`, avorio `#ECE6D6`, fondo `#0F141B`). In `docs/brand/`: `future-logo.png` (icona 1254×1254), `future-logo-320.png`, `future-wordmark.png` (simbolo + scritta, nel README), `future-banner.png` (1280×640 con «for OGame», per l'anteprima social del repository: si carica a mano da Settings → Social preview).
 
 - Pubblico: «Future for OGame» (README, descrizioni in quattro lingue nell'intestazione, scheda del forum).
 - `@name Future` e `@namespace` (URL del repo) **non cambiano**: sono l'identità dello script in Tampermonkey. Cambiarli
@@ -34,7 +34,7 @@ Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for O
 Stesso codice dello userscript: `npm run build:extension` scrive `dist/extension/` (non versionata) con
 `future.js` (= `dist/future.user.js`, stessi controlli), `bridge.js`, `manifest.json` (MV3, una cartella per
 tutti e due i browser) e le icone (`src/extension/icons/`, ritagliate dal logo `docs/brand/future-logo.png`: 128 e 48 con
-l'emblema intero, 32 e 16 più strette sulla F perché si legga).
+l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo userscript mostra la 48 in Tampermonkey (`@icon`).
 
 - **Come gira.** Future nel mondo della pagina (`"world": "MAIN"`), come lo userscript: chiama le funzioni del
   gioco. Lì `chrome.storage` non c'è, quindi un ponte nel mondo dell'estensione (`src/extension/bridge.ts`) tiene
