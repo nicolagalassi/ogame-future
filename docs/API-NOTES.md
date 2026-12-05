@@ -191,3 +191,22 @@ Alternativa a PTRE. Contratto condiviso con OGameOne, OGLight, Infinity e AGR:
   da aggiungere solo dopo aver visto la risposta vera. Un `notes_md` vuoto cancella la nota del team, e la POST
   non ha id del team, quindi raggiunge tutti i team dell'universo. `teams/{id}/targets` vuole l'id del team e
   forse il login web: non usato.
+- **Orari di attività di un giocatore** (verificato il 2026-12-05 col token del dispositivo di Nicola, s808-en):
+  - L'id del team arriva da `GET ingest/team-streams?universe=`, che risponde `{ streams: [{ teamId, ticket, expiresIn }] }`.
+    `GET teams` e `GET me` col token `oo_` rispondono 401: sono per il login web. Non vanno mai chiamati, perché
+    Future cancella il token su un 401.
+  - `GET userscript/intel/teams/{team}/players/{id}/activity-matrix?day=AAAA-MM-GG&scope=all|day|weekday&weekday=&timezone=`
+    restituisce `{ playerId, scope, coverageDays, availableDays, lastSampleAt, timeZone, bodies: [{ coords, hasMoon,
+    samples: [{ minute, activityMinutes, isMoon, aggregated? }], weekly: [7] }] }`.
+  - `minute` è il minuto del giorno nel fuso chiesto: senza `timezone` è UTC.
+  - `weekday` va da 0 = lunedì a 6 = domenica, come in `weekly`.
+  - `activityMinutes` è quello che carica OStatsSync dalla galassia: 0 = attivo, 15–59 = minuti fa, 60 = visto inattivo.
+  - Si riempie solo con l'attività che i team caricano con OStatsSync. Future non ne carica.
+  - Future chiede solo al clic su «Orari» nella scheda (`user-sync`). Tiene gli id dei team per un'ora
+    (`ostatsSync.teams`; una lista vuota non si tiene) e somma le ore di tutti i team, al massimo tre.
+  - OStatsSync carica ogni osservazione in tutti i team di chi la carica (niente `team_id`). Per questo
+    un'osservazione con le stesse coordinate, corpo, minuto e attività conta una volta sola.
+  - Il formato è stato visto su un solo campione. In `scope=all` il campione ha `aggregated: true` e il minuto
+    arrotondato a 5; con più giorni non si sa ancora se un campione aggregato valga per più osservazioni.
+    Future lo conta come una. Il guard accetta solo questa forma esatta
+    del percorso (team uuid, giocatore numerico), mai un prefisso `teams/`.

@@ -24,7 +24,8 @@
  *   ('user-sync'), and so does one spy report from the spy table's send button; the planets of a player only
  *   when the player opens that player's sheet ('user-browse', not again within two minutes, data/ostats-sync) or
  *   clicks the sheet's «Update» ('user-sync'); the teams' target notes only from the click in the side bar's
- *   OStats list ('user-sync', read only). OStats answers without CORS, so these calls go through the
+ *   OStats list ('user-sync', read only); a player's hours of activity (with the ids of the player's teams on
+ *   this universe) only from the click on the sheet's «Hours» ('user-sync', read only). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
@@ -55,6 +56,13 @@ export const PTRE_SCRIPTS: Record<string, string> = {
 /** The PTRE scripts sent to while the player plays ('user-browse'), never from a timer. */
 export const PTRE_BROWSE = new Set(['oglight_import_player_activity.php', 'api_galaxy_import_infos.php', 'api_galaxy_get_infos.php']);
 
+/**
+ * The one OStats Sync call whose path carries ids: a team (uuid) and a player (number). Only this exact shape is
+ * let through (never a `teams/` prefix: OStats' team routes also delete, transfer and merge teams).
+ */
+const OSYNC_MATRIX_CALL = 'GET userscript/intel/teams/{team}/players/{player}/activity-matrix';
+const OSYNC_MATRIX_PATH = /^GET userscript\/intel\/teams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/players\/\d{1,12}\/activity-matrix$/;
+
 /** OStats Sync's API: the third-party base Future may call, besides PTRE. */
 export const OSTATS_SYNC_BASE = 'https://sync.ostats.eu/v1/';
 /**
@@ -68,6 +76,8 @@ export const OSTATS_SYNC_CALLS: Record<string, string> = {
   'GET ingest/player-planets': "a player's planets known to the player's teams, when the player opens that player's sheet",
   'POST ingest/spy-report': 'one spy report the player chose to send to their teams (the spy table\'s send button)',
   'GET ingest/target-notes': "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list",
+  'GET ingest/team-streams': "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
+  [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)",
 };
 /** The OStats Sync calls made while the player plays ('user-browse'), never from a timer. */
 export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets']);
@@ -221,7 +231,8 @@ export class NetworkGuard {
 
   /** OStats Sync: a listed call, by the way it is listed for, with the transport that reaches it. */
   private checkOstatsSync(url: string, reason: CallReason, method: string): string | null {
-    const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
+    const path = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
+    const call = OSYNC_MATRIX_PATH.test(path) ? OSYNC_MATRIX_CALL : path;
     if (!Object.hasOwn(OSTATS_SYNC_CALLS, call)) return `Call refused: ${call} is not an OStats Sync call Future lists (OSTATS_SYNC_CALLS).`;
     if (reason === 'page-load' || reason === 'user-view') return 'Call refused: OStats Sync only from what the player opens or clicks, never on its own.';
     // The calls made while playing may also go from a click (the sheet's «Update»); the others only from a click.

@@ -11,7 +11,7 @@ import { EMPTY_MARKS, flagPlayer, mergeOsyncTargets, notePlayer } from '../src/e
 import { SPY_BOARD_KEY, type SpyEntry } from '../src/engines/raids';
 import { mountSpyPanel, SPY_SEND_KEY, sendTarget } from '../src/modules/messages/spy-table';
 import {
-  normalCode, OSYNC_LAST_KEY, OSYNC_TARGETS_LAST_KEY, osyncTargets, parseOsyncTargets, OSYNC_PLANETS_AT_KEY, OSYNC_PULLS_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
+  normalCode, OSYNC_LAST_KEY, OSYNC_TEAMS_KEY, osyncHours, parseOsyncMatrix, parseOsyncTeams, OSYNC_TARGETS_LAST_KEY, osyncTargets, parseOsyncTargets, OSYNC_PLANETS_AT_KEY, OSYNC_PULLS_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
 } from '../src/data/ostats-sync';
 
 const GAME = 'https://s808-en.ogame.gameforge.com';
@@ -278,5 +278,89 @@ describe('the teams\' target board with its notes', () => {
     expect(r.marks.players['8']).toMatchObject({ flag: 'watch', name: 'Dee', note: 'team on Dee' });
     expect(r.marks.players['9']).toMatchObject({ flag: 'ostats', name: 'Eve', at: 5 });
     expect(r.marks.players['9']!.note).toHaveLength(500);
+  });
+});
+
+describe('a player\'s hours (activity matrix)', () => {
+  const TEAM = '0f0f0f0f-1111-4222-8333-444455556666';
+  const MATRIX = `${API}userscript/intel/teams/${TEAM}/players/5/activity-matrix`;
+
+  it('the guard lets through only the exact matrix shape, from a click, never a team route', async () => {
+    const { guard, cross } = setup();
+    await guard.request(`${MATRIX}?scope=all`, 'user-sync', { method: 'GET' });
+    await guard.request(`${API}ingest/team-streams?universe=s808-en`, 'user-sync', { method: 'GET' });
+    expect(cross).toHaveBeenCalledTimes(2);
+    await expect(guard.request(`${MATRIX}?scope=all`, 'user-browse', { method: 'GET' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(MATRIX, 'user-sync', { method: 'DELETE' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}userscript/intel/teams/abc/players/5/activity-matrix`, 'user-sync', { method: 'GET' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}userscript/intel/teams/${TEAM}/players/5`, 'user-sync', { method: 'GET' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}teams/${TEAM}`, 'user-sync', { method: 'DELETE' })).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}teams`, 'user-sync', { method: 'GET' })).rejects.toBeInstanceOf(GuardError);
+    expect(cross).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads OStats\' real matrix: each look for its hour, an activity for the hour it happened (2026-12-05)', () => {
+    const real = {
+      playerId: 5, scope: 'all', coverageDays: 1, availableDays: ['2026-11-30'], lastSampleAt: '2026-11-30T19:20:00.000Z', timeZone: 'Europe/Rome',
+      bodies: [{ coords: '3:120:9', hasMoon: false, debris: 0, samples: [{ minute: 1220, activityMinutes: 0, isMoon: false, aggregated: true }], debrisSamples: [], weekly: [0, 0, 0, 0, 1, 0, 0] }],
+    };
+    const h = parseOsyncMatrix(real)!;
+    expect(h.hours).toHaveLength(24);
+    expect(h.hours[20]).toEqual({ active: 1, seen: 1 });
+    expect(h.hours.filter((x) => x.seen)).toHaveLength(1);
+    expect(h).toMatchObject({ days: 1, lastAt: Date.parse('2026-11-30T19:20:00.000Z') });
+    // 00:10 seen with activity 30 minutes before: the activity is 23:40 of the day before; 60 = looked, nothing.
+    const more = parseOsyncMatrix({ bodies: [{ samples: [{ minute: 10, activityMinutes: 30 }, { minute: 125, activityMinutes: 60 }, { minute: 1500 }, { minute: 'x' }] }] })!;
+    expect(more.hours[23]).toEqual({ active: 1, seen: 1 });
+    expect(more.hours[0]).toEqual({ active: 0, seen: 1 });
+    expect(more.hours[2]).toEqual({ active: 0, seen: 1 });
+    expect(more).toMatchObject({ days: 0, lastAt: 0 });
+    expect(parseOsyncMatrix({ message: 'x' })).toBeNull();
+    expect(parseOsyncTeams({ streams: [{ teamId: TEAM, ticket: 't' }, { teamId: TEAM }, { teamId: 'nope' }] })).toEqual([TEAM]);
+  });
+
+  it('asks the teams once an hour, then each team\'s matrix with the day, weekday and time zone, and adds them up', async () => {
+    const other = '00000000-0000-4000-8000-000000000001';
+    // The same look in both teams (OStatsSync uploads to all the uploader's teams) counts once; each team's own adds.
+    const shared = { minute: 60, activityMinutes: 0 };
+    const sample = (minute: number) => ({ coverageDays: 2, lastSampleAt: '2026-12-01T10:00:00.000Z', bodies: [{ coords: '2:5:5', samples: [shared, { minute, activityMinutes: 0 }] }] });
+    const { deps, cross, store } = setup((url) => new Response(JSON.stringify(url.includes('team-streams') ? { streams: [{ teamId: TEAM }, { teamId: other }] } : url.includes(TEAM) ? sample(70) : sample(80))));
+    store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    const now = new Date(2026, 11, 5, 12).getTime();
+    const d = { ...deps, now: () => now, timeZone: 'Europe/Rome' };
+    const r = await osyncHours(d, 5, 'all');
+    expect(r.message).toBe('');
+    expect(r.hours!.hours[1]).toEqual({ active: 3, seen: 3 });
+    expect(r.hours!.days).toBe(2);
+    expect(cross).toHaveBeenCalledTimes(3);
+    expect(String(cross.mock.calls[1]![0])).toBe(`${API}userscript/intel/teams/${TEAM}/players/5/activity-matrix?day=2026-12-05&scope=all&weekday=5&timezone=Europe%2FRome`);
+    expect(cross.mock.calls[1]![1]).toMatchObject({ headers: { Authorization: 'Bearer oo_x' } });
+    await osyncHours(d, 5, 0);
+    expect(cross).toHaveBeenCalledTimes(5);
+    expect(String(cross.mock.calls[3]![0])).toContain('scope=weekday&weekday=0&');
+    expect(store.get<{ ids: string[] }>(OSYNC_TEAMS_KEY, { ids: [] }).ids).toEqual([TEAM, other]);
+    // Disconnecting forgets the teams too.
+    await osyncDisconnect(deps);
+    expect(store.get(OSYNC_TEAMS_KEY, null)).toBeNull();
+  });
+
+  it('says why nothing came: not connected, no team on this universe, a refused token (forgotten)', async () => {
+    const none = setup();
+    expect(await osyncHours(none.deps, 5, 'all')).toEqual({ hours: null, message: 'no-token' });
+    expect(none.cross).not.toHaveBeenCalled();
+    const empty = setup(() => new Response(JSON.stringify({ streams: [] })));
+    empty.store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    expect(await osyncHours(empty.deps, 5, 'all')).toEqual({ hours: null, message: 'no-team' });
+    // No team is not kept: the next click asks again (the player may have joined one meanwhile).
+    expect(empty.store.get(OSYNC_TEAMS_KEY, null)).toBeNull();
+    await osyncHours(empty.deps, 5, 'all');
+    expect(empty.cross).toHaveBeenCalledTimes(2);
+    const refused = setup((url) => (url.includes('team-streams') ? new Response(JSON.stringify({ streams: [{ teamId: TEAM }] })) : new Response('{}', { status: 401 })));
+    refused.store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    expect(await osyncHours(refused.deps, 5, 'all')).toEqual({ hours: null, message: 'no-token' });
+    expect(refused.store.get(OSYNC_TOKEN_KEY, '')).toBe('');
+    const down = setup((url) => (url.includes('team-streams') ? new Response(JSON.stringify({ streams: [{ teamId: TEAM }] })) : new Response('oops', { status: 500 })));
+    down.store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    expect(await osyncHours(down.deps, 5, 'all')).toEqual({ hours: null, message: 'HTTP 500' });
   });
 });

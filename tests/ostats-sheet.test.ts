@@ -175,3 +175,53 @@ describe('OStats Sync on the player sheet', () => {
     closeSide(document, store);
   });
 });
+
+describe('«Orari» on the player sheet (OStats Sync activity matrix)', () => {
+  it('asks only on the click, draws the 24 hours, and a weekday chip asks that view once', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet-hours');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    store.set(OSYNC_PLANETS_AT_KEY, { 8: Date.now() });
+    const team = '0f0f0f0f-1111-4222-8333-444455556666';
+    const matrix = { scope: 'all', coverageDays: 3, lastSampleAt: '2026-11-30T19:20:00.000Z', bodies: [{ coords: '1:300:4', samples: [{ minute: 1220, activityMinutes: 0 }, { minute: 600, activityMinutes: 60 }] }] };
+    const cross = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('team-streams') ? { streams: [{ teamId: team }] } : matrix)));
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 8 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    const button = () => [...root().querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.textContent === 'Orari');
+    await vi.waitFor(() => expect(button()).toBeTruthy());
+    expect(cross).not.toHaveBeenCalled();
+    button()!.click();
+    await vi.waitFor(() => expect(root().querySelectorAll('.ptre .bars .bar')).toHaveLength(24));
+    expect(cross).toHaveBeenCalledTimes(2);
+    const bars = [...root().querySelectorAll<HTMLElement>('.ptre .bars .bar')];
+    expect(bars[20]!.title).toBe('20:00: 1 attività su 1 osservazioni');
+    expect(bars[20]!.className).toBe('bar hot');
+    expect(bars[10]!.className).toBe('bar');
+    expect(bars[3]!.className).toBe('bar none');
+    expect(root().querySelector('.ptre .msg')?.textContent).toMatch(/^Giorni osservati: 3 · /);
+    // A weekday: one more call (the team is kept), with that weekday; going back to «Tutti» asks nothing.
+    [...root().querySelectorAll<HTMLButtonElement>('.ptre .chips .chip')][2]!.click();
+    await vi.waitFor(() => expect(cross).toHaveBeenCalledTimes(3));
+    expect(String(cross.mock.calls[2]![0])).toMatch(/scope=weekday&weekday=1&/);
+    [...root().querySelectorAll<HTMLButtonElement>('.ptre .chips .chip')][0]!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cross).toHaveBeenCalledTimes(3);
+    closeSide(document, store);
+  });
+
+  it('has no «Orari» button while OStats is not connected', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet-hours2');
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), location.origin, undefined, vi.fn());
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 8 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelector('.actions')).toBeTruthy());
+    expect([...root().querySelectorAll('.actions button')].map((b) => b.textContent)).not.toContain('Orari');
+    closeSide(document, store);
+  });
+});

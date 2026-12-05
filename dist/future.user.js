@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.8.1
+// @version      1.9.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -368,6 +368,8 @@
     "oglight_get_player_infos.php": "one player's activity and best spy report in the team's data, when the player asks for them"
   };
   var PTRE_BROWSE = /* @__PURE__ */ new Set(["oglight_import_player_activity.php", "api_galaxy_import_infos.php", "api_galaxy_get_infos.php"]);
+  var OSYNC_MATRIX_CALL = "GET userscript/intel/teams/{team}/players/{player}/activity-matrix";
+  var OSYNC_MATRIX_PATH = /^GET userscript\/intel\/teams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/players\/\d{1,12}\/activity-matrix$/;
   var OSTATS_SYNC_BASE = "https://sync.ostats.eu/v1/";
   var OSTATS_SYNC_CALLS = {
     "POST auth/userscript/exchange": "the one-time code the player copied from sync.ostats.eu, turned into this device's token",
@@ -375,7 +377,9 @@
     "DELETE auth/userscript/self": "disconnecting this device, on the player's click",
     "GET ingest/player-planets": "a player's planets known to the player's teams, when the player opens that player's sheet",
     "POST ingest/spy-report": "one spy report the player chose to send to their teams (the spy table's send button)",
-    "GET ingest/target-notes": "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list"
+    "GET ingest/target-notes": "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list",
+    "GET ingest/team-streams": "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
+    [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
   var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
   function redactUrl(url) {
@@ -475,7 +479,8 @@
     }
     /** OStats Sync: a listed call, by the way it is listed for, with the transport that reaches it. */
     checkOstatsSync(url, reason, method) {
-      const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
+      const path = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
+      const call = OSYNC_MATRIX_PATH.test(path) ? OSYNC_MATRIX_CALL : path;
       if (!Object.hasOwn(OSTATS_SYNC_CALLS, call)) return `Call refused: ${call} is not an OStats Sync call Future lists (OSTATS_SYNC_CALLS).`;
       if (reason === "page-load" || reason === "user-view") return "Call refused: OStats Sync only from what the player opens or clicks, never on its own.";
       if (reason === "user-browse" && !OSTATS_SYNC_BROWSE.has(call)) {
@@ -555,6 +560,7 @@
     const token = deps.store.get(OSYNC_TOKEN_KEY, "");
     deps.store.delete(OSYNC_TOKEN_KEY);
     deps.store.delete(OSYNC_PLANETS_AT_KEY);
+    deps.store.delete(OSYNC_TEAMS_KEY);
     if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, "user-sync", { method: "DELETE", headers: authed(token) }).catch(() => null);
   }
   function activityOf(min) {
@@ -667,6 +673,88 @@
     deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: res.status, rows: rows.length, targets: targets.length, fields: fields.slice(0, 20) });
     if (!res.ok) return { ok: false, message: res.status === 401 ? "no-token" : `HTTP ${res.status}`, targets: [] };
     return { ok: true, message: "", targets };
+  }
+  var OSYNC_TEAMS_KEY = "ostatsSync.teams";
+  var TEAMS_EVERY = 36e5;
+  var TEAMS_MAX = 3;
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var OSYNC_SCOPES = ["all", 0, 1, 2, 3, 4, 5, 6];
+  function parseOsyncMatrix(data, seen2 = /* @__PURE__ */ new Set()) {
+    const d = data;
+    if (!d || typeof d !== "object" || !Array.isArray(d.bodies)) return null;
+    const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
+    for (const body of d.bodies) {
+      for (const s of Array.isArray(body?.samples) ? body.samples : []) {
+        const minute = Number(s?.minute);
+        if (!Number.isInteger(minute) || minute < 0 || minute >= 1440) continue;
+        const key = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute}|${String(s.activityMinutes)}`;
+        if (seen2.has(key)) continue;
+        seen2.add(key);
+        const hour = Math.floor(minute / 60);
+        hours[hour].seen++;
+        const ago = s.activityMinutes === null || s.activityMinutes === void 0 ? NaN : Number(s.activityMinutes);
+        if (!(ago >= 0 && ago < 60)) continue;
+        const at = Math.floor(((minute - (ago < 15 ? 0 : ago)) % 1440 + 1440) % 1440 / 60);
+        hours[at].active++;
+        if (at !== hour) hours[at].seen++;
+      }
+    }
+    const last2 = Date.parse(String(d.lastSampleAt ?? ""));
+    return { hours, days: Math.max(0, Number(d.coverageDays) || 0), lastAt: last2 > 0 ? last2 : 0 };
+  }
+  function parseOsyncTeams(data) {
+    const list = data?.streams;
+    const ids = (Array.isArray(list) ? list : []).map((s) => String(s?.teamId ?? "").toLowerCase()).filter((id) => UUID.test(id));
+    return [...new Set(ids)].slice(0, TEAMS_MAX);
+  }
+  var localDay = (now) => {
+    const d = new Date(now);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  async function osyncHours(deps, playerId, scope) {
+    const token = deps.store.get(OSYNC_TOKEN_KEY, "");
+    const universe = osyncUniverse(deps.host);
+    if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return { hours: null, message: "no-token" };
+    const now = deps.now?.() ?? Date.now();
+    const get = async (url) => {
+      const res = await deps.guard.request(url, "user-sync", { method: "GET", headers: authed(token) });
+      if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+      return { status: res.status, data: res.ok ? await res.json().catch(() => null) : null };
+    };
+    try {
+      const kept = deps.store.get(OSYNC_TEAMS_KEY, null);
+      let teams = kept && kept.universe === universe && now - kept.at < TEAMS_EVERY ? kept.ids : null;
+      if (!teams) {
+        const r = await get(`${OSTATS_SYNC_BASE}ingest/team-streams?${new URLSearchParams({ universe })}`);
+        if (r.status !== 200) return { hours: null, message: r.status === 401 ? "no-token" : `HTTP ${r.status}` };
+        teams = parseOsyncTeams(r.data);
+        if (teams.length) deps.store.set(OSYNC_TEAMS_KEY, { universe, ids: teams, at: now });
+      }
+      if (!teams.length) return { hours: null, message: "no-team" };
+      const timeZone = deps.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+      const params = new URLSearchParams({
+        day: localDay(now),
+        scope: scope === "all" ? "all" : "weekday",
+        weekday: String(scope === "all" ? (new Date(now).getDay() + 6) % 7 : scope),
+        timezone: timeZone
+      });
+      let out = null;
+      let failed = "";
+      const looks = /* @__PURE__ */ new Set();
+      for (const team of teams) {
+        const r = await get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`);
+        const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
+        if (r.status === 401) return { hours: null, message: "no-token" };
+        if (!one) {
+          failed = `HTTP ${r.status}`;
+          continue;
+        }
+        out = !out ? one : { hours: out.hours.map((h8, i) => ({ active: h8.active + one.hours[i].active, seen: h8.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
+      }
+      return { hours: out, message: out ? "" : failed };
+    } catch {
+      return { hours: null, message: "net" };
+    }
   }
   function units(kind, value, list) {
     const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
@@ -2961,7 +3049,7 @@
     "exp.raidTargets": "Bersagli migliori",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano. È lo stesso servizio a cui si collegano OGameOne, OGLight, Infinity e AGR.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano. È lo stesso servizio a cui si collegano OGameOne, OGLight, Infinity e AGR.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
     "osync.account": "Account OStats",
     "osync.offHint": "Apre OStats in una nuova scheda: accedi e conferma. Il codice torna qui da solo; se non torna, copialo e incollalo qui sotto.",
     "osync.open": "Collega",
@@ -3007,6 +3095,16 @@
     "osync.saved": "Inviato a OStats",
     "osync.saveFailed": "Invio a OStats non riuscito: {message}",
     "osync.noToken": "collega OStats in Impostazioni › OStats",
+    "osync.hours": "Orari",
+    "osync.hoursHint": "Le ore in cui i tuoi team su OStats Sync hanno visto attivo questo giocatore. Si chiede solo a questo clic; con l'id del giocatore parte il fuso orario del browser.",
+    "osync.hoursAll": "Tutti",
+    "osync.hoursTitle": "Attività per ora (OStats Sync, tuo fuso)",
+    "osync.hourSlot": "{label}: {n} attività su {seen} osservazioni",
+    "osync.hoursFoot": "Giorni osservati: {days} · ultimo dato {last}. Una barra tenue è un'ora poco osservata.",
+    "osync.hoursNone": "I tuoi team non hanno ancora osservato questo giocatore in questo periodo.",
+    "osync.hoursFailed": "OStats non ha dato gli orari: {message}",
+    "osync.hoursNet": "nessuna risposta",
+    "osync.noTeam": "nessun tuo team su OStats segue questo universo",
     "osync.sendTo": "Pulsante di invio nella tabella spiate",
     "osync.sendToHint": "Dove va il rapporto quando clicchi invia, se sono collegati sia PTRE sia OStats.",
     "osync.unavailable": "Non disponibile",
@@ -4312,7 +4410,7 @@
     "exp.raidTargets": "Best targets",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it. OGameOne, OGLight, Infinity and AGR connect to the same service.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) gathers the data of the teams using it. OGameOne, OGLight, Infinity and AGR connect to the same service.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
     "osync.account": "OStats account",
     "osync.offHint": "Opens OStats in a new tab: log in and confirm. The code comes back here by itself; if it does not, copy it and paste it below.",
     "osync.open": "Connect",
@@ -4358,6 +4456,16 @@
     "osync.saved": "Sent to OStats",
     "osync.saveFailed": "Sending to OStats failed: {message}",
     "osync.noToken": "connect OStats in Settings › OStats",
+    "osync.hours": "Hours",
+    "osync.hoursHint": "The hours your teams on OStats Sync saw this player active. Asked only on this click; your browser's time zone goes with the player's id.",
+    "osync.hoursAll": "All",
+    "osync.hoursTitle": "Activity by hour (OStats Sync, your time zone)",
+    "osync.hourSlot": "{label}: {n} activities in {seen} looks",
+    "osync.hoursFoot": "Days observed: {days} · latest data {last}. A faint bar is an hour seldom looked at.",
+    "osync.hoursNone": "Your teams have not observed this player in this period yet.",
+    "osync.hoursFailed": "OStats gave no hours: {message}",
+    "osync.hoursNet": "no answer",
+    "osync.noTeam": "none of your OStats teams follows this universe",
     "osync.sendTo": "Send button in the spy table",
     "osync.sendToHint": "Where the report goes when you click send, if both PTRE and OStats are connected.",
     "osync.unavailable": "Not available",
@@ -5663,7 +5771,7 @@
     "exp.raidTargets": "Meilleures cibles",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent. OGameOne, OGLight, Infinity et AGR se connectent au même service.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent. OGameOne, OGLight, Infinity et AGR se connectent au même service.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
     "osync.account": "Compte OStats",
     "osync.offHint": "Ouvre OStats dans un nouvel onglet : connectez-vous et confirmez. Le code revient ici tout seul ; sinon, copiez-le et collez-le ci-dessous.",
     "osync.open": "Connecter",
@@ -5709,6 +5817,16 @@
     "osync.saved": "Envoyé à OStats",
     "osync.saveFailed": "Échec de l’envoi à OStats : {message}",
     "osync.noToken": "connectez OStats dans Paramètres › OStats",
+    "osync.hours": "Horaires",
+    "osync.hoursHint": "Les heures où vos équipes sur OStats Sync ont vu ce joueur actif. Demandées seulement à ce clic ; le fuseau horaire du navigateur part avec l’id du joueur.",
+    "osync.hoursAll": "Tous",
+    "osync.hoursTitle": "Activité par heure (OStats Sync, votre fuseau)",
+    "osync.hourSlot": "{label} : {n} activités sur {seen} observations",
+    "osync.hoursFoot": "Jours observés : {days} · dernière donnée {last}. Une barre pâle est une heure peu observée.",
+    "osync.hoursNone": "Vos équipes n’ont pas encore observé ce joueur sur cette période.",
+    "osync.hoursFailed": "OStats n’a pas donné les horaires : {message}",
+    "osync.hoursNet": "pas de réponse",
+    "osync.noTeam": "aucune de vos équipes OStats ne suit cet univers",
     "osync.sendTo": "Bouton d’envoi du tableau d’espionnage",
     "osync.sendToHint": "Où va le rapport quand vous cliquez sur envoyer, si PTRE et OStats sont tous deux connectés.",
     "osync.unavailable": "Indisponible",
@@ -7014,7 +7132,7 @@
     "exp.raidTargets": "Beste Ziele",
     "settings.section.ptre": "PTRE",
     "settings.section.ostats": "OStats",
-    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen. OGameOne, OGLight, Infinity und AGR verbinden sich mit demselben Dienst.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
+    "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen. OGameOne, OGLight, Infinity und AGR verbinden sich mit demselben Dienst.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
     "osync.account": "OStats-Konto",
     "osync.offHint": "Öffnet OStats in einem neuen Tab: anmelden und bestätigen. Der Code kommt von selbst hierher; sonst kopiere ihn und füge ihn unten ein.",
     "osync.open": "Verbinden",
@@ -7060,6 +7178,16 @@
     "osync.saved": "An OStats gesendet",
     "osync.saveFailed": "Senden an OStats fehlgeschlagen: {message}",
     "osync.noToken": "verbinde OStats unter Einstellungen › OStats",
+    "osync.hours": "Zeiten",
+    "osync.hoursHint": "Die Stunden, in denen deine Teams auf OStats Sync diesen Spieler aktiv gesehen haben. Nur bei diesem Klick gefragt; mit der Spieler-ID geht die Zeitzone deines Browsers mit.",
+    "osync.hoursAll": "Alle",
+    "osync.hoursTitle": "Aktivität pro Stunde (OStats Sync, deine Zeitzone)",
+    "osync.hourSlot": "{label}: {n} Aktivitäten bei {seen} Blicken",
+    "osync.hoursFoot": "Beobachtete Tage: {days} · neueste Daten {last}. Ein blasser Balken ist eine selten beobachtete Stunde.",
+    "osync.hoursNone": "Deine Teams haben diesen Spieler in diesem Zeitraum noch nicht beobachtet.",
+    "osync.hoursFailed": "OStats gab keine Zeiten: {message}",
+    "osync.hoursNet": "keine Antwort",
+    "osync.noTeam": "keins deiner OStats-Teams verfolgt dieses Universum",
     "osync.sendTo": "Senden-Knopf der Spionagetabelle",
     "osync.sendToHint": "Wohin der Bericht geht, wenn du auf Senden klickst und PTRE und OStats beide verbunden sind.",
     "osync.unavailable": "Nicht verfügbar",
@@ -8625,6 +8753,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
     pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
     chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
     fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
     home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
@@ -9577,6 +9706,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var ptreFrame = "week";
   var ptreAnswers = /* @__PURE__ */ new Map();
   var ptreSync = null;
+  var hoursOpen = null;
+  var hoursScope = "all";
+  var hoursAnswers = /* @__PURE__ */ new Map();
   var osyncSync = null;
   var sheetData = /* @__PURE__ */ new Map();
   var uni = null;
@@ -10140,6 +10272,20 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       });
       actions.append(b);
     }
+    const hoursOn = osyncConnected(store) && o.guard.canReachOstatsSync;
+    if (hoursOn) {
+      const b = h(doc, "button");
+      b.type = "button";
+      b.title = t("osync.hoursHint");
+      b.setAttribute("aria-expanded", String(hoursOpen === id));
+      b.append(icon(doc, "clock", 13), h(doc, "span", "", t("osync.hours")));
+      b.addEventListener("click", () => {
+        hoursOpen = hoursOpen === id ? null : id;
+        if (hoursOpen === id) askHours(o, id);
+        refreshSide();
+      });
+      actions.append(b);
+    }
     side.append(actions);
     const flagged = marks.players[String(id)];
     const noteBox = h(doc, "label", `note${flagged ? "" : " off"}`);
@@ -10157,6 +10303,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     } else noteBox.append(h(doc, "span", "", t("marks.noteNeedsFlag")));
     side.append(noteBox);
     if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
+    if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
     if (!data) {
       scroll.append(h(doc, "p", "empty err", t("galaxy.apiError")));
       return;
@@ -10243,6 +10390,70 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       scroll.append(box);
     }
   }
+  function activityBars(doc, slots, axisLabels) {
+    const bars = h(doc, "div", "bars");
+    bars.setAttribute("role", "img");
+    for (const s of slots) {
+      const ratio = Math.min(1, s.ratio);
+      const bar = h(doc, "span", `bar${!s.strength ? " none" : s.activity === 0 ? "" : ratio < 0.34 ? " mid" : " hot"}`);
+      bar.style.setProperty("--h", String(s.activity ? Math.max(0.12, ratio) : 0.06));
+      bar.style.opacity = String(0.3 + 0.7 * Math.min(1, s.strength));
+      bar.title = s.tip;
+      bars.append(bar);
+    }
+    bars.setAttribute("aria-label", slots.map((s) => s.tip).join("; "));
+    const axis = h(doc, "div", "axis");
+    for (const label of axisLabels) axis.append(h(doc, "span", "", label));
+    return [bars, axis];
+  }
+  function askHours(o, id) {
+    const key = `${id}|${hoursScope}`;
+    if (hoursAnswers.has(key)) return;
+    hoursAnswers.set(key, "loading");
+    void osyncHours({ guard: o.guard, store: o.store, host: o.doc.location.host }, id, hoursScope).catch(() => ({ hours: null, message: "net" })).then((r) => {
+      hoursAnswers.set(key, r);
+      refreshSide();
+    });
+  }
+  function hoursPanel(o, id) {
+    const { doc, t, locale } = o;
+    const box = h(doc, "div", "ptre");
+    const chips = h(doc, "div", "chips");
+    const dayName = (d) => new Date(2024, 0, 1 + d).toLocaleDateString(locale, { weekday: "short" });
+    for (const sc of OSYNC_SCOPES) {
+      const c = h(doc, "button", "chip", sc === "all" ? t("osync.hoursAll") : dayName(sc));
+      c.type = "button";
+      c.setAttribute("aria-pressed", String(sc === hoursScope));
+      c.addEventListener("click", () => {
+        hoursScope = sc;
+        askHours(o, id);
+        refreshSide();
+      });
+      chips.append(c);
+    }
+    box.append(chips);
+    const answer = hoursAnswers.get(`${id}|${hoursScope}`);
+    if (!answer || answer === "loading") {
+      box.append(h(doc, "p", "msg", t("galaxy.loading")));
+      return box;
+    }
+    const { hours } = answer;
+    if (!hours) {
+      const why = answer.message === "no-token" ? t("osync.noToken") : answer.message === "no-team" ? t("osync.noTeam") : answer.message === "net" ? t("osync.hoursNet") : answer.message;
+      box.append(h(doc, "p", "msg err", t("osync.hoursFailed", { message: why || "?" })));
+      return box;
+    }
+    box.append(h(doc, "span", "lbl", t("osync.hoursTitle")));
+    const busiest = Math.max(1, ...hours.hours.map((x) => x.active));
+    const watched = Math.max(1, ...hours.hours.map((x) => x.seen));
+    if (hours.hours.some((x) => x.seen)) {
+      const label = (hr) => `${String(hr).padStart(2, "0")}:00`;
+      box.append(...activityBars(doc, hours.hours.map((x, hr) => ({ activity: x.active, ratio: x.active / busiest, strength: x.seen / watched, tip: t("osync.hourSlot", { label: label(hr), n: x.active, seen: x.seen }) })), [label(0), label(12), label(23)]));
+      const last2 = hours.lastAt ? new Date(hours.lastAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+      box.append(h(doc, "p", "msg", t("osync.hoursFoot", { days: hours.days, last: last2 })));
+    } else box.append(h(doc, "p", "msg", t("osync.hoursNone")));
+    return box;
+  }
   function askPtre(ptre, id, name) {
     const key = `${id}|${ptreFrame}`;
     if (ptreAnswers.has(key)) return;
@@ -10291,25 +10502,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     box.append(h(doc, "span", "lbl", t("ptre.activity")));
     if (info.slots.length) {
-      const bars = h(doc, "div", "bars");
-      bars.setAttribute("role", "img");
       const busiest = info.max || Math.max(1, ...info.slots.map((s) => s.activity));
-      const words = [];
-      for (const s of info.slots) {
-        const ratio = Math.min(1, s.activity / busiest);
-        const bar = h(doc, "span", `bar${!s.checked ? " none" : s.activity === 0 ? "" : ratio < 0.34 ? " mid" : " hot"}`);
-        bar.style.setProperty("--h", String(s.activity ? Math.max(0.12, ratio) : 0.06));
-        bar.style.opacity = String(0.3 + 0.7 * s.checked / 100);
-        const tip = t("ptre.slot", { label: s.label, n: s.activity, pct: Math.round(s.checked) });
-        bar.title = tip;
-        words.push(tip);
-        bars.append(bar);
-      }
-      bars.setAttribute("aria-label", words.join("; "));
-      const axis = h(doc, "div", "axis");
       const at = (i) => info.slots[Math.min(info.slots.length - 1, i)]?.label ?? "";
-      axis.append(h(doc, "span", "", at(0)), h(doc, "span", "", at(Math.floor(info.slots.length / 2))), h(doc, "span", "", at(info.slots.length - 1)));
-      box.append(bars, axis);
+      box.append(...activityBars(doc, info.slots.map((s) => ({ activity: s.activity, ratio: s.activity / busiest, strength: s.checked / 100, tip: t("ptre.slot", { label: s.label, n: s.activity, pct: Math.round(s.checked) }) })), [at(0), at(Math.floor(info.slots.length / 2)), at(info.slots.length - 1)]));
     } else box.append(h(doc, "p", "msg", t("ptre.noActivity")));
     const best = h(doc, "div", "best");
     if (info.best) {
