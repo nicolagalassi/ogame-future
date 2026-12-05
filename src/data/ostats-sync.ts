@@ -7,7 +7,7 @@
  * COMPLIANCE (AGENTS.md §1.9, §4; core/guard lists every call):
  * - Nothing goes before the player connects, on their click, after the Settings › OStats tab said what goes:
  *   the code, then the universe, nickname and player id of this account (as the shared contract sends them).
- * - Then a pull: a player's planets when the player opens that player's sheet, at most hourly per player, no
+ * - Then a pull: a player's planets when the player opens that player's sheet (not again within two minutes), no
  *   timers. And one upload, by hand: the spy table's send button sends that one report to the player's teams,
  *   as OStatsSync's own «Send to OStatsSync» button does (PTRE and OStats are alternatives, Nicola 2026-12-05).
  *   Nothing else is uploaded: no galaxy, no other reports, not the player's own planets.
@@ -32,7 +32,11 @@ export const OSYNC_CONNECT_PAGE = 'https://sync.ostats.eu/connect';
 export const OSYNC_ORIGIN = 'https://sync.ostats.eu';
 /** The message type OStats' connect page posts the code with. */
 export const OSYNC_CODE_MESSAGE = 'ostatssync:userscript-authorize-code';
-const PLANETS_EVERY = 3_600_000;
+/**
+ * Each opening of a player's sheet asks for that player's planets (Nicola, 2026-12-05: no hourly limit, the team's
+ * data should be current when looked at). Only a reopening within two minutes does not ask again.
+ */
+const PLANETS_EVERY = 120_000;
 
 export interface OsyncDeps {
   guard: NetworkGuard;
@@ -116,7 +120,7 @@ export function parseOsyncPlanets(data: unknown, playerId: number): PtrePlanet[]
     if (!raw || typeof raw !== 'object' || raw.is_deleted === true || raw.deleted === true) continue;
     const coords = typeof raw.coords === 'string' ? raw.coords : [raw.galaxy, raw.system, raw.position].every((x) => Number(x) > 0) ? `${raw.galaxy}:${raw.system}:${raw.position}` : '';
     const owner = Number(raw.player_id ?? playerId);
-    const when = raw.timestamp_iso ?? raw.seen_at ?? raw.last_seen_at ?? raw.last_seen ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
+    const when = raw.captured_at ?? raw.timestamp_iso ?? raw.seen_at ?? raw.last_seen_at ?? raw.last_seen ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
     const at = typeof when === 'number' ? (when < 1e12 ? when * 1000 : when) : Date.parse(String(when ?? ''));
     if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
     out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
@@ -142,7 +146,7 @@ export interface OsyncLast extends OsyncPull {
   fields: string[];
 }
 
-/** When the sheet of `playerId` may ask again on its own (hourly); a click on «Update» asks at once. */
+/** When the sheet of `playerId` may ask again on its own (two minutes on); a click on «Update» asks at once. */
 export function osyncNextAsk(store: Store, playerId: number): number {
   return (store.get<Record<string, number>>(OSYNC_PLANETS_AT_KEY, {})[String(playerId)] ?? 0) + PLANETS_EVERY;
 }
@@ -155,7 +159,7 @@ const rowsOf = (data: unknown): unknown[] => {
 
 /**
  * A player's planets the player's teams saw, or null (not connected, asked within the hour, refused). On its
- * own when the player opens that player's sheet, at most hourly ('user-browse'); `byClick`: the sheet's
+ * own when the player opens that player's sheet, not again within two minutes ('user-browse'); `byClick`: the sheet's
  * «Update», at once ('user-sync', one click one call). A refused token (401) is forgotten: the tab says so.
  * Each answer is noted (OSYNC_PULLS_KEY, OSYNC_LAST_KEY) so the sheet and the tab say what came.
  */

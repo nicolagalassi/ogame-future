@@ -22,7 +22,7 @@
  *   `OSTATS_SYNC_CALLS` (method and path), only once the player has connected this game account to their own
  *   OStats account, never with cookies. Connecting and disconnecting go only from the player's click
  *   ('user-sync'), and so does one spy report from the spy table's send button; the planets of a player only
- *   when the player opens that player's sheet ('user-browse', at most hourly per player, data/ostats-sync) or
+ *   when the player opens that player's sheet ('user-browse', not again within two minutes, data/ostats-sync) or
  *   clicks the sheet's «Update» ('user-sync'). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The `cp` (change planet) parameter is refused on every game URL:
