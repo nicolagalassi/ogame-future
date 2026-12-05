@@ -79,6 +79,11 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- OStats, attività e bacheca (2026-12-05, 1.8.0): le righe dei pianeti di OStats portano attività e detriti
+  (`SeenActivity` ammette '?' = non noto). Nuova bandierina `ostats` con la sua lista nel pannello laterale e
+  «Scarica da OStats» (GET target-notes, sola lettura): i nuovi bersagli prendono la bandierina OStats, una nota del
+  team riempie solo una nota vuota. L'invio delle note a OStats manca di proposito: prima va vista la risposta vera
+  (Impostazioni › OStats, «Ultima risposta di OStats sui bersagli»).
 - «Non più suoi» piegato (2026-12-05, 1.7.2): se l'ultima risposta di OStats ha almeno tanti pianeti quanti ne
   elenca l'API, la sezione è un `<details>` chiuso («· OStats ha tutti i suoi N pianeti»). Nicola: le posizioni
   lasciate servono solo per trovare un pianeta spostato.

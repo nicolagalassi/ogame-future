@@ -4,6 +4,7 @@
 // added anything Future did not know; «Aggiorna» asks at once, past the two-minute floor.
 import { describe, expect, it, vi } from 'vitest';
 import { closeSide, openSide, resetSideCache, SIDE_ID } from '../src/modules/marks/side';
+import { MARKS_KEY, loadMarks } from '../src/engines/marks';
 import { POSITIONS_KEY, type Positions } from '../src/engines/positions';
 import { MemoryStore, Store } from '../src/core/storage';
 import { NetworkGuard } from '../src/core/guard';
@@ -119,6 +120,44 @@ describe('OStats Sync on the player sheet', () => {
     root().querySelector<HTMLButtonElement>('.foot.osync button')!.click();
     await vi.waitFor(() => expect(root().querySelector('div.pl.gone')).not.toBeNull());
     expect(root().querySelector('details.pl.gone')).toBeNull();
+    closeSide(document, store);
+  });
+
+  it('shows the activity and debris a team member read, while fresh', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet6');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    const when = new Date(Date.now() - 5 * 60_000).toISOString();
+    const api = '<?xml version="1.0"?><playerData id="10" name="Bo" timestamp="1"><positions></positions><planets><planet id="1" name="Home" coords="4:5:6"/></planets></playerData>';
+    const cross = vi.fn(async () => new Response(JSON.stringify([{ coords: '4:5:6', captured_at: when, has_moon: true, activity_min: 22, moon_activity_min: null, debris: 31_000 }])));
+    const guard = new NetworkGuard(vi.fn(async () => new Response(api)), location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 10 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelector('.pl .row .act.mid')?.textContent).toBe('22'));
+    const row = root().querySelector('.pl .row')!;
+    // The moon's activity was not said: '?'. The debris shows as read.
+    expect(row.querySelectorAll('.act')[1]!.classList.contains('unknown')).toBe(true);
+    expect(row.querySelector('.cell-r.has')?.textContent).toBe('31,0k');
+    closeSide(document, store);
+  });
+
+  it('the OStats list brings the team\'s targets and notes with one click', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet7');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    const cross = vi.fn(async () => new Response(JSON.stringify([{ player_id: 21, player_name: 'Gil', notes_md: 'moon 4:5:6' }])));
+    const guard = new NetworkGuard(vi.fn(async () => new Response('<?xml version="1.0"?><players></players>')), location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { flagTab: 'ostats', player: null });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    expect(root().querySelector('.chip[aria-label="OStats (team)"]')).not.toBeNull();
+    expect(cross).not.toHaveBeenCalled();
+    root().querySelector<HTMLButtonElement>('.psync button')!.click();
+    await vi.waitFor(() => expect(root().querySelector('.psync .msg')?.textContent).toBe('Il team ha 1 bersagli su OStats; 1 nuovi qui. 1 note prese.'));
+    expect(loadMarks(store.get(MARKS_KEY, null)).players['21']).toMatchObject({ flag: 'ostats', name: 'Gil', note: 'moon 4:5:6' });
     closeSide(document, store);
   });
 

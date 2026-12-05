@@ -23,7 +23,8 @@
  *   OStats account, never with cookies. Connecting and disconnecting go only from the player's click
  *   ('user-sync'), and so does one spy report from the spy table's send button; the planets of a player only
  *   when the player opens that player's sheet ('user-browse', not again within two minutes, data/ostats-sync) or
- *   clicks the sheet's «Update» ('user-sync'). OStats answers without CORS, so these calls go through the
+ *   clicks the sheet's «Update» ('user-sync'); the teams' target notes only from the click in the side bar's
+ *   OStats list ('user-sync', read only). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
@@ -66,6 +67,7 @@ export const OSTATS_SYNC_CALLS: Record<string, string> = {
   'DELETE auth/userscript/self': 'disconnecting this device, on the player\'s click',
   'GET ingest/player-planets': "a player's planets known to the player's teams, when the player opens that player's sheet",
   'POST ingest/spy-report': 'one spy report the player chose to send to their teams (the spy table\'s send button)',
+  'GET ingest/target-notes': "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list",
 };
 /** The OStats Sync calls made while the player plays ('user-browse'), never from a timer. */
 export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets']);
