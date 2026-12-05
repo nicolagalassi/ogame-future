@@ -447,8 +447,10 @@ export function openPlanner(o: PlannerOptions): void {
     if (gap && short > 0 && o.navigate && o.href) {
       const bring = h('button', 'bring-all');
       bring.type = 'button';
-      bring.append(icon(doc, 'swap', 13), h('span', '', chosen.size ? t('plan.bringSome', { n: chosen.size }) : onWay ? t('plan.complete') : t('plan.bringAll')));
-      bring.title = `${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t('plan.bringHint')}`;
+      const label = chosen.size ? t('plan.bringSome', { n: chosen.size }) : onWay ? t('plan.completeShort') : t('plan.bringAll');
+      bring.append(icon(doc, 'swap', 13), h('span', '', label));
+      // The whole label in the title too: in the narrow column a long one ends with … (style.ts).
+      bring.title = `${onWay && !chosen.size ? t('plan.complete') : label}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t('plan.bringHint')}`;
       bring.addEventListener('click', () => bringTo(bodyId, gap));
       acts.append(bring);
     } else if (gap) {
