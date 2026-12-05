@@ -379,6 +379,9 @@ export function openSide(o: SideOptions, change: Partial<View>): void {
   if (isEmpire(doc)) return;
   const view = { ...readView(o), ...change, open: true };
   store.set(VIEW_KEY, view);
+  // Opening a player's sheet (not a redraw) asks OStats Sync for that player's planets: each time, except a
+  // reopening within two minutes (data/ostats-sync). The first draw of a page asks too, in playerSheet.
+  if (typeof change.player === 'number' && sheetData.has(change.player)) pullOstats(o, change.player, false);
   const keepScroll = doc.getElementById(SIDE_ID)?.shadowRoot?.querySelector('.scroll')?.scrollTop ?? 0;
   const marks = readMarks(store);
   const positions = store.get<Positions>(POSITIONS_KEY, {});
@@ -652,7 +655,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
         });
     }
     // The same from OStats Sync, once the player connected this account to theirs (Settings › OStats): the
-    // planets their teams saw, at most hourly (data/ostats-sync), merged by the same rules as PTRE's.
+    // planets their teams saw, at each opening (data/ostats-sync), merged by the same rules as PTRE's.
     pullOstats(o, id, false);
     scroll.append(h(doc, 'p', 'empty', t('galaxy.loading')));
     void playerScores(o.guard, store, doc.location.origin, id, Date.now())

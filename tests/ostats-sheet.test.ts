@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url":"https://s808-en.ogame.gameforge.com/game/index.php?page=ingame&component=galaxy"}
 // OStats Sync on the player sheet (Nicola, 2026-12-05): a line says what the last answer brought and whether it
-// added anything Future did not know; «Aggiorna» asks at once, past the hourly limit.
+// added anything Future did not know; «Aggiorna» asks at once, past the two-minute floor.
 import { describe, expect, it, vi } from 'vitest';
 import { closeSide, openSide, resetSideCache, SIDE_ID } from '../src/modules/marks/side';
 import { POSITIONS_KEY, type Positions } from '../src/engines/positions';
@@ -32,7 +32,7 @@ describe('OStats Sync on the player sheet', () => {
     await vi.waitFor(() => expect(line()).toMatch(/^OStats Sync: 2 pianeti del team, alle \d\d:\d\d · 1 aggiunti o aggiornati qui$/));
     expect(store.get<Positions>(POSITIONS_KEY, {})['2:10:5']).toMatchObject({ player: 8, moon: true, ostats: true });
     expect([...root().querySelectorAll('.pl .row .coords')].map((b) => b.textContent)).toContain('2:10:5');
-    // Within the hour the sheet does not ask on its own; the button does, and now nothing is new.
+    // Within two minutes the sheet does not ask on its own; the button does, and now nothing is new.
     expect(cross).toHaveBeenCalledTimes(1);
     root().querySelector<HTMLButtonElement>('.foot.osync button')!.click();
     await vi.waitFor(() => expect(line()).toContain('già tutti noti'));
@@ -40,7 +40,7 @@ describe('OStats Sync on the player sheet', () => {
     closeSide(document, store);
   });
 
-  it('within the hour the sheet neither asks nor redraws on its own, while the public API is still loading', async () => {
+  it('within two minutes the sheet neither asks nor redraws on its own, while the public API is still loading', async () => {
     // Regression: a skipped pull used to redraw the sheet, which pulled again before the API answered: an endless
     // loop that froze the game page (the API answer, a later task, never got its turn).
     resetSideCache();
@@ -56,6 +56,35 @@ describe('OStats Sync on the player sheet', () => {
     const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
     await vi.waitFor(() => expect(root().querySelector('.foot.osync span')?.textContent).toBe('OStats Sync: ancora nessuna risposta per questo giocatore'));
     expect(cross).not.toHaveBeenCalled();
+    closeSide(document, store);
+  });
+
+  it('reopening the sheet in the same page asks again after two minutes, a redraw never does', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet4');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    const cross = vi.fn(async () => new Response('[]'));
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    const o = { doc: document, store, guard, t, locale: 'it' };
+    openSide(o, { player: 8 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelector('.foot.osync span')?.textContent).toContain('0 pianeti del team'));
+    expect(cross).toHaveBeenCalledTimes(1);
+    openSide(o, { player: null });
+    openSide(o, { player: 8 });
+    openSide(o, {});
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cross).toHaveBeenCalledTimes(1);
+    // Two minutes later the same reopening asks.
+    store.set(OSYNC_PLANETS_AT_KEY, { 8: Date.now() - 121_000 });
+    openSide(o, { player: null });
+    openSide(o, { player: 8 });
+    await vi.waitFor(() => expect(cross).toHaveBeenCalledTimes(2));
+    openSide(o, {});
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cross).toHaveBeenCalledTimes(2);
     closeSide(document, store);
   });
 

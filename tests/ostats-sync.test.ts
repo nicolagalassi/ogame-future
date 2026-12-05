@@ -95,7 +95,7 @@ describe('connecting', () => {
 });
 
 describe('planets of a player', () => {
-  it('asks only when connected, at most hourly per player, and keeps the owned planets', async () => {
+  it('asks only when connected, not twice within two minutes, and keeps the owned planets', async () => {
     const roster = [
       { coords: '1:2:3', player_id: 5, has_moon: true, timestamp_iso: '2026-12-05T09:00:00.000Z' },
       { coords: '1:2:4', player_id: 5, is_deleted: true, timestamp_iso: '2026-12-05T09:00:00.000Z' },
@@ -115,6 +115,26 @@ describe('planets of a player', () => {
     const merged = mergePtrePlanets({}, planets!, Date.parse('2026-12-05T10:00:00.000Z'), 'ostats');
     expect(merged?.['1:2:3']).toMatchObject({ player: 5, moon: true, ostats: true });
     expect(merged?.['1:2:3']?.ptre).toBeUndefined();
+  });
+
+  it('reads OStats\' real answer: captured_at as the time, the asked player as the owner (2026-12-05)', async () => {
+    // The shape Nicola's account got back (15 rows, fields as listed in Settings › OStats).
+    const row = (coords: string, moon: boolean) => ({ coords, captured_at: '2026-12-05T00:20:00.000Z', planet_name: 'Colony', has_moon: moon, position: Number(coords.split(':')[2]), galaxy: Number(coords.split(':')[0]), system: Number(coords.split(':')[1]), activity_min: 15, moon_activity_min: null, debris: 0 });
+    expect(parseOsyncPlanets([row('3:120:8', true), row('4:7:12', false)], 100039)).toEqual([
+      { coords: '3:120:8', playerId: 100039, moon: true, at: Date.parse('2026-12-05T00:20:00.000Z') },
+      { coords: '4:7:12', playerId: 100039, moon: false, at: Date.parse('2026-12-05T00:20:00.000Z') },
+    ]);
+    // Each opening asks again, but not a reopening within two minutes.
+    const { deps, cross, store } = setup(() => new Response(JSON.stringify([row('3:120:8', true)])));
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    let now = 10_000_000;
+    const at = { ...deps, now: () => now };
+    expect(await osyncPlayerPlanets(at, 100039)).toHaveLength(1);
+    now += 60_000;
+    expect(await osyncPlayerPlanets(at, 100039)).toBeNull();
+    now += 61_000;
+    expect(await osyncPlayerPlanets(at, 100039)).toHaveLength(1);
+    expect(cross).toHaveBeenCalledTimes(2);
   });
 
   it('«Update» asks at once by click, and every answer is noted for the sheet and the tab', async () => {
