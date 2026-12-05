@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.10.1
+// @version      1.11.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1459,13 +1459,13 @@
     if (!before) return r;
     const out = { ...r, other: [] };
     for (const k of ["metal", "crystal", "deuterium", "lithium"]) out[k] = Math.min(r[k] || 0, Math.max(0, (before[k] || 0) - (after ? after[k] || 0 : 0)));
-    const counts = (list) => list.reduce((acc, text) => {
+    const counts2 = (list) => list.reduce((acc, text) => {
       const x = splitCount(text);
       if (x) acc[x[0]] = (acc[x[0]] ?? 0) + x[1];
       return acc;
     }, {});
-    const had = counts(before.other);
-    const still = after ? counts(after.other) : {};
+    const had = counts2(before.other);
+    const still = after ? counts2(after.other) : {};
     for (const text of r.other) {
       const x = splitCount(text);
       if (!x || !(x[0] in had)) {
@@ -2152,6 +2152,9 @@
     "plan.empty": "Il piano è vuoto. Apri un edificio o una ricerca e usa «Pianifica».",
     "plan.grandTotal": "Costo totale del piano",
     "tech.rangeShort": "{from}→{to}",
+    "fleetSim.simulate": "Simula",
+    "fleetSim.hint": "Apre il simulatore con queste navi, in una nuova scheda: se arrivano su un tuo pianeta o luna difendi tu, con navi e difese di quel corpo; altrimenti le attacchi tu dove arrivano.",
+    "fleetSim.scanAge": "Tempo dall'ultima scansione",
     "tech.packsShort": "{n} pacchetti",
     "tech.packs": "Vale {msu} MSU (3:2:1) = {n} Pacchetti Metallo. Un pacchetto vale un giorno di produzione di metallo dell'account: {day}.",
     "tech.discountShort": "−{pct}%",
@@ -3523,6 +3526,9 @@
     "plan.empty": "The plan is empty. Open a building or research and use “Plan”.",
     "plan.grandTotal": "Total plan cost",
     "tech.rangeShort": "{from}→{to}",
+    "fleetSim.simulate": "Simulate",
+    "fleetSim.hint": "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with that body's ships and defences; otherwise you attack them where they land.",
+    "fleetSim.scanAge": "Time since the last scan",
     "tech.packsShort": "{n} packages",
     "tech.packs": "Worth {msu} MSU (3:2:1) = {n} Metal Packages. One package is one day of the account's metal production: {day}.",
     "tech.discountShort": "−{pct}%",
@@ -4894,6 +4900,9 @@
     "plan.empty": "Le plan est vide. Ouvrez un bâtiment ou une recherche et utilisez « Planifier ».",
     "plan.grandTotal": "Coût total du plan",
     "tech.rangeShort": "{from}→{to}",
+    "fleetSim.simulate": "Simuler",
+    "fleetSim.hint": "Ouvre le simulateur avec ces vaisseaux dans un nouvel onglet : s'ils viennent sur ta planète ou ta lune, tu défends avec les vaisseaux et défenses de ce corps ; sinon tu les attaques là où ils arrivent.",
+    "fleetSim.scanAge": "Temps depuis le dernier scan",
     "tech.packsShort": "{n} paquets",
     "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
     "tech.discountShort": "−{pct}%",
@@ -6265,6 +6274,9 @@
     "plan.empty": "Der Plan ist leer. Öffne ein Gebäude oder eine Forschung und nutze „Planen“.",
     "plan.grandTotal": "Gesamtkosten des Plans",
     "tech.rangeShort": "{from}→{to}",
+    "fleetSim.simulate": "Simulieren",
+    "fleetSim.hint": "Öffnet den Simulator mit diesen Schiffen in einem neuen Tab: Fliegen sie deinen Planeten oder Mond an, verteidigst du mit dessen Schiffen und Verteidigung; sonst greifst du sie dort an, wo sie ankommen.",
+    "fleetSim.scanAge": "Zeit seit dem letzten Scan",
     "tech.packsShort": "{n} Pakete",
     "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
     "tech.discountShort": "−{pct}%",
@@ -10075,19 +10087,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function playersList(o, side, scroll, view2, marks, picker, go, positions) {
     const { doc, t, locale } = o;
     const chips = h(doc, "div", "chips");
-    const counts = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
+    const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
     const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
     const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
     for (const f of [...FLAGS, "recent"]) {
-      if (f === "ptre" && !ptre && !counts.ptre) continue;
-      if (f === "ostats" && !osync && !counts.ostats) continue;
+      if (f === "ptre" && !ptre && !counts2.ptre) continue;
+      if (f === "ostats" && !osync && !counts2.ostats) continue;
       const b = h(doc, "button", "chip");
       b.type = "button";
       b.title = t(f === "recent" ? "marks.recent" : `mark.flag.${f}`);
       b.setAttribute("aria-label", b.title);
       b.setAttribute("aria-pressed", String(view2.flagTab === f));
       if (f !== "recent") b.style.color = FLAG_COLORS[f];
-      b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), h(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts[f] ?? 0)));
+      b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), h(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
       b.addEventListener("click", () => go({ flagTab: f }));
       chips.append(b);
     }
@@ -12464,6 +12476,22 @@ ${face("Future Nunito", nunito_700_default)}`;
       settings: { server },
       0: [{ planet: planetOf(player?.coords ?? "0:0:0"), ...playerSide(player) }],
       1: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, defence, resources: {}, lifeformBonuses: { BaseStatsBooster: base3, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }]
+    };
+    return btoa(JSON.stringify(data));
+  }
+  var counts = (m) => Object.fromEntries(Object.entries(m).filter(([, n]) => n > 0).map(([id, n]) => [id, { count: n }]));
+  function fleetSimPrefill(server, fleet, player, role, home = null) {
+    const me = playerSide(player);
+    const ships = counts(fleet.ships);
+    const loot = { metal: fleet.cargo.metal, crystal: fleet.cargo.crystal, deuterium: fleet.cargo.deuterium };
+    const data = role === "defend" ? {
+      settings: { server },
+      0: [{ planet: planetOf(fleet.origin), research: {}, ships }],
+      1: [{ planet: planetOf(fleet.destination), ...me, ships: counts(home?.ships ?? {}), defence: counts(home?.defence ?? {}), resources: {} }]
+    } : {
+      settings: { server },
+      0: [{ planet: planetOf(player?.coords ?? "0:0:0"), ...me }],
+      1: [{ planet: planetOf(fleet.destination), research: {}, ships, defence: {}, resources: loot }]
     };
     return btoa(JSON.stringify(data));
   }
@@ -17382,7 +17410,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     peek(all2, t("fleet.send.allBtn"), t("fleet.send.allHint"));
     res.append(all2, clear);
     const cargoBox = el5(doc, "span", "fut-fcargo");
-    const counts = /* @__PURE__ */ new Map();
+    const counts2 = /* @__PURE__ */ new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
       const b = el5(doc, "button", "fut-fcl");
@@ -17400,7 +17428,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       pic.addEventListener("error", () => pic.remove());
       b.append(pic, el5(doc, "b", "", short), n);
       if (place3 >= 0) b.append(el5(doc, "i", "ord", String(place3 + 1)));
-      counts.set(id, n);
+      counts2.set(id, n);
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
       b.addEventListener("click", (e) => {
         e.preventDefault();
@@ -17411,7 +17439,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const recount = () => {
       const fd = getDispatcher();
       if (!fd) {
-        for (const n of counts.values()) n.textContent = "";
+        for (const n of counts2.values()) n.textContent = "";
         return;
       }
       const have = shipsOnPlanet(fd);
@@ -17419,7 +17447,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const amount = w.metal + w.crystal + w.deuterium;
       const stock2 = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacity(fd, id) }));
       const mix = cargoMix(amount, lit, stock2);
-      for (const [id, n] of counts) {
+      for (const [id, n] of counts2) {
         const here = have[String(id)] ?? 0;
         const alone = cargoMix(amount, [id], stock2);
         const going = lit.includes(id) ? mix.ships[id] ?? 0 : alone.ships[id] ?? 0;
@@ -23000,6 +23028,129 @@ td.pos { color: var(--ok); }
     update();
   }
 
+  // src/modules/fleet-sim/index.ts
+  var foldName = (s) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  var coordsIn = (el9) => /(\d+:\d+:\d+)/.exec(el9?.textContent ?? "")?.[1] ?? "";
+  function readFleetRow(row2, names) {
+    const origin = coordsIn(row2.querySelector(".coordsOrigin"));
+    const destination = coordsIn(row2.querySelector(".destCoords"));
+    const html = row2.querySelector(".icon_movement [data-tooltip-title], .detailsFleet [data-tooltip-title]")?.getAttribute("data-tooltip-title");
+    if (!origin || !destination || !html) return null;
+    const doc = row2.ownerDocument;
+    const ships = {};
+    const box = doc.createElement("template");
+    box.innerHTML = html;
+    for (const tr of box.content.querySelectorAll("tr")) {
+      const id = names.get(foldName(tr.querySelector("td")?.textContent ?? ""));
+      const n = Number((tr.querySelector("td.value")?.textContent ?? "").replace(/\D/g, "")) || 0;
+      if (id && n) ships[String(id)] = (ships[String(id)] ?? 0) + n;
+    }
+    const mark = row2.querySelector(".countDown span")?.className ?? "";
+    const side = /friendly/.test(mark) ? "own" : /hostile/.test(mark) ? "hostile" : "neutral";
+    return { origin, destination, ships, cargo: parseFleetTooltip(html, doc).cargo, side, destMoon: !!row2.querySelector(".destFleet figure.moon") };
+  }
+  function rowSimLink(o, row2) {
+    const fleet = readFleetRow(row2, o.names());
+    if (!fleet || fleet.side === "own" || fleet.side !== "hostile" && row2.closest("#eventContent")) return null;
+    if (!Object.keys(fleet.ships).length) return null;
+    const home = o.home(fleet.destination, fleet.destMoon);
+    return prefillLink(o.sim.tool(), o.sim.lang, fleetSimPrefill(o.sim.server, fleet, o.sim.player(), home ? "defend" : "hit", home));
+  }
+  function decorateTooltip(o, root, retry = true) {
+    const box = root.querySelector(".htmlTooltip");
+    if (!box || !box.querySelector(".fleetinfo") || box.querySelector(".fut-fsim")) return;
+    const ref = root.id ? o.doc.querySelector(`[aria-describedby="${root.id}"]`) : null;
+    if (!ref) {
+      if (retry) setTimeout(() => decorateTooltip(o, root, false), 30);
+      return;
+    }
+    const row2 = ref.closest("#eventContent .eventFleet, #phalanxEventContent .eventFleet");
+    if (!row2 || !rowSimLink(o, row2)) return;
+    const tippy = ref._tippy;
+    if (tippy && !tippy.props?.interactive) tippy.setProps?.({ interactive: true });
+    const b = o.doc.createElement("button");
+    b.type = "button";
+    b.className = "fut-fsim";
+    b.append(icon(o.doc, "play", 12), o.doc.createTextNode(o.t("fleetSim.simulate")));
+    b.title = o.t("fleetSim.hint");
+    b.addEventListener("click", () => {
+      const url = rowSimLink(o, row2);
+      if (url) o.doc.defaultView?.open(url, "_blank", "noopener");
+    });
+    box.append(b);
+  }
+  function scanAge(ms) {
+    const s = Math.max(0, Math.floor(ms / 1e3));
+    return s < 90 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+  }
+  function phalanxClock(o) {
+    const now = o.now ?? Date.now;
+    let rows = null;
+    let since = 0;
+    return () => {
+      const content = o.doc.getElementById("phalanxEventContent");
+      const title = content?.closest(".ui-dialog")?.querySelector(".ui-dialog-title");
+      if (!content || !title) {
+        rows = null;
+        return;
+      }
+      if (content !== rows) {
+        rows = content;
+        since = now();
+      }
+      let age = title.querySelector(".fut-phx-age");
+      if (!age) {
+        age = o.doc.createElement("span");
+        age.className = "fut-phx-age";
+        age.title = o.t("fleetSim.scanAge");
+        title.append(age);
+      }
+      const text = scanAge(now() - since);
+      if (age.textContent !== text) age.textContent = text;
+    };
+  }
+  var CSS8 = `
+.fut-fsim { ${WINDOW_TOKENS} }
+.fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
+  border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
+  font: 600 11px/1.2 inherit; cursor: pointer; }
+.fut-fsim:hover, .fut-fsim:focus-visible { border-color: var(--accent); color: var(--accent); }
+.fut-fsim svg { flex: none; }
+.fut-phx-age { margin-left: 8px; color: ${themed("warn")}; font-weight: 700; font-variant-numeric: tabular-nums; }`;
+  function watchFleetSim(o) {
+    const { doc } = o;
+    if (!doc.getElementById("fut-fsim-style")) {
+      const style = doc.createElement("style");
+      style.id = "fut-fsim-style";
+      style.textContent = CSS8;
+      doc.head.append(style);
+    }
+    const clock2 = phalanxClock(o);
+    clock2();
+    let queued2 = false;
+    new MutationObserver((records) => {
+      let other = false;
+      for (const r of records) {
+        const target = r.target instanceof Element ? r.target : r.target.parentElement;
+        if (r.target === doc.body) {
+          for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute("data-tippy-root")) decorateTooltip(o, n);
+        }
+        const tip = target?.closest("[data-tippy-root]");
+        if (tip) {
+          decorateTooltip(o, tip);
+          continue;
+        }
+        if (!target?.closest(".fut-phx-age")) other = true;
+      }
+      if (!other || queued2) return;
+      queued2 = true;
+      setTimeout(() => {
+        queued2 = false;
+        clock2();
+      }, 50);
+    }).observe(doc.body, { childList: true, subtree: true });
+  }
+
   // src/data/tech-details.ts
   var num4 = (value) => {
     if (value == null) return null;
@@ -25264,7 +25415,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS8 = `
+  var CSS9 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -25354,7 +25505,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS8;
+      style.textContent = CSS9;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -25579,7 +25730,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     b.addEventListener("click", say);
     return b;
   }
-  var CSS9 = `
+  var CSS10 = `
 /* The game floats its countdown left on a 17px line: the arrival and the bell join it on that line. */
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
@@ -25594,7 +25745,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS9;
+      style.textContent = CSS10;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -25790,7 +25941,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
-  var CSS10 = `
+  var CSS11 = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
@@ -25951,7 +26102,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById(STYLE_ID6)) {
       const style = h7(doc, "style");
       style.id = STYLE_ID6;
-      style.textContent = CSS10;
+      style.textContent = CSS11;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -26988,6 +27139,38 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         })
       }
     }));
+    safely("fleet-sim", () => {
+      const units3 = [...SHIPS, ...DEFENCES];
+      watchFleetSim({
+        doc: document,
+        t,
+        sim: {
+          server: pageMeta("ogame-universe").split(".")[0] ?? "",
+          lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
+          tool: () => simTool(store.get(SIM_KEY, "osims")),
+          player: () => ({
+            coords: snapshot?.bodies.find((b) => b.id === currentId)?.coords ?? "0:0:0",
+            researches: snapshot?.researches ?? {},
+            classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
+            allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
+            lf: store.get(LF_BONUS_KEY, null) ?? void 0
+          })
+        },
+        home: (coords, moon) => {
+          const body = snapshot?.bodies.find((b) => b.coords === coords && b.type === "moon" === moon);
+          if (!body) return null;
+          const pick = (ids) => Object.fromEntries(ids.map((id) => [String(id), body.levels[String(id)] ?? 0]));
+          return { ships: pick(SHIPS), defence: pick(DEFENCES.filter((id) => id < 500)) };
+        },
+        // Names as the game writes them: learned on its pages, Future's own, English.
+        names: () => {
+          const learned = store.get(TECH_NAMES_KEY, {});
+          const map = /* @__PURE__ */ new Map();
+          for (const id of units3) for (const name of [techName(id, locale, learned, t), techName(id, locale, {}, t), techName(id, "en")]) map.set(foldName(name), id);
+          return map;
+        }
+      });
+    });
     if (isHighscorePage(document)) safely("highscore", () => watchHighscore({ doc: document, store, locale, t, guard }));
     if (isMessagesPage(document)) safely("messages", () => {
       const spy = {
