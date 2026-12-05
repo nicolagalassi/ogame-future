@@ -79,6 +79,10 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- OStats nella scheda giocatore (2026-12-05, 1.7.0): riga «OStats Sync: N pianeti del team, alle HH:MM · K aggiunti
+  o aggiornati qui / già tutti noti» e pulsante «Aggiorna» (chiede subito, oltre il limite orario). In Impostazioni
+  › OStats l'ultima risposta (HTTP, righe, pianeti letti, campi). La forma vera della risposta resta da verificare
+  con l'account di Nicola: se «righe» > 0 e «pianeti letti» = 0, adattare `parseOsyncPlanets` ai campi mostrati.
 - Temi su main (2026-12-05, 1.6.0): Nicola ha chiesto di unire `nicolagalassi/theme` a main insieme a OStats Sync;
   la regola «il branch dei temi non si unisce» non vale più.
 - OStats Sync (2026-12-05, 1.4.0): alternativa a PTRE (Nicola), in Impostazioni › OStats. Collegamento con il

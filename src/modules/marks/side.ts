@@ -33,7 +33,7 @@ import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets,
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
-import { osyncPlayerPlanets } from '../../data/ostats-sync';
+import { OSYNC_PULLS_KEY, osyncConnected, osyncNextAsk, osyncPlayerPlanets, type OsyncPull } from '../../data/ostats-sync';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 
@@ -74,8 +74,13 @@ let ptreSync: { busy: boolean; ok: boolean; text: string } | null = null;
 /** Player sheet data already fetched this page (no second request while redrawing). */
 const sheetData = new Map<number, PlayerScores | null>();
 let uni: UniversePlayers | null = null;
+/** OStats Sync in this page: the sheets asking now, and how many positions each answer added or changed. */
+const osyncBusy = new Set<number>();
+const osyncAdded = new Map<number, number>();
 /** Test helper: forget the statuses read in this page. */
 export function resetSideCache(): void {
+  osyncBusy.clear();
+  osyncAdded.clear();
   loadingSince = 0;
   uni = null;
   ranksLoading = false;
@@ -224,6 +229,10 @@ a.act:hover { background: var(--hover); }
 .pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
+.foot.osync { align-items: center; margin-top: 4px; }
+.foot.osync .mini { flex: none; min-height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--label); font: inherit; cursor: pointer; }
+.foot.osync .mini:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.foot.osync .mini:disabled { opacity: .5; cursor: progress; }
 kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
 .err { color: var(--old); }
@@ -529,7 +538,7 @@ function activityCell(doc: Document, t: T, coords: string, type: 1 | 3, value: A
   a.href = fleetHref(coords, type);
   a.title = t(type === 1 ? 'marks.fleetPlanet' : 'marks.fleetMoon', { coords });
   a.append(icon(doc, type === 1 ? 'planet' : 'moon', 12));
-  if (!seen || seen.ptre || now - seen.at > HOUR) {
+  if (!seen || seen.ptre || seen.ostats || now - seen.at > HOUR) {
     // Never read, or read over an hour ago: the game's activity no longer says anything.
     a.classList.add('unknown');
     a.append(doc.createTextNode('?'));
@@ -556,6 +565,54 @@ function coordsButton(doc: Document, t: T, coords: string, fresh = false): HTMLB
   b.title = fresh ? t('marks.seenOnly') : t('marks.showSystem');
   b.addEventListener('click', () => showInGalaxy(doc, coords));
   return b;
+}
+
+/**
+ * A player's planets from OStats Sync into the positions (same rules as PTRE's: only what is new or newer
+ * than Future's own reading), then the sheet redrawn with what came. `byClick`: the sheet's «Update».
+ */
+function pullOstats(o: SideOptions, id: number, byClick: boolean): void {
+  const { store, doc } = o;
+  if (osyncBusy.has(id)) return;
+  osyncBusy.add(id);
+  void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id, byClick)
+    .catch(() => null)
+    .then((planets) => {
+      osyncBusy.delete(id);
+      if (planets) {
+        const before = store.get<Positions>(POSITIONS_KEY, {});
+        const next = planets.length ? mergePtrePlanets(before, planets, Date.now(), 'ostats') : null;
+        if (next) store.set(POSITIONS_KEY, next);
+        osyncAdded.set(id, next ? Object.keys(next).filter((k) => next[k] !== before[k]).length : 0);
+      }
+      refreshSide();
+    });
+}
+
+/** The sheet's OStats Sync line: what the last answer brought for this player, and «Update». */
+function osyncLine(o: SideOptions, id: number): HTMLElement | null {
+  const { doc, store, t, locale } = o;
+  if (!o.guard.canReachOstatsSync || !osyncConnected(store)) return null;
+  const line = h(doc, 'p', 'foot osync');
+  const pull = store.get<Record<string, OsyncPull>>(OSYNC_PULLS_KEY, {})[String(id)];
+  const time = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const added = osyncAdded.get(id) ?? 0;
+  const text = osyncBusy.has(id)
+    ? t('osync.sheetBusy')
+    : !pull
+      ? t('osync.sheetNever')
+      : pull.status === 200
+        ? `${t('osync.sheet', { n: pull.planets, time: time(pull.at) })}${osyncAdded.has(id) ? ` · ${t(added ? 'osync.sheetNew' : 'osync.sheetSame', { n: added })}` : ''}`
+        : t('osync.sheetErr', { status: pull.status || '—', time: time(pull.at) });
+  const label = h(doc, 'span', '', text);
+  if (pull && !osyncBusy.has(id)) label.title = t('osync.sheetHint', { next: time(osyncNextAsk(store, id)) });
+  const update = h(doc, 'button', 'mini', t('osync.update'));
+  update.type = 'button';
+  update.disabled = osyncBusy.has(id);
+  update.title = t('osync.updateHint');
+  update.addEventListener('click', () => pullOstats(o, id, true));
+  line.append(label, update);
+  return line;
 }
 
 function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, title: HTMLElement, id: number, marks: Marks, positions: Positions, picker: Picker, here: string | null): void {
@@ -592,16 +649,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     }
     // The same from OStats Sync, once the player connected this account to theirs (Settings › OStats): the
     // planets their teams saw, at most hourly (data/ostats-sync), merged by the same rules as PTRE's.
-    void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id)
-      .catch(() => null)
-      .then((planets) => {
-        if (!planets?.length) return;
-        const next = mergePtrePlanets(store.get<Positions>(POSITIONS_KEY, {}), planets, Date.now(), 'ostats');
-        if (next) {
-          store.set(POSITIONS_KEY, next);
-          refreshSide();
-        }
-      });
+    pullOstats(o, id, false);
     scroll.append(h(doc, 'p', 'empty', t('galaxy.loading')));
     void playerScores(o.guard, store, doc.location.origin, id, Date.now())
       .catch(() => null)
@@ -757,6 +805,8 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   }
   foot.append(count, h(doc, 'span', '', t('galaxy.apiAge', { time: new Date(data.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })));
   scroll.append(foot);
+  const osync = osyncLine(o, id);
+  if (osync) scroll.append(osync);
 
   // Planets the API still gives the player but the galaxy has shown empty or someone else's since:
   // apart, under the list, with the API's name, until the API's next list drops them.

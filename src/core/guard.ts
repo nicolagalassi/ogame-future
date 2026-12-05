@@ -22,8 +22,8 @@
  *   `OSTATS_SYNC_CALLS` (method and path), only once the player has connected this game account to their own
  *   OStats account, never with cookies. Connecting and disconnecting go only from the player's click
  *   ('user-sync'), and so does one spy report from the spy table's send button; the planets of a player only
- *   when the player opens that player's sheet ('user-browse', at
- *   most hourly per player, data/ostats-sync). OStats answers without CORS, so these calls go through the
+ *   when the player opens that player's sheet ('user-browse', at most hourly per player, data/ostats-sync) or
+ *   clicks the sheet's «Update» ('user-sync'). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
@@ -222,8 +222,9 @@ export class NetworkGuard {
     const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
     if (!Object.hasOwn(OSTATS_SYNC_CALLS, call)) return `Call refused: ${call} is not an OStats Sync call Future lists (OSTATS_SYNC_CALLS).`;
     if (reason === 'page-load' || reason === 'user-view') return 'Call refused: OStats Sync only from what the player opens or clicks, never on its own.';
-    if ((reason === 'user-browse') !== OSTATS_SYNC_BROWSE.has(call)) {
-      return reason === 'user-browse' ? "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE)." : "Call refused: that OStats Sync call goes only as 'user-browse'.";
+    // The calls made while playing may also go from a click (the sheet's «Update»); the others only from a click.
+    if (reason === 'user-browse' && !OSTATS_SYNC_BROWSE.has(call)) {
+      return "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE).";
     }
     if (!this.crossSite) return 'Call refused: OStats Sync needs the userscript manager\'s cross-site request (not in the extension).';
     return null;

@@ -110,14 +110,13 @@ export async function osyncDisconnect(deps: OsyncDeps): Promise<void> {
 
 /** OStats' merged roster of a player: the planets owned now (deleted ones and bad rows left out). */
 export function parseOsyncPlanets(data: unknown, playerId: number): PtrePlanet[] {
-  const d = data as Record<string, unknown> | unknown[] | null;
-  const list = Array.isArray(d) ? d : (['planets', 'roster', 'items', 'data', 'events'].map((k) => d?.[k]).find(Array.isArray) ?? []);
+  const list = rowsOf(data);
   const out: PtrePlanet[] = [];
   for (const raw of list as Record<string, unknown>[]) {
     if (!raw || typeof raw !== 'object' || raw.is_deleted === true || raw.deleted === true) continue;
     const coords = typeof raw.coords === 'string' ? raw.coords : [raw.galaxy, raw.system, raw.position].every((x) => Number(x) > 0) ? `${raw.galaxy}:${raw.system}:${raw.position}` : '';
     const owner = Number(raw.player_id ?? playerId);
-    const when = raw.timestamp_iso ?? raw.seen_at ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
+    const when = raw.timestamp_iso ?? raw.seen_at ?? raw.last_seen_at ?? raw.last_seen ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
     const at = typeof when === 'number' ? (when < 1e12 ? when * 1000 : when) : Date.parse(String(when ?? ''));
     if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
     out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
@@ -125,27 +124,71 @@ export function parseOsyncPlanets(data: unknown, playerId: number): PtrePlanet[]
   return out;
 }
 
+/** What the last answers about a player's planets said: for the sheet's line and the Settings tab. */
+export const OSYNC_PULLS_KEY = 'ostatsSync.pulls';
+export const OSYNC_LAST_KEY = 'ostatsSync.last';
+const PULLS_MAX = 300;
+export interface OsyncPull {
+  at: number;
+  /** HTTP status (0 = no answer). */
+  status: number;
+  /** Rows in the answer, and the planets read from them (owned now, valid). */
+  rows: number;
+  planets: number;
+}
+/** The last answer, for the Settings tab: also the field names, so a change in OStats' format shows. */
+export interface OsyncLast extends OsyncPull {
+  playerId: number;
+  fields: string[];
+}
+
+/** When the sheet of `playerId` may ask again on its own (hourly); a click on «Update» asks at once. */
+export function osyncNextAsk(store: Store, playerId: number): number {
+  return (store.get<Record<string, number>>(OSYNC_PLANETS_AT_KEY, {})[String(playerId)] ?? 0) + PLANETS_EVERY;
+}
+
+/** The rows of the answer, wherever OStats puts them. */
+const rowsOf = (data: unknown): unknown[] => {
+  const d = data as Record<string, unknown> | unknown[] | null;
+  return Array.isArray(d) ? d : (['planets', 'roster', 'items', 'data', 'events'].map((k) => d?.[k]).find(Array.isArray) ?? []);
+};
+
 /**
- * A player's planets the player's teams saw, when the player opens that player's sheet (at most hourly), or
- * null (not connected, asked within the hour, refused). A refused token (401) is forgotten: the tab says so.
+ * A player's planets the player's teams saw, or null (not connected, asked within the hour, refused). On its
+ * own when the player opens that player's sheet, at most hourly ('user-browse'); `byClick`: the sheet's
+ * «Update», at once ('user-sync', one click one call). A refused token (401) is forgotten: the tab says so.
+ * Each answer is noted (OSYNC_PULLS_KEY, OSYNC_LAST_KEY) so the sheet and the tab say what came.
  */
-export async function osyncPlayerPlanets(deps: OsyncDeps, playerId: number): Promise<PtrePlanet[] | null> {
+export async function osyncPlayerPlanets(deps: OsyncDeps, playerId: number, byClick = false): Promise<PtrePlanet[] | null> {
   const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
   const universe = osyncUniverse(deps.host);
   if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return null;
   const now = deps.now?.() ?? Date.now();
   const asked = deps.store.get<Record<string, number>>(OSYNC_PLANETS_AT_KEY, {});
-  if (now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
+  if (!byClick && now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
   // Remembered before the answer: a second sheet opened meanwhile does not ask again.
   deps.store.set(OSYNC_PLANETS_AT_KEY, Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY)));
   const params = new URLSearchParams({ universe, player_id: String(playerId) });
-  const res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/player-planets?${params}`, 'user-browse', { method: 'GET', headers: authed(token) });
-  if (res.status === 401) {
-    deps.store.delete(OSYNC_TOKEN_KEY);
+  const note = (pull: OsyncPull, fields: string[]) => {
+    const all = { ...deps.store.get<Record<string, OsyncPull>>(OSYNC_PULLS_KEY, {}), [String(playerId)]: pull };
+    deps.store.set(OSYNC_PULLS_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => a[1].at - b[1].at).slice(-PULLS_MAX)));
+    deps.store.set(OSYNC_LAST_KEY, { ...pull, playerId, fields } satisfies OsyncLast);
+  };
+  let res: Response;
+  try {
+    res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/player-planets?${params}`, byClick ? 'user-sync' : 'user-browse', { method: 'GET', headers: authed(token) });
+  } catch {
+    note({ at: now, status: 0, rows: 0, planets: 0 }, []);
     return null;
   }
-  if (!res.ok) return null;
-  return parseOsyncPlanets(await res.json().catch(() => null), playerId);
+  if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+  const data = res.ok ? await res.json().catch(() => null) : null;
+  const rows = rowsOf(data);
+  const planets = res.ok ? parseOsyncPlanets(data, playerId) : [];
+  const first = rows[0];
+  const fields = first && typeof first === 'object' ? Object.keys(first) : data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [];
+  note({ at: now, status: res.status, rows: rows.length, planets: planets.length }, fields.slice(0, 20));
+  return res.ok ? planets : null;
 }
 
 /**
