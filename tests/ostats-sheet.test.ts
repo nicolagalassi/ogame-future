@@ -193,6 +193,13 @@ describe('«Orari» on the player sheet (OStats Sync activity matrix)', () => {
     const button = () => [...root().querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.textContent === 'Orari');
     await vi.waitFor(() => expect(button()).toBeTruthy());
     expect(cross).not.toHaveBeenCalled();
+    // The site of OStats Sync, on the OStats Sync line: a plain link in a new tab, no request of ours.
+    const site = root().querySelector<HTMLAnchorElement>('.foot.osync a')!;
+    expect(site.textContent).toBe('sync.ostats.eu');
+    expect(site.href).toBe('https://sync.ostats.eu/');
+    expect(site.target).toBe('_blank');
+    expect(site.rel).toBe('noopener noreferrer');
+    expect(site.title).toBe(t('osync.siteHint'));
     button()!.click();
     await vi.waitFor(() => expect(root().querySelectorAll('.ptre .bars .bar')).toHaveLength(24));
     expect(cross).toHaveBeenCalledTimes(2);
@@ -212,7 +219,7 @@ describe('«Orari» on the player sheet (OStats Sync activity matrix)', () => {
     closeSide(document, store);
   });
 
-  it('has no «Orari» button while OStats is not connected', async () => {
+  it('has no «Orari» button nor OStats Sync line while OStats is not connected', async () => {
     resetSideCache();
     const store = new Store(new MemoryStore(), 'osheet-hours2');
     const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), location.origin, undefined, vi.fn());
@@ -222,6 +229,7 @@ describe('«Orari» on the player sheet (OStats Sync activity matrix)', () => {
     const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
     await vi.waitFor(() => expect(root().querySelector('.actions')).toBeTruthy());
     expect([...root().querySelectorAll('.actions button')].map((b) => b.textContent)).not.toContain('Orari');
+    expect(root().querySelector('.foot.osync')).toBeNull();
     closeSide(document, store);
   });
 });

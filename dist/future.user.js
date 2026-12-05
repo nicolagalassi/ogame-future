@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.11.1
+// @version      1.11.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3102,6 +3102,7 @@
     "osync.saved": "Inviato a OStats",
     "osync.saveFailed": "Invio a OStats non riuscito: {message}",
     "osync.noToken": "collega OStats in Impostazioni › Team",
+    "osync.siteHint": "Apri OStats Sync (sync.ostats.eu) in una nuova scheda: i dati dei tuoi team",
     "osync.hours": "Orari",
     "osync.hoursHint": "Le ore in cui i tuoi team su OStats Sync hanno visto attivo questo giocatore. Si chiede solo a questo clic; con l'id del giocatore parte il fuso orario del browser.",
     "osync.hoursAll": "Tutti",
@@ -4476,6 +4477,7 @@
     "osync.saved": "Sent to OStats",
     "osync.saveFailed": "Sending to OStats failed: {message}",
     "osync.noToken": "connect OStats in Settings › Team",
+    "osync.siteHint": "Open OStats Sync (sync.ostats.eu) in a new tab: your teams' data",
     "osync.hours": "Hours",
     "osync.hoursHint": "The hours your teams on OStats Sync saw this player active. Asked only on this click; your browser's time zone goes with the player's id.",
     "osync.hoursAll": "All",
@@ -5850,6 +5852,7 @@
     "osync.saved": "Envoyé à OStats",
     "osync.saveFailed": "Échec de l’envoi à OStats : {message}",
     "osync.noToken": "connectez OStats dans Paramètres › Équipe",
+    "osync.siteHint": "Ouvrir OStats Sync (sync.ostats.eu) dans un nouvel onglet : les données de vos équipes",
     "osync.hours": "Horaires",
     "osync.hoursHint": "Les heures où vos équipes sur OStats Sync ont vu ce joueur actif. Demandées seulement à ce clic ; le fuseau horaire du navigateur part avec l’id du joueur.",
     "osync.hoursAll": "Tous",
@@ -7224,6 +7227,7 @@
     "osync.saved": "An OStats gesendet",
     "osync.saveFailed": "Senden an OStats fehlgeschlagen: {message}",
     "osync.noToken": "verbinde OStats unter Einstellungen › Team",
+    "osync.siteHint": "OStats Sync (sync.ostats.eu) in einem neuen Tab öffnen: die Daten deiner Teams",
     "osync.hours": "Zeiten",
     "osync.hoursHint": "Die Stunden, in denen deine Teams auf OStats Sync diesen Spieler aktiv gesehen haben. Nur bei diesem Klick gefragt; mit der Spieler-ID geht die Zeitzone deines Browsers mit.",
     "osync.hoursAll": "Alle",
@@ -9914,8 +9918,9 @@ summary.cols:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
 .foot.osync { align-items: center; margin-top: 4px; }
-.foot.osync .mini { flex: none; min-height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--label); font: inherit; cursor: pointer; }
-.foot.osync .mini:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.foot.osync > span { flex: 1; }
+.foot.osync .mini { display: inline-flex; align-items: center; text-decoration: none; flex: none; min-height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--label); font: inherit; cursor: pointer; }
+.foot.osync .mini:hover:not(:disabled), .foot.osync a.mini:focus-visible { color: var(--text); border-color: var(--accent); }
 .foot.osync .mini:disabled { opacity: .5; cursor: progress; }
 kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
@@ -10229,7 +10234,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     update.disabled = osyncBusy.has(id);
     update.title = t("osync.updateHint");
     update.addEventListener("click", () => pullOstats(o, id, true));
-    line.append(label, update);
+    const site = h(doc, "a", "mini", "sync.ostats.eu");
+    site.href = `${OSYNC_ORIGIN}/`;
+    site.target = "_blank";
+    site.rel = "noopener noreferrer";
+    site.title = t("osync.siteHint");
+    line.append(label, update, site);
     return line;
   }
   function playerSheet(o, side, scroll, title, id, marks, positions, picker, here) {

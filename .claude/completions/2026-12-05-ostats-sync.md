@@ -9,3 +9,4 @@
 - I rapporti salvano navi e difese per id (`data-raw-fleet` e `data-raw-defense`) da inviare a OStats.
 - Token in `SECRETS` (fuori dai backup), mai nel log. Nessun `client` nell'exchange.
 - Test: `tests/ostats-sync.test.ts`, settings, messages, raids.
+- 1.11.2: nella riga «OStats Sync» della scheda giocatore, link a sync.ostats.eu (nuova scheda, nessuna richiesta di Future), visibile solo col collegamento attivo. Non tra le azioni: con sette voci «Classifica» non ci stava.

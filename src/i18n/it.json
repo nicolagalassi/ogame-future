@@ -1181,6 +1181,7 @@
   "osync.saved": "Inviato a OStats",
   "osync.saveFailed": "Invio a OStats non riuscito: {message}",
   "osync.noToken": "collega OStats in Impostazioni › Team",
+  "osync.siteHint": "Apri OStats Sync (sync.ostats.eu) in una nuova scheda: i dati dei tuoi team",
   "osync.hours": "Orari",
   "osync.hoursHint": "Le ore in cui i tuoi team su OStats Sync hanno visto attivo questo giocatore. Si chiede solo a questo clic; con l'id del giocatore parte il fuso orario del browser.",
   "osync.hoursAll": "Tutti",
