@@ -79,6 +79,13 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
 - Diario spedizioni: niente lista "ultime spedizioni"; navi con le immagini del CDN del gioco.
 - Riepilogo spedizione in posta: esito e MSU sopra, navi centrate sotto, colore del riquadro
   per la dimensione (grigio normale, ciano grande, oro enorme), esaurimento sotto.
+- OStats, orari di un giocatore (2026-12-05, 1.9.0), chiesto da Nicola («orari di presenza, come PTRE»):
+  - Nella scheda giocatore c'è il pulsante «Orari», solo se collegati. Al clic mostra le 24 ore viste dai team
+    (`activity-matrix`), per tutti i giorni o per un giorno della settimana, nel fuso del browser.
+  - Le barre sono le stesse del grafico PTRE (`activityBars`).
+  - Il testo di consenso dice cosa parte: id del giocatore, giorno, fuso orario.
+  - Si vede qualcosa solo se i compagni caricano l'attività con OStatsSync. Future non carica attività su OStats:
+    sarebbe una decisione a parte, con consenso (§1.9).
 - 1.8.1 (2026-12-05): la 1.8.0 era su main senza `dist` ricostruito (commit fatto prima del build). `check:push`
   ora fallisce se il `dist` ricostruito differisce da quello del commit.
 - OStats, attività e bacheca (2026-12-05, 1.8.0): le righe dei pianeti di OStats portano attività e detriti

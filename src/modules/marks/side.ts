@@ -32,7 +32,7 @@ import { FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, noteP
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
-import { OSYNC_PULLS_KEY, osyncConnected, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncPull } from '../../data/ostats-sync';
+import { OSYNC_PULLS_KEY, OSYNC_SCOPES, osyncConnected, osyncHours, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncHours, type OsyncPull, type OsyncScope } from '../../data/ostats-sync';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 
@@ -70,6 +70,10 @@ let ptreFrame: PtreFrame = 'week';
 const ptreAnswers = new Map<string, { info: PtrePlayer | null; message: string } | 'loading'>();
 /** The PTRE target sync: under way, or what it last said (this page only). */
 let ptreSync: { busy: boolean; ok: boolean; text: string } | null = null;
+/** OStats Sync «Hours» on the player sheet: whose panel is open, the view picked, the answers read this page. */
+let hoursOpen: number | null = null;
+let hoursScope: OsyncScope = 'all';
+const hoursAnswers = new Map<string, { hours: OsyncHours | null; message: string } | 'loading'>();
 /** The same for the OStats Sync targets (this page only). */
 let osyncSync: { busy: boolean; ok: boolean; text: string } | null = null;
 /** Player sheet data already fetched this page (no second request while redrawing). */
@@ -94,6 +98,9 @@ export function resetSideCache(): void {
   sheetData.clear();
   ptreOpen = null;
   ptreFrame = 'week';
+  hoursOpen = null;
+  hoursScope = 'all';
+  hoursAnswers.clear();
 }
 /** One read of the ranks at a time (the list redraws often). */
 let ranksLoading = false;
@@ -749,6 +756,21 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     });
     actions.append(b);
   }
+  // OStats Sync: the player's hours of activity the player's teams saw, asked for with a click (read only).
+  const hoursOn = osyncConnected(store) && o.guard.canReachOstatsSync;
+  if (hoursOn) {
+    const b = h(doc, 'button');
+    b.type = 'button';
+    b.title = t('osync.hoursHint');
+    b.setAttribute('aria-expanded', String(hoursOpen === id));
+    b.append(icon(doc, 'clock', 13), h(doc, 'span', '', t('osync.hours')));
+    b.addEventListener('click', () => {
+      hoursOpen = hoursOpen === id ? null : id;
+      if (hoursOpen === id) askHours(o, id);
+      refreshSide();
+    });
+    actions.append(b);
+  }
   side.append(actions);
 
   // A note of the player's own on this one: kept with the flag, so it needs one.
@@ -770,6 +792,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   side.append(noteBox);
 
   if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
+  if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
 
   if (!data) {
     scroll.append(h(doc, 'p', 'empty err', t('galaxy.apiError')));
@@ -867,6 +890,83 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   }
 }
 
+/**
+ * Activity through the day as bars (PTRE's and OStats' alike): height = how active (`ratio` of the busiest),
+ * colour by that ratio, strength = how well that time was watched (0 = not at all: a grey stub). Then the axis.
+ */
+function activityBars(doc: Document, slots: { activity: number; ratio: number; strength: number; tip: string }[], axisLabels: [string, string, string]): HTMLElement[] {
+  const bars = h(doc, 'div', 'bars');
+  bars.setAttribute('role', 'img');
+  for (const s of slots) {
+    const ratio = Math.min(1, s.ratio);
+    const bar = h(doc, 'span', `bar${!s.strength ? ' none' : s.activity === 0 ? '' : ratio < 0.34 ? ' mid' : ' hot'}`);
+    // Height: how active; strength: how well that time was checked (a faint bar says little).
+    bar.style.setProperty('--h', String(s.activity ? Math.max(0.12, ratio) : 0.06));
+    bar.style.opacity = String(0.3 + 0.7 * Math.min(1, s.strength));
+    bar.title = s.tip;
+    bars.append(bar);
+  }
+  bars.setAttribute('aria-label', slots.map((s) => s.tip).join('; '));
+  const axis = h(doc, 'div', 'axis');
+  for (const label of axisLabels) axis.append(h(doc, 'span', '', label));
+  return [bars, axis];
+}
+
+/** Reads one player's hours from OStats for the view picked, once per page (a click asks again only for a new view). */
+function askHours(o: SideOptions, id: number): void {
+  const key = `${id}|${hoursScope}`;
+  if (hoursAnswers.has(key)) return;
+  hoursAnswers.set(key, 'loading');
+  void osyncHours({ guard: o.guard, store: o.store, host: o.doc.location.host }, id, hoursScope)
+    .catch(() => ({ hours: null, message: 'net' }))
+    .then((r) => {
+      hoursAnswers.set(key, r);
+      refreshSide();
+    });
+}
+
+/** The «Hours» panel of the player sheet: every day or one weekday, the 24 hours as the teams saw them on OStats. */
+function hoursPanel(o: SideOptions, id: number): HTMLElement {
+  const { doc, t, locale } = o;
+  const box = h(doc, 'div', 'ptre');
+  const chips = h(doc, 'div', 'chips');
+  // OStats counts weekdays from Monday (0); 2024-01-01 was a Monday, for the locale's short names.
+  const dayName = (d: number) => new Date(2024, 0, 1 + d).toLocaleDateString(locale, { weekday: 'short' });
+  for (const sc of OSYNC_SCOPES) {
+    const c = h(doc, 'button', 'chip', sc === 'all' ? t('osync.hoursAll') : dayName(sc));
+    c.type = 'button';
+    c.setAttribute('aria-pressed', String(sc === hoursScope));
+    c.addEventListener('click', () => {
+      hoursScope = sc;
+      askHours(o, id);
+      refreshSide();
+    });
+    chips.append(c);
+  }
+  box.append(chips);
+  const answer = hoursAnswers.get(`${id}|${hoursScope}`);
+  if (!answer || answer === 'loading') {
+    box.append(h(doc, 'p', 'msg', t('galaxy.loading')));
+    return box;
+  }
+  const { hours } = answer;
+  if (!hours) {
+    const why = answer.message === 'no-token' ? t('osync.noToken') : answer.message === 'no-team' ? t('osync.noTeam') : answer.message === 'net' ? t('osync.hoursNet') : answer.message;
+    box.append(h(doc, 'p', 'msg err', t('osync.hoursFailed', { message: why || '?' })));
+    return box;
+  }
+  box.append(h(doc, 'span', 'lbl', t('osync.hoursTitle')));
+  const busiest = Math.max(1, ...hours.hours.map((x) => x.active));
+  const watched = Math.max(1, ...hours.hours.map((x) => x.seen));
+  if (hours.hours.some((x) => x.seen)) {
+    const label = (hr: number) => `${String(hr).padStart(2, '0')}:00`;
+    box.append(...activityBars(doc, hours.hours.map((x, hr) => ({ activity: x.active, ratio: x.active / busiest, strength: x.seen / watched, tip: t('osync.hourSlot', { label: label(hr), n: x.active, seen: x.seen }) })), [label(0), label(12), label(23)]));
+    const last = hours.lastAt ? new Date(hours.lastAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+    box.append(h(doc, 'p', 'msg', t('osync.hoursFoot', { days: hours.days, last })));
+  } else box.append(h(doc, 'p', 'msg', t('osync.hoursNone')));
+  return box;
+}
+
 /** Reads one player's PTRE data for the frame picked, once per page (a click asks again only for a new frame). */
 function askPtre(ptre: PtreDeps, id: number, name: string): void {
   const key = `${id}|${ptreFrame}`;
@@ -920,26 +1020,9 @@ function ptrePanel(o: SideOptions, ptre: PtreDeps, id: number, name: string): HT
   }
   box.append(h(doc, 'span', 'lbl', t('ptre.activity')));
   if (info.slots.length) {
-    const bars = h(doc, 'div', 'bars');
-    bars.setAttribute('role', 'img');
     const busiest = info.max || Math.max(1, ...info.slots.map((s) => s.activity));
-    const words: string[] = [];
-    for (const s of info.slots) {
-      const ratio = Math.min(1, s.activity / busiest);
-      const bar = h(doc, 'span', `bar${!s.checked ? ' none' : s.activity === 0 ? '' : ratio < 0.34 ? ' mid' : ' hot'}`);
-      // Height: how active; strength: how well the team checked that hour (a faint bar says little).
-      bar.style.setProperty('--h', String(s.activity ? Math.max(0.12, ratio) : 0.06));
-      bar.style.opacity = String(0.3 + (0.7 * s.checked) / 100);
-      const tip = t('ptre.slot', { label: s.label, n: s.activity, pct: Math.round(s.checked) });
-      bar.title = tip;
-      words.push(tip);
-      bars.append(bar);
-    }
-    bars.setAttribute('aria-label', words.join('; '));
-    const axis = h(doc, 'div', 'axis');
     const at = (i: number) => info.slots[Math.min(info.slots.length - 1, i)]?.label ?? '';
-    axis.append(h(doc, 'span', '', at(0)), h(doc, 'span', '', at(Math.floor(info.slots.length / 2))), h(doc, 'span', '', at(info.slots.length - 1)));
-    box.append(bars, axis);
+    box.append(...activityBars(doc, info.slots.map((s) => ({ activity: s.activity, ratio: s.activity / busiest, strength: s.checked / 100, tip: t('ptre.slot', { label: s.label, n: s.activity, pct: Math.round(s.checked) }) })), [at(0), at(Math.floor(info.slots.length / 2)), at(info.slots.length - 1)]));
   } else box.append(h(doc, 'p', 'msg', t('ptre.noActivity')));
 
   const best = h(doc, 'div', 'best');

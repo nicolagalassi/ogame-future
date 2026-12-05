@@ -8,7 +8,8 @@
  * - Nothing goes before the player connects, on their click, after the Settings › OStats tab said what goes:
  *   the code, then the universe, nickname and player id of this account (as the shared contract sends them).
  * - Then a pull: a player's planets when the player opens that player's sheet (not again within two minutes), no
- *   timers. And one upload, by hand: the spy table's send button sends that one report to the player's teams,
+ *   timers. A player's hours of activity only on the click on the sheet's «Hours» (the ids of the player's teams on
+ *   this universe first, kept an hour; the player's id, the day asked and the browser's time zone go with it). And one upload, by hand: the spy table's send button sends that one report to the player's teams,
  *   as OStatsSync's own «Send to OStatsSync» button does (PTRE and OStats are alternatives, Nicola 2026-12-05).
  *   Nothing else is uploaded: no galaxy, no other reports, not the player's own planets.
  * - The token is the player's, one per device: kept in this browser, out of backups (core/backup SECRETS),
@@ -111,6 +112,7 @@ export async function osyncDisconnect(deps: OsyncDeps): Promise<void> {
   const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
   deps.store.delete(OSYNC_TOKEN_KEY);
   deps.store.delete(OSYNC_PLANETS_AT_KEY);
+  deps.store.delete(OSYNC_TEAMS_KEY);
   if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, 'user-sync', { method: 'DELETE', headers: authed(token) }).catch(() => null);
 }
 
@@ -276,6 +278,126 @@ export async function osyncTargets(deps: OsyncDeps): Promise<{ ok: boolean; mess
   deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: res.status, rows: rows.length, targets: targets.length, fields: fields.slice(0, 20) } satisfies OsyncTargetsLast);
   if (!res.ok) return { ok: false, message: res.status === 401 ? 'no-token' : `HTTP ${res.status}`, targets: [] };
   return { ok: true, message: '', targets };
+}
+
+/* ---------- A player's hours (the sheet's «Hours», on the player's click) ---------- */
+
+/** The ids of the player's teams following this universe, kept an hour (OSYNC_TEAMS_KEY), dropped on disconnect. */
+export const OSYNC_TEAMS_KEY = 'ostatsSync.teams';
+const TEAMS_EVERY = 3_600_000;
+/** At most this many teams are asked about one player (one call each). */
+const TEAMS_MAX = 3;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Every day together, or one weekday as OStats counts them: 0 = Monday … 6 = Sunday. */
+export type OsyncScope = 'all' | 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const OSYNC_SCOPES: readonly OsyncScope[] = ['all', 0, 1, 2, 3, 4, 5, 6];
+
+/** A player's day as the teams saw it, hour by hour in the asked time zone. */
+export interface OsyncHours {
+  /** 24 hours: activity found in that hour, and the looks that tell about it (the hour's coverage). */
+  hours: { active: number; seen: number }[];
+  /** Days with observations in this view, and the newest observation (0 = none). */
+  days: number;
+  lastAt: number;
+}
+
+/**
+ * OStats' activity matrix (verified 2026-12-05): `bodies[].samples[]`, each a look at a planet or moon at `minute`
+ * of the day (in the asked time zone) with `activityMinutes` as OStatsSync uploads it from the galaxy: 0 = active
+ * then, 15–59 = active that many minutes before, 60 = no activity. A look counts for its hour; an activity counts
+ * for the hour it happened in, and that hour is then known too. `seen`: the looks already counted from another team's
+ * matrix (OStatsSync uploads each look to all the uploader's teams), so a look shared by two teams counts once.
+ */
+export function parseOsyncMatrix(data: unknown, seen = new Set<string>()): OsyncHours | null {
+  const d = data as { bodies?: unknown; coverageDays?: unknown; lastSampleAt?: unknown } | null;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.bodies)) return null;
+  const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
+  for (const body of d.bodies as { coords?: unknown; samples?: unknown }[]) {
+    for (const s of (Array.isArray(body?.samples) ? body.samples : []) as { minute?: unknown; activityMinutes?: unknown; isMoon?: unknown }[]) {
+      const minute = Number(s?.minute);
+      if (!Number.isInteger(minute) || minute < 0 || minute >= 1440) continue;
+      const key = `${String(body?.coords ?? '')}|${s.isMoon === true ? 'm' : 'p'}|${minute}|${String(s.activityMinutes)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const hour = Math.floor(minute / 60);
+      hours[hour]!.seen++;
+      const ago = s.activityMinutes === null || s.activityMinutes === undefined ? NaN : Number(s.activityMinutes);
+      if (!(ago >= 0 && ago < 60)) continue;
+      const at = Math.floor((((minute - (ago < 15 ? 0 : ago)) % 1440) + 1440) % 1440 / 60);
+      hours[at]!.active++;
+      if (at !== hour) hours[at]!.seen++;
+    }
+  }
+  const last = Date.parse(String(d.lastSampleAt ?? ''));
+  return { hours, days: Math.max(0, Number(d.coverageDays) || 0), lastAt: last > 0 ? last : 0 };
+}
+
+/** The teams' ids from OStats' answer to `ingest/team-streams` (`{ streams: [{ teamId }] }`, verified 2026-12-05). */
+export function parseOsyncTeams(data: unknown): string[] {
+  const list = (data as { streams?: unknown } | null)?.streams;
+  const ids = (Array.isArray(list) ? list : []).map((s) => String((s as { teamId?: unknown })?.teamId ?? '').toLowerCase()).filter((id) => UUID.test(id));
+  return [...new Set(ids)].slice(0, TEAMS_MAX);
+}
+
+/** "2026-12-05" for `now` in the browser's own time zone (the zone sent with it). */
+const localDay = (now: number) => {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * A player's hours of activity as the player's teams saw them, for one view (`scope`), on the player's click in the
+ * sheet ('user-sync', reading only). The teams' ids come first from OStats (kept an hour); then one call per team,
+ * the hours added up. Sent: the player's id, the day and weekday asked, the browser's time zone (the consent text
+ * says so). Both routes take this device's token (verified), so a 401 means it was revoked: it is forgotten.
+ * `message`: 'no-token', 'no-team', 'net' or `HTTP n` when nothing came.
+ */
+export async function osyncHours(deps: OsyncDeps & { timeZone?: string }, playerId: number, scope: OsyncScope): Promise<{ hours: OsyncHours | null; message: string }> {
+  const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
+  const universe = osyncUniverse(deps.host);
+  if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return { hours: null, message: 'no-token' };
+  const now = deps.now?.() ?? Date.now();
+  const get = async (url: string) => {
+    const res = await deps.guard.request(url, 'user-sync', { method: 'GET', headers: authed(token) });
+    if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+    return { status: res.status, data: res.ok ? await res.json().catch(() => null) : null };
+  };
+  try {
+    const kept = deps.store.get<{ universe: string; ids: string[]; at: number } | null>(OSYNC_TEAMS_KEY, null);
+    let teams = kept && kept.universe === universe && now - kept.at < TEAMS_EVERY ? kept.ids : null;
+    if (!teams) {
+      const r = await get(`${OSTATS_SYNC_BASE}ingest/team-streams?${new URLSearchParams({ universe })}`);
+      if (r.status !== 200) return { hours: null, message: r.status === 401 ? 'no-token' : `HTTP ${r.status}` };
+      teams = parseOsyncTeams(r.data);
+      // Kept only when there is one: a player who joins a team on OStats is not left waiting an hour.
+      if (teams.length) deps.store.set(OSYNC_TEAMS_KEY, { universe, ids: teams, at: now });
+    }
+    if (!teams.length) return { hours: null, message: 'no-team' };
+    const timeZone = deps.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    const params = new URLSearchParams({
+      day: localDay(now),
+      scope: scope === 'all' ? 'all' : 'weekday',
+      weekday: String(scope === 'all' ? (new Date(now).getDay() + 6) % 7 : scope),
+      timezone: timeZone,
+    });
+    let out: OsyncHours | null = null;
+    let failed = '';
+    const looks = new Set<string>();
+    for (const team of teams) {
+      const r = await get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`);
+      const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
+      if (r.status === 401) return { hours: null, message: 'no-token' };
+      if (!one) {
+        failed = `HTTP ${r.status}`;
+        continue;
+      }
+      out = !out ? one : { hours: out.hours.map((h, i) => ({ active: h.active + one.hours[i]!.active, seen: h.seen + one.hours[i]!.seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
+    }
+    return { hours: out, message: out ? '' : failed };
+  } catch {
+    return { hours: null, message: 'net' };
+  }
 }
 
 /**
