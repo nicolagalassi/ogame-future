@@ -12,7 +12,7 @@ import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
-import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_ORIGIN } from '../../data/ostats-sync';
+import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, type OsyncLast } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
@@ -560,6 +560,20 @@ export function openSettings(o: SettingsOptions): void {
     const st = el('div', 'status', status);
     st.setAttribute('role', 'status');
     rows.push(st);
+    // The last answer about a player's planets, whatever it said: an empty answer and a format Future does not
+    // read look alike in the sheet, here the rows and the field names tell them apart.
+    if (os.available && os.connected()) {
+      const lastPull = store.get<OsyncLast | null>(OSYNC_LAST_KEY, null);
+      const box = el('div', 'notes fut-ptre-errors');
+      box.append(el('b', '', t('osync.last')));
+      if (!lastPull) box.append(el('p', '', t('osync.lastNone')));
+      else {
+        const when = new Date(lastPull.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        box.append(el('p', '', t('osync.lastLine', { when, id: lastPull.playerId, status: lastPull.status || '—', rows: lastPull.rows, planets: lastPull.planets })));
+        if (lastPull.fields.length) box.append(el('p', '', t('osync.lastFields', { fields: lastPull.fields.join(', ') })));
+      }
+      rows.push(box);
+    }
     return rows;
   };
 

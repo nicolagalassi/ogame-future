@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.6.0
+// @version      1.7.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -477,8 +477,8 @@
       const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(OSTATS_SYNC_BASE).pathname.length)}`;
       if (!Object.hasOwn(OSTATS_SYNC_CALLS, call)) return `Call refused: ${call} is not an OStats Sync call Future lists (OSTATS_SYNC_CALLS).`;
       if (reason === "page-load" || reason === "user-view") return "Call refused: OStats Sync only from what the player opens or clicks, never on its own.";
-      if (reason === "user-browse" !== OSTATS_SYNC_BROWSE.has(call)) {
-        return reason === "user-browse" ? "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE)." : "Call refused: that OStats Sync call goes only as 'user-browse'.";
+      if (reason === "user-browse" && !OSTATS_SYNC_BROWSE.has(call)) {
+        return "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE).";
       }
       if (!this.crossSite) return "Call refused: OStats Sync needs the userscript manager's cross-site request (not in the extension).";
       return null;
@@ -557,36 +557,58 @@
     if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, "user-sync", { method: "DELETE", headers: authed(token) }).catch(() => null);
   }
   function parseOsyncPlanets(data, playerId) {
-    const d = data;
-    const list = Array.isArray(d) ? d : ["planets", "roster", "items", "data", "events"].map((k) => d?.[k]).find(Array.isArray) ?? [];
+    const list = rowsOf(data);
     const out = [];
     for (const raw of list) {
       if (!raw || typeof raw !== "object" || raw.is_deleted === true || raw.deleted === true) continue;
       const coords = typeof raw.coords === "string" ? raw.coords : [raw.galaxy, raw.system, raw.position].every((x) => Number(x) > 0) ? `${raw.galaxy}:${raw.system}:${raw.position}` : "";
       const owner = Number(raw.player_id ?? playerId);
-      const when = raw.timestamp_iso ?? raw.seen_at ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
+      const when = raw.timestamp_iso ?? raw.seen_at ?? raw.last_seen_at ?? raw.last_seen ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
       const at = typeof when === "number" ? when < 1e12 ? when * 1e3 : when : Date.parse(String(when ?? ""));
       if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
       out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
     }
     return out;
   }
-  async function osyncPlayerPlanets(deps, playerId) {
+  var OSYNC_PULLS_KEY = "ostatsSync.pulls";
+  var OSYNC_LAST_KEY = "ostatsSync.last";
+  var PULLS_MAX = 300;
+  function osyncNextAsk(store, playerId) {
+    return (store.get(OSYNC_PLANETS_AT_KEY, {})[String(playerId)] ?? 0) + PLANETS_EVERY;
+  }
+  var rowsOf = (data) => {
+    const d = data;
+    return Array.isArray(d) ? d : ["planets", "roster", "items", "data", "events"].map((k) => d?.[k]).find(Array.isArray) ?? [];
+  };
+  async function osyncPlayerPlanets(deps, playerId, byClick = false) {
     const token = deps.store.get(OSYNC_TOKEN_KEY, "");
     const universe = osyncUniverse(deps.host);
     if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return null;
     const now = deps.now?.() ?? Date.now();
     const asked = deps.store.get(OSYNC_PLANETS_AT_KEY, {});
-    if (now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
+    if (!byClick && now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
     deps.store.set(OSYNC_PLANETS_AT_KEY, Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY)));
     const params = new URLSearchParams({ universe, player_id: String(playerId) });
-    const res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/player-planets?${params}`, "user-browse", { method: "GET", headers: authed(token) });
-    if (res.status === 401) {
-      deps.store.delete(OSYNC_TOKEN_KEY);
+    const note = (pull, fields2) => {
+      const all2 = { ...deps.store.get(OSYNC_PULLS_KEY, {}), [String(playerId)]: pull };
+      deps.store.set(OSYNC_PULLS_KEY, Object.fromEntries(Object.entries(all2).sort((a, b) => a[1].at - b[1].at).slice(-PULLS_MAX)));
+      deps.store.set(OSYNC_LAST_KEY, { ...pull, playerId, fields: fields2 });
+    };
+    let res;
+    try {
+      res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/player-planets?${params}`, byClick ? "user-sync" : "user-browse", { method: "GET", headers: authed(token) });
+    } catch {
+      note({ at: now, status: 0, rows: 0, planets: 0 }, []);
       return null;
     }
-    if (!res.ok) return null;
-    return parseOsyncPlanets(await res.json().catch(() => null), playerId);
+    if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+    const data = res.ok ? await res.json().catch(() => null) : null;
+    const rows = rowsOf(data);
+    const planets = res.ok ? parseOsyncPlanets(data, playerId) : [];
+    const first = rows[0];
+    const fields = first && typeof first === "object" ? Object.keys(first) : data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
+    note({ at: now, status: res.status, rows: rows.length, planets: planets.length }, fields.slice(0, 20));
+    return res.ok ? planets : null;
   }
   function units(kind, value, list) {
     const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
@@ -2898,6 +2920,19 @@
     "osync.onHint": "La scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto su OStats. Scollegando, questo dispositivo esce anche da OStats.",
     "osync.disconnect": "Scollega",
     "osync.disconnected": "Scollegato: Future non chiede più niente a OStats.",
+    "osync.sheet": "OStats Sync: {n} pianeti del team, alle {time}",
+    "osync.sheetNew": "{n} aggiunti o aggiornati qui",
+    "osync.sheetSame": "già tutti noti",
+    "osync.sheetBusy": "OStats Sync: richiesta in corso…",
+    "osync.sheetNever": "OStats Sync: ancora nessuna risposta per questo giocatore",
+    "osync.sheetErr": "OStats Sync: nessuna risposta valida (HTTP {status}) alle {time}",
+    "osync.sheetHint": "Da soli si richiedono una volta l'ora: di nuovo dalle {next}. «Aggiorna» chiede subito.",
+    "osync.update": "Aggiorna",
+    "osync.updateHint": "Chiede subito a OStats i pianeti di questo giocatore visti dai tuoi team",
+    "osync.last": "Ultima risposta di OStats sui pianeti",
+    "osync.lastNone": "Ancora nessuna: apri la scheda di un giocatore.",
+    "osync.lastLine": "{when}, giocatore {id}: HTTP {status}, {rows} righe, {planets} pianeti letti.",
+    "osync.lastFields": "Campi: {fields}",
     "osync.save": "Invia a OStats",
     "osync.saving": "Invio a OStats…",
     "osync.saved": "Inviato a OStats",
@@ -4225,6 +4260,19 @@
     "osync.onHint": "A player's sheet also shows the planets your teams saw on OStats. Disconnecting also signs this device out of OStats.",
     "osync.disconnect": "Disconnect",
     "osync.disconnected": "Disconnected: Future asks OStats nothing any more.",
+    "osync.sheet": "OStats Sync: {n} team planets, at {time}",
+    "osync.sheetNew": "{n} added or updated here",
+    "osync.sheetSame": "all already known",
+    "osync.sheetBusy": "OStats Sync: asking…",
+    "osync.sheetNever": "OStats Sync: no answer yet for this player",
+    "osync.sheetErr": "OStats Sync: no valid answer (HTTP {status}) at {time}",
+    "osync.sheetHint": "Asked on their own once an hour: again from {next}. «Update» asks at once.",
+    "osync.update": "Update",
+    "osync.updateHint": "Ask OStats now for this player's planets your teams saw",
+    "osync.last": "Last OStats answer about planets",
+    "osync.lastNone": "None yet: open a player's sheet.",
+    "osync.lastLine": "{when}, player {id}: HTTP {status}, {rows} rows, {planets} planets read.",
+    "osync.lastFields": "Fields: {fields}",
     "osync.save": "Send to OStats",
     "osync.saving": "Sending to OStats…",
     "osync.saved": "Sent to OStats",
@@ -5552,6 +5600,19 @@
     "osync.onHint": "La fiche d’un joueur affiche aussi les planètes vues par vos équipes sur OStats. Se déconnecter déconnecte aussi cet appareil d’OStats.",
     "osync.disconnect": "Déconnecter",
     "osync.disconnected": "Déconnecté : Future ne demande plus rien à OStats.",
+    "osync.sheet": "OStats Sync : {n} planètes de l’équipe, à {time}",
+    "osync.sheetNew": "{n} ajoutées ou mises à jour ici",
+    "osync.sheetSame": "toutes déjà connues",
+    "osync.sheetBusy": "OStats Sync : demande en cours…",
+    "osync.sheetNever": "OStats Sync : pas encore de réponse pour ce joueur",
+    "osync.sheetErr": "OStats Sync : pas de réponse valide (HTTP {status}) à {time}",
+    "osync.sheetHint": "Demandées d’elles-mêmes une fois par heure : à nouveau dès {next}. « Mettre à jour » demande tout de suite.",
+    "osync.update": "Mettre à jour",
+    "osync.updateHint": "Demander tout de suite à OStats les planètes de ce joueur vues par vos équipes",
+    "osync.last": "Dernière réponse d’OStats sur les planètes",
+    "osync.lastNone": "Aucune encore : ouvrez la fiche d’un joueur.",
+    "osync.lastLine": "{when}, joueur {id} : HTTP {status}, {rows} lignes, {planets} planètes lues.",
+    "osync.lastFields": "Champs : {fields}",
     "osync.save": "Envoyer à OStats",
     "osync.saving": "Envoi à OStats…",
     "osync.saved": "Envoyé à OStats",
@@ -6879,6 +6940,19 @@
     "osync.onHint": "Das Blatt eines Spielers zeigt auch die Planeten, die deine Teams auf OStats gesehen haben. Trennen meldet dieses Gerät auch bei OStats ab.",
     "osync.disconnect": "Trennen",
     "osync.disconnected": "Getrennt: Future fragt OStats nichts mehr.",
+    "osync.sheet": "OStats Sync: {n} Team-Planeten, um {time}",
+    "osync.sheetNew": "{n} hier hinzugefügt oder aktualisiert",
+    "osync.sheetSame": "alle schon bekannt",
+    "osync.sheetBusy": "OStats Sync: Anfrage läuft…",
+    "osync.sheetNever": "OStats Sync: noch keine Antwort zu diesem Spieler",
+    "osync.sheetErr": "OStats Sync: keine gültige Antwort (HTTP {status}) um {time}",
+    "osync.sheetHint": "Von selbst einmal pro Stunde gefragt: wieder ab {next}. «Aktualisieren» fragt sofort.",
+    "osync.update": "Aktualisieren",
+    "osync.updateHint": "OStats sofort nach den Planeten dieses Spielers fragen, die deine Teams gesehen haben",
+    "osync.last": "Letzte Antwort von OStats zu Planeten",
+    "osync.lastNone": "Noch keine: öffne das Blatt eines Spielers.",
+    "osync.lastLine": "{when}, Spieler {id}: HTTP {status}, {rows} Zeilen, {planets} Planeten gelesen.",
+    "osync.lastFields": "Felder: {fields}",
     "osync.save": "An OStats senden",
     "osync.saving": "Sende an OStats…",
     "osync.saved": "An OStats gesendet",
@@ -9370,6 +9444,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var ptreSync = null;
   var sheetData = /* @__PURE__ */ new Map();
   var uni = null;
+  var osyncBusy = /* @__PURE__ */ new Set();
+  var osyncAdded = /* @__PURE__ */ new Map();
   var ranksLoading = false;
   var STATUS_ORDER = ["banned", "vacation", "longinactive", "inactive", "outlaw", "admin"];
   var SCORE_LOOK = [
@@ -9509,6 +9585,10 @@ a.act:hover { background: var(--hover); }
 .pl.gone .row { grid-template-columns: 18px 84px minmax(0, 1fr) auto 34px; }
 .pl.gone .coords { color: var(--label); }
 .foot { display: flex; justify-content: space-between; gap: 6px; margin: 6px 0 0; color: var(--label); font-size: 11px; flex: none; }
+.foot.osync { align-items: center; margin-top: 4px; }
+.foot.osync .mini { flex: none; min-height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--label); font: inherit; cursor: pointer; }
+.foot.osync .mini:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.foot.osync .mini:disabled { opacity: .5; cursor: progress; }
 kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .empty { margin: 4px 0; padding: 14px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--label); text-align: center; line-height: 1.4; }
 .err { color: var(--old); }
@@ -9760,7 +9840,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen2 || seen2.ptre || now - seen2.at > HOUR2) {
+    if (!seen2 || seen2.ptre || seen2.ostats || now - seen2.at > HOUR2) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -9784,6 +9864,41 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     b.title = fresh ? t("marks.seenOnly") : t("marks.showSystem");
     b.addEventListener("click", () => showInGalaxy(doc, coords));
     return b;
+  }
+  function pullOstats(o, id, byClick) {
+    const { store, doc } = o;
+    if (osyncBusy.has(id) || !o.guard.canReachOstatsSync || !osyncConnected(store) || !osyncUniverse(doc.location.host)) return;
+    if (!byClick && Date.now() < osyncNextAsk(store, id)) return;
+    osyncBusy.add(id);
+    if (byClick) refreshSide();
+    void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id, byClick).catch(() => null).then((planets) => {
+      osyncBusy.delete(id);
+      if (planets) {
+        const before = store.get(POSITIONS_KEY, {});
+        const next = planets.length ? mergePtrePlanets(before, planets, Date.now(), "ostats") : null;
+        if (next) store.set(POSITIONS_KEY, next);
+        osyncAdded.set(id, next ? Object.keys(next).filter((k) => next[k] !== before[k]).length : 0);
+      }
+      refreshSide();
+    });
+  }
+  function osyncLine(o, id) {
+    const { doc, store, t, locale } = o;
+    if (!o.guard.canReachOstatsSync || !osyncConnected(store)) return null;
+    const line = h(doc, "p", "foot osync");
+    const pull = store.get(OSYNC_PULLS_KEY, {})[String(id)];
+    const time = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    const added = osyncAdded.get(id) ?? 0;
+    const text = osyncBusy.has(id) ? t("osync.sheetBusy") : !pull ? t("osync.sheetNever") : pull.status === 200 ? `${t("osync.sheet", { n: pull.planets, time: time(pull.at) })}${osyncAdded.has(id) ? ` · ${t(added ? "osync.sheetNew" : "osync.sheetSame", { n: added })}` : ""}` : t("osync.sheetErr", { status: pull.status || "—", time: time(pull.at) });
+    const label = h(doc, "span", "", text);
+    if (pull && !osyncBusy.has(id)) label.title = t("osync.sheetHint", { next: time(osyncNextAsk(store, id)) });
+    const update = h(doc, "button", "mini", t("osync.update"));
+    update.type = "button";
+    update.disabled = osyncBusy.has(id);
+    update.title = t("osync.updateHint");
+    update.addEventListener("click", () => pullOstats(o, id, true));
+    line.append(label, update);
+    return line;
   }
   function playerSheet(o, side, scroll, title, id, marks, positions, picker, here) {
     const { doc, store, t, locale } = o;
@@ -9810,14 +9925,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
           refreshSide();
         });
       }
-      void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id).catch(() => null).then((planets) => {
-        if (!planets?.length) return;
-        const next = mergePtrePlanets(store.get(POSITIONS_KEY, {}), planets, Date.now(), "ostats");
-        if (next) {
-          store.set(POSITIONS_KEY, next);
-          refreshSide();
-        }
-      });
+      pullOstats(o, id, false);
       scroll.append(h(doc, "p", "empty", t("galaxy.loading")));
       void playerScores(o.guard, store, doc.location.origin, id, Date.now()).catch(() => null).then((fresh) => {
         sheetData.set(id, fresh);
@@ -9956,6 +10064,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     foot.append(count2, h(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
     scroll.append(foot);
+    const osync = osyncLine(o, id);
+    if (osync) scroll.append(osync);
     const gone = gonePlanetsOf(id, data, positions);
     if (gone.length) {
       const box = h(doc, "div", "pl gone");
@@ -18120,7 +18230,7 @@ input.field { width: 190px; }
       }
       return row2(t(`settings.reset.${kind}`), t(`settings.reset.${kind}Hint`), box);
     });
-    let osyncBusy = false;
+    let osyncBusy2 = false;
     const ostatsRows = (os) => {
       const intro = el9("div", "notes fut-ptre-intro");
       for (const line of t("osync.consent").split("\n")) intro.append(el9("p", "", line));
@@ -18132,11 +18242,11 @@ input.field { width: 190px; }
           draw();
           return;
         }
-        osyncBusy = true;
+        osyncBusy2 = true;
         status = t("osync.connecting");
         draw();
         void os.connect(code).then((r) => {
-          osyncBusy = false;
+          osyncBusy2 = false;
           status = r.ok ? t("osync.connected") : t("osync.failed", { message: r.message === "account" ? t("osync.noAccount") : r.message });
           if (r.ok) o.onMailChange?.();
           draw();
@@ -18165,7 +18275,7 @@ input.field { width: 190px; }
       } else {
         const open2 = el9("button", "seg", t("osync.open"));
         open2.type = "button";
-        open2.disabled = osyncBusy;
+        open2.disabled = osyncBusy2;
         open2.addEventListener("click", () => {
           const popup2 = doc.defaultView?.open(os.connectUrl, "_blank");
           const receive = (ev) => {
@@ -18191,7 +18301,7 @@ input.field { width: 190px; }
         });
         const go = el9("button", "seg", t("osync.useCode"));
         go.type = "button";
-        go.disabled = osyncBusy;
+        go.disabled = osyncBusy2;
         go.addEventListener("click", () => useCode(input.value));
         pasteBox.append(input, go);
         rows.push(row2(t("osync.code"), t("osync.codeHint"), pasteBox));
@@ -18199,6 +18309,18 @@ input.field { width: 190px; }
       const st = el9("div", "status", status);
       st.setAttribute("role", "status");
       rows.push(st);
+      if (os.available && os.connected()) {
+        const lastPull = store.get(OSYNC_LAST_KEY, null);
+        const box2 = el9("div", "notes fut-ptre-errors");
+        box2.append(el9("b", "", t("osync.last")));
+        if (!lastPull) box2.append(el9("p", "", t("osync.lastNone")));
+        else {
+          const when = new Date(lastPull.at).toLocaleString(doc.documentElement.lang || "it", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          box2.append(el9("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
+          if (lastPull.fields.length) box2.append(el9("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
+        }
+        rows.push(box2);
+      }
       return rows;
     };
     const ptreRows = () => {

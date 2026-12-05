@@ -174,6 +174,8 @@ Alternativa a PTRE. Contratto condiviso con OGameOne, OGLight, Infinity e AGR:
 - **Universo:** si scrive `s808-en`, come lo prende OStatsSync dall'host, non come l'`en123` degli esempi OpenAPI.
 - **Pianeti:** `GET ingest/player-planets?universe=&player_id=`, con risposta 401 se manca il token. Future lo
   chiama all'apertura della scheda giocatore, al massimo una volta l'ora per giocatore, e lo unisce alle posizioni
-  con `mergePtrePlanets(…, 'ostats')`.
+  con `mergePtrePlanets(…, 'ostats')`. Il pulsante «Aggiorna» della scheda chiede subito (`user-sync`). La forma della
+  risposta non è nell'OpenAPI: ogni risposta è annotata (`ostatsSync.last`, con stato, righe, pianeti letti e nomi
+  dei campi) e mostrata in Impostazioni › OStats, così un formato non letto si distingue da una lista vuota.
 - **Spiata:** `POST ingest/spy-report` `{ universe_code, events: [RawSpyReportEventDto] }`, con `shared: true`
   perché è inviata a mano. Le navi e le difese per id arrivano da `data-raw-fleet` e `data-raw-defense`.

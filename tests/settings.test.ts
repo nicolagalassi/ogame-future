@@ -122,6 +122,13 @@ describe('settings window', () => {
     w.root.querySelector<HTMLInputElement>('input[aria-label="Codice di collegamento"]')!.value = 'good_code';
     w.seg('Usa il codice', 'Codice di collegamento').click();
     await vi.waitFor(() => expect(w.root.querySelector('.status')?.textContent).toContain('Collegato'));
+    // Connected: the last answer about planets (none yet), so an unread format shows.
+    expect(w.root.textContent).toContain('Ancora nessuna: apri la scheda di un giocatore.');
+    store.set('ostatsSync.last', { at: Date.UTC(2026, 11, 5, 9, 30), status: 200, rows: 3, planets: 0, playerId: 8, fields: ['coords', 'seen'] });
+    w.seg('OStats', 'Pulsante di invio nella tabella spiate').click();
+    expect(w.root.textContent).toContain('giocatore 8: HTTP 200, 3 righe, 0 pianeti letti.');
+    expect(w.root.textContent).toContain('Campi: coords, seen');
+    w.seg('PTRE', 'Pulsante di invio nella tabella spiate').click();
     // Connected: PTRE or OStats for the send button (PTRE by default), and Disconnect.
     expect(w.seg('PTRE', 'Pulsante di invio nella tabella spiate').getAttribute('aria-pressed')).toBe('true');
     w.seg('OStats', 'Pulsante di invio nella tabella spiate').click();

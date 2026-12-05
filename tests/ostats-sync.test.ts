@@ -10,7 +10,7 @@ import { mergePtrePlanets } from '../src/engines/ptre-galaxy';
 import { SPY_BOARD_KEY, type SpyEntry } from '../src/engines/raids';
 import { mountSpyPanel, SPY_SEND_KEY, sendTarget } from '../src/modules/messages/spy-table';
 import {
-  normalCode, OSYNC_PLANETS_AT_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
+  normalCode, OSYNC_LAST_KEY, OSYNC_PLANETS_AT_KEY, OSYNC_PULLS_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
 } from '../src/data/ostats-sync';
 
 const GAME = 'https://s808-en.ogame.gameforge.com';
@@ -44,10 +44,12 @@ describe('OStats Sync in the guard', () => {
     // Not listed (upload of planets, galaxy), wrong way, or on its own: refused.
     await expect(guard.request(`${API}ingest/player-planets`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
     await expect(guard.request(`${API}ingest/galaxy-scan`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
-    await expect(guard.request(`${API}ingest/player-planets?universe=s808-en&player_id=5`, 'user-sync')).rejects.toBeInstanceOf(GuardError);
+    // The planets may also go from the sheet's «Update» click; never on their own at page load.
+    await expect(guard.request(`${API}ingest/player-planets?universe=s808-en&player_id=5`, 'user-sync')).resolves.toMatchObject({ ok: true });
+    await expect(guard.request(`${API}ingest/player-planets?universe=s808-en&player_id=5`, 'page-load')).rejects.toBeInstanceOf(GuardError);
     await expect(guard.request(`${API}ingest/spy-report`, 'user-browse', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
     await expect(guard.request(`${API}ingest/spy-report`, 'user-view', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
-    expect(cross).toHaveBeenCalledTimes(3);
+    expect(cross).toHaveBeenCalledTimes(4);
   });
 
   it('refuses OStats on page load and where there is no cross-site transport (the extension)', async () => {
@@ -113,6 +115,27 @@ describe('planets of a player', () => {
     const merged = mergePtrePlanets({}, planets!, Date.parse('2026-12-05T10:00:00.000Z'), 'ostats');
     expect(merged?.['1:2:3']).toMatchObject({ player: 5, moon: true, ostats: true });
     expect(merged?.['1:2:3']?.ptre).toBeUndefined();
+  });
+
+  it('«Update» asks at once by click, and every answer is noted for the sheet and the tab', async () => {
+    const roster = { planets: [{ coords: '1:2:3', player_id: 5, timestamp_iso: '2026-12-05T09:00:00.000Z' }, { coords: '1:2:9', player_id: 5 }] };
+    const { deps, cross, store, guard } = setup(() => new Response(JSON.stringify(roster)));
+    const request = vi.spyOn(guard, 'request');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    expect(await osyncPlayerPlanets(deps, 5)).toHaveLength(1);
+    expect(await osyncPlayerPlanets(deps, 5)).toBeNull();
+    expect(await osyncPlayerPlanets(deps, 5, true)).toHaveLength(1);
+    expect(cross).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.map((c) => c[1])).toEqual(['user-browse', 'user-sync']);
+    // Two rows, one read (no time): the tab tells an unread format from an empty answer.
+    expect(store.get(OSYNC_PULLS_KEY, {})).toEqual({ 5: { at: 10_000_000, status: 200, rows: 2, planets: 1 } });
+    expect(store.get(OSYNC_LAST_KEY, null)).toEqual({ at: 10_000_000, status: 200, rows: 2, planets: 1, playerId: 5, fields: ['coords', 'player_id', 'timestamp_iso'] });
+    // A refusal is noted too, with its status, and gives no planets.
+    const down = setup(() => new Response('busy', { status: 429 }));
+    down.store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    expect(await osyncPlayerPlanets(down.deps, 6)).toBeNull();
+    expect(down.store.get(OSYNC_LAST_KEY, null)).toMatchObject({ status: 429, rows: 0, planets: 0, playerId: 6, fields: [] });
+    expect(down.store.get(OSYNC_TOKEN_KEY, '')).toBe('oo_secret');
   });
 
   it('reads the roster under a key too, and forgets a token OStats refuses', async () => {
