@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadServerDataOnPageLoad, parseServerData, SERVER_DATA_KEY } from '../src/data/server-data';
 import { NetworkGuard } from '../src/core/guard';
 import { MemoryStore, Store } from '../src/core/storage';
-import { converterLink, SIM_KEY, simLink, simPrefill } from '../src/engines/sim-links';
+import { converterLink, fleetSimPrefill, SIM_KEY, simLink, simPrefill } from '../src/engines/sim-links';
 import { columnOrder, mountSpyPanel, moveColumn, SPY_PANEL_ID, SPY_SHARED_KEY, universeOf } from '../src/modules/messages/spy-table';
 import { SPY_BOARD_KEY } from '../src/engines/raids';
 import { EVENTS_KEY } from '../src/data/events';
@@ -57,6 +57,37 @@ describe('simulator prefill, as OGLight fills it', () => {
     expect(me.lifeformBonuses.CharacterClassBooster).toEqual({ 2: 0.52 });
     expect(me.lifeformBonuses.BaseStatsBooster[207]).toEqual({ weapon: 0.1, shield: 0.2, armor: 0.3, cargo: 0.4, speed: 0.05 });
     expect(me.lifeformBonuses.ShipFuelConsumption).toBe(0.08);
+  });
+});
+
+describe('a fleet seen in the event list or the phalanx, in the simulator', () => {
+  const fleet = { origin: '2:100:5', destination: '1:473:7', ships: { 204: 300, 207: 12, 202: 0 }, cargo: { metal: 10, crystal: 20, deuterium: 30 } };
+  const player = { coords: '1:473:7', researches: { 109: 20 }, classId: 0 };
+  const read = (s: string) => JSON.parse(atob(s));
+
+  it('coming at a body of the player: it attacks, the player defends there with ships and defences', () => {
+    const d = read(fleetSimPrefill('s808-en', fleet, player, 'defend', { ships: { 213: 5 }, defence: { 401: 100, 402: 0 } }));
+    expect(d[0][0].planet).toEqual({ galaxy: '2', system: '100', position: '5' });
+    expect(d[0][0].ships).toEqual({ 204: { count: 300 }, 207: { count: 12 } });
+    expect(d[1][0].planet).toEqual({ galaxy: '1', system: '473', position: '7' });
+    expect(d[1][0].research[109].level).toBe(20);
+    expect(d[1][0].ships).toEqual({ 213: { count: 5 } });
+    expect(d[1][0].defence).toEqual({ 401: { count: 100 } });
+  });
+
+  it('the player own fleet: the player attacks with it, the target defends empty', () => {
+    const d = read(fleetSimPrefill('s808-en', fleet, player, 'own'));
+    expect(d[0][0].ships).toEqual({ 204: { count: 300 }, 207: { count: 12 } });
+    expect(d[0][0].research[109].level).toBe(20);
+    expect(d[1][0].defence).toEqual({});
+  });
+
+  it('anyone else s fleet: the player attacks it where it lands, its cargo is the loot', () => {
+    const d = read(fleetSimPrefill('s808-en', fleet, player, 'hit'));
+    expect(d[0][0].ships).toBeUndefined();
+    expect(d[1][0].planet).toEqual({ galaxy: '1', system: '473', position: '7' });
+    expect(d[1][0].ships).toEqual({ 204: { count: 300 }, 207: { count: 12 } });
+    expect(d[1][0].resources).toEqual({ metal: 10, crystal: 20, deuterium: 30 });
   });
 });
 

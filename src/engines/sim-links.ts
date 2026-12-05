@@ -142,6 +142,55 @@ export function waveSimPrefill(server: string, wave: WaveFleet, player: Attacker
   return btoa(JSON.stringify(data));
 }
 
+/** A fleet seen in the event list or the phalanx: where it flies, its ships and defences by id, its cargo. */
+export interface SeenFleet {
+  origin: string;
+  destination: string;
+  ships: Record<string, number>;
+  cargo: { metal: number; crystal: number; deuterium: number };
+}
+
+/** What one of the player's bodies has to fight with, by id (last reading of that body). */
+export interface HomeUnits {
+  ships: Record<string, number>;
+  defence: Record<string, number>;
+}
+
+const counts = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([, n]) => n > 0).map(([id, n]) => [id, { count: n }]));
+
+/**
+ * A fleet seen in the event list or the phalanx, in the simulator, the three cases OGLight has:
+ * - `role: 'defend'`, it comes at one of the player's bodies: the fleet attacks (side 0, its research is not
+ *   known), the player defends there with that body's ships and defences (`home`) and their research;
+ * - `role: 'own'`, it leaves from one of the player's bodies: the player attacks with it, its target defends empty;
+ * - `role: 'hit'`, anyone else's: the player attacks it (research and bonuses; the ships are added in the
+ *   simulator), the fleet defends where it lands, with its cargo as the loot.
+ */
+export function fleetSimPrefill(server: string, fleet: SeenFleet, player: Attacker | null, role: 'defend' | 'own' | 'hit', home: HomeUnits | null = null): string {
+  const me = playerSide(player);
+  const ships = counts(fleet.ships);
+  const loot = { metal: fleet.cargo.metal, crystal: fleet.cargo.crystal, deuterium: fleet.cargo.deuterium };
+  const data =
+    role === 'defend'
+      ? {
+          settings: { server },
+          0: [{ planet: planetOf(fleet.origin), research: {}, ships }],
+          1: [{ planet: planetOf(fleet.destination), ...me, ships: counts(home?.ships ?? {}), defence: counts(home?.defence ?? {}), resources: {} }],
+        }
+      : role === 'own'
+        ? {
+            settings: { server },
+            0: [{ planet: planetOf(fleet.origin), ...me, ships }],
+            1: [{ planet: planetOf(fleet.destination), research: {}, resources: {}, defence: {} }],
+          }
+        : {
+            settings: { server },
+            0: [{ planet: planetOf(player?.coords ?? '0:0:0'), ...me }],
+            1: [{ planet: planetOf(fleet.destination), research: {}, ships, defence: {}, resources: loot }],
+          };
+  return btoa(JSON.stringify(data));
+}
+
 /** The picked simulator with a prefilled battle and no report: `<tool>/<lang>#prefill=…`. */
 export const prefillLink = (tool: SimTool, lang: string, prefill: string): string => `${SIM_TOOLS[tool].url}${toolLang(lang)}#prefill=${prefill}`;
 

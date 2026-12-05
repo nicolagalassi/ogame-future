@@ -41,7 +41,8 @@ import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, readA
 import { closeSettings, openSettings, type Section } from './modules/settings';
 import { FLEET_ZONES, GUIDE_PARAM, guideFromUrl, guideHere, guidePanel, guideUrl, offerGuides, startGuide, startWhenReady, type GuideDeps, type GuideId } from './modules/guide';
 import { dayFigures, openDashboard } from './modules/dashboard';
-import { TECH_NAMES_KEY, learnTechNames, techName, type TechNames } from './data/tech-names';
+import { DEFENCES, SHIPS, TECH_NAMES_KEY, learnTechNames, techName, type TechNames } from './data/tech-names';
+import { foldName, watchFleetSim } from './modules/fleet-sim';
 import { readTechList } from './data/tech-details';
 import { LF_LOCKED_KEY, LF_SLOTS_KEY, readLfLocked, readLfSlots, rememberLfSlots, type LfLocked, type LfSlots } from './data/lf-slots';
 import { LF_LEVELS_KEY, readLfLevels, type LfLevels } from './data/lf-production';
@@ -687,6 +688,39 @@ async function bootstrap(): Promise<void> {
         }),
       },
     }));
+
+  // Event list and sensor phalanx: «Simula» in the fleet tooltips, seconds since the last scan.
+  safely('fleet-sim', () => {
+    const units = [...SHIPS, ...DEFENCES];
+    watchFleetSim({
+      doc: document, t,
+      sim: {
+        server: pageMeta('ogame-universe').split('.')[0] ?? '',
+        lang: pageMeta('ogame-ui-language') || pageMeta('ogame-language'),
+        tool: () => simTool(store.get<string>(SIM_KEY, 'osims')),
+        player: () => ({
+          coords: snapshot?.bodies.find((b) => b.id === currentId)?.coords ?? '0:0:0',
+          researches: snapshot?.researches ?? {},
+          classId: Number(pageMeta('ogame-player-characterclass-id')) || 0,
+          allianceClass: Number(pageMeta('ogame-allianceclass-id')) || 0,
+          lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null) ?? undefined,
+        }),
+      },
+      home: (coords, moon) => {
+        const body = snapshot?.bodies.find((b) => b.coords === coords && (b.type === 'moon') === moon);
+        if (!body) return null;
+        const pick = (ids: readonly number[]) => Object.fromEntries(ids.map((id) => [String(id), body.levels[String(id)] ?? 0]));
+        return { ships: pick(SHIPS), defence: pick(DEFENCES.filter((id) => id < 500)) };
+      },
+      // Names as the game writes them: learned on its pages, Future's own, English.
+      names: () => {
+        const learned = store.get<TechNames>(TECH_NAMES_KEY, {});
+        const map = new Map<string, number>();
+        for (const id of units) for (const name of [techName(id, locale, learned, t), techName(id, locale, {}, t), techName(id, 'en')]) map.set(foldName(name), id);
+        return map;
+      },
+    });
+  });
 
   // Highscore: gap to the player, days to catch up, rival star.
   if (isHighscorePage(document)) safely('highscore', () => watchHighscore({ doc: document, store, locale, t, guard }));
