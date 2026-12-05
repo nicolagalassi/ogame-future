@@ -1150,7 +1150,7 @@
   "osync.sheetNew": "{n} ajoutées ou mises à jour ici",
   "osync.sheetSame": "toutes déjà connues",
   "osync.sheetBusy": "OStats Sync : demande en cours…",
-  "osync.sheetNever": "OStats Sync : pas encore demandé cette heure",
+  "osync.sheetNever": "OStats Sync : pas encore de réponse pour ce joueur",
   "osync.sheetErr": "OStats Sync : pas de réponse valide (HTTP {status}) à {time}",
   "osync.sheetHint": "Demandées d’elles-mêmes une fois par heure : à nouveau dès {next}. « Mettre à jour » demande tout de suite.",
   "osync.update": "Mettre à jour",

@@ -33,7 +33,7 @@ import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets,
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
-import { OSYNC_PULLS_KEY, osyncConnected, osyncNextAsk, osyncPlayerPlanets, type OsyncPull } from '../../data/ostats-sync';
+import { OSYNC_PULLS_KEY, osyncConnected, osyncNextAsk, osyncPlayerPlanets, osyncUniverse, type OsyncPull } from '../../data/ostats-sync';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 
@@ -573,8 +573,12 @@ function coordsButton(doc: Document, t: T, coords: string, fresh = false): HTMLB
  */
 function pullOstats(o: SideOptions, id: number, byClick: boolean): void {
   const { store, doc } = o;
-  if (osyncBusy.has(id)) return;
+  // Nothing to ask (not connected, or asked within the hour): no request and no redraw. The sheet calls this on
+  // every draw, so a redraw here would draw again for ever.
+  if (osyncBusy.has(id) || !o.guard.canReachOstatsSync || !osyncConnected(store) || !osyncUniverse(doc.location.host)) return;
+  if (!byClick && Date.now() < osyncNextAsk(store, id)) return;
   osyncBusy.add(id);
+  if (byClick) refreshSide();
   void osyncPlayerPlanets({ guard: o.guard, store, host: doc.location.host }, id, byClick)
     .catch(() => null)
     .then((planets) => {

@@ -1150,7 +1150,7 @@
   "osync.sheetNew": "{n} hier hinzugefügt oder aktualisiert",
   "osync.sheetSame": "alle schon bekannt",
   "osync.sheetBusy": "OStats Sync: Anfrage läuft…",
-  "osync.sheetNever": "OStats Sync: in dieser Stunde noch nicht gefragt",
+  "osync.sheetNever": "OStats Sync: noch keine Antwort zu diesem Spieler",
   "osync.sheetErr": "OStats Sync: keine gültige Antwort (HTTP {status}) um {time}",
   "osync.sheetHint": "Von selbst einmal pro Stunde gefragt: wieder ab {next}. «Aktualisieren» fragt sofort.",
   "osync.update": "Aktualisieren",

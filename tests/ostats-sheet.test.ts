@@ -8,7 +8,7 @@ import { POSITIONS_KEY, type Positions } from '../src/engines/positions';
 import { MemoryStore, Store } from '../src/core/storage';
 import { NetworkGuard } from '../src/core/guard';
 import { translator } from '../src/core/i18n';
-import { OSYNC_TOKEN_KEY } from '../src/data/ostats-sync';
+import { OSYNC_PLANETS_AT_KEY, OSYNC_TOKEN_KEY } from '../src/data/ostats-sync';
 
 const t = translator('it');
 const xml = '<?xml version="1.0"?><playerData id="8" name="Zed" timestamp="1"><positions></positions><planets><planet id="1" name="Home" coords="1:300:4"/></planets></playerData>';
@@ -37,6 +37,25 @@ describe('OStats Sync on the player sheet', () => {
     root().querySelector<HTMLButtonElement>('.foot.osync button')!.click();
     await vi.waitFor(() => expect(line()).toContain('già tutti noti'));
     expect(cross).toHaveBeenCalledTimes(2);
+    closeSide(document, store);
+  });
+
+  it('within the hour the sheet neither asks nor redraws on its own, while the public API is still loading', async () => {
+    // Regression: a skipped pull used to redraw the sheet, which pulled again before the API answered: an endless
+    // loop that froze the game page (the API answer, a later task, never got its turn).
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet3');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    store.set(OSYNC_PLANETS_AT_KEY, { 8: Date.now() });
+    const cross = vi.fn(async () => new Response('[]'));
+    const slow = vi.fn(() => new Promise<Response>((r) => setTimeout(() => r(new Response(xml)), 30)));
+    const guard = new NetworkGuard(slow, location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 8 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    await vi.waitFor(() => expect(root().querySelector('.foot.osync span')?.textContent).toBe('OStats Sync: ancora nessuna risposta per questo giocatore'));
+    expect(cross).not.toHaveBeenCalled();
     closeSide(document, store);
   });
 

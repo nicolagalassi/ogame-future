@@ -1150,7 +1150,7 @@
   "osync.sheetNew": "{n} added or updated here",
   "osync.sheetSame": "all already known",
   "osync.sheetBusy": "OStats Sync: asking…",
-  "osync.sheetNever": "OStats Sync: not asked yet this hour",
+  "osync.sheetNever": "OStats Sync: no answer yet for this player",
   "osync.sheetErr": "OStats Sync: no valid answer (HTTP {status}) at {time}",
   "osync.sheetHint": "Asked on their own once an hour: again from {next}. «Update» asks at once.",
   "osync.update": "Update",
