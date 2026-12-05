@@ -31,8 +31,10 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'ptre' | 'ostats' | 'guide';
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'look', 'data', 'ptre', 'ostats', 'guide'];
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'guide';
+/** PTRE and OStats Sync share the «Team» tab (Nicola, 2026-12-05: fewer tabs); a tab saved before still opens it. */
+const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'look', 'data', 'team', 'guide'];
+const OLD_TABS: Record<string, Section> = { ptre: 'team', ostats: 'team' };
 
 export interface SettingsOptions {
   doc: Document;
@@ -160,6 +162,16 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-errors { margin-top: 4px; }
 .fut-ptre-errors .bad { color: var(--warn); }
 .fut-ptre-errors b { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
+/* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
+.fut-fold { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.fut-fold > summary { width: fit-content; padding: 2px 0; color: var(--text-2, var(--text)); font-size: 12px; cursor: pointer; }
+.fut-fold > summary:hover { color: var(--text); }
+.fut-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-fold[open] > summary { margin-bottom: 4px; }
+.fut-fold p { margin: 0 0 6px; }
+.fut-fold .bad { color: var(--warn); }
+.fut-fold a { color: var(--accent); }
+.row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
 input.field { width: 190px; }
@@ -227,13 +239,23 @@ export function openSettings(o: SettingsOptions): void {
   // On a phone showing the page zoomed out: the window over the whole screen, at the phone's own size.
   followViewport(doc, backdrop, 'cover');
 
-  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme) && (s !== 'ostats' || o.ostats));
-  let section = o.section ?? store.get<Section>(TAB_KEY, 'menu');
+  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme));
+  const saved = store.get<string>(TAB_KEY, 'menu');
+  let section = o.section ?? OLD_TABS[saved] ?? (saved as Section);
   if (!sections.includes(section)) section = 'menu';
   // Built once per opening: it keeps which body is open while the rest of the window redraws.
   let rulesPanel: HTMLElement | null = null;
   let menu = { ...o.menu.settings };
   let status = '';
+  /** OStats' own status line: the «Team» tab shows PTRE's and OStats' each under its own part. */
+  let osyncStatus = '';
+  /** A folded block (`<details>`): a summary line, the rest after a click. */
+  const fold = (summary: string, open = false, cls = '') => {
+    const d = el('details', `fut-fold${cls ? ` ${cls}` : ''}`);
+    d.open = open;
+    d.append(el('summary', '', summary));
+    return d;
+  };
   /** The reset waiting for its second press, if any. */
   let resetAsk: ResetKind | null = null;
 
@@ -480,22 +502,25 @@ export function openSettings(o: SettingsOptions): void {
   // OStats' page in a message to this window, or the player pastes it.
   let osyncBusy = false;
   const ostatsRows = (os: NonNullable<SettingsOptions['ostats']>): HTMLElement[] => {
-    const intro = el('div', 'notes fut-ptre-intro');
+    // COMPLIANCE (AGENTS.md §1.9): what goes is open until the player connects; once connected it is folded
+    // under «What Future sends», one click away.
+    const connected = os.available && os.connected();
+    const intro = connected ? fold(t('osync.sentTitle')) : el('div', 'notes fut-ptre-intro');
     for (const line of t('osync.consent').split('\n')) intro.append(el('p', '', line));
     const rows: HTMLElement[] = [intro];
     const useCode = (raw: string) => {
       const code = normalCode(raw);
       if (!code) {
-        status = t('osync.codeBad');
+        osyncStatus = t('osync.codeBad');
         draw();
         return;
       }
       osyncBusy = true;
-      status = t('osync.connecting');
+      osyncStatus = t('osync.connecting');
       draw();
       void os.connect(code).then((r) => {
         osyncBusy = false;
-        status = r.ok ? t('osync.connected') : t('osync.failed', { message: r.message === 'account' ? t('osync.noAccount') : r.message });
+        osyncStatus = r.ok ? t('osync.connected') : t('osync.failed', { message: r.message === 'account' ? t('osync.noAccount') : r.message });
         // The spy table's send button appears (or changes service) at once.
         if (r.ok) o.onMailChange?.();
         draw();
@@ -511,7 +536,7 @@ export function openSettings(o: SettingsOptions): void {
       drop.addEventListener('click', () => {
         void os.disconnect().then(() => {
           o.onMailChange?.();
-          status = t('osync.disconnected');
+          osyncStatus = t('osync.disconnected');
           draw();
         });
       });
@@ -536,7 +561,7 @@ export function openSettings(o: SettingsOptions): void {
           useCode(data.authorizeCode);
         };
         doc.defaultView?.addEventListener('message', receive);
-        status = t('osync.opened');
+        osyncStatus = t('osync.opened');
         draw();
       });
       box.append(open);
@@ -557,12 +582,13 @@ export function openSettings(o: SettingsOptions): void {
       pasteBox.append(input, go);
       rows.push(row(t('osync.code'), t('osync.codeHint'), pasteBox));
     }
-    const st = el('div', 'status', status);
+    const st = el('div', 'status', osyncStatus);
     st.setAttribute('role', 'status');
     rows.push(st);
     // The last answer about a player's planets, whatever it said: an empty answer and a format Future does not
     // read look alike in the sheet, here the rows and the field names tell them apart.
-    if (os.available && os.connected()) {
+    if (connected) {
+      const diag = fold(t('osync.diag'));
       const lastPull = store.get<OsyncLast | null>(OSYNC_LAST_KEY, null);
       const box = el('div', 'notes fut-ptre-errors');
       box.append(el('b', '', t('osync.last')));
@@ -572,15 +598,16 @@ export function openSettings(o: SettingsOptions): void {
         box.append(el('p', '', t('osync.lastLine', { when, id: lastPull.playerId, status: lastPull.status || '—', rows: lastPull.rows, planets: lastPull.planets })));
         if (lastPull.fields.length) box.append(el('p', '', t('osync.lastFields', { fields: lastPull.fields.join(', ') })));
       }
-      rows.push(box);
+      diag.append(box);
       const lastTargets = store.get<OsyncTargetsLast | null>(OSYNC_TARGETS_LAST_KEY, null);
       if (lastTargets) {
         const tbox = el('div', 'notes fut-ptre-errors');
         const when = new Date(lastTargets.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         tbox.append(el('b', '', t('osync.targetsLast')), el('p', '', t('osync.targetsLastLine', { when, status: lastTargets.status || '—', rows: lastTargets.rows, targets: lastTargets.targets })));
         if (lastTargets.fields.length) tbox.append(el('p', '', t('osync.lastFields', { fields: lastTargets.fields.join(', ') })));
-        rows.push(tbox);
+        diag.append(tbox);
       }
+      rows.push(diag);
     }
     return rows;
   };
@@ -588,7 +615,8 @@ export function openSettings(o: SettingsOptions): void {
   const ptreRows = (): HTMLElement[] => {
     const lang = doc.documentElement.lang || 'it';
     const key = normalTeamKey(store.get<string>(PTRE_TEAM_KEY, ''));
-    const intro = el('div', 'notes fut-ptre-intro');
+    // COMPLIANCE (AGENTS.md §1.9): what goes is open until a key is saved; then folded, one click away.
+    const intro = key ? fold(t('ptre.sentTitle')) : el('div', 'notes fut-ptre-intro');
     for (const line of t('ptre.consent').split('\n')) intro.append(el('p', '', line));
     const link = el('a', '', t('ptre.open'));
     link.href = 'https://ptre.chez.gg/';
@@ -630,10 +658,18 @@ export function openSettings(o: SettingsOptions): void {
     }
     const rows: HTMLElement[] = [intro, row(t('ptre.key'), t(key ? 'ptre.keyOnHint' : 'ptre.keyHint'), box)];
     // What goes while playing, with no click for each: off until the player turns it on, after reading it.
-    if (key) rows.push(row(t('ptre.auto'), t('ptre.autoHint'), yesNo(store.get<boolean>(PTRE_AUTO_KEY, false), (v) => {
-      store.set(PTRE_AUTO_KEY, v);
-      status = t(v ? 'ptre.autoOn' : 'ptre.autoOff');
-    })));
+    // COMPLIANCE (AGENTS.md §1.9): the whole list of what goes stays open under the switch while it is off, so it
+    // is read before turning it on; once on, it folds.
+    if (key) {
+      const auto = store.get<boolean>(PTRE_AUTO_KEY, false);
+      rows.push(row(t('ptre.auto'), t('ptre.autoHint'), yesNo(auto, (v) => {
+        store.set(PTRE_AUTO_KEY, v);
+        status = t(v ? 'ptre.autoOn' : 'ptre.autoOff');
+      })));
+      const what = fold(t('ptre.autoWhatTitle'), !auto);
+      what.append(el('p', '', t('ptre.autoWhat')));
+      rows.push(what);
+    }
     const st = el('div', 'status', status);
     st.setAttribute('role', 'status');
     rows.push(st);
@@ -651,9 +687,8 @@ export function openSettings(o: SettingsOptions): void {
     rows.push(lastBox);
     // PTRE's own words when it refused something (as OGLight's «Display PTRE errors»), newest first.
     const errors = store.get<PtreError[]>(PTRE_ERRORS_KEY, []);
-    const list = el('div', 'notes fut-ptre-errors');
-    list.append(el('b', '', t('ptre.errors')));
-    if (!errors.length) list.append(el('p', '', t('ptre.noErrors')));
+    const list = errors.length ? fold(t('ptre.errorsCount', { n: errors.length }), false, 'fut-ptre-errors') : el('div', 'notes fut-ptre-errors');
+    if (!errors.length) list.append(el('b', '', t('ptre.errors')), el('p', '', t('ptre.noErrors')));
     for (const e of [...errors].reverse()) {
       const when = new Date(e.at).toLocaleString(lang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       list.append(el('p', '', `${when} · ${e.code} · ${e.message || '—'}`));
@@ -782,6 +817,7 @@ export function openSettings(o: SettingsOptions): void {
       b.addEventListener('click', () => {
         section = s;
         status = '';
+        osyncStatus = '';
         listening = null;
         store.set(TAB_KEY, s);
         draw();
@@ -989,10 +1025,11 @@ export function openSettings(o: SettingsOptions): void {
       body.append(rulesPanel);
     } else if (section === 'keys') {
       body.append(...keyRows());
-    } else if (section === 'ptre') {
+    } else if (section === 'team') {
+      // PTRE and OStats Sync, the two teams' services, one under the other (OStats only where it can be reached).
+      if (o.ostats) body.append(group('PTRE', icon(doc, 'chart', 14)));
       body.append(...ptreRows());
-    } else if (section === 'ostats' && o.ostats) {
-      body.append(...ostatsRows(o.ostats));
+      if (o.ostats) body.append(group('OStats Sync', icon(doc, 'swap', 14)), ...ostatsRows(o.ostats));
     } else if (section === 'guide' && o.guide) {
       body.append(...o.guide(draw));
     } else if (section === 'look' && o.theme) {
