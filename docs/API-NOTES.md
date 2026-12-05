@@ -180,3 +180,14 @@ Alternativa a PTRE. Contratto condiviso con OGameOne, OGLight, Infinity e AGR:
   dei campi) e mostrata in Impostazioni › OStats, così un formato non letto si distingue da una lista vuota.
 - **Spiata:** `POST ingest/spy-report` `{ universe_code, events: [RawSpyReportEventDto] }`, con `shared: true`
   perché è inviata a mano. Le navi e le difese per id arrivano da `data-raw-fleet` e `data-raw-defense`.
+- **Attività e detriti dei pianeti:** `activity_min` e `moon_activity_min` sono minuti (0 = attivo ora; assente
+  o null = non noto). Future li mostra come il gioco: `*` sotto i 15, i minuti fino a 59, niente da 60, `?` se
+  non noto. `debris` può essere un numero o una mappa `{ total }`. Se la lettura di OStats è più recente di quella
+  di Future, sostituisce attività, detriti e ora; altrimenti vince quella di Future.
+- **Bacheca bersagli e note:** `GET ingest/target-notes?universe=`, solo dal clic su «Scarica da OStats» nella
+  lista OStats (`user-sync`), in sola lettura. La risposta non è documentata: il parser accetta un array o una
+  chiave `notes`/`targets`/`items`/`data` con `player_id`/`target_player_id`, `player_name`/`label`, `notes_md`.
+  L'ultima risposta (HTTP, righe, campi) è in Impostazioni › OStats. `POST ingest/target-notes` non c'è ancora:
+  da aggiungere solo dopo aver visto la risposta vera. Un `notes_md` vuoto cancella la nota del team, e la POST
+  non ha id del team, quindi raggiunge tutti i team dell'universo. `teams/{id}/targets` vuole l'id del team e
+  forse il login web: non usato.

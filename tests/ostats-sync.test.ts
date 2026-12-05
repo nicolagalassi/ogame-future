@@ -7,10 +7,11 @@ import { MemoryStore, Store } from '../src/core/storage';
 import { exportBackup } from '../src/core/backup';
 import { translator } from '../src/core/i18n';
 import { mergePtrePlanets } from '../src/engines/ptre-galaxy';
+import { EMPTY_MARKS, flagPlayer, mergeOsyncTargets, notePlayer } from '../src/engines/marks';
 import { SPY_BOARD_KEY, type SpyEntry } from '../src/engines/raids';
 import { mountSpyPanel, SPY_SEND_KEY, sendTarget } from '../src/modules/messages/spy-table';
 import {
-  normalCode, OSYNC_LAST_KEY, OSYNC_PLANETS_AT_KEY, OSYNC_PULLS_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
+  normalCode, OSYNC_LAST_KEY, OSYNC_TARGETS_LAST_KEY, osyncTargets, parseOsyncTargets, OSYNC_PLANETS_AT_KEY, OSYNC_PULLS_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
 } from '../src/data/ostats-sync';
 
 const GAME = 'https://s808-en.ogame.gameforge.com';
@@ -106,7 +107,7 @@ describe('planets of a player', () => {
     expect(cross).not.toHaveBeenCalled();
     store.set(OSYNC_TOKEN_KEY, 'oo_secret');
     const planets = await osyncPlayerPlanets(deps, 5);
-    expect(planets).toEqual([{ coords: '1:2:3', playerId: 5, moon: true, at: Date.parse('2026-12-05T09:00:00.000Z') }]);
+    expect(planets).toEqual([{ coords: '1:2:3', playerId: 5, moon: true, at: Date.parse('2026-12-05T09:00:00.000Z'), act: ['?', '?'] }]);
     expect(cross.mock.calls[0]![0]).toBe(`${API}ingest/player-planets?universe=s808-en&player_id=5`);
     expect(await osyncPlayerPlanets(deps, 5)).toBeNull();
     expect(cross).toHaveBeenCalledTimes(1);
@@ -121,8 +122,9 @@ describe('planets of a player', () => {
     // The shape Nicola's account got back (15 rows, fields as listed in Settings › OStats).
     const row = (coords: string, moon: boolean) => ({ coords, captured_at: '2026-12-05T00:20:00.000Z', planet_name: 'Colony', has_moon: moon, position: Number(coords.split(':')[2]), galaxy: Number(coords.split(':')[0]), system: Number(coords.split(':')[1]), activity_min: 15, moon_activity_min: null, debris: 0 });
     expect(parseOsyncPlanets([row('3:120:8', true), row('4:7:12', false)], 100039)).toEqual([
-      { coords: '3:120:8', playerId: 100039, moon: true, at: Date.parse('2026-12-05T00:20:00.000Z') },
-      { coords: '4:7:12', playerId: 100039, moon: false, at: Date.parse('2026-12-05T00:20:00.000Z') },
+      // activity_min 15 shows as 15; the moon's null is not known; debris 0 is a reading.
+      { coords: '3:120:8', playerId: 100039, moon: true, at: Date.parse('2026-12-05T00:20:00.000Z'), act: [15, '?'], debris: 0 },
+      { coords: '4:7:12', playerId: 100039, moon: false, at: Date.parse('2026-12-05T00:20:00.000Z'), act: [15, null], debris: 0 },
     ]);
     // Each opening asks again, but not a reopening within two minutes.
     const { deps, cross, store } = setup(() => new Response(JSON.stringify([row('3:120:8', true)])));
@@ -135,6 +137,23 @@ describe('planets of a player', () => {
     now += 61_000;
     expect(await osyncPlayerPlanets(at, 100039)).toHaveLength(1);
     expect(cross).toHaveBeenCalledTimes(2);
+  });
+
+  it('activity and debris as the game shows them, and into the positions when newer than Future\'s own', () => {
+    const rows = [
+      { coords: '1:1:1', captured_at: '2026-12-05T10:00:00.000Z', has_moon: true, activity_min: 0, moon_activity_min: 37, debris: { total: 12_500 } },
+      { coords: '1:1:2', captured_at: '2026-12-05T10:00:00.000Z', activity_min: 60, debris: '400' },
+      { coords: '1:1:3', captured_at: '2026-12-05T10:00:00.000Z', activity_min: 14.9, debris: { metal: 100, crystal: 50 } },
+    ];
+    const read = parseOsyncPlanets(rows, 5);
+    expect(read.map((p) => [p.act, p.debris])).toEqual([[['*', 37], 12_500], [[null, null], 400], [['*', null], 150]]);
+    const at = Date.parse('2026-12-05T10:00:00.000Z');
+    const seen = (when: number) => ({ player: 5, name: 'Mine', moon: false, debris: 0, act: [null, null] as [null, null], at: when });
+    // Future's own reading is older: OStats' activity, debris and time win, the name stays.
+    const older = mergePtrePlanets({ '1:1:1': seen(at - 60_000) }, read, at + 1000, 'ostats');
+    expect(older?.['1:1:1']).toEqual({ player: 5, name: 'Mine', moon: true, debris: 12_500, act: ['*', 37], at, ostats: true });
+    // Future's own reading is newer: nothing changes there.
+    expect(mergePtrePlanets({ '1:1:1': seen(at + 60_000), '1:1:2': seen(at + 60_000), '1:1:3': seen(at + 60_000) }, read, at + 120_000, 'ostats')).toBeNull();
   });
 
   it('«Update» asks at once by click, and every answer is noted for the sheet and the tab', async () => {
@@ -159,7 +178,7 @@ describe('planets of a player', () => {
   });
 
   it('reads the roster under a key too, and forgets a token OStats refuses', async () => {
-    expect(parseOsyncPlanets({ planets: [{ galaxy: 2, system: 3, position: 4, seen_at: 1_796_000_000 }] }, 7)).toEqual([{ coords: '2:3:4', playerId: 7, moon: false, at: 1_796_000_000_000 }]);
+    expect(parseOsyncPlanets({ planets: [{ galaxy: 2, system: 3, position: 4, seen_at: 1_796_000_000 }] }, 7)).toEqual([{ coords: '2:3:4', playerId: 7, moon: false, at: 1_796_000_000_000, act: ['?', null] }]);
     const { deps, store } = setup(() => new Response('{}', { status: 401 }));
     store.set(OSYNC_TOKEN_KEY, 'oo_revoked');
     expect(await osyncPlayerPlanets(deps, 5)).toBeNull();
@@ -226,5 +245,38 @@ describe('the spy table\'s send button: PTRE or OStats', () => {
     mountSpyPanel(o);
     expect(button()!.title).toBe('Inviato a OStats');
     expect(ptre).not.toHaveBeenCalled();
+  });
+});
+
+describe('the teams\' target board with its notes', () => {
+  it('reads it only on a click, notes the answer, and forgets a refused token', async () => {
+    const notes = [{ player_id: 7, player_name: 'Cy', notes_md: 'big fleet at night', updated_at: '2026-12-05T10:00:00Z' }, { target_player_id: 8, label: 'Dee' }, { player_id: 'x' }];
+    const { deps, cross, store, guard } = setup(() => new Response(JSON.stringify({ notes })));
+    expect(await osyncTargets(deps)).toEqual({ ok: false, message: 'no-token', targets: [] });
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    expect(await osyncTargets(deps)).toEqual({ ok: true, message: '', targets: [{ id: 7, name: 'Cy', note: 'big fleet at night' }, { id: 8, name: 'Dee', note: '' }] });
+    expect(cross.mock.calls[0]![0]).toBe(`${API}ingest/target-notes?universe=s808-en`);
+    expect(cross.mock.calls[0]![1]!.method).toBe('GET');
+    expect(store.get(OSYNC_TARGETS_LAST_KEY, null)).toEqual({ at: 10_000_000, status: 200, rows: 3, targets: 2, fields: ['player_id', 'player_name', 'notes_md', 'updated_at'] });
+    // Never while playing, never sent back.
+    await expect(guard.request(`${API}ingest/target-notes?universe=s808-en`, 'user-browse')).rejects.toBeInstanceOf(GuardError);
+    await expect(guard.request(`${API}ingest/target-notes`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
+    const refused = setup(() => new Response('{}', { status: 401 }));
+    refused.store.set(OSYNC_TOKEN_KEY, 'oo_old');
+    expect(await osyncTargets(refused.deps)).toMatchObject({ ok: false, message: 'no-token' });
+    expect(refused.store.get(OSYNC_TOKEN_KEY, '')).toBe('');
+    expect(parseOsyncTargets([{ targetPlayerId: 9, playerName: 'Eve', notesMd: 'x' }, { playerId: 9, name: 'dup' }])).toEqual([{ id: 9, name: 'Eve', note: 'x' }]);
+  });
+
+  it('flags the new ones OStats, keeps the player\'s own flags and notes, takes a note only where there is none', () => {
+    let m = flagPlayer(EMPTY_MARKS, 7, 'Cy', 'target', 1);
+    m = notePlayer(m, 7, 'my words');
+    m = flagPlayer(m, 8, 'Dee', 'watch', 1);
+    const r = mergeOsyncTargets(m, [{ id: 7, name: 'Cy2', note: 'team words' }, { id: 8, name: '', note: 'team on Dee' }, { id: 9, name: 'Eve', note: 'x'.repeat(600) }, { id: 0, name: 'bad', note: '' }], 5);
+    expect(r).toMatchObject({ added: 1, notes: 2, differ: 1 });
+    expect(r.marks.players['7']).toMatchObject({ flag: 'target', name: 'Cy2', note: 'my words' });
+    expect(r.marks.players['8']).toMatchObject({ flag: 'watch', name: 'Dee', note: 'team on Dee' });
+    expect(r.marks.players['9']).toMatchObject({ flag: 'ostats', name: 'Eve', at: 5 });
+    expect(r.marks.players['9']!.note).toHaveLength(500);
   });
 });

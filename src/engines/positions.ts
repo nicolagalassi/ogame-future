@@ -9,6 +9,9 @@
  */
 import type { Activity } from '../data/galaxy';
 
+/** A position's activity as remembered: the game's reading, or '?' when the source did not say (OStats Sync). */
+export type SeenActivity = Activity | '?';
+
 export interface Seen {
   /** Owner's id when last seen; 0 = the position was empty. */
   player: number;
@@ -18,11 +21,14 @@ export interface Seen {
   /** Debris on the position: metal + crystal + deuterium. */
   debris: number;
   /** Activity of the planet and of the moon. */
-  act: [Activity, Activity];
+  act: [SeenActivity, SeenActivity];
   at: number;
   /** Taken from the team's PTRE, not seen here: its activity is not known. */
   ptre?: boolean;
-  /** Taken from the player's OStats Sync teams, not seen here: its activity is not known. */
+  /**
+   * Taken from the player's OStats Sync teams, not seen here: owner, moon, debris and activity as a team
+   * member's tool read them at `at` ('?' where it did not say).
+   */
   ostats?: boolean;
 }
 

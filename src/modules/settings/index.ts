@@ -12,7 +12,7 @@ import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
-import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, type OsyncLast } from '../../data/ostats-sync';
+import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
@@ -573,6 +573,14 @@ export function openSettings(o: SettingsOptions): void {
         if (lastPull.fields.length) box.append(el('p', '', t('osync.lastFields', { fields: lastPull.fields.join(', ') })));
       }
       rows.push(box);
+      const lastTargets = store.get<OsyncTargetsLast | null>(OSYNC_TARGETS_LAST_KEY, null);
+      if (lastTargets) {
+        const tbox = el('div', 'notes fut-ptre-errors');
+        const when = new Date(lastTargets.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        tbox.append(el('b', '', t('osync.targetsLast')), el('p', '', t('osync.targetsLastLine', { when, status: lastTargets.status || '—', rows: lastTargets.rows, targets: lastTargets.targets })));
+        if (lastTargets.fields.length) tbox.append(el('p', '', t('osync.lastFields', { fields: lastTargets.fields.join(', ') })));
+        rows.push(tbox);
+      }
     }
     return rows;
   };

@@ -10,7 +10,7 @@
  * COMPLIANCE (AGENTS.md §1.9): only sent when the player turned on «Send while playing» (data/ptre).
  */
 import type { Activity, GalaxyRow, PlayerStatus } from '../data/galaxy';
-import type { Positions } from './positions';
+import type { Positions, Seen, SeenActivity } from './positions';
 
 /** Planet and moon ids Future last saw per position: "g:s" → position → [owner, planet id, moon id]. */
 export type GalaxyIds = Record<string, Record<string, [number, number, number]>>;
@@ -126,6 +126,9 @@ export interface PtrePlanet {
   moon: boolean;
   /** When a team member saw it (ms). */
   at: number;
+  /** OStats Sync only: the planet's and the moon's activity at `at` ('?' not said), and the debris. */
+  act?: [SeenActivity, SeenActivity];
+  debris?: number;
 }
 
 /** How much later than Future's own reading PTRE's must be to change a position's owner (clocks differ). */
@@ -133,7 +136,9 @@ const PTRE_MARGIN = 10 * 60_000;
 
 /**
  * A player's planets known to the team, into Future's position memory, without spoiling what the galaxy
- * showed here. The same owner: only a moon PTRE saw later is added; activity and time stay Future's own.
+ * showed here. The same owner: only a moon PTRE saw later is added; activity and time stay Future's own. A
+ * reading that carries activity (OStats Sync) and is newer than Future's own replaces activity, debris and
+ * time, marked `ostats`.
  * Another owner, or a position Future saw empty: PTRE's owner only when its reading is at least 10 minutes
  * newer, marked with its source (`ptre`, or `ostats` for OStats Sync's roster, same rules; its activity is
  * unknown). Readings dated in the future (another clock) are left out.
@@ -144,6 +149,13 @@ export function mergePtrePlanets(db: Positions, planets: PtrePlanet[], now = Dat
     const mine = db[p.coords];
     if (!/^\d+:\d+:\d+$/.test(p.coords) || !(p.playerId > 0) || !(p.at > 0) || p.at > now + PTRE_MARGIN) continue;
     if (mine?.player === p.playerId) {
+      if (p.act && p.at > mine.at) {
+        next ??= { ...db };
+        const seen: Seen = { ...mine, moon: mine.moon || p.moon, act: p.act, debris: p.debris ?? mine.debris, at: p.at, [source]: true };
+        delete seen.ptre;
+        next[p.coords] = seen;
+        continue;
+      }
       if (p.moon && !mine.moon && p.at > mine.at) {
         next ??= { ...db };
         next[p.coords] = { ...mine, moon: true };
@@ -152,7 +164,7 @@ export function mergePtrePlanets(db: Positions, planets: PtrePlanet[], now = Dat
     }
     if (mine && p.at <= mine.at + PTRE_MARGIN) continue;
     next ??= { ...db };
-    next[p.coords] = { player: p.playerId, name: '', moon: p.moon, debris: mine?.debris ?? 0, act: [null, null], at: p.at, [source]: true };
+    next[p.coords] = { player: p.playerId, name: '', moon: p.moon, debris: p.debris ?? mine?.debris ?? 0, act: p.act ?? [null, null], at: p.at, [source]: true };
   }
   return next;
 }

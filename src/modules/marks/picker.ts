@@ -7,6 +7,7 @@ import { FLAG_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
  */
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
+import { osyncConnected } from '../../data/ostats-sync';
 import { teamKeyOf } from '../../data/ptre';
 import { FLAGS, flagPlayer, loadMarks, MARKS_KEY, type Flag, type Marks } from '../../engines/marks';
 
@@ -26,6 +27,8 @@ const MARK_PATHS: Record<Flag | 'none', string> = {
   trade: '<path d="M2.5 6.2h12.3V2.6L21.5 8l-6.7 5.4V9.8H2.5z"/><path d="M21.5 17.8H9.2v3.6L2.5 16l6.7-5.4v3.6h12.3z" opacity=".6"/>',
   // PTRE: the team, three heads side by side.
   ptre: '<circle cx="12" cy="7.2" r="3.2"/><path d="M5.6 20.5c.6-4.2 3.1-6.6 6.4-6.6s5.8 2.4 6.4 6.6z"/><circle cx="4.9" cy="9.4" r="2.3" opacity=".6"/><circle cx="19.1" cy="9.4" r="2.3" opacity=".6"/><path d="M.8 18.6c.4-3 2-4.7 4.1-4.7 1 0 1.9.3 2.6 1-1.2 1.1-2 2.6-2.4 4.4H.8zM23.2 18.6c-.4-3-2-4.7-4.1-4.7-1 0-1.9.3-2.6 1 1.2 1.1 2 2.6 2.4 4.4h4.3z" opacity=".6"/>',
+  // OStats: the team's stats, three bars.
+  ostats: '<rect x="3" y="12.5" width="4.6" height="8.5" rx="1.2"/><rect x="9.7" y="7.5" width="4.6" height="13.5" rx="1.2"/><rect x="16.4" y="3" width="4.6" height="18" rx="1.2" opacity=".6"/>',
   none: '<rect x="4.2" y="2" width="2.2" height="20" rx="1.1"/><path d="M6.4 3.2h13.4l-3.3 4.9 3.3 4.9H6.4z" opacity=".6"/>',
 };
 
@@ -143,8 +146,10 @@ export function flagButton(o: PickerOptions, id: number, name: string): HTMLButt
     const m = readMarks(store);
     const current = m.players[String(id)]?.flag;
     if (e.shiftKey) return set(current === m.lastFlag ? null : m.lastFlag);
-    // The PTRE flag only while a team key is saved (as OGLight hides its «ptre» pin without one).
-    const items = [...FLAGS.filter((f) => f !== 'ptre' || current === 'ptre' || teamKeyOf(store)), null].map((flag) => {
+    // The PTRE flag only while a team key is saved (as OGLight hides its «ptre» pin without one); the OStats
+    // flag only while this account is connected to OStats Sync.
+    const offered = (f: Flag) => (f !== 'ptre' || current === 'ptre' || !!teamKeyOf(store)) && (f !== 'ostats' || current === 'ostats' || osyncConnected(store));
+    const items = [...FLAGS.filter(offered), null].map((flag) => {
       const it = doc.createElement('button');
       it.type = 'button';
       it.setAttribute('role', 'menuitemradio');

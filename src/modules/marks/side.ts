@@ -25,15 +25,14 @@ import type { NetworkGuard } from '../../core/guard';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
-import type { Activity } from '../../data/galaxy';
 import { PLAYER_SCORES_KEY, playerScores, type PlayerScores, type ScoreType } from '../../data/player-api';
 import { statusNames, universePlayers, type UniversePlayers } from '../../data/universe-players';
 import { UNIVERSE_RANKS_KEY, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
-import { FLAGS, loadMarks, MARKS_KEY, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
-import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen } from '../../engines/positions';
+import { FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
+import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
-import { OSYNC_PULLS_KEY, osyncConnected, osyncNextAsk, osyncPlayerPlanets, osyncUniverse, type OsyncPull } from '../../data/ostats-sync';
+import { OSYNC_PULLS_KEY, osyncConnected, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncPull } from '../../data/ostats-sync';
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 
@@ -71,6 +70,8 @@ let ptreFrame: PtreFrame = 'week';
 const ptreAnswers = new Map<string, { info: PtrePlayer | null; message: string } | 'loading'>();
 /** The PTRE target sync: under way, or what it last said (this page only). */
 let ptreSync: { busy: boolean; ok: boolean; text: string } | null = null;
+/** The same for the OStats Sync targets (this page only). */
+let osyncSync: { busy: boolean; ok: boolean; text: string } | null = null;
 /** Player sheet data already fetched this page (no second request while redrawing). */
 const sheetData = new Map<number, PlayerScores | null>();
 let uni: UniversePlayers | null = null;
@@ -89,6 +90,8 @@ export function resetSideCache(): void {
   ranksLoading = false;
   ptreAnswers.clear();
   ptreSync = null;
+  osyncSync = null;
+  sheetData.clear();
   ptreOpen = null;
   ptreFrame = 'week';
 }
@@ -464,9 +467,11 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const chips = h(doc, 'div', 'chips');
   const counts = Object.values(marks.players).reduce<Record<string, number>>((c, p) => ((c[p.flag] = (c[p.flag] ?? 0) + 1), c), {});
   const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
+  const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
   for (const f of [...FLAGS, 'recent'] as const) {
-    // The PTRE list only with a team key, or while players still carry the flag.
+    // The PTRE list only with a team key, the OStats one only when connected, or while players still carry the flag.
     if (f === 'ptre' && !ptre && !counts.ptre) continue;
+    if (f === 'ostats' && !osync && !counts.ostats) continue;
     const b = h(doc, 'button', 'chip');
     b.type = 'button';
     b.title = t(f === 'recent' ? 'marks.recent' : `mark.flag.${f}`);
@@ -497,6 +502,7 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
     (rankOf(a.id) ?? Infinity) - (rankOf(b.id) ?? Infinity) || a.name.localeCompare(b.name);
   // Flag lists by rank; the recent ones stay in the order they were opened.
   if (view.flagTab === 'ptre' && ptre) side.append(ptreSyncBar(o, ptre));
+  if (view.flagTab === 'ostats' && osync) side.append(osyncSyncBar(o));
   const list = view.flagTab === 'recent'
     ? marks.recent
     : Object.entries(marks.players).filter(([, p]) => p.flag === view.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank);
@@ -545,12 +551,13 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   scroll.append(wrap);
 }
 
-function activityCell(doc: Document, t: T, coords: string, type: 1 | 3, value: Activity, seen: Seen | null, now: number): HTMLElement {
+function activityCell(doc: Document, t: T, coords: string, type: 1 | 3, value: SeenActivity, seen: Seen | null, now: number): HTMLElement {
   const a = h(doc, 'a', 'act');
   a.href = fleetHref(coords, type);
   a.title = t(type === 1 ? 'marks.fleetPlanet' : 'marks.fleetMoon', { coords });
   a.append(icon(doc, type === 1 ? 'planet' : 'moon', 12));
-  if (!seen || seen.ptre || seen.ostats || now - seen.at > HOUR) {
+  // OStats Sync's readings carry the activity a team member's tool saw ('?' where it did not say); PTRE's none.
+  if (!seen || seen.ptre || value === '?' || now - seen.at > HOUR) {
     // Never read, or read over an hour ago: the game's activity no longer says anything.
     a.classList.add('unknown');
     a.append(doc.createTextNode('?'));
@@ -953,6 +960,45 @@ function ptrePanel(o: SideOptions, ptre: PtreDeps, id: number, name: string): HT
   if (profile) link(t('ptre.profile'), profile);
   if (links.childElementCount) box.append(links);
   return box;
+}
+
+/**
+ * The OStats list's bar: «Bring from OStats» reads the target board of the player's teams with its notes (one
+ * click, one call, reading only) into the OStats flag and the notes (data/ostats-sync, engines/marks).
+ */
+function osyncSyncBar(o: SideOptions): HTMLElement {
+  const { doc, t, store } = o;
+  const bar = h(doc, 'div', 'psync');
+  const b = h(doc, 'button');
+  b.type = 'button';
+  b.append(icon(doc, 'swap', 13), h(doc, 'span', '', t('osync.targetsSync')));
+  b.title = t('osync.targetsSyncHint');
+  if (osyncSync?.busy) b.setAttribute('aria-busy', 'true');
+  b.addEventListener('click', () => {
+    if (osyncSync?.busy) return;
+    osyncSync = { busy: true, ok: true, text: '' };
+    refreshSide();
+    void osyncTargets({ guard: o.guard, store, host: doc.location.host })
+      .catch(() => ({ ok: false, message: 'net', targets: [] }))
+      .then((r) => {
+        if (r.ok) {
+          const m = mergeOsyncTargets(readMarks(store), r.targets, Date.now());
+          store.set(MARKS_KEY, m.marks);
+          const parts = [t('osync.targetsSynced', { n: r.targets.length, added: m.added }), m.notes ? t('osync.notesTaken', { n: m.notes }) : '', m.differ ? t('osync.notesDiffer', { n: m.differ }) : ''];
+          osyncSync = { busy: false, ok: true, text: parts.filter(Boolean).join(' ') };
+        } else {
+          osyncSync = { busy: false, ok: false, text: t('osync.targetsFailed', { message: r.message === 'no-token' ? t('osync.noToken') : r.message }) };
+        }
+        refreshSide();
+      });
+  });
+  bar.append(b);
+  if (osyncSync && !osyncSync.busy) {
+    const m = h(doc, 'span', `msg${osyncSync.ok ? '' : ' err'}`, osyncSync.text);
+    m.setAttribute('role', 'status');
+    bar.append(m);
+  }
+  return bar;
 }
 
 /**

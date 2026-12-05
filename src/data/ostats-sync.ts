@@ -19,6 +19,8 @@
  */
 import { OSTATS_SYNC_BASE, type NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
+import type { OsyncTarget } from '../engines/marks';
+import type { SeenActivity } from '../engines/positions';
 import type { PtrePlanet } from '../engines/ptre-galaxy';
 import type { SpyEntry } from '../engines/raids';
 
@@ -113,6 +115,28 @@ export async function osyncDisconnect(deps: OsyncDeps): Promise<void> {
 }
 
 /** OStats' merged roster of a player: the planets owned now (deleted ones and bad rows left out). */
+/**
+ * OStats' activity in minutes (0 = active now; left out or null = not known) as the game shows it: '*' within
+ * 15 minutes, the minutes up to 59, none (null) from 60; '?' when not known.
+ */
+export function activityOf(min: unknown): SeenActivity {
+  if (min === null || min === undefined || min === '' || !Number.isFinite(Number(min)) || Number(min) < 0) return '?';
+  const m = Number(min);
+  return m < 15 ? '*' : m < 60 ? Math.floor(m) : null;
+}
+
+/** Debris as a total: a number, or a map of amounts (OStats' upload sends `{ total }`); null when not given. */
+function debrisOf(d: unknown): number | null {
+  if (typeof d === 'number' || typeof d === 'string') return Number.isFinite(Number(d)) && Number(d) >= 0 ? Math.round(Number(d)) : null;
+  if (d && typeof d === 'object') {
+    const o = d as Record<string, unknown>;
+    const parts = 'total' in o ? [o.total] : Object.values(o);
+    const sum = parts.reduce<number>((a, v) => a + (Number.isFinite(Number(v)) ? Number(v) : 0), 0);
+    return Math.round(sum);
+  }
+  return null;
+}
+
 export function parseOsyncPlanets(data: unknown, playerId: number): PtrePlanet[] {
   const list = rowsOf(data);
   const out: PtrePlanet[] = [];
@@ -123,7 +147,9 @@ export function parseOsyncPlanets(data: unknown, playerId: number): PtrePlanet[]
     const when = raw.captured_at ?? raw.timestamp_iso ?? raw.seen_at ?? raw.last_seen_at ?? raw.last_seen ?? raw.updated_at ?? raw.observed_at ?? raw.timestamp;
     const at = typeof when === 'number' ? (when < 1e12 ? when * 1000 : when) : Date.parse(String(when ?? ''));
     if (!/^\d+:\d+:\d+$/.test(coords) || !(owner > 0) || !(at > 0)) continue;
-    out.push({ coords, playerId: owner, moon: raw.has_moon === true || raw.moon === true, at });
+    const moon = raw.has_moon === true || raw.moon === true;
+    const debris = debrisOf(raw.debris);
+    out.push({ coords, playerId: owner, moon, at, act: [activityOf(raw.activity_min), moon ? activityOf(raw.moon_activity_min) : null], ...(debris === null ? {} : { debris }) });
   }
   return out;
 }
@@ -193,6 +219,63 @@ export async function osyncPlayerPlanets(deps: OsyncDeps, playerId: number, byCl
   const fields = first && typeof first === 'object' ? Object.keys(first) : data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [];
   note({ at: now, status: res.status, rows: rows.length, planets: planets.length }, fields.slice(0, 20));
   return res.ok ? planets : null;
+}
+
+/** What the last answer about the team's target notes said, for Settings › OStats (format check). */
+export const OSYNC_TARGETS_LAST_KEY = 'ostatsSync.targetsLast';
+export interface OsyncTargetsLast {
+  at: number;
+  status: number;
+  rows: number;
+  targets: number;
+  fields: string[];
+}
+
+/** The team's target notes as Future reads them: the player, a name, the note. Tolerant of the field names. */
+export function parseOsyncTargets(data: unknown): OsyncTarget[] {
+  const d = data as Record<string, unknown> | unknown[] | null;
+  const list = Array.isArray(d) ? d : (['notes', 'targets', 'items', 'data'].map((k) => d?.[k]).find(Array.isArray) ?? []);
+  const out: OsyncTarget[] = [];
+  const seen = new Set<number>();
+  for (const raw of list as Record<string, unknown>[]) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = Number(raw.player_id ?? raw.target_player_id ?? raw.targetPlayerId ?? raw.playerId);
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    const name = String(raw.player_name ?? raw.playerName ?? raw.label ?? raw.name ?? '').trim().slice(0, 40);
+    const note = String(raw.notes_md ?? raw.notesMd ?? raw.note ?? raw.notes ?? '');
+    out.push({ id, name, note });
+  }
+  return out;
+}
+
+/**
+ * The target notes of the player's teams tracking this universe (their target board with its notes), on the
+ * player's click in the side bar's OStats list ('user-sync'). Reading only: nothing is sent back. Each answer
+ * is noted (OSYNC_TARGETS_LAST_KEY) so Settings shows what came. A refused token (401) is forgotten.
+ */
+export async function osyncTargets(deps: OsyncDeps): Promise<{ ok: boolean; message: string; targets: OsyncTarget[] }> {
+  const token = deps.store.get<string>(OSYNC_TOKEN_KEY, '');
+  const universe = osyncUniverse(deps.host);
+  if (!token || !universe || !deps.guard.canReachOstatsSync) return { ok: false, message: 'no-token', targets: [] };
+  const now = deps.now?.() ?? Date.now();
+  let res: Response;
+  try {
+    res = await deps.guard.request(`${OSTATS_SYNC_BASE}ingest/target-notes?${new URLSearchParams({ universe })}`, 'user-sync', { method: 'GET', headers: authed(token) });
+  } catch {
+    deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: 0, rows: 0, targets: 0, fields: [] } satisfies OsyncTargetsLast);
+    return { ok: false, message: 'net', targets: [] };
+  }
+  if (res.status === 401) deps.store.delete(OSYNC_TOKEN_KEY);
+  const data = res.ok ? await res.json().catch(() => null) : null;
+  const d = data as Record<string, unknown> | unknown[] | null;
+  const rows = Array.isArray(d) ? d : (['notes', 'targets', 'items', 'data'].map((k) => d?.[k]).find(Array.isArray) ?? []);
+  const targets = res.ok ? parseOsyncTargets(data) : [];
+  const first = rows[0];
+  const fields = first && typeof first === 'object' ? Object.keys(first) : d && typeof d === 'object' && !Array.isArray(d) ? Object.keys(d) : [];
+  deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: res.status, rows: rows.length, targets: targets.length, fields: fields.slice(0, 20) } satisfies OsyncTargetsLast);
+  if (!res.ok) return { ok: false, message: res.status === 401 ? 'no-token' : `HTTP ${res.status}`, targets: [] };
+  return { ok: true, message: '', targets };
 }
 
 /**
