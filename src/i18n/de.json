@@ -244,6 +244,7 @@
   "plan.bringHint": "Öffnet die Flotte auf dem nächsten Planeten mit einem Transport des Fehlenden hierher. Nach jedem Senden geht es zum nächsten Planeten, bis nichts mehr fehlt.",
   "plan.unknownHere": "Ressourcen hier unbekannt: Aktualisieren drücken",
   "plan.complete": "Lieferung vervollständigen",
+  "plan.completeShort": "Ergänzen",
   "plan.sentArriving": "Gesendet · Ankunft {time}",
   "plan.sentArrived": "Gesendet · angekommen (noch nicht gelesen)",
   "msg.out.resource": "Rohstoffe",

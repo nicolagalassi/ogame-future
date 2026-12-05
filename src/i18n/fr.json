@@ -244,6 +244,7 @@
   "plan.bringHint": "Ouvre la flotte sur la planète suivante avec un transport de ce qui manque vers ici. Après chaque envoi, passe à la planète suivante jusqu'à ce que rien ne manque.",
   "plan.unknownHere": "Ressources ici inconnues : appuyez sur Actualiser",
   "plan.complete": "Compléter l'envoi",
+  "plan.completeShort": "Compléter",
   "plan.sentArriving": "Envoyées · arrivée {time}",
   "plan.sentArrived": "Envoyées · arrivées (pas encore lues)",
   "msg.out.resource": "Ressources",

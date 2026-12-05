@@ -9,6 +9,11 @@ export const TECH_CSS = `
 #technologydetails.fut-tp-on .content .information > ul { display: none !important; }
 /* The game's dark matter button ("Inizia con MO") is much bigger than the normal one. */
 #technologydetails.fut-tp-on .build-it_wrap .build-it_premium { transform: scale(0.72); transform-origin: right bottom; }
+/* Research and buildings: the game's build button one size down (as OGLight does), so it stays in the 138px the panel
+   leaves on the right and never covers the panel's last column. Units keep theirs (their panel leaves 158px).
+   The dark matter button inside keeps its 0.72 overall (0.8 × 0.9). */
+#technologydetails.fut-tp-on:not(.fut-tp-unit) .build-it_wrap { transform: scale(0.8); transform-origin: right bottom; }
+#technologydetails.fut-tp-on:not(.fut-tp-unit) .build-it_wrap .build-it_premium { transform: scale(0.9); }
 #technologydetails.fut-tp-on .content .information .level { color: var(--accent); font-weight: 700; }
 /* Units: shipyard choice on one line under the title, amount field over the build button. */
 /* Shipyard choice: a two-way switch (the game's radios stay, hidden but focusable; the labels are the buttons). */
@@ -125,7 +130,7 @@ export const PLANNER_CSS = `
 .lv { color: var(--accent); font-size: 11px; white-space: nowrap; }
 .num { text-align: right; font-family: var(--mono); white-space: nowrap; }
 .num.short { color: var(--warn) !important; }
-.acts { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+.acts { display: flex; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; }
 .ib, .x { width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; font: 11px Arial, sans-serif; }
 .ib:hover { border-color: var(--accent); color: var(--text); }
 .ib.bring { color: var(--warn); }
@@ -151,7 +156,7 @@ export const PLANNER_CSS = `
 .groups:has(.group.body) { gap: 0; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; }
 .group.body { border: 0; border-radius: 0; }
 .group.body + .group.body { border-top: 1px solid var(--line-soft); }
-.group.body .ghead, .group.body .grow { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr) 62px 62px 62px 158px; min-height: 32px; padding: 2px 6px 2px 10px; }
+.group.body .ghead, .group.body .grow { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr) 62px 62px 62px 172px; min-height: 32px; padding: 2px 6px 2px 10px; }
 .group.body .ghead:hover { background: var(--line); }
 .group.body .gtitle { display: flex; align-items: center; gap: 5px; font-weight: 700; }
 .group.body .gtitle svg { flex: none; color: var(--muted); }
@@ -161,14 +166,16 @@ export const PLANNER_CSS = `
 .pchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 700; }
 .group.body .grow { background: var(--surface); border-top: 1px solid var(--line-soft); }
 .group.body .grow .gbody { grid-column: 1 / span 1; }
-.bring-all { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border: 1px solid var(--warn); border-radius: calc(6px * var(--fut-t-round, 1)); background: ${tint('amber', 10)}; color: var(--warn); font: 700 12px Arial, sans-serif; white-space: nowrap; cursor: pointer; }
+.bring-all { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 24px; padding: 0 9px; border: 1px solid var(--warn); border-radius: calc(6px * var(--fut-t-round, 1)); background: ${tint('amber', 10)}; color: var(--warn); font: 700 12px Arial, sans-serif; white-space: nowrap; cursor: pointer; }
+/* The label never spills over the figures beside it: a longer one ends with … (the whole text is in the title). */
+.bring-all span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bring-all:hover { background: ${tint('amber', 20)}; color: var(--text); }
 button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; font: 12px Arial, sans-serif; text-align: left; cursor: pointer; }
 button.gbody:hover { border-color: var(--line); color: var(--text); }
 .grow.pick.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .grow.pick.on button.gbody { color: var(--text); font-weight: 700; }
 /* Planet view sections: to supply, arriving, unknown, ready. The caption says what the numbers are. */
-.sec { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr) 62px 62px 62px 158px; gap: 8px; align-items: center; padding: 5px 6px 4px 10px; background: var(--bg); color: var(--muted); font: 700 11px Arial, sans-serif; }
+.sec { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr) 62px 62px 62px 172px; gap: 8px; align-items: center; padding: 5px 6px 4px 10px; background: var(--bg); color: var(--muted); font: 700 11px Arial, sans-serif; }
 .group.body + .sec { border-top: 1px solid var(--line); }
 .sec-name { grid-column: 1 / span 2; color: var(--text-2); }
 .sec-missing .sec-name { color: var(--warn); }
