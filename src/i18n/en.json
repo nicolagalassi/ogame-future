@@ -1375,9 +1375,9 @@
   "theme.plancia": "Board",
   "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "A phosphor screen: scanlines, glowing monospace capitals, a prompt before titles, dashed zones.",
+  "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners, hairline zones.",
   "theme.nebula": "Nebula",
-  "theme.nebula.desc": "A dream: violet and pink clouds, round floating zones, soft letters with a star, a gradient button.",
+  "theme.nebula.desc": "A violet night: a soft glow on the title band, round zones, soft letters, a solid violet button.",
   "theme.neon": "Neon",
-  "theme.neon.desc": "A night arcade: glass over the blurred page, cyan glow on the window and rows, pill tabs, glowing technical capitals."
+  "theme.neon.desc": "A night arcade with the lights down: a navy window, pill tabs, only the open tab lit in cyan."
 }
