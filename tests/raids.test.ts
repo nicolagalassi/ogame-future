@@ -10,18 +10,29 @@ const spy = (over: Partial<SpyMessage>): SpyMessage => ({
 });
 
 describe('spy board', () => {
-  it('keeps the newest report per planet or moon and skips counter-espionage', () => {
+  it('keeps every report (Nicola: a list of the spies), marks the newest per planet or moon, skips counter-espionage', () => {
     const board: SpyBoard = {};
     rememberSpies(board, [spy({ id: 'a', at: 2000 }), spy({ id: 'b', at: 1000 }), spy({ id: 'c', moon: true }), spy({ id: 'd', counter: true, coords: '2:2:2' })], 3000);
-    expect(Object.keys(board).sort()).toEqual(['1:476:11', '1:476:11:m']);
-    expect(board['1:476:11']!.id).toBe('a');
-    expect(rememberSpies(board, [], 2000 + SPY_MAX_AGE + 1)).toBe(2);
+    expect(Object.keys(board).sort()).toEqual(['a', 'b', 'c']);
+    // Read again: nothing new.
+    expect(rememberSpies(board, [spy({ id: 'a', at: 2000 }), spy({ id: 'b', at: 1000 })], 3000)).toBe(0);
+    const latest = Object.fromEntries(targetRows(board, [], { capacity: 1000, speed: 0, universe: U, now: 3000 }).map((r) => [r.entry.id, r.latest]));
+    expect(latest).toEqual({ a: true, b: false, c: true });
+    expect(rememberSpies(board, [], 2000 + SPY_MAX_AGE + 1)).toBe(3);
     // The ships and defences go on the board when the report showed some.
     const withUnits: SpyBoard = {};
     rememberSpies(withUnits, [spy({ id: 'u', fleet: { 202: 3 }, defense: {} } as never)], 3000);
     expect(Object.values(withUnits)[0]).toMatchObject({ fleet: { 202: 3 } });
     expect(Object.values(withUnits)[0]!.defense).toEqual({});
     expect(board).toEqual({});
+  });
+
+  it('rekeys a board saved by target (before 2026-12-06) by report, and adds the newer report beside it', () => {
+    const board: SpyBoard = {};
+    rememberSpies(board, [spy({ id: 'a', at: 1000 })], 1000);
+    const legacy: SpyBoard = { '1:476:11': board.a! };
+    rememberSpies(legacy, [spy({ id: 'a', at: 1000 }), spy({ id: 'z', at: 2000 })], 3000);
+    expect(Object.keys(legacy).sort()).toEqual(['a', 'z']);
   });
 
   it('measures distance like the game, with donut galaxies and systems', () => {

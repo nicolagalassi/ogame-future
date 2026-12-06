@@ -237,6 +237,19 @@ describe('combat report summary', () => {
 });
 
 describe('removing a target from the table', () => {
+  it('lists every report of a target (Nicola, 2026-12-06): the older dimmed, the loot counted once', async () => {
+    document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'all');
+    const entry = { key: '2:12:8:m', coords: '2:12:8', moon: true, playerId: 5, playerName: 'Solo', statuses: [], activity: 60, res: { metal: 2e6, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0 };
+    store.set(SPY_BOARD_KEY, { '1': { ...entry, id: '1', at: 1000 }, '2': { ...entry, id: '2', at: 2000 }, '3': { ...entry, id: '3', at: 3000 } });
+    mountSpyPanel({ doc: document, store, t: translator('it'), locale: 'it', now: () => 61_000, spy: { bases: [], researches: {}, classId: 0, server: 's269-it', lang: 'it' } });
+    const rows = [...document.querySelectorAll<HTMLElement>('.fut-sp-list .fut-sp-row')];
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((r) => r.classList.contains('old'))).toHaveLength(2);
+    expect(rows.find((r) => r.classList.contains('old'))!.title).toContain('più recente');
+    expect(document.querySelector('.fut-sp-title span')!.textContent).toBe('3 spiate · bottino 1,0M');
+  });
+
   it('deletes its report in the inbox with the game button and keeps it off the next reading', async () => {
     const { SPY_DISMISSED_KEY } = await import('../src/engines/raids');
     document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><div id="messages"><div class="messagesHolder">'
@@ -251,7 +264,9 @@ describe('removing a target from the table', () => {
     expect(del.getAttribute('aria-label') ?? del.title).toContain('cancella il messaggio');
     del.click();
     expect(deleted).toBe(1);
-    expect(store.get<Record<string, number>>(SPY_DISMISSED_KEY, {})).toEqual({ '1:1:1': 1000 });
+    // The report is removed by its id (the board here was saved by target, before 2026-12-06).
+    expect(store.get<Record<string, number>>(SPY_DISMISSED_KEY, {})).toEqual({ '7': 1000 });
+    expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
   });
 });
 

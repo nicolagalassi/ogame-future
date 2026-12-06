@@ -2357,7 +2357,8 @@
     "dash.historyDelta": "Variazione",
     "dash.historyRank": "Posizione",
     "spy.title": "Tabella spiate",
-    "spy.sub": "{n} bersagli · bottino {loot}",
+    "spy.older": "C'è una spiata più recente di questo bersaglio: questa resta in elenco, ma non conta nel totale",
+    "spy.sub": "{n} spiate · bottino {loot}",
     "spy.hideDefended": "Nascondi difesi",
     "spy.inactiveOnly": "Solo inattivi",
     "spy.none": "Nessun report di spionaggio negli ultimi 3 giorni. I report che apri in posta finiscono qui da soli.",
@@ -2376,7 +2377,7 @@
     "msg.combat.netHint": "bottino meno perdite",
     "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
     "spy.removeShared": "Togli dalla tabella (spiata condivisa: il messaggio resta)",
-    "spy.hint": "Un bersaglio per pianeta o luna, resta 3 giorni anche se cancelli i report. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
+    "spy.hint": "Una riga per spiata, resta 3 giorni anche se cancelli i report. Le spiate superate da una più recente dello stesso pianeta o luna sono attenuate e non contano nel totale. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "v",
@@ -3741,7 +3742,8 @@
     "dash.historyDelta": "Change",
     "dash.historyRank": "Rank",
     "spy.title": "Spy table",
-    "spy.sub": "{n} targets · loot {loot}",
+    "spy.older": "There is a newer report of this target: this one stays listed but is left out of the total",
+    "spy.sub": "{n} reports · loot {loot}",
     "spy.hideDefended": "Hide defended",
     "spy.inactiveOnly": "Inactive only",
     "spy.none": "No espionage reports in the last 3 days. Reports you open in the inbox land here by themselves.",
@@ -3760,7 +3762,7 @@
     "msg.combat.netHint": "loot minus losses",
     "spy.remove": "Remove from the table and delete the report message",
     "spy.removeShared": "Remove from the table (shared report: the message stays)",
-    "spy.hint": "One target per planet or moon, kept 3 days even if you delete the reports. Loot: resources you can carry away. Name: opens the report. ⋯: the day’s 6 raids, a click on the ships opens Fleet.",
+    "spy.hint": "One row per report, kept 3 days even if you delete the reports. Reports superseded by a newer one of the same planet or moon are dimmed and left out of the total. Loot: resources you can carry away. Name: opens the report. ⋯: the day's 6 raids, a click on the ships opens Fleet.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "v",
@@ -5125,7 +5127,8 @@
     "dash.historyDelta": "Variation",
     "dash.historyRank": "Classement",
     "spy.title": "Tableau d'espionnage",
-    "spy.sub": "{n} cibles · butin {loot}",
+    "spy.older": "Il existe un rapport plus récent de cette cible : celui-ci reste dans la liste mais ne compte pas dans le total",
+    "spy.sub": "{n} rapports · butin {loot}",
     "spy.hideDefended": "Masquer les défendus",
     "spy.inactiveOnly": "Inactifs seulement",
     "spy.none": "Aucun rapport d'espionnage ces 3 derniers jours. Les rapports ouverts dans la messagerie arrivent ici tout seuls.",
@@ -5144,7 +5147,7 @@
     "msg.combat.netHint": "butin moins pertes",
     "spy.remove": "Retirer du tableau et supprimer le message du rapport",
     "spy.removeShared": "Retirer du tableau (rapport partagé : le message reste)",
-    "spy.hint": "Une cible par planète ou lune, gardée 3 jours même si vous supprimez les rapports. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
+    "spy.hint": "Une ligne par rapport, gardée 3 jours même si vous supprimez les rapports. Les rapports dépassés par un plus récent de la même planète ou lune sont atténués et ne comptent pas dans le total. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "v",
@@ -6509,7 +6512,8 @@
     "dash.historyDelta": "Änderung",
     "dash.historyRank": "Platz",
     "spy.title": "Spionagetabelle",
-    "spy.sub": "{n} Ziele · Beute {loot}",
+    "spy.older": "Es gibt einen neueren Bericht dieses Ziels: dieser bleibt in der Liste, zählt aber nicht zur Summe",
+    "spy.sub": "{n} Berichte · Beute {loot}",
     "spy.hideDefended": "Verteidigte ausblenden",
     "spy.inactiveOnly": "Nur Inaktive",
     "spy.none": "Keine Spionageberichte in den letzten 3 Tagen. Berichte, die du im Postfach öffnest, landen von selbst hier.",
@@ -6528,7 +6532,7 @@
     "msg.combat.netHint": "Beute minus Verluste",
     "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
     "spy.removeShared": "Aus der Tabelle entfernen (geteilter Bericht: die Nachricht bleibt)",
-    "spy.hint": "Ein Ziel pro Planet oder Mond, 3 Tage gespeichert, auch wenn du die Berichte löschst. Beute: Rohstoffe zum Mitnehmen. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet die Flotte.",
+    "spy.hint": "Eine Zeile pro Bericht, 3 Tage lang, auch wenn du die Berichte löschst. Berichte, die von einem neueren desselben Planeten oder Mondes überholt sind, sind abgeschwächt und zählen nicht zur Summe. Beute: Ressourcen, die du mitnehmen kannst. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet Flotte.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "u",
@@ -12990,6 +12994,15 @@ ${face("Future Nunito", nunito_700_default)}`;
   }
 
   // src/engines/raids.ts
+  function byReport(board) {
+    for (const [k, e] of Object.entries(board)) {
+      if (!e.id || k === e.id) continue;
+      delete board[k];
+      const known = board[e.id];
+      if (!known || known.at < e.at) board[e.id] = e;
+    }
+    return board;
+  }
   var SPY_BOARD_KEY = "spy.board";
   var SPY_MAX_AGE = 72 * 36e5;
   var spyKey = (coords, moon) => `${coords}${moon ? ":m" : ""}`;
@@ -13002,17 +13015,18 @@ ${face("Future Nunito", nunito_700_default)}`;
   }
   function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
     let changed = 0;
+    byReport(board);
     for (const r of reports) {
-      if (r.counter || !r.playerId) continue;
+      if (r.counter || !r.playerId || !r.id) continue;
       const key = spyKey(r.coords, r.moon);
-      if ((dismissed[key] ?? -1) >= r.at) continue;
-      const known = board[key];
-      if (known && known.id === r.id && shared && !known.shared) {
+      if (dismissed[r.id] !== void 0 || (dismissed[key] ?? -1) >= r.at) continue;
+      const known = board[r.id];
+      if (known && shared && !known.shared) {
         known.shared = true;
         changed++;
       }
-      if (known && (known.at > r.at || known.at === r.at && (known.apiKey || !r.apiKey))) continue;
-      board[key] = {
+      if (known && (known.apiKey || !r.apiKey)) continue;
+      board[r.id] = {
         key,
         id: r.id,
         at: r.at,
@@ -13066,6 +13080,11 @@ ${face("Future Nunito", nunito_700_default)}`;
     return { base: base3, dist };
   }
   function targetRows(board, bases, o) {
+    const newest = /* @__PURE__ */ new Map();
+    for (const e of Object.values(board)) {
+      const n = newest.get(e.key);
+      if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
+    }
     return Object.values(board).map((entry) => {
       const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
       const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
@@ -13079,7 +13098,8 @@ ${face("Future Nunito", nunito_700_default)}`;
         base: base3,
         flight,
         msuPerHour: flight ? lootMsu / (2 * flight / 3600) : null,
-        ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 6e4))
+        ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 6e4)),
+        latest: newest.get(entry.key) === entry
       };
     });
   }
@@ -13325,6 +13345,8 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
 .fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
 .fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
+/* A report superseded by a newer one of the same target: still listed, dimmed (its actions stay clear). */
+.fut-sp-list .fut-sp-row.old > .fut-sp-c:not(:last-child) { opacity: 0.55; }
 #fut-spypanel .fut-sp-sim { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
@@ -13676,7 +13698,8 @@ td.spark-cell { width: 90px; }
     toggle.type = "button";
     toggle.dataset.focus = "title";
     toggle.setAttribute("aria-expanded", String(view2.open));
-    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el9("b", "", t("spy.title")), el9("span", "", t("spy.sub", { n: rows.length, loot: fmt(rows.reduce((s, r) => s + r.lootRes, 0)) })));
+    const lootOf = (list2) => list2.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
+    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el9("b", "", t("spy.title")), el9("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
     head.append(toggle);
     if (view2.open) {
@@ -13764,8 +13787,9 @@ td.spark-cell { width: 90px; }
       const raid = raids.get(`${e.coords}|${e.moon ? "m" : "p"}`);
       const raidState = raid?.going ? "going" : raid?.back ? "back" : "";
       const raidText = !raid ? "" : raid.going ? t(raid.going === 1 ? "spy.raidGoingOne" : "spy.raidGoing", { n: raid.going, time: clock2(raid.first) }) : raid.back ? t(raid.back === 1 ? "spy.raidBackOne" : "spy.raidBack", { n: raid.back }) : "";
-      const row2 = line([defended(r) ? "defended" : "", raidState ? `raid-${raidState}` : ""].filter(Boolean).join(" "));
-      const open2 = expanded.has(e.key);
+      const row2 = line([defended(r) ? "defended" : "", raidState ? `raid-${raidState}` : "", r.latest ? "" : "old"].filter(Boolean).join(" "));
+      if (!r.latest) row2.title = t("spy.older");
+      const open2 = expanded.has(e.id);
       const from = here ?? r.base;
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
       const cellOf = {
@@ -13830,11 +13854,11 @@ td.spark-cell { width: 90px; }
       };
       const acts = el9("div", "fut-sp-c fut-sp-acts");
       const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
-        if (open2) expanded.delete(e.key);
-        else expanded.add(e.key);
+        if (open2) expanded.delete(e.id);
+        else expanded.add(e.id);
         mountSpyPanel(o);
       });
-      more.dataset.focus = `more-${e.key}`;
+      more.dataset.focus = `more-${e.id}`;
       more.setAttribute("aria-expanded", String(open2));
       more.setAttribute("aria-controls", `fut-sp-w-${index}`);
       acts.append(more);
@@ -13882,23 +13906,23 @@ td.spark-cell { width: 90px; }
             mountSpyPanel(o);
           });
         });
-        b.dataset.focus = `ptre-${e.key}`;
+        b.dataset.focus = `ptre-${e.id}`;
         if (state?.busy) b.setAttribute("aria-busy", "true");
         acts.append(b);
       }
       acts.append(iconButton3("fut-sp-del", "trash", t(e.shared ? "spy.removeShared" : "spy.remove"), () => {
-        store.set(SPY_DISMISSED_KEY, dismissSpy(store.get(SPY_DISMISSED_KEY, {}), e.key, e.at, Date.now()));
-        const b = store.get(SPY_BOARD_KEY, {});
-        delete b[e.key];
+        store.set(SPY_DISMISSED_KEY, dismissSpy(store.get(SPY_DISMISSED_KEY, {}), e.id, e.at, Date.now()));
+        const b = byReport(store.get(SPY_BOARD_KEY, {}));
+        delete b[e.id];
         store.set(SPY_BOARD_KEY, b);
         deleteReportInGame(doc, e.id);
-        expanded.delete(e.key);
+        expanded.delete(e.id);
         const near = rows[index + 1] ?? rows[index - 1];
         mountSpyPanel(o);
         const panel2 = doc.getElementById(SPY_PANEL_ID);
-        (panel2?.querySelector(near ? `[data-focus="del-${near.entry.key}"]` : '[data-focus="title"]') ?? panel2?.querySelector('[data-focus="title"]'))?.focus();
+        (panel2?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel2?.querySelector('[data-focus="title"]'))?.focus();
       }));
-      acts.lastElementChild.setAttribute("data-focus", `del-${e.key}`);
+      acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
       const n = el9("div", "fut-sp-c fut-sp-n", String(index + 1));
       const cells = [n, ...view2.cols.map((c) => cellOf[c]()), acts];
       for (const c of cells) c.setAttribute("role", "cell");
@@ -13942,7 +13966,7 @@ td.spark-cell { width: 90px; }
     table.append(list);
     const foot = line("fut-sp-foot");
     foot.append(el9("div", "fut-sp-c"));
-    for (const key of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`, key === "loot" ? fmt(rows.reduce((s, r) => s + r.lootRes, 0)) : key === "target" ? t("spy.total") : ""));
+    for (const key of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`, key === "loot" ? fmt(lootOf(rows)) : key === "target" ? t("spy.total") : ""));
     foot.append(el9("div", "fut-sp-c"));
     table.append(foot);
     panel.append(table, el9("p", "fut-sp-note", t("spy.hint")));
