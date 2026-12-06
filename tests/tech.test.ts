@@ -247,6 +247,27 @@ describe('tech panel', () => {
     expect(pack().textContent).toBe('4,0 pacchetti');
   });
 
+  it('shows the Sensor Phalanx range now and at the level picked, the planned levels in the tooltip', () => {
+    const html = techPage({ id: 42, built: 10, shown: { metal: 20000, crystal: 40000, deuterium: 20000 } });
+    document.head.innerHTML = '<meta name="ogame-planet-coordinates" content="2:5:8">';
+    const { o, store } = setup(html);
+    store.set('planner', { 10: [{ id: 42, level: 11 }, { id: 42, level: 12 }, { id: 42, level: 13 }] });
+    document.getElementById('technologydetails_content')!.innerHTML = html;
+    renderTechPanel({ ...o, phalanx: () => ({ bonus: 0.2, systems: 499, round: true }) }, readTechDetails(document)!);
+    const phx = () => document.querySelector('.fut-tp-phx')!;
+    expect(phx().textContent).toBe('Raggio 118 → 144 sistemi');
+    const lines = phx().getAttribute('title')!.split('\n');
+    expect(lines[0]).toBe('Sistemi che la falange vede da 2:5:8, a sinistra e a destra:');
+    expect(lines[1]).toBe('Esploratore: raggio +20%');
+    expect(lines[2]).toBe('Liv. 10: ±118 sistemi (2:386–499 · 2:1–123) · ora');
+    expect(lines[3]).toBe('Liv. 11: ±144 sistemi (2:360–499 · 2:1–149)');
+    expect(lines.slice(4).map((l) => l.split(':')[0])).toEqual(['Liv. 12', 'Liv. 13']);
+    expect(lines[5]).toMatch(/ · nel piano$/);
+    // Not the phalanx, or no galaxy shape: no chip.
+    renderTechPanel(o, readTechDetails(document)!);
+    expect(document.querySelector('.fut-tp-phx')).toBeNull();
+  });
+
   it('prints the hour the build would end if started now, for the range too', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 28, 12, 0));
