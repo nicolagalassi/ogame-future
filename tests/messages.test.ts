@@ -216,7 +216,7 @@ describe('inbox page, list view', () => {
     document.body.append(el);
     const store = new Store(new MemoryStore(), 'test');
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
-    expect(Object.keys(store.get('spy.board', {}))).toEqual(['1:476:7']);
+    expect(Object.keys(store.get('spy.board', {}))).toEqual(['30']);
     expect(store.get('ptre.astro', {})).toEqual({});
     // The spy table above the list says it all: no summary on the spy report itself.
     expect(el.querySelector('.fut-msg')).toBeNull();
@@ -350,14 +350,14 @@ describe('reports shared by the alliance', () => {
     document.body.innerHTML = '<div data-subtab-id="11" class="active"></div>';
     document.body.append(msg('40', spyAttrs));
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
-    expect(store.get<Record<string, { shared?: boolean }>>(SPY_BOARD_KEY, {})['1:476:7']?.shared).toBe(true);
+    expect(store.get<Record<string, { shared?: boolean }>>(SPY_BOARD_KEY, {})['40']?.shared).toBe(true);
     // A report already on the board (read before as your own) gets the mark when met in the shared tab.
     const board = store.get<Record<string, { shared?: boolean }>>(SPY_BOARD_KEY, {});
-    delete board['1:476:7']!.shared;
+    delete board['40']!.shared;
     store.set(SPY_BOARD_KEY, board);
     document.querySelector('.msg')!.removeAttribute('data-fut-done');
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
-    expect(store.get<Record<string, { shared?: boolean }>>(SPY_BOARD_KEY, {})['1:476:7']?.shared).toBe(true);
+    expect(store.get<Record<string, { shared?: boolean }>>(SPY_BOARD_KEY, {})['40']?.shared).toBe(true);
   });
 });
 
@@ -587,20 +587,22 @@ describe('reports shared by the alliance', () => {
 });
 
 describe('spy reports taken off the table', () => {
-  it('stay off when the inbox is read again (older or same report), come back with a newer one', async () => {
+  it('stay off when the inbox is read again, the other reports of that target stay on', async () => {
     const { dismissSpy, rememberSpies } = await import('../src/engines/raids');
     const report = (at: number) => ({ kind: 'spy', id: String(at), at, coords: '1:2:3', moon: false, playerId: 5, playerName: 'Bob', statuses: [], activity: 60, res: { metal: 1, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, counter: false, apiKey: 'k' }) as never;
     const now = 1_000_000;
-    let dismissed = dismissSpy({ '9:9:9': now - 80 * 3_600_000 }, '1:2:3', 900_000, now);
-    // An old removal past the board's age is forgotten.
-    expect(dismissed).toEqual({ '1:2:3': 900_000 });
+    // One report removed: only that one stays off; an old removal past the board's age is forgotten.
+    let dismissed = dismissSpy({ '9:9:9': now - 80 * 3_600_000 }, '900000', 900_000, now);
+    expect(dismissed).toEqual({ '900000': 900_000 });
     const board = {};
-    expect(rememberSpies(board, [report(900_000), report(800_000)], now, false, dismissed)).toBe(0);
-    expect(board).toEqual({});
-    rememberSpies(board, [report(950_000)], now, false, dismissed);
-    expect(Object.keys(board)).toEqual(['1:2:3']);
-    dismissed = dismissSpy(dismissed, '1:2:3', 100, now);
-    expect(dismissed['1:2:3']).toBe(900_000);
+    expect(rememberSpies(board, [report(900_000), report(800_000), report(950_000)], now, false, dismissed)).toBe(2);
+    expect(Object.keys(board).sort()).toEqual(['800000', '950000']);
+    // A removal saved before 2026-12-06 is by target: its reports up to then stay off, a newer one comes in.
+    dismissed = { '1:2:3': 900_000 };
+    const legacy = {};
+    rememberSpies(legacy, [report(900_000), report(800_000), report(950_000)], now, false, dismissed);
+    expect(Object.keys(legacy)).toEqual(['950000']);
+    expect(dismissSpy(dismissed, '1:2:3', 100, now)['1:2:3']).toBe(900_000);
   });
 
   it('the game delete button of that one message is pressed; shared or not on the page: none', async () => {

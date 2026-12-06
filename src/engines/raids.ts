@@ -1,6 +1,8 @@
 /**
- * Spy board: the newest espionage report per target, and how much each target is worth per
- * hour of flight from the player's nearest planet or moon. Pure functions: no DOM, no network.
+ * Spy board: every espionage report of the last three days, one row each (Nicola, 2026-12-06: «it is a list of
+ * the spies, show them all»), and how much each target is worth per hour of flight from the player's nearest
+ * planet or moon. A report superseded by a newer one of the same target stays, marked as not the latest.
+ * Pure functions: no DOM, no network.
  *
  * Flight maths as the game (and OGLight) do it: distance by galaxy / system / position,
  * duration = 10 + 3500 * (100 / percent) * sqrt(10 * distance / speed), divided by the fleet speed
@@ -9,8 +11,9 @@
 import type { SpyMessage } from '../data/messages';
 
 export interface SpyEntry {
-  /** "g:s:p" plus ":m" for a moon. */
+  /** The target: "g:s:p" plus ":m" for a moon. */
   key: string;
+  /** The report's message id: the board's key since 2026-12-06 (before, the target was). */
   id: string;
   at: number;
   coords: string;
@@ -33,7 +36,19 @@ export interface SpyEntry {
   defense?: Record<string, number>;
 }
 
+/** Report id → report. Boards saved before 2026-12-06 are keyed by target: `byReport` rekeys them. */
 export type SpyBoard = Record<string, SpyEntry>;
+
+/** Keys every entry by its report id, in place (a board saved by target keeps working). */
+export function byReport(board: SpyBoard): SpyBoard {
+  for (const [k, e] of Object.entries(board)) {
+    if (!e.id || k === e.id) continue;
+    delete board[k];
+    const known = board[e.id];
+    if (!known || known.at < e.at) board[e.id] = e;
+  }
+  return board;
+}
 
 export const SPY_BOARD_KEY = 'spy.board';
 /** Reports older than this leave the board: the target has moved on. */
@@ -42,14 +57,15 @@ export const SPY_MAX_AGE = 72 * 3_600_000;
 export const spyKey = (coords: string, moon: boolean) => `${coords}${moon ? ':m' : ''}`;
 
 /**
- * Targets the player took off the table: target key → time of the report removed. A report of that
- * target no newer than it is not brought back when the inbox is read again (an older report, one on
- * another page, a shared one or a delete the game refused); a newer probe brings the target back.
+ * Reports the player took off the table: report id → its time (kept as long as the board keeps reports), so
+ * a re-read of the inbox (another page, the shared tab, a delete the game refused) does not bring it back.
+ * Removals saved before 2026-12-06 are by target (target key → time of its newest report): reports of that
+ * target no newer than it stay off.
  */
 export const SPY_DISMISSED_KEY = 'spy.dismissed';
 export type SpyDismissed = Record<string, number>;
 
-/** Notes a removed target (the newest removal wins) and forgets removals older than the board keeps reports. */
+/** Notes a removed report (or, before 2026-12-06, target) and forgets removals older than the board keeps reports. */
 export function dismissSpy(dismissed: SpyDismissed, key: string, at: number, now: number): SpyDismissed {
   const out: SpyDismissed = {};
   for (const [k, t] of Object.entries(dismissed)) if (now - t <= SPY_MAX_AGE) out[k] = t;
@@ -57,23 +73,24 @@ export function dismissSpy(dismissed: SpyDismissed, key: string, at: number, now
   return out;
 }
 
-/** Adds reports (newest per target wins), drops old ones. Returns how many entries changed. */
+/** Adds every report not on the board yet, drops old ones. Returns how many entries changed. */
 export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: number, shared = false, dismissed: SpyDismissed = {}): number {
   let changed = 0;
+  byReport(board);
   for (const r of reports) {
-    if (r.counter || !r.playerId) continue;
+    if (r.counter || !r.playerId || !r.id) continue;
     const key = spyKey(r.coords, r.moon);
-    // Taken off the table by the player: only a newer report brings the target back.
-    if ((dismissed[key] ?? -1) >= r.at) continue;
-    const known = board[key];
+    // Taken off the table by the player: this report, or (removals saved before 2026-12-06) its target up to then.
+    if (dismissed[r.id] !== undefined || (dismissed[key] ?? -1) >= r.at) continue;
+    const known = board[r.id];
     // The same report met again in the shared tab: it was an alliance member's probe.
-    if (known && known.id === r.id && shared && !known.shared) {
+    if (known && shared && !known.shared) {
       known.shared = true;
       changed++;
     }
     // Same report seen again: skip, unless the stored copy predates the API key.
-    if (known && (known.at > r.at || (known.at === r.at && (known.apiKey || !r.apiKey)))) continue;
-    board[key] = {
+    if (known && (known.apiKey || !r.apiKey)) continue;
+    board[r.id] = {
       key, id: r.id, at: r.at, coords: r.coords, moon: r.moon, playerId: r.playerId, playerName: r.playerName, statuses: r.statuses,
       activity: r.activity, res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium }, loot: r.loot, fleetValue: r.fleetValue, defValue: r.defValue, apiKey: r.apiKey,
       ...(shared ? { shared: true } : {}),
@@ -144,10 +161,17 @@ export interface TargetRow {
   /** Loot MSU per hour of the round trip, null when the flight time is unknown. */
   msuPerHour: number | null;
   ageMinutes: number;
+  /** The newest report of its target on the board: only these count in the totals. */
+  latest: boolean;
 }
 
 /** Rows for the board: loot, cargo ships needed, nearest base and value per hour of flight. */
 export function targetRows(board: SpyBoard, bases: Base[], o: { capacity: number; speed: number; universe: Universe; now: number }): TargetRow[] {
+  const newest = new Map<string, SpyEntry>();
+  for (const e of Object.values(board)) {
+    const n = newest.get(e.key);
+    if (!n || e.at > n.at || (e.at === n.at && e.id > n.id)) newest.set(e.key, e);
+  }
   return Object.values(board).map((entry) => {
     const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
     const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
@@ -162,6 +186,7 @@ export function targetRows(board: SpyBoard, bases: Base[], o: { capacity: number
       flight,
       msuPerHour: flight ? lootMsu / ((2 * flight) / 3600) : null,
       ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 60_000)),
+      latest: newest.get(entry.key) === entry,
     };
   });
 }

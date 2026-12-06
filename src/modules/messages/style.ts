@@ -243,6 +243,8 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
 .fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
 .fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
+/* A report superseded by a newer one of the same target: still listed, dimmed (its actions stay clear). */
+.fut-sp-list .fut-sp-row.old > .fut-sp-c:not(:last-child) { opacity: 0.55; }
 #fut-spypanel .fut-sp-sim { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { color: var(--sim); }
 #fut-spypanel .fut-sp-ptre { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }

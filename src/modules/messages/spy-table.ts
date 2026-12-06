@@ -17,7 +17,7 @@ import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import type { LfBonuses } from '../../data/bonuses';
-import { dismissSpy, raidWaves, SPY_BOARD_KEY, SPY_DISMISSED_KEY, targetRows, type Base, type SpyBoard, type SpyDismissed, type SpyEntry, type TargetRow, type Universe } from '../../engines/raids';
+import { byReport, dismissSpy, raidWaves, SPY_BOARD_KEY, SPY_DISMISSED_KEY, targetRows, type Base, type SpyBoard, type SpyDismissed, type SpyEntry, type TargetRow, type Universe } from '../../engines/raids';
 import { teamKeyOf } from '../../data/ptre';
 import { OSYNC_SENT_KEY, osyncConnected } from '../../data/ostats-sync';
 import { EVENTS_KEY, raidsByPlace, type Events } from '../../data/events';
@@ -271,7 +271,9 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   toggle.type = 'button';
   toggle.dataset.focus = 'title';
   toggle.setAttribute('aria-expanded', String(view.open));
-  toggle.append(icon(doc, 'chevron', 12, 'fut-sp-chev'), el('b', '', t('spy.title')), el('span', '', t('spy.sub', { n: rows.length, loot: fmt(rows.reduce((s, r) => s + r.lootRes, 0)) })));
+  // Every report has its row; the loot counts each target once, from its newest report.
+  const lootOf = (list: TargetRow[]) => list.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
+  toggle.append(icon(doc, 'chevron', 12, 'fut-sp-chev'), el('b', '', t('spy.title')), el('span', '', t('spy.sub', { n: rows.length, loot: fmt(lootOf(rows)) })));
   toggle.addEventListener('click', () => redraw({ open: !view.open }));
   head.append(toggle);
   if (view.open) {
@@ -370,8 +372,10 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
         : raid.back
           ? t(raid.back === 1 ? 'spy.raidBackOne' : 'spy.raidBack', { n: raid.back })
           : '';
-    const row = line([defended(r) ? 'defended' : '', raidState ? `raid-${raidState}` : ''].filter(Boolean).join(' '));
-    const open = expanded.has(e.key);
+    const row = line([defended(r) ? 'defended' : '', raidState ? `raid-${raidState}` : '', r.latest ? '' : 'old'].filter(Boolean).join(' '));
+    // A newer report of the same target is on the table: this one is shown, dimmed, and left out of the total.
+    if (!r.latest) row.title = t('spy.older');
+    const open = expanded.has(e.id);
     const from = here ?? r.base;
     // The game's Fleet page towards this target, attack mission; `n` ships of `id` only from the raid links.
     const attackUrl = (n: number, id: number) =>
@@ -444,11 +448,11 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
     // Actions as icons: raid details, attack, simulate, remove.
     const acts = el('div', 'fut-sp-c fut-sp-acts');
     const more = iconButton('fut-sp-more', 'more', t('spy.waves'), () => {
-      if (open) expanded.delete(e.key);
-      else expanded.add(e.key);
+      if (open) expanded.delete(e.id);
+      else expanded.add(e.id);
       mountSpyPanel(o);
     });
-    more.dataset.focus = `more-${e.key}`;
+    more.dataset.focus = `more-${e.id}`;
     more.setAttribute('aria-expanded', String(open));
     more.setAttribute('aria-controls', `fut-sp-w-${index}`);
     acts.append(more);
@@ -507,25 +511,25 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
           mountSpyPanel(o);
         });
       });
-      b.dataset.focus = `ptre-${e.key}`;
+      b.dataset.focus = `ptre-${e.id}`;
       if (state?.busy) b.setAttribute('aria-busy', 'true');
       acts.append(b);
     }
     acts.append(iconButton('fut-sp-del', 'trash', t(e.shared ? 'spy.removeShared' : 'spy.remove'), () => {
       // First locally, so a re-read of the inbox (the game's delete changes it) cannot bring the row back.
-      store.set(SPY_DISMISSED_KEY, dismissSpy(store.get<SpyDismissed>(SPY_DISMISSED_KEY, {}), e.key, e.at, Date.now()));
-      const b = store.get<SpyBoard>(SPY_BOARD_KEY, {});
-      delete b[e.key];
+      store.set(SPY_DISMISSED_KEY, dismissSpy(store.get<SpyDismissed>(SPY_DISMISSED_KEY, {}), e.id, e.at, Date.now()));
+      const b = byReport(store.get<SpyBoard>(SPY_BOARD_KEY, {}));
+      delete b[e.id];
       store.set(SPY_BOARD_KEY, b);
       deleteReportInGame(doc, e.id);
-      expanded.delete(e.key);
+      expanded.delete(e.id);
       // Keep the keyboard in the table: the next target's remove button, else the previous, else the title.
       const near = rows[index + 1] ?? rows[index - 1];
       mountSpyPanel(o);
       const panel = doc.getElementById(SPY_PANEL_ID);
-      (panel?.querySelector<HTMLElement>(near ? `[data-focus="del-${near.entry.key}"]` : '[data-focus="title"]') ?? panel?.querySelector<HTMLElement>('[data-focus="title"]'))?.focus();
+      (panel?.querySelector<HTMLElement>(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel?.querySelector<HTMLElement>('[data-focus="title"]'))?.focus();
     }));
-    acts.lastElementChild!.setAttribute('data-focus', `del-${e.key}`);
+    acts.lastElementChild!.setAttribute('data-focus', `del-${e.id}`);
 
     const n = el('div', 'fut-sp-c fut-sp-n', String(index + 1));
     const cells = [n, ...view.cols.map((c) => cellOf[c]()), acts];
@@ -576,7 +580,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   // Total of the loot under its column.
   const foot = line('fut-sp-foot');
   foot.append(el('div', 'fut-sp-c'));
-  for (const key of view.cols) foot.append(el('div', `fut-sp-c${RIGHT.includes(key) ? ' fut-sp-r' : ''}`, key === 'loot' ? fmt(rows.reduce((s, r) => s + r.lootRes, 0)) : key === 'target' ? t('spy.total') : ''));
+  for (const key of view.cols) foot.append(el('div', `fut-sp-c${RIGHT.includes(key) ? ' fut-sp-r' : ''}`, key === 'loot' ? fmt(lootOf(rows)) : key === 'target' ? t('spy.total') : ''));
   foot.append(el('div', 'fut-sp-c'));
   table.append(foot);
   panel.append(table, el('p', 'fut-sp-note', t('spy.hint')));
