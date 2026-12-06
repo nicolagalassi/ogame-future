@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.13.0
+// @version      1.13.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -11821,8 +11821,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         const time = doc.querySelector(`time.${cls}${id}`);
         if (!time || seen2.has(time)) continue;
         seen2.add(time);
-        const details = time.closest(".productionDetails");
-        const name = details?.querySelector(".productionName")?.childNodes[0]?.textContent?.trim() ?? "";
+        const details = time.closest(".productionDetails") ?? time.closest(".planetQueues");
+        const name = (details?.querySelector(".productionName") ?? details?.querySelector(".researchName"))?.childNodes[0]?.textContent?.trim() ?? "";
         const level2 = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
         const end = Number(time.getAttribute("data-end")) * 1e3;
         if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level: level2, end, mecha } : { kind, name, level: level2, end });
