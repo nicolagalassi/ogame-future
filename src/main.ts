@@ -63,7 +63,7 @@ import { estimateResources } from './engines/resources';
 import { JOURNAL_KEY, periodRange, sourceTotals, type Journal } from './engines/expeditions';
 import { isMessagesPage, ownPlayerId } from './data/messages';
 import { watchMessages } from './modules/messages';
-import { mountSpyPanel } from './modules/messages/spy-table';
+import { mountSpyPanel, universeOf } from './modules/messages/spy-table';
 import { openJournal } from './modules/messages/journal-view';
 import { isHighscorePage, watchHighscore } from './modules/highscore';
 import { bellButton, clockOffset, startReminders, watchEventList } from './modules/reminders';
@@ -79,6 +79,7 @@ import { applyTheme, isThemeId, THEME_KEY, type ThemeId } from './themes';
 import { markFirstRun, showWelcome, welcomeDue } from './modules/welcome';
 import { SIM_KEY, simTool } from './engines/sim-links';
 import { metalPerDay } from './engines/account';
+import { discovererPhalanxBonus } from './engines/phalanx';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
 
 /**
@@ -552,6 +553,12 @@ async function bootstrap(): Promise<void> {
   // Building, research, shipyard and defence pages: cost panel and construction plan.
   if (currentId) safely('tech', () => {
     const techOptions = { doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(), metalPerDay: () => metalPerDay(snapshot),
+      // Sensor Phalanx range: the Discoverer's bonus with its Kaelesh enhancement, and the galaxy's shape (no network call).
+      phalanx: () => {
+        const u = universeOf(document, store.get<ServerData | null>(SERVER_DATA_KEY, null));
+        const discoverer = document.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute('content') === '3';
+        return { bonus: discovererPhalanxBonus(discoverer, store.get<LfBonuses | null>(LF_BONUS_KEY, null)?.classBooster?.['3'] ?? 0), systems: u.systems, round: u.donutSystem };
+      },
       // Research network: lab levels from the last sync (no network call here).
       labs: () => {
         const planets = (snapshot?.bodies ?? []).filter((b) => b.type === 'planet');

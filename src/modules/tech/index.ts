@@ -13,9 +13,11 @@
 import { rememberTechIcons } from '../../data/tech-icons';
 import { iasProduction } from '../../engines/orion';
 import { metalPackages, msu } from '../../engines/account';
+import { phalanxRange, phalanxSpans } from '../../engines/phalanx';
 
 /** The interstellar anomaly scanner (Project Orion). */
 const IAS = 45;
+const PHALANX = 42;
 import { icon } from '../../core/icons';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
@@ -59,6 +61,8 @@ export interface TechOptions {
   labs?: () => { here: number; others: number[]; irn: number } | null;
   /** The account's metal production per day (last sync): the value of a Metal Package. */
   metalPerDay?: () => number | null;
+  /** Sensor Phalanx: the player's range bonus (Discoverer) and the galaxy's shape. */
+  phalanx?: () => { bonus: number; systems: number; round: boolean } | null;
   /** The technology list arrives after the page, inside a tab (Project Orion's control centre). */
   late?: boolean;
 }
@@ -150,6 +154,7 @@ const ICON = {
   start: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
   sat: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2 9h5v6H2zM17 9h5v6h-5zM7 12h2M15 12h2M12 9V5"/></svg>',
   lab: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>',
+  radar: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>',
   pack: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>',
   pop: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8M18.5 15c1.5.9 2.3 2.6 2.6 5"/></svg>',
 };
@@ -316,6 +321,32 @@ function takeAskedSatellites(doc: Document): number | null {
  * else a plain link to that page) and types N there.
  * Null when none are needed.
  */
+/**
+ * Sensor Phalanx: the systems it sees from this moon now, and at the level picked; the tooltip lists every
+ * level from the built one to the highest of the picked one and this moon's plan (asked by Nicola, 2026-12-06).
+ */
+function phalanxChip(o: TechOptions, built: number, to: number): HTMLElement | null {
+  const shape = o.phalanx?.();
+  const coords = o.doc.querySelector('meta[name="ogame-planet-coordinates"]')?.getAttribute('content')?.split(':').map(Number) ?? [];
+  const [galaxy, system] = coords;
+  if (!shape || !galaxy || !system) return null;
+  const planned = Math.max(0, ...(loadPlan(o.store)[String(o.bodyId)] ?? []).filter((x) => x.id === PHALANX).map((x) => x.level ?? 0));
+  const last = Math.max(to, planned);
+  const range = (level: number) => phalanxRange(level, shape.bonus);
+  const spans = (level: number) => phalanxSpans(system, range(level), shape.systems, shape.round).map((x) => `${galaxy}:${x.from}–${x.to}`).join(' · ');
+  const lines = [o.t('tech.phalanx', { coords: coords.join(':') })];
+  if (shape.bonus > 0) lines.push(o.t('tech.phalanxBonus', { pct: Math.round(shape.bonus * 100) }));
+  // From the built level up; a long plan shows its first and last levels only.
+  const levels = Array.from({ length: last - built + 1 }, (_, i) => built + i).filter((l) => l > 0);
+  const shown = levels.length > 12 ? [...levels.slice(0, 10), levels[levels.length - 1]!] : levels;
+  for (const l of shown) {
+    const tag = l === built ? o.t('tech.phalanxNow') : l > to ? o.t('tech.phalanxPlan') : '';
+    lines.push(`${o.t('tech.phalanxLevel', { level: l })}: ${o.t('tech.phalanxSystems', { n: range(l) })} (${spans(l)})${tag ? ` · ${tag}` : ''}`);
+  }
+  const text = o.t('tech.phalanxShort', { from: range(built), to: range(to) });
+  return chip(o.doc, ICON.radar, text, lines.join('\n'), 'fut-tp-phx');
+}
+
 /** Research: the lab levels that work on it here, this lab plus the ones the network links. */
 function labChip(o: TechOptions, id: number): HTMLElement | null {
   if (techKind(id) !== 'research') return null;
@@ -479,6 +510,10 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
       }
       const net = labChip(o, details.id);
       if (net) row.append(net);
+      if (details.id === PHALANX) {
+        const phx = phalanxChip(o, start.level - 1, to);
+        if (phx) row.append(phx);
+      }
       // Anomaly scanner: the lithium per hour the levels picked add while converting (community formula).
       if (details.id === IAS) {
         const eco = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute('content')) || 1;

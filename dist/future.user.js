@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.11.3
+// @version      1.12.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2900,6 +2900,13 @@
     "orion.lowRoll": "se esce basso ≈{v}",
     "orion.lowRollHint": "Combattimento: al riscatto si prende tutto oppure il 37,5% delle ricompense (le consegne danno sempre tutto). Dato della community, verificato dal diario Orion.",
     "orion.lowRolls": "esiti bassi",
+    "tech.phalanxShort": "Raggio {from} → {to} sistemi",
+    "tech.phalanx": "Sistemi che la falange vede da {coords}, a sinistra e a destra:",
+    "tech.phalanxBonus": "Esploratore: raggio +{pct}%",
+    "tech.phalanxLevel": "Liv. {level}",
+    "tech.phalanxSystems": "±{n} sistemi",
+    "tech.phalanxNow": "ora",
+    "tech.phalanxPlan": "nel piano",
     "tech.iasShort": "Litio +{v}/h",
     "tech.ias": "Produzione di litio di questo scanner durante la conversione: {from}/h → {to}/h al livello {level} (formula della community: 15,36 × L × 1,1^L × velocità economica)",
     "orion.simOpen": "Simula questa ondata in {tool} (nuova scheda): tu attacchi, l’anomalia difende con navi e difese; aggiungi le tue navi nel simulatore",
@@ -4277,6 +4284,13 @@
     "orion.lowRoll": "low roll ≈{v}",
     "orion.lowRollHint": "Combat: a collection pays everything or 37.5% of the rewards (deliveries always pay everything). Community figure, checked by the Orion journal.",
     "orion.lowRolls": "low rolls",
+    "tech.phalanxShort": "Range {from} → {to} systems",
+    "tech.phalanx": "Systems the phalanx sees from {coords}, left and right:",
+    "tech.phalanxBonus": "Discoverer: range +{pct}%",
+    "tech.phalanxLevel": "Lv. {level}",
+    "tech.phalanxSystems": "±{n} systems",
+    "tech.phalanxNow": "now",
+    "tech.phalanxPlan": "in the plan",
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithium production of this scanner while converting: {from}/h → {to}/h at level {level} (community formula: 15.36 × L × 1.1^L × economy speed)",
     "orion.simOpen": "Simulate this wave in {tool} (new tab): you attack, the anomaly defends with its ships and defences; add your ships in the simulator",
@@ -5654,6 +5668,13 @@
     "orion.lowRoll": "si tirage bas ≈{v}",
     "orion.lowRollHint": "Combat : un rachat paie tout ou 37,5 % des récompenses (les livraisons paient toujours tout). Donnée de la communauté, vérifiée par le journal Orion.",
     "orion.lowRolls": "tirages bas",
+    "tech.phalanxShort": "Portée {from} → {to} systèmes",
+    "tech.phalanx": "Systèmes que la phalange voit depuis {coords}, à gauche et à droite :",
+    "tech.phalanxBonus": "Explorateur : portée +{pct} %",
+    "tech.phalanxLevel": "Niv. {level}",
+    "tech.phalanxSystems": "±{n} systèmes",
+    "tech.phalanxNow": "maintenant",
+    "tech.phalanxPlan": "dans le plan",
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Production de lithium de ce scanner pendant la conversion : {from}/h → {to}/h au niveau {level} (formule de la communauté : 15,36 × L × 1,1^L × vitesse économique)",
     "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : tu attaques, l’anomalie défend avec ses vaisseaux et ses défenses ; ajoute tes vaisseaux dans le simulateur",
@@ -7031,6 +7052,13 @@
     "orion.lowRoll": "bei niedrigem Wurf ≈{v}",
     "orion.lowRollHint": "Kampf: eine Einlösung zahlt alles oder 37,5 % der Belohnungen (Lieferungen zahlen immer alles). Community-Wert, vom Orion-Tagebuch geprüft.",
     "orion.lowRolls": "niedrige Würfe",
+    "tech.phalanxShort": "Reichweite {from} → {to} Systeme",
+    "tech.phalanx": "Systeme, die die Phalanx von {coords} aus sieht, links und rechts:",
+    "tech.phalanxBonus": "Entdecker: Reichweite +{pct}%",
+    "tech.phalanxLevel": "St. {level}",
+    "tech.phalanxSystems": "±{n} Systeme",
+    "tech.phalanxNow": "jetzt",
+    "tech.phalanxPlan": "im Plan",
     "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithiumproduktion dieses Scanners beim Umwandeln: {from}/h → {to}/h auf Stufe {level} (Community-Formel: 15,36 × L × 1,1^L × Wirtschaftsgeschwindigkeit)",
     "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): du greifst an, die Anomalie verteidigt mit Schiffen und Verteidigung; füge deine Schiffe im Simulator hinzu",
@@ -23385,6 +23413,19 @@ td.pos { color: var(--ok); }
     return null;
   }
 
+  // src/engines/phalanx.ts
+  var phalanxRange = (level2, bonus = 0) => level2 > 0 ? Math.floor((level2 * level2 - 1) * (1 + bonus)) : 0;
+  var discovererPhalanxBonus = (discoverer, enhancement = 0) => discoverer ? 0.2 * (1 + Math.max(0, enhancement)) : 0;
+  function phalanxSpans(system, range, systems, round) {
+    if (range * 2 + 1 >= systems) return [{ from: 1, to: systems }];
+    const from = system - range;
+    const to = system + range;
+    if (!round) return [{ from: Math.max(1, from), to: Math.min(systems, to) }];
+    if (from < 1) return [{ from: from + systems, to: systems }, { from: 1, to }];
+    if (to > systems) return [{ from, to: systems }, { from: 1, to: to - systems }];
+    return [{ from, to }];
+  }
+
   // src/engines/energy.ts
   var satelliteBase = (maxTemp) => Math.max(0, Math.floor((maxTemp + 140) / 6));
   var MINE_FACTOR = { 1: 10, 2: 10, 3: 20 };
@@ -23612,6 +23653,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
 
   // src/modules/tech/index.ts
   var IAS = 45;
+  var PHALANX = 42;
   var RES = [
     ["metal", "m"],
     ["crystal", "c"],
@@ -23682,6 +23724,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     start: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
     sat: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M2 9h5v6H2zM17 9h5v6h-5zM7 12h2M15 12h2M12 9V5"/></svg>',
     lab: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5.5 9.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>',
+    radar: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>',
     pack: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>',
     pop: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.8M18.5 15c1.5.9 2.3 2.6 2.6 5"/></svg>'
   };
@@ -23799,6 +23842,26 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const n = askedSatellites;
     askedSatellites = null;
     return n;
+  }
+  function phalanxChip(o, built, to) {
+    const shape = o.phalanx?.();
+    const coords = o.doc.querySelector('meta[name="ogame-planet-coordinates"]')?.getAttribute("content")?.split(":").map(Number) ?? [];
+    const [galaxy, system] = coords;
+    if (!shape || !galaxy || !system) return null;
+    const planned = Math.max(0, ...(loadPlan(o.store)[String(o.bodyId)] ?? []).filter((x) => x.id === PHALANX).map((x) => x.level ?? 0));
+    const last2 = Math.max(to, planned);
+    const range = (level2) => phalanxRange(level2, shape.bonus);
+    const spans = (level2) => phalanxSpans(system, range(level2), shape.systems, shape.round).map((x) => `${galaxy}:${x.from}–${x.to}`).join(" · ");
+    const lines = [o.t("tech.phalanx", { coords: coords.join(":") })];
+    if (shape.bonus > 0) lines.push(o.t("tech.phalanxBonus", { pct: Math.round(shape.bonus * 100) }));
+    const levels2 = Array.from({ length: last2 - built + 1 }, (_, i) => built + i).filter((l) => l > 0);
+    const shown3 = levels2.length > 12 ? [...levels2.slice(0, 10), levels2[levels2.length - 1]] : levels2;
+    for (const l of shown3) {
+      const tag = l === built ? o.t("tech.phalanxNow") : l > to ? o.t("tech.phalanxPlan") : "";
+      lines.push(`${o.t("tech.phalanxLevel", { level: l })}: ${o.t("tech.phalanxSystems", { n: range(l) })} (${spans(l)})${tag ? ` · ${tag}` : ""}`);
+    }
+    const text = o.t("tech.phalanxShort", { from: range(built), to: range(to) });
+    return chip(o.doc, ICON.radar, text, lines.join("\n"), "fut-tp-phx");
   }
   function labChip(o, id) {
     if (techKind(id) !== "research") return null;
@@ -23945,6 +24008,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         }
         const net = labChip(o, details.id);
         if (net) row2.append(net);
+        if (details.id === PHALANX) {
+          const phx = phalanxChip(o, start2.level - 1, to);
+          if (phx) row2.append(phx);
+        }
         if (details.id === IAS) {
           const eco = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content")) || 1;
           const from = iasProduction(start2.level - 1, eco);
@@ -27050,6 +27117,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         maxTemp: currentMaxTemperature(document),
         onPlanChange: () => draw(),
         metalPerDay: () => metalPerDay(snapshot),
+        // Sensor Phalanx range: the Discoverer's bonus with its Kaelesh enhancement, and the galaxy's shape (no network call).
+        phalanx: () => {
+          const u = universeOf(document, store.get(SERVER_DATA_KEY, null));
+          const discoverer = document.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute("content") === "3";
+          return { bonus: discovererPhalanxBonus(discoverer, store.get(LF_BONUS_KEY, null)?.classBooster?.["3"] ?? 0), systems: u.systems, round: u.donutSystem };
+        },
         // Research network: lab levels from the last sync (no network call here).
         labs: () => {
           const planets = (snapshot?.bodies ?? []).filter((b) => b.type === "planet");
