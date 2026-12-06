@@ -217,12 +217,22 @@ function chip(doc: Document, icon: string, text: string, title: string, cls = ''
 }
 
 /** What a cost is worth in Metal Packages (one day of the account's metal production each, at 3:2:1). */
-function packChip(o: TechOptions, cost: Cost): HTMLElement | null {
+function packChip(o: TechOptions, cost: Cost, gap: Cost | null): HTMLElement | null {
   const day = o.metalPerDay?.() ?? null;
   const n = day === null ? null : metalPackages(cost, day);
   if (n === null || day === null) return null;
-  const v = n < 0.05 ? `<${(0.1).toLocaleString(o.locale)}` : n.toLocaleString(o.locale, { maximumFractionDigits: n < 10 ? 1 : 0, minimumFractionDigits: n < 10 ? 1 : 0 });
-  return chip(o.doc, ICON.pack, o.t('tech.packsShort', { n: v }), o.t('tech.packs', { msu: groupInt(Math.round(msu(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) }), 'fut-tp-pack');
+  const fmt = (x: number) => (x < 0.05 ? `<${(0.1).toLocaleString(o.locale)}` : x.toLocaleString(o.locale, { maximumFractionDigits: x < 10 ? 1 : 0, minimumFractionDigits: x < 10 ? 1 : 0 }));
+  const v = fmt(n);
+  let text = o.t('tech.packsShort', { n: v });
+  let title = o.t('tech.packs', { msu: groupInt(Math.round(msu(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
+  // Beside the total (asked by Nicola, 2026-12-06): the part still missing on this planet, when there is one.
+  const short = gap ? msu(gap) : 0;
+  if (short > 0) {
+    const m = fmt(short / day);
+    text = o.t('tech.packsGapShort', { n: v, m });
+    title += `\n${o.t('tech.packsGap', { msu: groupInt(Math.round(short), o.locale), m })}`;
+  }
+  return chip(o.doc, ICON.pack, text, title, 'fut-tp-pack');
 }
 
 /** The build time, followed by the hour it would end if started now (read when the panel is drawn). */
@@ -476,7 +486,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         const gain = iasProduction(to, eco) - from;
         row.append(chip(doc, '', t('tech.iasShort', { v: formatUnits(gain, locale) }), t('tech.ias', { from: groupInt(from, locale), to: groupInt(from + gain, locale), level: to }), 'fut-tp-ias'));
       }
-      const pack = packChip(o, total);
+      const pack = packChip(o, total, have === null ? null : gap);
       if (pack) row.append(pack);
       if (start.discount > 0.0005) row.append(chip(doc, '', t('tech.discountShort', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t('tech.discount', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), 'fut-tp-disc'));
       box.replaceChildren(grid(o, view, have !== null), row);
@@ -531,7 +541,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         const sat = satelliteChip(o, 0, details.amountInput);
         if (sat) row.append(sat);
       }
-      const pack = packChip(o, total);
+      const pack = packChip(o, total, have === null ? null : gap);
       if (pack) row.append(pack);
       box.replaceChildren(grid(o, view, have !== null), row);
     };

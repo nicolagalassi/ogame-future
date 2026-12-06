@@ -226,7 +226,9 @@ describe('tech panel', () => {
     const { o } = setup(html);
     document.getElementById('technologydetails_content')!.innerHTML = html;
     const value = raw.metal + raw.crystal * 1.5;
-    renderTechPanel({ ...o, metalPerDay: () => value / 4 }, readTechDetails(document)!);
+    // A planet holding it all: only the total.
+    const rich = () => ({ metal: 1e13, crystal: 1e13, deuterium: 1e13 });
+    renderTechPanel({ ...o, have: rich, metalPerDay: () => value / 4 }, readTechDetails(document)!);
     const pack = () => document.querySelector('.fut-tp-pack')!;
     expect(pack().textContent).toBe('4,0 pacchetti');
     expect(pack().getAttribute('title')).toContain('Pacchetti Metallo');
@@ -237,6 +239,12 @@ describe('tech panel', () => {
     // No sync yet: no chip.
     renderTechPanel(o, readTechDetails(document)!);
     expect(document.querySelector('.fut-tp-pack')).toBeNull();
+    // Beside the total, the part still missing on the planet: half of it here; none with nothing read.
+    renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => ({ metal: raw.metal / 2, crystal: raw.crystal / 2, deuterium: 0 }) }, readTechDetails(document)!);
+    expect(pack().textContent).toBe('4,0 pacchetti · ne mancano 2,0');
+    expect(pack().getAttribute('title')).toContain('Mancano ');
+    renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => null }, readTechDetails(document)!);
+    expect(pack().textContent).toBe('4,0 pacchetti');
   });
 
   it('prints the hour the build would end if started now, for the range too', () => {
