@@ -5,6 +5,7 @@
  * Stored data only: no network, no game action.
  */
 import { formatUnits } from '../../core/format';
+import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
@@ -28,12 +29,17 @@ export const ORION_CSS = `
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
 .ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
 .ofilters input { width: 200px; }
-.otable th { cursor: pointer; white-space: nowrap; }
+/* Headers wrap at their spaces («Litio / pagato»): the figures under them are short. */
+.otable th { cursor: pointer; white-space: normal; vertical-align: bottom; line-height: 1.25; }
 .otable td { white-space: nowrap; }
+/* Many columns: a narrower gutter between them, so the table fits the window more often. */
+.otable th, .otable td { padding-left: 4px; padding-right: 4px; }
+.otype { display: inline-flex; gap: 3px; }
 .otable td.num, .otable th.num { text-align: right; font-family: var(--mono); }
 .otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: ${themed('glare')}; }
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
-.ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
+.ost { display: inline-flex; vertical-align: -2px; } .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
+.otable tr[title] { cursor: default; }
 .odel { padding: 0 6px; border: 0; background: none; color: #C06050; font-weight: 700; cursor: pointer; }
 .odel.armed { color: ${themed('glare')}; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
@@ -73,6 +79,15 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: strin
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+/** The game's anomaly type as a badge: its first word, cut to three letters when long («Battaglia» → «Bat»). */
+export const kindShort = (kind: string): string => {
+  const w = kind.trim().split(/[\s:]+/)[0] ?? '';
+  return w.length > 4 ? w.slice(0, 3) : w;
+};
+
+/** Running and collected as icons; expired a dash, not a cross: the row's × already deletes. */
+const STATUS_ICON: Partial<Record<string, 'clock' | 'check'>> = { running: 'clock', collected: 'check' };
 
 export const loadOrion = (store: Store): Archive => loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
 export const hasOrion = (store: Store): boolean => Object.keys(loadOrion(store).entries).length > 0 || loadOrion(store).fuel.length > 0;
@@ -269,14 +284,19 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     .filter((r) => (!q || `${r.name} ${r.coords}`.toLowerCase().includes(q)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
   const COLS: { k: string; label: string; num?: boolean; v: (r: Row) => number | string; show: (r: Row) => string | HTMLElement }[] = [
     { k: 'date', label: t('orion.col.spawned'), num: true, v: (r) => r.date, show: (r) => (r.date ? new Date(r.date).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') },
-    { k: 'name', label: t('orion.col.name'), v: (r) => r.name, show: (r) => r.name },
     { k: 'coords', label: t('orion.col.coords'), v: (r) => r.coords, show: (r) => r.coords },
     { k: 'level', label: t('orion.col.level'), num: true, v: (r) => r.level, show: (r) => (r.level ? String(r.level) : '') },
-    { k: 'stars', label: t('orion.col.stars'), num: true, v: (r) => r.stars, show: (r) => '★'.repeat(r.stars) },
-    { k: 'mode', label: t('orion.col.mode'), v: (r) => r.mode, show: (r) => { const s = h('span', `otag ${r.mode.toLowerCase()}`, r.mode); return r.mode ? s : ''; } },
-    { k: 'kind', label: t('orion.col.kind'), v: (r) => r.kind, show: (r) => r.kind },
+    { k: 'stars', label: t('orion.col.stars'), num: true, v: (r) => r.stars, show: (r) => (r.stars ? `${r.stars}★` : '') },
+    // Mode and type in one cell, two badges: «PvP» and the type cut short (full in the tooltip).
+    { k: 'kind', label: t('orion.col.kind'), v: (r) => `${r.mode} ${r.kind}`, show: (r) => {
+      if (!r.mode && !r.kind) return '';
+      const cell = h('span', 'otype');
+      if (r.mode) cell.append(h('span', `otag ${r.mode.toLowerCase()}`, r.mode));
+      if (r.kind) { const k = h('span', 'otag', kindShort(r.kind)); k.title = r.kind; cell.append(k); }
+      return cell;
+    } },
     { k: 'wave', label: t('orion.col.waves'), num: true, v: (r) => r.wave, show: (r) => (r.waves ? `${r.wave}/${r.waves}` : '') },
-    { k: 'status', label: t('orion.col.status'), v: (r) => r.status, show: (r) => h('span', `ost-${r.status}`, t(`orion.status.${r.status}`)) },
+    { k: 'status', label: t('orion.col.status'), v: (r) => r.status, show: (r) => { const s = h('span', `ost ost-${r.status}`); const word = t(`orion.status.${r.status}`); s.title = word; s.setAttribute('role', 'img'); s.setAttribute('aria-label', word); const ic = STATUS_ICON[r.status]; s.append(ic ? icon(document, ic, 14) : '–'); return s; } },
     { k: 'paid', label: t('orion.col.paid'), num: true, v: (r) => r.x.paid, show: (r) => (r.x.paid ? fmt(r.x.paid) : '') },
     { k: 'back', label: t('orion.col.back'), num: true, v: (r) => r.x.back, show: (r) => (r.x.back ? fmt(r.x.back) : '') },
     { k: 'gain', label: t('orion.rewardsK'), num: true, v: (r) => r.x.gain, show: (r) => (r.x.gain ? fmt(r.x.gain) : '') },
@@ -348,6 +368,8 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     table.append(hr);
     for (const r of rows) {
       const tr = h('tr');
+      // The name lives in the row's tooltip: the coordinates and the type already tell the anomalies apart.
+      if (r.name) tr.title = r.name;
       for (const col of cols) {
         const td = h('td', col.num ? 'num' : '');
         td.append(col.show(r));

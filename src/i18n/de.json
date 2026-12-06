@@ -927,7 +927,6 @@
   "orion.rowsHint": "Zeilenwerte = nur der gewählte Zeitraum",
   "orion.noneInPeriod": "In diesem Zeitraum ist keine Anomalie erschienen.",
   "orion.col.spawned": "Erschienen",
-  "orion.col.name": "Name",
   "orion.col.coords": "Koord.",
   "orion.col.level": "Stufe",
   "orion.col.stars": "Sterne",

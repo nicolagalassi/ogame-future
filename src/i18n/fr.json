@@ -927,7 +927,6 @@
   "orion.rowsHint": "chiffres de la ligne = période choisie seulement",
   "orion.noneInPeriod": "Aucune anomalie apparue dans cette période.",
   "orion.col.spawned": "Apparue",
-  "orion.col.name": "Nom",
   "orion.col.coords": "Coord.",
   "orion.col.level": "Niv.",
   "orion.col.stars": "Étoiles",
