@@ -19,3 +19,14 @@ Segnalazione di Nicola: sulla tabella «Anomalie apparse» del diario non si tro
 
 ## Limite
 Nei browser con barre sovrapposte (Firefox su Linux con le barre GTK, telefoni) la barra appare solo mentre si scorre. Lì aiuta il taglio delle colonne vuote, e si scorre con il trascinamento o con Maiusc + rotella.
+
+## Seguito (1.13.5)
+Nicola: nel suo caso non bastava; propone il nome nel tooltip, il tipo come badge abbreviato e lo stato più compatto.
+- Colonna Nome tolta: il nome è il tooltip della riga (la ricerca lo trova ancora). Chiave `orion.col.name` tolta dalle quattro lingue.
+- Modalità e Tipo in una sola cella con due badge, «PvP» e il tipo abbreviato («Battaglia» → «Bat»). Il tipo intero è nel tooltip del badge. `kindShort` prende la prima parola e la taglia a tre lettere quando supera le quattro.
+- Stato come icona: orologio per in corso, spunta per riscattata, trattino per scaduta (non una ×, che a fine riga cancella). La parola è nel tooltip e nell'`aria-label`.
+- Stelle «4★» invece di «★★★★».
+- Titoli delle colonne a capo sugli spazi.
+- Margini laterali delle celle da 6 a 4px.
+- Misura del caso peggiore, con tutte le colonne valorizzate (simulato nel DOM): prima 1121px, poi 859px, ora 804px su 804. Su PC entra senza scorrere.
+- Screenshot del Chrome dev ancora bloccati. Ho controllato a occhio una copia del riquadro, aperta in Chrome headless a 900 e 390px.

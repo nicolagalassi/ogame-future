@@ -927,7 +927,6 @@
   "orion.rowsHint": "row figures = chosen period only",
   "orion.noneInPeriod": "No anomaly appeared in this period.",
   "orion.col.spawned": "Appeared",
-  "orion.col.name": "Name",
   "orion.col.coords": "Coords",
   "orion.col.level": "Lvl",
   "orion.col.stars": "Stars",
