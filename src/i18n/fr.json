@@ -1375,7 +1375,7 @@
   "theme.plancia": "Plateau",
   "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs, zones en filet.",
+  "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs.",
   "theme.nebula": "Nébuleuse",
   "theme.nebula.desc": "Une nuit violette : une lueur sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
   "theme.neon": "Néon",

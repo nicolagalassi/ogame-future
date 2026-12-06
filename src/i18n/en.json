@@ -1375,7 +1375,7 @@
   "theme.plancia": "Board",
   "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners, hairline zones.",
+  "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners.",
   "theme.nebula": "Nebula",
   "theme.nebula.desc": "A violet night: a soft glow on the title band, round zones, soft letters, a solid violet button.",
   "theme.neon": "Neon",

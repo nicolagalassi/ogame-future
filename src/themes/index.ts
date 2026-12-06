@@ -40,7 +40,8 @@ const FONT_FACES = `${face('Future Rajdhani', rajdhani)}\n${face('Future Nunito'
 
 /**
  * Terminale: a phosphor screen, read in the dark. Monospace titles with a prompt before each zone title (its
- * one mark), square everything, zones framed by a hairline, tabs as plain labels underlined in phosphor.
+ * one mark), square everything, zones as fields one step lighter than the window, tabs as plain labels
+ * underlined in phosphor.
  * Nothing glows: the green is ink, not light.
  */
 const TERMINALE: ThemeValues = {
@@ -54,7 +55,7 @@ const TERMINALE: ThemeValues = {
   round: '0', 'panel-outline': '1px solid #27443C',
   'panel-fill': '#0B1513',
   'band-fill': 'linear-gradient(180deg, #0F221D, #0A1714)',
-  'zone-fill': '#0F1C19', 'zone-outline': '1px solid #1D332D',
+  'zone-fill': '#0F1C19',
   heading: MONO, 'heading-mark': '"> "',
   'tab-gap': '0', 'tab-radius': '0', 'tab-fill': 'transparent', 'tab-fill-on': 'rgba(62,230,193,0.1)', 'tab-mark': '-2px',
   'act-fill': 'transparent', 'act-text': '#3EE6C1', 'act-fill-hover': 'rgba(62,230,193,0.12)',
@@ -85,22 +86,23 @@ const NEBULA: ThemeValues = {
 };
 
 /**
- * Neon: a night arcade with the lights down. A navy window with hairline zones, Rajdhani titles, tabs as
- * pills, and one thing lit: the tab in use, ringed in cyan (its one mark, the only glow).
+ * Neon: a night arcade with the lights down. A navy window with zones one step lighter, links in pale blue
+ * beside the cyan, Rajdhani titles, tabs as pills, and one thing lit: the tab in use, ringed in cyan (its
+ * one mark, the only glow).
  */
 const NEON: ThemeValues = {
   bg: '#070B18', surface: '#0F1730', raised: '#0B1124', band: '#0C1430', 'band-2': '#131D40', 'band-hover': '#1B2856',
   line: '#1C2A50', 'line-soft': '#141F3E', faint: '#3A4A78', 'line-strong': '#25386A', 'line-hover': '#3D5A9A', 'accent-line': '#1592AE', hover: '#142043',
   text: '#EAF6FF', 'text-2': '#CFE0F5', label: '#A3B8D8', muted: '#97ADCF', quiet: '#8CA2C6', 'on-band': '#D4E4F7',
-  accent: '#22D3EE', 'accent-hi': '#7DEBFA', 'on-accent': '#03141C', 'accent-soft': '#0A2A3E', link: '#C08BFF', selection: '#1B4A6B',
+  accent: '#22D3EE', 'accent-hi': '#7DEBFA', 'on-accent': '#03141C', 'accent-soft': '#0A2A3E', link: '#9CC9F5', selection: '#1B4A6B',
   tile: '#6E8CC4', veil: '#060A16', signal: '#22D3EE', chip: '#131D40',
   'page-fill': 'linear-gradient(160deg, #0E1634, #080A1C)', 'page-heading': RAJDHANI,
   scrim: 'rgba(4,4,20,0.7)',
   'shadow-panel': '0 0 0 1px rgba(234,246,255,0.1), 0 24px 64px rgba(0,0,0,0.6)',
   round: '2',
-  'panel-fill': 'linear-gradient(180deg, #0C1330, #090E22)',
+  'panel-fill': '#0B1124',
   'band-fill': '#0D1533',
-  'zone-fill': '#0F1730', 'zone-radius': '12px', 'zone-outline': '1px solid rgba(234,246,255,0.08)',
+  'zone-fill': '#0F1730', 'zone-radius': '12px',
   heading: RAJDHANI,
   'tabs-pad': '8px 14px 10px', 'tab-gap': '6px', 'tab-radius': '999px', 'tab-fill': 'rgba(19,29,64,0.65)', 'tab-fill-on': 'rgba(34,211,238,0.16)',
   'tab-mark': '0px', 'tab-shadow-on': '0 0 0 1px #22D3EE, 0 0 12px rgba(34,211,238,0.45)',

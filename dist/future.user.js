@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.13.2
+// @version      1.13.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3296,7 +3296,7 @@
     "theme.plancia": "Plancia",
     "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
     "theme.terminale": "Terminale",
-    "theme.terminale.desc": "Uno schermo a fosfori: caratteri monospazio verdi, un prompt davanti ai titoli, angoli vivi, riquadri a filo.",
+    "theme.terminale.desc": "Uno schermo a fosfori: caratteri monospazio verdi, un prompt davanti ai titoli, angoli vivi.",
     "theme.nebula": "Nebula",
     "theme.nebula.desc": "Una notte viola: un chiarore sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
     "theme.neon": "Neon",
@@ -4681,7 +4681,7 @@
     "theme.plancia": "Board",
     "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners, hairline zones.",
+    "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners.",
     "theme.nebula": "Nebula",
     "theme.nebula.desc": "A violet night: a soft glow on the title band, round zones, soft letters, a solid violet button.",
     "theme.neon": "Neon",
@@ -6066,7 +6066,7 @@
     "theme.plancia": "Plateau",
     "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs, zones en filet.",
+    "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs.",
     "theme.nebula": "Nébuleuse",
     "theme.nebula.desc": "Une nuit violette : une lueur sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
     "theme.neon": "Néon",
@@ -7451,7 +7451,7 @@
     "theme.plancia": "Spielbrett",
     "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Ein Phosphorbildschirm: grüne Festbreitenschrift, ein Prompt vor Titeln, eckige Kanten, Felder mit Haarlinie.",
+    "theme.terminale.desc": "Ein Phosphorbildschirm: grüne Festbreitenschrift, ein Prompt vor Titeln, eckige Kanten.",
     "theme.nebula": "Nebel",
     "theme.nebula.desc": "Eine violette Nacht: ein sanfter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
     "theme.neon": "Neon",
@@ -12253,7 +12253,6 @@ ${face("Future Nunito", nunito_700_default)}`;
     "panel-fill": "#0B1513",
     "band-fill": "linear-gradient(180deg, #0F221D, #0A1714)",
     "zone-fill": "#0F1C19",
-    "zone-outline": "1px solid #1D332D",
     heading: MONO,
     "heading-mark": '"> "',
     "tab-gap": "0",
@@ -12340,7 +12339,7 @@ ${face("Future Nunito", nunito_700_default)}`;
     "accent-hi": "#7DEBFA",
     "on-accent": "#03141C",
     "accent-soft": "#0A2A3E",
-    link: "#C08BFF",
+    link: "#9CC9F5",
     selection: "#1B4A6B",
     tile: "#6E8CC4",
     veil: "#060A16",
@@ -12351,11 +12350,10 @@ ${face("Future Nunito", nunito_700_default)}`;
     scrim: "rgba(4,4,20,0.7)",
     "shadow-panel": "0 0 0 1px rgba(234,246,255,0.1), 0 24px 64px rgba(0,0,0,0.6)",
     round: "2",
-    "panel-fill": "linear-gradient(180deg, #0C1330, #090E22)",
+    "panel-fill": "#0B1124",
     "band-fill": "#0D1533",
     "zone-fill": "#0F1730",
     "zone-radius": "12px",
-    "zone-outline": "1px solid rgba(234,246,255,0.08)",
     heading: RAJDHANI,
     "tabs-pad": "8px 14px 10px",
     "tab-gap": "6px",
