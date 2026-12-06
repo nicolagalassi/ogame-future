@@ -8,3 +8,4 @@
 - Testi `tech.packsShort` / `tech.packs` nelle 4 lingue; nessun nome di altri tool nell'interfaccia.
 - Provato in gioco (s808, miniera di metallo 45→46: «9,1 pacchetti»), screenshot PC e telefono 390px.
 - Coordinato con theme-36 (che aveva toccato `tech/style.ts`, PR #257): niente sovrapposizioni.
+- 1.11.3 (Nicola, 2026-12-06): accanto al totale, i pacchetti che mancano sul pianeta («9,1 pacchetti · ne mancano 8,9»), dalla colonna «Mancano»; niente se manca nulla o le risorse non sono lette.

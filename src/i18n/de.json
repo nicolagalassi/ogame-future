@@ -237,6 +237,8 @@
   "fleetSim.scanAge": "Zeit seit dem letzten Scan",
   "tech.packsShort": "{n} Pakete",
   "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
+  "tech.packsGapShort": "{n} Pakete · {m} fehlen",
+  "tech.packsGap": "Auf dem Planeten fehlen {msu} MSU = {m} Pakete.",
   "tech.discountShort": "−{pct}%",
   "fleet.foodShort": "Nahrung ignorieren",
   "fleet.foodHint": "Nahrung bleibt bei jeder Flotte auf dem Planeten, auch mit den Knöpfen des Spiels.",

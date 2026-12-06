@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.11.2
+// @version      1.11.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2158,6 +2158,8 @@
     "fleetSim.scanAge": "Tempo dall'ultima scansione",
     "tech.packsShort": "{n} pacchetti",
     "tech.packs": "Vale {msu} MSU (3:2:1) = {n} Pacchetti Metallo. Un pacchetto vale un giorno di produzione di metallo dell'account: {day}.",
+    "tech.packsGapShort": "{n} pacchetti · ne mancano {m}",
+    "tech.packsGap": "Mancano {msu} MSU sul pianeta = {m} pacchetti.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignora cibo",
     "fleet.foodHint": "Il cibo resta sul pianeta in ogni flotta, anche con i tasti del gioco.",
@@ -3533,6 +3535,8 @@
     "fleetSim.scanAge": "Time since the last scan",
     "tech.packsShort": "{n} packages",
     "tech.packs": "Worth {msu} MSU (3:2:1) = {n} Metal Packages. One package is one day of the account's metal production: {day}.",
+    "tech.packsGapShort": "{n} packages · {m} missing",
+    "tech.packsGap": "Missing on the planet: {msu} MSU = {m} packages.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignore food",
     "fleet.foodHint": "Food stays on the planet in every fleet, also with the game's own buttons.",
@@ -4908,6 +4912,8 @@
     "fleetSim.scanAge": "Temps depuis le dernier scan",
     "tech.packsShort": "{n} paquets",
     "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
+    "tech.packsGapShort": "{n} paquets · {m} manquants",
+    "tech.packsGap": "Il manque {msu} MSU sur la planète = {m} paquets.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignorer la nourriture",
     "fleet.foodHint": "La nourriture reste sur la planète dans chaque flotte, même avec les boutons du jeu.",
@@ -6283,6 +6289,8 @@
     "fleetSim.scanAge": "Zeit seit dem letzten Scan",
     "tech.packsShort": "{n} Pakete",
     "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
+    "tech.packsGapShort": "{n} Pakete · {m} fehlen",
+    "tech.packsGap": "Auf dem Planeten fehlen {msu} MSU = {m} Pakete.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Nahrung ignorieren",
     "fleet.foodHint": "Nahrung bleibt bei jeder Flotte auf dem Planeten, auch mit den Knöpfen des Spiels.",
@@ -23723,12 +23731,22 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
     c.title = title;
     return c;
   }
-  function packChip(o, cost) {
+  function packChip(o, cost, gap) {
     const day = o.metalPerDay?.() ?? null;
     const n = day === null ? null : metalPackages(cost, day);
     if (n === null || day === null) return null;
-    const v = n < 0.05 ? `<${0.1.toLocaleString(o.locale)}` : n.toLocaleString(o.locale, { maximumFractionDigits: n < 10 ? 1 : 0, minimumFractionDigits: n < 10 ? 1 : 0 });
-    return chip(o.doc, ICON.pack, o.t("tech.packsShort", { n: v }), o.t("tech.packs", { msu: groupInt(Math.round(msu2(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) }), "fut-tp-pack");
+    const fmt = (x) => x < 0.05 ? `<${0.1.toLocaleString(o.locale)}` : x.toLocaleString(o.locale, { maximumFractionDigits: x < 10 ? 1 : 0, minimumFractionDigits: x < 10 ? 1 : 0 });
+    const v = fmt(n);
+    let text = o.t("tech.packsShort", { n: v });
+    let title = o.t("tech.packs", { msu: groupInt(Math.round(msu2(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
+    const short = gap ? msu2(gap) : 0;
+    if (short > 0) {
+      const m = fmt(short / day);
+      text = o.t("tech.packsGapShort", { n: v, m });
+      title += `
+${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
+    }
+    return chip(o.doc, ICON.pack, text, title, "fut-tp-pack");
   }
   function timeChip(o, text, totalMs, title) {
     const now = Date.now();
@@ -23933,7 +23951,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const gain = iasProduction(to, eco) - from;
           row2.append(chip(doc, "", t("tech.iasShort", { v: formatUnits(gain, locale) }), t("tech.ias", { from: groupInt(from, locale), to: groupInt(from + gain, locale), level: to }), "fut-tp-ias"));
         }
-        const pack = packChip(o, total);
+        const pack = packChip(o, total, have === null ? null : gap);
         if (pack) row2.append(pack);
         if (start2.discount > 5e-4) row2.append(chip(doc, "", t("tech.discountShort", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
         box.replaceChildren(grid(o, view2, have !== null), row2);
@@ -23981,7 +23999,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const sat = satelliteChip(o, 0, details.amountInput);
           if (sat) row2.append(sat);
         }
-        const pack = packChip(o, total);
+        const pack = packChip(o, total, have === null ? null : gap);
         if (pack) row2.append(pack);
         box.replaceChildren(grid(o, view2, have !== null), row2);
       };
