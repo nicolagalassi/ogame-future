@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.13.3
+// @version      1.13.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -8828,7 +8828,9 @@ input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-o
 input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.backdrop, .scroll, .table-wrap { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
+.backdrop { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
+/* A wide table's sideways bar is the only way across it: full size and a thumb that shows. */
+.scroll, .table-wrap { scrollbar-color: var(--muted) var(--raised); }
 ::selection { background: ${themed("selection")}; color: var(--text); }
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;
@@ -11515,8 +11517,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     else {
       const scroll = h2("div", "scroll");
       const table = h2("table", "otable");
+      const cols2 = COLS2.filter((col) => rows.some((r) => col.show(r) !== ""));
       const hr = h2("tr");
-      for (const col of COLS2) {
+      for (const col of cols2) {
         const th = h2("th", col.num ? "num" : "", `${col.label}${state.sort === col.k ? state.desc ? " ▾" : " ▴" : ""}`);
         th.addEventListener("click", () => {
           state.desc = state.sort === col.k ? !state.desc : !!col.num;
@@ -11529,7 +11532,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       table.append(hr);
       for (const r of rows) {
         const tr = h2("tr");
-        for (const col of COLS2) {
+        for (const col of cols2) {
           const td2 = h2("td", col.num ? "num" : "");
           td2.append(col.show(r));
           tr.append(td2);
