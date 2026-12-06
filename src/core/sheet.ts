@@ -271,7 +271,9 @@ input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-o
 input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.backdrop, .scroll, .table-wrap { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
+.backdrop { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
+/* A wide table's sideways bar is the only way across it: full size and a thumb that shows. */
+.scroll, .table-wrap { scrollbar-color: var(--muted) var(--raised); }
 ::selection { background: ${themed('selection')}; color: var(--text); }
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;

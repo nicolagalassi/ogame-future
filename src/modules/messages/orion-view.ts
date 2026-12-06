@@ -332,8 +332,10 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   else {
     const scroll = h('div', 'scroll');
     const table = h('table', 'otable');
+    // A figure no anomaly shown has (lithium, rewards, ships…) is not a column: fewer columns to scroll past.
+    const cols = COLS.filter((col) => rows.some((r) => col.show(r) !== ''));
     const hr = h('tr');
-    for (const col of COLS) {
+    for (const col of cols) {
       const th = h('th', col.num ? 'num' : '', `${col.label}${state.sort === col.k ? (state.desc ? ' ▾' : ' ▴') : ''}`);
       th.addEventListener('click', () => {
         state.desc = state.sort === col.k ? !state.desc : !!col.num;
@@ -346,7 +348,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     table.append(hr);
     for (const r of rows) {
       const tr = h('tr');
-      for (const col of COLS) {
+      for (const col of cols) {
         const td = h('td', col.num ? 'num' : '');
         td.append(col.show(r));
         tr.append(td);
