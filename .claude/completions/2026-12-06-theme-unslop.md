@@ -17,3 +17,9 @@ Richiesta di Nicola: «facciamo un giro sui temi con unslop per ottimizzare le g
 ## Lasciato come suggerimento
 - Neon: link viola `#C08BFF` accanto all'accento ciano.
 - Terminale/Neon: riquadri con filo, DESIGN.md preferisce campi senza bordo (consentito dagli agganci).
+
+## Seguito (1.13.3)
+Nicola ha chiesto di correggere anche i due punti lasciati come suggerimento:
+- Neon: link `#9CC9F5` (azzurro) al posto del viola `#C08BFF`.
+- Terminale e Neon: niente filo sui riquadri (`zone-outline` tolto), le zone si staccano per colore come sulla Plancia. Su Neon la finestra è ora `#0B1124` pieno (era una sfumatura blu notte), così il passo verso i riquadri `#0F1730` si legge senza filo.
+- Descrizione di Terminale senza «riquadri a filo» in quattro lingue.
