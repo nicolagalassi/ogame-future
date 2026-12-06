@@ -1375,9 +1375,9 @@
   "theme.plancia": "Plancia",
   "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
   "theme.terminale": "Terminale",
-  "theme.terminale.desc": "Uno schermo a fosfori: righe di scansione, maiuscole monospazio che brillano, un prompt davanti ai titoli, riquadri tratteggiati.",
+  "theme.terminale.desc": "Uno schermo a fosfori: caratteri monospazio verdi, un prompt davanti ai titoli, angoli vivi, riquadri a filo.",
   "theme.nebula": "Nebula",
-  "theme.nebula.desc": "Un sogno: nuvole viola e rosa, riquadri tondi che galleggiano, lettere morbide con una stella, bottone sfumato.",
+  "theme.nebula.desc": "Una notte viola: un chiarore sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
   "theme.neon": "Neon",
-  "theme.neon.desc": "Una sala giochi notturna: vetro sulla pagina sfocata, alone ciano su finestra e righe, schede a pillola, maiuscole tecniche luminose."
+  "theme.neon.desc": "Una sala giochi a luci basse: finestra blu notte, schede a pillola, solo la scheda aperta accesa in ciano."
 }

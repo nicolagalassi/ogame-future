@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.13.1
+// @version      1.13.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3296,11 +3296,11 @@
     "theme.plancia": "Plancia",
     "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
     "theme.terminale": "Terminale",
-    "theme.terminale.desc": "Uno schermo a fosfori: righe di scansione, maiuscole monospazio che brillano, un prompt davanti ai titoli, riquadri tratteggiati.",
+    "theme.terminale.desc": "Uno schermo a fosfori: caratteri monospazio verdi, un prompt davanti ai titoli, angoli vivi, riquadri a filo.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "Un sogno: nuvole viola e rosa, riquadri tondi che galleggiano, lettere morbide con una stella, bottone sfumato.",
+    "theme.nebula.desc": "Una notte viola: un chiarore sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Una sala giochi notturna: vetro sulla pagina sfocata, alone ciano su finestra e righe, schede a pillola, maiuscole tecniche luminose."
+    "theme.neon.desc": "Una sala giochi a luci basse: finestra blu notte, schede a pillola, solo la scheda aperta accesa in ciano."
   };
 
   // src/i18n/en.json
@@ -4681,11 +4681,11 @@
     "theme.plancia": "Board",
     "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "A phosphor screen: scanlines, glowing monospace capitals, a prompt before titles, dashed zones.",
+    "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners, hairline zones.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "A dream: violet and pink clouds, round floating zones, soft letters with a star, a gradient button.",
+    "theme.nebula.desc": "A violet night: a soft glow on the title band, round zones, soft letters, a solid violet button.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "A night arcade: glass over the blurred page, cyan glow on the window and rows, pill tabs, glowing technical capitals."
+    "theme.neon.desc": "A night arcade with the lights down: a navy window, pill tabs, only the open tab lit in cyan."
   };
 
   // src/i18n/fr.json
@@ -6066,11 +6066,11 @@
     "theme.plancia": "Plateau",
     "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Un écran à phosphore : lignes de balayage, capitales à chasse fixe lumineuses, une invite avant les titres, zones en pointillés.",
+    "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs, zones en filet.",
     "theme.nebula": "Nébuleuse",
-    "theme.nebula.desc": "Un rêve : nuages violets et roses, zones rondes flottantes, lettres douces avec une étoile, bouton en dégradé.",
+    "theme.nebula.desc": "Une nuit violette : une lueur sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
     "theme.neon": "Néon",
-    "theme.neon.desc": "Une salle d'arcade de nuit : verre sur la page floutée, halo cyan sur la fenêtre et les lignes, onglets en pilule, capitales techniques lumineuses."
+    "theme.neon.desc": "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan."
   };
 
   // src/i18n/de.json
@@ -7451,11 +7451,11 @@
     "theme.plancia": "Spielbrett",
     "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
     "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Ein Phosphorbildschirm: Scanlines, leuchtende Großbuchstaben in Festbreite, ein Prompt vor Titeln, gestrichelte Felder.",
+    "theme.terminale.desc": "Ein Phosphorbildschirm: grüne Festbreitenschrift, ein Prompt vor Titeln, eckige Kanten, Felder mit Haarlinie.",
     "theme.nebula": "Nebel",
-    "theme.nebula.desc": "Ein Traum: violette und rosa Wolken, runde schwebende Felder, weiche Schrift mit Stern, Knopf im Farbverlauf.",
+    "theme.nebula.desc": "Eine violette Nacht: ein sanfter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Eine nächtliche Spielhalle: Glas über der unscharfen Seite, cyanfarbener Schein um Fenster und Zeilen, Reiter als Pillen, leuchtende technische Großbuchstaben."
+    "theme.neon.desc": "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan."
   };
 
   // src/core/i18n.ts
@@ -12244,31 +12244,26 @@ ${face("Future Nunito", nunito_700_default)}`;
     veil: "#06110E",
     signal: "#3EE6C1",
     chip: "#12241F",
-    "page-fill": "repeating-linear-gradient(0deg, rgba(62,230,193,0.035) 0 1px, transparent 1px 3px), #08110F",
+    "page-fill": "#08110F",
     "page-heading": MONO,
     scrim: "rgba(1,6,4,0.86)",
-    "shadow-panel": "0 0 0 1px #2E5248, 0 0 40px rgba(62,230,193,0.1), 0 24px 64px rgba(0,0,0,0.75)",
+    "shadow-panel": "0 24px 64px rgba(0,0,0,0.75)",
     round: "0",
     "panel-outline": "1px solid #27443C",
-    "panel-fill": "repeating-linear-gradient(0deg, rgba(62,230,193,0.045) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 0%, #0E1F1B, #08110F)",
+    "panel-fill": "#0B1513",
     "band-fill": "linear-gradient(180deg, #0F221D, #0A1714)",
-    "zone-fill": "rgba(15,28,25,0.85)",
-    "zone-outline": "1px dashed #2E5248",
+    "zone-fill": "#0F1C19",
+    "zone-outline": "1px solid #1D332D",
     heading: MONO,
-    "display-case": "uppercase",
-    "display-tracking": "0.08em",
-    "heading-glow": "0 0 6px rgba(62,230,193,0.55)",
     "heading-mark": '"> "',
     "tab-gap": "0",
     "tab-radius": "0",
     "tab-fill": "transparent",
     "tab-fill-on": "rgba(62,230,193,0.1)",
     "tab-mark": "-2px",
-    "tab-shadow-on": "0 8px 14px -10px rgba(62,230,193,0.9)",
     "act-fill": "transparent",
     "act-text": "#3EE6C1",
     "act-fill-hover": "rgba(62,230,193,0.12)",
-    "act-shadow": "0 0 8px rgba(62,230,193,0.35), inset 0 0 8px rgba(62,230,193,0.15)",
     "row-fill": "linear-gradient(90deg, #0B1513, #0E1C18)"
   };
   var NEBULA = {
@@ -12301,31 +12296,24 @@ ${face("Future Nunito", nunito_700_default)}`;
     veil: "#140F22",
     signal: "#B48CFF",
     chip: "#271E43",
-    "page-fill": "radial-gradient(120% 90% at 100% 0%, rgba(180,140,255,0.14), transparent 60%), #120E20",
+    "page-fill": "#120E20",
     "page-heading": NUNITO,
-    scrim: "rgba(12,6,24,0.62)",
-    "scrim-blur": "blur(6px)",
-    "shadow-panel": "0 30px 90px rgba(20,6,50,0.8), 0 0 0 1px rgba(180,140,255,0.18)",
+    scrim: "rgba(12,6,24,0.7)",
+    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(238,233,250,0.08)",
     round: "2.2",
-    "panel-fill": "radial-gradient(120% 70% at 100% 0%, rgba(180,140,255,0.22), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgba(255,138,216,0.14), transparent 65%), #161224",
-    "band-fill": "linear-gradient(100deg, #2A1D52, #1D1633 55%, #2E1A45)",
-    "zone-fill": "linear-gradient(160deg, rgba(38,30,66,0.92), rgba(26,21,48,0.92))",
+    "panel-fill": "#161224",
+    "band-fill": "linear-gradient(100deg, #1D1633 45%, #2C1F56)",
+    "zone-fill": "#1C172E",
     "zone-radius": "16px",
-    "zone-shadow": "0 10px 28px rgba(8,2,24,0.55)",
     heading: NUNITO,
-    "display-tracking": "0.01em",
-    "heading-glow": "0 0 14px rgba(180,140,255,0.45)",
-    "heading-mark": '"✦ "',
     "tabs-pad": "6px 14px 0",
     "tab-gap": "4px",
     "tab-radius": "14px 14px 0 0",
     "tab-fill": "rgba(39,30,67,0.6)",
     "tab-fill-on": "#1F1838",
-    "tab-shadow-on": "0 -8px 18px -8px rgba(255,138,216,0.7)",
-    "act-fill": "linear-gradient(90deg, #B48CFF, #FF8AD8)",
+    "act-fill": "#B48CFF",
     "act-text": "#1A0F33",
-    "act-fill-hover": "linear-gradient(90deg, #CDB2FF, #FFA8E2)",
-    "act-shadow": "0 4px 14px rgba(255,138,216,0.35)",
+    "act-fill-hover": "#CDB2FF",
     "row-fill": "linear-gradient(90deg, #1D1633, #161224)"
   };
   var NEON = {
@@ -12360,35 +12348,27 @@ ${face("Future Nunito", nunito_700_default)}`;
     chip: "#131D40",
     "page-fill": "linear-gradient(160deg, #0E1634, #080A1C)",
     "page-heading": RAJDHANI,
-    scrim: "rgba(4,4,20,0.55)",
-    "scrim-blur": "blur(3px)",
-    "shadow-panel": "0 0 0 1px rgba(34,211,238,0.7), 0 0 24px rgba(34,211,238,0.35), 0 0 80px rgba(192,139,255,0.25), 0 24px 64px rgba(0,0,0,0.6)",
+    scrim: "rgba(4,4,20,0.7)",
+    "shadow-panel": "0 0 0 1px rgba(234,246,255,0.1), 0 24px 64px rgba(0,0,0,0.6)",
     round: "2",
-    "panel-fill": "linear-gradient(160deg, rgba(22,30,72,0.88), rgba(8,10,30,0.92) 55%, rgba(34,14,58,0.9))",
-    "panel-blur": "blur(14px) saturate(1.4)",
-    "band-fill": "linear-gradient(90deg, rgba(34,211,238,0.14), rgba(192,139,255,0.16))",
-    "zone-fill": "rgba(12,20,48,0.62)",
+    "panel-fill": "linear-gradient(180deg, #0C1330, #090E22)",
+    "band-fill": "#0D1533",
+    "zone-fill": "#0F1730",
     "zone-radius": "12px",
-    "zone-outline": "1px solid rgba(34,211,238,0.3)",
-    "zone-shadow": "0 0 18px rgba(34,211,238,0.14), inset 0 0 22px rgba(34,211,238,0.06)",
+    "zone-outline": "1px solid rgba(234,246,255,0.08)",
     heading: RAJDHANI,
-    "display-case": "uppercase",
-    "display-tracking": "0.06em",
-    "heading-glow": "0 0 8px rgba(34,211,238,0.75), 0 0 18px rgba(34,211,238,0.35)",
     "tabs-pad": "8px 14px 10px",
     "tab-gap": "6px",
     "tab-radius": "999px",
     "tab-fill": "rgba(19,29,64,0.65)",
     "tab-fill-on": "rgba(34,211,238,0.16)",
     "tab-mark": "0px",
-    "tab-shadow-on": "0 0 0 1px #22D3EE, 0 0 14px rgba(34,211,238,0.55)",
+    "tab-shadow-on": "0 0 0 1px #22D3EE, 0 0 12px rgba(34,211,238,0.45)",
     "act-fill": "transparent",
     "act-text": "#7DEBFA",
     "act-fill-hover": "rgba(34,211,238,0.14)",
-    "act-shadow": "0 0 10px rgba(34,211,238,0.5), inset 0 0 10px rgba(34,211,238,0.2)",
     "row-fill": "linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))",
-    "row-line": "rgba(34,211,238,0.28)",
-    "row-shadow": "0 0 6px rgba(34,211,238,0.12)"
+    "row-line": "rgba(234,246,255,0.1)"
   };
   var THEMES = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };
   var THEME_IDS = Object.keys(THEMES);
@@ -21623,7 +21603,10 @@ ${SPECIES_COLORS.map((c, i) => `.sp-${i + 1} { --sp: ${c}; }`).join(" ")}
 .lv .lv-name { height: 40px; display: flex; align-items: center; text-align: center; color: var(--text-2); font-size: 10px; line-height: 1.15; overflow: hidden; }
 .lv.zero { opacity: 0.45; } .lv.zero b { color: var(--muted); }
 .move .pic { border-radius: calc(5px * var(--fut-t-round, 1)); }
-.head-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* A title that is a button keeps a theme's mark («> ») on its line: the button's words wrap, not the button. */
+h3:has(> .head-toggle) { display: flex; align-items: baseline; }
+h3:has(> .head-toggle)::before { white-space: pre; }
+.head-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; text-align: left; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .head-toggle:hover, .head-toggle:focus-visible { color: var(--accent); }
 .needs { margin: 0 0 12px; padding: 8px 12px; background: var(--surface); box-shadow: inset 0 3px 0 var(--c); color: var(--text-2); font-size: 13px; }
 .needs p { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

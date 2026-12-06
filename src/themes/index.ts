@@ -39,8 +39,9 @@ const face = (family: string, data: string) =>
 const FONT_FACES = `${face('Future Rajdhani', rajdhani)}\n${face('Future Nunito', nunito)}`;
 
 /**
- * Terminale: a phosphor screen. Scanlines on the window, glowing capitals in monospace with a prompt before
- * each zone title, dashed zones, square everything, tabs as plain labels underlined in light.
+ * Terminale: a phosphor screen, read in the dark. Monospace titles with a prompt before each zone title (its
+ * one mark), square everything, zones framed by a hairline, tabs as plain labels underlined in phosphor.
+ * Nothing glows: the green is ink, not light.
  */
 const TERMINALE: ThemeValues = {
   bg: '#070F0D', surface: '#0F1C19', raised: '#0B1513', band: '#0C1A17', 'band-2': '#12241F', 'band-hover': '#183229',
@@ -48,24 +49,22 @@ const TERMINALE: ThemeValues = {
   text: '#D8F5EC', 'text-2': '#BBDFD4', label: '#93BDB1', muted: '#86B0A4', quiet: '#7AA498', 'on-band': '#C2E7DC',
   accent: '#3EE6C1', 'accent-hi': '#80F2D9', 'on-accent': '#03110D', 'accent-soft': '#0F2B24', link: '#72D4E9', selection: '#1E5446',
   tile: '#6FA59A', veil: '#06110E', signal: '#3EE6C1', chip: '#12241F',
-  'page-fill': 'repeating-linear-gradient(0deg, rgba(62,230,193,0.035) 0 1px, transparent 1px 3px), #08110F', 'page-heading': MONO,
-  scrim: 'rgba(1,6,4,0.86)', 'shadow-panel': '0 0 0 1px #2E5248, 0 0 40px rgba(62,230,193,0.1), 0 24px 64px rgba(0,0,0,0.75)',
+  'page-fill': '#08110F', 'page-heading': MONO,
+  scrim: 'rgba(1,6,4,0.86)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.75)',
   round: '0', 'panel-outline': '1px solid #27443C',
-  'panel-fill': 'repeating-linear-gradient(0deg, rgba(62,230,193,0.045) 0 1px, transparent 1px 3px), radial-gradient(120% 90% at 50% 0%, #0E1F1B, #08110F)',
+  'panel-fill': '#0B1513',
   'band-fill': 'linear-gradient(180deg, #0F221D, #0A1714)',
-  'zone-fill': 'rgba(15,28,25,0.85)', 'zone-outline': '1px dashed #2E5248',
-  heading: MONO, 'display-case': 'uppercase', 'display-tracking': '0.08em',
-  'heading-glow': '0 0 6px rgba(62,230,193,0.55)', 'heading-mark': '"> "',
+  'zone-fill': '#0F1C19', 'zone-outline': '1px solid #1D332D',
+  heading: MONO, 'heading-mark': '"> "',
   'tab-gap': '0', 'tab-radius': '0', 'tab-fill': 'transparent', 'tab-fill-on': 'rgba(62,230,193,0.1)', 'tab-mark': '-2px',
-  'tab-shadow-on': '0 8px 14px -10px rgba(62,230,193,0.9)',
   'act-fill': 'transparent', 'act-text': '#3EE6C1', 'act-fill-hover': 'rgba(62,230,193,0.12)',
-  'act-shadow': '0 0 8px rgba(62,230,193,0.35), inset 0 0 8px rgba(62,230,193,0.15)',
   'row-fill': 'linear-gradient(90deg, #0B1513, #0E1C18)',
 };
 
 /**
- * Nebula: a dream. Violet and pink clouds inside the window, floating rounded zones with a soft drop shadow,
- * a rounded face with a star before each zone title, the main button a violet-to-pink gradient.
+ * Nebula: a quiet violet night. One soft glow on the band of the head and tabs, brightening to the right as a
+ * nebula on the horizon (its one mark); below it the window is plain, rounded zones as steps of the same
+ * ink, a rounded face for the titles, the main button in solid violet.
  */
 const NEBULA: ThemeValues = {
   bg: '#110E1B', surface: '#1C172E', raised: '#161224', band: '#1D1633', 'band-2': '#271E43', 'band-hover': '#322857',
@@ -73,23 +72,21 @@ const NEBULA: ThemeValues = {
   text: '#EEE9FA', 'text-2': '#D6CFEA', label: '#B3AACB', muted: '#A59CBE', quiet: '#968DB1', 'on-band': '#DCD5F0',
   accent: '#B48CFF', 'accent-hi': '#CDB2FF', 'on-accent': '#1A0F33', 'accent-soft': '#2A2048', link: '#A3BBFF', selection: '#43327A',
   tile: '#9A88C8', veil: '#140F22', signal: '#B48CFF', chip: '#271E43',
-  'page-fill': 'radial-gradient(120% 90% at 100% 0%, rgba(180,140,255,0.14), transparent 60%), #120E20', 'page-heading': NUNITO,
-  scrim: 'rgba(12,6,24,0.62)', 'scrim-blur': 'blur(6px)', 'shadow-panel': '0 30px 90px rgba(20,6,50,0.8), 0 0 0 1px rgba(180,140,255,0.18)',
+  'page-fill': '#120E20', 'page-heading': NUNITO,
+  scrim: 'rgba(12,6,24,0.7)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(238,233,250,0.08)',
   round: '2.2',
-  'panel-fill': 'radial-gradient(120% 70% at 100% 0%, rgba(180,140,255,0.22), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgba(255,138,216,0.14), transparent 65%), #161224',
-  'band-fill': 'linear-gradient(100deg, #2A1D52, #1D1633 55%, #2E1A45)',
-  'zone-fill': 'linear-gradient(160deg, rgba(38,30,66,0.92), rgba(26,21,48,0.92))', 'zone-radius': '16px', 'zone-shadow': '0 10px 28px rgba(8,2,24,0.55)',
-  heading: NUNITO, 'display-tracking': '0.01em', 'heading-glow': '0 0 14px rgba(180,140,255,0.45)', 'heading-mark': '"✦ "',
+  'panel-fill': '#161224',
+  'band-fill': 'linear-gradient(100deg, #1D1633 45%, #2C1F56)',
+  'zone-fill': '#1C172E', 'zone-radius': '16px',
+  heading: NUNITO,
   'tabs-pad': '6px 14px 0', 'tab-gap': '4px', 'tab-radius': '14px 14px 0 0', 'tab-fill': 'rgba(39,30,67,0.6)', 'tab-fill-on': '#1F1838',
-  'tab-shadow-on': '0 -8px 18px -8px rgba(255,138,216,0.7)',
-  'act-fill': 'linear-gradient(90deg, #B48CFF, #FF8AD8)', 'act-text': '#1A0F33', 'act-fill-hover': 'linear-gradient(90deg, #CDB2FF, #FFA8E2)',
-  'act-shadow': '0 4px 14px rgba(255,138,216,0.35)',
+  'act-fill': '#B48CFF', 'act-text': '#1A0F33', 'act-fill-hover': '#CDB2FF',
   'row-fill': 'linear-gradient(90deg, #1D1633, #161224)',
 };
 
 /**
- * Neon: a night arcade. Navy glass over a blurred page, cyan glow on the window, its zones and the planet
- * rows, glowing Rajdhani capitals, tabs and buttons as lit pills.
+ * Neon: a night arcade with the lights down. A navy window with hairline zones, Rajdhani titles, tabs as
+ * pills, and one thing lit: the tab in use, ringed in cyan (its one mark, the only glow).
  */
 const NEON: ThemeValues = {
   bg: '#070B18', surface: '#0F1730', raised: '#0B1124', band: '#0C1430', 'band-2': '#131D40', 'band-hover': '#1B2856',
@@ -98,21 +95,17 @@ const NEON: ThemeValues = {
   accent: '#22D3EE', 'accent-hi': '#7DEBFA', 'on-accent': '#03141C', 'accent-soft': '#0A2A3E', link: '#C08BFF', selection: '#1B4A6B',
   tile: '#6E8CC4', veil: '#060A16', signal: '#22D3EE', chip: '#131D40',
   'page-fill': 'linear-gradient(160deg, #0E1634, #080A1C)', 'page-heading': RAJDHANI,
-  scrim: 'rgba(4,4,20,0.55)', 'scrim-blur': 'blur(3px)',
-  'shadow-panel': '0 0 0 1px rgba(34,211,238,0.7), 0 0 24px rgba(34,211,238,0.35), 0 0 80px rgba(192,139,255,0.25), 0 24px 64px rgba(0,0,0,0.6)',
+  scrim: 'rgba(4,4,20,0.7)',
+  'shadow-panel': '0 0 0 1px rgba(234,246,255,0.1), 0 24px 64px rgba(0,0,0,0.6)',
   round: '2',
-  'panel-fill': 'linear-gradient(160deg, rgba(22,30,72,0.88), rgba(8,10,30,0.92) 55%, rgba(34,14,58,0.9))', 'panel-blur': 'blur(14px) saturate(1.4)',
-  'band-fill': 'linear-gradient(90deg, rgba(34,211,238,0.14), rgba(192,139,255,0.16))',
-  'zone-fill': 'rgba(12,20,48,0.62)', 'zone-radius': '12px', 'zone-outline': '1px solid rgba(34,211,238,0.3)',
-  'zone-shadow': '0 0 18px rgba(34,211,238,0.14), inset 0 0 22px rgba(34,211,238,0.06)',
-  heading: RAJDHANI, 'display-case': 'uppercase', 'display-tracking': '0.06em',
-  'heading-glow': '0 0 8px rgba(34,211,238,0.75), 0 0 18px rgba(34,211,238,0.35)',
+  'panel-fill': 'linear-gradient(180deg, #0C1330, #090E22)',
+  'band-fill': '#0D1533',
+  'zone-fill': '#0F1730', 'zone-radius': '12px', 'zone-outline': '1px solid rgba(234,246,255,0.08)',
+  heading: RAJDHANI,
   'tabs-pad': '8px 14px 10px', 'tab-gap': '6px', 'tab-radius': '999px', 'tab-fill': 'rgba(19,29,64,0.65)', 'tab-fill-on': 'rgba(34,211,238,0.16)',
-  'tab-mark': '0px', 'tab-shadow-on': '0 0 0 1px #22D3EE, 0 0 14px rgba(34,211,238,0.55)',
+  'tab-mark': '0px', 'tab-shadow-on': '0 0 0 1px #22D3EE, 0 0 12px rgba(34,211,238,0.45)',
   'act-fill': 'transparent', 'act-text': '#7DEBFA', 'act-fill-hover': 'rgba(34,211,238,0.14)',
-  'act-shadow': '0 0 10px rgba(34,211,238,0.5), inset 0 0 10px rgba(34,211,238,0.2)',
-  'row-fill': 'linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))', 'row-line': 'rgba(34,211,238,0.28)',
-  'row-shadow': '0 0 6px rgba(34,211,238,0.12)',
+  'row-fill': 'linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))', 'row-line': 'rgba(234,246,255,0.1)',
 };
 
 export const THEMES: Record<ThemeId, ThemeValues> = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };

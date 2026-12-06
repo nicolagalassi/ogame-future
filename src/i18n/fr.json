@@ -1375,9 +1375,9 @@
   "theme.plancia": "Plateau",
   "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "Un écran à phosphore : lignes de balayage, capitales à chasse fixe lumineuses, une invite avant les titres, zones en pointillés.",
+  "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs, zones en filet.",
   "theme.nebula": "Nébuleuse",
-  "theme.nebula.desc": "Un rêve : nuages violets et roses, zones rondes flottantes, lettres douces avec une étoile, bouton en dégradé.",
+  "theme.nebula.desc": "Une nuit violette : une lueur sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
   "theme.neon": "Néon",
-  "theme.neon.desc": "Une salle d'arcade de nuit : verre sur la page floutée, halo cyan sur la fenêtre et les lignes, onglets en pilule, capitales techniques lumineuses."
+  "theme.neon.desc": "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan."
 }

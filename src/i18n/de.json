@@ -1375,9 +1375,9 @@
   "theme.plancia": "Spielbrett",
   "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
   "theme.terminale": "Terminal",
-  "theme.terminale.desc": "Ein Phosphorbildschirm: Scanlines, leuchtende Großbuchstaben in Festbreite, ein Prompt vor Titeln, gestrichelte Felder.",
+  "theme.terminale.desc": "Ein Phosphorbildschirm: grüne Festbreitenschrift, ein Prompt vor Titeln, eckige Kanten, Felder mit Haarlinie.",
   "theme.nebula": "Nebel",
-  "theme.nebula.desc": "Ein Traum: violette und rosa Wolken, runde schwebende Felder, weiche Schrift mit Stern, Knopf im Farbverlauf.",
+  "theme.nebula.desc": "Eine violette Nacht: ein sanfter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
   "theme.neon": "Neon",
-  "theme.neon.desc": "Eine nächtliche Spielhalle: Glas über der unscharfen Seite, cyanfarbener Schein um Fenster und Zeilen, Reiter als Pillen, leuchtende technische Großbuchstaben."
+  "theme.neon.desc": "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan."
 }
