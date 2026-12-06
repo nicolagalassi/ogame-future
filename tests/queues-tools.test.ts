@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { activeItems, loadQueuesOnPageLoad, parseProductionQueue, QUEUES_KEY } from '../src/data/queues';
+import { releaseQueued } from '../src/engines/planner';
 import { amortizationPlan, DEFAULT_RATES, inMetal, mineBase } from '../src/engines/roi';
 import { readLfLevels } from '../src/data/lf-production';
 import { bodyRows } from '../src/engines/account';
@@ -43,6 +44,21 @@ describe('production queue', () => {
       { kind: 'ship', name: 'Caccia Leggero', level: 0, end: 7_200_000, mecha: true },
     ]);
     expect(q.bodies['2']).toEqual([{ kind: 'ship', name: 'Cannone Gauss', level: 0, end: 900_000 }]);
+  });
+
+  it('reads the research in its own box, as the game shows it', () => {
+    const html = `<div class="planetQueues research"><div class="researchTitle">Ricerca</div>
+      <div class="researchIcon"><technology-icon></technology-icon><div class="researchName">Astrofisica</div></div>
+      <div class="productionLevel">Livello: 26</div>
+      <div class="productionTimer"><span>Durata:</span><time class="countdown Research1" data-end="5000">2s 4g</time></div></div>
+      <div class="productionDetails"><div class="productionName">Laser leggero <span class="productionLevel">(65637)</span></div>
+      <div class="productionTimer"><time class="countdown Ship2" data-end="900"></time></div></div>`;
+    const q = parseProductionQueue(html, [1, 2], 0);
+    expect(q.bodies['1']).toEqual([{ kind: 'research', name: 'Astrofisica', level: 26, end: 5_000_000 }]);
+    expect(q.bodies['2']).toEqual([{ kind: 'ship', name: 'Laser leggero', level: 65637, end: 900_000 }]);
+    // Astrophysics 26, queued behind another research, has started: its resources are no longer held.
+    const held = { '1': [{ id: 124, level: 26, kind: 'research' as const, name: 'Astrofisica', cost: { metal: 4e9, crystal: 9e9, deuterium: 4e9, energy: 0 }, added: 0, queuedAt: -1 }] };
+    expect(releaseQueued(held, { queues: q }).queued).toEqual({});
   });
 
   it('reads at page load but not again within a minute, and never sends cp', async () => {

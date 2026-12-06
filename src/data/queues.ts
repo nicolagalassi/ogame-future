@@ -54,8 +54,10 @@ export function parseProductionQueue(html: string, ids: number[], now: number): 
       // One element of the game is one queue, even if it carried both shipyards' classes.
       if (!time || seen.has(time)) continue;
       seen.add(time);
-      const details = time.closest('.productionDetails');
-      const name = details?.querySelector('.productionName')?.childNodes[0]?.textContent?.trim() ?? '';
+      // Research runs once for the account: the game shows it in its own box (`.planetQueues.research`,
+      // name in `.researchName`, "Livello: 26"), not in a `.productionDetails` (seen on s277-it, 2026-12-06).
+      const details = time.closest('.productionDetails') ?? time.closest('.planetQueues');
+      const name = (details?.querySelector('.productionName') ?? details?.querySelector('.researchName'))?.childNodes[0]?.textContent?.trim() ?? '';
       const level = Number(details?.querySelector('.productionLevel')?.textContent?.replace(/\D/g, '') || 0);
       const end = Number(time.getAttribute('data-end')) * 1000;
       if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level, end, mecha } : { kind, name, level, end });
