@@ -210,12 +210,13 @@ export function prepareDeploy(
   return finish(fd, DEPLOY, count, cargo);
 }
 
-export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: FleetProfile, save: FleetsaveProfile): PrepareResult {
+export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: FleetProfile, save: FleetsaveProfile, universe: { systems?: number; donut?: boolean } = {}): PrepareResult {
   // The fleetsave has its own reserve (ships and resources), and ignores the rules' switches.
   const profile: FleetProfile = { ...base, reserve: base.saveReserve ?? EMPTY_RESERVE };
   const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
   const count = selectShips(fd, ships);
-  setTarget(fd, doc, resolveTarget(save, fd.currentPlanet));
+  // «+1» / «-1» systems are counted from here, inside the universe (round or not).
+  setTarget(fd, doc, resolveTarget(save, fd.currentPlanet, universe));
   setSpeedBar(fd, doc, save.speed);
   fd.mission = save.mission;
   const cargo = count > 0 ? loadCargo(fd, profile) : 0;

@@ -61,7 +61,16 @@ import {
   freeExpeditionSlots,
   nearestSpeed,
   speedSteps,
+  DEPLOY_MISSION,
+  FLEETSAVE_MISSIONS,
+  fleetsaveType,
+  HOLD_HOURS,
+  HOLD_MISSION,
+  parseSystem,
+  resolveTarget,
+  systemText,
 } from '../../engines/fleet';
+import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
@@ -125,8 +134,6 @@ export interface FleetOptions {
 }
 
 const STYLE_ID = 'fut-fleet-style';
-/** Missions offered for fleetsave, in the game's order codes. */
-export const FLEETSAVE_MISSIONS = [3, 4, 6, 8, 15, 5, 1];
 /** Per page: the round in progress, the options, and the speed (%) Future's last preparation set here. */
 const pageState = new WeakMap<
   Document,
@@ -314,6 +321,18 @@ function shortName(o: FleetOptions, id: number): string {
   return b ? `${b.name}${b.moonId === id ? ' ☾' : ''}` : String(id);
 }
 
+/**
+ * Where a body's fleetsave goes, as it sends it: an empty galaxy or system is that body's own, «+1» / «-1»
+ * counted from it, inside the universe's systems (round or not, from the public API or the page).
+ */
+function saveTarget(o: Pick<FleetOptions, 'doc' | 'store' | 'bodies'>, save: FleetsaveProfile, id: number | null): string {
+  const c = parseCoords(o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? '');
+  if (!c) return `${save.galaxy ?? '·'}:${save.system ?? (systemText(save) || '·')}:${save.position}`;
+  const u = universeOf(o.doc, o.store.get<ServerData | null>(SERVER_DATA_KEY, null));
+  const r = resolveTarget(save, { galaxy: c[0], system: c[1] }, { systems: u.systems, donut: u.donutSystem });
+  return `${r.galaxy}:${r.system}:${r.position}`;
+}
+
 const SWITCH: Partial<Record<ReserveSection, 'shipsOn' | 'resourcesOn' | 'gateOn'>> = { ships: 'shipsOn', resources: 'resourcesOn', gate: 'gateOn' };
 
 /** The name of a rule, as the column heads and the boxes show it. */
@@ -360,9 +379,7 @@ function ruleText(o: FleetOptions, p: Required<FleetProfile>, id: number, sectio
     }
     case 'fleetsave': {
       if (!p.save) return t('fleet.rule.saveReserveOnly');
-      // An empty galaxy or system means this body's own, as the fleetsave sends it.
-      const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? '').split(':');
-      return `${p.save.galaxy ?? g}:${p.save.system ?? sys}:${p.save.position} ${t(`mission.${p.save.mission}`)}`;
+      return `${saveTarget(o, p.save, id)} ${t(`mission.${p.save.mission}`)}`;
     }
   }
 }
@@ -502,43 +519,106 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void, kind: Ru
     return panel;
   }
 
-  // Fleetsave: target plus its own ships and resources to keep; no switch, it ignores the others.
+  // Fleetsave: the mission first (it sets what the rest means), then the target, plus its own ships and
+  // resources to keep; no switch, it ignores the others. Nicola, 2026-12-07.
   const saveGrid = el(doc, 'div', 'fut-fgrid wide');
+  const saved = profile.save;
   // The edited body's own coordinates (the settings window opens anywhere, not only on that body).
   const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(':').map(Number);
   const origin = own && own.length === 3 ? { galaxy: own[0]!, system: own[1]! } : originCoords(doc);
-  const [gWrap, gIn] = numberField(doc, t('fleet.galaxy'), profile.save?.galaxy ?? null, origin ? String(origin.galaxy) : '');
-  const [sWrap, sIn] = numberField(doc, t('fleet.system'), profile.save?.system ?? null, origin ? String(origin.system) : '');
-  const [pWrap, pIn] = numberField(doc, t('fleet.position'), profile.save?.position ?? null, '16');
+  // A body saved with a mission no longer offered keeps it, as its own last option.
+  const missions = saved && !FLEETSAVE_MISSIONS.includes(saved.mission) ? [...FLEETSAVE_MISSIONS, saved.mission] : FLEETSAVE_MISSIONS;
+  const [misWrap, misSel] = selectField(doc, t('fleet.mission'), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? 6));
+  const [gWrap, gIn] = numberField(doc, t('fleet.galaxy'), saved?.galaxy ?? null, origin ? String(origin.galaxy) : '');
+  const [sWrap, sIn] = numberField(doc, t('fleet.system'), systemText(saved), origin ? String(origin.system) : '');
+  // «+1» and «-1» too: the phone's number pad has no signs.
+  sIn.inputMode = 'text';
+  const [pWrap, pIn] = numberField(doc, t('fleet.position'), saved?.position ?? null, '16');
   const [typeWrap, typeSel] = selectField(
     doc,
     t('fleet.type'),
     [['1', t('fleet.typePlanet')], ['3', t('fleet.typeMoon')], ['2', t('fleet.typeDebris')]],
-    String(profile.save?.type ?? 1),
+    String(saved?.type ?? 1),
   );
-  const [misWrap, misSel] = selectField(doc, t('fleet.mission'), FLEETSAVE_MISSIONS.map((m) => [String(m), t(`mission.${m}`)]), String(profile.save?.mission ?? 6));
+  const [holdWrap, holdSel] = selectField(doc, t('fleet.save.hold'), HOLD_HOURS.map((h) => [String(h), t('fleet.save.hours', { n: h })]), String(saved?.hold ?? 0));
   // Steps of 5 % for the General, as the game's own speed bar.
   const half = halfSpeedSteps(doc, getDispatcher());
   const [spdWrap, spdSel] = selectField(
     doc,
     t('fleet.speed'),
     speedSteps(half).map((v) => [String(v), `${v}%`]),
-    String(nearestSpeed(profile.save?.speed ?? 10, half)),
+    String(nearestSpeed(saved?.speed ?? 10, half)),
   );
-  saveGrid.append(gWrap, sWrap, pWrap, typeWrap, misWrap, spdWrap);
+  // Schieramento goes to one of the player's own bodies: a picker fills the coordinates (the body edited is not offered).
+  const mine: PickBody[] = o.bodies.flatMap((b) => [
+    ...(b.planetId !== null ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : []),
+    ...(b.moonId !== null ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []),
+  ]);
+  const pickWrap = el(doc, 'div', 'fut-ffield fut-fpickto');
+  const drawPicker = () => {
+    const g = parseAmount(gIn.value), sys = parseSystem(sIn.value), pos = parseAmount(pIn.value), moonPicked = typeSel.value === '3';
+    const current = mine.find((b) => {
+      const c = parseCoords(b.coords);
+      return c && c[0] === g && sys?.system === c[1] && c[2] === pos && b.moon === moonPicked;
+    });
+    const picker = bodyPicker(doc, {
+      bodies: mine,
+      current: current?.id ?? null,
+      enabled: new Set(mine.map((b) => b.id).filter((id) => id !== o.bodyId)),
+      moonWord: t('fleet.typeMoon'),
+      label: t('fleet.save.pickOwn'),
+      align: 'left',
+      onPick: (id) => {
+        const b = mine.find((x) => x.id === id);
+        const c = b && parseCoords(b.coords);
+        if (!b || !c) return;
+        gIn.value = String(c[0]);
+        sIn.value = String(c[1]);
+        pIn.value = String(c[2]);
+        typeSel.value = b.moon ? '3' : '1';
+        // Saved as any field left by hand.
+        gIn.dispatchEvent(new Event('change', { bubbles: true }));
+        drawPicker();
+      },
+    });
+    pickWrap.replaceChildren(el(doc, 'span', '', t('fleet.save.pickOwn')), picker);
+  };
+  // What each mission asks: the hours for Stazionamento, the own bodies for Schieramento.
+  const showFor = (mission: number) => {
+    holdWrap.hidden = mission !== HOLD_MISSION;
+    pickWrap.hidden = mission !== DEPLOY_MISSION;
+    if (mission === DEPLOY_MISSION) drawPicker();
+  };
+  misSel.addEventListener('change', () => {
+    const m = Number(misSel.value);
+    // The usual target of the mission, chosen by the player's change only: a saved type stays as it is on opening.
+    if (m !== DEPLOY_MISSION) typeSel.value = String(fleetsaveType(m));
+    showFor(m);
+  });
+  sIn.addEventListener('input', () => sIn.toggleAttribute('aria-invalid', parseSystem(sIn.value) === null));
+  showFor(Number(misSel.value));
+  saveGrid.append(misWrap, pickWrap, gWrap, sWrap, pWrap, typeWrap, holdWrap, spdWrap);
   const saveShips = shipFields(o, profile.saveReserve.ships);
   const saveRes = resourceFields(o, profile.saveReserve.resources);
   const store = keep(() => {
     const position = parseAmount(pIn.value);
+    // A system that does not read («1a»): the one saved stays until it is put right.
+    const now = profileFor(loadProfiles(o.store), o.bodyId).save;
+    const sys = parseSystem(sIn.value) ?? { system: now?.system ?? null, delta: now?.systemDelta ?? 0 };
+    const mission = Number(misSel.value);
+    const hold = mission === HOLD_MISSION ? Number(holdSel.value) : 0;
+    // Optional parts only when they say something: two equal fleetsaves stay equal (badges, «Copia su…»).
     const save: FleetsaveProfile | null =
       position >= 1 && position <= 17
         ? {
             galaxy: parseAmount(gIn.value) || null,
-            system: parseAmount(sIn.value) || null,
+            system: sys.system,
+            ...(sys.system === null && sys.delta ? { systemDelta: sys.delta } : {}),
             position,
             type: Number(typeSel.value) as 1 | 2 | 3,
-            mission: Number(misSel.value),
+            mission,
             speed: Number(spdSel.value),
+            ...(hold ? { hold } : {}),
           }
         : null;
     return { saveReserve: { ships: saveShips.read(), resources: saveRes.read() }, save };
@@ -677,14 +757,12 @@ export interface BodyRulesOptions {
 function saveCells(o: FleetOptions, p: Required<FleetProfile>, id: number): [string, string | null][] {
   const { t, locale } = o;
   const save = p.save;
-  // An empty galaxy or system means this body's own, as the fleetsave sends it.
-  const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? '').split(':');
   const type = save ? ({ 1: '', 2: ` ${t('fleet.typeDebris')}`, 3: ' ☾' } as const)[save.type] : '';
   const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
   const r = p.saveReserve.resources;
   const res = r.metal + r.crystal + r.deuterium;
   return [
-    [t('fleet.save.target'), save ? `${save.galaxy ?? g}:${save.system ?? sys}:${save.position}${type}` : null],
+    [t('fleet.save.target'), save ? `${saveTarget(o, save, id)}${type}` : null],
     [t('fleet.mission'), save ? t(`mission.${save.mission}`) : null],
     [t('fleet.speed'), save ? `${save.speed}%` : null],
     [t('fleet.rule.ships'), ships ? formatUnits(ships, locale) : null],
@@ -1885,7 +1963,8 @@ export function renderFleetTools(o: FleetOptions): void {
       withDispatcher((fd) => {
         if (!profile.save) return say(t('fleet.err.noFleetsave'), true);
         begin('fleetsave');
-        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed()! } : profile.save), 'fleet.ok.cargo');
+        const u = expUniverse();
+        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed()! } : profile.save, { systems: u.systems, donut: u.donutSystem }), 'fleet.ok.cargo');
       }),
     plan: (dest) =>
       withDispatcher((fd) => {
@@ -2056,7 +2135,7 @@ export function renderFleetTools(o: FleetOptions): void {
         'fleetsave',
         'fleet.fleetsave',
         t('fleet.btn.fleetsave'),
-        profile.save ? `→ ${profile.save.galaxy ?? '·'}:${profile.save.system ?? '·'}:${profile.save.position}` : '',
+        profile.save ? `→ ${saveTarget(o, profile.save, o.bodyId)}` : '',
         profile.save ? t('fleet.tip.fleetsave') : t('fleet.err.noFleetsave'),
         () => (profile.save ? run.fleetsave() : o.onOpenSettings?.('fleetsave')),
         !profile.save,

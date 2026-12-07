@@ -79,6 +79,37 @@ describe('fleet engine', () => {
     expect(resolveTarget({ ...save, galaxy: 3, system: 7 }, { galaxy: 5, system: 185 })).toMatchObject({ galaxy: 3, system: 7 });
   });
 
+  it('reads a fleetsave system as a number or as systems away from the origin, kept inside the universe', async () => {
+    const { parseSystem, systemText, wrapSystem, fleetsaveType, FLEETSAVE_MISSIONS } = await import('../src/engines/fleet');
+    expect(parseSystem('')).toEqual({ system: null, delta: 0 });
+    expect(parseSystem(' +1 ')).toEqual({ system: null, delta: 1 });
+    expect(parseSystem('-2')).toEqual({ system: null, delta: -2 });
+    expect(parseSystem('185')).toEqual({ system: 185, delta: 0 });
+    expect(parseSystem('0')).toBeNull();
+    expect(parseSystem('1a')).toBeNull();
+    expect(parseSystem('+-1')).toBeNull();
+    expect(systemText(null)).toBe('');
+    expect(systemText({ system: 185 })).toBe('185');
+    expect(systemText({ system: null, systemDelta: 3 })).toBe('+3');
+    expect(systemText({ system: null, systemDelta: -1 })).toBe('-1');
+    expect(systemText({ system: null })).toBe('');
+    // A round galaxy goes past its ends; a flat one stops there.
+    expect(wrapSystem(500, { systems: 499, donut: true })).toBe(1);
+    expect(wrapSystem(0, { systems: 499, donut: true })).toBe(499);
+    expect(wrapSystem(500, { systems: 499, donut: false })).toBe(499);
+    expect(wrapSystem(0, { systems: 499, donut: false })).toBe(1);
+    const save = { galaxy: null, system: null, systemDelta: -1, position: 16, type: 1 as const, mission: 6, speed: 10 };
+    expect(resolveTarget(save, { galaxy: 5, system: 185 })).toMatchObject({ galaxy: 5, system: 184 });
+    expect(resolveTarget(save, { galaxy: 5, system: 1 })).toMatchObject({ system: 499 });
+    expect(resolveTarget(save, { galaxy: 5, system: 1 }, { systems: 499, donut: false })).toMatchObject({ system: 1 });
+    expect(resolveTarget({ ...save, systemDelta: 1 }, { galaxy: 5, system: 200 }, { systems: 200, donut: true })).toMatchObject({ system: 1 });
+    // A system written out wins over the delta.
+    expect(resolveTarget({ ...save, system: 7 }, { galaxy: 5, system: 185 })).toMatchObject({ system: 7 });
+    // The missions Nicola listed, and the target type each one usually takes.
+    expect(FLEETSAVE_MISSIONS).toEqual([6, 8, 7, 5, 4]);
+    expect(FLEETSAVE_MISSIONS.map(fleetsaveType)).toEqual([1, 2, 1, 3, 1]);
+  });
+
   it('copies only the chosen rules onto the chosen bodies, as independent copies', () => {
     const save = { galaxy: null, system: null, position: 16, type: 2 as const, mission: 8, speed: 10 };
     const src: FleetProfile = { reserve: reserve({ '203': 10 }, { metal: 5, crystal: 0, deuterium: 0 }), gate: { '214': 1 }, save };
@@ -1494,6 +1525,78 @@ describe('rules of every planet and moon (settings window)', () => {
     p = store.get<Record<string, FleetProfile>>('fleet.profiles', {})['1']!;
     expect(p.save!.position).toBe(15);
     expect(Object.values(p.reserve.ships)).toContain(7);
+  });
+
+  it('the fleetsave asks the mission first, then what that mission needs: type, hours, an own body, a system ±N', async () => {
+    const { bodyRulesPanel } = await import('../src/modules/fleet/index');
+    const doc = document.implementation.createHTMLDocument();
+    const store = new Store(new MemoryStore(), 'save-form');
+    // A body saved with a mission no longer offered keeps it.
+    store.set('fleet.profiles', { '1': { reserve: reserve({}), save: { galaxy: null, system: null, position: 16, type: 1, mission: 3, speed: 30 } } });
+    const bodies = [{ planetId: 1, moonId: 11, name: 'Casa', coords: '5:185:8' }, { planetId: 2, moonId: null, name: 'Colonia', coords: '5:186:9' }];
+    const panel = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k: string) => k, locale: 'it', bodies, bodyId: 1, kind: 'fleetsave' }));
+    const saved = () => store.get<Record<string, FleetProfile>>('fleet.profiles', {})['1']!.save!;
+    const fields = [...panel.querySelectorAll<HTMLLabelElement>('.fut-fgrid.wide > .fut-ffield')];
+    expect(fields[0]!.querySelector('span')!.textContent).toBe('fleet.mission');
+    const [mission, type, hold, speed] = [...panel.querySelectorAll<HTMLSelectElement>('.fut-fgrid.wide select')];
+    expect([...mission!.options].map((x) => x.value)).toEqual(['6', '8', '7', '5', '4', '3']);
+    expect(mission!.value).toBe('3');
+    expect(speed!.value).toBe('30');
+    const pick = panel.querySelector<HTMLElement>('.fut-fpickto')!;
+    expect(hold!.closest('label')!.hidden).toBe(true);
+    expect(pick.hidden).toBe(true);
+    // Raccolta: the debris field.
+    mission!.value = '8';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(type!.value).toBe('2');
+    expect(saved()).toMatchObject({ mission: 8, type: 2 });
+    expect(saved().hold).toBeUndefined();
+    // Stazionamento: a moon, and its hours (0 is not stored).
+    mission!.value = '5';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(type!.value).toBe('3');
+    expect(hold!.closest('label')!.hidden).toBe(false);
+    expect(hold!.value).toBe('0');
+    expect(saved().hold).toBeUndefined();
+    hold!.value = '2';
+    hold!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(saved()).toMatchObject({ mission: 5, type: 3, hold: 2 });
+    // Colonizzazione: a planet; the hours go away with the mission.
+    mission!.value = '7';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(type!.value).toBe('1');
+    expect(saved().hold).toBeUndefined();
+    // System «+1»: one system on from each body; a system that does not read keeps the saved one and is marked.
+    const sys = [...panel.querySelectorAll<HTMLInputElement>('.fut-fgrid.wide input')][1]!;
+    expect(sys.inputMode).toBe('text');
+    sys.value = '+1';
+    sys.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(saved()).toMatchObject({ system: null, systemDelta: 1 });
+    sys.value = '1a';
+    sys.dispatchEvent(new Event('input'));
+    sys.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(sys.hasAttribute('aria-invalid')).toBe(true);
+    expect(saved()).toMatchObject({ system: null, systemDelta: 1 });
+    sys.value = '+1';
+    sys.dispatchEvent(new Event('input'));
+    expect(sys.hasAttribute('aria-invalid')).toBe(false);
+    // The list shows where it goes from each body.
+    (panel.querySelector('.fut-fback') as HTMLButtonElement).click();
+    expect(panel.querySelector('button.fut-fbrow .set')!.textContent).toBe('5:186:16');
+    // Schieramento: an own body picked fills the target; the body edited is not offered.
+    panel.querySelector<HTMLButtonElement>('button.fut-fbrow')!.click();
+    const m2 = panel.querySelector<HTMLSelectElement>('.fut-fgrid.wide select')!;
+    m2.value = '4';
+    m2.dispatchEvent(new Event('change', { bubbles: true }));
+    const picker = panel.querySelector<HTMLElement>('.fut-fpickto')!;
+    expect(picker.hidden).toBe(false);
+    picker.querySelector<HTMLButtonElement>('button')!.click();
+    const rows = [...picker.querySelectorAll<HTMLButtonElement>('.bmenu button')];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((b) => !b.disabled).length).toBe(2);
+    rows.find((b) => !b.disabled && b.textContent!.includes('Colonia'))!.click();
+    expect(saved()).toMatchObject({ mission: 4, galaxy: 5, system: 186, position: 9, type: 1 });
+    expect(saved().systemDelta).toBeUndefined();
   });
 });
 
