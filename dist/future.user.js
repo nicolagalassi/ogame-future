@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.16.0
+// @version      1.16.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -15960,8 +15960,17 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-ffield input { text-align: right; font-variant-numeric: tabular-nums; }
 .fut-ffield[hidden] { display: none; }
 .fut-ffield input[aria-invalid] { border-color: var(--bad); }
-/* Schieramento: the own body picker over the whole row of the grid, its button as wide as it needs. */
-.fut-fgrid .fut-fpickto { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; }
+/* Schieramento: the own body picker over the whole row of the grid, its button as wide as it needs and never
+   past the box (the 130px column of the other fields would push it out). */
+.fut-fgrid.wide .fut-ffield.fut-fpickto { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; }
+.fut-fpickto .bpick, .fut-fpickto .bpick-btn { min-width: 0; max-width: 100%; }
+.fut-fpickto .bpick-btn { width: 260px; }
+.fut-fpickto .bpick-btn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 560px) {
+  /* Phone: the label on its line, the button under it across the row. */
+  .fut-fgrid.wide .fut-ffield.fut-fpickto { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fut-fpickto .bpick, .fut-fpickto .bpick-btn { width: 100%; }
+}
 .fut-ffield input, .fut-ffield select {
   height: 26px; padding: 0 6px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 12px Arial, sans-serif;
 }
@@ -17049,7 +17058,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         enabled: new Set(mine.map((b) => b.id).filter((id) => id !== o.bodyId)),
         moonWord: t("fleet.typeMoon"),
         label: t("fleet.save.pickOwn"),
-        align: "left",
+        // The button sits at the right edge of the row: its list lines up there, inside the box.
         onPick: (id) => {
           const b = mine.find((x) => x.id === id);
           const c = b && parseCoords(b.coords);

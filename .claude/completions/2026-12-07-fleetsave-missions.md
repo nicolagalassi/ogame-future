@@ -38,3 +38,13 @@ Missioni da offrire: Spionaggio (da togliere presto), Raccolta, Colonizzazione, 
   - motore: `parseSystem`, `systemText`, `wrapSystem` circolare e no, `resolveTarget` con delta, missioni e tipi;
   - modulo: missione per prima, tipo per missione, ore, sistema +1 e non valido, lista calcolata, selettore dello schieramento.
 - `npm run check` verde.
+
+## Seguito (1.16.1)
+Nicola: in Schieramento il selettore «Tuo pianeta o luna» usciva dal riquadro a destra.
+- Causa: la mia regola `.fut-fgrid .fut-fpickto` perdeva contro `.fut-fgrid.wide .fut-ffield`, che fissa la seconda colonna a 130px. Il pulsante, largo almeno 220px, sbordava.
+- Correzione:
+  - selettore più specifico;
+  - pulsante largo 260px che si stringe se serve;
+  - lista allineata al bordo destro;
+  - su telefono etichetta sopra e pulsante su tutta la riga.
+- Misura in gioco: pulsante 761–1021px dentro un riquadro di 442–1034px. Pagina di prova a 1400 e 390px.

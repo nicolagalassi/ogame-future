@@ -353,8 +353,17 @@ export const RULES_CSS = `
 .fut-ffield input { text-align: right; font-variant-numeric: tabular-nums; }
 .fut-ffield[hidden] { display: none; }
 .fut-ffield input[aria-invalid] { border-color: var(--bad); }
-/* Schieramento: the own body picker over the whole row of the grid, its button as wide as it needs. */
-.fut-fgrid .fut-fpickto { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; }
+/* Schieramento: the own body picker over the whole row of the grid, its button as wide as it needs and never
+   past the box (the 130px column of the other fields would push it out). */
+.fut-fgrid.wide .fut-ffield.fut-fpickto { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; }
+.fut-fpickto .bpick, .fut-fpickto .bpick-btn { min-width: 0; max-width: 100%; }
+.fut-fpickto .bpick-btn { width: 260px; }
+.fut-fpickto .bpick-btn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 560px) {
+  /* Phone: the label on its line, the button under it across the row. */
+  .fut-fgrid.wide .fut-ffield.fut-fpickto { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fut-fpickto .bpick, .fut-fpickto .bpick-btn { width: 100%; }
+}
 .fut-ffield input, .fut-ffield select {
   height: 26px; padding: 0 6px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 12px Arial, sans-serif;
 }
