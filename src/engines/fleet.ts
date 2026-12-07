@@ -15,12 +15,60 @@ export interface Reserve {
 export interface FleetsaveProfile {
   galaxy: number | null;
   system: number | null;
+  /** With an empty system: how many systems from the origin's own (+1, -2…). Absent = 0. Nicola, 2026-12-07. */
+  systemDelta?: number;
   position: number;
   /** 1 planet, 2 debris field, 3 moon (OGame codes). */
   type: 1 | 2 | 3;
   mission: number;
   /** 10..100, or 5..100 for the General (steps of 5). */
   speed: number;
+  /** Stazionamento (mission 5): hours held at the target. Absent = 0. */
+  hold?: number;
+}
+
+/**
+ * Missions offered for the fleetsave, in Nicola's order (2026-12-07): espionage, recycle, colonise, hold,
+ * deploy. A body saved earlier with another mission keeps it (its own select offers it too).
+ */
+export const FLEETSAVE_MISSIONS = [6, 8, 7, 5, 4];
+export const HOLD_MISSION = 5;
+export const DEPLOY_MISSION = 4;
+/** Hours the game offers for Stazionamento. */
+export const HOLD_HOURS = [0, 1, 2, 4, 8, 16, 32];
+
+/** The target type a fleetsave mission usually goes to: debris for recycling, a moon for holding, else a planet. */
+export function fleetsaveType(mission: number): 1 | 2 | 3 {
+  return mission === 8 ? 2 : mission === HOLD_MISSION ? 3 : 1;
+}
+
+/**
+ * The system field of the fleetsave: a number is that system, «+1» / «-2» are systems away from the origin's
+ * own, empty is the origin's own. Anything else: null (not valid).
+ */
+export function parseSystem(text: string): { system: number | null; delta: number } | null {
+  const raw = text.trim().replace(/\s/g, '');
+  if (!raw) return { system: null, delta: 0 };
+  const m = raw.match(/^([+-]?)(\d+)$/);
+  if (!m) return null;
+  const n = Number(m[2]);
+  if (m[1]) return { system: null, delta: m[1] === '-' ? -n : n };
+  return n > 0 ? { system: n, delta: 0 } : null;
+}
+
+/** What the system field shows for a saved fleetsave: the number, «+1» / «-2», or empty for the origin's own. */
+export function systemText(save: Pick<FleetsaveProfile, 'system' | 'systemDelta'> | null): string {
+  if (!save) return '';
+  if (save.system !== null) return String(save.system);
+  const d = save.systemDelta ?? 0;
+  return d > 0 ? `+${d}` : d < 0 ? String(d) : '';
+}
+
+/** A system number brought inside the universe: round the galaxy where it is a donut, else stopped at its ends. */
+export function wrapSystem(system: number, u: { systems: number; donut: boolean }): number {
+  const size = Math.max(1, u.systems);
+  if (u.donut) return ((((system - 1) % size) + size) % size) + 1;
+  return Math.min(size, Math.max(1, system));
 }
 
 /** Character class id of the General: the game lets it set the fleet speed in steps of 5 %. */
@@ -222,11 +270,14 @@ export function reserveFor(reserve: Reserve, s: ReserveSwitches, use: ReserveUse
   };
 }
 
-/** Coordinates of the fleetsave target, filling empty galaxy/system from the origin. */
-export function resolveTarget(save: FleetsaveProfile, origin: { galaxy: number; system: number }) {
+/**
+ * Coordinates of the fleetsave target, filling empty galaxy/system from the origin; a system given as «+1» /
+ * «-1» is counted from the origin's and kept inside the universe (`u`, default 499 systems, round).
+ */
+export function resolveTarget(save: FleetsaveProfile, origin: { galaxy: number; system: number }, u: { systems?: number; donut?: boolean } = {}) {
   return {
     galaxy: save.galaxy ?? origin.galaxy,
-    system: save.system ?? origin.system,
+    system: save.system ?? wrapSystem(origin.system + (save.systemDelta ?? 0), { systems: u.systems ?? 499, donut: u.donut ?? true }),
     position: save.position,
     type: save.type,
   };
@@ -589,9 +640,7 @@ export function expeditionSystem(system: number, spread: number, u: { systems: n
   const n = Math.max(0, Math.floor(spread || 0));
   const size = Math.max(1, u.systems);
   if (!n) return system;
-  const s = system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n;
-  if (u.donut) return ((((s - 1) % size) + size) % size) + 1;
-  return Math.min(size, Math.max(1, s));
+  return wrapSystem(system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n, { systems: size, donut: u.donut });
 }
 
 /** Expedition slots still free, this send included (at least 1). */

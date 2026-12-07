@@ -32,6 +32,8 @@ export interface FleetDispatcher {
   /** The game's own flag for the General: its speed bar goes in steps of 5 % (speedPercent in halves). */
   useHalfSteps?: boolean;
   expeditionTime: number;
+  /** Hours held by Stazionamento; the game takes it again from its `#holdingtime` select on page 2. */
+  holdingTime?: number;
   cargoMetal: number;
   cargoCrystal: number;
   cargoDeuterium: number;

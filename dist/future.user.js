@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.15.0
+// @version      1.16.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2036,7 +2036,7 @@
     "fleet.mission": "Missione",
     "fleet.speed": "Velocità",
     "fleet.defaultMission": "Missione di default",
-    "fleet.fleetsaveHint": "Ha le sue navi e risorse da lasciare e ignora gli interruttori di navi, risorse e portale. Galassia e sistema vuoti = quelli del pianeta da cui parti. Senza posizione il fleetsave è spento.",
+    "fleet.fleetsaveHint": "Prima la missione: sceglie il tipo di destinazione più comune (Raccolta → campo detriti, Stazionamento → luna). Sistema vuoto = quello del corpo da cui parti; +1 o -1 = un sistema più avanti o più indietro, per ogni corpo. Ha le sue navi e risorse da lasciare e ignora gli interruttori delle riserve. Senza posizione il fleetsave è spento.",
     "fleet.save": "Salva",
     "fleet.saved": "Salvato.",
     "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
@@ -2963,6 +2963,9 @@
     "fleet.save.target": "Destinazione",
     "fleet.save.listTitle": "Fleetsave per corpo",
     "fleet.save.listHint": "Dove fugge la flotta di ogni pianeta e luna, e cosa lascia a casa. Tocca un corpo per cambiarlo; le modifiche valgono subito.",
+    "fleet.save.hold": "Ore di stazionamento",
+    "fleet.save.hours": "{n} h",
+    "fleet.save.pickOwn": "Tuo pianeta o luna",
     "fleet.rule.saveReserveOnly": "senza destinazione",
     "threat.attack": "Attacco in arrivo alle {time}",
     "threat.spy": "Spionaggio in arrivo alle {time}",
@@ -3436,7 +3439,7 @@
     "fleet.mission": "Mission",
     "fleet.speed": "Speed",
     "fleet.defaultMission": "Default mission",
-    "fleet.fleetsaveHint": "It has its own ships and resources to keep and ignores the ships, resources and jump gate switches. Empty galaxy and system = the origin planet's. No position = fleetsave off.",
+    "fleet.fleetsaveHint": "Mission first: it picks the usual target type (Harvest → debris field, ACS Defend → moon). Empty system = the one of the body you leave from; +1 or -1 = one system ahead or back, for each body. It has its own ships and resources to keep and ignores the reserve switches. Without a position the fleetsave is off.",
     "fleet.save": "Save",
     "fleet.saved": "Saved.",
     "fleet.copied": "Copied. Bodies updated: {count}.",
@@ -4363,6 +4366,9 @@
     "fleet.save.target": "Target",
     "fleet.save.listTitle": "Fleetsave per body",
     "fleet.save.listHint": "Where the fleet of each planet and moon flees, and what it leaves home. Tap a body to change it; changes apply at once.",
+    "fleet.save.hold": "Hold hours",
+    "fleet.save.hours": "{n} h",
+    "fleet.save.pickOwn": "Your planet or moon",
     "fleet.rule.saveReserveOnly": "no target",
     "threat.attack": "Attack landing at {time}",
     "threat.spy": "Espionage landing at {time}",
@@ -4836,7 +4842,7 @@
     "fleet.mission": "Mission",
     "fleet.speed": "Vitesse",
     "fleet.defaultMission": "Mission par défaut",
-    "fleet.fleetsaveHint": "Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs vaisseaux, ressources et porte de saut. Galaxie et système vides = ceux de la planète de départ. Sans position, fleetsave désactivé.",
+    "fleet.fleetsaveHint": "D'abord la mission : elle choisit le type de cible habituel (Recycler → champ de débris, Stationner (allié) → lune). Système vide = celui du corps de départ ; +1 ou -1 = un système plus loin ou en arrière, pour chaque corps. Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs des réserves. Sans position, le fleetsave est éteint.",
     "fleet.save": "Enregistrer",
     "fleet.saved": "Enregistré.",
     "fleet.copied": "Copié. Corps mis à jour : {count}.",
@@ -5763,6 +5769,9 @@
     "fleet.save.target": "Destination",
     "fleet.save.listTitle": "Fleetsave par corps",
     "fleet.save.listHint": "Où fuit la flotte de chaque planète et lune, et ce qu'elle laisse. Touchez un corps pour le modifier ; les changements s'appliquent tout de suite.",
+    "fleet.save.hold": "Heures de stationnement",
+    "fleet.save.hours": "{n} h",
+    "fleet.save.pickOwn": "Votre planète ou lune",
     "fleet.rule.saveReserveOnly": "sans cible",
     "threat.attack": "Attaque à {time}",
     "threat.spy": "Espionnage à {time}",
@@ -6236,7 +6245,7 @@
     "fleet.mission": "Auftrag",
     "fleet.speed": "Geschwindigkeit",
     "fleet.defaultMission": "Standardauftrag",
-    "fleet.fleetsaveHint": "Er hat eigene Schiffe und Rohstoffe zum Behalten und ignoriert die Schalter für Schiffe, Rohstoffe und Sprungtor. Galaxie und System leer = die des Startplaneten. Ohne Position ist Fleetsave aus.",
+    "fleet.fleetsaveHint": "Zuerst die Mission: sie wählt den üblichen Zieltyp (Abbau → Trümmerfeld, Halten → Mond). Leeres System = das des Startkörpers; +1 oder -1 = ein System weiter oder zurück, für jeden Körper. Er hat eigene Schiffe und Rohstoffe, die bleiben, und ignoriert die Reserve-Schalter. Ohne Position ist der Fleetsave aus.",
     "fleet.save": "Speichern",
     "fleet.saved": "Gespeichert.",
     "fleet.copied": "Kopiert. Aktualisierte Körper: {count}.",
@@ -7163,6 +7172,9 @@
     "fleet.save.target": "Ziel",
     "fleet.save.listTitle": "Fleetsave pro Körper",
     "fleet.save.listHint": "Wohin die Flotte jedes Planeten und Mondes flieht und was daheim bleibt. Tippe auf einen Körper, um ihn zu ändern; Änderungen gelten sofort.",
+    "fleet.save.hold": "Haltezeit in Stunden",
+    "fleet.save.hours": "{n} Std.",
+    "fleet.save.pickOwn": "Dein Planet oder Mond",
     "fleet.rule.saveReserveOnly": "kein Ziel",
     "threat.attack": "Angriff landet um {time}",
     "threat.spy": "Spionage landet um {time}",
@@ -7903,6 +7915,33 @@
   }
 
   // src/engines/fleet.ts
+  var FLEETSAVE_MISSIONS = [6, 8, 7, 5, 4];
+  var HOLD_MISSION = 5;
+  var DEPLOY_MISSION = 4;
+  var HOLD_HOURS = [0, 1, 2, 4, 8, 16, 32];
+  function fleetsaveType(mission) {
+    return mission === 8 ? 2 : mission === HOLD_MISSION ? 3 : 1;
+  }
+  function parseSystem(text) {
+    const raw = text.trim().replace(/\s/g, "");
+    if (!raw) return { system: null, delta: 0 };
+    const m = raw.match(/^([+-]?)(\d+)$/);
+    if (!m) return null;
+    const n = Number(m[2]);
+    if (m[1]) return { system: null, delta: m[1] === "-" ? -n : n };
+    return n > 0 ? { system: n, delta: 0 } : null;
+  }
+  function systemText(save) {
+    if (!save) return "";
+    if (save.system !== null) return String(save.system);
+    const d = save.systemDelta ?? 0;
+    return d > 0 ? `+${d}` : d < 0 ? String(d) : "";
+  }
+  function wrapSystem(system, u) {
+    const size = Math.max(1, u.systems);
+    if (u.donut) return ((system - 1) % size + size) % size + 1;
+    return Math.min(size, Math.max(1, system));
+  }
   var GENERAL_CLASS = 2;
   function speedSteps(half) {
     const step = half ? 5 : 10;
@@ -8007,10 +8046,10 @@
       resources: { metal: r.metal + hold.metal, crystal: r.crystal + hold.crystal, deuterium: r.deuterium + hold.deuterium }
     };
   }
-  function resolveTarget(save, origin) {
+  function resolveTarget(save, origin, u = {}) {
     return {
       galaxy: save.galaxy ?? origin.galaxy,
-      system: save.system ?? origin.system,
+      system: save.system ?? wrapSystem(origin.system + (save.systemDelta ?? 0), { systems: u.systems ?? 499, donut: u.donut ?? true }),
       position: save.position,
       type: save.type
     };
@@ -8178,9 +8217,7 @@
     const n = Math.max(0, Math.floor(spread || 0));
     const size = Math.max(1, u.systems);
     if (!n) return system;
-    const s = system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n;
-    if (u.donut) return ((s - 1) % size + size) % size + 1;
-    return Math.min(size, Math.max(1, s));
+    return wrapSystem(system + Math.min(2 * n, Math.floor(rand() * (2 * n + 1))) - n, { systems: size, donut: u.donut });
   }
   function freeExpeditionSlots(used, max) {
     return Math.max(1, (max || 0) - (used || 0));
@@ -15364,15 +15401,27 @@ ${key}`;
     const cargo = count2 > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : 0;
     return finish(fd, DEPLOY, count2, cargo);
   }
-  function prepareFleetsave(fd, doc, base3, save) {
+  function prepareFleetsave(fd, doc, base3, save, universe = {}) {
     const profile = { ...base3, reserve: base3.saveReserve ?? EMPTY_RESERVE };
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
     const count2 = selectShips(fd, ships);
-    setTarget(fd, doc, resolveTarget(save, fd.currentPlanet));
+    setTarget(fd, doc, resolveTarget(save, fd.currentPlanet, universe));
     setSpeedBar(fd, doc, save.speed);
     fd.mission = save.mission;
+    if (save.mission === HOLD_MISSION) setHoldingTime(fd, doc, save.hold ?? 0);
     const cargo = count2 > 0 ? loadCargo(fd, profile) : 0;
     return finish(fd, save.mission, count2, cargo);
+  }
+  function setHoldingTime(fd, doc, hours) {
+    fd.holdingTime = hours;
+    const sel = doc.querySelector("#holdingtime");
+    if (!sel) return;
+    sel.value = String(hours);
+    const $ = pageWindow().jQuery;
+    try {
+      $?.(sel).val(String(hours));
+    } catch {
+    }
   }
   function prepareDelivery(fd, doc, base3, settings, target, need, hold = { metal: 0, crystal: 0, deuterium: 0 }) {
     const profile = { ...base3, reserve: reserveFor(base3.reserve, settings, "plan", hold) };
@@ -15909,6 +15958,10 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fgrid.wide .fut-ffield { grid-template-columns: minmax(0, 1fr) 130px; }
 .fut-fgrid.wide .fut-ffield select { width: 130px; }
 .fut-ffield input { text-align: right; font-variant-numeric: tabular-nums; }
+.fut-ffield[hidden] { display: none; }
+.fut-ffield input[aria-invalid] { border-color: var(--bad); }
+/* Schieramento: the own body picker over the whole row of the grid, its button as wide as it needs. */
+.fut-fgrid .fut-fpickto { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; }
 .fut-ffield input, .fut-ffield select {
   height: 26px; padding: 0 6px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 12px Arial, sans-serif;
 }
@@ -16670,7 +16723,6 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 
   // src/modules/fleet/index.ts
   var STYLE_ID4 = "fut-fleet-style";
-  var FLEETSAVE_MISSIONS = [3, 4, 6, 8, 15, 5, 1];
   var pageState = /* @__PURE__ */ new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
   var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition"];
@@ -16812,6 +16864,13 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
     return b ? `${b.name}${b.moonId === id ? " ☾" : ""}` : String(id);
   }
+  function saveTarget(o, save, id) {
+    const c = parseCoords(o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "");
+    if (!c) return `${save.galaxy ?? "·"}:${save.system ?? (systemText(save) || "·")}:${save.position}`;
+    const u = universeOf(o.doc, o.store.get(SERVER_DATA_KEY, null));
+    const r = resolveTarget(save, { galaxy: c[0], system: c[1] }, { systems: u.systems, donut: u.donutSystem });
+    return `${r.galaxy}:${r.system}:${r.position}`;
+  }
   var SWITCH = { ships: "shipsOn", resources: "resourcesOn", gate: "gateOn" };
   function ruleName(t, section3) {
     return t(section3 === "fleetsave" ? "fleet.fleetsave" : `fleet.rule.${section3}`);
@@ -16843,8 +16902,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       }
       case "fleetsave": {
         if (!p.save) return t("fleet.rule.saveReserveOnly");
-        const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "").split(":");
-        return `${p.save.galaxy ?? g}:${p.save.system ?? sys}:${p.save.position} ${t(`mission.${p.save.mission}`)}`;
+        return `${saveTarget(o, p.save, id)} ${t(`mission.${p.save.mission}`)}`;
       }
     }
   }
@@ -16951,37 +17009,91 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       return panel;
     }
     const saveGrid = el5(doc, "div", "fut-fgrid wide");
+    const saved = profile.save;
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
     const origin = own && own.length === 3 ? { galaxy: own[0], system: own[1] } : originCoords(doc);
-    const [gWrap, gIn] = numberField(doc, t("fleet.galaxy"), profile.save?.galaxy ?? null, origin ? String(origin.galaxy) : "");
-    const [sWrap, sIn] = numberField(doc, t("fleet.system"), profile.save?.system ?? null, origin ? String(origin.system) : "");
-    const [pWrap, pIn] = numberField(doc, t("fleet.position"), profile.save?.position ?? null, "16");
+    const missions = saved && !FLEETSAVE_MISSIONS.includes(saved.mission) ? [...FLEETSAVE_MISSIONS, saved.mission] : FLEETSAVE_MISSIONS;
+    const [misWrap, misSel] = selectField(doc, t("fleet.mission"), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? 6));
+    const [gWrap, gIn] = numberField(doc, t("fleet.galaxy"), saved?.galaxy ?? null, origin ? String(origin.galaxy) : "");
+    const [sWrap, sIn] = numberField(doc, t("fleet.system"), systemText(saved), origin ? String(origin.system) : "");
+    sIn.inputMode = "text";
+    const [pWrap, pIn] = numberField(doc, t("fleet.position"), saved?.position ?? null, "16");
     const [typeWrap, typeSel] = selectField(
       doc,
       t("fleet.type"),
       [["1", t("fleet.typePlanet")], ["3", t("fleet.typeMoon")], ["2", t("fleet.typeDebris")]],
-      String(profile.save?.type ?? 1)
+      String(saved?.type ?? 1)
     );
-    const [misWrap, misSel] = selectField(doc, t("fleet.mission"), FLEETSAVE_MISSIONS.map((m) => [String(m), t(`mission.${m}`)]), String(profile.save?.mission ?? 6));
+    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h8) => [String(h8), t("fleet.save.hours", { n: h8 })]), String(saved?.hold ?? 0));
     const half = halfSpeedSteps(doc, getDispatcher());
     const [spdWrap, spdSel] = selectField(
       doc,
       t("fleet.speed"),
       speedSteps(half).map((v) => [String(v), `${v}%`]),
-      String(nearestSpeed(profile.save?.speed ?? 10, half))
+      String(nearestSpeed(saved?.speed ?? 10, half))
     );
-    saveGrid.append(gWrap, sWrap, pWrap, typeWrap, misWrap, spdWrap);
+    const mine = o.bodies.flatMap((b) => [
+      ...b.planetId !== null ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : [],
+      ...b.moonId !== null ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []
+    ]);
+    const pickWrap = el5(doc, "div", "fut-ffield fut-fpickto");
+    const drawPicker = () => {
+      const g = parseAmount(gIn.value), sys = parseSystem(sIn.value), pos = parseAmount(pIn.value), moonPicked = typeSel.value === "3";
+      const current3 = mine.find((b) => {
+        const c = parseCoords(b.coords);
+        return c && c[0] === g && sys?.system === c[1] && c[2] === pos && b.moon === moonPicked;
+      });
+      const picker = bodyPicker(doc, {
+        bodies: mine,
+        current: current3?.id ?? null,
+        enabled: new Set(mine.map((b) => b.id).filter((id) => id !== o.bodyId)),
+        moonWord: t("fleet.typeMoon"),
+        label: t("fleet.save.pickOwn"),
+        align: "left",
+        onPick: (id) => {
+          const b = mine.find((x) => x.id === id);
+          const c = b && parseCoords(b.coords);
+          if (!b || !c) return;
+          gIn.value = String(c[0]);
+          sIn.value = String(c[1]);
+          pIn.value = String(c[2]);
+          typeSel.value = b.moon ? "3" : "1";
+          gIn.dispatchEvent(new Event("change", { bubbles: true }));
+          drawPicker();
+        }
+      });
+      pickWrap.replaceChildren(el5(doc, "span", "", t("fleet.save.pickOwn")), picker);
+    };
+    const showFor = (mission) => {
+      holdWrap.hidden = mission !== HOLD_MISSION;
+      pickWrap.hidden = mission !== DEPLOY_MISSION;
+      if (mission === DEPLOY_MISSION) drawPicker();
+    };
+    misSel.addEventListener("change", () => {
+      const m = Number(misSel.value);
+      if (m !== DEPLOY_MISSION) typeSel.value = String(fleetsaveType(m));
+      showFor(m);
+    });
+    sIn.addEventListener("input", () => sIn.toggleAttribute("aria-invalid", parseSystem(sIn.value) === null));
+    showFor(Number(misSel.value));
+    saveGrid.append(misWrap, pickWrap, gWrap, sWrap, pWrap, typeWrap, holdWrap, spdWrap);
     const saveShips = shipFields(o, profile.saveReserve.ships);
     const saveRes = resourceFields(o, profile.saveReserve.resources);
     const store = keep(() => {
       const position = parseAmount(pIn.value);
+      const now = profileFor(loadProfiles(o.store), o.bodyId).save;
+      const sys = parseSystem(sIn.value) ?? { system: now?.system ?? null, delta: now?.systemDelta ?? 0 };
+      const mission = Number(misSel.value);
+      const hold = mission === HOLD_MISSION ? Number(holdSel.value) : 0;
       const save = position >= 1 && position <= 17 ? {
         galaxy: parseAmount(gIn.value) || null,
-        system: parseAmount(sIn.value) || null,
+        system: sys.system,
+        ...sys.system === null && sys.delta ? { systemDelta: sys.delta } : {},
         position,
         type: Number(typeSel.value),
-        mission: Number(misSel.value),
-        speed: Number(spdSel.value)
+        mission,
+        speed: Number(spdSel.value),
+        ...hold ? { hold } : {}
       } : null;
       return { saveReserve: { ships: saveShips.read(), resources: saveRes.read() }, save };
     });
@@ -17077,13 +17189,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function saveCells(o, p, id) {
     const { t, locale } = o;
     const save = p.save;
-    const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "").split(":");
     const type = save ? { 1: "", 2: ` ${t("fleet.typeDebris")}`, 3: " ☾" }[save.type] : "";
     const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
     const r = p.saveReserve.resources;
     const res = r.metal + r.crystal + r.deuterium;
     return [
-      [t("fleet.save.target"), save ? `${save.galaxy ?? g}:${save.system ?? sys}:${save.position}${type}` : null],
+      [t("fleet.save.target"), save ? `${saveTarget(o, save, id)}${type}` : null],
       [t("fleet.mission"), save ? t(`mission.${save.mission}`) : null],
       [t("fleet.speed"), save ? `${save.speed}%` : null],
       [t("fleet.rule.ships"), ships ? formatUnits(ships, locale) : null],
@@ -18054,7 +18165,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       fleetsave: () => withDispatcher((fd) => {
         if (!profile.save) return say(t("fleet.err.noFleetsave"), true);
         begin("fleetsave");
-        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed() } : profile.save), "fleet.ok.cargo");
+        const u = expUniverse();
+        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed() } : profile.save, { systems: u.systems, donut: u.donutSystem }), "fleet.ok.cargo");
       }),
       plan: (dest) => withDispatcher((fd) => {
         const delivery = o.store.get(DELIVERY_KEY, null);
@@ -18209,7 +18321,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           "fleetsave",
           "fleet.fleetsave",
           t("fleet.btn.fleetsave"),
-          profile.save ? `→ ${profile.save.galaxy ?? "·"}:${profile.save.system ?? "·"}:${profile.save.position}` : "",
+          profile.save ? `→ ${saveTarget(o, profile.save, o.bodyId)}` : "",
           profile.save ? t("fleet.tip.fleetsave") : t("fleet.err.noFleetsave"),
           () => profile.save ? run.fleetsave() : o.onOpenSettings?.("fleetsave"),
           !profile.save

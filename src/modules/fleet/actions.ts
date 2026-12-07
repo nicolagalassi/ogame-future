@@ -28,6 +28,7 @@ import {
   type FleetsaveProfile,
   type ResourcePick,
   type ShipStock,
+  HOLD_MISSION,
 } from '../../engines/fleet';
 import type { Resources } from '../../data/account-info';
 import { halfSpeedSteps, pageWindow, shipCapacity, shipsOnPlanet, type FleetDispatcher } from '../../data/fleet-dispatcher';
@@ -210,16 +211,37 @@ export function prepareDeploy(
   return finish(fd, DEPLOY, count, cargo);
 }
 
-export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: FleetProfile, save: FleetsaveProfile): PrepareResult {
+export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: FleetProfile, save: FleetsaveProfile, universe: { systems?: number; donut?: boolean } = {}): PrepareResult {
   // The fleetsave has its own reserve (ships and resources), and ignores the rules' switches.
   const profile: FleetProfile = { ...base, reserve: base.saveReserve ?? EMPTY_RESERVE };
   const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
   const count = selectShips(fd, ships);
-  setTarget(fd, doc, resolveTarget(save, fd.currentPlanet));
+  // «+1» / «-1» systems are counted from here, inside the universe (round or not).
+  setTarget(fd, doc, resolveTarget(save, fd.currentPlanet, universe));
   setSpeedBar(fd, doc, save.speed);
   fd.mission = save.mission;
+  // Stazionamento: the hours chosen (0 unless set), else the game's own 1 h would go.
+  if (save.mission === HOLD_MISSION) setHoldingTime(fd, doc, save.hold ?? 0);
   const cargo = count > 0 ? loadCargo(fd, profile) : 0;
   return finish(fd, save.mission, count, cargo);
+}
+
+/**
+ * The hours of a Stazionamento, where the game keeps them: its dispatcher, and its `#holdingtime` select, which
+ * page 2 reads again when it opens (`updateHoldingTime`). As the expedition time, only the form is filled.
+ */
+function setHoldingTime(fd: FleetDispatcher, doc: Document, hours: number): void {
+  fd.holdingTime = hours;
+  const sel = doc.querySelector<HTMLSelectElement>('#holdingtime');
+  if (!sel) return;
+  sel.value = String(hours);
+  const $ = pageWindow().jQuery as ((s: Element) => { val(v: string): unknown }) | undefined;
+  try {
+    // Through the game's own jQuery too, so its styled drop-down shows the same value.
+    $?.(sel).val(String(hours));
+  } catch {
+    /* the select's own value is already set */
+  }
 }
 
 /**
