@@ -226,7 +226,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
     b.type = 'button';
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.append(icon(doc, name, 14));
+    b.append(icon(doc, name, 16));
     b.addEventListener('click', (ev) => {
       ev.preventDefault();
       onClick();
@@ -257,7 +257,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const here: Base | null = Number(meta('id')) > 0 ? { id: Number(meta('id')), name: meta('name'), coords: meta('coordinates'), moon: meta('type') === 'moon' } : null;
   const baseName = (b: Base) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || '';
   const sendTo = sendTarget(store, spy);
-  const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${sendTo ? 130 : 104}px`;
+  const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${sendTo ? 128 : 102}px`;
   // The player's own attacks on their way to each target, or flying home from it (stored event list, no call).
   const raids = raidsByPlace(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], now);
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
@@ -277,6 +277,14 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   toggle.addEventListener('click', () => redraw({ open: !view.open }));
   head.append(toggle);
   if (view.open) {
+    // How to read the table, on hover or focus of the «?» instead of a paragraph under it.
+    const help = el('span', 'fut-sp-help');
+    help.tabIndex = 0;
+    help.title = t('spy.hint');
+    help.setAttribute('role', 'img');
+    help.setAttribute('aria-label', t('spy.hint'));
+    help.append(icon(doc, 'help', 14));
+    head.append(help);
     const chip = (id: string, text: string, pressed: boolean, next: Partial<View>) => {
       const b = el('button', 'fut-sp-chip', text);
       b.type = 'button';
@@ -583,6 +591,6 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   for (const key of view.cols) foot.append(el('div', `fut-sp-c${RIGHT.includes(key) ? ' fut-sp-r' : ''}`, key === 'loot' ? fmt(lootOf(rows)) : key === 'target' ? t('spy.total') : ''));
   foot.append(el('div', 'fut-sp-c'));
   table.append(foot);
-  panel.append(table, el('p', 'fut-sp-note', t('spy.hint')));
+  panel.append(table);
   return panel;
 }

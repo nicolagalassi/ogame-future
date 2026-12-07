@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.13.5
+// @version      1.13.6
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -13287,6 +13287,9 @@ ${outcomeCss}
 .fut-sp-title[aria-expanded="false"] .fut-sp-chev { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .fut-sp-chev { transition: none; } }
 #fut-spypanel .fut-sp-chip { flex: none; height: 22px; padding: 0 9px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--mute); white-space: nowrap; }
+#fut-spypanel .fut-sp-help { flex: none; display: inline-flex; padding: 4px; color: var(--mute); cursor: help; }
+#fut-spypanel .fut-sp-help:hover, #fut-spypanel .fut-sp-help:focus-visible { color: var(--hi); }
+#fut-spypanel .fut-sp-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
 #fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); }
 #fut-spypanel .fut-sp-chip[aria-pressed="true"] { background: ${tint("signal", 14)}; border-color: var(--accent); color: var(--on-accent); }
 .fut-sp-table { margin-top: 6px; }
@@ -13332,7 +13335,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 #fut-spypanel .fresh { color: var(--ok); } #fut-spypanel .warm { color: var(--warn); } #fut-spypanel .old, #fut-spypanel .bad { color: var(--neg); }
 #fut-spypanel .zero { color: var(--dim); }
 .fut-sp-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: visible; }
-#fut-spypanel .fut-sp-ib { flex: none; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+#fut-spypanel .fut-sp-ib { flex: none; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 10)}; color: var(--mute); }
 #fut-spypanel .fut-sp-ib:hover { color: var(--hi); border-color: var(--line); background: ${tint("tile", 20)}; }
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
@@ -13374,10 +13377,9 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 .fut-sp-foot { min-height: 24px; color: var(--mute); }
 .fut-sp-foot .fut-sp-c.fut-sp-r { color: var(--loot); font-weight: 700; }
 .fut-sp-note { max-width: 62ch; margin: 8px 4px 0; text-wrap: pretty; color: var(--mute); font-size: 11px; line-height: 1.5; }
-/* Fingers: taller rows and the buttons back to 24px on phones and touch screens. */
+/* Fingers: taller rows on phones and touch screens. */
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
-  #fut-spypanel .fut-sp-ib { width: 24px; height: 24px; }
   #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 20px; min-height: 20px; }
 }
 @media (max-width: 640px) {
@@ -13664,7 +13666,7 @@ td.spark-cell { width: 90px; }
       b.type = "button";
       b.title = label;
       b.setAttribute("aria-label", label);
-      b.append(icon(doc, name, 14));
+      b.append(icon(doc, name, 16));
       b.addEventListener("click", (ev) => {
         ev.preventDefault();
         onClick();
@@ -13691,7 +13693,7 @@ td.spark-cell { width: 90px; }
     const here = Number(meta("id")) > 0 ? { id: Number(meta("id")), name: meta("name"), coords: meta("coordinates"), moon: meta("type") === "moon" } : null;
     const baseName = (b) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || "";
     const sendTo = sendTarget(store, spy);
-    const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${sendTo ? 130 : 104}px`;
+    const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${sendTo ? 128 : 102}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const panel = el9("div", "fut-sp");
@@ -13706,6 +13708,13 @@ td.spark-cell { width: 90px; }
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
     head.append(toggle);
     if (view2.open) {
+      const help = el9("span", "fut-sp-help");
+      help.tabIndex = 0;
+      help.title = t("spy.hint");
+      help.setAttribute("role", "img");
+      help.setAttribute("aria-label", t("spy.hint"));
+      help.append(icon(doc, "help", 14));
+      head.append(help);
       const chip2 = (id, text, pressed, next) => {
         const b = el9("button", "fut-sp-chip", text);
         b.type = "button";
@@ -13972,7 +13981,7 @@ td.spark-cell { width: 90px; }
     for (const key of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`, key === "loot" ? fmt(lootOf(rows)) : key === "target" ? t("spy.total") : ""));
     foot.append(el9("div", "fut-sp-c"));
     table.append(foot);
-    panel.append(table, el9("p", "fut-sp-note", t("spy.hint")));
+    panel.append(table);
     return panel;
   }
 
