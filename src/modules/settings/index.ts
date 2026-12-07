@@ -31,9 +31,9 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'guide';
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'guide';
 /** PTRE and OStats Sync share the «Team» tab (Nicola, 2026-12-05: fewer tabs); a tab saved before still opens it. */
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'expedition', 'bodies', 'keys', 'look', 'data', 'team', 'guide'];
+const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'fleetsave', 'expedition', 'bodies', 'keys', 'look', 'data', 'team', 'guide'];
 const OLD_TABS: Record<string, Section> = { ptre: 'team', ostats: 'team' };
 
 export interface SettingsOptions {
@@ -65,8 +65,8 @@ export interface SettingsOptions {
   onFleetChange?: () => void;
   /** Section to open on, instead of the last one used. */
   section?: Section;
-  /** Rules of the planets and moons (reserves, jump gate, fleetsave); without it the section is not shown.
-   *  bodyId: the body to open on when the window opens on that section (the fleet page's Regole). */
+  /** Rules of the planets and moons (reserves and jump gate; fleetsave); without it those two tabs are not shown.
+   *  bodyId: the body to open on when the window opens on one of them (the fleet page's Regole or Fleetsave). */
   rules?: { bodies: FleetBody[]; bodyId?: number | null; locale: string };
   /** The Guide tab: first steps and every guide (modules/guide); without it the tab is not shown. */
   guide?: (redraw: () => void) => HTMLElement[];
@@ -239,12 +239,13 @@ export function openSettings(o: SettingsOptions): void {
   // On a phone showing the page zoomed out: the window over the whole screen, at the phone's own size.
   followViewport(doc, backdrop, 'cover');
 
-  const sections = SECTIONS.filter((s) => (s !== 'bodies' || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme));
+  const sections = SECTIONS.filter((s) => ((s !== 'bodies' && s !== 'fleetsave') || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme));
   const saved = store.get<string>(TAB_KEY, 'menu');
   let section = o.section ?? OLD_TABS[saved] ?? (saved as Section);
   if (!sections.includes(section)) section = 'menu';
   // Built once per opening: it keeps which body is open while the rest of the window redraws.
   let rulesPanel: HTMLElement | null = null;
+  let savePanel: HTMLElement | null = null;
   let menu = { ...o.menu.settings };
   let status = '';
   /** OStats' own status line: the «Team» tab shows PTRE's and OStats' each under its own part. */
@@ -1023,6 +1024,9 @@ export function openSettings(o: SettingsOptions): void {
     } else if (section === 'bodies' && o.rules) {
       rulesPanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'bodies' ? o.rules.bodyId : null, onChange: o.onFleetChange });
       body.append(rulesPanel);
+    } else if (section === 'fleetsave' && o.rules) {
+      savePanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'fleetsave' ? o.rules.bodyId : null, onChange: o.onFleetChange, kind: 'fleetsave' });
+      body.append(savePanel);
     } else if (section === 'keys') {
       body.append(...keyRows());
     } else if (section === 'team') {

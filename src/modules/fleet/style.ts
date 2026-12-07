@@ -301,11 +301,13 @@ export const RULES_CSS = `
 /* Every body on one line: name, then what each rule keeps; the empty ones in the quiet dashed look. */
 .fut-fbodies { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; background: var(--raised); }
 .fut-fbodies .fut-fbrow + .fut-fbrow { border-top: 1px solid var(--line-soft); }
-.fut-fbrow { display: grid; grid-template-columns: minmax(110px, 1.3fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px;
+.fut-fbrow { display: grid; grid-template-columns: minmax(110px, 1.3fr) repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px;
   border: 0; border-radius: 0; background: none; color: var(--text-2); font: 12px Arial, sans-serif; text-align: left; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-fbrow:not(.head):hover { background: var(--hover); } }
 .fut-fbrow:active { background: var(--hover); }
-.fut-fbodies.moons .fut-fbrow { grid-template-columns: minmax(110px, 1.3fr) repeat(4, minmax(0, 1fr)); }
+.fut-fbodies.moons .fut-fbrow { grid-template-columns: minmax(110px, 1.3fr) repeat(3, minmax(0, 1fr)); }
+/* Fleetsave tab: target, mission, speed, then the ships and resources it leaves home. */
+.fut-fbodies.saves .fut-fbrow { grid-template-columns: minmax(110px, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .6fr) repeat(2, minmax(0, .8fr)); }
 /* Planets / Moons: the settings window's own pills, each with its symbol and how many. */
 .fut-fscope .seg { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
 .fut-fscope .seg i { font-style: normal; color: var(--muted); font-size: 11px; }
@@ -318,14 +320,17 @@ export const RULES_CSS = `
 .fut-fbrow .nm small { color: var(--muted); font-size: 11px; }
 .fut-fbrow .set { color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fut-fbrow .unset { color: var(--muted); font-style: italic; }
+.fut-fbrow .unset.all { grid-column: 2 / -1; }
 @container (max-width: 560px) {
   /* Phone: the name on its own line, then the rules side by side, each with its small label above. */
-  .fut-fbrow { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 4px; padding: 8px 10px; }
-  .fut-fbodies.moons .fut-fbrow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fut-fbrow { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 4px; padding: 8px 10px; }
+  .fut-fbodies.moons .fut-fbrow, .fut-fbodies.saves .fut-fbrow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fut-fbrow .nm { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
   .fut-fbrow.head { display: none; }
   .fut-fbrow .set { white-space: normal; }
   .fut-fbrow > span:not(.nm)::before { content: attr(data-l); display: block; color: var(--muted); font-size: 11px; font-style: normal; }
+  .fut-fbrow .unset.all { grid-column: 1 / -1; }
+  .fut-fbrow .unset.all::before { content: none; }
 }
 .fut-fbtop { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
 .fut-fsaved { color: var(--ok); font-size: 11px; }

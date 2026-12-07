@@ -1416,17 +1416,17 @@ describe('rules of every planet and moon (settings window)', () => {
     let rows = [...panel.querySelectorAll<HTMLButtonElement>('button.fut-fbrow')];
     // Planets first (as the Dashboard: planets or moons, one at a time); the gate column only for moons.
     expect(rows.map((r) => r.querySelector('.nm b')?.textContent)).toEqual(['Casa', 'Colonia']);
-    expect(rows[0]!.querySelectorAll('.set').length).toBe(2);
-    expect(rows[0]!.children.length).toBe(4);
-    expect([...rows[1]!.querySelectorAll('.unset')].length).toBe(3);
-    // The fleetsave with the body's own galaxy and system.
-    expect(rows[0]!.querySelectorAll('.set')[1]!.textContent).toBe('5:185:16 mission.6');
+    // Ships and resources (the fleetsave has its own tab).
+    expect(rows[0]!.querySelectorAll('.set').length).toBe(1);
+    expect(rows[0]!.children.length).toBe(3);
+    expect([...rows[1]!.querySelectorAll('.unset')].length).toBe(2);
+    expect([...panel.querySelectorAll('.fut-fbrow.head span')].map((c) => c.textContent)).toEqual(['', 'fleet.rule.ships', 'fleet.rule.resources']);
     const scopes = [...panel.querySelectorAll<HTMLButtonElement>('.fut-fscope .seg')];
     expect(scopes.map((b) => b.textContent)).toEqual(['dash.planets2', 'dash.moons1']);
     scopes[1]!.click();
     rows = [...panel.querySelectorAll<HTMLButtonElement>('button.fut-fbrow')];
     expect(rows.map((r) => r.querySelector('.nm b')?.textContent)).toEqual(['Casa ☾']);
-    expect(rows[0]!.children.length).toBe(5);
+    expect(rows[0]!.children.length).toBe(4);
     (panel.querySelectorAll<HTMLButtonElement>('.fut-fscope .seg')[0]!).click();
     rows = [...panel.querySelectorAll<HTMLButtonElement>('button.fut-fbrow')];
     // Off the fleet page: every ship type still listed.
@@ -1440,6 +1440,60 @@ describe('rules of every planet and moon (settings window)', () => {
     expect(panel.querySelector('.fut-fsaved')?.textContent).toBe('fleet.saved');
     (panel.querySelector('.fut-fback') as HTMLButtonElement).click();
     expect(panel.querySelectorAll('button.fut-fbrow')[1]!.querySelector('.set')).not.toBeNull();
+    // The reserves editor has no fleetsave box.
+    rows = [...panel.querySelectorAll<HTMLButtonElement>('button.fut-fbrow')];
+    rows[0]!.click();
+    expect([...panel.querySelectorAll<HTMLElement>('details.fut-freserve')].map((d) => d.dataset.section)).toEqual(['ships', 'resources']);
+  });
+
+  it('the Fleetsave tab lists each body\'s target and what it leaves; each tab saves only its own rules', async () => {
+    const { bodyRulesPanel } = await import('../src/modules/fleet/index');
+    const doc = document.implementation.createHTMLDocument();
+    const store = new Store(new MemoryStore(), 'save-list');
+    const save = { galaxy: null, system: null, position: 16, type: 3 as const, mission: 6, speed: 30 };
+    store.set('fleet.profiles', {
+      '1': { reserve: reserve({ '203': 10 }), save, saveReserve: reserve({ '210': 5 }, { metal: 0, crystal: 0, deuterium: 2000 }) },
+      '11': { reserve: reserve({}), save: null, saveReserve: reserve({ '210': 3 }) },
+    });
+    const bodies = [{ planetId: 1, moonId: 11, name: 'Casa', coords: '5:185:8' }, { planetId: 2, moonId: null, name: 'Colonia', coords: '5:186:8' }];
+    const saves = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k: string) => k, locale: 'it', bodies, kind: 'fleetsave' }));
+    // No reserve switches here: only the list of bodies.
+    expect(saves.querySelector('.fut-fmaster')).toBeNull();
+    expect(saves.querySelector('.fut-fbodies.saves')).not.toBeNull();
+    expect([...saves.querySelectorAll('.fut-fbrow.head span')].map((c) => c.textContent)).toEqual(['', 'fleet.save.target', 'fleet.mission', 'fleet.speed', 'fleet.rule.ships', 'fleet.rule.resources']);
+    const rows = [...saves.querySelectorAll<HTMLButtonElement>('button.fut-fbrow')];
+    // The body's own galaxy and system when left empty; a moon target marked.
+    expect([...rows[0]!.querySelectorAll('.set')].map((c) => c.textContent)).toEqual(['5:185:16 ☾', 'mission.6', '30%', '5', '2,0k']);
+    // Nothing set: one «da impostare» across the row.
+    expect([...rows[1]!.querySelectorAll('.unset')].map((c) => [c.textContent, c.className])).toEqual([['fleet.rule.unset', 'unset all']]);
+    // The moon keeps ships for the fleetsave but has no target yet: «da impostare», then a dash where nothing is set.
+    (saves.querySelectorAll<HTMLButtonElement>('.fut-fscope .seg')[1]!).click();
+    const moon = saves.querySelector<HTMLButtonElement>('button.fut-fbrow')!;
+    expect([...moon.children].slice(1).map((c) => c.textContent)).toEqual(['fleet.rule.unset', '—', '—', '3', '—']);
+    (saves.querySelectorAll<HTMLButtonElement>('.fut-fscope .seg')[0]!).click();
+    // A body opened: only the fleetsave box, open, with its own title.
+    saves.querySelector<HTMLButtonElement>('button.fut-fbrow')!.click();
+    expect(saves.querySelector('h4')!.textContent).toBe('fleet.saveTitlePlanet');
+    const boxes = [...saves.querySelectorAll<HTMLDetailsElement>('details.fut-freserve')];
+    expect(boxes.map((d) => [d.dataset.section, d.open])).toEqual([['fleetsave', true]]);
+
+    // Both tabs open on the same body, as in one opening of the settings window.
+    const reserves = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k: string) => k, locale: 'it', bodies, bodyId: 1 }));
+    const saveIn = [...saves.querySelectorAll<HTMLInputElement>('.fut-fgrid.wide input')];
+    const resIn = [...reserves.querySelectorAll<HTMLInputElement>('.fut-ffield input')];
+    // A reserve changed: the fleetsave stays.
+    resIn[0]!.value = '7';
+    resIn[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+    let p = store.get<Record<string, FleetProfile>>('fleet.profiles', {})['1']!;
+    expect(Object.values(p.reserve.ships)).toContain(7);
+    expect(p.save).toEqual(save);
+    expect(p.saveReserve!.resources.deuterium).toBe(2000);
+    // The fleetsave changed: the reserve just typed stays.
+    saveIn[2]!.value = '15';
+    saveIn[2]!.dispatchEvent(new Event('change', { bubbles: true }));
+    p = store.get<Record<string, FleetProfile>>('fleet.profiles', {})['1']!;
+    expect(p.save!.position).toBe(15);
+    expect(Object.values(p.reserve.ships)).toContain(7);
   });
 });
 
