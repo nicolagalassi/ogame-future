@@ -28,6 +28,7 @@ import {
   type FleetsaveProfile,
   type ResourcePick,
   type ShipStock,
+  HOLD_MISSION,
 } from '../../engines/fleet';
 import type { Resources } from '../../data/account-info';
 import { halfSpeedSteps, pageWindow, shipCapacity, shipsOnPlanet, type FleetDispatcher } from '../../data/fleet-dispatcher';
@@ -219,8 +220,28 @@ export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: Fleet
   setTarget(fd, doc, resolveTarget(save, fd.currentPlanet, universe));
   setSpeedBar(fd, doc, save.speed);
   fd.mission = save.mission;
+  // Stazionamento: the hours chosen (0 unless set), else the game's own 1 h would go.
+  if (save.mission === HOLD_MISSION) setHoldingTime(fd, doc, save.hold ?? 0);
   const cargo = count > 0 ? loadCargo(fd, profile) : 0;
   return finish(fd, save.mission, count, cargo);
+}
+
+/**
+ * The hours of a Stazionamento, where the game keeps them: its dispatcher, and its `#holdingtime` select, which
+ * page 2 reads again when it opens (`updateHoldingTime`). As the expedition time, only the form is filled.
+ */
+function setHoldingTime(fd: FleetDispatcher, doc: Document, hours: number): void {
+  fd.holdingTime = hours;
+  const sel = doc.querySelector<HTMLSelectElement>('#holdingtime');
+  if (!sel) return;
+  sel.value = String(hours);
+  const $ = pageWindow().jQuery as ((s: Element) => { val(v: string): unknown }) | undefined;
+  try {
+    // Through the game's own jQuery too, so its styled drop-down shows the same value.
+    $?.(sel).val(String(hours));
+  } catch {
+    /* the select's own value is already set */
+  }
 }
 
 /**
