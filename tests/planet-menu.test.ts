@@ -194,7 +194,7 @@ describe('renderPlanetMenu', () => {
     const onOpenJournal = vi.fn();
     const onOpenTargets = vi.fn();
     const marks = loadMarks({
-      players: { 1: { flag: 'farm', name: 'A', at: 0 }, 2: { flag: 'farm', name: 'B', at: 0 }, 3: { flag: 'danger', name: 'C', at: 0 } },
+      players: { 1: { flag: 'target', name: 'A', at: 0 }, 2: { flag: 'target', name: 'B', at: 0 }, 3: { flag: 'danger', name: 'C', at: 0 } },
     });
     const none = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
     const today = { expedition: { msu: 4e7, res: { metal: 2e7, crystal: 8e6, deuterium: 2e6 } }, raid: none, orion: none, artefacts: 0, count: 25 };
@@ -209,11 +209,11 @@ describe('renderPlanetMenu', () => {
     expect([...dock.querySelectorAll('.res span')].map((s) => s.textContent)).toEqual(['M20,0M', 'C8,0M', 'D2,0M']);
     expect(dock.querySelector('.jday.yesterday .v')!.textContent).toBe('—');
     expect([...dock.querySelectorAll('.head .n')].map((n) => n.textContent)).toEqual(['25', '3']);
-    expect([...dock.querySelectorAll('.flag')].map((f) => f.getAttribute('aria-label'))).toEqual(['Frigo: 2', 'Pericolo: 1']);
+    expect([...dock.querySelectorAll('.flag')].map((f) => f.getAttribute('aria-label'))).toEqual(['Bersaglio: 2', 'Pericolo: 1']);
     dock.querySelector<HTMLButtonElement>('.jday')!.click();
     expect(onOpenJournal).toHaveBeenCalledOnce();
     dock.querySelector<HTMLButtonElement>('.flag')!.click();
-    expect(onOpenTargets).toHaveBeenLastCalledWith({ flagTab: 'farm' });
+    expect(onOpenTargets).toHaveBeenLastCalledWith({ flagTab: 'target' });
     dock.querySelectorAll<HTMLButtonElement>('.head')[1]!.click();
     expect(onOpenTargets).toHaveBeenLastCalledWith();
     links.remove();

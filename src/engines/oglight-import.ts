@@ -27,7 +27,7 @@ interface OglBlock { count?: number; occurence?: Record<string, number>; gain?: 
 interface OglDay { expe?: OglBlock; discovery?: OglBlock; raid?: OglBlock; debris?: OglBlock; debris16?: OglBlock; conso?: number }
 
 /** OGLight pin → Future flag. */
-const PINS: Record<string, Flag> = { friend: 'friend', rush: 'target', danger: 'danger', skull: 'target', fridge: 'farm', star: 'watch', trade: 'trade', money: 'trade', ptre: 'watch' };
+const PINS: Record<string, Flag> = { friend: 'friend', rush: 'target', danger: 'danger', skull: 'target', fridge: 'target', star: 'watch', trade: 'target', money: 'target', ptre: 'watch' };
 
 export function isOglightDb(x: unknown): x is OglightDb {
   return !!x && typeof x === 'object' && typeof (x as OglightDb).dataFormat === 'number' && typeof (x as OglightDb).udb === 'object' && typeof (x as OglightDb).pdb === 'object';

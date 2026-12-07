@@ -16,7 +16,8 @@ import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet
  * - No probe button (§1.5.1): the activity cells open the game's fleet page on that planet or moon,
  *   where the player picks mission and ships and presses Send, as OGLight's side panel does.
  */
-import { splitMilitary } from '../../engines/military';
+import { fleetOf, splitMilitary } from '../../engines/military';
+import { linksView } from './links';
 import { highscoreHref } from '../../core/game-links';
 import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
 import { ostatsUrl } from '../footer-links';
@@ -25,10 +26,10 @@ import type { NetworkGuard } from '../../core/guard';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
-import { PLAYER_SCORES_KEY, playerScores, type PlayerScores, type ScoreType } from '../../data/player-api';
+import { PLAYER_SCORES_KEY, playerScores, SCORE_TYPES, type PlayerScores, type ScoreType } from '../../data/player-api';
 import { statusNames, universePlayers, type UniversePlayers } from '../../data/universe-players';
-import { UNIVERSE_RANKS_KEY, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
-import { FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
+import { ranksKey, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
+import { asFlag, FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
 import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
@@ -48,7 +49,8 @@ const HOUR = 3_600_000;
 
 interface View {
   open: boolean;
-  flagTab: Flag | 'recent';
+  /** A flag's list, the players opened lately, or the useful links. */
+  flagTab: Flag | 'recent' | 'links';
   /** Player whose sheet is open. */
   player: number | null;
 }
@@ -206,7 +208,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row:hover { background: var(--hover); }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
 .pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
-.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto 30px auto; min-height: 30px; }
+.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto auto 30px auto; min-height: 30px; }
+/* Fleet points (no defences): a quiet pill, the military colour on its icon only. */
+.fleet { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: var(--fut-t-display-stretch, condensed) 12px var(--display); white-space: nowrap; }
+.fleet svg { color: ${SCORE_COLORS.military}; }
+/* Links tab: a heading per group, then one line per site (name, what it is, its address). */
+.links-tab { display: flex; flex-direction: column; gap: 4px; }
+.lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
+.lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
+.lk li + li { border-top: 1px solid var(--line-soft); }
+.lk-a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; color: var(--text); text-decoration: none; }
+.lk-a:hover, .lk-a:focus-visible { background: var(--hover); }
+.lk-a:hover b, .lk-a:focus-visible b { color: var(--accent); }
+.lk-a b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-u { grid-row: 1; grid-column: 2; color: var(--quiet); font-size: 11px; }
+.lk-d { grid-column: 1 / -1; color: var(--label); font-size: 11px; }
 .idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
 .coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
 .coords:hover { background: var(--band-2); color: var(--accent-hi); }
@@ -289,7 +305,9 @@ const fleetHref = (coords: string, type: 1 | 3) => {
 const readView = (o: SideOptions): View => {
   // Older saves may carry the planets tab's fields: only these three are read.
   const saved = o.store.get<Partial<View>>(VIEW_KEY, {});
-  return { open: saved.open ?? false, flagTab: saved.flagTab ?? 'watch', player: saved.player ?? null };
+  // A tab of a retired flag (farm, trade) opens on the list its players went to.
+  const tab = saved.flagTab === 'recent' || saved.flagTab === 'links' ? saved.flagTab : asFlag(saved.flagTab ?? 'watch');
+  return { open: saved.open ?? false, flagTab: tab, player: saved.player ?? null };
 };
 const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
 
@@ -476,31 +494,42 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const counts = Object.values(marks.players).reduce<Record<string, number>>((c, p) => ((c[p.flag] = (c[p.flag] ?? 0) + 1), c), {});
   const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
   const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
-  for (const f of [...FLAGS, 'recent'] as const) {
+  for (const f of [...FLAGS, 'recent', 'links'] as const) {
     // The PTRE list only with a team key, the OStats one only when connected, or while players still carry the flag.
     if (f === 'ptre' && !ptre && !counts.ptre) continue;
     if (f === 'ostats' && !osync && !counts.ostats) continue;
     const b = h(doc, 'button', 'chip');
     b.type = 'button';
-    b.title = t(f === 'recent' ? 'marks.recent' : `mark.flag.${f}`);
+    b.title = t(f === 'recent' ? 'marks.recent' : f === 'links' ? 'marks.links' : `mark.flag.${f}`);
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-pressed', String(view.flagTab === f));
-    if (f !== 'recent') b.style.color = FLAG_COLORS[f];
-    b.append(f === 'recent' ? icon(doc, 'eye', 12) : markIcon(doc, f, 13), h(doc, 'span', 'n', String(f === 'recent' ? marks.recent.length : counts[f] ?? 0)));
+    if (f === 'links') b.append(icon(doc, 'link', 14));
+    else {
+      if (f !== 'recent') b.style.color = FLAG_COLORS[f];
+      b.append(f === 'recent' ? icon(doc, 'eye', 12) : markIcon(doc, f, 13), h(doc, 'span', 'n', String(f === 'recent' ? marks.recent.length : counts[f] ?? 0)));
+    }
     b.addEventListener('click', () => go({ flagTab: f }));
     chips.append(b);
   }
   side.append(chips);
-  // Ranks for the whole universe in one public file (cached an hour), statuses from players.xml
-  // (cached a day): the list is current without opening each player. Cards already read fill gaps.
-  const ranks = o.store.get<UniverseRanks | null>(UNIVERSE_RANKS_KEY, null);
-  if ((!ranks || Date.now() - ranks.at > 3_600_000) && !ranksLoading) {
+  if (view.flagTab === 'links') {
+    scroll.append(linksView(doc, t));
+    return;
+  }
+  // Ranks for the whole universe in public files (cached an hour; a failed one is not asked again before the
+  // hour), statuses from players.xml (cached a day): the list is current without opening each player. The
+  // total gives the rank; with economy, research, military and lifeform it gives each player's fleet points.
+  // Cards already read fill gaps in the ranks.
+  const types = Object.keys(SCORE_TYPES) as ScoreType[];
+  const tables = Object.fromEntries(types.map((ty) => [ty, o.store.get<UniverseRanks | null>(ranksKey(ty), null)])) as Record<ScoreType, UniverseRanks | null>;
+  const ranks = tables.total;
+  const stale = types.filter((ty) => !tables[ty] || Date.now() - tables[ty]!.at > 3_600_000);
+  if (stale.length && !ranksLoading) {
     ranksLoading = true;
-    void universeRanks({ guard: o.guard, store: o.store, origin: doc.location.origin })
-      .catch(() => null)
-      .then((r) => {
+    void Promise.all(stale.map((ty) => universeRanks({ guard: o.guard, store: o.store, origin: doc.location.origin }, ty).catch(() => null)))
+      .then((got) => {
         ranksLoading = false;
-        if (r && r.at !== ranks?.at) refreshSide();
+        if (got.some((r, i) => r && r.at !== tables[stale[i]!]?.at)) refreshSide();
       });
   }
   if (!uni) void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => { if (u) { uni = u; refreshSide(); } });
@@ -553,7 +582,14 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
     const at = checked.get(p.id);
     const age = ageCell(doc, t, at ? ({ at } as Seen) : null, now, locale);
     age.title = at ? t('marks.lastCheck', { time: new Date(at).toLocaleString(locale) }) : t('marks.neverChecked');
-    row.append(h(doc, 'span', 'idx', String(i + 1)), who, h(doc, 'span', 'rank', rank ? `#${rank.toLocaleString(locale)}` : ''), age, flagButton(picker, p.id, p.name));
+    // Fleet points without the defences, from the score tables (the card's same estimate): who has ships out there.
+    const fleet = fleetOf(tables, p.id);
+    const badge = h(doc, 'span', fleet === null ? '' : 'fleet');
+    if (fleet !== null) {
+      badge.title = t('marks.fleetBadge', { n: fleet.toLocaleString(locale) });
+      badge.append(icon(doc, 'fleet', 11), doc.createTextNode(formatUnits(fleet, locale)));
+    }
+    row.append(h(doc, 'span', 'idx', String(i + 1)), who, badge, h(doc, 'span', 'rank', rank ? `#${rank.toLocaleString(locale)}` : ''), age, flagButton(picker, p.id, p.name));
     wrap.append(row);
   });
   scroll.append(wrap);

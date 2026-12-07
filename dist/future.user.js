@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.13.6
+// @version      1.14.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -610,9 +610,9 @@
     const universe = osyncUniverse(deps.host);
     if (!token || !universe || !deps.guard.canReachOstatsSync || !(playerId > 0)) return null;
     const now = deps.now?.() ?? Date.now();
-    const asked = deps.store.get(OSYNC_PLANETS_AT_KEY, {});
-    if (!byClick && now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
-    deps.store.set(OSYNC_PLANETS_AT_KEY, Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY)));
+    const asked2 = deps.store.get(OSYNC_PLANETS_AT_KEY, {});
+    if (!byClick && now - (asked2[String(playerId)] ?? 0) < PLANETS_EVERY) return null;
+    deps.store.set(OSYNC_PLANETS_AT_KEY, Object.fromEntries(Object.entries({ ...asked2, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY)));
     const params = new URLSearchParams({ universe, player_id: String(playerId) });
     const note = (pull, fields2) => {
       const all2 = { ...deps.store.get(OSYNC_PULLS_KEY, {}), [String(playerId)]: pull };
@@ -2410,15 +2410,25 @@
     "msg.combat.converterHint": "Apre il rapporto nel convertitore Ogotcha (nuova scheda)",
     "mark.flag.watch": "Da controllare",
     "mark.flag.target": "Bersaglio",
-    "mark.flag.farm": "Frigo",
     "mark.flag.danger": "Pericolo",
     "mark.flag.friend": "Amico",
-    "mark.flag.trade": "Commercio",
     "mark.none": "Togli",
     "mark.change": "clic per cambiare, Maiusc+clic per l'ultimo usato",
     "mark.flagAdd": "Segna il giocatore (Maiusc+clic: l'ultima bandierina)",
     "marks.title": "Bersagli",
     "marks.recent": "Recenti",
+    "marks.links": "Link utili",
+    "marks.fleetBadge": "Punti flotta, senza le difese: {n} (stima dalle classifiche)",
+    "links.tools": "Calcolatori",
+    "links.rules": "Regole",
+    "links.lifeforms": "Sviluppo forme di vita",
+    "links.proxyforgame": "Costi, produzione, tempi di volo, spedizioni, commercio",
+    "links.ogameutilities": "Spartizione ACS, simulatore, tempi di volo, ROI miniere, luna",
+    "links.ovalue": "Pianificare l'economia e scegliere i pacchetti",
+    "links.tolerated": "L'elenco ufficiale degli strumenti tollerati, sul forum Origin",
+    "links.lfFaq": "La guida per sbloccare le ricerche, con le quattro tabelle",
+    "links.lfGuide": "Ordine per sbloccare le ricerche (immagine)",
+    "links.newTab": "si apre in una nuova scheda",
     "marks.noRecent": "Nessun giocatore aperto di recente.",
     "marks.noPlayers": "Nessun giocatore con questa bandierina. Mettila dalla galassia, dalla classifica o dalla tabella spiate.",
     "marks.openSheet": "Apri la scheda del giocatore",
@@ -3794,15 +3804,25 @@
     "msg.combat.converterHint": "Opens the report in the Ogotcha converter (new tab)",
     "mark.flag.watch": "Watch",
     "mark.flag.target": "Target",
-    "mark.flag.farm": "Farm",
     "mark.flag.danger": "Danger",
     "mark.flag.friend": "Friend",
-    "mark.flag.trade": "Trade",
     "mark.none": "Remove",
     "mark.change": "click to change, Shift+click for the last one used",
     "mark.flagAdd": "Flag the player (Shift+click: last flag)",
     "marks.title": "Targets",
     "marks.recent": "Recent",
+    "marks.links": "Useful links",
+    "marks.fleetBadge": "Fleet points, without defences: {n} (estimate from the highscore)",
+    "links.tools": "Calculators",
+    "links.rules": "Rules",
+    "links.lifeforms": "Lifeform development",
+    "links.proxyforgame": "Costs, production, flight times, expeditions, trade",
+    "links.ogameutilities": "ACS split, simulator, flight times, mines ROI, moon",
+    "links.ovalue": "Plan the economy and choose packs",
+    "links.tolerated": "The official list of tolerated tools, on the Origin forum",
+    "links.lfFaq": "The guide to unlocking the researches, with the four tables",
+    "links.lfGuide": "Order to unlock the researches (picture)",
+    "links.newTab": "opens in a new tab",
     "marks.noRecent": "No player opened lately.",
     "marks.noPlayers": "No player with this flag. Set it from the galaxy, the highscore or the spy table.",
     "marks.openSheet": "Open the player's sheet",
@@ -5178,15 +5198,25 @@
     "msg.combat.converterHint": "Ouvre le rapport dans le convertisseur Ogotcha (nouvel onglet)",
     "mark.flag.watch": "À surveiller",
     "mark.flag.target": "Cible",
-    "mark.flag.farm": "Ferme",
     "mark.flag.danger": "Danger",
     "mark.flag.friend": "Ami",
-    "mark.flag.trade": "Commerce",
     "mark.none": "Retirer",
     "mark.change": "clic pour changer, Maj+clic pour le dernier utilisé",
     "mark.flagAdd": "Marquer le joueur (Maj+clic : dernier drapeau)",
     "marks.title": "Cibles",
     "marks.recent": "Récents",
+    "marks.links": "Liens utiles",
+    "marks.fleetBadge": "Points de flotte, sans les défenses : {n} (estimation d'après le classement)",
+    "links.tools": "Calculateurs",
+    "links.rules": "Règles",
+    "links.lifeforms": "Développement des formes de vie",
+    "links.proxyforgame": "Coûts, production, temps de vol, expéditions, commerce",
+    "links.ogameutilities": "Partage AG, simulateur, temps de vol, ROI des mines, lune",
+    "links.ovalue": "Planifier l'économie et choisir les packs",
+    "links.tolerated": "La liste officielle des outils tolérés, sur le forum Origin",
+    "links.lfFaq": "Le guide pour débloquer les recherches, avec les quatre tableaux",
+    "links.lfGuide": "Ordre de déblocage des recherches (image)",
+    "links.newTab": "s'ouvre dans un nouvel onglet",
     "marks.noRecent": "Aucun joueur ouvert récemment.",
     "marks.noPlayers": "Aucun joueur avec ce drapeau. Ajoutez-le depuis la galaxie, le classement ou le tableau d'espionnage.",
     "marks.openSheet": "Ouvrir la fiche du joueur",
@@ -6562,15 +6592,25 @@
     "msg.combat.converterHint": "Öffnet den Bericht im Ogotcha-Konverter (neuer Tab)",
     "mark.flag.watch": "Beobachten",
     "mark.flag.target": "Ziel",
-    "mark.flag.farm": "Farm",
     "mark.flag.danger": "Gefahr",
     "mark.flag.friend": "Freund",
-    "mark.flag.trade": "Handel",
     "mark.none": "Entfernen",
     "mark.change": "Klick zum Ändern, Umschalt+Klick für die zuletzt benutzte",
     "mark.flagAdd": "Spieler markieren (Umschalt+Klick: letzte Flagge)",
     "marks.title": "Ziele",
     "marks.recent": "Zuletzt",
+    "marks.links": "Nützliche Links",
+    "marks.fleetBadge": "Flottenpunkte ohne Verteidigung: {n} (Schätzung aus der Highscore)",
+    "links.tools": "Rechner",
+    "links.rules": "Regeln",
+    "links.lifeforms": "Lebensformen-Entwicklung",
+    "links.proxyforgame": "Kosten, Produktion, Flugzeiten, Expeditionen, Handel",
+    "links.ogameutilities": "AKS-Aufteilung, Simulator, Flugzeiten, Minen-ROI, Mond",
+    "links.ovalue": "Wirtschaft planen und Pakete wählen",
+    "links.tolerated": "Die offizielle Liste der tolerierten Tools, im Origin-Forum",
+    "links.lfFaq": "Der Leitfaden zum Freischalten der Forschungen, mit den vier Tabellen",
+    "links.lfGuide": "Reihenfolge zum Freischalten der Forschungen (Bild)",
+    "links.newTab": "öffnet in einem neuen Tab",
     "marks.noRecent": "Zuletzt kein Spieler geöffnet.",
     "marks.noPlayers": "Kein Spieler mit dieser Flagge. Setze sie in der Galaxie, der Rangliste oder der Spionagetabelle.",
     "marks.openSheet": "Spielerblatt öffnen",
@@ -8354,9 +8394,9 @@
   var coloniesFor = (astro) => Math.ceil(Math.max(0, astro) / 2);
   async function ptrePlayerPlanets(deps, playerId) {
     const now = deps.now?.() ?? Date.now();
-    const asked = deps.store.get(PLANETS_AT_KEY, {});
-    if (!ptreAutoOn(deps.store) || now - (asked[String(playerId)] ?? 0) < PLANETS_EVERY2) return null;
-    const next = Object.fromEntries(Object.entries({ ...asked, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY2));
+    const asked2 = deps.store.get(PLANETS_AT_KEY, {});
+    if (!ptreAutoOn(deps.store) || now - (asked2[String(playerId)] ?? 0) < PLANETS_EVERY2) return null;
+    const next = Object.fromEntries(Object.entries({ ...asked2, [String(playerId)]: now }).filter(([, at]) => now - at < PLANETS_EVERY2));
     deps.store.set(PLANETS_AT_KEY, next);
     const r = await ptreCall(deps, "api_galaxy_get_infos.php", { player_id: String(playerId) }, {}, "user-browse");
     const list = r.ok && Array.isArray(r.data?.galaxy_array) ? r.data.galaxy_array : [];
@@ -8404,15 +8444,17 @@
   }
 
   // src/engines/marks.ts
-  var FLAGS = ["watch", "target", "farm", "danger", "friend", "trade", "ptre", "ostats"];
+  var FLAGS = ["watch", "target", "danger", "friend", "ptre", "ostats"];
+  var RETIRED = { farm: "target", trade: "target" };
+  var asFlag = (f) => FLAGS.includes(f) ? f : RETIRED[String(f)] ?? "watch";
   var NOTE_MAX = 500;
   var MARKS_KEY = "marks";
   var RECENT_MAX = 30;
   var EMPTY_MARKS = { players: {}, recent: [], lastFlag: "watch" };
   var loadMarks = (stored) => ({
-    players: { ...stored?.players ?? {} },
+    players: Object.fromEntries(Object.entries(stored?.players ?? {}).map(([id, p]) => [id, FLAGS.includes(p.flag) ? p : { ...p, flag: asFlag(p.flag) }])),
     recent: [...stored?.recent ?? []],
-    lastFlag: stored?.lastFlag ?? EMPTY_MARKS.lastFlag
+    lastFlag: stored?.lastFlag ? asFlag(stored.lastFlag) : EMPTY_MARKS.lastFlag
   });
   function flagPlayer(m, id, name, flag, now) {
     const players = { ...m.players };
@@ -8649,7 +8691,7 @@
   var tokens = (...names) => names.map((k) => `--${k}: ${themed(k)};`).join(" ");
   var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
   var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
-  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", farm: "#7BC47F", danger: "#F5B547", friend: "#7FB8FF", trade: "#B58CDB", ptre: "#3FC9A0", ostats: "#E5975C" };
+  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", danger: "#F5B547", friend: "#7FB8FF", ptre: "#3FC9A0", ostats: "#E5975C" };
   var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
   var OUTCOME_COLORS = {
     resource: "#4FD1E8",
@@ -8864,6 +8906,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     upload: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
     more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
     heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
+    link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>'
   };
   function icon(doc, name, size = 14, cls = "fut-ico") {
@@ -8886,10 +8929,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var MARK_PATHS = {
     watch: '<path fill-rule="evenodd" d="M12 4.5C6 4.5 2 12 2 12s4 7.5 10 7.5S22 12 22 12s-4-7.5-10-7.5zm0 3.4a4.1 4.1 0 1 1 0 8.2 4.1 4.1 0 0 1 0-8.2z"/><circle cx="12" cy="12" r="2.1"/>',
     target: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 3.3a6.7 6.7 0 1 0 0 13.4 6.7 6.7 0 0 0 0-13.4z"/><circle cx="12" cy="12" r="6.7" opacity=".3"/><circle cx="12" cy="12" r="3.3"/>',
-    farm: '<path d="M12 2.6 1.8 10.6l1.3 1.6L12 5.3l8.9 6.9 1.3-1.6z" opacity=".6"/><path fill-rule="evenodd" d="M12 6.9l7.4 5.8V21H4.6v-8.3zM10 21v-5.4h4V21z"/>',
     danger: '<path fill-rule="evenodd" d="M10.3 3.4a2 2 0 0 1 3.4 0l8.6 15.1a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3zM10.8 8.6h2.4l-.35 6.4h-1.7zM12 16.4a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9z"/>',
     friend: '<circle cx="12" cy="7.4" r="4.6"/><path d="M2.8 21.6c.5-5.1 4.2-8.2 9.2-8.2s8.7 3.1 9.2 8.2z" opacity=".75"/>',
-    trade: '<path d="M2.5 6.2h12.3V2.6L21.5 8l-6.7 5.4V9.8H2.5z"/><path d="M21.5 17.8H9.2v3.6L2.5 16l6.7-5.4v3.6h12.3z" opacity=".6"/>',
     // PTRE: the team, three heads side by side.
     ptre: '<circle cx="12" cy="7.2" r="3.2"/><path d="M5.6 20.5c.6-4.2 3.1-6.6 6.4-6.6s5.8 2.4 6.4 6.6z"/><circle cx="4.9" cy="9.4" r="2.3" opacity=".6"/><circle cx="19.1" cy="9.4" r="2.3" opacity=".6"/><path d="M.8 18.6c.4-3 2-4.7 4.1-4.7 1 0 1.9.3 2.6 1-1.2 1.1-2 2.6-2.4 4.4H.8zM23.2 18.6c-.4-3-2-4.7-4.1-4.7-1 0-1.9.3-2.6 1 1.2 1.1 2 2.6 2.4 4.4h4.3z" opacity=".6"/>',
     // OStats: the team's stats, three bars.
@@ -9292,6 +9333,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const defence = Math.min(military.points, Math.max(0, raw));
     return { fleet: military.points - defence, defence };
   }
+  function fleetOf(tables, id) {
+    const { total, economy, research, military, lifeform } = tables;
+    if (!total || !economy || !research || !military || !lifeform) return null;
+    const k = String(id);
+    const pts = (x) => x.ranks[k] ? { points: x.ranks[k][1] } : void 0;
+    const split = splitMilitary({ total: pts(total), economy: pts(economy), research: pts(research), military: pts(military), lifeform: pts(lifeform) ?? { points: 0 } });
+    return split ? split.fleet : null;
+  }
 
   // src/engines/live-ranks.ts
   var RANKS_KEY = "hs.ranks";
@@ -9609,6 +9658,58 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return next;
   }
 
+  // src/modules/marks/links.ts
+  var LINK_GROUPS = [
+    {
+      title: "links.tools",
+      links: [
+        { name: "ProxyForGame", desc: "links.proxyforgame", href: "https://proxyforgame.com/" },
+        { name: "OGame Utilities", desc: "links.ogameutilities", href: "https://ogameutilities.it/" },
+        { name: "OValue", desc: "links.ovalue", href: "https://ovalue.net/" }
+      ]
+    },
+    {
+      title: "links.rules",
+      links: [{ name: "Tolerated Tools", desc: "links.tolerated", href: "https://forum.origin.ogame.gameforge.com/forum/board/13-tolerated-tools/" }]
+    },
+    {
+      title: "links.lifeforms",
+      links: [
+        { name: "Lifeforms FAQ", desc: "links.lfFaq", href: "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/?postID=401#post401" },
+        { name: "Rock'tal", desc: null, href: "https://i.rivnull.de/rocktal-v2.png" },
+        { name: "Mecha", desc: null, href: "https://i.rivnull.de/mecha-v2.png" },
+        { name: "Human", desc: null, href: "https://i.rivnull.de/human-v2.png" },
+        { name: "Kaelesh", desc: null, href: "https://i.rivnull.de/kaelesh-v2.png" }
+      ]
+    }
+  ];
+  function linksView(doc, t) {
+    const h8 = (tag, cls, text) => {
+      const n = doc.createElement(tag);
+      n.className = cls;
+      if (text !== void 0) n.textContent = text;
+      return n;
+    };
+    const box = h8("div", "links-tab");
+    for (const g of LINK_GROUPS) {
+      box.append(h8("h3", "lk-h", t(g.title)));
+      const list = h8("ul", "lk");
+      for (const l of g.links) {
+        const a = h8("a", "lk-a");
+        a.href = l.href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = `${l.href} · ${t("links.newTab")}`;
+        a.append(h8("b", "", l.name), h8("span", "lk-d", l.desc ? t(l.desc) : t("links.lfGuide")), h8("span", "lk-u", new URL(l.href).hostname));
+        const li = h8("li", "");
+        li.append(a);
+        list.append(li);
+      }
+      box.append(list);
+    }
+    return box;
+  }
+
   // src/modules/footer-links/index.ts
   var OSTATS = "https://ostats.eu/";
   function ostatsUniverse(host) {
@@ -9721,8 +9822,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/universe-ranks.ts
   var UNIVERSE_RANKS_KEY = "universe.ranks";
+  var ranksKey = (type) => type === "total" ? UNIVERSE_RANKS_KEY : `${UNIVERSE_RANKS_KEY}.${type}`;
   var TTL5 = 36e5;
-  function parseHighscoreXml(xml, now) {
+  function parseHighscoreXml(xml, now, allowEmpty = false) {
     const doc = new DOMParser().parseFromString(xml, "text/html");
     const root = doc.querySelector("highscore");
     if (!root) return null;
@@ -9733,16 +9835,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const points = Number(p.getAttribute("score"));
       if (id && rank > 0) ranks[id] = [rank, Number.isFinite(points) ? Math.floor(points) : 0];
     }
-    return Object.keys(ranks).length ? { at: now, ranks } : null;
+    return Object.keys(ranks).length || allowEmpty ? { at: now, ranks } : null;
   }
-  async function universeRanks(deps) {
+  var asked = /* @__PURE__ */ new Map();
+  async function universeRanks(deps, type = "total") {
     const now = deps.now ?? Date.now();
-    const cached = deps.store.get(UNIVERSE_RANKS_KEY, null);
+    const key = ranksKey(type);
+    const cached = deps.store.get(key, null);
     if (cached && now - cached.at < TTL5) return cached;
-    const res = await deps.guard.request(`${deps.origin}/api/highscore.xml?category=1&type=0`, "user-view");
-    const fresh = res.ok ? parseHighscoreXml(await res.text(), now) : null;
+    const ask = `${deps.origin} ${type}`;
+    if (now - (asked.get(ask) ?? -Infinity) < TTL5) return cached;
+    asked.set(ask, now);
+    const res = await deps.guard.request(`${deps.origin}/api/highscore.xml?category=1&type=${SCORE_TYPES[type]}`, "user-view");
+    const fresh = res.ok ? parseHighscoreXml(await res.text(), now, type === "lifeform") : null;
     if (!fresh) return cached;
-    deps.store.set(UNIVERSE_RANKS_KEY, fresh);
+    deps.store.set(key, fresh);
     return fresh;
   }
 
@@ -9913,7 +10020,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row:hover { background: var(--hover); }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
 .pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
-.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto 30px auto; min-height: 30px; }
+.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto auto 30px auto; min-height: 30px; }
+/* Fleet points (no defences): a quiet pill, the military colour on its icon only. */
+.fleet { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: var(--fut-t-display-stretch, condensed) 12px var(--display); white-space: nowrap; }
+.fleet svg { color: ${SCORE_COLORS.military}; }
+/* Links tab: a heading per group, then one line per site (name, what it is, its address). */
+.links-tab { display: flex; flex-direction: column; gap: 4px; }
+.lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
+.lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
+.lk li + li { border-top: 1px solid var(--line-soft); }
+.lk-a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; color: var(--text); text-decoration: none; }
+.lk-a:hover, .lk-a:focus-visible { background: var(--hover); }
+.lk-a:hover b, .lk-a:focus-visible b { color: var(--accent); }
+.lk-a b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-u { grid-row: 1; grid-column: 2; color: var(--quiet); font-size: 11px; }
+.lk-d { grid-column: 1 / -1; color: var(--label); font-size: 11px; }
 .idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
 .coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
 .coords:hover { background: var(--band-2); color: var(--accent-hi); }
@@ -9992,7 +10113,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   };
   var readView = (o) => {
     const saved = o.store.get(VIEW_KEY, {});
-    return { open: saved.open ?? false, flagTab: saved.flagTab ?? "watch", player: saved.player ?? null };
+    const tab2 = saved.flagTab === "recent" || saved.flagTab === "links" ? saved.flagTab : asFlag(saved.flagTab ?? "watch");
+    return { open: saved.open ?? false, flagTab: tab2, player: saved.player ?? null };
   };
   var readMarks2 = (store) => loadMarks(store.get(MARKS_KEY, null));
   function shownSystem(doc) {
@@ -10134,26 +10256,36 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
     const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
     const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
-    for (const f of [...FLAGS, "recent"]) {
+    for (const f of [...FLAGS, "recent", "links"]) {
       if (f === "ptre" && !ptre && !counts2.ptre) continue;
       if (f === "ostats" && !osync && !counts2.ostats) continue;
       const b = h(doc, "button", "chip");
       b.type = "button";
-      b.title = t(f === "recent" ? "marks.recent" : `mark.flag.${f}`);
+      b.title = t(f === "recent" ? "marks.recent" : f === "links" ? "marks.links" : `mark.flag.${f}`);
       b.setAttribute("aria-label", b.title);
       b.setAttribute("aria-pressed", String(view2.flagTab === f));
-      if (f !== "recent") b.style.color = FLAG_COLORS[f];
-      b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), h(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
+      if (f === "links") b.append(icon(doc, "link", 14));
+      else {
+        if (f !== "recent") b.style.color = FLAG_COLORS[f];
+        b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), h(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
+      }
       b.addEventListener("click", () => go({ flagTab: f }));
       chips.append(b);
     }
     side.append(chips);
-    const ranks = o.store.get(UNIVERSE_RANKS_KEY, null);
-    if ((!ranks || Date.now() - ranks.at > 36e5) && !ranksLoading) {
+    if (view2.flagTab === "links") {
+      scroll.append(linksView(doc, t));
+      return;
+    }
+    const types = Object.keys(SCORE_TYPES);
+    const tables = Object.fromEntries(types.map((ty) => [ty, o.store.get(ranksKey(ty), null)]));
+    const ranks = tables.total;
+    const stale = types.filter((ty) => !tables[ty] || Date.now() - tables[ty].at > 36e5);
+    if (stale.length && !ranksLoading) {
       ranksLoading = true;
-      void universeRanks({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((r) => {
+      void Promise.all(stale.map((ty) => universeRanks({ guard: o.guard, store: o.store, origin: doc.location.origin }, ty).catch(() => null))).then((got) => {
         ranksLoading = false;
-        if (r && r.at !== ranks?.at) refreshSide();
+        if (got.some((r, i) => r && r.at !== tables[stale[i]]?.at)) refreshSide();
       });
     }
     if (!uni) void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => {
@@ -10205,7 +10337,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const at = checked.get(p.id);
       const age = ageCell(doc, t, at ? { at } : null, now, locale);
       age.title = at ? t("marks.lastCheck", { time: new Date(at).toLocaleString(locale) }) : t("marks.neverChecked");
-      row2.append(h(doc, "span", "idx", String(i + 1)), who, h(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
+      const fleet = fleetOf(tables, p.id);
+      const badge = h(doc, "span", fleet === null ? "" : "fleet");
+      if (fleet !== null) {
+        badge.title = t("marks.fleetBadge", { n: fleet.toLocaleString(locale) });
+        badge.append(icon(doc, "fleet", 11), doc.createTextNode(formatUnits(fleet, locale)));
+      }
+      row2.append(h(doc, "span", "idx", String(i + 1)), who, badge, h(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
       wrap.append(row2);
     });
     scroll.append(wrap);
@@ -11722,7 +11860,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
 
   // src/engines/oglight-import.ts
-  var PINS = { friend: "friend", rush: "target", danger: "danger", skull: "target", fridge: "farm", star: "watch", trade: "trade", money: "trade", ptre: "watch" };
+  var PINS = { friend: "friend", rush: "target", danger: "danger", skull: "target", fridge: "target", star: "watch", trade: "target", money: "target", ptre: "watch" };
   function isOglightDb(x) {
     return !!x && typeof x === "object" && typeof x.dataFormat === "number" && typeof x.udb === "object" && typeof x.pdb === "object";
   }
@@ -24150,8 +24288,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (input) {
         for (const type of ["input", "change", "keyup"]) input.addEventListener(type, follow);
         input.parentElement?.querySelector(".maximum")?.addEventListener("click", follow);
-        const asked = details.id === SATELLITE ? takeAskedSatellites(doc) : null;
-        if (asked) fillAmount(input, asked);
+        const asked2 = details.id === SATELLITE ? takeAskedSatellites(doc) : null;
+        if (asked2) fillAmount(input, asked2);
       }
       if (input && doc.defaultView?.matchMedia?.("(pointer: fine)").matches) amount.focus();
     }
@@ -27363,13 +27501,13 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });
     safely("guides", () => {
-      const asked = guideFromUrl(location.href);
+      const asked2 = guideFromUrl(location.href);
       const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
-      if (asked) {
+      if (asked2) {
         const clean2 = new URL(location.href);
         clean2.searchParams.delete(GUIDE_PARAM);
         history.replaceState(history.state, "", clean2.toString());
-        startWhenReady(guide, asked);
+        startWhenReady(guide, asked2);
       } else if (welcomeDue(guide.store)) {
         showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: invites });
       } else invites();

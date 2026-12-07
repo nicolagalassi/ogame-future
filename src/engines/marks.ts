@@ -10,8 +10,14 @@
  * same for the player's OStats Sync teams (their target notes, brought with a click): offered only when connected.
  * The two are kept apart, so one service's list never goes to the other.
  */
-export const FLAGS = ['watch', 'target', 'farm', 'danger', 'friend', 'trade', 'ptre', 'ostats'] as const;
+export const FLAGS = ['watch', 'target', 'danger', 'friend', 'ptre', 'ostats'] as const;
 export type Flag = (typeof FLAGS)[number];
+/**
+ * Flags that existed until 1.14.0 ('farm', 'trade'; Nicola had them removed): a player stored with one reads
+ * as a target. Any other unknown flag reads as 'watch'.
+ */
+const RETIRED: Record<string, Flag> = { farm: 'target', trade: 'target' };
+export const asFlag = (f: unknown): Flag => ((FLAGS as readonly unknown[]).includes(f) ? (f as Flag) : RETIRED[String(f)] ?? 'watch');
 /** The longest note kept. */
 export const NOTE_MAX = 500;
 
@@ -34,11 +40,11 @@ export const MARKS_KEY = 'marks';
 export const RECENT_MAX = 30;
 export const EMPTY_MARKS: Marks = { players: {}, recent: [], lastFlag: 'watch' };
 
-/** Stored marks, players and recent ones only (old coloured planets in the store are left out). */
+/** Stored marks, players and recent ones only (old coloured planets in the store are left out); retired flags read as today's. */
 export const loadMarks = (stored: Partial<Marks> | null): Marks => ({
-  players: { ...(stored?.players ?? {}) },
+  players: Object.fromEntries(Object.entries(stored?.players ?? {}).map(([id, p]) => [id, FLAGS.includes(p.flag) ? p : { ...p, flag: asFlag(p.flag) }])),
   recent: [...(stored?.recent ?? [])],
-  lastFlag: stored?.lastFlag ?? EMPTY_MARKS.lastFlag,
+  lastFlag: stored?.lastFlag ? asFlag(stored.lastFlag) : EMPTY_MARKS.lastFlag,
 });
 
 /** Sets (or clears with null) a player's flag; a set flag becomes the one shift+click repeats. */
