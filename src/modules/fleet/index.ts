@@ -118,8 +118,8 @@ export interface FleetOptions {
   /** Current URL, and how to open another one (overridable in tests). */
   href?: string;
   navigate?: (url: string) => void;
-  /** Opens Future's settings: on the fleet section, or on this body's rules ('bodies'). */
-  onOpenSettings?: (section?: 'fleet' | 'bodies') => void;
+  /** Opens Future's settings: on the fleet section, on this body's reserves ('bodies') or on its fleetsave. */
+  onOpenSettings?: (section?: 'fleet' | 'bodies' | 'fleetsave') => void;
   /** The «?» beside each zone's name: what that zone does (modules/guide). */
   onHelp?: (zone: 'mission' | 'dest' | 'reserves' | 'round') => void;
 }
@@ -399,7 +399,7 @@ function ruleBadge(o: FleetOptions, section: ReserveSection): HTMLElement {
  * A box for one rule: title, where it stands and its own "Copia su…" always in sight; the hint and the
  * fields fold away, open when the rule holds something. The copy opens under the fields (`picker`).
  */
-function ruleBox(o: FleetOptions, section: ReserveSection, hint: string, fields: HTMLElement[], picker: (done: () => void) => HTMLElement): HTMLElement {
+function ruleBox(o: FleetOptions, section: ReserveSection, hint: string, fields: HTMLElement[], picker: (done: () => void) => HTMLElement): HTMLDetailsElement {
   const { doc, t } = o;
   const title = ruleName(t, section);
   const box = el(doc, 'details', 'fut-freserve');
@@ -453,27 +453,54 @@ function statusOf(panel: HTMLElement): HTMLElement | null {
   return panel.closest('.fut-frules-panel')?.querySelector<HTMLElement>('.fut-fsaved') ?? null;
 }
 
-function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void): HTMLElement {
+/** Which rules a settings tab edits: the reserves (Riserve) or the fleetsave (its own tab, Nicola 2026-12-07). */
+export type RulesKind = 'reserves' | 'fleetsave';
+
+/**
+ * The editor of one body, for one tab: the reserves (ships, resources, jump gate) or the fleetsave (target
+ * and what it leaves home). Each saves only its own part of the body's profile, read fresh, so the two tabs
+ * never undo each other's values.
+ */
+function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void, kind: RulesKind = 'reserves'): HTMLElement {
   const { doc, t } = o;
   const profile = profileFor(loadProfiles(o.store), o.bodyId);
   const moon = isMoon(o.bodies, o.bodyId);
   const panel = el(doc, 'div', 'fut-feditor');
+  // As every choice in the settings window: saved as soon as a field is left, nothing to lose on the way out.
+  const keep = (read: () => Partial<FleetProfile>) => {
+    function store() {
+      const all = loadProfiles(o.store);
+      all[String(o.bodyId)] = { ...profileFor(all, o.bodyId), ...read() };
+      o.store.set(PROFILES_KEY, all);
+    }
+    panel.addEventListener('change', (e) => {
+      if ((e.target as Element).closest('.fut-fcopy')) return;
+      store();
+      onSaved('');
+      statusOf(panel)?.replaceChildren(doc.createTextNode(t('fleet.saved')));
+    });
+    return store;
+  };
   // Each rule copies on its own; what was typed is saved first.
-  const copyOf = (section: ReserveSection) => (done: () => void) =>
+  const copyOf = (section: ReserveSection, store: () => void) => (done: () => void) =>
     copyPicker(o, section, store, (ids) => {
       o.store.set(PROFILES_KEY, copySections(loadProfiles(o.store), o.bodyId, ids, [section]));
       onSaved(t('fleet.copied', { count: ids.length }));
       done();
     });
 
-  // Ships and resources are separate rules: either can be switched off alone (at the top of the tab).
-  const ships = shipFields(o, profile.reserve.ships);
-  panel.append(ruleBox(o, 'ships', t('fleet.rule.shipsHint'), [ships.el], copyOf('ships')));
-  const res = resourceFields(o, profile.reserve.resources);
-  panel.append(ruleBox(o, 'resources', t('fleet.rule.resourcesHint'), [res.el], copyOf('resources')));
-  // The jump gate only exists on moons.
-  const gate = moon ? shipFields(o, profile.gate) : null;
-  if (gate) panel.append(ruleBox(o, 'gate', t('fleet.rule.gateHint'), [gate.el], copyOf('gate')));
+  if (kind === 'reserves') {
+    // Ships and resources are separate rules: either can be switched off alone (at the top of the tab).
+    const ships = shipFields(o, profile.reserve.ships);
+    const res = resourceFields(o, profile.reserve.resources);
+    // The jump gate only exists on moons.
+    const gate = moon ? shipFields(o, profile.gate) : null;
+    const store = keep(() => ({ reserve: { ships: ships.read(), resources: res.read() }, ...(gate ? { gate: gate.read() } : {}) }));
+    panel.append(ruleBox(o, 'ships', t('fleet.rule.shipsHint'), [ships.el], copyOf('ships', store)));
+    panel.append(ruleBox(o, 'resources', t('fleet.rule.resourcesHint'), [res.el], copyOf('resources', store)));
+    if (gate) panel.append(ruleBox(o, 'gate', t('fleet.rule.gateHint'), [gate.el], copyOf('gate', store)));
+    return panel;
+  }
 
   // Fleetsave: target plus its own ships and resources to keep; no switch, it ignores the others.
   const saveGrid = el(doc, 'div', 'fut-fgrid wide');
@@ -501,17 +528,7 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void): HTMLEle
   saveGrid.append(gWrap, sWrap, pWrap, typeWrap, misWrap, spdWrap);
   const saveShips = shipFields(o, profile.saveReserve.ships);
   const saveRes = resourceFields(o, profile.saveReserve.resources);
-  panel.append(
-    ruleBox(o, 'fleetsave', t('fleet.fleetsaveHint'), [
-      saveGrid,
-      el(doc, 'h6', '', t('fleet.rule.saveShips')),
-      saveShips.el,
-      el(doc, 'h6', '', t('fleet.rule.saveResources')),
-      saveRes.el,
-    ], copyOf('fleetsave')),
-  );
-
-  const read = (): FleetProfile => {
+  const store = keep(() => {
     const position = parseAmount(pIn.value);
     const save: FleetsaveProfile | null =
       position >= 1 && position <= 17
@@ -524,25 +541,18 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void): HTMLEle
             speed: Number(spdSel.value),
           }
         : null;
-    return {
-      reserve: { ships: ships.read(), resources: res.read() },
-      gate: gate ? gate.read() : profile.gate,
-      saveReserve: { ships: saveShips.read(), resources: saveRes.read() },
-      save,
-    };
-  };
-  function store() {
-    const all = loadProfiles(o.store);
-    all[String(o.bodyId)] = read();
-    o.store.set(PROFILES_KEY, all);
-  }
-  // As every choice in the settings window: saved as soon as a field is left, nothing to lose on the way out.
-  panel.addEventListener('change', (e) => {
-    if ((e.target as Element).closest('.fut-fcopy')) return;
-    store();
-    onSaved('');
-    statusOf(panel)?.replaceChildren(doc.createTextNode(t('fleet.saved')));
+    return { saveReserve: { ships: saveShips.read(), resources: saveRes.read() }, save };
   });
+  const box = ruleBox(o, 'fleetsave', t('fleet.fleetsaveHint'), [
+    saveGrid,
+    el(doc, 'h6', '', t('fleet.rule.saveShips')),
+    saveShips.el,
+    el(doc, 'h6', '', t('fleet.rule.saveResources')),
+    saveRes.el,
+  ], copyOf('fleetsave', store));
+  // The tab's only box: open even while empty, the fields are what the player came for.
+  box.open = true;
+  panel.append(box);
   return panel;
 }
 
@@ -656,6 +666,30 @@ export interface BodyRulesOptions {
   bodyId?: number | null;
   /** After a saved change: the fleet bar redraws. */
   onChange?: () => void;
+  /** The Riserve tab (default) or the Fleetsave tab. */
+  kind?: RulesKind;
+}
+
+/**
+ * A body's fleetsave in the list of the Fleetsave tab, one value per column: target, mission, speed, then the
+ * ships and the resources it leaves home. Null where there is nothing (shown as «da impostare» or a dash).
+ */
+function saveCells(o: FleetOptions, p: Required<FleetProfile>, id: number): [string, string | null][] {
+  const { t, locale } = o;
+  const save = p.save;
+  // An empty galaxy or system means this body's own, as the fleetsave sends it.
+  const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? '').split(':');
+  const type = save ? ({ 1: '', 2: ` ${t('fleet.typeDebris')}`, 3: ' ☾' } as const)[save.type] : '';
+  const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
+  const r = p.saveReserve.resources;
+  const res = r.metal + r.crystal + r.deuterium;
+  return [
+    [t('fleet.save.target'), save ? `${save.galaxy ?? g}:${save.system ?? sys}:${save.position}${type}` : null],
+    [t('fleet.mission'), save ? t(`mission.${save.mission}`) : null],
+    [t('fleet.speed'), save ? `${save.speed}%` : null],
+    [t('fleet.rule.ships'), ships ? formatUnits(ships, locale) : null],
+    [t('fleet.rule.resources'), res ? formatUnits(res, locale) : null],
+  ];
 }
 
 /** An on/off switch as the settings window draws them (its shadow root styles `.switch`). */
@@ -754,12 +788,14 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
 
 /**
  * The Riserve tab of the settings window: on top the switches for every body and where each reserve holds,
- * then every body with its reserves, jump gate and fleetsave at a glance, the empty ones marked; a tap
- * opens that body's rules. One place for them, from any page (Nicola, 2026-12-04: everything about the
- * reserves together, before split between this tab and Flotta).
+ * then every body with its reserves and jump gate at a glance, the empty ones marked; a tap opens that body's
+ * rules. One place for them, from any page (Nicola, 2026-12-04: everything about the reserves together,
+ * before split between this tab and Flotta). With `kind: 'fleetsave'` the Fleetsave tab: the same list of
+ * bodies with where each one's fleet flees (Nicola, 2026-12-07: out of Riserve, where it was hidden).
  */
 export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
   const { doc, t } = r;
+  const kind = r.kind ?? 'reserves';
   const root = el(doc, 'div', 'fut-frules-panel');
   const opts = (id: number): FleetOptions => ({ doc, store: r.store, bodyId: id, bodies: r.bodies, t, locale: r.locale });
   const ids = r.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x): x is number => x !== null);
@@ -787,36 +823,43 @@ export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
       });
       switcher.append(b);
     }
-    const sections = (['ships', 'resources', 'gate', 'fleetsave'] as const).filter((sec) => sec !== 'gate' || scope === 'moon');
-    const table = el(doc, 'div', `fut-fbodies ${scope === 'moon' ? 'moons' : 'planets'}`);
+    const sections = (['ships', 'resources', 'gate'] as const).filter((sec) => sec !== 'gate' || scope === 'moon');
+    // Each row: its cells as [what it is, value or null when unset].
+    const cellsOf = (o: FleetOptions, p: Required<FleetProfile>, id: number): [string, string | null][] =>
+      kind === 'fleetsave' ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
+    const table = el(doc, 'div', `fut-fbodies ${kind === 'fleetsave' ? 'saves' : scope === 'moon' ? 'moons' : 'planets'}`);
     table.setAttribute('role', 'list');
     const head = el(doc, 'div', 'fut-fbrow head');
     head.setAttribute('aria-hidden', 'true');
-    head.append(el(doc, 'span', '', ''), ...sections.map((sec) => el(doc, 'span', '', ruleName(t, sec))));
     table.append(head);
     for (const id of shown) {
       const o = opts(id);
-      const p = profileFor(profiles, id);
+      const cells = cellsOf(o, profileFor(profiles, id), id);
+      if (head.childElementCount === 0) head.append(el(doc, 'span', '', ''), ...cells.map(([l]) => el(doc, 'span', '', l)));
       const row = el(doc, 'button', 'fut-fbrow');
       row.type = 'button';
       row.setAttribute('role', 'listitem');
       const name = el(doc, 'span', 'nm');
       name.append(el(doc, 'b', '', shortLabel(o, id)), el(doc, 'small', '', r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ''));
       row.append(name);
-      for (const section of sections) {
-        const empty = sectionEmpty(p, section);
-        const c = el(doc, 'span', empty ? 'unset' : 'set', empty ? t('fleet.rule.unset') : ruleText(o, p, id, section, true));
-        // On a phone the column heads are gone: each value says what it is.
-        c.dataset.l = ruleName(t, section);
-        row.append(c);
-      }
+      // A body with no fleetsave at all: one «da impostare» across the row, not a line of dashes.
+      if (kind === 'fleetsave' && cells.every(([, v]) => v === null)) row.append(el(doc, 'span', 'unset all', t('fleet.rule.unset')));
+      else
+        cells.forEach(([label, value], i) => {
+          // Without a target the fleetsave is off: «da impostare» there, a dash under its other columns.
+          const c = el(doc, 'span', value === null ? 'unset' : 'set', value ?? (kind === 'fleetsave' && i > 0 ? '—' : t('fleet.rule.unset')));
+          // On a phone the column heads are gone: each value says what it is.
+          c.dataset.l = label;
+          row.append(c);
+        });
       row.setAttribute('aria-label', bodyLabel(o, id));
       row.addEventListener('click', () => showBody(id));
       table.append(row);
     }
     const top = el(doc, 'div', 'fut-fbtop');
-    top.append(el(doc, 'h5', 'fut-fsec', t('fleet.rules.values')), switcher);
-    root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.bodiesHint')), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
+    top.append(el(doc, 'h5', 'fut-fsec', t(kind === 'fleetsave' ? 'fleet.save.listTitle' : 'fleet.rules.values')), switcher);
+    if (kind === 'fleetsave') root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.save.listHint')), top, table);
+    else root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.bodiesHint')), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
   };
   const showBody = (id: number) => {
     const o = opts(id);
@@ -826,7 +869,8 @@ export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
       status.textContent = '';
       showList();
     });
-    const title = el(doc, 'h4', '', t(isMoon(r.bodies, id) ? 'fleet.editTitleMoon' : 'fleet.editTitlePlanet', { body: bodyLabel(o, id) }));
+    const which = kind === 'fleetsave' ? 'save' : 'edit';
+    const title = el(doc, 'h4', '', t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
     const top = el(doc, 'div', 'fut-fbtop');
     top.append(back, status);
     // Only the line above changes: the editor stays as it is (open boxes, scroll), a copy redraws its own badge.
@@ -834,7 +878,7 @@ export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
       r.onChange?.();
       status.textContent = msg;
     };
-    root.replaceChildren(top, title, reserveEditor(o, saved));
+    root.replaceChildren(top, title, reserveEditor(o, saved, kind));
   };
   if (r.bodyId && ids.includes(r.bodyId)) showBody(r.bodyId);
   else showList();
@@ -2014,7 +2058,7 @@ export function renderFleetTools(o: FleetOptions): void {
         t('fleet.btn.fleetsave'),
         profile.save ? `→ ${profile.save.galaxy ?? '·'}:${profile.save.system ?? '·'}:${profile.save.position}` : '',
         profile.save ? t('fleet.tip.fleetsave') : t('fleet.err.noFleetsave'),
-        () => (profile.save ? run.fleetsave() : o.onOpenSettings?.('bodies')),
+        () => (profile.save ? run.fleetsave() : o.onOpenSettings?.('fleetsave')),
         !profile.save,
       ),
       act('last', 'fleet.last', t('fleet.btn.last'), '', last ? t('fleet.tip.last') : t('fleet.err.noLast'), () => run.last(), !last),

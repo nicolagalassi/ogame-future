@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.14.0
+// @version      1.15.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2051,8 +2051,10 @@
     "mission.6": "Spionaggio",
     "mission.8": "Raccolta",
     "mission.15": "Spedizione",
-    "fleet.editTitlePlanet": "Riserve e fleetsave di {body}",
-    "fleet.editTitleMoon": "Riserve e fleetsave della luna {body}",
+    "fleet.editTitlePlanet": "Riserve di {body}",
+    "fleet.editTitleMoon": "Riserve della luna {body}",
+    "fleet.saveTitlePlanet": "Fleetsave di {body}",
+    "fleet.saveTitleMoon": "Fleetsave della luna {body}",
     "fleet.settingsTitle": "Regole di questo pianeta o luna",
     "fleet.transportTitle": "Trasporti e schieramenti",
     "fleet.mainShip": "Nave principale",
@@ -2110,7 +2112,7 @@
     "fleet.err.noExpSlots": "Nessuno slot spedizione libero",
     "fleet.err.noMoon": "Questo pianeta non ha una luna",
     "fleet.err.noDest": "Scegli prima la destinazione",
-    "fleet.err.noFleetsave": "Nessun fleetsave impostato: aprilo da Riserve e fleetsave",
+    "fleet.err.noFleetsave": "Nessun fleetsave impostato: tocca per impostarlo",
     "fleet.err.notReady": "La pagina flotta non è ancora pronta, riprova",
     "fleet.err.page1": "Torna alla prima pagina della flotta per usare questi pulsanti",
     "fleet.close": "Chiudi",
@@ -2590,6 +2592,7 @@
     "fleet.general": "Impostazioni",
     "fleet.generalHint": "Navi da carico, preferiti, spedizione, Ripeti e tasti: nelle Impostazioni di Future",
     "settings.section.fleet": "Flotta",
+    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Spedizioni",
     "settings.section.keys": "Tasti",
     "settings.mainShipHint": "La nave da carico usata per prima da Trasporto, Schiera e Su luna.",
@@ -2625,7 +2628,7 @@
     "settings.keyBad": "Usa una lettera o un numero, senza Ctrl o Alt.",
     "settings.expShipHint": "La nave che porta il carico; se manca, nessun’altra al suo posto.",
     "fleet.actionsLabel": "Prepara una flotta",
-    "fleet.editRulesHint": "Navi e risorse da lasciare qui, portale e fleetsave.",
+    "fleet.editRulesHint": "Navi e risorse da lasciare qui e riserva del portale.",
     "bar.prod": "Produzione",
     "bar.msuDay": "MSU/g",
     "bar.missing": "mancano",
@@ -2957,6 +2960,9 @@
     "settings.section.bodies": "Riserve",
     "fleet.bodiesHint": "Cosa resta su ogni pianeta e luna quando prepari una flotta, e per quali azioni. Le modifiche valgono subito.",
     "fleet.bodiesAll": "Tutti i corpi",
+    "fleet.save.target": "Destinazione",
+    "fleet.save.listTitle": "Fleetsave per corpo",
+    "fleet.save.listHint": "Dove fugge la flotta di ogni pianeta e luna, e cosa lascia a casa. Tocca un corpo per cambiarlo; le modifiche valgono subito.",
     "fleet.rule.saveReserveOnly": "senza destinazione",
     "threat.attack": "Attacco in arrivo alle {time}",
     "threat.spy": "Spionaggio in arrivo alle {time}",
@@ -3005,7 +3011,7 @@
     "tour.step.sync": "Sincronizza i dati",
     "tour.step.syncHint": "Il pulsante con le frecce sopra i pianeti.",
     "tour.step.fleetsave": "Bersaglio del fleetsave",
-    "tour.step.fleetsaveHint": "In Riserve: dove fugge la flotta di ogni corpo.",
+    "tour.step.fleetsaveHint": "Nella scheda Fleetsave: dove fugge la flotta di ogni corpo.",
     "tour.step.mainShip": "Nave principale",
     "tour.step.mainShipHint": "Nella pagina Flotta, il simbolo sul cargo che usi di più.",
     "tour.step.plan": "Una costruzione nel Piano",
@@ -3060,7 +3066,7 @@
     "tour.board.9": "Primo passo: la Flotta|Apri la pagina Flotta: lì ti guido a impostare fleetsave, nave principale e riserve.\nOgni finestra di Future ha un ? in alto per rivedere la sua guida.",
     "tour.fleet.0": "La pagina Flotta|Future prepara la flotta: navi, destinazione, missione. Avanti e Invia del gioco restano tuoi.\nImpostiamo tutto in 5 passi.",
     "tour.fleet.1": "1 · Impostazioni flotta|Destinazioni preferite di Trasporto e Schiera, spedizioni, giro dei pianeti. Basta farlo una volta.",
-    "tour.fleet.2": "2 · Regole e fleetsave|Per ogni pianeta e luna: dove va il fleetsave e cosa resta a casa. Finché manca il bersaglio, Fleetsave resta tratteggiato.",
+    "tour.fleet.2": "2 · Regole|Per ogni pianeta e luna: cosa resta a casa e cosa tiene il portale. Il fleetsave ha la sua scheda: finché manca il bersaglio, Fleetsave resta tratteggiato e un tocco la apre.",
     "tour.fleet.3": "3 · Nave principale|Tocca questo simbolo sul cargo che usi di più: Future calcola quanti ne servono per le risorse.",
     "tour.fleet.4": "4 · Riserve|Cosa non parte mai da questo corpo: navi, risorse, deuterio del portale. Un clic accende o spegne; i valori si cambiano in Regole.",
     "tour.fleet.5": "5 · Giro|Ripeti: dopo un invio passi al corpo successivo, per fare il giro di tutti. Salta questo corpo: il giro lo salta.",
@@ -3068,7 +3074,7 @@
     "tour.fleet.7": "Destinazione|Su luna: tutto verso la luna di questo pianeta. Accentra: porta le risorse dei pianeti su un solo corpo, con trasporto o schieramento.",
     "tour.fleet.8": "Messaggi|Qui Future dice cosa ha preparato o cosa manca. Passa il mouse su un pulsante per sapere cosa fa.",
     "tour.fleet.9": "Avanti e Invia|Il pulsante del gioco, a portata di pollice. Premerlo resta una tua scelta.",
-    "tour.fleet.10": "Fatto|Prossimi passi: bersaglio del fleetsave in Regole, nave principale, poi prova Spedizione.\nIl ? accanto a ogni zona la rispiega.",
+    "tour.fleet.10": "Fatto|Prossimi passi: bersaglio del fleetsave (tocca Fleetsave), nave principale, poi prova Spedizione.\nIl ? accanto a ogni zona la rispiega.",
     "exp.raidDebris": "di cui detriti",
     "exp.raidHeroCount": "raid",
     "exp.raidAvg": "a raid",
@@ -3445,8 +3451,10 @@
     "mission.6": "Espionage",
     "mission.8": "Harvest",
     "mission.15": "Expedition",
-    "fleet.editTitlePlanet": "Reserves and fleetsave of {body}",
-    "fleet.editTitleMoon": "Reserves and fleetsave of moon {body}",
+    "fleet.editTitlePlanet": "Reserves of {body}",
+    "fleet.editTitleMoon": "Reserves of moon {body}",
+    "fleet.saveTitlePlanet": "Fleetsave of {body}",
+    "fleet.saveTitleMoon": "Fleetsave of moon {body}",
     "fleet.settingsTitle": "Rules of this planet or moon",
     "fleet.transportTitle": "Transports and deployments",
     "fleet.mainShip": "Main ship",
@@ -3504,7 +3512,7 @@
     "fleet.err.noExpSlots": "No free expedition slot",
     "fleet.err.noMoon": "This planet has no moon",
     "fleet.err.noDest": "Pick a destination first",
-    "fleet.err.noFleetsave": "No fleetsave set: open Reserves and fleetsave",
+    "fleet.err.noFleetsave": "No fleetsave set: tap to set it",
     "fleet.err.notReady": "The fleet page is not ready yet, try again",
     "fleet.err.page1": "Go back to fleet page 1 to use these buttons",
     "fleet.close": "Close",
@@ -3984,6 +3992,7 @@
     "fleet.general": "Settings",
     "fleet.generalHint": "Cargo ships, favourites, expedition, Repeat and keys: in Future’s settings",
     "settings.section.fleet": "Fleet",
+    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Expeditions",
     "settings.section.keys": "Keys",
     "settings.mainShipHint": "The cargo ship Transport, Deploy and To moon use first.",
@@ -4019,7 +4028,7 @@
     "settings.keyBad": "Use a letter or a digit, without Ctrl or Alt.",
     "settings.expShipHint": "The ship carrying the load; if missing, none takes its place.",
     "fleet.actionsLabel": "Prepare a fleet",
-    "fleet.editRulesHint": "Ships and resources to keep here, jump gate and fleetsave.",
+    "fleet.editRulesHint": "Ships and resources to keep here, and the jump gate reserve.",
     "bar.prod": "Production",
     "bar.msuDay": "MSU/d",
     "bar.missing": "missing",
@@ -4351,6 +4360,9 @@
     "settings.section.bodies": "Reserves",
     "fleet.bodiesHint": "What stays on each planet and moon when you prepare a fleet, and for which actions. Changes apply at once.",
     "fleet.bodiesAll": "All bodies",
+    "fleet.save.target": "Target",
+    "fleet.save.listTitle": "Fleetsave per body",
+    "fleet.save.listHint": "Where the fleet of each planet and moon flees, and what it leaves home. Tap a body to change it; changes apply at once.",
     "fleet.rule.saveReserveOnly": "no target",
     "threat.attack": "Attack landing at {time}",
     "threat.spy": "Espionage landing at {time}",
@@ -4399,7 +4411,7 @@
     "tour.step.sync": "Sync the data",
     "tour.step.syncHint": "The arrows button above the planets.",
     "tour.step.fleetsave": "Fleetsave target",
-    "tour.step.fleetsaveHint": "In Reserves: where each body's fleet flees.",
+    "tour.step.fleetsaveHint": "In the Fleetsave tab: where each body's fleet flees.",
     "tour.step.mainShip": "Main ship",
     "tour.step.mainShipHint": "On the Fleet page, the mark on the cargo ship you use most.",
     "tour.step.plan": "A building in the Plan",
@@ -4454,7 +4466,7 @@
     "tour.board.9": "First step: the Fleet|Open the Fleet page: there I'll help you set fleetsave, main ship and reserves.\nEvery Future window has a ? at the top to see its guide again.",
     "tour.fleet.0": "The Fleet page|Future prepares the fleet: ships, destination, mission. The game's Next and Send stay yours.\nLet's set everything up in 5 steps.",
     "tour.fleet.1": "1 · Fleet settings|Favourite Transport and Deploy targets, expeditions, the round of planets. Once is enough.",
-    "tour.fleet.2": "2 · Rules and fleetsave|For each planet and moon: where the fleetsave goes and what stays home. Until a target is set, Fleetsave stays dashed.",
+    "tour.fleet.2": "2 · Rules|For each planet and moon: what stays home and what the jump gate keeps. The fleetsave has its own tab: until a target is set, Fleetsave stays dashed and a tap opens it.",
     "tour.fleet.3": "3 · Main ship|Tap this mark on the cargo ship you use most: Future works out how many are needed for the resources.",
     "tour.fleet.4": "4 · Reserves|What never leaves this body: ships, resources, jump gate deuterium. A click turns each on or off; values are changed in Rules.",
     "tour.fleet.5": "5 · Round|Repeat: after a send you move to the next body, to go round all of them. Skip this body: the round skips it.",
@@ -4462,7 +4474,7 @@
     "tour.fleet.7": "Destination|To moon: everything to this planet's moon. Collect: brings the planets' resources to one body, by transport or deployment.",
     "tour.fleet.8": "Messages|Here Future says what it prepared or what is missing. Point at a button to read what it does.",
     "tour.fleet.9": "Next and Send|The game's button, within thumb's reach. Pressing it stays your choice.",
-    "tour.fleet.10": "Done|Next steps: fleetsave target in Rules, main ship, then try Expedition.\nThe ? beside each zone explains it again.",
+    "tour.fleet.10": "Done|Next steps: fleetsave target (tap Fleetsave), main ship, then try Expedition.\nThe ? beside each zone explains it again.",
     "exp.raidDebris": "of which debris",
     "exp.raidHeroCount": "raids",
     "exp.raidAvg": "per raid",
@@ -4839,8 +4851,10 @@
     "mission.6": "Espionner",
     "mission.8": "Recycler",
     "mission.15": "Expédition",
-    "fleet.editTitlePlanet": "Réserves et fleetsave de {body}",
-    "fleet.editTitleMoon": "Réserves et fleetsave de la lune {body}",
+    "fleet.editTitlePlanet": "Réserves de {body}",
+    "fleet.editTitleMoon": "Réserves de la lune {body}",
+    "fleet.saveTitlePlanet": "Fleetsave de {body}",
+    "fleet.saveTitleMoon": "Fleetsave de la lune {body}",
     "fleet.settingsTitle": "Règles de cette planète ou lune",
     "fleet.transportTitle": "Transports et stationnements",
     "fleet.mainShip": "Vaisseau principal",
@@ -4898,7 +4912,7 @@
     "fleet.err.noExpSlots": "Aucun emplacement d'expédition libre",
     "fleet.err.noMoon": "Cette planète n'a pas de lune",
     "fleet.err.noDest": "Choisissez d'abord la destination",
-    "fleet.err.noFleetsave": "Aucun fleetsave défini : ouvrez Réserves et fleetsave",
+    "fleet.err.noFleetsave": "Aucun fleetsave défini : touchez pour le définir",
     "fleet.err.notReady": "La page flotte n'est pas encore prête, réessayez",
     "fleet.err.page1": "Revenez à la page 1 de la flotte pour ces boutons",
     "fleet.close": "Fermer",
@@ -5378,6 +5392,7 @@
     "fleet.general": "Paramètres",
     "fleet.generalHint": "Transporteurs, favoris, expédition, Répéter et touches : dans les paramètres de Future",
     "settings.section.fleet": "Flotte",
+    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Expéditions",
     "settings.section.keys": "Touches",
     "settings.mainShipHint": "Le transporteur utilisé d’abord par Transport, Stationner et Vers la lune.",
@@ -5413,7 +5428,7 @@
     "settings.keyBad": "Utilisez une lettre ou un chiffre, sans Ctrl ni Alt.",
     "settings.expShipHint": "Le vaisseau qui porte la charge ; s’il manque, aucun autre ne le remplace.",
     "fleet.actionsLabel": "Préparer une flotte",
-    "fleet.editRulesHint": "Vaisseaux et ressources à garder ici, porte de saut et fleetsave.",
+    "fleet.editRulesHint": "Vaisseaux et ressources à garder ici, et réserve de la porte de saut.",
     "bar.prod": "Production",
     "bar.msuDay": "MSU/j",
     "bar.missing": "manque",
@@ -5745,6 +5760,9 @@
     "settings.section.bodies": "Réserves",
     "fleet.bodiesHint": "Ce qui reste sur chaque planète et lune quand tu prépares une flotte, et pour quelles actions. Les changements s'appliquent tout de suite.",
     "fleet.bodiesAll": "Tous les corps",
+    "fleet.save.target": "Destination",
+    "fleet.save.listTitle": "Fleetsave par corps",
+    "fleet.save.listHint": "Où fuit la flotte de chaque planète et lune, et ce qu'elle laisse. Touchez un corps pour le modifier ; les changements s'appliquent tout de suite.",
     "fleet.rule.saveReserveOnly": "sans cible",
     "threat.attack": "Attaque à {time}",
     "threat.spy": "Espionnage à {time}",
@@ -5793,7 +5811,7 @@
     "tour.step.sync": "Synchroniser les données",
     "tour.step.syncHint": "Le bouton à flèches au-dessus des planètes.",
     "tour.step.fleetsave": "Cible du fleetsave",
-    "tour.step.fleetsaveHint": "Dans Réserves : où fuit la flotte de chaque corps.",
+    "tour.step.fleetsaveHint": "Dans l'onglet Fleetsave : où fuit la flotte de chaque corps.",
     "tour.step.mainShip": "Vaisseau principal",
     "tour.step.mainShipHint": "Sur la page Flotte, la marque sur le transporteur que tu utilises le plus.",
     "tour.step.plan": "Un bâtiment dans le Plan",
@@ -5848,7 +5866,7 @@
     "tour.board.9": "Premier pas : la Flotte|Ouvre la page Flotte : je t'y aide à régler fleetsave, vaisseau principal et réserves.\nChaque fenêtre de Future a un ? en haut pour revoir son guide.",
     "tour.fleet.0": "La page Flotte|Future prépare la flotte : vaisseaux, destination, mission. Suivant et Envoyer du jeu restent à toi.\nRéglons tout en 5 étapes.",
     "tour.fleet.1": "1 · Réglages de flotte|Destinations préférées de Transport et Stationner, expéditions, tour des planètes. Une fois suffit.",
-    "tour.fleet.2": "2 · Règles et fleetsave|Pour chaque planète et lune : où va le fleetsave et ce qui reste. Tant qu'il n'y a pas de cible, Fleetsave reste en pointillé.",
+    "tour.fleet.2": "2 · Règles|Pour chaque planète et lune : ce qui reste et ce que garde la porte de saut. Le fleetsave a son propre onglet : tant qu'il n'y a pas de cible, Fleetsave reste en pointillé et un toucher l'ouvre.",
     "tour.fleet.3": "3 · Vaisseau principal|Touche cette marque sur ton transporteur préféré : Future calcule combien il en faut.",
     "tour.fleet.4": "4 · Réserves|Ce qui ne quitte jamais ce corps : vaisseaux, ressources, deutérium du portail. Un clic allume ou éteint ; les valeurs se changent dans Règles.",
     "tour.fleet.5": "5 · Tour|Répéter : après un envoi tu passes au corps suivant, pour faire le tour. Sauter ce corps : le tour le saute.",
@@ -5856,7 +5874,7 @@
     "tour.fleet.7": "Destination|Vers lune : tout vers la lune de cette planète. Collecte : réunit les ressources des planètes sur un corps, en transport ou stationnement.",
     "tour.fleet.8": "Messages|Ici Future dit ce qu'il a préparé ou ce qui manque. Survole un bouton pour savoir ce qu'il fait.",
     "tour.fleet.9": "Suivant et Envoyer|Le bouton du jeu, à portée de pouce. Appuyer reste ton choix.",
-    "tour.fleet.10": "Terminé|Ensuite : cible du fleetsave dans Règles, vaisseau principal, puis essaie Expédition.\nLe ? à côté de chaque zone la réexplique.",
+    "tour.fleet.10": "Terminé|Ensuite : cible du fleetsave (touchez Fleetsave), vaisseau principal, puis essaie Expédition.\nLe ? à côté de chaque zone la réexplique.",
     "exp.raidDebris": "dont débris",
     "exp.raidHeroCount": "raids",
     "exp.raidAvg": "par raid",
@@ -6233,8 +6251,10 @@
     "mission.6": "Spionage",
     "mission.8": "Abbau",
     "mission.15": "Expedition",
-    "fleet.editTitlePlanet": "Reserven und Fleetsave von {body}",
-    "fleet.editTitleMoon": "Reserven und Fleetsave des Mondes {body}",
+    "fleet.editTitlePlanet": "Reserven von {body}",
+    "fleet.editTitleMoon": "Reserven des Mondes {body}",
+    "fleet.saveTitlePlanet": "Fleetsave von {body}",
+    "fleet.saveTitleMoon": "Fleetsave des Mondes {body}",
     "fleet.settingsTitle": "Regeln dieses Planeten oder Mondes",
     "fleet.transportTitle": "Transporte und Stationierungen",
     "fleet.mainShip": "Hauptschiff",
@@ -6292,7 +6312,7 @@
     "fleet.err.noExpSlots": "Kein freier Expeditionsslot",
     "fleet.err.noMoon": "Dieser Planet hat keinen Mond",
     "fleet.err.noDest": "Zuerst ein Ziel wählen",
-    "fleet.err.noFleetsave": "Kein Fleetsave gesetzt: Reserven und Fleetsave öffnen",
+    "fleet.err.noFleetsave": "Kein Fleetsave gesetzt: tippen, um ihn festzulegen",
     "fleet.err.notReady": "Flottenseite noch nicht bereit, nochmal versuchen",
     "fleet.err.page1": "Für diese Knöpfe zurück zu Flottenseite 1",
     "fleet.close": "Schließen",
@@ -6772,6 +6792,7 @@
     "fleet.general": "Einstellungen",
     "fleet.generalHint": "Transporter, Favoriten, Expedition, Wiederholen und Tasten: in den Einstellungen von Future",
     "settings.section.fleet": "Flotte",
+    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Expeditionen",
     "settings.section.keys": "Tasten",
     "settings.mainShipHint": "Der Transporter, den Transport, Stationieren und Zum Mond zuerst nutzen.",
@@ -6807,7 +6828,7 @@
     "settings.keyBad": "Einen Buchstaben oder eine Ziffer, ohne Strg oder Alt.",
     "settings.expShipHint": "Das Schiff für die Ladung; fehlt es, ersetzt es keines.",
     "fleet.actionsLabel": "Flotte vorbereiten",
-    "fleet.editRulesHint": "Schiffe und Rohstoffe, die hier bleiben, Sprungtor und Fleetsave.",
+    "fleet.editRulesHint": "Schiffe und Rohstoffe, die hier bleiben, und die Sprungtor-Reserve.",
     "bar.prod": "Produktion",
     "bar.msuDay": "MSU/T",
     "bar.missing": "fehlen",
@@ -7139,6 +7160,9 @@
     "settings.section.bodies": "Reserven",
     "fleet.bodiesHint": "Was auf jedem Planeten und Mond bleibt, wenn du eine Flotte vorbereitest, und bei welchen Aktionen. Änderungen gelten sofort.",
     "fleet.bodiesAll": "Alle Körper",
+    "fleet.save.target": "Ziel",
+    "fleet.save.listTitle": "Fleetsave pro Körper",
+    "fleet.save.listHint": "Wohin die Flotte jedes Planeten und Mondes flieht und was daheim bleibt. Tippe auf einen Körper, um ihn zu ändern; Änderungen gelten sofort.",
     "fleet.rule.saveReserveOnly": "kein Ziel",
     "threat.attack": "Angriff landet um {time}",
     "threat.spy": "Spionage landet um {time}",
@@ -7187,7 +7211,7 @@
     "tour.step.sync": "Daten abgleichen",
     "tour.step.syncHint": "Der Pfeil-Knopf über den Planeten.",
     "tour.step.fleetsave": "Ziel des Fleetsave",
-    "tour.step.fleetsaveHint": "In Reserven: wohin die Flotte jedes Körpers flieht.",
+    "tour.step.fleetsaveHint": "Im Tab Fleetsave: wohin die Flotte jedes Körpers flieht.",
     "tour.step.mainShip": "Hauptschiff",
     "tour.step.mainShipHint": "Auf der Flottenseite das Zeichen auf dem meistgenutzten Transporter.",
     "tour.step.plan": "Ein Gebäude im Plan",
@@ -7242,7 +7266,7 @@
     "tour.board.9": "Erster Schritt: die Flotte|Öffne die Flottenseite: dort helfe ich dir mit Fleetsave, Hauptschiff und Reserven.\nJedes Future-Fenster hat oben ein ? für seine Anleitung.",
     "tour.fleet.0": "Die Flottenseite|Future bereitet die Flotte vor: Schiffe, Ziel, Mission. Weiter und Absenden im Spiel bleiben deine.\nRichten wir alles in 5 Schritten ein.",
     "tour.fleet.1": "1 · Flotteneinstellungen|Lieblingsziele für Transport und Stationieren, Expeditionen, die Runde der Planeten. Einmal genügt.",
-    "tour.fleet.2": "2 · Regeln und Fleetsave|Für jeden Planeten und Mond: wohin der Fleetsave geht und was daheim bleibt. Ohne Ziel bleibt Fleetsave gestrichelt.",
+    "tour.fleet.2": "2 · Regeln|Für jeden Planeten und Mond: was daheim bleibt und was das Sprungtor behält. Der Fleetsave hat einen eigenen Tab: ohne Ziel bleibt Fleetsave gestrichelt, ein Tipp öffnet ihn.",
     "tour.fleet.3": "3 · Hauptschiff|Tippe dieses Zeichen auf deinem meistgenutzten Transporter an: Future rechnet aus, wie viele es braucht.",
     "tour.fleet.4": "4 · Reserven|Was diesen Körper nie verlässt: Schiffe, Rohstoffe, Deuterium des Sprungtors. Ein Klick schaltet ein oder aus; Werte änderst du in Regeln.",
     "tour.fleet.5": "5 · Runde|Wiederholen: nach einem Versand geht es zum nächsten Körper, reihum. Diesen Körper überspringen: die Runde lässt ihn aus.",
@@ -7250,7 +7274,7 @@
     "tour.fleet.7": "Ziel|Zum Mond: alles zum Mond dieses Planeten. Sammeln: bringt die Rohstoffe der Planeten zu einem Körper, per Transport oder Stationierung.",
     "tour.fleet.8": "Meldungen|Hier sagt Future, was es vorbereitet hat oder was fehlt. Zeige auf einen Knopf, um zu lesen, was er macht.",
     "tour.fleet.9": "Weiter und Absenden|Der Knopf des Spiels, in Daumennähe. Ihn zu drücken bleibt deine Wahl.",
-    "tour.fleet.10": "Fertig|Nächste Schritte: Fleetsave-Ziel in Regeln, Hauptschiff, dann Expedition ausprobieren.\nDas ? neben jedem Bereich erklärt ihn erneut.",
+    "tour.fleet.10": "Fertig|Nächste Schritte: Fleetsave-Ziel (Fleetsave antippen), Hauptschiff, dann Expedition ausprobieren.\nDas ? neben jedem Bereich erklärt ihn erneut.",
     "exp.raidDebris": "davon Trümmer",
     "exp.raidHeroCount": "Raids",
     "exp.raidAvg": "pro Raid",
@@ -15835,11 +15859,13 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 /* Every body on one line: name, then what each rule keeps; the empty ones in the quiet dashed look. */
 .fut-fbodies { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; background: var(--raised); }
 .fut-fbodies .fut-fbrow + .fut-fbrow { border-top: 1px solid var(--line-soft); }
-.fut-fbrow { display: grid; grid-template-columns: minmax(110px, 1.3fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px;
+.fut-fbrow { display: grid; grid-template-columns: minmax(110px, 1.3fr) repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px;
   border: 0; border-radius: 0; background: none; color: var(--text-2); font: 12px Arial, sans-serif; text-align: left; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-fbrow:not(.head):hover { background: var(--hover); } }
 .fut-fbrow:active { background: var(--hover); }
-.fut-fbodies.moons .fut-fbrow { grid-template-columns: minmax(110px, 1.3fr) repeat(4, minmax(0, 1fr)); }
+.fut-fbodies.moons .fut-fbrow { grid-template-columns: minmax(110px, 1.3fr) repeat(3, minmax(0, 1fr)); }
+/* Fleetsave tab: target, mission, speed, then the ships and resources it leaves home. */
+.fut-fbodies.saves .fut-fbrow { grid-template-columns: minmax(110px, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .6fr) repeat(2, minmax(0, .8fr)); }
 /* Planets / Moons: the settings window's own pills, each with its symbol and how many. */
 .fut-fscope .seg { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
 .fut-fscope .seg i { font-style: normal; color: var(--muted); font-size: 11px; }
@@ -15852,14 +15878,17 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fbrow .nm small { color: var(--muted); font-size: 11px; }
 .fut-fbrow .set { color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fut-fbrow .unset { color: var(--muted); font-style: italic; }
+.fut-fbrow .unset.all { grid-column: 2 / -1; }
 @container (max-width: 560px) {
   /* Phone: the name on its own line, then the rules side by side, each with its small label above. */
-  .fut-fbrow { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 4px; padding: 8px 10px; }
-  .fut-fbodies.moons .fut-fbrow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fut-fbrow { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 4px; padding: 8px 10px; }
+  .fut-fbodies.moons .fut-fbrow, .fut-fbodies.saves .fut-fbrow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fut-fbrow .nm { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
   .fut-fbrow.head { display: none; }
   .fut-fbrow .set { white-space: normal; }
   .fut-fbrow > span:not(.nm)::before { content: attr(data-l); display: block; color: var(--muted); font-size: 11px; font-style: normal; }
+  .fut-fbrow .unset.all { grid-column: 1 / -1; }
+  .fut-fbrow .unset.all::before { content: none; }
 }
 .fut-fbtop { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
 .fut-fsaved { color: var(--ok); font-size: 11px; }
@@ -16887,22 +16916,40 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function statusOf(panel) {
     return panel.closest(".fut-frules-panel")?.querySelector(".fut-fsaved") ?? null;
   }
-  function reserveEditor(o, onSaved) {
+  function reserveEditor(o, onSaved, kind = "reserves") {
     const { doc, t } = o;
     const profile = profileFor(loadProfiles(o.store), o.bodyId);
     const moon = isMoon(o.bodies, o.bodyId);
     const panel = el5(doc, "div", "fut-feditor");
-    const copyOf = (section3) => (done) => copyPicker(o, section3, store, (ids) => {
+    const keep = (read) => {
+      function store2() {
+        const all2 = loadProfiles(o.store);
+        all2[String(o.bodyId)] = { ...profileFor(all2, o.bodyId), ...read() };
+        o.store.set(PROFILES_KEY, all2);
+      }
+      panel.addEventListener("change", (e) => {
+        if (e.target.closest(".fut-fcopy")) return;
+        store2();
+        onSaved("");
+        statusOf(panel)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
+      });
+      return store2;
+    };
+    const copyOf = (section3, store2) => (done) => copyPicker(o, section3, store2, (ids) => {
       o.store.set(PROFILES_KEY, copySections(loadProfiles(o.store), o.bodyId, ids, [section3]));
       onSaved(t("fleet.copied", { count: ids.length }));
       done();
     });
-    const ships = shipFields(o, profile.reserve.ships);
-    panel.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships")));
-    const res = resourceFields(o, profile.reserve.resources);
-    panel.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources")));
-    const gate = moon ? shipFields(o, profile.gate) : null;
-    if (gate) panel.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate")));
+    if (kind === "reserves") {
+      const ships = shipFields(o, profile.reserve.ships);
+      const res = resourceFields(o, profile.reserve.resources);
+      const gate = moon ? shipFields(o, profile.gate) : null;
+      const store2 = keep(() => ({ reserve: { ships: ships.read(), resources: res.read() }, ...gate ? { gate: gate.read() } : {} }));
+      panel.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships", store2)));
+      panel.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources", store2)));
+      if (gate) panel.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate", store2)));
+      return panel;
+    }
     const saveGrid = el5(doc, "div", "fut-fgrid wide");
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
     const origin = own && own.length === 3 ? { galaxy: own[0], system: own[1] } : originCoords(doc);
@@ -16926,16 +16973,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     saveGrid.append(gWrap, sWrap, pWrap, typeWrap, misWrap, spdWrap);
     const saveShips = shipFields(o, profile.saveReserve.ships);
     const saveRes = resourceFields(o, profile.saveReserve.resources);
-    panel.append(
-      ruleBox(o, "fleetsave", t("fleet.fleetsaveHint"), [
-        saveGrid,
-        el5(doc, "h6", "", t("fleet.rule.saveShips")),
-        saveShips.el,
-        el5(doc, "h6", "", t("fleet.rule.saveResources")),
-        saveRes.el
-      ], copyOf("fleetsave"))
-    );
-    const read = () => {
+    const store = keep(() => {
       const position = parseAmount(pIn.value);
       const save = position >= 1 && position <= 17 ? {
         galaxy: parseAmount(gIn.value) || null,
@@ -16945,24 +16983,17 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         mission: Number(misSel.value),
         speed: Number(spdSel.value)
       } : null;
-      return {
-        reserve: { ships: ships.read(), resources: res.read() },
-        gate: gate ? gate.read() : profile.gate,
-        saveReserve: { ships: saveShips.read(), resources: saveRes.read() },
-        save
-      };
-    };
-    function store() {
-      const all2 = loadProfiles(o.store);
-      all2[String(o.bodyId)] = read();
-      o.store.set(PROFILES_KEY, all2);
-    }
-    panel.addEventListener("change", (e) => {
-      if (e.target.closest(".fut-fcopy")) return;
-      store();
-      onSaved("");
-      statusOf(panel)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
+      return { saveReserve: { ships: saveShips.read(), resources: saveRes.read() }, save };
     });
+    const box = ruleBox(o, "fleetsave", t("fleet.fleetsaveHint"), [
+      saveGrid,
+      el5(doc, "h6", "", t("fleet.rule.saveShips")),
+      saveShips.el,
+      el5(doc, "h6", "", t("fleet.rule.saveResources")),
+      saveRes.el
+    ], copyOf("fleetsave", store));
+    box.open = true;
+    panel.append(box);
     return panel;
   }
   function copyPicker(o, section3, save, onCopy) {
@@ -17042,6 +17073,22 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function universeSpeed(doc) {
     const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
     return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+  function saveCells(o, p, id) {
+    const { t, locale } = o;
+    const save = p.save;
+    const [g, sys] = (o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "").split(":");
+    const type = save ? { 1: "", 2: ` ${t("fleet.typeDebris")}`, 3: " ☾" }[save.type] : "";
+    const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
+    const r = p.saveReserve.resources;
+    const res = r.metal + r.crystal + r.deuterium;
+    return [
+      [t("fleet.save.target"), save ? `${save.galaxy ?? g}:${save.system ?? sys}:${save.position}${type}` : null],
+      [t("fleet.mission"), save ? t(`mission.${save.mission}`) : null],
+      [t("fleet.speed"), save ? `${save.speed}%` : null],
+      [t("fleet.rule.ships"), ships ? formatUnits(ships, locale) : null],
+      [t("fleet.rule.resources"), res ? formatUnits(res, locale) : null]
+    ];
   }
   function switchButton(doc, label, on, onFlip, title = "") {
     const b = el5(doc, "button", "switch");
@@ -17130,6 +17177,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   function bodyRulesPanel(r) {
     const { doc, t } = r;
+    const kind = r.kind ?? "reserves";
     const root = el5(doc, "div", "fut-frules-panel");
     const opts = (id) => ({ doc, store: r.store, bodyId: id, bodies: r.bodies, t, locale: r.locale });
     const ids = r.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
@@ -17156,35 +17204,38 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         });
         switcher.append(b);
       }
-      const sections = ["ships", "resources", "gate", "fleetsave"].filter((sec) => sec !== "gate" || scope === "moon");
-      const table = el5(doc, "div", `fut-fbodies ${scope === "moon" ? "moons" : "planets"}`);
+      const sections = ["ships", "resources", "gate"].filter((sec) => sec !== "gate" || scope === "moon");
+      const cellsOf = (o, p, id) => kind === "fleetsave" ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
+      const table = el5(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
       table.setAttribute("role", "list");
       const head = el5(doc, "div", "fut-fbrow head");
       head.setAttribute("aria-hidden", "true");
-      head.append(el5(doc, "span", "", ""), ...sections.map((sec) => el5(doc, "span", "", ruleName(t, sec))));
       table.append(head);
       for (const id of shown3) {
         const o = opts(id);
-        const p = profileFor(profiles, id);
+        const cells = cellsOf(o, profileFor(profiles, id), id);
+        if (head.childElementCount === 0) head.append(el5(doc, "span", "", ""), ...cells.map(([l]) => el5(doc, "span", "", l)));
         const row2 = el5(doc, "button", "fut-fbrow");
         row2.type = "button";
         row2.setAttribute("role", "listitem");
         const name = el5(doc, "span", "nm");
         name.append(el5(doc, "b", "", shortLabel(o, id)), el5(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
         row2.append(name);
-        for (const section3 of sections) {
-          const empty = sectionEmpty(p, section3);
-          const c = el5(doc, "span", empty ? "unset" : "set", empty ? t("fleet.rule.unset") : ruleText(o, p, id, section3, true));
-          c.dataset.l = ruleName(t, section3);
-          row2.append(c);
-        }
+        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row2.append(el5(doc, "span", "unset all", t("fleet.rule.unset")));
+        else
+          cells.forEach(([label, value], i) => {
+            const c = el5(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
+            c.dataset.l = label;
+            row2.append(c);
+          });
         row2.setAttribute("aria-label", bodyLabel(o, id));
         row2.addEventListener("click", () => showBody(id));
         table.append(row2);
       }
       const top = el5(doc, "div", "fut-fbtop");
-      top.append(el5(doc, "h5", "fut-fsec", t("fleet.rules.values")), switcher);
-      root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
+      top.append(el5(doc, "h5", "fut-fsec", t(kind === "fleetsave" ? "fleet.save.listTitle" : "fleet.rules.values")), switcher);
+      if (kind === "fleetsave") root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
+      else root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
     };
     const showBody = (id) => {
       const o = opts(id);
@@ -17194,14 +17245,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         status.textContent = "";
         showList();
       });
-      const title = el5(doc, "h4", "", t(isMoon(r.bodies, id) ? "fleet.editTitleMoon" : "fleet.editTitlePlanet", { body: bodyLabel(o, id) }));
+      const which = kind === "fleetsave" ? "save" : "edit";
+      const title = el5(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
       const top = el5(doc, "div", "fut-fbtop");
       top.append(back, status);
       const saved = (msg) => {
         r.onChange?.();
         status.textContent = msg;
       };
-      root.replaceChildren(top, title, reserveEditor(o, saved));
+      root.replaceChildren(top, title, reserveEditor(o, saved, kind));
     };
     if (r.bodyId && ids.includes(r.bodyId)) showBody(r.bodyId);
     else showList();
@@ -18159,7 +18211,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           t("fleet.btn.fleetsave"),
           profile.save ? `→ ${profile.save.galaxy ?? "·"}:${profile.save.system ?? "·"}:${profile.save.position}` : "",
           profile.save ? t("fleet.tip.fleetsave") : t("fleet.err.noFleetsave"),
-          () => profile.save ? run.fleetsave() : o.onOpenSettings?.("bodies"),
+          () => profile.save ? run.fleetsave() : o.onOpenSettings?.("fleetsave"),
           !profile.save
         ),
         act2("last", "fleet.last", t("fleet.btn.last"), "", last2 ? t("fleet.tip.last") : t("fleet.err.noLast"), () => run.last(), !last2)
@@ -18553,7 +18605,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   // src/modules/settings/index.ts
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
-  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "expedition", "bodies", "keys", "look", "data", "team", "guide"];
+  var SECTIONS = ["menu", "mail", "galaxy", "fleet", "fleetsave", "expedition", "bodies", "keys", "look", "data", "team", "guide"];
   var OLD_TABS = { ptre: "team", ostats: "team" };
   var CSS6 = `
 :host { --panel-w: 620px; }
@@ -18704,11 +18756,12 @@ input.field { width: 190px; }
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const sections = SECTIONS.filter((s) => (s !== "bodies" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme));
+    const sections = SECTIONS.filter((s) => (s !== "bodies" && s !== "fleetsave" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme));
     const saved = store.get(TAB_KEY, "menu");
     let section3 = o.section ?? OLD_TABS[saved] ?? saved;
     if (!sections.includes(section3)) section3 = "menu";
     let rulesPanel = null;
+    let savePanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
     let osyncStatus = "";
@@ -19421,6 +19474,9 @@ input.field { width: 190px; }
       } else if (section3 === "bodies" && o.rules) {
         rulesPanel ?? (rulesPanel = bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === "bodies" ? o.rules.bodyId : null, onChange: o.onFleetChange }));
         body.append(rulesPanel);
+      } else if (section3 === "fleetsave" && o.rules) {
+        savePanel ?? (savePanel = bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === "fleetsave" ? o.rules.bodyId : null, onChange: o.onFleetChange, kind: "fleetsave" }));
+        body.append(savePanel);
       } else if (section3 === "keys") {
         body.append(...keyRows());
       } else if (section3 === "team") {
@@ -27191,7 +27247,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       };
       return [
         { key: "sync", done: !!snapshot, show: () => (closeSettings(document), startGuide(guide, "board", [4])) },
-        { key: "fleetsave", done: Object.values(loadProfiles(store)).some((p) => p?.save), show: () => openFutureSettings("bodies") },
+        { key: "fleetsave", done: Object.values(loadProfiles(store)).some((p) => p?.save), show: () => openFutureSettings("fleetsave") },
         {
           key: "mainShip",
           done: store.get(SETTINGS_KEY, {}).mainShip !== void 0,

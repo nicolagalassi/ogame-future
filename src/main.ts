@@ -448,7 +448,7 @@ async function bootstrap(): Promise<void> {
     };
     return [
       { key: 'sync' as const, done: !!snapshot, show: () => (closeSettings(document), startGuide(guide, 'board', [4])) },
-      { key: 'fleetsave' as const, done: Object.values(loadProfiles(store)).some((p) => p?.save), show: () => openFutureSettings('bodies') },
+      { key: 'fleetsave' as const, done: Object.values(loadProfiles(store)).some((p) => p?.save), show: () => openFutureSettings('fleetsave') },
       {
         key: 'mainShip' as const,
         done: store.get<{ mainShip?: number }>(FLEET_SETTINGS_KEY, {}).mainShip !== undefined,
@@ -760,7 +760,7 @@ async function bootstrap(): Promise<void> {
   // Fleet page helpers: reserves and fleetsave, on the game's own form.
   if (isFleetDispatch(document) && currentId) safely('fleet', () => {
     const bodies = readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords }));
-    const fleet = { doc: document, store, bodyId: currentId, bodies, t, locale, offset: eventDeps.offset, onOpenSettings: (s?: 'fleet' | 'bodies') => openFutureSettings(s ?? 'fleet'),
+    const fleet = { doc: document, store, bodyId: currentId, bodies, t, locale, offset: eventDeps.offset, onOpenSettings: (s?: 'fleet' | 'bodies' | 'fleetsave') => openFutureSettings(s ?? 'fleet'),
       onHelp: (zone: keyof typeof FLEET_ZONES) => startGuide(guide, 'fleet', [FLEET_ZONES[zone]]) };
     renderFleetTools(fleet);
     refreshFleet = () => renderFleetTools(fleet);
