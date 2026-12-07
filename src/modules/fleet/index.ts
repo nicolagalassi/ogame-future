@@ -567,7 +567,7 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void, kind: Ru
       enabled: new Set(mine.map((b) => b.id).filter((id) => id !== o.bodyId)),
       moonWord: t('fleet.typeMoon'),
       label: t('fleet.save.pickOwn'),
-      align: 'left',
+      // The button sits at the right edge of the row: its list lines up there, inside the box.
       onPick: (id) => {
         const b = mine.find((x) => x.id === id);
         const c = b && parseCoords(b.coords);
