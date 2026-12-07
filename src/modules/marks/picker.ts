@@ -21,10 +21,8 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const MARK_PATHS: Record<Flag | 'none', string> = {
   watch: '<path fill-rule="evenodd" d="M12 4.5C6 4.5 2 12 2 12s4 7.5 10 7.5S22 12 22 12s-4-7.5-10-7.5zm0 3.4a4.1 4.1 0 1 1 0 8.2 4.1 4.1 0 0 1 0-8.2z"/><circle cx="12" cy="12" r="2.1"/>',
   target: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 3.3a6.7 6.7 0 1 0 0 13.4 6.7 6.7 0 0 0 0-13.4z"/><circle cx="12" cy="12" r="6.7" opacity=".3"/><circle cx="12" cy="12" r="3.3"/>',
-  farm: '<path d="M12 2.6 1.8 10.6l1.3 1.6L12 5.3l8.9 6.9 1.3-1.6z" opacity=".6"/><path fill-rule="evenodd" d="M12 6.9l7.4 5.8V21H4.6v-8.3zM10 21v-5.4h4V21z"/>',
   danger: '<path fill-rule="evenodd" d="M10.3 3.4a2 2 0 0 1 3.4 0l8.6 15.1a2 2 0 0 1-1.7 3H3.4a2 2 0 0 1-1.7-3zM10.8 8.6h2.4l-.35 6.4h-1.7zM12 16.4a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9z"/>',
   friend: '<circle cx="12" cy="7.4" r="4.6"/><path d="M2.8 21.6c.5-5.1 4.2-8.2 9.2-8.2s8.7 3.1 9.2 8.2z" opacity=".75"/>',
-  trade: '<path d="M2.5 6.2h12.3V2.6L21.5 8l-6.7 5.4V9.8H2.5z"/><path d="M21.5 17.8H9.2v3.6L2.5 16l6.7-5.4v3.6h12.3z" opacity=".6"/>',
   // PTRE: the team, three heads side by side.
   ptre: '<circle cx="12" cy="7.2" r="3.2"/><path d="M5.6 20.5c.6-4.2 3.1-6.6 6.4-6.6s5.8 2.4 6.4 6.6z"/><circle cx="4.9" cy="9.4" r="2.3" opacity=".6"/><circle cx="19.1" cy="9.4" r="2.3" opacity=".6"/><path d="M.8 18.6c.4-3 2-4.7 4.1-4.7 1 0 1.9.3 2.6 1-1.2 1.1-2 2.6-2.4 4.4H.8zM23.2 18.6c-.4-3-2-4.7-4.1-4.7-1 0-1.9.3-2.6 1 1.2 1.1 2 2.6 2.4 4.4h4.3z" opacity=".6"/>',
   // OStats: the team's stats, three bars.

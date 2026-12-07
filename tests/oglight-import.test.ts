@@ -23,7 +23,7 @@ describe('import from OGLight', () => {
   it('pins become flags, readings positions (no planet colours); Future data wins', () => {
     const mine = flagPlayer(EMPTY_MARKS, 8, 'Bob', 'friend', 1);
     const out = convertOglight(db, mine, {}, 9000);
-    expect(out.marks.players['7']).toMatchObject({ flag: 'farm', name: 'Vega' });
+    expect(out.marks.players['7']).toMatchObject({ flag: 'target', name: 'Vega' });
     expect(out.marks.players['8']!.flag).toBe('friend');
     expect(out.marks.recent.map((r) => r.id)).toEqual([9, 7]);
     expect(out.positions['1:300:4']).toEqual({ player: 7, name: '', moon: true, debris: 1200, act: ['*', null], at: 5000 });

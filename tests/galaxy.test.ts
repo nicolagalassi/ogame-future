@@ -196,6 +196,19 @@ describe('military split into fleet and defences', () => {
     expect(splitMilitary({ total: { points: 1 } })).toBeNull();
   });
 
+  it("a player's fleet from the universe's score tables, only when every table is there", async () => {
+    const { fleetOf } = await import('../src/engines/military');
+    const tab = (points: number) => ({ ranks: { '7': [3, points] as [number, number] } });
+    const all = { total: tab(1000), economy: tab(600), research: tab(300), military: tab(150), lifeform: tab(0) };
+    expect(fleetOf(all, 7)).toBe(100);
+    // Absent from the lifeform table: no lifeform points.
+    expect(fleetOf({ ...all, lifeform: { ranks: {} } }, 7)).toBe(100);
+    expect(fleetOf({ ...all, total: tab(1100), lifeform: tab(100) }, 7)).toBe(100);
+    // A table not loaded (the lifeform one failing would count defences as fleet), or the player unknown.
+    expect(fleetOf({ ...all, lifeform: null }, 7)).toBeNull();
+    expect(fleetOf(all, 8)).toBeNull();
+  });
+
   it('the galaxy card shows Flotta and Difese under Militare', async () => {
     const { watchGalaxy } = await import('../src/modules/galaxy');
     const { translator } = await import('../src/core/i18n');

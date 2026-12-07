@@ -23,3 +23,20 @@ export function splitMilitary(scores: Scores): MilitarySplit | null {
   const defence = Math.min(military.points, Math.max(0, raw));
   return { fleet: military.points - defence, defence };
 }
+
+/** Ranks and points of a whole universe by score type (data/universe-ranks): id → [rank, points]. */
+type UniverseTables = Partial<Record<'total' | 'economy' | 'research' | 'military' | 'lifeform', { ranks: Record<string, [number, number]> } | null>>;
+
+/**
+ * A player's fleet points from the universe's score tables, the same estimate as the player's card. Null until
+ * every table is there: a missing lifeform table would count the defences as fleet. A player absent from the
+ * lifeform table has no lifeform points.
+ */
+export function fleetOf(tables: UniverseTables, id: number): number | null {
+  const { total, economy, research, military, lifeform } = tables;
+  if (!total || !economy || !research || !military || !lifeform) return null;
+  const k = String(id);
+  const pts = (x: { ranks: Record<string, [number, number]> }) => (x.ranks[k] ? { points: x.ranks[k]![1] } : undefined);
+  const split = splitMilitary({ total: pts(total), economy: pts(economy), research: pts(research), military: pts(military), lifeform: pts(lifeform) ?? { points: 0 } });
+  return split ? split.fleet : null;
+}

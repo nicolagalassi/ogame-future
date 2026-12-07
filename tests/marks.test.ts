@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMPTY_MARKS, flagPlayer, loadMarks, MARKS_KEY, mergePtreTargets, migrateOld, ptreTargets, rememberRecent, RECENT_MAX, renamePlayers } from '../src/engines/marks';
+import { asFlag, EMPTY_MARKS, flagPlayer, loadMarks, MARKS_KEY, mergePtreTargets, migrateOld, ptreTargets, rememberRecent, RECENT_MAX, renamePlayers } from '../src/engines/marks';
 import { flagButton } from '../src/modules/marks/picker';
 import { closeSide, galaxyDrawn, isSideOpen, nextInSide, openSide, resetSideCache, restoreSide, SIDE_ID, toggleSide } from '../src/modules/marks/side';
 import { POSITIONS_KEY } from '../src/engines/positions';
@@ -16,13 +16,27 @@ afterEach(() => { document.body.innerHTML = ''; });
 
 describe('marks', () => {
   it('flags players, remembering the last choice; old coloured planets are not loaded', () => {
-    let m = flagPlayer(EMPTY_MARKS, 5, 'Bob', 'farm', 1);
-    expect(m.players['5']).toEqual({ flag: 'farm', name: 'Bob', at: 1 });
-    expect(m.lastFlag).toBe('farm');
+    let m = flagPlayer(EMPTY_MARKS, 5, 'Bob', 'danger', 1);
+    expect(m.players['5']).toEqual({ flag: 'danger', name: 'Bob', at: 1 });
+    expect(m.lastFlag).toBe('danger');
     expect(Object.keys(loadMarks({ players: {}, planets: { '1:2:3': {} } } as never))).toEqual(['players', 'recent', 'lastFlag']);
     m = flagPlayer(m, 5, 'Bob', null, 2);
     expect(m.players['5']).toBeUndefined();
-    expect(m.lastFlag).toBe('farm');
+    expect(m.lastFlag).toBe('danger');
+  });
+
+  it('reads the retired flags (farm, trade) as targets, an unknown one as watch', () => {
+    const m = loadMarks({
+      players: { 1: { flag: 'farm', name: 'A', at: 1 }, 2: { flag: 'trade', name: 'B', at: 2, note: 'n' }, 3: { flag: 'odd', name: 'C', at: 3 }, 4: { flag: 'friend', name: 'D', at: 4 } },
+      lastFlag: 'trade',
+    } as never);
+    expect(m.players['1']).toEqual({ flag: 'target', name: 'A', at: 1 });
+    expect(m.players['2']).toEqual({ flag: 'target', name: 'B', at: 2, note: 'n' });
+    expect(m.players['3']!.flag).toBe('watch');
+    expect(m.players['4']!.flag).toBe('friend');
+    expect(m.lastFlag).toBe('target');
+    expect(asFlag('ptre')).toBe('ptre');
+    expect(loadMarks(null).lastFlag).toBe('watch');
   });
 
   it('keeps the recent players, newest first and capped', () => {
@@ -60,16 +74,16 @@ describe('mark pickers', () => {
     document.body.append(a, b);
     a.click();
     const pop = document.getElementById('fut-mk-pop')!;
-    expect(pop.querySelectorAll('button')).toHaveLength(7);
-    pop.querySelectorAll<HTMLButtonElement>('button')[2]!.click(); // farm
+    expect(pop.querySelectorAll('button')).toHaveLength(5);
+    pop.querySelectorAll<HTMLButtonElement>('button')[2]!.click(); // danger
     expect(document.getElementById('fut-mk-pop')).toBeNull();
-    expect(loadMarks(store.get(MARKS_KEY, null)).players['5']?.flag).toBe('farm');
+    expect(loadMarks(store.get(MARKS_KEY, null)).players['5']?.flag).toBe('danger');
     expect(b.classList.contains('on')).toBe(true);
-    // Shift+click repeats the last flag (farm), again clears it.
+    // Shift+click repeats the last flag (danger), again clears it.
     const c = flagButton({ doc: document, store, t }, 6, 'Al');
     document.body.append(c);
     c.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    expect(loadMarks(store.get(MARKS_KEY, null)).players['6']?.flag).toBe('farm');
+    expect(loadMarks(store.get(MARKS_KEY, null)).players['6']?.flag).toBe('danger');
     c.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
     expect(loadMarks(store.get(MARKS_KEY, null)).players['6']).toBeUndefined();
   });
@@ -81,7 +95,7 @@ describe('PTRE targets', () => {
     const a = flagButton({ doc: document, store, t }, 5, 'Bob');
     document.body.append(a);
     a.click();
-    expect(document.getElementById('fut-mk-pop')!.querySelectorAll('button')).toHaveLength(7);
+    expect(document.getElementById('fut-mk-pop')!.querySelectorAll('button')).toHaveLength(5);
     a.click();
     store.set('ptre.teamKey', 'TM-AAAA-BBBB-CCCC-DDDD');
     a.click();
