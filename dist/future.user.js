@@ -16099,7 +16099,8 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 /* input.fut-fin: the game's own input[type=text] rule (20px tall, content-box) outranks a bare class. */
 input.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .fut-fin::placeholder { color: var(--dim); }
-.fut-fin:focus { outline: none; border-color: var(--accent); }
+/* Its own field colour when focused too: the game turns a focused input almost white (input[type=text]:focus). */
+input.fut-fin:focus { outline: none; border-color: var(--accent); background: var(--field); }
 .fut-fin.bad { border-color: var(--neg); }
 .fut-fin.g, .fut-fin.p { width: 34px; text-align: center; }
 .fut-fin.s { width: 46px; text-align: center; }
