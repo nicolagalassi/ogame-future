@@ -3,14 +3,17 @@ Copyright (c) 2026 Nicola Galassi, MIT License (see LICENSE).
 
 Future is not made, run or endorsed by Gameforge or the OGame team. OGame is a trademark of Gameforge.
 
-This software includes third-party material under the licences below.
+Future's code is written from scratch. It includes the third-party material below, under the licences given.
 
 --------------------------------------------------------------------------------
 OGLight (https://openuserjs.org/users/nullNaN)
 Copyright (c) 2019 Oz
 MIT License
 
-Some parts of Future are derived from OGLight, used under this licence:
+OGLight was used as a reference: to compare behaviour, and for the data format PTRE expects. No code was
+copied from it. The table of the game's cost constants (src/data/tech-table.ts: base costs and growth factors
+of buildings, research, ships and defences) was extracted from OGLight's data table, and is used under this
+licence:
 
 Copyright (c) 2019 Oz
 
