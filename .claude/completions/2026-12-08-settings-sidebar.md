@@ -16,5 +16,10 @@ Branch `claude/settings-sidebar` (da main 1.17.1). Scelte di Nicola dopo l'audit
 - Test 619 ok (3 nuovi); `npm run check` ok salvo versione (da alzare al rilascio). Dimensione 1637752/1650000.
 - Visto in gioco su PC e telefono 390px (s808).
 
-## Non fatto
+- Dopo la revisione: titoli con icona anche in Tasti e Riserve (`secTitle` in fleet/index.ts); la ricerca trova i titoli dei gruppi e del pannello Riserve; scorciatoie risolte al clic; fuoco sulla barra dopo Invio; Consolas tolto dai numeri (dashboard, posta, menu pianeti; resta solo sulla team key PTRE, che è un codice).
+- Tour «?» provato su PC e telefono; temi Plancia e Neon visti.
+
+## Non fatto / non verificato
 - Testi a 10px in dashboard/orion/messages (non nell'elenco scelto); link a piè di pagina lasciato come i link del gioco.
+- Interruttore del portale (jumpgate) cambiato senza vederlo in gioco; chip flotta e galassia non fotografate a 390px.
+- Sul telefono le scorciatoie dei gruppi non compaiono; il passo 2 del tour resta al centro nella vista elenco.
