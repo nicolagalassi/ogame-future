@@ -340,3 +340,80 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   .g-first li span { grid-column: 2; }
   .g-toc ol { grid-template-columns: 1fr; }
 }
+
+/* Guide scans: the shot with its points. Without JavaScript only the list shows (complete); site.js adds .is-live. */
+.scan { margin-top: 32px; }
+.scan-hint { display: none; color: var(--label); font-size: 15px; max-width: 40em; }
+.scan.is-live .scan-hint { display: block; }
+.scan-shot { position: relative; margin-top: 16px; max-width: 760px; }
+.scan-stage { position: relative; }
+.scan-stage img { width: 100%; height: auto; border-radius: 6px; box-shadow: var(--lift); }
+.scan-dim { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; pointer-events: none; }
+.scan-focus {
+  position: absolute; opacity: 0; border-radius: 4px;
+  box-shadow: 0 0 0 200vmax rgba(6, 10, 17, 0.68);
+  /* Corner brackets in the selection's yellow: two strokes per corner, drawn as gradients. */
+  --b: var(--accent); --l: 14px;
+  background:
+    linear-gradient(var(--b), var(--b)) top left / var(--l) 2px, linear-gradient(var(--b), var(--b)) top left / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) top right / var(--l) 2px, linear-gradient(var(--b), var(--b)) top right / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) bottom left / var(--l) 2px, linear-gradient(var(--b), var(--b)) bottom left / 2px var(--l),
+    linear-gradient(var(--b), var(--b)) bottom right / var(--l) 2px, linear-gradient(var(--b), var(--b)) bottom right / 2px var(--l);
+  background-repeat: no-repeat;
+  transition: left 220ms var(--ease-out), top 220ms var(--ease-out), width 220ms var(--ease-out), height 220ms var(--ease-out), opacity 160ms ease;
+}
+.scan.has-pick .scan-focus { opacity: 1; }
+.hs { display: none; }
+.scan.is-live .hs {
+  position: absolute; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; margin: -11px 0 0 -11px; padding: 0;
+  border: 1px solid var(--label); border-radius: 50%; background: rgba(10, 16, 26, 0.92); color: var(--text);
+  font: 600 14px/1 var(--display); font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: transform 160ms var(--ease-out), border-color 160ms ease, color 160ms ease;
+}
+.scan.is-live .hs:active { transform: scale(0.94); }
+.scan.is-live .hs[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.scan.has-pick .hs:not([aria-pressed="true"]) { opacity: 0.75; }
+@media (hover: hover) and (pointer: fine) { .scan.is-live .hs:hover { border-color: var(--text); } }
+.hs:focus-visible, .scan-pick:focus-visible, .scan-card button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.scan-card {
+  position: absolute; z-index: 3; width: 300px; padding: 16px 20px 12px;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: var(--lift);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.scan-card[hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(4px); pointer-events: none; }
+.scan-count { color: var(--label); font-size: 13px; font-variant-numeric: tabular-nums; }
+.scan-card h4 { font: 600 20px/1.2 var(--display); margin-top: 4px; }
+.scan-card p { color: var(--text-2); font-size: 15px; margin-top: 8px; }
+.scan-nav { display: flex; align-items: center; gap: 4px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.scan-nav button {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--label); cursor: pointer; transition: color 160ms ease, background-color 160ms ease, transform 160ms var(--ease-out);
+}
+.scan-nav button:active { transform: scale(0.94); }
+.scan-nav button:disabled { opacity: 0.35; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .scan-nav button:not(:disabled):hover { color: var(--text); background: var(--panel-2); } }
+.scan-nav .ic { width: 18px; height: 18px; }
+.scan-nav .scan-x { margin-left: auto; }
+.g-tip { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); }
+.g-tip span { display: block; color: var(--label); font-size: 13px; margin-bottom: 2px; }
+.scan-list { list-style: none; margin: 32px 0 0; padding: 0; max-width: 52em; }
+.scan-list li { padding: 20px 0; border-top: 1px solid var(--line); }
+.scan-list li:last-child { border-bottom: 1px solid var(--line); }
+.scan-list h3 { font: 600 19px/1.25 var(--display); }
+.scan-pick { display: flex; align-items: baseline; gap: 12px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.scan-num { min-width: 20px; color: var(--label); font-variant-numeric: tabular-nums; }
+.scan-text { margin: 8px 0 0 32px; color: var(--text-2); }
+.scan-text p + p { margin-top: 8px; }
+.scan.is-live .scan-pick:not(:disabled) { cursor: pointer; }
+.scan.is-live .scan-list li { padding: 12px 0; }
+.scan.is-live .scan-list li:not(.is-off) .scan-text { display: none; }
+.scan.is-live .scan-list li.is-on .scan-num { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .scan.is-live .scan-pick:not(:disabled):hover { color: var(--text-2); } }
+@media (prefers-reduced-motion: reduce) { .scan-focus, .scan-card { transition: none; } }
+@media (max-width: 760px) {
+  /* Phones: the shot stays legible, wider than the screen, and pans to the point picked. */
+  .scan-frame { overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scrollbar-width: thin; }
+  .scan-stage { width: 600px; }
+  .scan-card { position: static; width: auto; margin-top: 16px; }
+  .scan-card[hidden] { display: none; }
+}

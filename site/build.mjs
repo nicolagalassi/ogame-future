@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LINKS, en, it } from './content.mjs';
+import { SCENES } from './scenes.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT = join(ROOT, 'dist');
@@ -15,6 +16,8 @@ const I18N = {
   en: JSON.parse(readFileSync(join(ROOT, '..', 'src', 'i18n', 'en.json'), 'utf8')),
   it: JSON.parse(readFileSync(join(ROOT, '..', 'src', 'i18n', 'it.json'), 'utf8')),
 };
+/** Scans measured by site/capture.mjs: shot size in CSS pixels and each point as % of the shot. */
+const SCANS = JSON.parse(readFileSync(join(ROOT, 'scans.json'), 'utf8'));
 /** Guide steps that only make sense beside a lit element in the game (welcome card, hand-over, closing card). */
 const SKIP = { board: [0, 9], fleet: [10] };
 /**
@@ -262,7 +265,7 @@ function footer(t, otherPath) {
 `;
 }
 
-/** One guide of the tool as [title, paragraphs[]] rows, read from its tour.<id>.<n> strings ("Title|Text"). */
+/** One guide of the tool as { n, title, paras } rows, read from its tour.<id>.<n> strings ("Title|Text"). */
 function tourSteps(lang, id) {
   const dict = I18N[lang];
   const rows = [];
@@ -272,9 +275,58 @@ function tourSteps(lang, id) {
     // The tour numbers the Fleet setup («1 · Fleet settings»); on the page every guide's rows read alike.
     const title = raw.replace(/^\d+ · /, '');
     const paras = text.split('\n').filter(Boolean);
-    rows.push([title, FIRST_LINE[id]?.includes(n) ? paras.slice(0, 1) : paras]);
+    rows.push({ n, title, paras: FIRST_LINE[id]?.includes(n) ? paras.slice(0, 1) : paras });
   }
   return rows;
+}
+
+/** A setting that tunes a point, as the settings page names it: «Settings › section › label» and its explanation. */
+function tip(lang, [label, hint, section]) {
+  const dict = I18N[lang];
+  for (const key of [label, hint, section]) if (dict[key] === undefined) throw new Error(`scan tip: ${lang} has no ${key}`);
+  return `<p class="g-tip"><span>${esc(dict['tour.name.settings'])} › ${esc(dict[section])} › ${esc(dict[label])}</span> ${esc(dict[hint])}</p>`;
+}
+
+/**
+ * A guide section built on a scan: the shot with one marker per point it measured, and the full list of steps
+ * (complete without JavaScript). site.js turns it live: a marker or a list title selects its point.
+ */
+function scanSection(t, sec, scene, steps, intro) {
+  const g = t.guide;
+  const dict = I18N[t.lang];
+  const scan = SCANS[scene.id];
+  const title = dict[`tour.name.${sec.id}`];
+  const items = steps.map((st, i) => ({ ...st, num: i + 1, at: scan.points[st.n], tips: scene.points[st.n]?.tips ?? [] }));
+  const markers = items
+    .filter((it) => it.at)
+    .map((it) => `<button type="button" class="hs" data-p="${it.num}" data-r="${it.at.join(',')}" aria-label="${esc(`${it.num} · ${it.title}`)}" aria-controls="${sec.id}-p${it.num}">${it.num}</button>`)
+    .join('');
+  const list = items
+    .map(
+      (it) => `<li id="${sec.id}-p${it.num}" data-p="${it.num}"${it.at ? '' : ' class="is-off"'}>
+        <h3><button type="button" class="scan-pick" data-p="${it.num}"${it.at ? '' : ' disabled'}><span class="scan-num">${it.num}</span>${esc(it.title)}</button></h3>
+        <div class="scan-text">${it.paras.map((p) => `<p>${esc(p)}</p>`).join('')}${it.tips.map((tp) => tip(t.lang, tp)).join('')}</div>
+      </li>`,
+    )
+    .join('');
+  return `
+    <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
+      <h2 id="h-${sec.id}">${esc(title)}</h2>
+      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}
+      <div class="scan" data-of="${esc(g.scan.of)}" data-prev="${esc(g.scan.prev)}" data-next="${esc(g.scan.next)}" data-close="${esc(g.scan.close)}">
+        <p class="scan-hint">${esc(g.scan.hint)}</p>
+        <div class="scan-shot">
+          <div class="scan-frame">
+            <div class="scan-stage">
+              <img src="/img/scan-${scene.id}.webp" width="${scan.w}" height="${scan.h}" alt="${esc(`${title}.`)}" loading="lazy" decoding="async">
+              <div class="scan-dim" aria-hidden="true"><div class="scan-focus"></div></div>
+              ${markers}
+            </div>
+          </div>
+        </div>
+        <ol class="scan-list">${list}</ol>
+      </div>
+    </section>`;
 }
 
 function guidePage(t, other) {
@@ -289,10 +341,12 @@ function guidePage(t, other) {
     .map((sec) => {
       const steps = tourSteps(t.lang, sec.id);
       // A first step named like the section ("The Fleet page", "Dashboard") is its introduction, not a row.
-      const title0 = steps[0]?.[0].toLowerCase() ?? '';
-      const intro = title0.includes(name(sec.id).toLowerCase()) ? steps.shift()[1] : [];
+      const title0 = steps[0]?.title.toLowerCase() ?? '';
+      const intro = title0.includes(name(sec.id).toLowerCase()) ? steps.shift().paras : [];
+      const scene = SCENES.find((sc) => sc.guide === sec.id && SCANS[sc.id]);
+      if (scene) return scanSection(t, sec, scene, steps, intro);
       const rows = steps
-        .map(([title, paras]) => `<div><dt>${esc(title)}</dt><dd>${paras.map((p) => `<p>${esc(p)}</p>`).join('')}</dd></div>`)
+        .map(({ title, paras }) => `<div><dt>${esc(title)}</dt><dd>${paras.map((p) => `<p>${esc(p)}</p>`).join('')}</dd></div>`)
         .join('');
       const shot = sec.img
         ? `<figure class="shot g-shot shot-${sec.img}"><a href="/img/${sec.img}.webp" title="${esc(t.open_full)}">${img(sec.img, `${name(sec.id)}.`)}</a></figure>`

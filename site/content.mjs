@@ -103,6 +103,7 @@ export const en = {
     first_lede: 'Five things to do once, in this order. The Guide tab in Settings ticks them off as you go.',
     where: 'Where',
     link: 'How to use it',
+    scan: { hint: 'Click a number on the screenshot, or a title in the list: the point lights up with its explanation and the settings that tune it.', prev: 'Previous point', next: 'Next point', close: 'Close', of: 'of' },
     sections: [
       { id: 'board', img: 'menu', where: 'On every game page: the planet menu on the right, Production, Plan, the sync arrows and the gear above it, the journal and targets under the game\'s menu.' },
       { id: 'dashboard', img: 'dashboard', where: 'Click Production, above the planet menu.' },
@@ -285,6 +286,7 @@ export const it = {
     first_lede: 'Cinque cose da fare una volta, in quest\'ordine. La scheda Guida delle Impostazioni le spunta man mano.',
     where: 'Dove',
     link: 'Come si usa',
+    scan: { hint: 'Fai clic su un numero nella schermata, o su un titolo della lista: il punto si illumina con la spiegazione e le impostazioni che lo regolano.', prev: 'Punto precedente', next: 'Punto successivo', close: 'Chiudi', of: 'di' },
     sections: [
       { id: 'board', img: 'menu', where: 'In ogni pagina del gioco: il menu pianeti a destra, sopra Produzione, Piano, le frecce per sincronizzare e l\'ingranaggio, sotto il menu del gioco il diario e i bersagli.' },
       { id: 'dashboard', img: 'dashboard', where: 'Clic su Produzione, sopra il menu pianeti.' },
