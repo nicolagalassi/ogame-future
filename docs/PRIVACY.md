@@ -9,7 +9,9 @@ game OGame. Future is not made, run or endorsed by Gameforge or the OGame team. 
 
 - Future has no server of its own. It does not collect, sell or share your data, and it has no analytics, ads or trackers.
 - What Future saves (plans, journal, settings, game data it has read) stays in your browser.
-- Data goes to another service only when you turn that service on yourself (PTRE, OStats Sync) or click a link.
+- Your own game data goes to another service only when you turn that service on yourself (PTRE, OStats Sync) or click
+  a link. Without that, Future only downloads public data (your universe's public OGame files and PTRE's public
+  rankings), sending at most your universe's country and number.
 
 ## What Future stores, and where
 
