@@ -1574,12 +1574,17 @@ function sendPanel(
   clear.title = t('fleet.send.clearBtn');
   clear.setAttribute('aria-label', t('fleet.send.clearHint'));
   peek(clear, t('fleet.send.clearBtn'), t('fleet.send.clearHint'));
-  // All three at once: every resource here (the flight's fuel is kept back when loading).
-  const all = el(doc, 'button', 'fut-fall', t('fleet.send.allBtn'));
+  // All three at once: every resource here (the flight's fuel is kept back when loading). An icon, three layers in the
+  // resource colours, as wide as a resource symbol: under the crystal's, beside the eraser (Nicola, 2026-12-08).
+  const all = el(doc, 'button', 'fut-fall');
   all.type = 'button';
+  all.innerHTML = iconSvg('all', 17);
+  all.title = t('fleet.send.allBtn');
   all.setAttribute('aria-label', t('fleet.send.allHint'));
   peek(all, t('fleet.send.allBtn'), t('fleet.send.allHint'));
-  res.append(all, clear);
+  const acts = el(doc, 'span', 'fut-fresact');
+  acts.append(all, clear);
+  res.append(acts);
 
   // The cargo tiles, lit in order: the first lit is used first, the next ones cover the rest (a mix).
   // Each shows how many of it go: in the mix when lit, alone when not (fuel is added when preparing).
@@ -1628,7 +1633,11 @@ function sendPanel(
       const here = have[String(id)] ?? 0;
       const alone = cargoMix(amount, [id], stock);
       const going = lit.includes(id) ? (mix.ships[id] ?? 0) : (alone.ships[id] ?? 0);
-      n.textContent = here ? `×${going.toLocaleString(o.locale)}` : '0';
+      // None here: how many it would take, in red (Nicola, 2026-12-08: to know at once what to build or bring).
+      const need = here ? 0 : alone.missing;
+      n.textContent = here ? `×${going.toLocaleString(o.locale)}` : need ? `×${need.toLocaleString(o.locale)}` : '0';
+      if (need) n.title = t('fleet.send.cargoNone', { n: need.toLocaleString(o.locale) });
+      else n.removeAttribute('title');
       // Short: alone it cannot carry everything; lit, the mix as a whole cannot (marked on the last lit).
       n.parentElement?.classList.toggle('short', lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
       n.parentElement?.classList.toggle('none', !here);

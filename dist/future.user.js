@@ -2748,6 +2748,7 @@
     "fleet.send.recycler": "Rici",
     "fleet.send.cargoWith": "Prepara con",
     "fleet.send.cargoHint": "accendi una o più navi: la prima si usa per prima, le altre coprono il resto; ogni clic riprepara la flotta (destinazione, missione, carico)",
+    "fleet.send.cargoNone": "Nessuna qui: ne servirebbero {n}",
     "fleet.send.noneLit": "Nessuna nave da carico accesa: restano solo le navi scelte a mano",
     "fleet.pickedDest": "Destinazione: {body} · {mission}. Premi Avanti",
     "fleet.defaultAimed": "Missione di default: {mission} verso {body}. Clicca un altro tuo pianeta nel menu per cambiarla",
@@ -4176,6 +4177,7 @@
     "fleet.send.recycler": "Rec",
     "fleet.send.cargoWith": "Prepare with",
     "fleet.send.cargoHint": "light one or more ships: the first is used first, the others cover the rest; each click prepares the fleet again (destination, mission, cargo)",
+    "fleet.send.cargoNone": "None here: it would take {n}",
     "fleet.send.noneLit": "No cargo ship lit: only the ships picked by hand stay",
     "fleet.pickedDest": "Destination: {body} · {mission}. Press Continue",
     "fleet.defaultAimed": "Default mission: {mission} to {body}. Click another of your planets in the menu to change it",
@@ -5604,6 +5606,7 @@
     "fleet.send.recycler": "Rec",
     "fleet.send.cargoWith": "Préparer avec",
     "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
+    "fleet.send.cargoNone": "Aucun ici : il en faudrait {n}",
     "fleet.send.noneLit": "Aucun transporteur allumé : seuls les vaisseaux choisis à la main restent",
     "fleet.pickedDest": "Destination : {body} · {mission}. Appuyez sur Continuer",
     "fleet.defaultAimed": "Mission par défaut : {mission} vers {body}. Cliquez une autre de vos planètes dans le menu pour la changer",
@@ -7032,6 +7035,7 @@
     "fleet.send.recycler": "Rec",
     "fleet.send.cargoWith": "Vorbereiten mit",
     "fleet.send.cargoHint": "ein oder mehrere Schiffe einschalten: das erste wird zuerst genutzt, die anderen decken den Rest; jeder Klick bereitet die Flotte neu vor (Ziel, Auftrag, Ladung)",
+    "fleet.send.cargoNone": "Keines hier: es bräuchte {n}",
     "fleet.send.noneLit": "Kein Frachter eingeschaltet: nur die von Hand gewählten Schiffe bleiben",
     "fleet.pickedDest": "Ziel: {body} · {mission}. Weiter drücken",
     "fleet.defaultAimed": "Standardauftrag: {mission} nach {body}. Klicke einen anderen deiner Planeten im Menü, um es zu ändern",
@@ -15162,6 +15166,8 @@ ${key}`;
     total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
     // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
     fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
+    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
     // Eraser: clears the fields.
     erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
     food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
@@ -16085,7 +16091,9 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 }
 .fut-fsend .lbl { grid-column: 1; color: var(--mute); }
 .fut-fdest { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 3px; }
-.fut-fres { grid-column: 2; grid-row: 2; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* Metal and crystal on one line, deuterium under metal, «all» and the eraser under crystal: two columns that line up. */
+.fut-fres { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(2, max-content); justify-content: start; align-items: center; gap: 4px 6px; }
+.fut-fresact { display: inline-flex; align-items: center; gap: 4px; }
 .fut-fdest .colon { color: var(--dim); }
 .fut-fdest .fut-fpick { margin: 0 4px 0 2px; }
 .fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
@@ -16111,7 +16119,8 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fclear { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-fclear:hover { border-color: var(--line-hover); color: var(--hi); } }
 /* «Tutto»: every resource here in the three fields, beside the eraser. */
-.fut-fall { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: 600 12px Verdana, Arial, sans-serif; cursor: pointer; }
+.fut-fall { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); cursor: pointer; }
+.fut-fall .l1 { fill: var(--m); } .fut-fall .l2 { fill: var(--c); } .fut-fall .l3 { fill: var(--d); }
 @media (hover: hover) and (pointer: fine) { .fut-fall:hover { border-color: var(--line-hover); color: var(--hi); } }
 /* Ships reserve on a ship tile (page 1): how many stay here, bottom left over the picture. */
 #fleet1 #technologies li .fut-fkeep { position: absolute; left: 2px; bottom: 24px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 10px/14px Verdana, Arial, sans-serif; pointer-events: auto; cursor: help; }
@@ -16136,6 +16145,7 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fcl.short .n { color: var(--warn); }
 .fut-fcl.none { border-style: dashed; }
 .fut-fcl.none .pic { opacity: 0.3; filter: grayscale(1); }
+.fut-fcl.none .n { color: var(--neg); }
 /* Lit tiles: framed in the accent, their place in the mix in the top-right corner (1 used first). */
 .fut-fcl { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-fcl:active { transform: scale(0.97); }
@@ -16161,6 +16171,7 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
   .fut-fgroup > .fut-fzone { min-width: 4em; }
   .fut-fread { flex-basis: 100%; }
   .fut-fin, .fut-fclear, .fut-fpick { height: 40px; }
+  .fut-fall, .fut-fclear { width: 40px; height: 40px; }
   .fut-fsend { grid-template-columns: minmax(0, 1fr); }
   .fut-fsend .lbl { display: none; }
   .fut-fdest, .fut-fres, .fut-fcargo { grid-column: 1; grid-row: auto; }
@@ -18185,11 +18196,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     clear.title = t("fleet.send.clearBtn");
     clear.setAttribute("aria-label", t("fleet.send.clearHint"));
     peek(clear, t("fleet.send.clearBtn"), t("fleet.send.clearHint"));
-    const all2 = el5(doc, "button", "fut-fall", t("fleet.send.allBtn"));
+    const all2 = el5(doc, "button", "fut-fall");
     all2.type = "button";
+    all2.innerHTML = iconSvg("all", 17);
+    all2.title = t("fleet.send.allBtn");
     all2.setAttribute("aria-label", t("fleet.send.allHint"));
     peek(all2, t("fleet.send.allBtn"), t("fleet.send.allHint"));
-    res.append(all2, clear);
+    const acts = el5(doc, "span", "fut-fresact");
+    acts.append(all2, clear);
+    res.append(acts);
     const cargoBox = el5(doc, "span", "fut-fcargo");
     const counts2 = /* @__PURE__ */ new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
@@ -18232,7 +18247,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const here = have[String(id)] ?? 0;
         const alone = cargoMix(amount, [id], stock2);
         const going = lit.includes(id) ? mix.ships[id] ?? 0 : alone.ships[id] ?? 0;
-        n.textContent = here ? `×${going.toLocaleString(o.locale)}` : "0";
+        const need = here ? 0 : alone.missing;
+        n.textContent = here ? `×${going.toLocaleString(o.locale)}` : need ? `×${need.toLocaleString(o.locale)}` : "0";
+        if (need) n.title = t("fleet.send.cargoNone", { n: need.toLocaleString(o.locale) });
+        else n.removeAttribute("title");
         n.parentElement?.classList.toggle("short", lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
         n.parentElement?.classList.toggle("none", !here);
       }

@@ -827,6 +827,7 @@
   "fleet.send.recycler": "Rici",
   "fleet.send.cargoWith": "Prepara con",
   "fleet.send.cargoHint": "accendi una o più navi: la prima si usa per prima, le altre coprono il resto; ogni clic riprepara la flotta (destinazione, missione, carico)",
+  "fleet.send.cargoNone": "Nessuna qui: ne servirebbero {n}",
   "fleet.send.noneLit": "Nessuna nave da carico accesa: restano solo le navi scelte a mano",
   "fleet.pickedDest": "Destinazione: {body} · {mission}. Premi Avanti",
   "fleet.defaultAimed": "Missione di default: {mission} verso {body}. Clicca un altro tuo pianeta nel menu per cambiarla",
