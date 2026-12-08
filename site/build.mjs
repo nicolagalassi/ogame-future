@@ -14,11 +14,13 @@ const ORIGIN = 'https://future.ovalue.net';
 const IMG = {
   dashboard: [1121, 1102], menu: [230, 818], planner: [793, 704], scrap: [1120, 751], journal: [860, 1114],
   fleet: [664, 702], orion: [860, 1163], 'reserve-settings': [880, 760], galaxy: [1800, 914],
+  'theme-plancia': [1119, 515], 'theme-rame': [1119, 515], 'theme-nebula': [1119, 515], 'theme-neon': [1119, 515],
 };
 /** Narrow crops of each screenshot's focal zone, shown on phones instead of the whole window shrunk down. */
 const PHONE = {
   dashboard: [772, 330], planner: [553, 263], fleet: [370, 259], scrap: [553, 525], journal: [832, 385], orion: [832, 385],
   'reserve-settings': [660, 440], galaxy: [385, 760],
+  'theme-plancia': [790, 515], 'theme-rame': [790, 515], 'theme-nebula': [790, 515], 'theme-neon': [790, 515],
 };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

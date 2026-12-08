@@ -79,6 +79,18 @@ export const en = {
         'A card on every player name with rankings, planets and moons, your notes and marks, a list of targets, and a summary of each system you open.',
       shots: [{ img: 'galaxy', alt: 'The galaxy page with Future\'s player card open on the left and the planet menu on the right.' }],
     },
+    {
+      id: 'looks',
+      h2: 'One tool, four looks',
+      text:
+        'Board, Copper, Nebula or Neon: pick a theme in Settings, under Look, and all of Future changes at once, every window, the planet menu and the cards. The game\'s own pages stay as they are.',
+      shots: [
+        { tab: 'Board', img: 'theme-plancia', alt: 'The dashboard in the Board theme.' },
+        { tab: 'Copper', img: 'theme-rame', alt: 'The dashboard in the Copper theme.' },
+        { tab: 'Nebula', img: 'theme-nebula', alt: 'The dashboard in the Nebula theme.' },
+        { tab: 'Neon', img: 'theme-neon', alt: 'The dashboard in the Neon theme.' },
+      ],
+    },
   ],
   rules: {
     h2: 'Built to the game\'s rules',
@@ -155,7 +167,7 @@ export const en = {
     privacy: 'Privacy policy',
     licence: 'MIT licence',
     legal: 'Future is not made, run or endorsed by Gameforge or the OGame team. OGame is a trademark of Gameforge.',
-    credit: 'Made by Nicola Galassi.',
+    credit: 'Made by Dalinar.',
   },
   tabs_label: 'Screenshots',
   open_full: 'Open the full-size image',
@@ -225,6 +237,18 @@ export const it = {
       text:
         'Una scheda su ogni nome di giocatore con classifiche, pianeti e lune, le tue note e i tuoi segni, una lista di bersagli e il riepilogo di ogni sistema che apri.',
       shots: [{ img: 'galaxy', alt: 'La pagina galassia con la scheda giocatore di Future aperta a sinistra e il menu pianeti a destra.' }],
+    },
+    {
+      id: 'looks',
+      h2: 'Un tool, quattro stili',
+      text:
+        'Plancia, Rame, Nebula o Neon: scegli un tema in Impostazioni, alla voce Aspetto, e tutto Future cambia insieme, ogni finestra, il menu pianeti e le schede. Le pagine del gioco restano come sono.',
+      shots: [
+        { tab: 'Plancia', img: 'theme-plancia', alt: 'La plancia con il tema Plancia.' },
+        { tab: 'Rame', img: 'theme-rame', alt: 'La plancia con il tema Rame.' },
+        { tab: 'Nebula', img: 'theme-nebula', alt: 'La plancia con il tema Nebula.' },
+        { tab: 'Neon', img: 'theme-neon', alt: 'La plancia con il tema Neon.' },
+      ],
     },
   ],
   rules: {
@@ -302,7 +326,7 @@ export const it = {
     privacy: 'Informativa privacy',
     licence: 'Licenza MIT',
     legal: 'Future non è realizzato, gestito o approvato da Gameforge o dal team di OGame. OGame è un marchio di Gameforge.',
-    credit: 'Realizzato da Nicola Galassi.',
+    credit: 'Realizzato da Dalinar.',
   },
   tabs_label: 'Schermate',
   open_full: 'Apri l\'immagine a grandezza piena',

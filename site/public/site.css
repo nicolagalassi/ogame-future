@@ -154,10 +154,10 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .ch-planets .ch-media { grid-column: 8 / span 5; justify-self: center; }
 .ch-planets .shot { width: 230px; }
 
-.ch-scrap .ch-copy, .ch-journal .ch-copy, .ch-galaxy .ch-copy {
+.ch-scrap .ch-copy, .ch-journal .ch-copy, .ch-galaxy .ch-copy, .ch-looks .ch-copy {
   grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: clamp(20px, 3vw, 48px); align-items: end;
 }
-.ch-scrap .ch-copy p, .ch-journal .ch-copy p, .ch-galaxy .ch-copy p { margin-top: 0; }
+.ch-scrap .ch-copy p, .ch-journal .ch-copy p, .ch-galaxy .ch-copy p, .ch-looks .ch-copy p { margin-top: 0; }
 .ch-scrap .ch-media { grid-column: 1 / -1; }
 
 .ch-plan .ch-media { grid-column: 1 / span 8; grid-row: 1; }
@@ -168,9 +168,10 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .ch-fleet .shot-fleet { max-width: 664px; }
 
 .ch-journal .ch-media { grid-column: 3 / span 8; }
+.ch-looks .ch-media { grid-column: 2 / span 10; }
 
 .ch-galaxy { width: 100%; }
-.ch-galaxy .ch-copy { width: var(--page); margin: 0 auto; }
+.ch-galaxy .ch-copy, .ch-looks .ch-copy { width: var(--page); margin: 0 auto; }
 .ch-galaxy .ch-media { grid-column: 1 / -1; padding: 0 clamp(0px, 2vw, 32px); }
 .ch-galaxy .shot img { border-radius: 6px; }
 
@@ -266,8 +267,8 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   .hero-shot { margin-top: 32px; }
   .hero-shot { width: calc(100% + var(--gutter)); }
   .chapter > .ch-copy, .chapter > .ch-media { grid-column: 1 / -1 !important; grid-row: auto !important; }
-  .ch-scrap .ch-copy, .ch-journal .ch-copy, .ch-galaxy .ch-copy { grid-template-columns: 1fr; }
-  .ch-scrap .ch-copy p, .ch-journal .ch-copy p, .ch-galaxy .ch-copy p { margin-top: 20px; }
+  .ch-scrap .ch-copy, .ch-journal .ch-copy, .ch-galaxy .ch-copy, .ch-looks .ch-copy { grid-template-columns: 1fr; }
+  .ch-scrap .ch-copy p, .ch-journal .ch-copy p, .ch-galaxy .ch-copy p, .ch-looks .ch-copy p { margin-top: 20px; }
   .faq { grid-template-columns: 1fr; }
   .faq h2 { position: static; }
   .ch-galaxy .ch-media { padding: 0; }
