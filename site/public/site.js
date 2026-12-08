@@ -25,9 +25,9 @@ for (const list of document.querySelectorAll('[role="tablist"]')) {
   });
 }
 
-const top = document.querySelector('.top');
-if (top) {
-  const edge = () => top.classList.toggle('is-scrolled', window.scrollY > 8);
+const bar = document.querySelector('.top');
+if (bar) {
+  const edge = () => bar.classList.toggle('is-scrolled', window.scrollY > 8);
   edge();
   window.addEventListener('scroll', edge, { passive: true });
 }
