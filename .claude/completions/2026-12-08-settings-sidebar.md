@@ -19,11 +19,16 @@ Branch `claude/settings-sidebar` (da main 1.17.1). Scelte di Nicola dopo l'audit
 - Dopo la revisione: titoli con icona anche in Tasti e Riserve (`secTitle` in fleet/index.ts); la ricerca trova i titoli dei gruppi e del pannello Riserve; scorciatoie risolte al clic; fuoco sulla barra dopo Invio; Consolas tolto dai numeri (dashboard, posta, menu pianeti; resta solo sulla team key PTRE, che è un codice).
 - Tour «?» provato su PC e telefono; temi Plancia e Neon visti.
 
-## Non fatto / non verificato (aggiornato dopo il controllo approfondito)
-- Interruttore del portale (jumpgate) cambiato senza vederlo in gioco (nessun portale aperto nella sessione).
+## Non fatto / non verificato (aggiornato dopo il giro su Celestia)
 - Sul telefono le scorciatoie dei gruppi non compaiono; il passo 2 del tour resta al centro nella vista elenco.
-- Tabella spie con righe: oggi 0 spiate negli ultimi 3 giorni, vista solo vuota.
-- Passaggio impeccable + Emil sulle modifiche del controllo approfondito: da fare prima del push.
+- Riga «di cui in volo» dei totali: misurata su una copia (nessuna flotta in volo al momento), non vista con dati veri.
+- Il rilevatore impeccable segnala ancora colori fuori da DESIGN.md (sfumature delle risorse, rossi degli avvisi: esistevano già) e cifre/icone a 10px nelle griglie della Dashboard e nel cantiere (dentro icone di 40px, lasciate così).
+
+## Giro su Celestia (spie vere, portale) e ultimo passaggio impeccable + Emil
+- Tabella spie con 33 righe vere, PC e telefono: colonna Età da 36 a 40px (la freccia d'ordine usciva di 3px); al tocco intestazioni alte 32px e bandierina 24px. Dettaglio «Le 6 razzie del giorno» aperto e allineato.
+- Totali sotto i pianeti: «di cui in volo» era a 9px (0.92em applicato tre volte), ora 11px sulla riga.
+- Portale aperto su una luna (senza saltare), PC e telefono: barra di Future allineata, interruttore acceso e spento come quello delle Impostazioni; ora scorre in 120ms (prima scattava), pressione 0.97, fermo con riduzione del movimento.
+- impeccable (rilevatore sui 20 file del branch): piccole unità e didascalie portate da 10 a 11px in spedizioni, Orion e suggerimento del Piano; riepiloghi di spedizione riguardati in gioco.
 
 ## Controllo approfondito (dopo la segnalazione del selettore del fleetsave)
 Nicola ha trovato a occhio il selettore «Tuo pianeta o luna» spostato nella colonna di destra: il primo giro non l'aveva visto. Secondo giro con uno script in pagina (allineamento dei bordi dei controlli, testo tagliato, elementi che escono dal contenitore, sovrapposizioni, testo <11px, simboli di testo usati come icone, bersagli <24px al tocco) su tutte le 12 sezioni, Dashboard, Piano, Diario e 7 pagine del gioco (panoramica, flotta, galassia, posta, risorse, ricerca, cantiere) a 1280 e a 390px, a riposo; aperti a mano: editor del fleetsave, menu del selettore pianeti, riquadro delle bandierine, «Regole» della pagina flotta. Schermate guardate per tutte le sezioni delle Impostazioni (PC e telefono) e per le finestre; non per ogni scheda della Dashboard al telefono.
