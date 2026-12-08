@@ -2379,7 +2379,7 @@
     "msg.combat.netHint": "bottino meno perdite",
     "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
     "spy.removeShared": "Togli dalla tabella (spiata condivisa: il messaggio resta)",
-    "spy.hint": "Una riga per spiata, resta 3 giorni anche se cancelli i report. Le spiate superate da una più recente dello stesso pianeta o luna sono attenuate e non contano nel totale. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
+    "spy.hint": "Una riga per spiata, per 3 giorni; un report cancellato nel gioco esce dalla tabella. Le spiate superate da una più recente dello stesso pianeta o luna sono attenuate e non contano nel totale. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "v",
@@ -3796,7 +3796,7 @@
     "msg.combat.netHint": "loot minus losses",
     "spy.remove": "Remove from the table and delete the report message",
     "spy.removeShared": "Remove from the table (shared report: the message stays)",
-    "spy.hint": "One row per report, kept 3 days even if you delete the reports. Reports superseded by a newer one of the same planet or moon are dimmed and left out of the total. Loot: resources you can carry away. Name: opens the report. ⋯: the day's 6 raids, a click on the ships opens Fleet.",
+    "spy.hint": "One row per report, for 3 days; a report deleted in the game leaves the table. Reports superseded by a newer one of the same planet or moon are dimmed and left out of the total. Loot: resources you can carry away. Name: opens the report. ⋯: the day's 6 raids, a click on the ships opens Fleet.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "v",
@@ -5213,7 +5213,7 @@
     "msg.combat.netHint": "butin moins pertes",
     "spy.remove": "Retirer du tableau et supprimer le message du rapport",
     "spy.removeShared": "Retirer du tableau (rapport partagé : le message reste)",
-    "spy.hint": "Une ligne par rapport, gardée 3 jours même si vous supprimez les rapports. Les rapports dépassés par un plus récent de la même planète ou lune sont atténués et ne comptent pas dans le total. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
+    "spy.hint": "Une ligne par rapport, pendant 3 jours ; un rapport supprimé dans le jeu quitte le tableau. Les rapports dépassés par un plus récent de la même planète ou lune sont atténués et ne comptent pas dans le total. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "v",
@@ -6630,7 +6630,7 @@
     "msg.combat.netHint": "Beute minus Verluste",
     "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
     "spy.removeShared": "Aus der Tabelle entfernen (geteilter Bericht: die Nachricht bleibt)",
-    "spy.hint": "Eine Zeile pro Bericht, 3 Tage lang, auch wenn du die Berichte löschst. Berichte, die von einem neueren desselben Planeten oder Mondes überholt sind, sind abgeschwächt und zählen nicht zur Summe. Beute: Ressourcen, die du mitnehmen kannst. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet Flotte.",
+    "spy.hint": "Eine Zeile pro Bericht, 3 Tage lang; ein im Spiel gelöschter Bericht verlässt die Tabelle. Berichte, die von einem neueren desselben Planeten oder Mondes überholt sind, sind abgeschwächt und zählen nicht zur Summe. Beute: Ressourcen, die du mitnehmen kannst. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet Flotte.",
     "spy.status.inactive": "i",
     "spy.status.longinactive": "I",
     "spy.status.vacation": "u",
@@ -14392,11 +14392,10 @@ td.spark-cell { width: 90px; }
     if (!holder) return null;
     if (holder.querySelector(":scope > .noEntry")) return { ids: /* @__PURE__ */ new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
     if (!doc.querySelector("#filteredHeaderCell_reportAge.sortBy")) return null;
-    const order = doc.querySelector("#messagesFiltersSortOrder")?.classList;
-    const newestFirst = order?.contains("ascending") ? true : order?.contains("descending") ? false : null;
+    if (!doc.querySelector("#messagesFiltersSortOrder.ascending")) return null;
     const current3 = Number(doc.querySelector(".messagePaginator .current")?.textContent);
     const total2 = Number(doc.querySelector(".messagePaginator .total")?.textContent);
-    if (newestFirst === null || !(current3 >= 1 && total2 >= current3)) return null;
+    if (!(current3 >= 1 && total2 >= current3)) return null;
     const ids = /* @__PURE__ */ new Set();
     let min = Infinity;
     let max = -Infinity;
@@ -14406,9 +14405,7 @@ td.spark-cell { width: 90px; }
       if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
     }
     if (!ids.size || max < 0) return null;
-    const first = current3 === 1;
-    const last2 = current3 === total2;
-    return { ids, min, max, newestEnd: newestFirst ? first : last2, oldestEnd: newestFirst ? last2 : first };
+    return { ids, min, max, newestEnd: current3 === 1, oldestEnd: current3 === total2 };
   }
   function sharedByMe(msg, playerId) {
     const who = msg.querySelector(".msgHead .delActions .player");
@@ -14779,9 +14776,11 @@ ${key}`;
     let archive = null;
     let archiveChanged = false;
     const fresh = [];
+    let read = 0;
     for (const msg of Array.from(doc.querySelectorAll(".msg[data-msg-id]"))) {
       if (msg.hasAttribute("data-fut-done") || msg.closest("#fut-journal")) continue;
       msg.setAttribute("data-fut-done", "");
+      read++;
       const parsed = readMessage(msg, o.playerId);
       if (!parsed) continue;
       if (parsed.kind === "expedition") msg.setAttribute("data-fut-kind", "expedition");
@@ -14883,7 +14882,9 @@ ${key}`;
       added += r.added;
       for (const e of expeditions) if (!before[e.id]) fresh.push(journal[e.id]);
     }
-    const slice = espionageSlice(doc);
+    const emptied = doc.querySelector("#messages .messagesHolder > .noEntry:not([data-fut-done])");
+    emptied?.setAttribute("data-fut-done", "");
+    const slice = read || emptied ? espionageSlice(doc) : null;
     if (spies.length && !trash || slice) {
       const board = store.get(SPY_BOARD_KEY, {});
       let changed = spies.length && !trash ? rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get(SPY_DISMISSED_KEY, {})) : 0;

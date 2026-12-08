@@ -458,7 +458,7 @@
   "msg.combat.netHint": "bottino meno perdite",
   "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
   "spy.removeShared": "Togli dalla tabella (spiata condivisa: il messaggio resta)",
-  "spy.hint": "Una riga per spiata, resta 3 giorni anche se cancelli i report. Le spiate superate da una più recente dello stesso pianeta o luna sono attenuate e non contano nel totale. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
+  "spy.hint": "Una riga per spiata, per 3 giorni; un report cancellato nel gioco esce dalla tabella. Le spiate superate da una più recente dello stesso pianeta o luna sono attenuate e non contano nel totale. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
   "spy.status.inactive": "i",
   "spy.status.longinactive": "I",
   "spy.status.vacation": "v",

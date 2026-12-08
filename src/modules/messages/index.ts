@@ -70,12 +70,12 @@ export function espionageSlice(doc: Document): InboxSlice | null {
   if (!holder) return null;
   if (holder.querySelector(':scope > .noEntry')) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
   if (!doc.querySelector('#filteredHeaderCell_reportAge.sortBy')) return null;
-  const order = doc.querySelector('#messagesFiltersSortOrder')?.classList;
-  // Ascending age = newest first.
-  const newestFirst = order?.contains('ascending') ? true : order?.contains('descending') ? false : null;
+  // Ascending age = newest first, the game's default and the only order seen in game (2026-12-08): pages split
+  // the list by time there. The other order is not known to do the same.
+  if (!doc.querySelector('#messagesFiltersSortOrder.ascending')) return null;
   const current = Number(doc.querySelector('.messagePaginator .current')?.textContent);
   const total = Number(doc.querySelector('.messagePaginator .total')?.textContent);
-  if (newestFirst === null || !(current >= 1 && total >= current)) return null;
+  if (!(current >= 1 && total >= current)) return null;
   const ids = new Set<string>();
   let min = Infinity;
   let max = -Infinity;
@@ -85,9 +85,7 @@ export function espionageSlice(doc: Document): InboxSlice | null {
     if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
   }
   if (!ids.size || max < 0) return null;
-  const first = current === 1;
-  const last = current === total;
-  return { ids, min, max, newestEnd: newestFirst ? first : last, oldestEnd: newestFirst ? last : first };
+  return { ids, min, max, newestEnd: current === 1, oldestEnd: current === total };
 }
 
 /**
@@ -562,9 +560,12 @@ export function processMessages(o: MessagesOptions): number {
   let archiveChanged = false;
   /** What entered the journal in this pass, for the "just read" panel. */
   const fresh: JournalEntry[] = [];
+  /** Messages the game drew since the last pass. */
+  let read = 0;
   for (const msg of Array.from(doc.querySelectorAll('.msg[data-msg-id]'))) {
     if (msg.hasAttribute('data-fut-done') || msg.closest('#fut-journal')) continue;
     msg.setAttribute('data-fut-done', '');
+    read++;
     const parsed = readMessage(msg, o.playerId);
     if (!parsed) continue;
     if (parsed.kind === 'expedition') msg.setAttribute('data-fut-kind', 'expedition');
@@ -687,8 +688,11 @@ export function processMessages(o: MessagesOptions): number {
     for (const e of expeditions) if (!before[e.id]) fresh.push(journal[e.id]!);
   }
   // Spy board: newest report per target, kept locally for the spy table (no network).
-  // The reports the game no longer has (deleted) leave it: the page shows which ones are gone.
-  const slice = espionageSlice(doc);
+  // The reports the game no longer has (deleted) leave it: the page shows which ones are gone. Only right after the
+  // game drew the page: an old one left open in another browser tab would drop reports read since elsewhere.
+  const emptied = doc.querySelector('#messages .messagesHolder > .noEntry:not([data-fut-done])');
+  emptied?.setAttribute('data-fut-done', '');
+  const slice = read || emptied ? espionageSlice(doc) : null;
   if ((spies.length && !trash) || slice) {
     const board = store.get<SpyBoard>(SPY_BOARD_KEY, {});
     // Targets the player took off the table stay off until a newer report of them arrives.

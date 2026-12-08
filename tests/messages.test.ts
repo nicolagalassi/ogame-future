@@ -373,8 +373,14 @@ describe('reports shared by the alliance', () => {
     holder.append(msg('3', spyAt('1:1:3', 3000)), msg('2', spyAt('1:1:2', 2000)), msg('1', spyAt('1:1:1', 1000)));
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '2', '3']);
-    // Report 2 deleted in the game: the page shows 3 and 1 around it.
+    // An old page passed again (another browser tab left open): nothing drawn since, nothing dropped.
+    const other = store.get<Record<string, unknown>>(SPY_BOARD_KEY, {});
+    store.set(SPY_BOARD_KEY, { ...other, x: { ...(other['3'] as object), id: 'x', key: '9:9:9', at: 2_500_000, apiKey: 'sr-x' } });
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '2', '3', 'x']);
+    // Report 2 deleted in the game, which draws the page again: 3 and 1 around it, 2 and x are gone.
     holder.querySelector('[data-msg-id="2"]')!.remove();
+    holder.querySelectorAll('.msg').forEach((m) => m.removeAttribute('data-fut-done'));
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '3']);
     expect(espionageSlice(document)).toMatchObject({ min: 1_000_000, max: 3_000_000, newestEnd: true, oldestEnd: false });
@@ -383,8 +389,11 @@ describe('reports shared by the alliance', () => {
     expect(espionageSlice(document)).toBeNull();
     page(1, 2);
     expect(espionageSlice(document)).toBeNull();
-    // Oldest first: the first page is the oldest end.
+    // Oldest first: not seen in game, nothing told.
     page(1, 3, 'descending').append(msg('1', spyAt('1:1:1', 1000)));
+    expect(espionageSlice(document)).toBeNull();
+    // The last page of several holds the oldest.
+    page(3, 3).append(msg('1', spyAt('1:1:1', 1000)));
     expect(espionageSlice(document)).toMatchObject({ oldestEnd: true, newestEnd: false });
     // The tab emptied ("delete all"): every own report goes.
     page(1, 1).innerHTML = '<div class="noEntry">Al momento questo tab non contiene messaggi</div>';

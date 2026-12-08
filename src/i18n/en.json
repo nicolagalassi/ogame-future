@@ -458,7 +458,7 @@
   "msg.combat.netHint": "loot minus losses",
   "spy.remove": "Remove from the table and delete the report message",
   "spy.removeShared": "Remove from the table (shared report: the message stays)",
-  "spy.hint": "One row per report, kept 3 days even if you delete the reports. Reports superseded by a newer one of the same planet or moon are dimmed and left out of the total. Loot: resources you can carry away. Name: opens the report. ⋯: the day's 6 raids, a click on the ships opens Fleet.",
+  "spy.hint": "One row per report, for 3 days; a report deleted in the game leaves the table. Reports superseded by a newer one of the same planet or moon are dimmed and left out of the total. Loot: resources you can carry away. Name: opens the report. ⋯: the day's 6 raids, a click on the ships opens Fleet.",
   "spy.status.inactive": "i",
   "spy.status.longinactive": "I",
   "spy.status.vacation": "v",
