@@ -278,43 +278,40 @@ describe('renderPlanetMenu', () => {
 });
 
 describe('width and banner', () => {
-  it('widens the column and shifts the banner; without room it leaves the game list as it is', () => {
+  it('widens the column and shifts the banner on every window, a narrow one too', () => {
     document.body.innerHTML = `<div id="planetbarcomponent">${PLANET_LIST_HTML}</div><div id="bannerskyscrapercomponent"></div>`;
-    draw();
-    expect(document.getElementById('planetbarcomponent')?.classList.contains('fut-wide')).toBe(true);
-    expect(document.body.classList.contains('fut-banner-shift')).toBe(true);
-    // A banner on screen that the shift would push out of view (AGENTS.md §1.7).
+    // A banner on screen that the shift pushes past the edge: it stays whole, reached by scrolling.
     const banner = document.getElementById('bannerskyscrapercomponent')!;
     banner.getBoundingClientRect = () => ({ left: 1000, right: 1160, width: 160 }) as DOMRect;
     Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1080 });
     draw();
-    expect(document.getElementById('planetbarcomponent')?.classList.contains('fut-wide')).toBe(false);
-    expect(document.body.classList.contains('fut-banner-shift')).toBe(false);
-    expect(document.getElementById('planetList')?.classList.contains('fut-menu')).toBe(false);
-    expect(document.querySelectorAll('.fut-row, .fut-res, .fut-plancol, .fut-nomoon, .fut-fleet-peek')).toHaveLength(0);
+    expect(document.getElementById('planetbarcomponent')?.classList.contains('fut-wide')).toBe(true);
+    expect(document.body.classList.contains('fut-banner-shift')).toBe(true);
+    expect(document.getElementById('planetList')?.classList.contains('fut-menu')).toBe(true);
+    expect(document.querySelectorAll('.fut-row').length).toBeGreaterThan(0);
     expect(document.querySelectorAll('.fut-toolbar')).toHaveLength(1);
-    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 0 });
+    delete (document.documentElement as { clientWidth?: number }).clientWidth;
   });
 
-  it('widens unless the shift would push an on-screen banner out of view', async () => {
-    const { canWiden } = await import('../src/modules/planet-menu');
-    document.body.className = '';
-    document.body.innerHTML = '<div id="bannerskyscrapercomponent"></div>';
+  it('keeps the wide menu on a wide window, without a banner and over a redraw, without doubling it', () => {
+    document.body.innerHTML = `<div id="planetbarcomponent">${PLANET_LIST_HTML}</div><div id="bannerskyscrapercomponent"></div>`;
     const banner = document.getElementById('bannerskyscrapercomponent')!;
-    const at = (left: number) => (banner.getBoundingClientRect = () => ({ left, right: left + 160, width: 160 }) as DOMRect);
-    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 980 });
-    at(600); // fits even after the shift
-    expect(canWiden(document)).toBe(true);
-    at(750); // on screen now, cut off once shifted
-    expect(canWiden(document)).toBe(false);
-    at(991); // phone: already past the 980px page edge without Future
-    expect(canWiden(document)).toBe(true);
-    // A redraw measures where the game put it, not where Future's shift moved it.
-    document.body.classList.add('fut-banner-shift');
-    at(600 + 118);
-    expect(canWiden(document)).toBe(true);
+    banner.getBoundingClientRect = () => ({ left: 600, right: 760, width: 160 }) as DOMRect;
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1920 });
+    draw();
+    expect(document.getElementById('planetbarcomponent')?.classList.contains('fut-wide')).toBe(true);
+    expect(document.body.classList.contains('fut-banner-shift')).toBe(true);
+    const rows = document.querySelectorAll('.fut-row').length;
+    expect(rows).toBeGreaterThan(0);
+    // The game drew no banner: the menu is wide all the same.
+    banner.remove();
+    draw();
+    expect(document.getElementById('planetList')?.classList.contains('fut-menu')).toBe(true);
+    // A redraw puts each row and the toolbar back once.
+    expect(document.querySelectorAll('.fut-row')).toHaveLength(rows);
+    expect(document.querySelectorAll('.fut-toolbar')).toHaveLength(1);
+    expect(document.querySelectorAll('.fut-current').length).toBeLessThanOrEqual(1);
     delete (document.documentElement as { clientWidth?: number }).clientWidth;
-    document.body.className = '';
   });
 });
 

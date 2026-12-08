@@ -77,3 +77,9 @@ Dimensione 1647550/1650000: restano ~2,4 KB. Test 621. `npm run check` ok salvo 
 - Impostazioni: aree in maiuscoletto sotto una linea sottile, sezioni su un ramo verticale sotto la voce.
 - Barra a tocco: Accentra trasporto/schiera nei colori delle missioni (transport, deploy); il glifo non scende più e la seconda riga non si taglia.
 - Non verificato: galassia con il nuovo Nebula (stessi colori di superficie della panoramica), barra a tocco su un telefono vero (misurata sul PC).
+
+## 1.19.1 (2026-12-08)
+
+- Menu pianeti sempre largo su ogni finestra: tolto `canWiden` (su una finestra stretta, se lo spostamento portava il banner oltre il bordo, tornava la lista del gioco). Il banner si sposta di 96px sempre, intero e raggiungibile scorrendo; OGLight 5.4.2 lo sposta di 150px senza controlli (OGLIGHT-RULES regola 16). Zona grigia §1.7 segnata nel codice.
+- Tolti gli stili `:not(.fut-wide)` della lista stretta.
+- Non provato in gioco (browser dev chiuso): solo test.
