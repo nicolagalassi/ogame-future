@@ -24,7 +24,7 @@ import { halfSpeedSteps, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet
 import { iconSvg, type IconName as FleetIcon } from '../fleet/icons';
 import { bodyRulesPanel, RULES_CSS, type FleetBody } from '../fleet';
 import { ACTIONS, assignKey, glyph, keyLabel, keymap, resetKeys, TOUCH_KEY, usableKey, type TouchMode } from '../shortcuts';
-import { followViewport, revealActiveTabs } from '../../core/viewport';
+import { followViewport } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
@@ -33,7 +33,22 @@ export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
 export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'guide';
 /** PTRE and OStats Sync share the «Team» tab (Nicola, 2026-12-05: fewer tabs); a tab saved before still opens it. */
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'fleetsave', 'expedition', 'bodies', 'keys', 'look', 'data', 'team', 'guide'];
+/** The sidebar: five areas and their sections (Nicola, 2026-12-08: main sections and secondary ones). */
+const AREAS: [string, Section[]][] = [
+  ['planets', ['menu']],
+  ['fleet', ['fleet', 'expedition', 'fleetsave', 'bodies']],
+  ['mail', ['mail', 'galaxy']],
+  ['commands', ['keys', 'guide']],
+  ['account', ['look', 'team', 'data']],
+];
+const SECTIONS = AREAS.flatMap(([, list]) => list);
+/** Lower case, accents off: «velocita» finds «Velocità». */
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Does `text` hold every word of `query`, in any order, accents and case aside? */
+export function matches(text: string, query: string): boolean {
+  const hay = fold(text);
+  return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
 const OLD_TABS: Record<string, Section> = { ptre: 'team', ostats: 'team' };
 
 export interface SettingsOptions {
@@ -86,7 +101,52 @@ export interface SettingsOptions {
 }
 
 const CSS = `
-:host { --panel-w: 620px; }
+:host { --panel-w: 880px; }
+/* The window keeps one height: the sidebar and the page scroll each on their own, the head with the search stays. */
+.panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
+@media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
+.panel > .shell:not(.head):not(.tabs) { flex: 1; min-height: 0; margin: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+.search { flex: 0 1 220px; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 13px var(--body); }
+.search::placeholder { color: var(--muted); }
+.search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Sidebar: the areas as quiet labels, their sections below; the one open printed on the accent's soft tint. */
+.nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; padding: 4px 8px 16px; border-right: 1px solid var(--line); scrollbar-width: thin; }
+.area { margin: 14px 10px 4px; color: var(--muted); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); letter-spacing: 0.02em; }
+.item, .subitem { display: flex; align-items: center; flex: none; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
+  color: var(--text-2); font: 13px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
+.subitem { min-height: 26px; padding-left: 20px; color: var(--muted); font-size: 12px; }
+.item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
+.subs { display: flex; flex-direction: column; margin-bottom: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .item:hover, .subitem:hover { background: var(--hover); color: var(--text); }
+  .item[aria-current="page"]:hover { background: var(--accent-soft); }
+}
+.item:active, .subitem:active, .hit:active, .back:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .item:active, .subitem:active, .hit:active, .back:active { transform: none; } }
+.item:focus-visible, .subitem:focus-visible, .hit:focus-visible, .back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.page { position: relative; display: flex; flex-direction: column; overflow-y: auto; padding: 0 16px 18px; container-type: inline-size; scrollbar-width: thin; }
+.pagehead { display: flex; align-items: center; gap: 4px; padding: 14px 0 6px; }
+.pagehead h3 { margin: 0; }
+.back { display: none; align-items: center; gap: 2px; height: 36px; margin-left: -6px; padding: 0 10px 0 2px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
+  color: var(--accent); font: 13px var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
+/* Search results: each section's name opens it, its rows that match below, working as in the section. */
+.hit { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 14px 0 6px; padding: 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none;
+  color: var(--text); font: 700 12px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
+.pagehead + .hit { margin-top: 4px; }
+.hit .fut-ico { color: var(--accent); }
+.page > .keyrow + .keyrow { margin-top: 6px; }
+.empty { margin: 8px 2px; color: var(--muted); font-size: 12px; }
+/* A phone: one column, the list of sections or the open page with its «Back»; the search on a line of its own. */
+@container (max-width: 640px) {
+  .panel > .shell:not(.head):not(.tabs) { grid-template-columns: minmax(0, 1fr); }
+  .shell.at-page .nav, .shell:not(.at-page) .page { display: none; }
+  .nav { border-right: 0; padding: 0 12px 16px; }
+  .item { min-height: 44px; font-size: 14px; }
+  .subs { display: none; }
+  .back { display: inline-flex; }
+  .head { flex-wrap: wrap; }
+  .search { order: 5; flex: 1 0 100%; height: 38px; font-size: 15px; }
+}
 /* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
 .look .hint { margin: 0 0 10px; }
 .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
@@ -137,7 +197,8 @@ a.seg .fut-ico { color: var(--bad); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
 /* Several on at once (the card's parts): separate pills that wrap, not one segmented bar. */
 .row .control.chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
-.chips .seg { border-radius: calc(13px * var(--fut-t-round, 1)); }
+/* Several at once: each chip on its own, a check on the ones taken (a segmented bar means one of them). */
+.chips .seg { display: inline-flex; align-items: center; gap: 4px; border-radius: calc(13px * var(--fut-t-round, 1)); }
 .chips .seg + .seg { border-left: 1px solid var(--line); }
 .chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
@@ -200,7 +261,8 @@ input.field { width: 190px; }
 /* Guide tab: a first step already done reads as done, quietly. */
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
+/* Narrow: a choice of several goes under its text; a switch stays on the right, where the thumb finds it. */
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
 `;
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -810,6 +872,7 @@ export function openSettings(o: SettingsOptions): void {
         const b = el('button', 'seg', t(`settings.cardPart.${p}`));
         b.type = 'button';
         b.setAttribute('aria-pressed', String(on));
+        if (on) b.prepend(icon(doc, 'check', 12));
         b.disabled = mode !== 'future';
         b.addEventListener('click', () => {
           setMenu({ cardParts: CARD_PARTS.filter((x) => (x === p ? !on : parts.includes(x))) });
@@ -835,15 +898,17 @@ export function openSettings(o: SettingsOptions): void {
         o.onDockChange?.();
       };
       // Several sources at once; the last one left stays on.
-      const sources = el('span', 'control');
+      const sources = el('span', 'control chips');
       sources.setAttribute('role', 'group');
       for (const k of SOURCES) {
         const on = dock.sources.includes(k);
         const b = el('button', 'seg', t(({ expedition: 'exp.kind.expedition', raid: 'exp.kind.raid', orion: 'exp.totalOrion' } as Record<Source, string>)[k]));
         b.type = 'button';
         b.setAttribute('aria-pressed', String(on));
-        b.disabled = on && dock.sources.length === 1;
+        if (on) b.prepend(icon(doc, 'check', 12));
         b.addEventListener('click', () => {
+          // The last source left stays on: pressed as the others, a click on it does nothing.
+          if (on && dock.sources.length === 1) return;
           setDock({ sources: SOURCES.filter((x) => (x === k ? !on : dock.sources.includes(x))) });
           draw();
         });
@@ -950,8 +1015,7 @@ export function openSettings(o: SettingsOptions): void {
       const hlStatus = el('div', 'status', status);
       hlStatus.setAttribute('role', 'status');
       body.append(
-        row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
-        row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
+        group(t('settings.msgGroup'), icon(doc, 'note', 16)),
         row(t('settings.fold'), t('settings.foldHint'), yesNo(store.get<boolean>(FOLD_KEY, true), (v) => set(FOLD_KEY, v))),
         row(
           t('settings.expStyle'),
@@ -962,6 +1026,9 @@ export function openSettings(o: SettingsOptions): void {
             (v) => set(EXP_STYLE_KEY, v),
           ),
         ),
+        group(t('spy.title'), icon(doc, 'eye', 16)),
+        row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
+        row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
         group(t('settings.hlGroup'), icon(doc, 'sliders', 16)),
         ...HL_METRICS.map(hlRow),
         hlStatus,
@@ -1056,52 +1123,134 @@ export function openSettings(o: SettingsOptions): void {
     }
   };
 
-  const draw = () => {
-    const head = el('div', 'head');
-    const titles = el('div', 'titles');
-    titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
-    const close = el('button', 'close');
-    close.type = 'button';
-    close.title = t('fleet.close');
-    close.setAttribute('aria-label', t('fleet.close'));
-    close.append(icon(doc, 'close', 16));
-    close.addEventListener('click', () => closeSettings(doc));
-    head.append(titles);
-    if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
-    head.append(close);
+  // Built once: the head with the search, the sidebar and the page. A redraw refills the sidebar and the
+  // page only, so the search keeps its focus while typing and the page its scroll after a choice.
+  const head = el('div', 'head');
+  const titles = el('div', 'titles');
+  titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
+  const close = el('button', 'close');
+  close.type = 'button';
+  close.title = t('fleet.close');
+  close.setAttribute('aria-label', t('fleet.close'));
+  close.append(icon(doc, 'close', 16));
+  close.addEventListener('click', () => closeSettings(doc));
+  const search = el('input', 'search');
+  search.type = 'search';
+  search.placeholder = t('settings.search');
+  search.setAttribute('aria-label', t('settings.search'));
+  search.addEventListener('keydown', (e) => e.stopPropagation());
+  search.addEventListener('input', () => {
+    page.scrollTop = 0;
+    draw();
+  });
+  head.append(titles, search);
+  if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
+  head.append(close);
+  const shell = el('div', 'shell');
+  const nav = el('nav', 'nav');
+  nav.setAttribute('aria-label', t('toolbar.settings'));
+  const page = el('div', 'page');
+  shell.append(nav, page);
+  panel.replaceChildren(head, shell);
+  // On a narrow window (a phone) one column: the list of sections, or the page with its «Back».
+  let atPage = !!o.section;
+  const go = (s: Section) => {
+    section = s;
+    status = '';
+    osyncStatus = '';
+    listening = null;
+    store.set(TAB_KEY, s);
+    search.value = '';
+    atPage = true;
+    page.scrollTop = 0;
+    draw();
+  };
+  // Up and down walk the sidebar, as in a list.
+  nav.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = Array.from(nav.querySelectorAll<HTMLButtonElement>('.item'));
+    const i = items.indexOf(root.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]!.focus();
+  });
 
-    const tabs = el('div', 'tabs');
-    tabs.setAttribute('role', 'tablist');
+  /** Every row of every section whose name or note holds the words typed; a section by its name. */
+  const results = (query: string): HTMLElement[] => {
+    const out: HTMLElement[] = [];
     for (const s of sections) {
-      const b = el('button', 'tab', t(`settings.section.${s}`));
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.dataset.section = s;
-      b.setAttribute('aria-selected', String(s === section));
-      b.setAttribute('aria-pressed', String(s === section));
-      b.addEventListener('click', () => {
-        section = s;
-        status = '';
-        osyncStatus = '';
-        listening = null;
-        store.set(TAB_KEY, s);
-        draw();
-      });
-      tabs.append(b);
+      const name = t(`settings.section.${s}`);
+      const box = el('div');
+      // The planets' and moons' rules are a panel of their own, kept open between redraws: found by name.
+      if (s !== 'bodies' && s !== 'fleetsave') fill(s, box);
+      const hits = Array.from(box.querySelectorAll<HTMLElement>('.row, .keyrow')).filter((r) =>
+        matches(Array.from(r.querySelectorAll('.name, .desc'), (n) => n.textContent ?? '').join(' '), query));
+      if (!hits.length && !matches(name, query)) continue;
+      const open = el('button', 'hit', name);
+      open.type = 'button';
+      open.append(icon(doc, 'next', 14));
+      open.addEventListener('click', () => go(s));
+      out.push(open, ...hits);
     }
+    return out.length ? out : [el('p', 'empty', t('settings.searchNone'))];
+  };
 
-    const body = el('div', 'body');
-    body.setAttribute('role', 'tabpanel');
-    fill(section, body);
-    panel.replaceChildren(head, tabs, body);
-    // On a phone the tabs scroll sideways: the one in use stays in sight.
-    revealActiveTabs(panel);
+  const draw = () => {
+    const query = search.value.trim();
+    const title = el('div', 'pagehead');
+    const back = el('button', 'back');
+    back.type = 'button';
+    back.append(icon(doc, 'back', 16), doc.createTextNode(t('tour.back')));
+    back.addEventListener('click', () => {
+      search.value = '';
+      atPage = false;
+      draw();
+      nav.querySelector<HTMLButtonElement>('.item[aria-current="page"]')?.focus();
+    });
+    title.append(back, el('h3', '', query ? t('settings.search') : t(`settings.section.${section}`)));
+    page.replaceChildren(title);
+    if (query) page.append(...results(query));
+    else fill(section, page);
+
+    nav.replaceChildren();
+    for (const [area, list] of AREAS) {
+      const shown = list.filter((s) => sections.includes(s));
+      if (!shown.length) continue;
+      nav.append(el('div', 'area', t(`settings.area.${area}`)));
+      for (const s of shown) {
+        const on = !query && s === section;
+        const b = el('button', 'item', t(`settings.section.${s}`));
+        b.type = 'button';
+        b.dataset.section = s;
+        if (on) b.setAttribute('aria-current', 'page');
+        b.addEventListener('click', () => go(s));
+        nav.append(b);
+        // The section in use lists its groups: one click brings each to the top of the page.
+        const heads = on ? Array.from(page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')) : [];
+        if (heads.length < 2) continue;
+        const subs = el('div', 'subs');
+        for (const h of heads) {
+          const a = el('button', 'subitem', h.textContent ?? '');
+          a.type = 'button';
+          a.addEventListener('click', () => { page.scrollTop = h.offsetTop - 8; });
+          subs.append(a);
+        }
+        nav.append(subs);
+      }
+    }
+    shell.classList.toggle('at-page', atPage || !!query);
   };
   draw();
 
   keyHandler = (e: KeyboardEvent) => {
     if (listening) return capture(e);
-    if (e.key === 'Escape') closeSettings(doc);
+    if (e.key !== 'Escape') return;
+    // A search under way is cleared first; the next Escape closes.
+    if (search.value) {
+      search.value = '';
+      draw();
+    } else closeSettings(doc);
   };
   doc.addEventListener('keydown', keyHandler, true);
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
-import { closeSettings, openSettings, SETTINGS_ID } from '../src/modules/settings';
+import { closeSettings, matches, openSettings, SETTINGS_ID } from '../src/modules/settings';
 import { SIM_KEY } from '../src/engines/sim-links';
 import { SPY_SHARED_KEY } from '../src/modules/messages/spy-table';
 import { SPY_HIGHLIGHT_KEY } from '../src/modules/messages/spy-highlight';
@@ -13,7 +13,7 @@ const open = (store: Store, over: Partial<Parameters<typeof openSettings>[0]> = 
   const onMailChange = vi.fn();
   openSettings({ doc: document, store, t, menu: { settings: { showTotals: true }, onChange }, onMailChange, notes: ['15/15 pianeti'], ...over });
   const root = document.getElementById(SETTINGS_ID)!.shadowRoot!;
-  const tab = (name: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('.tab')).find((b) => b.textContent === name)!;
+  const tab = (name: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('.item')).find((b) => b.textContent === name)!;
   const seg = (label: string, row: string) => {
     const r = Array.from(root.querySelectorAll('.row')).find((x) => x.querySelector('.name')!.textContent === row)!;
     return Array.from(r.querySelectorAll<HTMLButtonElement>('.seg')).find((b) => b.textContent === label)!;
@@ -63,7 +63,7 @@ describe('settings window', () => {
     // The section is remembered for next time.
     closeSettings(document);
     const again = open(store);
-    expect(again.root.querySelector('.tab[aria-selected="true"]')?.textContent).toBe('Posta e spiate');
+    expect(again.root.querySelector('.item[aria-current="page"]')?.textContent).toBe('Posta e spiate');
     closeSettings(document);
   });
 
@@ -268,10 +268,10 @@ describe('expedition share calculator', () => {
     store.set('settings.tab', 'ostats');
     store.set('ostats.key', 'osk_test00000000000000Wxyz');
     const w = open(store);
-    const names = Array.from(w.root.querySelectorAll('.tab')).map((b) => b.textContent);
+    const names = Array.from(w.root.querySelectorAll('.item')).map((b) => b.textContent);
     expect(names).not.toContain('OStats');
     expect(names).not.toContain('PTRE');
-    expect(w.root.querySelector('.tab[aria-selected="true"]')!.textContent).toBe('Team');
+    expect(w.root.querySelector('.item[aria-current="page"]')!.textContent).toBe('Team');
     expect(w.root.textContent).not.toContain('osk_');
     expect(w.root.textContent).not.toContain('Wxyz');
     // Without OStats Sync (the extension) the tab holds PTRE only.
@@ -316,8 +316,10 @@ describe('expedition share calculator', () => {
     const w = open(store, { onDockChange, section: 'menu' });
     w.seg('Per fonte', 'Vista').click();
     expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['expedition'], res: 'chips' });
-    // The only source left cannot be switched off.
-    expect(w.seg('Spedizioni', 'Fonti').disabled).toBe(true);
+    // The only source left cannot be switched off: pressed as usual, a click keeps it.
+    w.seg('Spedizioni', 'Fonti').click();
+    expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['expedition']);
+    expect(w.seg('Spedizioni', 'Fonti').getAttribute('aria-pressed')).toBe('true');
     w.seg('Orion', 'Fonti').click();
     w.seg('Raid', 'Fonti').click();
     expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['expedition', 'raid', 'orion']);
@@ -327,6 +329,61 @@ describe('expedition share calculator', () => {
     w.seg('Nascoste', 'Risorse').click();
     expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['raid', 'orion'], res: 'off' });
     expect(onDockChange).toHaveBeenCalledTimes(5);
+    closeSettings(document);
+  });
+
+  it('matches the words typed in any order, accents and case aside', () => {
+    expect(matches('Velocità di Trasporto', 'velocita')).toBe(true);
+    expect(matches('Velocità di Trasporto', 'trasp VEL')).toBe(true);
+    expect(matches('Velocità di Trasporto', 'velocita luna')).toBe(false);
+    expect(matches('Qualcosa', '   ')).toBe(true);
+  });
+
+  it('groups the sections under five areas; the search finds rows in every section, Escape clears it, then closes', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    const w = open(store, { section: 'galaxy' });
+    expect(Array.from(w.root.querySelectorAll('.area'), (a) => a.textContent)).toEqual(['Pianeti', 'Flotta', 'Posta e galassia', 'Comandi', 'Account']);
+    expect(w.root.querySelector('.item[aria-current="page"]')!.textContent).toBe('Galassia');
+    // The open section lists its groups under its name.
+    w.tab('Posta e spiate').click();
+    expect(Array.from(w.root.querySelectorAll('.subitem'), (a) => a.textContent)).toEqual(['Messaggi', 'Tabella spiate', 'Evidenza nella tabella spiate']);
+    const search = w.root.querySelector<HTMLInputElement>('.search')!;
+    search.focus();
+    search.value = 'condivise';
+    search.dispatchEvent(new Event('input'));
+    // The rows found work as in their section, and the field keeps the focus.
+    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Spiate condivise dall’alleanza']);
+    expect(w.root.activeElement).toBe(search);
+    expect(w.root.querySelector('.item[aria-current]')).toBeNull();
+    w.root.querySelector<HTMLButtonElement>('.page .switch')!.click();
+    expect(store.get(SPY_SHARED_KEY, true)).toBe(false);
+    search.value = 'zzz nothing';
+    search.dispatchEvent(new Event('input'));
+    expect(w.root.querySelector('.empty')!.textContent).toBe('Nessuna impostazione con queste parole.');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(search.value).toBe('');
+    expect(w.root.querySelector('.item[aria-current="page"]')!.textContent).toBe('Posta e spiate');
+    // A section's name opens it from the results.
+    search.value = 'tasti';
+    search.dispatchEvent(new Event('input'));
+    w.root.querySelector<HTMLButtonElement>('.hit')!.click();
+    expect(w.root.querySelector('.item[aria-current="page"]')!.textContent).toBe('Tasti');
+    expect(search.value).toBe('');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.getElementById(SETTINGS_ID)).toBeNull();
+  });
+
+  it('walks the sidebar with the arrows; «Back» returns to the list of sections', () => {
+    const w = open(new Store(new MemoryStore(), 'x'), { section: 'menu' });
+    const items = Array.from(w.root.querySelectorAll<HTMLButtonElement>('.item'));
+    items[0]!.focus();
+    items[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(w.root.activeElement).toBe(items[1]);
+    items[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(w.root.activeElement).toBe(items[0]);
+    expect(w.root.querySelector('.shell')!.classList.contains('at-page')).toBe(true);
+    w.root.querySelector<HTMLButtonElement>('.back')!.click();
+    expect(w.root.querySelector('.shell')!.classList.contains('at-page')).toBe(false);
     closeSettings(document);
   });
 });
