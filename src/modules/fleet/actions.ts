@@ -58,7 +58,7 @@ export interface PrepareResult {
   reason?: string;
   ships: number;
   cargo: number;
-  /** The cargo loaded above a reserve: page 2 loads it again when the speed changes the fuel (reloadCargo). */
+  /** The cargo loaded above a reserve: page 2 loads it again when the game's fuel changes (reloadCargo). */
   loaded?: LoadedCargo;
 }
 
@@ -67,6 +67,8 @@ export interface LoadedCargo {
   reserve: Reserve;
   order?: LoadOrder;
   cargo: Resources;
+  /** The fuel the load was made with: loaded again only when the game's fuel is another. */
+  fuel?: number;
 }
 
 const TRANSPORT = 3;
@@ -155,11 +157,12 @@ export function clearOurSelection(fd: FleetDispatcher): boolean {
 /** Loads cargo after ships, target and speed are set (fuel depends on all three). */
 /** Loads what is here above the reserve, after the fuel at the speed now set; returns what it loaded. */
 function loadCargo(fd: FleetDispatcher, profile: FleetProfile, order?: FleetSettings['loadOrder']): LoadedCargo {
-  const load = cargoLoad(onPlanet(fd), profile.reserve, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity(), order);
+  const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+  const load = cargoLoad(onPlanet(fd), profile.reserve, fuel, fd.getCargoCapacity(), order);
   fd.cargoMetal = load.metal;
   fd.cargoCrystal = load.crystal;
   fd.cargoDeuterium = load.deuterium;
-  return { reserve: profile.reserve, order, cargo: load };
+  return { reserve: profile.reserve, order, cargo: load, fuel };
 }
 
 const total = (r: Resources) => r.metal + r.crystal + r.deuterium;
@@ -173,6 +176,7 @@ const total = (r: Resources) => r.metal + r.crystal + r.deuterium;
 export function reloadCargo(fd: FleetDispatcher, loaded: LoadedCargo): LoadedCargo | null {
   const now = { metal: Number(fd.cargoMetal) || 0, crystal: Number(fd.cargoCrystal) || 0, deuterium: Number(fd.cargoDeuterium) || 0 };
   const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+  if (fuel === loaded.fuel) return loaded;
   if (!cargoUntouched(loaded.cargo, now, fd.deuteriumOnPlanet, fuel)) return null;
   const next = loadCargo(fd, { reserve: loaded.reserve, save: null }, loaded.order);
   fd.refresh();

@@ -1275,6 +1275,32 @@ function followSpeed(doc: Document): void {
   });
 }
 
+/**
+ * Page 2 can change the fuel without a click on the speed: the game checks the target and gets the real distance
+ * (Nicola, 2026-12-08: a fleetsave 100 systems away, page 1 said 12865, page 2 12200, and the 18181 deuterium of
+ * fuel saved stayed on the moon). Each time the game redraws its fuel, the cargo Future loaded is loaded again
+ * with it. COMPLIANCE: wraps the game's own redraw only to set the form's cargo fields; the player still sends.
+ */
+function followFuel(doc: Document): void {
+  const fd = getDispatcher() as (FleetDispatcher & { futFuel?: boolean }) | null;
+  if (!fd || fd.futFuel || typeof fd.refreshConsumption !== 'function') return;
+  fd.futFuel = true;
+  const redraw = fd.refreshConsumption.bind(fd);
+  let busy = false;
+  fd.refreshConsumption = () => {
+    redraw();
+    const state = pageState.get(doc);
+    if (busy || !state?.loaded) return;
+    busy = true;
+    try {
+      // Changed by hand: no longer followed.
+      state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
+    } finally {
+      busy = false;
+    }
+  };
+}
+
 function keepReserveOnLoadAll(o: FleetOptions): void {
   const { doc } = o;
   const root = doc.documentElement;
@@ -2408,6 +2434,7 @@ export function renderFleetTools(o: FleetOptions): void {
   if (fleet2) {
     fixSpeedBarTouch(doc);
     followSpeed(doc);
+    followFuel(doc);
     keepReserveOnLoadAll(o);
     markResourceReserve(o, profile.reserve.resources);
   }

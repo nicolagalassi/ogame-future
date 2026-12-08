@@ -15571,16 +15571,18 @@ ${key}`;
     return true;
   }
   function loadCargo(fd, profile, order) {
-    const load = cargoLoad(onPlanet(fd), profile.reserve, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity(), order);
+    const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+    const load = cargoLoad(onPlanet(fd), profile.reserve, fuel, fd.getCargoCapacity(), order);
     fd.cargoMetal = load.metal;
     fd.cargoCrystal = load.crystal;
     fd.cargoDeuterium = load.deuterium;
-    return { reserve: profile.reserve, order, cargo: load };
+    return { reserve: profile.reserve, order, cargo: load, fuel };
   }
   var total = (r) => r.metal + r.crystal + r.deuterium;
   function reloadCargo(fd, loaded) {
     const now = { metal: Number(fd.cargoMetal) || 0, crystal: Number(fd.cargoCrystal) || 0, deuterium: Number(fd.cargoDeuterium) || 0 };
     const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+    if (fuel === loaded.fuel) return loaded;
     if (!cargoUntouched(loaded.cargo, now, fd.deuteriumOnPlanet, fuel)) return null;
     const next = loadCargo(fd, { reserve: loaded.reserve, save: null }, loaded.order);
     fd.refresh();
@@ -17856,6 +17858,24 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }, 0);
     });
   }
+  function followFuel(doc) {
+    const fd = getDispatcher();
+    if (!fd || fd.futFuel || typeof fd.refreshConsumption !== "function") return;
+    fd.futFuel = true;
+    const redraw = fd.refreshConsumption.bind(fd);
+    let busy = false;
+    fd.refreshConsumption = () => {
+      redraw();
+      const state = pageState.get(doc);
+      if (busy || !state?.loaded) return;
+      busy = true;
+      try {
+        state.loaded = reloadCargo(fd, state.loaded) ?? void 0;
+      } finally {
+        busy = false;
+      }
+    };
+  }
   function keepReserveOnLoadAll(o) {
     const { doc } = o;
     const root = doc.documentElement;
@@ -18798,6 +18818,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (fleet2) {
       fixSpeedBarTouch(doc);
       followSpeed(doc);
+      followFuel(doc);
       keepReserveOnLoadAll(o);
       markResourceReserve(o, profile.reserve.resources);
     }

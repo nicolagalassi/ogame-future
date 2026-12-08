@@ -577,6 +577,14 @@ describe('fleetsave reserve', () => {
     next = reloadCargo(fd, next)!;
     expect(fd.cargoDeuterium).toBe(0);
     expect(next.cargo).toEqual({ metal: 150_000, crystal: 50_000, deuterium: 0 });
+    // The game redraws the fuel again with the same value (its own refresh after ours): nothing to do.
+    expect(reloadCargo(fd, next)).toBe(next);
+    // Page 2 checked the target and the distance is shorter (12865 → 12200): the fuel saved goes on board too.
+    fuel = 0;
+    next = reloadCargo(fd, next)!;
+    expect(fd.deuteriumOnPlanet - fuel - Number(fd.cargoDeuterium)).toBe(5000);
+    fuel = 16_000;
+    next = reloadCargo(fd, next)!;
     // A cargo changed by hand is left as it is, and no longer followed.
     fd.cargoMetal = 100;
     fuel = 1000;
