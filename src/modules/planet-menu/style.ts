@@ -351,7 +351,7 @@ ${L} .smallplanet a.alert {
 .fut-info-tip .fut-pt-items li { color: var(--text-2); }
 ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip .fut-pt-head b { color: ${themed('glare')}; font-size: 13px; }
-.fut-plan-tip .fut-pt-head span { color: var(--muted); font-size: 10px; }
+.fut-plan-tip .fut-pt-head span { color: var(--muted); font-size: 11px; }
 .fut-plan-tip .fut-pt-title { display: flex; align-items: center; gap: 5px; padding: 4px 0 3px; border-top: 1px solid var(--line-strong); color: var(--label); font-weight: 700; }
 .fut-plan-tip .fut-pt-items { margin: 0 0 6px; padding: 0; list-style: none; }
 .fut-plan-tip .fut-pt-items li { padding: 1px 0 1px 8px; color: var(--link); position: relative; }

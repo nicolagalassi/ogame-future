@@ -23,11 +23,13 @@ const STYLE = `
 .fut-jgkeep { color: #FF9A6B; font: 11px ${themed('body')}; text-align: right; }
 .fut-jgbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 4px 0; font: 11px ${themed('body')}; color: var(--label); }
 .fut-jgbar > span { margin-right: auto; }
-.fut-jgbar button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 11px ${themed('body')}; cursor: pointer; }
+.fut-jgbar button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 11px ${themed('body')}; cursor: pointer; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 @media (hover: hover) and (pointer: fine) { .fut-jgbar button:hover { color: var(--text); border-color: var(--accent); } }
 .fut-jgbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-jgbar .track { position: relative; flex: none; width: 24px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--faint); }
-.fut-jgbar .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-2); }
+.fut-jgbar .track { position: relative; flex: none; width: 24px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
+.fut-jgbar .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
+.fut-jgbar button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .fut-jgbar .track, .fut-jgbar .track::after { transition: none; } .fut-jgbar button:active { transform: none; } }
 .fut-jgbar button[aria-checked="true"] { border-color: var(--accent-line); color: var(--text); }
 .fut-jgbar button[aria-checked="true"] .track { background: var(--accent); }
 .fut-jgbar button[aria-checked="true"] .track::after { transform: translateX(10px); background: var(--on-accent); }
