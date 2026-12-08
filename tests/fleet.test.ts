@@ -1805,6 +1805,25 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     delete win.fleetDispatcher;
   });
 
+  it('a cargo ship missing here shows in red how many it would take', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher({ fleetHelper: { shipsData: { 203: { cargoCapacity: 2_000 }, 202: { cargoCapacity: 500 }, 219: { cargoCapacity: 10_000 } } } } as Partial<FleetDispatcher>);
+    win.fleetDispatcher = fd;
+    renderFleetTools({ doc, store: new Store(new MemoryStore(), 'none'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    await tick();
+    const tile = doc.querySelector<HTMLElement>('.fut-fcl[data-ship="219"]')!;
+    // 150k + 50k + 20k at 10k a ship, and none here.
+    expect(tile.classList.contains('none')).toBe(true);
+    expect(tile.querySelector('.n')?.textContent).toBe('×22');
+    expect(tile.querySelector('.n')?.getAttribute('title')).toBe('fleet.send.cargoNone');
+    // A ship that is here keeps its plain count, without the note.
+    expect(doc.querySelector('.fut-fcl[data-ship="202"] .n')?.hasAttribute('title')).toBe(false);
+    delete win.fleetDispatcher;
+  });
+
   it('ships picked by hand go to the moon with the default mission; a click on another body sets it instead', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = page();
