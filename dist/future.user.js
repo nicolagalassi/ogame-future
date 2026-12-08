@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.8
+// @version      1.19.9
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -12080,6 +12080,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return null;
   }
   var sessionKey2 = (store) => `${store.namespace}:importexport.read`;
+  var triedKey = (store) => `${store.namespace}:importexport.tried`;
+  var IMPORT_EXPORT_REREAD_MS = 10 * 6e4;
   async function fetchImportExport(deps, reason) {
     const response = await deps.guard.request(IMPORT_EXPORT_PATH, reason);
     let json3 = null;
@@ -12095,8 +12097,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return state;
   }
   async function importExportOncePerSession(deps) {
-    if (deps.session.getItem(sessionKey2(deps.store)) === "1") return deps.store.get(IMPORT_EXPORT_KEY, null);
+    const stored = deps.store.get(IMPORT_EXPORT_KEY, null);
+    const now = (deps.now ?? Date.now)();
+    const tried = Number(deps.session.getItem(triedKey(deps.store))) || 0;
+    const readThisSession = deps.session.getItem(sessionKey2(deps.store)) === "1";
+    const renewed = stored?.available === false && now - Math.max(stored.at, tried) >= IMPORT_EXPORT_REREAD_MS;
+    if (readThisSession && !renewed) return stored;
     deps.session.setItem(sessionKey2(deps.store), "1");
+    deps.session.setItem(triedKey(deps.store), String(now));
     return fetchImportExport(deps, "page-load");
   }
   function forgetImportExportRead(store, session) {

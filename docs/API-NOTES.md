@@ -63,7 +63,7 @@ I dati ricchi/live. Chiamate `fetch` con `credentials:'include'` e header
 | `page=componentOnly&component=externaldataexport&action=accountInfo` | **la fonte più ricca**: pianeti/lune, produzione oraria reale, edifici/navi/difese, ufficiali, ricerche, buff item, species | **§4.1: leggere UNA volta, MAI in polling** (rinfresca l'highscore di tutto = segnala che sei online). Filtrare client-side. Propagare `newAjaxToken`. |
 | `...externaldataexport&action=speciesBonuses` | bonus Forme di Vita (frazioni; ×100 per %) | come sopra; capability-probe 1×/sessione |
 | `...externaldataexport&action=technologyQuantities` | quantità tech del **pianeta attivo** | come sopra |
-| `...externaldataexport&action=importExportInfo` | offerta del giorno | come sopra |
+| `...externaldataexport&action=importExportInfo` | offerta del giorno | 1×/sessione al page-load; di nuovo a un page-load solo se l'offerta letta era già usata e sono passati 10 minuti dall'ultimo tentativo (eventi: ogni 8 ore) |
 | `page=componentOnly&component=eventList&action=fetchEventBox` | movimenti flotta in arrivo/uscita | **§1.3/§4: solo su apertura popup / page-load, mai a timer** |
 | `page=ingame&component=movement` | pagina movimenti flotta | idem |
 | `component=galaxy&action=fetchSolarSystemData` (ex `fetchGalaxyContent`) | contenuto sistema (galassia) | on page-load / interazione utente; **mai loop** |
