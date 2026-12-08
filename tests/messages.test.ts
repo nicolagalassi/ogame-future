@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
 import { addSources, byDay, dayTotals, sourceTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
-import { espionageSlice, processMessages, watchMessages } from '../src/modules/messages';
+import { espionageSlice, processMessages, sharedByMe, watchMessages } from '../src/modules/messages';
 import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
@@ -405,6 +405,25 @@ describe('reports shared by the alliance', () => {
     expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
   });
 
+  it('shared by the player themself stay out of the spy table (the own report is in the Espionage tab)', async () => {
+    const { SPY_BOARD_KEY } = await import('../src/engines/raids');
+    const head = (name: string, id: number) => `<div class="msgHead"><div class="msgHeadItem delActions"> Condiviso da <span class="tooltipHTML player" data-tooltip-title="Giocatore: ${name}|&lt;a href=&quot;index.php?page=ingame&amp;component=highscore&amp;searchRelId=${id}&amp;category=1&quot;&gt;17&lt;/a&gt;">${name}</span></div></div>`;
+    const attrs = { coordinates: '1:184:12', playername: 'x', targetplayerid: '5', resources: '1', loot: '75', metal: '1', crystal: '0', deuterium: '0', fleetvalue: '0', defensevalue: '0', activity: '-1', hashcode: 'sr-it-284-a1' };
+    const store = new Store(new MemoryStore(), 'sharedme');
+    document.body.innerHTML = '<div class="innerTabItem active" data-subtab-id="11"></div><meta name="ogame-player-name" content="Dalinar">';
+    const mine = msg('553311', attrs);
+    mine.insertAdjacentHTML('afterbegin', head('Dalinar', OWN));
+    const ally = msg('552310', { ...attrs, coordinates: '2:2:2', hashcode: 'sr-it-284-b2' });
+    ally.insertAdjacentHTML('afterbegin', head('BOZZY', 7));
+    document.body.append(mine, ally);
+    expect([sharedByMe(mine, OWN), sharedByMe(ally, OWN)]).toEqual([true, false]);
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {}))).toEqual(['552310']);
+    // No id in the tooltip: the name tells.
+    mine.querySelector('.player')!.removeAttribute('data-tooltip-title');
+    expect(sharedByMe(mine, OWN)).toBe(true);
+  });
+
   it('leave the game Trash out of the spy table (deleted reports)', async () => {
     const { SPY_BOARD_KEY } = await import('../src/engines/raids');
     const spyAttrs = { coordinates: '1:476:7', playername: 'el_loco', targetplayerid: '5', resources: '1', loot: '75', metal: '1', crystal: '0', deuterium: '0', fleetvalue: '0', defensevalue: '0', activity: '-1' };
@@ -649,7 +668,7 @@ describe('reports shared by the alliance', () => {
 describe('spy reports taken off the table', () => {
   it('stay off when the inbox is read again, the other reports of that target stay on', async () => {
     const { dismissSpy, rememberSpies } = await import('../src/engines/raids');
-    const report = (at: number) => ({ kind: 'spy', id: String(at), at, coords: '1:2:3', moon: false, playerId: 5, playerName: 'Bob', statuses: [], activity: 60, res: { metal: 1, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, counter: false, apiKey: 'k' }) as never;
+    const report = (at: number) => ({ kind: 'spy', id: String(at), at, coords: '1:2:3', moon: false, playerId: 5, playerName: 'Bob', statuses: [], activity: 60, res: { metal: 1, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, counter: false, apiKey: `k${at}` }) as never;
     const now = 1_000_000;
     // One report removed: only that one stays off; an old removal past the board's age is forgotten.
     let dismissed = dismissSpy({ '9:9:9': now - 80 * 3_600_000 }, '900000', 900_000, now);

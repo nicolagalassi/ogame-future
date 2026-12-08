@@ -6,7 +6,7 @@ import { sortRows } from '../src/modules/messages/spy-table';
 const U: Universe = { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 2 };
 const spy = (over: Partial<SpyMessage>): SpyMessage => ({
   kind: 'spy', id: '1', at: 1000, coords: '1:476:11', moon: false, playerId: 5, playerName: 'Bob', statuses: ['inactive'], counter: false,
-  sourceId: 0, sourceName: '', sourceCoords: '', activity: 60, res: { metal: 1000, crystal: 1000, deuterium: 1000, food: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, attacked: false, apiKey: 'sr-en-808-abc', ...over,
+  sourceId: 0, sourceName: '', sourceCoords: '', activity: 60, res: { metal: 1000, crystal: 1000, deuterium: 1000, food: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, attacked: false, apiKey: `sr-en-808-${over.id ?? '1'}`, ...over,
 });
 
 describe('spy board', () => {
@@ -66,6 +66,24 @@ describe('spy board', () => {
     const empty = fill();
     dropDeleted(empty, { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true });
     expect(Object.keys(empty)).toEqual(['ally']);
+  });
+
+  it('keeps a report shared with the alliance once, as the player own (same API key, another message id)', () => {
+    const board: SpyBoard = {};
+    // Own first, then its copy from the shared tab: the copy adds nothing.
+    rememberSpies(board, [spy({ id: '548413', apiKey: 'sr-it-284-a1' })], 2000);
+    expect(rememberSpies(board, [spy({ id: '553311', apiKey: 'sr-it-284-a1' })], 2000, true)).toBe(0);
+    expect(Object.keys(board)).toEqual(['548413']);
+    expect(board['548413']!.shared).toBeUndefined();
+    // Shared copy first: the own report replaces it.
+    const other: SpyBoard = {};
+    rememberSpies(other, [spy({ id: '553311', apiKey: 'sr-it-284-a1' })], 2000, true);
+    rememberSpies(other, [spy({ id: '548413', apiKey: 'sr-it-284-a1' })], 2000);
+    expect(Object.keys(other)).toEqual(['548413']);
+    // A board saved with both copies (before this fix) keeps the own one at the next read.
+    const saved: SpyBoard = { '553311': { ...board['548413']!, id: '553311', shared: true }, '548413': board['548413']! };
+    expect(rememberSpies(saved, [], 2000)).toBe(1);
+    expect(Object.keys(saved)).toEqual(['548413']);
   });
 
   it('measures distance like the game, with donut galaxies and systems', () => {

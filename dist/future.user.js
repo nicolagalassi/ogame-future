@@ -13269,6 +13269,18 @@ ${face("Future Nunito", nunito_700_default)}`;
       const known = board[e.id];
       if (!known || known.at < e.at) board[e.id] = e;
     }
+    const byApiKey = /* @__PURE__ */ new Map();
+    for (const [k, e] of Object.entries(board)) {
+      if (!e.apiKey) continue;
+      const other = byApiKey.get(e.apiKey);
+      if (other === void 0) {
+        byApiKey.set(e.apiKey, k);
+        continue;
+      }
+      const drop = board[other].shared && !e.shared ? other : k;
+      if (drop === other) byApiKey.set(e.apiKey, k);
+      delete board[drop];
+    }
     return board;
   }
   var SPY_BOARD_KEY = "spy.board";
@@ -13282,8 +13294,9 @@ ${face("Future Nunito", nunito_700_default)}`;
     return out;
   }
   function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
-    let changed = 0;
+    const before = Object.keys(board).length;
     byReport(board);
+    let changed = before - Object.keys(board).length;
     for (const r of reports) {
       if (r.counter || !r.playerId || !r.id) continue;
       const key = spyKey(r.coords, r.moon);
@@ -13294,6 +13307,12 @@ ${face("Future Nunito", nunito_700_default)}`;
         changed++;
       }
       if (known && (known.apiKey || !r.apiKey)) continue;
+      const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : void 0;
+      if (copy) {
+        if (!copy.shared || shared) continue;
+        delete board[copy.id];
+        changed++;
+      }
       board[r.id] = {
         key,
         id: r.id,
@@ -14391,6 +14410,14 @@ td.spark-cell { width: 90px; }
     const last2 = current3 === total2;
     return { ids, min, max, newestEnd: newestFirst ? first : last2, oldestEnd: newestFirst ? last2 : first };
   }
+  function sharedByMe(msg, playerId) {
+    const who = msg.querySelector(".msgHead .delActions .player");
+    if (!who) return false;
+    const id = /searchRelId=(\d+)/.exec(who.getAttribute("data-tooltip-title") ?? "")?.[1];
+    if (id) return Number(id) === playerId;
+    const me = msg.ownerDocument.querySelector('meta[name="ogame-player-name"]')?.getAttribute("content");
+    return !!me && who.textContent?.trim() === me;
+  }
   function sharedBy(msg) {
     return !!msg.querySelector(":scope .msgHead .delActions .player, :scope .msgHead .delActions [data-playerid]");
   }
@@ -14799,7 +14826,7 @@ ${key}`;
           journal = rest;
           dropped++;
         }
-        if (parsed.kind === "spy") spies.push(parsed);
+        if (parsed.kind === "spy" && !sharedByMe(msg, o.playerId)) spies.push(parsed);
         continue;
       }
       if (parsed.kind === "expedition" || parsed.kind === "discovery") expeditions.push(parsed);

@@ -90,6 +90,19 @@ export function espionageSlice(doc: Document): InboxSlice | null {
   return { ids, min, max, newestEnd: newestFirst ? first : last, oldestEnd: newestFirst ? last : first };
 }
 
+/**
+ * A report the player shared themself: the copy in the shared tab repeats the one in the Espionage tab, and would bring
+ * it back to the spy table after the player deleted it. The sharer's id is in the name's tooltip (its highscore link).
+ */
+export function sharedByMe(msg: Element, playerId: number): boolean {
+  const who = msg.querySelector('.msgHead .delActions .player');
+  if (!who) return false;
+  const id = /searchRelId=(\d+)/.exec(who.getAttribute('data-tooltip-title') ?? '')?.[1];
+  if (id) return Number(id) === playerId;
+  const me = msg.ownerDocument.querySelector('meta[name="ogame-player-name"]')?.getAttribute('content');
+  return !!me && who.textContent?.trim() === me;
+}
+
 /** A report an alliance member shared: the game writes "Condiviso da <player>" in its header. */
 export function sharedBy(msg: Element): boolean {
   return !!msg.querySelector(':scope .msgHead .delActions .player, :scope .msgHead .delActions [data-playerid]');
@@ -606,7 +619,7 @@ export function processMessages(o: MessagesOptions): number {
         journal = rest;
         dropped++;
       }
-      if (parsed.kind === 'spy') spies.push(parsed);
+      if (parsed.kind === 'spy' && !sharedByMe(msg, o.playerId)) spies.push(parsed);
       continue;
     }
     if (parsed.kind === 'expedition' || parsed.kind === 'discovery') expeditions.push(parsed);

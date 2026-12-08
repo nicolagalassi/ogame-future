@@ -39,13 +39,30 @@ export interface SpyEntry {
 /** Report id → report. Boards saved before 2026-12-06 are keyed by target: `byReport` rekeys them. */
 export type SpyBoard = Record<string, SpyEntry>;
 
-/** Keys every entry by its report id, in place (a board saved by target keeps working). */
+/**
+ * Keys every entry by its report id and keeps each report once, in place: a board saved by target keeps working, and
+ * a report the player shared with the alliance (its copy in the shared tab has another message id, the same API key)
+ * stays as the player's own.
+ */
 export function byReport(board: SpyBoard): SpyBoard {
   for (const [k, e] of Object.entries(board)) {
     if (!e.id || k === e.id) continue;
     delete board[k];
     const known = board[e.id];
     if (!known || known.at < e.at) board[e.id] = e;
+  }
+  const byApiKey = new Map<string, string>();
+  for (const [k, e] of Object.entries(board)) {
+    if (!e.apiKey) continue;
+    const other = byApiKey.get(e.apiKey);
+    if (other === undefined) {
+      byApiKey.set(e.apiKey, k);
+      continue;
+    }
+    // The player's own copy wins over the shared one.
+    const drop = board[other]!.shared && !e.shared ? other : k;
+    if (drop === other) byApiKey.set(e.apiKey, k);
+    delete board[drop];
   }
   return board;
 }
@@ -75,8 +92,9 @@ export function dismissSpy(dismissed: SpyDismissed, key: string, at: number, now
 
 /** Adds every report not on the board yet, drops old ones. Returns how many entries changed. */
 export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: number, shared = false, dismissed: SpyDismissed = {}): number {
-  let changed = 0;
+  const before = Object.keys(board).length;
   byReport(board);
+  let changed = before - Object.keys(board).length;
   for (const r of reports) {
     if (r.counter || !r.playerId || !r.id) continue;
     const key = spyKey(r.coords, r.moon);
@@ -90,6 +108,14 @@ export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: numbe
     }
     // Same report seen again: skip, unless the stored copy predates the API key.
     if (known && (known.apiKey || !r.apiKey)) continue;
+    // The same report under another message id (the player's own and its copy shared with the alliance): once,
+    // as the player's own.
+    const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : undefined;
+    if (copy) {
+      if (!copy.shared || shared) continue;
+      delete board[copy.id];
+      changed++;
+    }
     board[r.id] = {
       key, id: r.id, at: r.at, coords: r.coords, moon: r.moon, playerId: r.playerId, playerName: r.playerName, statuses: r.statuses,
       activity: r.activity, res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium }, loot: r.loot, fleetValue: r.fleetValue, defValue: r.defValue, apiKey: r.apiKey,
