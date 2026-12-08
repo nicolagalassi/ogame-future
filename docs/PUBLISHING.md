@@ -30,7 +30,9 @@ Informativa privacy: `docs/PRIVACY.md`.
    confermato a Nicola (2026-12-08) che le revisioni degli store possono partire durante l'attesa. È un'eccezione
    ad AGENTS.md §5 per Future; se la toleration viene negata, le schede si ritirano.
    **2026-12-08: 1.19.2 inviata in revisione su Chrome Web Store (pubblicazione automatica spenta) e su AMO.**
-   La richiesta sul forum: da pubblicare (bozza sotto).
+   **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
+   Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
+   La richiesta sul forum: da pubblicare col modulo del forum (testo nella conversazione del 2026-12-08).
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
