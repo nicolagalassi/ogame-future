@@ -17,7 +17,7 @@ const IMG = {
 };
 /** Narrow crops of each screenshot's focal zone, shown on phones instead of the whole window shrunk down. */
 const PHONE = {
-  dashboard: [772, 330], planner: [553, 275], fleet: [370, 285], scrap: [553, 525], journal: [832, 385], orion: [832, 385],
+  dashboard: [772, 330], planner: [553, 263], fleet: [370, 259], scrap: [553, 525], journal: [832, 385], orion: [832, 385],
   'reserve-settings': [660, 440], galaxy: [385, 760],
 };
 
