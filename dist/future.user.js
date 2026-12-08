@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.18.0
+// @version      1.19.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3323,10 +3323,10 @@
     "settings.themeHint": "Colori e caratteri di tutto Future; il gioco resta com’è.",
     "theme.plancia": "Plancia",
     "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
-    "theme.terminale": "Terminale",
-    "theme.terminale.desc": "Uno schermo a fosfori: caratteri monospazio verdi, un prompt davanti ai titoli, angoli vivi.",
+    "theme.rame": "Rame",
+    "theme.rame.desc": "Una notte calda: grafite e rame, angoli medi, una linea di rame sotto la scheda in uso.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "Una notte viola: un chiarore sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
+    "theme.nebula.desc": "Una notte con luce viola: superfici ardesia, un chiarore viola sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
     "theme.neon": "Neon",
     "theme.neon.desc": "Una sala giochi a luci basse: finestra blu notte, schede a pillola, solo la scheda aperta accesa in ciano.",
     "fleet.skipUseTitle": "Dove vale «Salta questo corpo»",
@@ -4751,10 +4751,10 @@
     "settings.themeHint": "Colours and type of all of Future; the game stays as it is.",
     "theme.plancia": "Board",
     "theme.plancia.desc": "The usual one: night blue, pawn yellow, firm corners.",
-    "theme.terminale": "Terminal",
-    "theme.terminale.desc": "A phosphor screen: green monospace type, a prompt before titles, square corners.",
+    "theme.rame": "Copper",
+    "theme.rame.desc": "A warm night: graphite and copper, medium corners, a copper line under the tab in use.",
     "theme.nebula": "Nebula",
-    "theme.nebula.desc": "A violet night: a soft glow on the title band, round zones, soft letters, a solid violet button.",
+    "theme.nebula.desc": "A night with violet light: slate surfaces, a violet glow on the title band, round zones, soft letters, a solid violet button.",
     "theme.neon": "Neon",
     "theme.neon.desc": "A night arcade with the lights down: a navy window, pill tabs, only the open tab lit in cyan.",
     "fleet.skipUseTitle": "Where «Skip this body» holds",
@@ -6179,10 +6179,10 @@
     "settings.themeHint": "Couleurs et caractères de tout Future ; le jeu reste tel quel.",
     "theme.plancia": "Plateau",
     "theme.plancia.desc": "Le thème habituel : bleu nuit, jaune pion, angles nets.",
-    "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Un écran à phosphore : caractères verts à chasse fixe, une invite avant les titres, angles vifs.",
+    "theme.rame": "Cuivre",
+    "theme.rame.desc": "Une nuit chaude : graphite et cuivre, angles moyens, une ligne de cuivre sous l’onglet actif.",
     "theme.nebula": "Nébuleuse",
-    "theme.nebula.desc": "Une nuit violette : une lueur sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
+    "theme.nebula.desc": "Une nuit à la lumière violette : surfaces ardoise, une lueur violette sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
     "theme.neon": "Néon",
     "theme.neon.desc": "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan.",
     "fleet.skipUseTitle": "Où vaut « Sauter ce corps »",
@@ -7607,10 +7607,10 @@
     "settings.themeHint": "Farben und Schrift von ganz Future; das Spiel bleibt, wie es ist.",
     "theme.plancia": "Spielbrett",
     "theme.plancia.desc": "Das gewohnte: Nachtblau, Spielfigur-Gelb, klare Ecken.",
-    "theme.terminale": "Terminal",
-    "theme.terminale.desc": "Ein Phosphorbildschirm: grüne Festbreitenschrift, ein Prompt vor Titeln, eckige Kanten.",
+    "theme.rame": "Kupfer",
+    "theme.rame.desc": "Eine warme Nacht: Graphit und Kupfer, mittlere Ecken, eine Kupferlinie unter dem aktiven Tab.",
     "theme.nebula": "Nebel",
-    "theme.nebula.desc": "Eine violette Nacht: ein sanfter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
+    "theme.nebula.desc": "Eine Nacht mit violettem Licht: schiefergraue Flächen, ein violetter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
     "theme.neon": "Neon",
     "theme.neon.desc": "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan.",
     "fleet.skipUseTitle": "Wo «Diesen Körper überspringen» gilt",
@@ -8847,9 +8847,10 @@
     "tab-shadow-on": "0 0 transparent",
     "row-fill": "var(--raised)",
     "row-line": "var(--line)",
-    "row-line-on": "var(--accent-line)",
     "row-shadow": "none",
-    "row-shadow-on": "none",
+    // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
+    "body-fill-on": "color-mix(in srgb, var(--accent) 26%, transparent)",
+    "body-ring-on": "inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)",
     body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     "display-weight": "600",
     "display-stretch": "condensed",
@@ -12626,112 +12627,106 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var STYLE_ID3 = "fut-theme";
   var FONTS_ID = "fut-theme-fonts";
   var SYSTEM = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-  var MONO = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
   var RAJDHANI = `'Future Rajdhani', ${SYSTEM}`;
   var NUNITO = `'Future Nunito', ${SYSTEM}`;
   var face = (family, data) => `@font-face { font-family: '${family}'; font-style: normal; font-weight: 400 900; font-display: swap; src: url(data:font/woff2;base64,${data}) format('woff2'); }`;
   var FONT_FACES = `${face("Future Rajdhani", rajdhani_600_default)}
 ${face("Future Nunito", nunito_700_default)}`;
-  var TERMINALE = {
-    bg: "#070F0D",
-    surface: "#0F1C19",
-    raised: "#0B1513",
-    band: "#0C1A17",
-    "band-2": "#12241F",
-    "band-hover": "#183229",
-    line: "#1D332D",
-    "line-soft": "#152622",
-    faint: "#3B544C",
-    "line-strong": "#27443C",
-    "line-hover": "#3F665B",
-    "accent-line": "#1F7A68",
-    hover: "#13271F",
-    text: "#D8F5EC",
-    "text-2": "#BBDFD4",
-    label: "#93BDB1",
-    muted: "#86B0A4",
-    quiet: "#7AA498",
-    "on-band": "#C2E7DC",
-    accent: "#3EE6C1",
-    "accent-hi": "#80F2D9",
-    "on-accent": "#03110D",
-    "accent-soft": "#0F2B24",
-    link: "#72D4E9",
-    selection: "#1E5446",
-    tile: "#6FA59A",
-    veil: "#06110E",
-    signal: "#3EE6C1",
-    chip: "#12241F",
-    "page-fill": "#08110F",
-    "page-heading": MONO,
-    scrim: "rgba(1,6,4,0.86)",
-    "shadow-panel": "0 24px 64px rgba(0,0,0,0.75)",
-    round: "0",
-    "panel-outline": "1px solid #27443C",
-    "panel-fill": "#0B1513",
-    "band-fill": "linear-gradient(180deg, #0F221D, #0A1714)",
-    "zone-fill": "#0F1C19",
-    heading: MONO,
-    "heading-mark": '"> "',
+  var RAME = {
+    bg: "#120F0D",
+    surface: "#1F1A15",
+    raised: "#18140F",
+    band: "#1B1612",
+    "band-2": "#261F19",
+    "band-hover": "#322820",
+    line: "#2E261F",
+    "line-soft": "#221C17",
+    faint: "#55483C",
+    "line-strong": "#3D3228",
+    "line-hover": "#6B5644",
+    "accent-line": "#9A5A2E",
+    hover: "#251E18",
+    text: "#F3E9E0",
+    "text-2": "#DDCFC2",
+    label: "#BFAE9F",
+    muted: "#B09F90",
+    quiet: "#A08F80",
+    "on-band": "#E6D8CB",
+    accent: "#E08A4A",
+    "accent-hi": "#F0A872",
+    "on-accent": "#1C0F05",
+    "accent-soft": "#33210F",
+    link: "#E3B98F",
+    selection: "#5A3A1E",
+    tile: "#B08D70",
+    veil: "#100D0B",
+    signal: "#E08A4A",
+    chip: "#261F19",
+    "page-fill": "#15110E",
+    scrim: "rgba(10,6,3,0.74)",
+    "shadow-panel": "0 24px 64px rgba(0,0,0,0.65)",
+    round: "1.4",
+    "panel-fill": "#18140F",
+    "band-fill": "linear-gradient(180deg, #1F1914, #18130F)",
+    "zone-fill": "#1F1A15",
+    "zone-radius": "10px",
+    heading: SYSTEM,
     "tab-gap": "0",
     "tab-radius": "0",
     "tab-fill": "transparent",
-    "tab-fill-on": "rgba(62,230,193,0.1)",
+    "tab-fill-on": "rgba(224,138,74,0.1)",
     "tab-mark": "-2px",
-    "act-fill": "transparent",
-    "act-text": "#3EE6C1",
-    "act-fill-hover": "rgba(62,230,193,0.12)",
-    "row-fill": "linear-gradient(90deg, #0B1513, #0E1C18)"
+    "row-fill": "linear-gradient(90deg, #1B1612, #16120F)"
   };
   var NEBULA = {
-    bg: "#110E1B",
-    surface: "#1C172E",
-    raised: "#161224",
-    band: "#1D1633",
-    "band-2": "#271E43",
-    "band-hover": "#322857",
-    line: "#2B2444",
-    "line-soft": "#211B37",
-    faint: "#4D4570",
-    "line-strong": "#3A3160",
-    "line-hover": "#5E5390",
+    bg: "#0F1018",
+    surface: "#181A26",
+    raised: "#14151F",
+    band: "#191A29",
+    "band-2": "#222436",
+    "band-hover": "#2C2F45",
+    line: "#272A3C",
+    "line-soft": "#1C1E2C",
+    faint: "#474B66",
+    "line-strong": "#33364E",
+    "line-hover": "#565B80",
     "accent-line": "#6E4FB8",
-    hover: "#241D3C",
-    text: "#EEE9FA",
-    "text-2": "#D6CFEA",
-    label: "#B3AACB",
-    muted: "#A59CBE",
-    quiet: "#968DB1",
-    "on-band": "#DCD5F0",
+    hover: "#1F2133",
+    text: "#EEECF8",
+    "text-2": "#D5D4E8",
+    label: "#AEB0C8",
+    muted: "#A1A3BE",
+    quiet: "#9295B1",
+    "on-band": "#DADBEE",
     accent: "#B48CFF",
     "accent-hi": "#CDB2FF",
     "on-accent": "#1A0F33",
     "accent-soft": "#2A2048",
     link: "#A3BBFF",
     selection: "#43327A",
-    tile: "#9A88C8",
-    veil: "#140F22",
+    tile: "#9196C4",
+    veil: "#12131C",
     signal: "#B48CFF",
-    chip: "#271E43",
-    "page-fill": "#120E20",
+    chip: "#222436",
+    "page-fill": "#11121B",
     "page-heading": NUNITO,
-    scrim: "rgba(12,6,24,0.7)",
-    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(238,233,250,0.08)",
+    scrim: "rgba(8,8,18,0.7)",
+    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(238,236,248,0.08)",
     round: "2.2",
-    "panel-fill": "#161224",
-    "band-fill": "linear-gradient(100deg, #1D1633 45%, #2C1F56)",
-    "zone-fill": "#1C172E",
+    "panel-fill": "#14151F",
+    "band-fill": "linear-gradient(100deg, #191A29 45%, #2C1F56)",
+    "zone-fill": "#181A26",
     "zone-radius": "16px",
     heading: NUNITO,
     "tabs-pad": "6px 14px 0",
     "tab-gap": "4px",
     "tab-radius": "14px 14px 0 0",
-    "tab-fill": "rgba(39,30,67,0.6)",
-    "tab-fill-on": "#1F1838",
+    "tab-fill": "rgba(34,36,54,0.6)",
+    "tab-fill-on": "#1B1C2B",
     "act-fill": "#B48CFF",
     "act-text": "#1A0F33",
     "act-fill-hover": "#CDB2FF",
-    "row-fill": "linear-gradient(90deg, #1D1633, #161224)"
+    "row-fill": "linear-gradient(90deg, #191A29, #14151F)"
   };
   var NEON = {
     bg: "#070B18",
@@ -12784,9 +12779,12 @@ ${face("Future Nunito", nunito_700_default)}`;
     "act-text": "#7DEBFA",
     "act-fill-hover": "rgba(34,211,238,0.14)",
     "row-fill": "linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))",
-    "row-line": "rgba(234,246,255,0.1)"
+    "row-line": "rgba(234,246,255,0.1)",
+    // The body you are on lit in cyan, its one glow besides the tab in use.
+    "body-fill-on": "rgba(34,211,238,0.3)",
+    "body-ring-on": "inset 0 0 0 2px #22D3EE, inset 4px 0 0 #22D3EE, inset 0 0 12px rgba(34,211,238,0.5)"
   };
-  var THEMES = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };
+  var THEMES = { plancia: {}, rame: RAME, nebula: NEBULA, neon: NEON };
   var THEME_IDS = Object.keys(THEMES);
   var isThemeId = (v) => typeof v === "string" && v in THEMES;
   var themeDeclarations = (values) => Object.entries(values).map(([k, v]) => `--fut-t-${k}: ${v};`).join("\n  ");
@@ -16748,8 +16746,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     { id: "fleet.moon", key: "l", label: "fleet.btn.moon", group: "fleet", glyph: { fleet: "moon" }, keysOnly: true },
     { id: "fleet.transport", key: "t", label: "fleet.btn.transport", group: "fleet", glyph: { fleet: "transport" }, keysOnly: true },
     { id: "fleet.deploy", key: "d", label: "fleet.btn.deploy", group: "fleet", glyph: { fleet: "deploy" }, keysOnly: true },
-    { id: "fleet.collect", key: "c", label: "fleet.btn.collectTransport", group: "fleet", glyph: { fleet: "transport" }, touchName: "fleet.btn.touchCollect", touchSub: "fleet.btn.touchSubTransport", tone: "collect" },
-    { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "collect" },
+    { id: "fleet.collect", key: "c", label: "fleet.btn.collectTransport", group: "fleet", glyph: { fleet: "transport" }, touchName: "fleet.btn.touchCollect", touchSub: "fleet.btn.touchSubTransport", tone: "transport" },
+    { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "deploy" },
     { id: "fleet.expedition", key: "x", label: "fleet.btn.expedition", group: "fleet", glyph: { fleet: "expedition" }, touchName: "fleet.btn.expedition", tone: "expedition" },
     { id: "fleet.fleetsave", key: "e", label: "fleet.btn.fleetsave", group: "fleet", glyph: { fleet: "fleetsave" }, touchName: "fleet.btn.fleetsave", tone: "fleetsave" },
     { id: "fleet.last", key: "p", label: "fleet.btn.last", group: "fleet", glyph: { fleet: "last" }, keysOnly: true },
@@ -16891,6 +16889,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
 #${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
 #${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
+#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph { display: block; line-height: 0; }
 #${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
 #${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
 /* One colour per kind of fleet action (core/sheet MISSION_TONES): glyph and a bottom line in the colour,
@@ -16899,7 +16898,9 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} button[data-tone] { background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 -2px 0 var(--tone); }
 #${TOUCH_ID} button[data-tone] .fut-tb-glyph { color: var(--tone); }
 #${TOUCH_ID} button[data-tone]:active { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
-@media (pointer: coarse) { #${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; } }
+/* A named key keeps its glyph in place under the key letter: the room is in its width, and the 6px drop cut the
+   second line (Accentra «trasporto», «schiera») at the bottom of the 46px key. */
+#${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; }
 #${TOUCH_ID}[data-page="fleet2"] button.fleet, #${TOUCH_ID}[data-page="fleet2"] .sep.fleet { display: none; }
 /* Future's settings: the same key shape, kept apart at the right end. */
 #${TOUCH_ID} .gear { margin-left: auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -19149,12 +19150,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Sidebar: the areas as quiet labels, their sections below; the one open printed on the accent's soft tint. */
 .nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; padding: 4px 8px 16px; border-right: 1px solid var(--line); scrollbar-width: thin; }
-.area { margin: 14px 10px 4px; color: var(--muted); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); letter-spacing: 0.02em; }
+/* Areas as small capitals under a hairline, sections as a branch under theirs (Nicola, 2026-12-08: area titles
+   and the sections below an item, both small and grey, looked alike). */
+.area { margin: 14px 10px 4px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 11px var(--heading);
+  letter-spacing: 0.08em; text-transform: uppercase; }
+.area ~ .area { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .item, .subitem { display: flex; align-items: center; flex: none; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
   color: var(--text-2); font: 13px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
-.subitem { min-height: 26px; padding-left: 20px; color: var(--muted); font-size: 12px; }
+.subitem { min-height: 26px; padding-left: 11px; color: var(--muted); font-size: 12px; }
 .item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
-.subs { display: flex; flex-direction: column; margin-bottom: 4px; }
+.subs { display: flex; flex-direction: column; margin: 2px 0 6px 18px; padding-left: 1px; border-left: 1px solid var(--line-strong); }
 @media (hover: hover) and (pointer: fine) {
   .item:hover, .subitem:hover { background: var(--hover); color: var(--text); }
   .item[aria-current="page"]:hover { background: var(--accent-soft); }
@@ -20686,7 +20691,8 @@ ${L} .smallplanet.fut-row {
   width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
   border: 1px solid ${themed("row-line")}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed("row-fill")} !important; box-shadow: ${themed("row-shadow")}; overflow: hidden; box-sizing: border-box;
 }
-${L} .smallplanet.fut-current { border-color: ${themed("row-line-on")}; box-shadow: ${themed("row-shadow-on")}; }
+/* No frame on the row you are on: only the body you are on (planet or moon) is marked (Nicola, 2026-12-08: a frame on the
+   row went round the planet too when the moon was selected, two frames in one colour, and the eye lost which one counted). */
 
 /* Planet: small skin behind name and coords, resources in a column on the right. */
 ${L} a.planetlink {
@@ -20865,9 +20871,9 @@ ${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
   border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--muted), var(--line-strong) 65%, var(--bg)) !important;
 }
 
-/* Selection: the body you are on (planet OR moon) gets a cyan frame and a bar on the left. */
+/* Selection: the body you are on (planet OR moon) gets the theme's accent, a fill and a frame with a bar on the left. */
 ${L} a.planetlink.active, ${L} a.moonlink.active {
-  background: ${tint("signal", 18)} !important; box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent) !important;
+  background: ${themed("body-fill-on")} !important; box-shadow: ${themed("body-ring-on")} !important;
 }
 ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 

@@ -68,3 +68,12 @@ Dimensione 1647550/1650000: restano ~2,4 KB. Test 621. `npm run check` ok salvo 
 
 ## Pubblicazione
 - 1.18.0 su main (Nicola, 2026-12-08): barra laterale delle Impostazioni, controllo approfondito, giro su Celestia, colori delle missioni e ora di rientro, cella «Piano», fleetsave che ricarica il deuterio dopo il controllo del bersaglio, più la correzione della tabella spie (branch claude/spy-table-stale, mai pubblicata da sola come 1.17.2). Tetto di dimensione alzato a 1700000 byte.
+
+## 1.19.0 (2026-12-08)
+
+- Temi: Terminale tolto, al suo posto **Rame** (grafite caldo, accento rame #E08A4A, linea sotto la scheda in uso). Chi aveva Terminale torna a Plancia (`isThemeId`).
+- Nebula: superfici ardesia quasi neutre, il viola solo su accento, schede, bottone e testata (la galassia era tutta viola).
+- Menu pianeti: un solo segno sul corpo su cui sei (ganci `body-fill-on`, `body-ring-on`, accento del tema, cornice 2px); tolta la cornice della riga (`row-line-on`, `row-shadow-on` non esistono più), che con la luna selezionata girava anche intorno al pianeta.
+- Impostazioni: aree in maiuscoletto sotto una linea sottile, sezioni su un ramo verticale sotto la voce.
+- Barra a tocco: Accentra trasporto/schiera nei colori delle missioni (transport, deploy); il glifo non scende più e la seconda riga non si taglia.
+- Non verificato: galassia con il nuovo Nebula (stessi colori di superficie della panoramica), barra a tocco su un telefono vero (misurata sul PC).

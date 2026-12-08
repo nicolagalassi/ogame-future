@@ -1506,7 +1506,7 @@ describe('speed question on a phone', () => {
 });
 
 describe('touch bar Accentra keys', () => {
-  it('both Accentra keys say which kind they are under their shared name, in the same colour', async () => {
+  it('both Accentra keys say which kind they are under their shared name, each in the colour of its mission', async () => {
     const { registerActions, resetShortcuts, TOUCH_KEY, TOUCH_ID } = await import('../src/modules/shortcuts');
     resetShortcuts();
     document.body.innerHTML = '';
@@ -1516,8 +1516,8 @@ describe('touch bar Accentra keys', () => {
     await Promise.resolve();
     const keys = [...document.getElementById(TOUCH_ID)!.querySelectorAll<HTMLElement>('.keys button')];
     expect(keys.map((b) => [b.querySelector('.tn')?.textContent, b.querySelector('.ts')?.textContent, b.dataset.tone])).toEqual([
-      ['fleet.btn.touchCollect', 'fleet.btn.touchSubTransport', 'collect'],
-      ['fleet.btn.touchDeploy', 'fleet.btn.touchSubDeploy', 'collect'],
+      ['fleet.btn.touchCollect', 'fleet.btn.touchSubTransport', 'transport'],
+      ['fleet.btn.touchDeploy', 'fleet.btn.touchSubDeploy', 'deploy'],
     ]);
   });
 });
