@@ -299,7 +299,7 @@ table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th { text-align: right; color: var(--muted); font-weight: 400; padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
 td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line-soft); font-family: "JetBrains Mono", Consolas, monospace; white-space: nowrap; }
-td:first-child { font-family: Arial, sans-serif; color: var(--text-2); }
+td:first-child { font-family: var(--body); color: var(--text-2); }
 .scroll { overflow-x: auto; }
 .sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .rar { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); font-size: 12px; font-weight: 700; color: var(--rar);
@@ -326,7 +326,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .hero-k { color: var(--muted); font-size: 12px; }
 .hero-v { font: 700 36px/1 var(--mono); color: var(--text); letter-spacing: -0.5px; }
 .hero-v.neg { color: var(--bad); }
-.hero-v small { margin-left: 6px; font: 400 14px Arial, sans-serif; color: var(--muted); letter-spacing: 0; }
+.hero-v small { margin-left: 6px; font: 400 14px var(--body); color: var(--muted); letter-spacing: 0; }
 .hero-sub { margin: 0 0 3px; color: var(--muted); font-size: 12px; }
 .hero-sub b { color: var(--text-2); font: 400 12px var(--mono); }
 .hero-sub b.neg { color: var(--bad); }
@@ -335,7 +335,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .hero-part { display: flex; flex-direction: column; gap: 4px; padding-left: 20px; border-left: 1px solid var(--line); }
 .hero-pv { font: 700 24px/1.2 var(--mono); color: var(--text); }
 .hero-pv.neg { color: var(--bad); }
-.hero-pv small { margin-left: 5px; font: 400 12px Arial, sans-serif; color: var(--muted); }
+.hero-pv small { margin-left: 5px; font: 400 12px var(--body); color: var(--muted); }
 .hero-note { color: var(--muted); font-size: 11px; }
 .hero-note b { color: var(--text-2); font: 400 11px var(--mono); }
 .hero-note b.neg { color: var(--bad); }

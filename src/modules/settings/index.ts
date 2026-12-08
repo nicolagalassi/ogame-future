@@ -183,18 +183,22 @@ const CSS = `
 .row .control:has(.calc) { flex-direction: column; align-items: flex-end; gap: 4px; }
 .calc { color: var(--muted); font-size: 12px; }
 .row .calc.wide { grid-column: 1 / -1; margin-top: 4px; line-height: 1.5; }
-.seg { height: 26px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: 12px Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+.seg { height: 26px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: 12px var(--body); cursor: pointer; white-space: nowrap; }
 .seg:first-child { border-radius: calc(13px * var(--fut-t-round, 1)) 0 0 calc(13px * var(--fut-t-round, 1)); }
 .seg:last-child { border-radius: 0 calc(13px * var(--fut-t-round, 1)) calc(13px * var(--fut-t-round, 1)) 0; }
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: calc(13px * var(--fut-t-round, 1)); }
-.seg:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 /* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Pressed: every control gives a little under the finger, at once (no delay on the choice itself). */
+.seg, .switch, .keycap, .mini { transition: transform 140ms var(--ease-out); }
+.seg:not(:disabled):active, .switch:active, .keycap:not(:disabled):active, .mini:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .seg:active, .switch:active, .keycap:active, .mini:active { transform: none; } }
 /* Several on at once (the card's parts): separate pills that wrap, not one segmented bar. */
 .row .control.chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
 /* Several at once: each chip on its own, a check on the ones taken (a segmented bar means one of them). */
@@ -226,7 +230,7 @@ a.seg .fut-ico { color: var(--bad); }
 /* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
 .fut-fold { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .fut-fold > summary { width: fit-content; padding: 2px 0; color: var(--text-2, var(--text)); font-size: 12px; cursor: pointer; }
-.fut-fold > summary:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .fut-fold > summary:hover { color: var(--text); } }
 .fut-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-fold[open] > summary { margin-bottom: 4px; }
 .fut-fold p { margin: 0 0 6px; }
@@ -234,9 +238,9 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
-.field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
+.field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
-.field:hover { border-color: #2B6F7D; }
+@media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
 .group .gi { display: inline-flex; color: var(--accent); }
@@ -249,14 +253,14 @@ input.field { width: 190px; }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
 .keyrow .name { color: var(--text); font-size: 12px; }
 .keyrow .fixed { display: block; color: var(--muted); font-size: 11px; }
-.keycap { min-width: 44px; height: 28px; padding: 0 10px; border: 1px solid #2B6F7D; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--accent);
+.keycap { min-width: 44px; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--accent);
   font: 700 12px var(--mono); cursor: pointer; }
-.keycap:hover { border-color: var(--accent); }
-.keycap.none { border-style: dashed; border-color: var(--line); color: var(--muted); font: 11px Arial, sans-serif; }
-.keycap.listening { border-color: var(--warn); color: var(--warn); font: 11px Arial, sans-serif; }
+@media (hover: hover) and (pointer: fine) { .keycap:hover { border-color: var(--accent); } }
+.keycap.none { border-style: dashed; border-color: var(--line); color: var(--muted); font: 11px var(--body); }
+.keycap.listening { border-color: var(--warn); color: var(--warn); font: 11px var(--body); }
 .keycap:disabled { cursor: default; border-color: var(--line); color: var(--muted); }
-.mini { height: 28px; padding: 0 8px; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: none; color: var(--muted); font: 11px Arial, sans-serif; cursor: pointer; }
-.mini:hover { background: var(--line); color: var(--text); }
+.mini { height: 28px; padding: 0 8px; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: none; color: var(--muted); font: 11px var(--body); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .mini:hover { background: var(--line); color: var(--text); } }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 /* Guide tab: a first step already done reads as done, quietly. */
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
