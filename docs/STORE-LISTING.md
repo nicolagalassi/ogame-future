@@ -111,7 +111,7 @@ l'autenticazione a due fattori per pubblicare).
 Account: https://greasyfork.org (accesso con GitHub). Regole lette il 2026-12-08 (code rules e «rewriting»), tranne
 la sincronizzazione da URL, segnata sotto:
 
-- Codice non minificato e non offuscato: sì (`constraints.mjs dist`). Limite 2 MB: il file pesa 1,63 MB (tetto nostro 1,65 MB).
+- Codice non minificato e non offuscato: sì (`constraints.mjs dist`). Limite 2 MB: il file pesa 1,66 MB (tetto nostro 1,70 MB).
 - Greasy Fork **riscrive `@updateURL` e `@downloadURL`** verso sé stesso nella copia che serve: chi installa da lì
   si aggiorna da lì. Non serve cambiare l'intestazione e lo `@updateURL` GitHub resta per chi installa dal README.
 - Vietato presentare un indirizzo di download alternativo *nella scheda* con l'intento di portare gli utenti
