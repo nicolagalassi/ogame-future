@@ -173,10 +173,11 @@ describe('renderPlanetMenu', () => {
       onOpenDashboard, onOpenPlanner, planCount: 50, planGap: 1.2e9,
     });
     const cells = Array.from(document.querySelectorAll<HTMLButtonElement>('.fut-toolbar .fut-cell'));
-    expect(cells.map((c) => c.querySelector('.fut-cell-k')!.textContent)).toEqual(['Produzione', 'Piano · 50']);
+    expect(cells.map((c) => c.querySelector('.fut-cell-k')!.textContent)).toEqual(['Produzione', 'Piano']);
     expect(cells[0]!.querySelector('.fut-cell-v')!.textContent).toMatch(/^\+.* MSU\/g$/);
     expect(cells[1]!.querySelector('.fut-cell-v')!.textContent).toBe('−1,2G');
     expect(cells[1]!.title).toContain('mancano 1,2G');
+    expect(cells[1]!.title).toContain('50 voci');
     cells[0]!.click();
     cells[1]!.click();
     expect(onOpenDashboard).toHaveBeenCalledTimes(1);

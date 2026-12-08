@@ -354,7 +354,7 @@
   "ship.219": "Éclaireur",
   "msg.return": "Retour",
   "bar.dashHint": "production par jour en MSU",
-  "bar.plan": "Plan · {n}",
+  "bar.planItems": "{n} éléments",
   "bar.planEmpty": "Plan",
   "bar.ready": "Prêt",
   "bar.planHint": "ce qui manque au compte, en MSU, ressources en route comprises",

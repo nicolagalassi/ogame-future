@@ -575,11 +575,12 @@ function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   const planValue = !count ? '—' : !known ? '?' : gap > 0 ? `−${fmt(gap)}` : t('bar.ready');
   cell(
     'planner',
-    count ? t('bar.plan', { n: count > 99 ? '99+' : count }) : t('bar.planEmpty'),
+    // The name alone: with the count beside it («Piano · 60») it did not fit the tile; the count is in the title.
+    t('bar.planEmpty'),
     planValue,
     '',
     !known ? '' : gap > 0 ? 'fut-warn' : 'fut-ok',
-    `${t('plan.title')}${known && gap > 0 ? ` · ${t('bar.missing')} ${fmt(gap)}` : ''}${count && gap ? ` · ${t('bar.planHint')}` : ''}`,
+    `${t('plan.title')}${count ? ` · ${t('bar.planItems', { n: count })}` : ''}${known && gap > 0 ? ` · ${t('bar.missing')} ${fmt(gap)}` : ''}${count && gap ? ` · ${t('bar.planHint')}` : ''}`,
     () => o.onOpenPlanner?.(),
   );
 

@@ -354,7 +354,7 @@
   "ship.219": "Pathfinder",
   "msg.return": "Rientro",
   "bar.dashHint": "produzione al giorno in MSU",
-  "bar.plan": "Piano · {n}",
+  "bar.planItems": "{n} voci",
   "bar.planEmpty": "Piano",
   "bar.ready": "Pronto",
   "bar.planHint": "quanto manca all'account, in MSU, contando le risorse in viaggio",

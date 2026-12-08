@@ -354,7 +354,7 @@
   "ship.219": "Pathfinder",
   "msg.return": "Return",
   "bar.dashHint": "production per day in MSU",
-  "bar.plan": "Plan · {n}",
+  "bar.planItems": "{n} items",
   "bar.planEmpty": "Plan",
   "bar.ready": "Ready",
   "bar.planHint": "what the account still misses, in MSU, resources on the way included",

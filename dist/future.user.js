@@ -2275,7 +2275,7 @@
     "ship.219": "Pathfinder",
     "msg.return": "Rientro",
     "bar.dashHint": "produzione al giorno in MSU",
-    "bar.plan": "Piano · {n}",
+    "bar.planItems": "{n} voci",
     "bar.planEmpty": "Piano",
     "bar.ready": "Pronto",
     "bar.planHint": "quanto manca all'account, in MSU, contando le risorse in viaggio",
@@ -3703,7 +3703,7 @@
     "ship.219": "Pathfinder",
     "msg.return": "Return",
     "bar.dashHint": "production per day in MSU",
-    "bar.plan": "Plan · {n}",
+    "bar.planItems": "{n} items",
     "bar.planEmpty": "Plan",
     "bar.ready": "Ready",
     "bar.planHint": "what the account still misses, in MSU, resources on the way included",
@@ -5131,7 +5131,7 @@
     "ship.219": "Éclaireur",
     "msg.return": "Retour",
     "bar.dashHint": "production par jour en MSU",
-    "bar.plan": "Plan · {n}",
+    "bar.planItems": "{n} éléments",
     "bar.planEmpty": "Plan",
     "bar.ready": "Prêt",
     "bar.planHint": "ce qui manque au compte, en MSU, ressources en route comprises",
@@ -6559,7 +6559,7 @@
     "ship.219": "Pathfinder",
     "msg.return": "Rückkehr",
     "bar.dashHint": "Produktion pro Tag in MSU",
-    "bar.plan": "Plan · {n}",
+    "bar.planItems": "{n} Einträge",
     "bar.planEmpty": "Plan",
     "bar.ready": "Bereit",
     "bar.planHint": "was dem Konto fehlt, in MSU, inkl. unterwegs",
@@ -21539,11 +21539,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const planValue = !count2 ? "—" : !known ? "?" : gap > 0 ? `−${fmt(gap)}` : t("bar.ready");
     cell(
       "planner",
-      count2 ? t("bar.plan", { n: count2 > 99 ? "99+" : count2 }) : t("bar.planEmpty"),
+      // The name alone: with the count beside it («Piano · 60») it did not fit the tile; the count is in the title.
+      t("bar.planEmpty"),
       planValue,
       "",
       !known ? "" : gap > 0 ? "fut-warn" : "fut-ok",
-      `${t("plan.title")}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
+      `${t("plan.title")}${count2 ? ` · ${t("bar.planItems", { n: count2 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
       () => o.onOpenPlanner?.()
     );
     const side = el7(doc, "div", "fut-side");
