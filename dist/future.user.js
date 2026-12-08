@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.16.1
+// @version      1.16.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -297,9 +297,9 @@
     return { metal: a.metal * n, crystal: a.crystal * n, deuterium: a.deuterium * n, energy: a.energy };
   }
   function rangeCost(id, from, to, discount2 = 0) {
-    let total = { ...ZERO_COST };
-    for (let level2 = from; level2 <= to; level2++) total = addCost(total, levelCost(id, level2, discount2));
-    return total;
+    let total2 = { ...ZERO_COST };
+    for (let level2 = from; level2 <= to; level2++) total2 = addCost(total2, levelCost(id, level2, discount2));
+    return total2;
   }
   function durationWeight(id, level2) {
     const row2 = TECH_TABLE[id];
@@ -1358,15 +1358,15 @@
       if (!m.coords) continue;
       const known = ledger[m.coords];
       const p = projectMission(m, { incoming: m.incoming, total: m.total }, m.seconds, known, now);
-      const total = m.totalCost ?? 0;
+      const total2 = m.totalCost ?? 0;
       const value = m.possible ? msu(m.possible) : 0;
       out[m.coords] = {
         coords: m.coords,
         name: m.name || m.coords,
         ...p,
-        cost: Math.max(p.cost, total),
+        cost: Math.max(p.cost, total2),
         lithium: Math.max(p.lithium, m.possible?.lithium ?? 0),
-        partial: p.partial && !total,
+        partial: p.partial && !total2,
         source: "mission",
         at: now,
         ...value || known?.msu ? { msu: value || known.msu } : {}
@@ -1741,9 +1741,9 @@
   var iasProduction = (level2, economy) => level2 > 0 ? Math.floor(15.36 * level2 * 1.1 ** level2 * economy) : 0;
   var BASE_CARGO = { 202: 5e3, 203: 25e3, 204: 50, 205: 100, 206: 800, 207: 1500, 208: 7500, 209: 2e4, 210: 5, 211: 500, 213: 2e3, 214: 1e6, 215: 750, 217: 0, 218: 1e4, 219: 1e4 };
   function fleetCapacity(ships) {
-    let total = 0;
-    for (const [id, x] of Object.entries(ships ?? {})) total += (x.amount ?? 0) * (BASE_CARGO[Number(id)] ?? 0) * (1 + (x.cargo ?? 0));
-    return Math.ceil(total);
+    let total2 = 0;
+    for (const [id, x] of Object.entries(ships ?? {})) total2 += (x.amount ?? 0) * (BASE_CARGO[Number(id)] ?? 0) * (1 + (x.cargo ?? 0));
+    return Math.ceil(total2);
   }
   var shipsFor = (capacity, perShip) => perShip > 0 ? Math.ceil(capacity / perShip) : 0;
   var SORT_KEY = "orion.sort";
@@ -8172,6 +8172,10 @@
     }
     return out;
   }
+  function cargoUntouched(loaded, now, deuteriumHere, fuel) {
+    if (now.metal !== loaded.metal || now.crystal !== loaded.crystal) return false;
+    return now.deuterium === loaded.deuterium || now.deuterium === Math.max(0, Math.min(loaded.deuterium, Math.floor(deuteriumHere - fuel)));
+  }
   var GAME_ORDER = ["deuterium", "crystal", "metal"];
   var LOAD_ORDERS = [
     ["deuterium", "crystal", "metal"],
@@ -9388,18 +9392,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/engines/military.ts
   function splitMilitary(scores) {
-    const { total, economy, research, military } = scores;
-    if (!total || !economy || !research || !military) return null;
-    const raw = economy.points + research.points + military.points + (scores.lifeform?.points ?? 0) - total.points;
+    const { total: total2, economy, research, military } = scores;
+    if (!total2 || !economy || !research || !military) return null;
+    const raw = economy.points + research.points + military.points + (scores.lifeform?.points ?? 0) - total2.points;
     const defence = Math.min(military.points, Math.max(0, raw));
     return { fleet: military.points - defence, defence };
   }
   function fleetOf(tables, id) {
-    const { total, economy, research, military, lifeform } = tables;
-    if (!total || !economy || !research || !military || !lifeform) return null;
+    const { total: total2, economy, research, military, lifeform } = tables;
+    if (!total2 || !economy || !research || !military || !lifeform) return null;
     const k = String(id);
     const pts = (x) => x.ranks[k] ? { points: x.ranks[k][1] } : void 0;
-    const split = splitMilitary({ total: pts(total), economy: pts(economy), research: pts(research), military: pts(military), lifeform: pts(lifeform) ?? { points: 0 } });
+    const split = splitMilitary({ total: pts(total2), economy: pts(economy), research: pts(research), military: pts(military), lifeform: pts(lifeform) ?? { points: 0 } });
     return split ? split.fleet : null;
   }
 
@@ -11026,9 +11030,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const marks = loadMarks(store.get(MARKS_KEY, null));
     const redraw = () => decorate(o, content);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-    const value = (total, cls = "") => {
-      const v = el2(doc, "span", `fut-g-dval${total >= big ? " big" : ""}${cls}`, formatUnits(total, locale));
-      v.title = total.toLocaleString(locale);
+    const value = (total2, cls = "") => {
+      const v = el2(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
+      v.title = total2.toLocaleString(locale);
       return v;
     };
     const picker = { doc, store, t, onChange: redraw };
@@ -11803,8 +11807,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const nav = perf?.getEntriesByType?.("navigation")?.[0];
     if (!nav || !(nav.responseStart > 0) || !(nav.requestStart > 0)) return null;
     const server = Math.max(0, Math.round(nav.responseStart - nav.requestStart));
-    const total = nav.loadEventEnd > 0 ? Math.max(0, Math.round(nav.loadEventEnd - nav.startTime)) : 0;
-    return { server, total };
+    const total2 = nav.loadEventEnd > 0 ? Math.max(0, Math.round(nav.loadEventEnd - nav.startTime)) : 0;
+    return { server, total: total2 };
   }
   function pingLevel(ms) {
     return ms < 400 ? "fresh" : ms < 1e3 ? "warm" : "old";
@@ -13305,9 +13309,9 @@ ${face("Future Nunito", nunito_700_default)}`;
       };
     });
   }
-  function raidWaves(total, loot, n = 3) {
+  function raidWaves(total2, loot, n = 3) {
     const waves = [];
-    let left = total;
+    let left = total2;
     for (let i = 0; i < n; i++) {
       const take = Math.floor(left * loot);
       waves.push(take);
@@ -14227,16 +14231,16 @@ td.spark-cell { width: 90px; }
     const head = el9("div", "fut-fresh-head");
     head.append(el9("b", "", t("fresh.title")), el9("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
     for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
-    const total = el9("span", `fut-fresh-total${s.netMsu < 0 ? " fut-neg" : ""}`);
-    total.append(el9("b", "", fmt(s.netMsu)), el9("small", "", "MSU"));
-    total.title = `${exact(s.netMsu)} MSU`;
+    const total2 = el9("span", `fut-fresh-total${s.netMsu < 0 ? " fut-neg" : ""}`);
+    total2.append(el9("b", "", fmt(s.netMsu)), el9("small", "", "MSU"));
+    total2.title = `${exact(s.netMsu)} MSU`;
     const close = el9("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
     close.append(icon(doc, "close", 12));
     close.addEventListener("click", () => panel.remove());
-    head.append(total, close);
+    head.append(total2, close);
     panel.append(timer2, head);
     const res = el9("div", "fut-fresh-res");
     for (const [key, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
@@ -14994,10 +14998,10 @@ ${key}`;
   }
   function planStatus(items, have, pending3, now) {
     if (!have) return { state: "unknown", lack: null };
-    const total = planTotal(items);
-    const now0 = missing(total, have);
+    const total2 = planTotal(items);
+    const now0 = missing(total2, have);
     if (!now0.metal && !now0.crystal && !now0.deuterium) return { state: "ready", lack: null };
-    const lack = missing(total, { metal: have.metal + pending3.metal, crystal: have.crystal + pending3.crystal, deuterium: have.deuterium + pending3.deuterium });
+    const lack = missing(total2, { metal: have.metal + pending3.metal, crystal: have.crystal + pending3.crystal, deuterium: have.deuterium + pending3.deuterium });
     if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
     return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
   }
@@ -15085,8 +15089,8 @@ ${key}`;
     return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
   }
   function accountGap(plan, account) {
-    const total = Object.values(plan).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
-    return { total, missing: account ? missing(total, account) : null };
+    const total2 = Object.values(plan).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
+    return { total: total2, missing: account ? missing(total2, account) : null };
   }
   var QUEUED_KEY = "plan.queued";
   function queueKindOf(id) {
@@ -15161,14 +15165,14 @@ ${key}`;
   };
   var FLYING = [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 218, 219];
   function fleetValue(body) {
-    let total = 0;
+    let total2 = 0;
     for (const id of FLYING) {
       const n = body.levels[String(id)] ?? 0;
       if (!n) continue;
       const c = rawCost(id, 1);
-      total += n * (c.metal + c.crystal + c.deuterium);
+      total2 += n * (c.metal + c.crystal + c.deuterium);
     }
-    return total;
+    return total2;
   }
   function applyPageShips(snapshot, bodyId, ships) {
     const body = snapshot.bodies.find((b) => b.id === bodyId);
@@ -15341,15 +15345,15 @@ ${key}`;
   function selectShips(fd, ships) {
     fd.resetShips();
     fd.resetCargo();
-    let total = 0;
+    let total2 = 0;
     for (const [id, n] of Object.entries(ships)) {
       if (n > 0) {
         fd.selectShip(Number(id), n);
-        total += n;
+        total2 += n;
       }
     }
     ourSelection.set(fd, selectionKey(fd));
-    return total;
+    return total2;
   }
   var handPicked = /* @__PURE__ */ new WeakMap();
   function clearOurSelection(fd) {
@@ -15367,7 +15371,16 @@ ${key}`;
     fd.cargoMetal = load.metal;
     fd.cargoCrystal = load.crystal;
     fd.cargoDeuterium = load.deuterium;
-    return load.metal + load.crystal + load.deuterium;
+    return { reserve: profile.reserve, order, cargo: load };
+  }
+  var total = (r) => r.metal + r.crystal + r.deuterium;
+  function reloadCargo(fd, loaded) {
+    const now = { metal: Number(fd.cargoMetal) || 0, crystal: Number(fd.cargoCrystal) || 0, deuterium: Number(fd.cargoDeuterium) || 0 };
+    const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+    if (!cargoUntouched(loaded.cargo, now, fd.deuteriumOnPlanet, fuel)) return null;
+    const next = loadCargo(fd, { reserve: loaded.reserve, save: null }, loaded.order);
+    fd.refresh();
+    return next;
   }
   function finish(fd, mission, ships, cargo) {
     fd.mission = mission;
@@ -15388,8 +15401,9 @@ ${key}`;
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = TRANSPORT;
-    const cargo = count2 > 0 ? loadCargo(fd, profile, settings.loadOrder) : 0;
-    return finish(fd, TRANSPORT, count2, cargo);
+    const loaded = count2 > 0 ? loadCargo(fd, profile, settings.loadOrder) : void 0;
+    const cargo = loaded ? total(loaded.cargo) : 0;
+    return { ...finish(fd, TRANSPORT, count2, cargo), loaded };
   }
   function prepareDeploy(fd, doc, profile, settings, target, hold) {
     profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collectDeploy", hold) };
@@ -15398,8 +15412,9 @@ ${key}`;
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = DEPLOY;
-    const cargo = count2 > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : 0;
-    return finish(fd, DEPLOY, count2, cargo);
+    const loaded = count2 > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : void 0;
+    const cargo = loaded ? total(loaded.cargo) : 0;
+    return { ...finish(fd, DEPLOY, count2, cargo), loaded };
   }
   function prepareFleetsave(fd, doc, base3, save, universe = {}) {
     const profile = { ...base3, reserve: base3.saveReserve ?? EMPTY_RESERVE };
@@ -15409,8 +15424,8 @@ ${key}`;
     setSpeedBar(fd, doc, save.speed);
     fd.mission = save.mission;
     if (save.mission === HOLD_MISSION) setHoldingTime(fd, doc, save.hold ?? 0);
-    const cargo = count2 > 0 ? loadCargo(fd, profile) : 0;
-    return finish(fd, save.mission, count2, cargo);
+    const loaded = count2 > 0 ? loadCargo(fd, profile) : void 0;
+    return { ...finish(fd, save.mission, count2, loaded ? total(loaded.cargo) : 0), loaded };
   }
   function setHoldingTime(fd, doc, hours) {
     fd.holdingTime = hours;
@@ -17568,6 +17583,20 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       true
     );
   }
+  function followSpeed(doc) {
+    const root = doc.documentElement;
+    if (root.dataset.futFollowSpeed) return;
+    root.dataset.futFollowSpeed = "1";
+    doc.addEventListener("click", (e) => {
+      if (!e.target?.closest?.("#speedPercentage")) return;
+      (doc.defaultView ?? globalThis).setTimeout(() => {
+        const state = pageState.get(doc);
+        const fd = getDispatcher();
+        if (!state?.loaded || !fd) return;
+        state.loaded = reloadCargo(fd, state.loaded) ?? void 0;
+      }, 0);
+    });
+  }
   function keepReserveOnLoadAll(o) {
     const { doc } = o;
     const root = doc.documentElement;
@@ -18069,7 +18098,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const out = readout(doc, t("fleet.readyHint"));
     state.say = out.say;
     const say = (msg, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
-    const report = (r, okKey, vars = {}) => r.ok ? say(t(okKey, { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), ...vars })) : say(t(r.reason ?? "fleet.err.noShips"), true);
+    const report = (r, okKey, vars = {}) => {
+      state.loaded = r.ok ? r.loaded : void 0;
+      return r.ok ? say(t(okKey, { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), ...vars })) : say(t(r.reason ?? "fleet.err.noShips"), true);
+    };
     const expUniverse = () => ({
       economySpeed: universeSpeed(doc),
       topScore: topScore(o.store),
@@ -18500,6 +18532,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     }
     if (fleet2) {
       fixSpeedBarTouch(doc);
+      followSpeed(doc);
       keepReserveOnLoadAll(o);
       markResourceReserve(o, profile.reserve.resources);
     }
@@ -19881,7 +19914,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     back: t("tour.back"),
     done: t("tour.done"),
     close: t("tour.close"),
-    count: (n, total) => t("tour.count", { n, total })
+    count: (n, total2) => t("tour.count", { n, total: total2 })
   });
   var seen = (d) => d.store.get(SEEN_KEY, {});
   var markSeen = (d, id) => d.store.set(SEEN_KEY, { ...seen(d), [id]: Date.now() });
@@ -21610,18 +21643,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return Math.min(d, 0.99);
   }
   function equipment(levels2, moon) {
-    let total = { ...ZERO_COST };
+    let total2 = { ...ZERO_COST };
     for (const [key, value] of Object.entries(levels2)) {
       const id = Number(key);
       const kind = techKind(id);
       if (!value || !kind) continue;
       if (kind === "unit") {
-        if (id >= 400 && id < 500) total = addCost(total, scaleCost(levelCost(id, 1), value));
+        if (id >= 400 && id < 500) total2 = addCost(total2, scaleCost(levelCost(id, 1), value));
       } else if (kind === "building" && (moon || !MOON_ONLY.has(id)) || kind === "lfBuilding" && !moon) {
-        total = addCost(total, rangeCost(id, 1, value));
+        total2 = addCost(total2, rangeCost(id, 1, value));
       }
     }
-    return { ...total, energy: 0 };
+    return { ...total2, energy: 0 };
   }
   var INVEST_KINDS = ["metal", "crystal", "deuterium", "lfBuilding", "lfResearch", "plasma", "astro"];
   function open(locked, planetId, id, level2) {
@@ -22203,16 +22236,16 @@ td.pos { color: var(--ok); }
   };
   var count = (n) => n < 1e6 ? n.toLocaleString(numLocale) : formatUnits(n, numLocale);
   function unitsValue2(b, ids) {
-    let total = 0;
+    let total2 = 0;
     let count2 = 0;
     for (const id of ids) {
       const n = level(b, id);
       if (!n) continue;
       const c = rawCost(id, 1);
-      total += n * (c.metal + c.crystal + c.deuterium);
+      total2 += n * (c.metal + c.crystal + c.deuterium);
       count2 += n;
     }
-    return { value: total, count: count2 };
+    return { value: total2, count: count2 };
   }
   var COMBAT = SHIPS.filter((id) => id !== 212 && id !== 217);
   function fleetValueOf(bodies) {
@@ -22394,8 +22427,8 @@ td.pos { color: var(--ok); }
       fr.append(h4("td", "name", t(opts.foot === "sum" ? "dash.total" : "dash.average")));
       for (const id of ids) {
         const values = bodies.map((b) => level(b, id));
-        const total = values.reduce((a, v) => a + v, 0);
-        fr.append(h4("td", "num mono", opts.foot === "sum" ? total ? count(total) : "·" : (total / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+        const total2 = values.reduce((a, v) => a + v, 0);
+        fr.append(h4("td", "num mono", opts.foot === "sum" ? total2 ? count(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
       }
       for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h4("td"));
       const tfoot = h4("tfoot");
@@ -22465,9 +22498,9 @@ td.pos { color: var(--ok); }
     const scale = h4("div", "scale");
     scale.append(h4("span", "", "0"), h4("span", "", fmt(scaleTop / 2)), h4("span", "", fmt(scaleTop)));
     prod.append(scale);
-    const total = h4("p", "prod-total");
-    total.append(h4("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
-    prod.append(total);
+    const total2 = h4("p", "prod-total");
+    total2.append(h4("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
+    prod.append(total2);
     const bySpecies = /* @__PURE__ */ new Map();
     for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
     if (bySpecies.size) {
@@ -22855,10 +22888,10 @@ td.pos { color: var(--ok); }
     return line;
   }
   var stepWhat = (ctx, m) => m.kind === "mine" ? ctx.o.t(`mine.${m.mine}`) : ctx.name(m.id);
-  function costTokens(ctx, total) {
+  function costTokens(ctx, total2) {
     const tokens2 = h4("span", "cost");
-    tokens2.setAttribute("aria-label", [`${ctx.fmt(total.metal)} M`, `${ctx.fmt(total.crystal)} C`, ...total.deuterium ? [`${ctx.fmt(total.deuterium)} D`] : []].join(" · "));
-    for (const [k, v] of [["m", total.metal], ["c", total.crystal], ["d", total.deuterium]]) {
+    tokens2.setAttribute("aria-label", [`${ctx.fmt(total2.metal)} M`, `${ctx.fmt(total2.crystal)} C`, ...total2.deuterium ? [`${ctx.fmt(total2.deuterium)} D`] : []].join(" · "));
+    for (const [k, v] of [["m", total2.metal], ["c", total2.crystal], ["d", total2.deuterium]]) {
       if (!v) continue;
       const tk = h4("span", "");
       tk.append(resToken(document, k, 12), document.createTextNode(ctx.fmt(v)));
@@ -22895,9 +22928,9 @@ td.pos { color: var(--ok); }
       if (done) where.append(h4("span", "inv-done", t("dash.doneCount", { done, count: n })));
     } else where.append(h4("span", "inv-account", t("dash.account")));
     row2.append(where);
-    const total = groupTotal(g);
+    const total2 = groupTotal(g);
     const cost = h4("div", "inv-cost");
-    for (const [k, v] of [["m", total.metal], ["c", total.crystal], ["d", total.deuterium]]) {
+    for (const [k, v] of [["m", total2.metal], ["c", total2.crystal], ["d", total2.deuterium]]) {
       const cell = h4("span", `inv-res ${k}`);
       if (v) {
         cell.append(resToken(document, k, 12), h4("span", "", ctx.fmt(v)));
@@ -23383,18 +23416,18 @@ td.pos { color: var(--ok); }
         c.textContent = n ? ctx.fmt(r.crystal) : "·";
         d.textContent = n ? ctx.fmt(r.deuterium) : "·";
       }
-      const total = scrapReturn(amounts, scrapRate);
-      totalCells[0].textContent = ctx.fmt(total.metal);
-      totalCells[1].textContent = ctx.fmt(total.crystal);
-      totalCells[2].textContent = ctx.fmt(total.deuterium);
-      msuCell.textContent = `${ctx.fmt(msu2(total))} MSU`;
-      const fit = storageAfter(storeBody, ctx.o.now, total);
+      const total2 = scrapReturn(amounts, scrapRate);
+      totalCells[0].textContent = ctx.fmt(total2.metal);
+      totalCells[1].textContent = ctx.fmt(total2.crystal);
+      totalCells[2].textContent = ctx.fmt(total2.deuterium);
+      msuCell.textContent = `${ctx.fmt(msu2(total2))} MSU`;
+      const fit = storageAfter(storeBody, ctx.o.now, total2);
       RES4.forEach((k, i) => {
         const f = fit[k];
         const cell = storeCells[i];
         cell.classList.remove("over");
         cell.removeAttribute("title");
-        if (!total[k] || !f.cap) cell.textContent = "";
+        if (!total2[k] || !f.cap) cell.textContent = "";
         else if (f.after <= f.cap) cell.textContent = t("dash.storeFits", { after: ctx.fmt(f.after), cap: ctx.fmt(f.cap) });
         else {
           cell.classList.add("over");
@@ -23578,10 +23611,10 @@ td.pos { color: var(--ok); }
   }
   function readEnergyProduction(root) {
     const value = root.querySelector(".information li.energy_production .value");
-    const total = num4(value?.getAttribute("data-value"));
-    if (!value || total === null) return null;
+    const total2 = num4(value?.getAttribute("data-value"));
+    if (!value || total2 === null) return null;
     return {
-      total,
+      total: total2,
       count: num4(root.querySelector(".information .amount")?.getAttribute("data-value")) ?? 0,
       next: num4(value.querySelector(".bonus")?.getAttribute("data-value"))
     };
@@ -24279,9 +24312,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       let to = start2.level;
       const draw = () => {
         const one = levelCost(details.id, to, start2.discount);
-        const total = rangeCost(details.id, start2.level, to, start2.discount);
+        const total2 = rangeCost(details.id, start2.level, to, start2.discount);
         const have = o.have();
-        const gap = missing(total, have ?? { metal: 0, crystal: 0, deuterium: 0 });
+        const gap = missing(total2, have ?? { metal: 0, crystal: 0, deuterium: 0 });
         const plan = loadPlan(o.store);
         let planned = true;
         for (let l = start2.level; l <= to; l++) planned && (planned = inPlan(plan, o.bodyId, details.id, l));
@@ -24335,7 +24368,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         if (levelLabel) levelLabel.textContent = `${start2.level - 1} → ${to}`;
         const view2 = {
           heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start2.level - 1, to }), t("tech.colMissing")],
-          cols: [{ cost: one }, { cost: total, cls: "fut-tp-sum" }, { cost: gap, short: true }]
+          cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
         const row2 = el8(doc, "div", "fut-tp-chips");
         if (details.durationMs) {
@@ -24372,7 +24405,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const gain = iasProduction(to, eco) - from;
           row2.append(chip(doc, "", t("tech.iasShort", { v: formatUnits(gain, locale) }), t("tech.ias", { from: groupInt(from, locale), to: groupInt(from + gain, locale), level: to }), "fut-tp-ias"));
         }
-        const pack = packChip(o, total, have === null ? null : gap);
+        const pack = packChip(o, total2, have === null ? null : gap);
         if (pack) row2.append(pack);
         if (start2.discount > 5e-4) row2.append(chip(doc, "", t("tech.discountShort", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
         box.replaceChildren(grid(o, view2, have !== null), row2);
@@ -24394,11 +24427,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const draw = () => {
         const n = amountOf2();
         const one = levelCost(details.id, 1, discount2);
-        const total = scaleCost(one, n);
+        const total2 = scaleCost(one, n);
         const have = o.have();
-        const gap = missing(total, have ?? { metal: 0, crystal: 0, deuterium: 0 });
+        const gap = missing(total2, have ?? { metal: 0, crystal: 0, deuterium: 0 });
         const add = button2(doc, added ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", added ? ICON.check : ICON.plus, t("tech.addUnits", { n: n.toLocaleString(locale) }), () => {
-          const item = { id: details.id, amount: n, name: details.name, cost: total, added: Date.now() };
+          const item = { id: details.id, amount: n, name: details.name, cost: total2, added: Date.now() };
           o.store.set(PLAN_KEY, addToPlan(loadPlan(o.store), o.bodyId, [item]));
           o.onPlanChange?.();
           added = true;
@@ -24411,7 +24444,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         else tools.replaceChildren(amount, add);
         const view2 = {
           heads: [t("tech.colOne"), `×${n < 1e4 ? n.toLocaleString(locale) : formatUnits(n, locale)}`, t("tech.colMissing")],
-          cols: [{ cost: one }, { cost: total, cls: "fut-tp-sum" }, { cost: gap, short: true }]
+          cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
         const row2 = el8(doc, "div", "fut-tp-chips");
         if (details.durationMs) row2.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t("tech.time")));
@@ -24420,7 +24453,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const sat = satelliteChip(o, 0, details.amountInput);
           if (sat) row2.append(sat);
         }
-        const pack = packChip(o, total, have === null ? null : gap);
+        const pack = packChip(o, total2, have === null ? null : gap);
         if (pack) row2.append(pack);
         box.replaceChildren(grid(o, view2, have !== null), row2);
       };
@@ -24664,7 +24697,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return { metal: s.metal + p.metal, crystal: s.crystal + p.crystal, deuterium: s.deuterium + p.deuterium };
       }, { metal: 0, crystal: 0, deuterium: 0 });
       const account = accountResources(o.snapshot?.bodies ?? [], stock2, inFlight);
-      const { total, missing: missing2 } = accountGap(withQueued(plan, queued2), account);
+      const { total: total2, missing: missing2 } = accountGap(withQueued(plan, queued2), account);
       const groups = groupByTech(plan, haveOf);
       const head = h5("div", "head");
       const titles = h5("div", "titles");
@@ -24711,7 +24744,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       };
       const covered = missing2 && missing2.metal + missing2.crystal + missing2.deuterium === 0;
       kpis.append(
-        kpi(t("plan.grandTotal"), total, ""),
+        kpi(t("plan.grandTotal"), total2, ""),
         kpi(t("plan.account"), account, "", account ? t("plan.accountNote") : t("plan.accountUnknown")),
         covered ? kpi(t("plan.accountCovered"), null, "ok") : kpi(t("plan.accountMissing"), missing2, "warn")
       );
@@ -24837,7 +24870,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         } else rows.push({ id: item.id, name: item.name, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index] });
       });
       const scope = chosen.size ? items.filter((_, i) => chosen.has(i)) : items;
-      const total = items.reduce((sum, i) => ({ metal: sum.metal + i.cost.metal, crystal: sum.crystal + i.cost.crystal, deuterium: sum.deuterium + i.cost.deuterium, energy: 0 }), { metal: 0, crystal: 0, deuterium: 0, energy: 0 });
+      const total2 = items.reduce((sum, i) => ({ metal: sum.metal + i.cost.metal, crystal: sum.crystal + i.cost.crystal, deuterium: sum.deuterium + i.cost.deuterium, energy: 0 }), { metal: 0, crystal: 0, deuterium: 0, energy: 0 });
       const gapAll = have ? planMissing(items, have) : null;
       const gap = have ? planMissing(scope, have) : null;
       const short = gap ? gap.metal + gap.crystal + gap.deuterium : 0;
@@ -24891,7 +24924,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chips.append(caret);
       }
       if (numbers === "gap" && gapAll) top.append(name, chips, ...triple(gapAll, gapAll));
-      else top.append(name, chips, ...triple(total, gapAll));
+      else top.append(name, chips, ...triple(total2, gapAll));
       const acts = h5("div", "acts");
       const p = pendingOf(bodyId);
       const onWay = p.metal + p.crystal + p.deuterium > 0;
@@ -25279,7 +25312,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const outs = h6("div", "card");
       outs.append(h6("h3", "", `${t("exp.outcomes")}${suffix}`));
       const rows = ORDER.filter((k) => fs.outcomes[k]).sort((a, b) => (fs.outcomes[b] ?? 0) - (fs.outcomes[a] ?? 0));
-      const total = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
+      const total2 = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
       const top1 = Math.max(1, ...rows.map((k) => fs.outcomes[k] ?? 0));
       if (!rows.length) outs.append(h6("p", "empty", t("exp.noneHere")));
       const list = h6("div", "outs");
@@ -25290,7 +25323,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         fill.style.width = `${n / top1 * 100}%`;
         fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
         track.append(fill);
-        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", (n / total).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
       }
       if (rows.length) outs.append(list);
       const sized = fs.sizes[0] + fs.sizes[1] + fs.sizes[2];
@@ -25690,21 +25723,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         parts.push(kpis);
         const outs = h6("div", "card");
         outs.append(h6("h3", "", t("exp.outcomes")));
-        const total = Object.values(s.outcomes).reduce((a, b) => a + (b ?? 0), 0) || 1;
+        const total2 = Object.values(s.outcomes).reduce((a, b) => a + (b ?? 0), 0) || 1;
         const bar = h6("div", "bar");
         const legend = h6("div", "legend");
         for (const key of ORDER) {
           const n = s.outcomes[key];
           if (!n) continue;
           const seg = h6("span");
-          seg.style.width = `${n / total * 100}%`;
+          seg.style.width = `${n / total2 * 100}%`;
           seg.style.background = OUTCOME_COLORS[key] ?? OUTCOME_COLORS.unknown;
           seg.title = `${t(`msg.out.${key}`)}: ${n}`;
           bar.append(seg);
           const row2 = h6("div");
           const dot = h6("span", "dot");
           dot.style.background = OUTCOME_COLORS[key] ?? OUTCOME_COLORS.unknown;
-          row2.append(dot, h6("span", "", t(`msg.out.${key}`)), h6("span", "n", n.toLocaleString(locale)), h6("span", "pct", (n / total).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+          row2.append(dot, h6("span", "", t(`msg.out.${key}`)), h6("span", "n", n.toLocaleString(locale)), h6("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
           legend.append(row2);
         }
         outs.append(bar, legend);
@@ -25907,17 +25940,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       refreshSide();
     }
     const fmt = (n) => formatUnits(n, locale);
-    const total = hs.category === "points";
+    const total2 = hs.category === "points";
     const now = o.now?.() ?? Date.now();
     doc.querySelector(".fut-hs-note")?.remove();
-    if (total && !ptreSeen.has(store) && o.guard) {
+    if (total2 && !ptreSeen.has(store) && o.guard) {
       ptreSeen.set(store, null);
       void ptreRanks({ guard: o.guard, store, host: doc.location.host, now }).then((r) => {
         ptreSeen.set(store, r);
       }).catch(() => {
       }).finally(() => decorateHighscore(o));
     }
-    const snap = total ? ptreSeen.get(store) ?? null : null;
+    const snap = total2 ? ptreSeen.get(store) ?? null : null;
     const since = snap ? new Date(snap.at).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
     const head = doc.querySelector("#ranks thead .score, #ranks tr:first-child > .score");
     head?.querySelector(".fut-hs-age")?.remove();
@@ -26335,7 +26368,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   function readMissionCard(card, words) {
     const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
     const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
-    const [incoming, total] = (/(\d+)\s*\/\s*(\d+)/.exec(clean(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
+    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
     const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean(x.textContent));
     return {
       id: card.getAttribute("data-space-object-id") ?? "",
@@ -26349,7 +26382,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       })(),
       possible: readRewards(card, ".possibleRewardsCell .rewardLine", words),
       incoming: incoming || 0,
-      total: total || 0,
+      total: total2 || 0,
       seconds: Number(card.querySelector('[id^="despawn_"]')?.getAttribute("data-seconds")) || 0,
       level: parseNumber(card.querySelector(".missionLevel")?.textContent),
       stars: card.querySelectorAll(".missionDifficultyStars img").length,

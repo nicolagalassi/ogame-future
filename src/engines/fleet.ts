@@ -547,6 +547,15 @@ export function cargoLoad(onPlanet: Resources, reserve: Reserve, fuel: number, c
   return out;
 }
 
+/**
+ * Whether the cargo on the form is still the one Future loaded: the same, or the same with the deuterium cut
+ * by the game to what is left after a higher fuel. A cargo changed by the player is not loaded again.
+ */
+export function cargoUntouched(loaded: Resources, now: Resources, deuteriumHere: number, fuel: number): boolean {
+  if (now.metal !== loaded.metal || now.crystal !== loaded.crystal) return false;
+  return now.deuterium === loaded.deuterium || now.deuterium === Math.max(0, Math.min(loaded.deuterium, Math.floor(deuteriumHere - fuel)));
+}
+
 /** Order in which the three resources fill the cargo. */
 export type LoadOrder = ('metal' | 'crystal' | 'deuterium')[];
 /** The game's own order (deuterium, crystal, metal). */

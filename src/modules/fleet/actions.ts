@@ -29,6 +29,9 @@ import {
   type ResourcePick,
   type ShipStock,
   HOLD_MISSION,
+  cargoUntouched,
+  type LoadOrder,
+  type Reserve,
 } from '../../engines/fleet';
 import type { Resources } from '../../data/account-info';
 import { halfSpeedSteps, pageWindow, shipCapacity, shipsOnPlanet, type FleetDispatcher } from '../../data/fleet-dispatcher';
@@ -55,6 +58,15 @@ export interface PrepareResult {
   reason?: string;
   ships: number;
   cargo: number;
+  /** The cargo loaded above a reserve: page 2 loads it again when the speed changes the fuel (reloadCargo). */
+  loaded?: LoadedCargo;
+}
+
+/** What a preparation loaded and how: the reserve kept home and the order the resources fill the hold. */
+export interface LoadedCargo {
+  reserve: Reserve;
+  order?: LoadOrder;
+  cargo: Resources;
 }
 
 const TRANSPORT = 3;
@@ -141,12 +153,30 @@ export function clearOurSelection(fd: FleetDispatcher): boolean {
 }
 
 /** Loads cargo after ships, target and speed are set (fuel depends on all three). */
-function loadCargo(fd: FleetDispatcher, profile: FleetProfile, order?: FleetSettings['loadOrder']): number {
+/** Loads what is here above the reserve, after the fuel at the speed now set; returns what it loaded. */
+function loadCargo(fd: FleetDispatcher, profile: FleetProfile, order?: FleetSettings['loadOrder']): LoadedCargo {
   const load = cargoLoad(onPlanet(fd), profile.reserve, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity(), order);
   fd.cargoMetal = load.metal;
   fd.cargoCrystal = load.crystal;
   fd.cargoDeuterium = load.deuterium;
-  return load.metal + load.crystal + load.deuterium;
+  return { reserve: profile.reserve, order, cargo: load };
+}
+
+const total = (r: Resources) => r.metal + r.crystal + r.deuterium;
+
+/**
+ * The speed changed on page 2 (Nicola, 2026-12-08: after Fleetsave, a new speed left a little more or less than
+ * the reserve): the fuel is not the same, so the same reserve is loaded again with it. Only while the cargo is
+ * still the one Future loaded; a cargo changed by hand stays. Returns the new load, or null when it stopped
+ * following (changed by hand). COMPLIANCE: only the form's cargo fields change; the player still sends.
+ */
+export function reloadCargo(fd: FleetDispatcher, loaded: LoadedCargo): LoadedCargo | null {
+  const now = { metal: Number(fd.cargoMetal) || 0, crystal: Number(fd.cargoCrystal) || 0, deuterium: Number(fd.cargoDeuterium) || 0 };
+  const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+  if (!cargoUntouched(loaded.cargo, now, fd.deuteriumOnPlanet, fuel)) return null;
+  const next = loadCargo(fd, { reserve: loaded.reserve, save: null }, loaded.order);
+  fd.refresh();
+  return next;
 }
 
 function finish(fd: FleetDispatcher, mission: number, ships: number, cargo: number): PrepareResult {
@@ -185,8 +215,9 @@ export function prepareTransport(
   setTarget(fd, doc, target);
   setSpeedBar(fd, doc, settings.transportSpeed);
   fd.mission = TRANSPORT;
-  const cargo = count > 0 ? loadCargo(fd, profile, settings.loadOrder) : 0;
-  return finish(fd, TRANSPORT, count, cargo);
+  const loaded = count > 0 ? loadCargo(fd, profile, settings.loadOrder) : undefined;
+  const cargo = loaded ? total(loaded.cargo) : 0;
+  return { ...finish(fd, TRANSPORT, count, cargo), loaded };
 }
 
 /**
@@ -207,8 +238,9 @@ export function prepareDeploy(
   setTarget(fd, doc, target);
   setSpeedBar(fd, doc, settings.transportSpeed);
   fd.mission = DEPLOY;
-  const cargo = count > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : 0;
-  return finish(fd, DEPLOY, count, cargo);
+  const loaded = count > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : undefined;
+  const cargo = loaded ? total(loaded.cargo) : 0;
+  return { ...finish(fd, DEPLOY, count, cargo), loaded };
 }
 
 export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: FleetProfile, save: FleetsaveProfile, universe: { systems?: number; donut?: boolean } = {}): PrepareResult {
@@ -222,8 +254,8 @@ export function prepareFleetsave(fd: FleetDispatcher, doc: Document, base: Fleet
   fd.mission = save.mission;
   // Stazionamento: the hours chosen (0 unless set), else the game's own 1 h would go.
   if (save.mission === HOLD_MISSION) setHoldingTime(fd, doc, save.hold ?? 0);
-  const cargo = count > 0 ? loadCargo(fd, profile) : 0;
-  return finish(fd, save.mission, count, cargo);
+  const loaded = count > 0 ? loadCargo(fd, profile) : undefined;
+  return { ...finish(fd, save.mission, count, loaded ? total(loaded.cargo) : 0), loaded };
 }
 
 /**
