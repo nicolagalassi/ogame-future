@@ -13701,7 +13701,8 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 /* Fingers: taller rows on phones and touch screens. */
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
-  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 20px; min-height: 20px; }
+  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
+  #fut-spypanel .fut-sp-h { min-height: 32px; }
   #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
 }
 @media (max-width: 640px) {
@@ -13881,7 +13882,7 @@ td.spark-cell { width: 90px; }
   var VIEW_KEY2 = "spy.view";
   var SPY_SHARED_KEY = "spy.shared";
   var COLS = ["age", "act", "coords", "target", "loot", "fleet", "def"];
-  var WIDTH = { age: "36px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
+  var WIDTH = { age: "40px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
   var RIGHT = ["loot", "fleet", "def"];
   var DEFAULT_VIEW = { sort: "loot", desc: true, cols: COLS, hideDefended: false, inactiveOnly: false, open: true };
   var expanded = /* @__PURE__ */ new Set();
@@ -20652,7 +20653,9 @@ ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
 .fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
-.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); font-size: 0.92em; }
+/* One size on the row (11px), inherited: set on name and label too it shrank three times over (9px). */
+.fut-totals .fut-flyrow { font-size: 11px; }
+.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); }
 .fut-totals .fut-flyrow .fut-tnum { color: var(--text-2); font-size: 13px; }
 
 /* Moon: its own tile on the right of the same row. */

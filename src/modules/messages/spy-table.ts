@@ -38,7 +38,7 @@ export const SPY_SHARED_KEY = 'spy.shared';
 /** Columns the player can sort and move; the row number and the actions stay at the ends. */
 export type ColKey = 'age' | 'act' | 'coords' | 'target' | 'loot' | 'fleet' | 'def';
 export const COLS: ColKey[] = ['age', 'act', 'coords', 'target', 'loot', 'fleet', 'def'];
-const WIDTH: Record<ColKey, string> = { age: '36px', act: '28px', coords: '74px', target: 'minmax(0, 1fr)', loot: '62px', fleet: '56px', def: '50px' };
+const WIDTH: Record<ColKey, string> = { age: '40px', act: '28px', coords: '74px', target: 'minmax(0, 1fr)', loot: '62px', fleet: '56px', def: '50px' };
 const RIGHT: ColKey[] = ['loot', 'fleet', 'def'];
 
 export interface View {

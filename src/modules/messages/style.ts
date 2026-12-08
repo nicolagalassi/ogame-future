@@ -275,7 +275,8 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 /* Fingers: taller rows on phones and touch screens. */
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
-  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 20px; min-height: 20px; }
+  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
+  #fut-spypanel .fut-sp-h { min-height: 32px; }
   #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
 }
 @media (max-width: 640px) {

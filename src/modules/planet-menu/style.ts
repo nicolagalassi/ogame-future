@@ -183,7 +183,9 @@ ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
 .fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
-.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); font-size: 0.92em; }
+/* One size on the row (11px), inherited: set on name and label too it shrank three times over (9px). */
+.fut-totals .fut-flyrow { font-size: 11px; }
+.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); }
 .fut-totals .fut-flyrow .fut-tnum { color: var(--text-2); font-size: 13px; }
 
 /* Moon: its own tile on the right of the same row. */
