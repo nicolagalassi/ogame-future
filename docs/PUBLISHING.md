@@ -1,6 +1,9 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 400 000 byte.
+Stato al 2026-12-08 (1.17.1). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 650 000 byte
+(`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
+riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
+Informativa privacy: `docs/PRIVACY.md`.
 
 ## Nome
 
@@ -23,17 +26,22 @@ Stato al 2026-12-01 (0.3.216). Decisioni di Nicola: nome pubblico **Future for O
    (`ogapi@faw-kes.de`), poi guard + livello data + tabella dati del README in una modifica sola.
 2. **Aree grigie: approvazione scritta di un ToolDev** (§3), una per una, elenco sotto.
 3. **Richiesta di toleration** (§5) sul forum OGame Origin («Tool Submission Guidelines»), con la dichiarazione di
-   conformità e la bozza sotto. Niente store di estensioni prima della toleration.
+   conformità e la bozza sotto. **Insieme** si caricano l'estensione su Chrome Web Store e AMO: un ToolDev ha
+   confermato a Nicola (2026-12-08) che le revisioni degli store possono partire durante l'attesa. È un'eccezione
+   ad AGENTS.md §5 per Future; se la toleration viene negata, le schede si ritirano.
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
-5. **Dopo la toleration:** release su GitHub con changelog, schermate, eventuale scheda su Greasy Fork/OpenUserJS
-   (stesso `@updateURL`), stato aggiornato nel README; poi l'estensione negli store (sezione sotto).
+5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
+   `@updateURL`/`@downloadURL` verso sé; OpenUserJS è una scelta aperta, `docs/STORE-LISTING.md`), stato aggiornato
+   nel README; l'estensione negli store è già partita al passo 3.
+
+Gli account (Chrome Web Store, AMO, Greasy Fork) si possono aprire subito: aprirli non pubblica niente.
 
 ## Estensione per Chrome e Firefox
 
 Stesso codice dello userscript: `npm run build:extension` scrive `dist/extension/` (non versionata) con
 `future.js` (= `dist/future.user.js`, stessi controlli), `bridge.js`, `manifest.json` (MV3, una cartella per
-tutti e due i browser) e le icone (`src/extension/icons/`, ritagliate dal logo `docs/brand/future-logo.png`: 128 e 48 con
+tutti e due i browser), le licenze (`LICENSE`, `NOTICE`, i tre testi OFL dei font) e le icone (`src/extension/icons/`, ritagliate dal logo `docs/brand/future-logo.png`: 128 e 48 con
 l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo userscript mostra la 48 in Tampermonkey (`@icon`).
 
 - **Come gira.** Future nel mondo della pagina (`"world": "MAIN"`), come lo userscript: chiama le funzioni del
@@ -54,20 +62,32 @@ l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo us
   Firefox › «Carica componente aggiuntivo temporaneo» › `dist/extension/manifest.json`. Controllare: menu pianeti,
   plancia, flotta (Ripeti, jumpgate), M in galassia, Orion, una modifica salvata che si vede in un'altra scheda,
   console senza `[Future] no storage`. **Mai provato in un browser al 2026-12-01.**
-- **Controllo.** `npx web-ext lint -s dist/extension`: 0 errori; 39 avvisi `innerHTML` in `future.js` (il
+- **Controllo.** `npx web-ext lint -s dist/extension`: 0 errori; 43 avvisi `innerHTML` in `future.js` (2026-12-08) (il
   revisore AMO può chiedere come sono protetti i valori).
-- **Zip.** `npx web-ext build -s dist/extension -a dist --overwrite-dest` (vale per tutti e due gli store).
+- **Zip.** Dopo il commit: `npm run build:extension && npm run package:extension` scrive in `dist/` (non versionati)
+  `future-for-ogame-<versione>.zip` (lo stesso per tutti e due gli store) e `future-for-ogame-<versione>-source.zip`
+  (`git archive HEAD`, il sorgente per AMO). Con modifiche non committate si ferma.
 
-**Prima di caricare negli store (solo dopo la toleration, §5):**
+**Prima di caricare negli store (insieme alla richiesta di toleration, passo 3):**
 
-1. **Aperto: PTRE in `data_collection_permissions`.** Oggi `required: ["none"]`. PTRE riceve dati solo dopo che il
-   giocatore salva la sua team key: va deciso se dichiararlo come categoria `optional` (es. `websiteContent`), che
-   in Firefox chiede poi un permesso a runtime, o come altro. Blocca l'invio ad AMO, non la prova.
-2. **Chrome Web Store:** account sviluppatore (5 $ una tantum, dichiarazione commerciante UE), informativa
-   privacy pubblica (dalla tabella «Your data» del README), scheda d'uso dei dati, schermate 1280×800, icona 128.
+1. **Deciso (Nicola, 2026-12-08): obbligatorio, `required: ["websiteContent", "authenticationInfo"]`** (la team
+   key è una credenziale che parte verso PTRE). Le strade valutate erano queste.
+   **PTRE in `data_collection_permissions`.** Prima era `required: ["none"]`, ma con la team key Future invia a
+   PTRE rapporti e galassia (categoria Firefox `websiteContent`). Strade:
+   - `required: ["websiteContent"]`: una riga nel manifest; Firefox lo mostra all'installazione a tutti, anche a
+     chi non userà mai PTRE.
+   - `optional: ["websiteContent"]` (con `required: ["none"]`): il consenso si chiede quando il giocatore salva la
+     key. `permissions.request` però non esiste negli script di contenuto (MDN, «Content scripts»): servono uno
+     script di background e un messaggio dal ponte, o una pagina dell'estensione con il pulsante. Lavoro vero.
+   - Niente PTRE con team key nell'estensione (come già per OStats Sync): resta `none`; la classifica pubblica
+     resta, perché non porta dati del giocatore.
+   Chrome non ha l'equivalente nel manifest: lo dichiara la scheda «Uso dei dati» (`docs/STORE-LISTING.md`).
+2. **Chrome Web Store:** account sviluppatore (registrazione una tantum a pagamento, dichiarazione commerciante UE),
+   informativa privacy pubblica (`docs/PRIVACY.md`), scheda d'uso dei dati, schermate 1280×800, icona 128: tutto in
+   `docs/STORE-LISTING.md`, tranne le schermate da fare in gioco.
 3. **AMO (Firefox):** gratis; `gecko.id` già nel manifest; il pacchetto è generato da esbuild, quindi va caricato
-   anche il sorgente con istruzioni di build (README: `npm ci && npm run build:extension`, Node e npm usati,
-   `package-lock.json`); il revisore ricostruisce e confronta.
+   anche il sorgente (`-source.zip`) con le istruzioni di build (note per il revisore in `docs/STORE-LISTING.md`:
+   `npm ci && npm run build:extension`, Node e npm usati, `package-lock.json`); il revisore ricostruisce e confronta.
 4. Firefox per Android: dichiarato nel manifest (`gecko_android`), **mai provato**.
 5. Aggiornamenti: dagli store (nuova versione caricata a mano), non da `@updateURL`.
 
@@ -86,6 +106,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | 6 | Elenco eventi letto con una richiesta al caricamento (non prima di 10 s dalla precedente) | `data/events.ts` | OGLight, **non verificato** |
 | 7 | Scheda giocatore al posto del tooltip del gioco sul nome in galassia (azioni del gioco copiate) | `player-card`, `galaxy` | OGLight (sostituisce il contenuto) |
 | 8 | PTRE con team key: invii su clic, «Invii mentre giochi» spento di default | `data/ptre.ts`, `docs/PTRE.md` | tabella di compatibilità PTRE di OGLight |
+| 9 | OStats Sync (solo userscript), dopo che il giocatore collega il suo account OStats: rapporti su clic, pianeti di un giocatore all'apertura della scheda (non prima di 2 minuti), note e ore su clic | `data/ostats-sync.ts`, `core/guard.ts` | OGLight si collega allo stesso servizio (dal commento in `guard.ts`), **non verificato** |
 
 ## Autoverifica §7
 
@@ -119,11 +140,13 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 > Network: every request goes through one guard. Background requests happen only on page load (accountInfo once per
 > session, the page's event list and production queues), the rest only from what the player clicks or opens. No timers
 > or polling, no `cp=` in background requests, no automatic notifications. Data stays in the browser; PTRE receives the
-> player's data only with the player's team key (sending while playing is off by default).
+> player's data only with the player's team key (sending while playing is off by default), and OStats Sync (userscript
+> only) only after the player connects their own OStats account.
 >
 > Future is also built, from the same source, as a browser extension for Chrome and Firefox (Manifest V3): the
 > same code runs in the page, and a small bridge keeps its data in the extension's storage, with no network. We ask
-> that the toleration cover both forms; no store release before your answer.
+> that the toleration cover both forms. As a ToolDev confirmed we could, the extension is being submitted to the
+> Chrome Web Store and Firefox Add-ons while this request is reviewed; if the toleration is refused, we withdraw it.
 >
 > We would like your approval on these points, several of which follow OGLight: [table above].
 > Question: Future reads the universe's public API files (players/highscore/serverData/playerData.xml) directly from

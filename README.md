@@ -29,13 +29,14 @@ Future is built against the OGame team's tool rules ([AGENTS.md](AGENTS.md)):
 
 ## Your data
 
-Everything Future stores stays in your browser, in Tampermonkey's storage. Backup and restore use a file you save yourself. A few calls go to other servers:
+Everything Future stores stays in your browser, in Tampermonkey's storage (or the extension's storage). Backup and restore use a file you save yourself. Future has no server of its own and no analytics. A few calls go to other servers:
 
 | Where | What is sent | When |
 |---|---|---|
 | Your universe's public OGame API (`players.xml`, `highscore.xml`, `serverData.xml`, `playerData.xml`) | Nothing of yours. These are the public files for your universe. | When a page loads, or when you open a player's card; results are cached |
 | [PTRE](https://ptre.chez.gg) rankings | Your universe's country and number | On the highscore page, at most every 6 hours |
 | PTRE with your team key | Spy reports you choose to share. With "Send while you play" turned on, also the galaxy systems the game shows you, the activity of players you follow and counter-espionage reports | Only after you save a team key. Shared reports go on your click; "Send while you play" is a separate switch, off by default |
+| [OStats Sync](https://sync.ostats.eu) (userscript only) | Once you connect your own OStats account: this game account (universe, nickname, player id) and a token for this device; spy reports you choose to send to your teams. Future also asks for a player's planets known to your teams, your teams' target notes and a player's hours of activity (with your browser's time zone) | Only after you connect it in Settings. Connecting, sending, notes and hours go on your click; a player's planets are read when you open that player's card, not again within two minutes |
 | Battle simulators (Osims, OGame Simulator), ostats.eu | Whatever the link carries, such as a report's fleets | Only when you click the link, which opens a new tab |
 
 ## Install
@@ -43,7 +44,7 @@ Everything Future stores stays in your browser, in Tampermonkey's storage. Backu
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [`dist/future.user.js`](https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js) and confirm the install. Tampermonkey checks for updates on its own.
 
-A browser extension for Chrome and Firefox is built from the same source (`npm run build:extension`). It goes to the extension stores only after the OGame team's toleration. Data does not move between the two forms on its own: use Settings › Backup in one and restore it in the other.
+A browser extension for Chrome and Firefox is built from the same source (`npm run build:extension`). It goes to the extension stores together with the request for the OGame team's toleration. Data does not move between the two forms on its own: use Settings › Backup in one and restore it in the other.
 
 Report problems in [Issues](https://github.com/nicolagalassi/ogame-future/issues).
 
@@ -53,7 +54,7 @@ Future is free and has no ads. If it helps you, you can buy me a coffee on [Ko-f
 
 ## Credits and licence
 
-MIT, © 2026 Nicola Galassi. Some parts are derived from [OGLight](https://openuserjs.org/users/nullNaN), © 2019 Oz, MIT. The script includes Barlow Semi Condensed, © 2017 The Barlow Project Authors, SIL Open Font License 1.1. See [LICENSE](LICENSE).
+MIT, © 2026 Nicola Galassi: see [LICENSE](LICENSE). Some parts are derived from [OGLight](https://openuserjs.org/users/nullNaN), © 2019 Oz, MIT. The script includes the fonts Barlow Semi Condensed (© 2017 The Barlow Project Authors), Rajdhani (© 2014 Indian Type Foundry) and Nunito (© 2014 The Nunito Project Authors), all under the SIL Open Font License 1.1. The full list is in [NOTICE](NOTICE); the privacy policy is in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## For developers
 

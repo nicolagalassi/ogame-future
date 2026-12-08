@@ -1,8 +1,9 @@
 // Builds dist/extension/: Future as a browser extension (Manifest V3, one folder for Chrome and Firefox).
 // Run after scripts/build.mjs: future.js is dist/future.user.js as it is (same bundle, same checks in
 // constraints.mjs dist), the bridge is built here. NOT minified (AGENTS.md §0, AMO source review).
-// COMPLIANCE: AGENTS.md §5 — no extension-store release before the OGame team's toleration (docs/PUBLISHING.md).
-// Zip for the stores: `npx web-ext build -s dist/extension -a dist --overwrite-dest` (see docs/PUBLISHING.md).
+// COMPLIANCE: AGENTS.md §5 — store review only together with the toleration request (a ToolDev's go-ahead, 2026-12-08;
+// docs/PUBLISHING.md); if the toleration is refused, the listings are withdrawn.
+// Zips for the stores (package and, for AMO, the source): npm run package:extension (scripts/package-extension.mjs).
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -28,6 +29,17 @@ await build({
 const SIZES = [16, 32, 48, 128];
 for (const size of SIZES) copyFileSync(`src/extension/icons/icon-${size}.png`, `${OUT}/icons/icon-${size}.png`);
 const icons = Object.fromEntries(SIZES.map((size) => [String(size), `icons/icon-${size}.png`]));
+
+// Licences travel with the package: MIT for Future and OGLight's parts, OFL for the three fonts inside future.js
+// (the OFL asks for its text next to every copy of the font). The list of what is bundled is in NOTICE.
+const LICENCES = {
+  LICENSE: 'LICENSE',
+  NOTICE: 'NOTICE',
+  'OFL-barlow.txt': 'src/assets/fonts/OFL.txt',
+  'OFL-rajdhani.txt': 'src/themes/fonts/OFL-rajdhani.txt',
+  'OFL-nunito.txt': 'src/themes/fonts/OFL-nunito.txt',
+};
+for (const [name, from] of Object.entries(LICENCES)) copyFileSync(from, `${OUT}/${name}`);
 
 const manifest = {
   manifest_version: 3,
@@ -55,9 +67,10 @@ const manifest = {
       id: 'future-for-ogame@nicolagalassi.github.io',
       // data_collection_permissions needs Firefox 140 (Android 142); required by AMO since 2025-11-03.
       strict_min_version: '140.0',
-      // OPEN before the AMO submission: PTRE with the player's team key (off until a key is saved) may need
-      // an optional category here (docs/PUBLISHING.md).
-      data_collection_permissions: { required: ['none'] },
+      // PTRE with the player's team key (nothing until a key is saved): spy reports and galaxy systems
+      // (websiteContent) and the team key itself (authenticationInfo). Declared required, Nicola 2026-12-08: an
+      // optional category would need a background script to ask for it, content scripts have no permissions API.
+      data_collection_permissions: { required: ['websiteContent', 'authenticationInfo'] },
     },
     gecko_android: { strict_min_version: '142.0' },
   },
