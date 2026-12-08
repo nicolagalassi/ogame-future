@@ -886,12 +886,12 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
     skips.append(row);
   }
   return [
-    el(doc, 'h5', 'fut-fsec', t('fleet.rules.masters')),
+    secTitle(doc, 'rules', t('fleet.rules.masters')),
     masters,
-    el(doc, 'h5', 'fut-fsec', t('fleet.reserveUseTitle')),
+    secTitle(doc, 'reserve', t('fleet.reserveUseTitle')),
     table,
     el(doc, 'p', 'fut-fnote', t('fleet.use.foot')),
-    el(doc, 'h5', 'fut-fsec', t('fleet.skipUseTitle')),
+    secTitle(doc, 'skip', t('fleet.skipUseTitle')),
     skips,
     el(doc, 'p', 'fut-fnote', t('fleet.skipUse.foot')),
   ];
@@ -904,6 +904,15 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
  * before split between this tab and Flotta). With `kind: 'fleetsave'` the Fleetsave tab: the same list of
  * bodies with where each one's fleet flees (Nicola, 2026-12-07: out of Riserve, where it was hidden).
  */
+/** A group's title in the rules panel: its icon and its name, as every group title in the settings. */
+function secTitle(doc: Document, glyph: IconName, text: string): HTMLElement {
+  const h = el(doc, 'h5', 'fut-fsec');
+  const gi = el(doc, 'span', 'gi');
+  gi.innerHTML = iconSvg(glyph, 16);
+  h.append(gi, doc.createTextNode(text));
+  return h;
+}
+
 export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
   const { doc, t } = r;
   const kind = r.kind ?? 'reserves';
@@ -968,7 +977,7 @@ export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
       table.append(row);
     }
     const top = el(doc, 'div', 'fut-fbtop');
-    top.append(el(doc, 'h5', 'fut-fsec', t(kind === 'fleetsave' ? 'fleet.save.listTitle' : 'fleet.rules.values')), switcher);
+    top.append(secTitle(doc, kind === 'fleetsave' ? 'fleetsave' : 'planet', t(kind === 'fleetsave' ? 'fleet.save.listTitle' : 'fleet.rules.values')), switcher);
     if (kind === 'fleetsave') root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.save.listHint')), top, table);
     else root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.bodiesHint')), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
   };

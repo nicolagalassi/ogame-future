@@ -379,7 +379,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fbadge.on { border-color: var(--fresh); color: var(--fresh); }
 .fut-fbadge.off { border-color: #C9853A; color: #FFB15C; }
 /* Riserve tab, top: headings of its three parts, the switches for every body, where each reserve holds. */
-.fut-frules-panel h5.fut-fsec { margin: 16px 2px 6px; font-size: 12px; font-weight: 700; color: var(--text); }
+.fut-frules-panel h5.fut-fsec { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; font-size: 12px; font-weight: 700; color: var(--text); }
+.fut-frules-panel h5.fut-fsec .gi { display: inline-flex; color: var(--accent); }
 .fut-frules-panel > .fut-fnote + h5.fut-fsec { margin-top: 8px; }
 .fut-fbtop h5.fut-fsec { margin: 0; }
 .fut-fmasters { display: flex; flex-wrap: wrap; gap: 6px; }

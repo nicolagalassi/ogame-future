@@ -275,7 +275,7 @@ h3:has(> .head-toggle)::before { white-space: pre; }
 .field:focus { border-color: var(--accent); outline: none; }
 .field-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .field.rate { width: 44px; text-align: center; }
-.field.qty { width: 110px; text-align: right; font-family: "JetBrains Mono", Consolas, monospace; }
+.field.qty { width: 110px; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* Rottamatore: tall enough for the planet list to open whole; three labelled control groups; ships and defences
    side by side (one column on a narrow window) in rows a finger can hit; the total as one field per resource. */
 .scrap-card { min-height: 480px; }

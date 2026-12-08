@@ -357,6 +357,10 @@ describe('expedition share calculator', () => {
     expect(w.root.querySelector('.item[aria-current]')).toBeNull();
     w.root.querySelector<HTMLButtonElement>('.page .switch')!.click();
     expect(store.get(SPY_SHARED_KEY, true)).toBe(false);
+    // A group's title brings all its rows.
+    search.value = 'diario sotto';
+    search.dispatchEvent(new Event('input'));
+    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Vista', 'Fonti', 'Risorse']);
     search.value = 'zzz nothing';
     search.dispatchEvent(new Event('input'));
     expect(w.root.querySelector('.empty')!.textContent).toBe('Nessuna impostazione con queste parole.');

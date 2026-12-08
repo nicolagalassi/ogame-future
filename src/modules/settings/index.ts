@@ -778,7 +778,7 @@ export function openSettings(o: SettingsOptions): void {
       if (a.group !== section) {
         section = a.group;
         grid = el('div', 'keygrid');
-        out.push(el('div', 'group', t(`settings.keys.${section}`)), grid);
+        out.push(group(t(`settings.keys.${section}`), icon(doc, ({ planet: 'planet', targets: 'target', fleet: 'fleet', galaxy: 'star' } as const)[section as 'planet'] ?? 'sliders', 16)), grid);
       }
       const r = el('div', 'keyrow');
       const g = el('span', 'g');
@@ -1168,6 +1168,8 @@ export function openSettings(o: SettingsOptions): void {
     atPage = true;
     page.scrollTop = 0;
     draw();
+    // The sidebar was drawn again: the keyboard stays on the section just opened (hidden on a phone's page).
+    nav.querySelector<HTMLButtonElement>('.item[aria-current="page"]')?.focus({ preventScroll: true });
   };
   // Up and down walk the sidebar, as in a list.
   nav.addEventListener('keydown', (e) => {
@@ -1180,17 +1182,26 @@ export function openSettings(o: SettingsOptions): void {
     items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]!.focus();
   });
 
-  /** Every row of every section whose name or note holds the words typed; a section by its name. */
+  /** The planets' and moons' rules are a panel of their own, kept open between redraws: found by its titles. */
+  const PANEL_TITLES: Partial<Record<Section, string[]>> = {
+    bodies: ['fleet.rules.masters', 'fleet.reserveUseTitle', 'fleet.skipUseTitle', 'fleet.rules.values'],
+    fleetsave: ['fleet.save.listTitle'],
+  };
+  /** Every row whose name or note holds the words typed, every row of a group whose title does; a section by its name. */
   const results = (query: string): HTMLElement[] => {
     const out: HTMLElement[] = [];
     for (const s of sections) {
       const name = t(`settings.section.${s}`);
+      const found = matches([name, ...(PANEL_TITLES[s] ?? []).map((k) => t(k))].join(' '), query);
       const box = el('div');
-      // The planets' and moons' rules are a panel of their own, kept open between redraws: found by name.
-      if (s !== 'bodies' && s !== 'fleetsave') fill(s, box);
-      const hits = Array.from(box.querySelectorAll<HTMLElement>('.row, .keyrow')).filter((r) =>
-        matches(Array.from(r.querySelectorAll('.name, .desc'), (n) => n.textContent ?? '').join(' '), query));
-      if (!hits.length && !matches(name, query)) continue;
+      if (!PANEL_TITLES[s]) fill(s, box);
+      const hits: HTMLElement[] = [];
+      let inGroup = false;
+      for (const n of Array.from(box.querySelectorAll<HTMLElement>('.group, .row, .keyrow'))) {
+        if (n.classList.contains('group')) inGroup = matches(n.textContent ?? '', query);
+        else if (inGroup || matches(Array.from(n.querySelectorAll('.name, .desc'), (x) => x.textContent ?? '').join(' '), query)) hits.push(n);
+      }
+      if (!hits.length && !found) continue;
       const open = el('button', 'hit', name);
       open.type = 'button';
       open.append(icon(doc, 'next', 14));
@@ -1234,12 +1245,16 @@ export function openSettings(o: SettingsOptions): void {
         const heads = on ? Array.from(page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')) : [];
         if (heads.length < 2) continue;
         const subs = el('div', 'subs');
-        for (const h of heads) {
+        heads.forEach((h, i) => {
           const a = el('button', 'subitem', h.textContent ?? '');
           a.type = 'button';
-          a.addEventListener('click', () => { page.scrollTop = h.offsetTop - 8; });
+          // Looked up at the click: a panel (Riserve: Planets or Moons) may have drawn its headings again.
+          a.addEventListener('click', () => {
+            const now = page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')[i];
+            if (now) page.scrollTop = now.offsetTop - 8;
+          });
           subs.append(a);
-        }
+        });
         nav.append(subs);
       }
     }

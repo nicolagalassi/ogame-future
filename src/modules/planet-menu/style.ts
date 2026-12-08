@@ -359,7 +359,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip.fut-plan-ready .fut-pt-say { color: var(--fresh); }
 .fut-plan-tip.fut-plan-unknown .fut-pt-say { color: var(--muted); }
 .fut-plan-tip .fut-pt-sent { margin-top: 4px; }
-.fut-plan-tip .fut-pt-res { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font: 700 11px Consolas, monospace; }
+.fut-plan-tip .fut-pt-res { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font: 700 12px ${themed('display')}; font-variant-numeric: tabular-nums; }
 .fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
 .fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
 
