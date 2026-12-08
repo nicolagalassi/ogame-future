@@ -13322,6 +13322,19 @@ ${face("Future Nunito", nunito_700_default)}`;
     }
     return changed;
   }
+  function dropDeleted(board, page) {
+    let dropped = 0;
+    for (const [k, e] of Object.entries(board)) {
+      if (e.shared || page.ids.has(e.id)) continue;
+      const empty = page.ids.size === 0;
+      const gone = empty || e.at > page.min && e.at < page.max || page.oldestEnd && e.at < page.min || page.newestEnd && e.at > page.max;
+      if (gone) {
+        delete board[k];
+        dropped++;
+      }
+    }
+    return dropped;
+  }
   var parse = (coords) => coords.split(":").map(Number);
   var ring = (d, size, donut) => donut ? Math.min(d, size - d) : d;
   function distance(from, to, u) {
@@ -13348,12 +13361,13 @@ ${face("Future Nunito", nunito_700_default)}`;
     return { base: base3, dist };
   }
   function targetRows(board, bases, o) {
+    const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
     const newest = /* @__PURE__ */ new Map();
-    for (const e of Object.values(board)) {
+    for (const e of live) {
       const n = newest.get(e.key);
       if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
     }
-    return Object.values(board).map((entry) => {
+    return live.map((entry) => {
       const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
       const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
       const { base: base3, dist } = nearestBase(bases, entry.coords, o.universe);
@@ -14352,6 +14366,31 @@ td.spark-cell { width: 90px; }
     }
     return false;
   }
+  function espionageSlice(doc) {
+    if (!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]')) return null;
+    if (doc.querySelector("#messagesTrashcanBtns button[disabled]")) return null;
+    const holder = doc.querySelector("#messages .messagesHolder");
+    if (!holder) return null;
+    if (holder.querySelector(":scope > .noEntry")) return { ids: /* @__PURE__ */ new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
+    if (!doc.querySelector("#filteredHeaderCell_reportAge.sortBy")) return null;
+    const order = doc.querySelector("#messagesFiltersSortOrder")?.classList;
+    const newestFirst = order?.contains("ascending") ? true : order?.contains("descending") ? false : null;
+    const current3 = Number(doc.querySelector(".messagePaginator .current")?.textContent);
+    const total2 = Number(doc.querySelector(".messagePaginator .total")?.textContent);
+    if (newestFirst === null || !(current3 >= 1 && total2 >= current3)) return null;
+    const ids = /* @__PURE__ */ new Set();
+    let min = Infinity;
+    let max = -Infinity;
+    for (const m of Array.from(holder.querySelectorAll(".msg[data-msg-id]"))) {
+      ids.add(m.getAttribute("data-msg-id"));
+      const at = Number(m.querySelector(".rawMessageData")?.dataset.rawTimestamp) * 1e3;
+      if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
+    }
+    if (!ids.size || max < 0) return null;
+    const first = current3 === 1;
+    const last2 = current3 === total2;
+    return { ids, min, max, newestEnd: newestFirst ? first : last2, oldestEnd: newestFirst ? last2 : first };
+  }
   function sharedBy(msg) {
     return !!msg.querySelector(":scope .msgHead .delActions .player, :scope .msgHead .delActions [data-playerid]");
   }
@@ -14703,6 +14742,7 @@ ${key}`;
     const silentNow = (msg) => style === "never" || style === "auto" && (seen2 > 0 && now - seen2 < FOREIGN_MS || foreignTool(msg));
     const sharedTab = !!doc.querySelector('[data-subtab-id="11"].active, [data-subtab-id="11"][aria-selected="true"]');
     const sharedAny = !!doc.querySelector(["11", "12", "13"].map((n) => `[data-subtab-id="${n}"].active, [data-subtab-id="${n}"][aria-selected="true"]`).join(", "));
+    const trash = !!doc.querySelector("#messagesTrashcanBtns button[disabled]");
     const expeditions = [];
     const spies = [];
     const counters = [];
@@ -14816,9 +14856,12 @@ ${key}`;
       added += r.added;
       for (const e of expeditions) if (!before[e.id]) fresh.push(journal[e.id]);
     }
-    if (spies.length) {
+    const slice = espionageSlice(doc);
+    if (spies.length && !trash || slice) {
       const board = store.get(SPY_BOARD_KEY, {});
-      if (rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get(SPY_DISMISSED_KEY, {}))) store.set(SPY_BOARD_KEY, board);
+      let changed = spies.length && !trash ? rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get(SPY_DISMISSED_KEY, {})) : 0;
+      if (slice) changed += dropDeleted(board, slice);
+      if (changed) store.set(SPY_BOARD_KEY, board);
     }
     let astro = store.get(ASTRO_KEY, {});
     let astroChanged = false;
@@ -14863,6 +14906,14 @@ ${key}`;
       }, 50);
     });
     observer.observe(doc.body, { childList: true, subtree: true });
+    doc.addEventListener("click", (e) => {
+      const id = e.target?.closest?.(".msgDeleteBtn[data-message-id]")?.getAttribute("data-message-id");
+      if (!id || doc.querySelector("#messagesTrashcanBtns button[disabled]")) return;
+      const board = byReport(o.store.get(SPY_BOARD_KEY, {}));
+      if (!board[id]) return;
+      delete board[id];
+      o.store.set(SPY_BOARD_KEY, board);
+    }, true);
     function redraw() {
       doc.querySelectorAll(".msg .fut-msg, .msg .fut-msg-acts").forEach((n) => n.remove());
       doc.querySelectorAll(".msg[data-fut-done]").forEach((m) => {

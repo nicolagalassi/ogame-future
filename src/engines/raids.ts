@@ -104,6 +104,38 @@ export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: numbe
   return changed;
 }
 
+/**
+ * One page of the game's Espionage tab sorted by age: the report ids it shows and the time span they cover.
+ * `oldestEnd` / `newestEnd`: no older / newer report sits on another page. An empty tab is both ends with no ids.
+ */
+export interface InboxSlice {
+  ids: ReadonlySet<string>;
+  min: number;
+  max: number;
+  oldestEnd: boolean;
+  newestEnd: boolean;
+}
+
+/**
+ * Takes off the board the player's own reports the game no longer has (deleted with the game's buttons, on another
+ * device, by another tool): those inside the span the page covers but not on it. Shared ones live in another tab.
+ * Only off the board, not dismissed: a wrong guess comes back on the next read of the report. Returns how many went.
+ */
+export function dropDeleted(board: SpyBoard, page: InboxSlice): number {
+  let dropped = 0;
+  for (const [k, e] of Object.entries(board)) {
+    if (e.shared || page.ids.has(e.id)) continue;
+    const empty = page.ids.size === 0;
+    // Equal times can sit on the next page: only strictly inside the span.
+    const gone = empty || (e.at > page.min && e.at < page.max) || (page.oldestEnd && e.at < page.min) || (page.newestEnd && e.at > page.max);
+    if (gone) {
+      delete board[k];
+      dropped++;
+    }
+  }
+  return dropped;
+}
+
 export interface Universe {
   galaxies: number;
   systems: number;
@@ -167,12 +199,14 @@ export interface TargetRow {
 
 /** Rows for the board: loot, cargo ships needed, nearest base and value per hour of flight. */
 export function targetRows(board: SpyBoard, bases: Base[], o: { capacity: number; speed: number; universe: Universe; now: number }): TargetRow[] {
+  // Too old to show, even while no new report has come to clear it from the store (an empty inbox).
+  const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
   const newest = new Map<string, SpyEntry>();
-  for (const e of Object.values(board)) {
+  for (const e of live) {
     const n = newest.get(e.key);
     if (!n || e.at > n.at || (e.at === n.at && e.id > n.id)) newest.set(e.key, e);
   }
-  return Object.values(board).map((entry) => {
+  return live.map((entry) => {
     const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
     const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
     const { base, dist } = nearestBase(bases, entry.coords, o.universe);
