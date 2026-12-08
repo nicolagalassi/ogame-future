@@ -1,6 +1,6 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-08 (1.17.0). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 650 000 byte
+Stato al 2026-12-08 (1.17.1). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 650 000 byte
 (`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
 riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
 Informativa privacy: `docs/PRIVACY.md`.
@@ -26,12 +26,14 @@ Informativa privacy: `docs/PRIVACY.md`.
    (`ogapi@faw-kes.de`), poi guard + livello data + tabella dati del README in una modifica sola.
 2. **Aree grigie: approvazione scritta di un ToolDev** (§3), una per una, elenco sotto.
 3. **Richiesta di toleration** (§5) sul forum OGame Origin («Tool Submission Guidelines»), con la dichiarazione di
-   conformità e la bozza sotto. Niente store di estensioni prima della toleration.
+   conformità e la bozza sotto. **Insieme** si caricano l'estensione su Chrome Web Store e AMO: un ToolDev ha
+   confermato a Nicola (2026-12-08) che le revisioni degli store possono partire durante l'attesa. È un'eccezione
+   ad AGENTS.md §5 per Future; se la toleration viene negata, le schede si ritirano.
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
    `@updateURL`/`@downloadURL` verso sé; OpenUserJS è una scelta aperta, `docs/STORE-LISTING.md`), stato aggiornato
-   nel README; poi l'estensione negli store (sezione sotto).
+   nel README; l'estensione negli store è già partita al passo 3.
 
 Gli account (Chrome Web Store, AMO, Greasy Fork) si possono aprire subito: aprirli non pubblica niente.
 
@@ -66,10 +68,12 @@ l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo us
   `future-for-ogame-<versione>.zip` (lo stesso per tutti e due gli store) e `future-for-ogame-<versione>-source.zip`
   (`git archive HEAD`, il sorgente per AMO). Con modifiche non committate si ferma.
 
-**Prima di caricare negli store (solo dopo la toleration, §5):**
+**Prima di caricare negli store (insieme alla richiesta di toleration, passo 3):**
 
-1. **Aperto: PTRE in `data_collection_permissions`.** Oggi `required: ["none"]`, ma con la team key Future invia a
-   PTRE rapporti e galassia (categoria Firefox `websiteContent`). Blocca l'invio ad AMO, non la prova. Strade:
+1. **Deciso (Nicola, 2026-12-08): obbligatorio, `required: ["websiteContent", "authenticationInfo"]`** (la team
+   key è una credenziale che parte verso PTRE). Le strade valutate erano queste.
+   **PTRE in `data_collection_permissions`.** Prima era `required: ["none"]`, ma con la team key Future invia a
+   PTRE rapporti e galassia (categoria Firefox `websiteContent`). Strade:
    - `required: ["websiteContent"]`: una riga nel manifest; Firefox lo mostra all'installazione a tutti, anche a
      chi non userà mai PTRE.
    - `optional: ["websiteContent"]` (con `required: ["none"]`): il consenso si chiede quando il giocatore salva la
@@ -141,7 +145,8 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 >
 > Future is also built, from the same source, as a browser extension for Chrome and Firefox (Manifest V3): the
 > same code runs in the page, and a small bridge keeps its data in the extension's storage, with no network. We ask
-> that the toleration cover both forms; no store release before your answer.
+> that the toleration cover both forms. As a ToolDev confirmed we could, the extension is being submitted to the
+> Chrome Web Store and Firefox Add-ons while this request is reviewed; if the toleration is refused, we withdraw it.
 >
 > We would like your approval on these points, several of which follow OGLight: [table above].
 > Question: Future reads the universe's public API files (players/highscore/serverData/playerData.xml) directly from

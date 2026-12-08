@@ -44,7 +44,7 @@ Everything Future stores stays in your browser, in Tampermonkey's storage (or th
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open [`dist/future.user.js`](https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js) and confirm the install. Tampermonkey checks for updates on its own.
 
-A browser extension for Chrome and Firefox is built from the same source (`npm run build:extension`). It goes to the extension stores only after the OGame team's toleration. Data does not move between the two forms on its own: use Settings › Backup in one and restore it in the other.
+A browser extension for Chrome and Firefox is built from the same source (`npm run build:extension`). It goes to the extension stores together with the request for the OGame team's toleration. Data does not move between the two forms on its own: use Settings › Backup in one and restore it in the other.
 
 Report problems in [Issues](https://github.com/nicolagalassi/ogame-future/issues).
 
