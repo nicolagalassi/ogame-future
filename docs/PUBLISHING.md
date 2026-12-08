@@ -32,7 +32,7 @@ Informativa privacy: `docs/PRIVACY.md`.
    **2026-12-08: 1.19.2 inviata in revisione su Chrome Web Store (pubblicazione automatica spenta) e su AMO.**
    **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
    Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
-   La richiesta sul forum: col modulo sotto, alla 1.19.4. **Da quel momento main è congelato** (sezione sotto).
+   La richiesta sul forum: col modulo sotto, alla 1.19.5. **Da quel momento main è congelato** (sezione sotto).
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -139,7 +139,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 ## Main congelato durante la revisione
 
-Dalla richiesta sul forum (1.19.4, 2026-12-08) il codice su main resta quello inviato ai ToolDev: è la versione che
+Dalla richiesta sul forum (1.19.5, 2026-12-08) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main.
@@ -151,7 +151,7 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.19.4
+Current Version: 1.19.5
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
@@ -218,7 +218,7 @@ GRAY AREAS (for your approval)
 9. OStats Sync after the player connects their account.
 
 CHANGELOG
-Version 1.19.4: first version submitted for toleration.
+Version 1.19.5: first version submitted for toleration.
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -226,8 +226,8 @@ I confirm that this tool:
 - Does not provide forbidden functionality
 - Does not exceed permitted API usage (pending your answer on the API question above)
 - Complies with all current OGame Origin tool guidelines (gray areas listed above for your approval)
-- Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. The only thing taken from it is the table of the game's cost constants (base costs and growth factors), credited in NOTICE.
+- Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.19.4) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.19.5) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
 ```

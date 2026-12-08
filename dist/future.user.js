@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.4
+// @version      1.19.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -23,7 +23,7 @@
 // @grant        unsafeWindow
 // @run-at       document-start
 // ==/UserScript==
-// Written from scratch. OGLight (Copyright (c) 2019 Oz, MIT License) used as a reference; the game's cost table comes from OGLight's data table.
+// Written from scratch. OGLight (Copyright (c) 2019 Oz, MIT License) used as a reference; some game data and formulas come from it (see NOTICE).
 // Includes Barlow Semi Condensed (base64, src/assets/fonts), Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1.
 // Includes Rajdhani (Copyright (c) 2014 Indian Type Foundry) and Nunito (Copyright 2014 The Nunito Project Authors), base64 in src/themes/fonts, SIL Open Font License 1.1.
 
