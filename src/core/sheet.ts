@@ -99,6 +99,13 @@ export const STATE_COLORS = { accent: themed('accent'), ok: themed('ok'), warn: 
 // Trasporto and Schieramento in the game's own colours (its mission buttons on fleet page 2: olive green and
 // sea green, a shade lighter to read on the dark tiles); Ultima in orange (Nicola, 2026-11-29).
 export const MISSION_TONES = { collect: '#6CC04A', expedition: '#4AA3FF', fleetsave: '#A77BFF', transport: '#9DB85A', deploy: '#3CB38C', last: '#F0973F' };
+/** A colour per game mission (`data-mission-type`), for the player's own fleets in the event list and on the movement
+ * page (modules/movement). Future's own for transport, deploy and expedition; the others as the game's mission icons
+ * (red attack, green recycle, pink Orion); no yellow, the selection's colour. */
+export const GAME_MISSION_TONES: Record<number, string> = {
+  1: '#EF5F5F', 2: '#EF5F5F', 3: MISSION_TONES.transport, 4: MISSION_TONES.deploy, 5: '#E08A4A', 6: '#C3A8F5',
+  7: '#5AE8EA', 8: '#3FCF6E', 9: '#FF6A4D', 10: '#97B0C3', 14: '#E86FC0', 15: MISSION_TONES.expedition, 17: '#7EACB5', 18: '#7EACB5',
+};
 /** `--tone` for each kind, on the elements `sel(kind)` picks. */
 export const toneRules = (sel: (kind: keyof typeof MISSION_TONES) => string): string =>
   (Object.keys(MISSION_TONES) as (keyof typeof MISSION_TONES)[]).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join('\n');

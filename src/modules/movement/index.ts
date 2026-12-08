@@ -1,4 +1,6 @@
-import { MISSION_TONES } from '../../core/sheet';
+import { GAME_MISSION_TONES, themed, tint, WINDOW_TOKENS } from '../../core/sheet';
+
+export { GAME_MISSION_TONES };
 
 /**
  * Fleet missions told apart by colour, and the time a fleet would be home if recalled now
@@ -9,20 +11,12 @@ import { MISSION_TONES } from '../../core/sheet';
  * game rewrites its own countdowns, no timer of ours). AGENTS.md §1.1, §1.2, §4.
  */
 
-/** A colour per game mission (`data-mission-type`). Future's own for transport, deploy and expedition
- * (core/sheet), the others as the game's mission icons (red attack, green recycle, pink Orion); no yellow,
- * the selection's colour. */
-export const GAME_MISSION_TONES: Record<number, string> = {
-  1: '#EF5F5F', 2: '#EF5F5F', 3: MISSION_TONES.transport, 4: MISSION_TONES.deploy, 5: '#E08A4A', 6: '#C3A8F5',
-  7: '#5AE8EA', 8: '#3FCF6E', 9: '#FF6A4D', 10: '#97B0C3', 14: '#E86FC0', 15: MISSION_TONES.expedition, 17: '#7EACB5', 18: '#7EACB5',
-};
-
 /* The player's own fleets only (`.friendly`): hostile and others' fleets keep the game's colours. */
 export const MISSION_STYLE = `${Object.entries(GAME_MISSION_TONES).map(([m, c]) => `[data-mission-type="${m}"] { --fut-mt: ${c}; }`).join('\n')}
 #eventContent tr td.countDown .friendly, #movementcomponent .fleetDetails .mission { color: var(--fut-mt, inherit); }
 /* Under the game's recall link, on the empty top band of the route (the dotted line and the fleet run lower). */
-.fut-recall { position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: 3px; background: rgba(8, 13, 20, 0.8);
-  color: var(--fut-mt, #9AA3AE); font: 11px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; z-index: 2; }`;
+.fut-recall { ${WINDOW_TOKENS} position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1));
+  background: ${tint('bg', 80)}; color: var(--fut-mt, var(--muted)); font: 11px/16px ${themed('body')}; white-space: nowrap; cursor: help; z-index: 2; }`;
 
 /** A game date and time ("08.12.2026<br>18:20:05", "08.12.2026 16:14:32") as milliseconds of that wall clock, or null. */
 export function wallTime(text: string): number | null {
