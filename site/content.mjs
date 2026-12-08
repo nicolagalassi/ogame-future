@@ -100,7 +100,7 @@ export const en = {
     lede: 'Every part of Future, step by step. These are the guides you find in the game: every Future window has a ? at the top that shows its guide again.',
     toc: 'On this page',
     first: 'First steps',
-    first_lede: 'Five things to do once, in this order. Settings, Guide ticks them off as you go.',
+    first_lede: 'Five things to do once, in this order. The Guide tab in Settings ticks them off as you go.',
     where: 'Where',
     link: 'How to use it',
     sections: [
@@ -282,7 +282,7 @@ export const it = {
     lede: 'Ogni parte di Future, passo per passo. Sono le guide che trovi nel gioco: ogni finestra di Future ha un ? in alto che rimostra la sua guida.',
     toc: 'In questa pagina',
     first: 'Primi passi',
-    first_lede: 'Cinque cose da fare una volta, in quest\'ordine. Impostazioni, Guida le spunta man mano.',
+    first_lede: 'Cinque cose da fare una volta, in quest\'ordine. La scheda Guida delle Impostazioni le spunta man mano.',
     where: 'Dove',
     link: 'Come si usa',
     sections: [

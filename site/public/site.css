@@ -296,8 +296,9 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   width: var(--page); margin: 0 auto; padding: clamp(56px, 9vh, 104px) 0 clamp(80px, 12vh, 140px);
   display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); column-gap: clamp(32px, 5vw, 88px);
 }
-.g-head { grid-column: 1 / -1; max-width: 46em; padding-bottom: 56px; border-bottom: 1px solid var(--line); }
+.g-head { grid-column: 1 / -1; padding-bottom: 56px; border-bottom: 1px solid var(--line); }
 .g-head h1 { font-size: clamp(44px, 5.4vw, 80px); line-height: 1; text-wrap: balance; }
+.g-head h1 { max-width: 14em; }
 .g-head p { color: var(--text-2); font-size: clamp(17px, 1.25vw, 19px); margin-top: 24px; max-width: 34em; }
 .g-toc { position: sticky; top: 96px; align-self: start; padding-top: 72px; }
 .g-toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -325,7 +326,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .g-first { list-style: none; margin: 32px 0 0; padding: 0; counter-reset: first; max-width: 52em; }
 .g-first li { counter-increment: first; display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 5fr); gap: 8px 24px; padding: 20px 0; border-top: 1px solid var(--line); }
 .g-first li:last-child { border-bottom: 1px solid var(--line); }
-.g-first li::before { content: counter(first); font: 600 28px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.g-first li::before { content: counter(first); font: 600 28px/1 var(--display); color: var(--label); font-variant-numeric: tabular-nums; }
 .g-first strong { font: 600 19px/1.25 var(--display); }
 .g-first span { color: var(--text-2); }
 @media (max-width: 1000px) {

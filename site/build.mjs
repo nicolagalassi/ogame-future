@@ -17,6 +17,38 @@ const I18N = {
 };
 /** Guide steps that only make sense beside a lit element in the game (welcome card, hand-over, closing card). */
 const SKIP = { board: [0, 9], fleet: [10] };
+/**
+ * Site-only patches to guide lines written beside a lit element ("this mark", "here"): [key, from, to]. Each `from`
+ * must still be in the tool's text, or the build stops, so the site never drifts from the tool unnoticed.
+ */
+const PATCH = {
+  en: [
+    ['tour.tech.0', 'Adds this building to the Plan', 'Adds the building you picked to the Plan'],
+    ['tour.fleet.2', 'a tap opens it', 'a click opens it'],
+    ['tour.fleet.3', 'Tap this mark on the cargo ship you use most', 'Click the mark on the cargo ship you use most'],
+    ['tour.fleet.4', 'What never leaves this body', 'What never leaves the body you are on'],
+    ['tour.fleet.5', 'Skip this body: the round skips it.', '«Skip this body» leaves the body you are on out of the round.'],
+    ['tour.fleet.7', "everything to this planet's moon", 'everything to the moon of the planet you are on'],
+    ['tour.fleet.8', 'Here Future says what it prepared or what is missing.', 'The line under the mission buttons says what Future prepared or what is missing.'],
+    ['tour.settings.2', 'tap a body', 'click a body'],
+  ],
+  it: [
+    ['tour.tech.0', 'Aggiunge questa costruzione al Piano', 'Aggiunge al Piano la costruzione scelta'],
+    ['tour.fleet.2', 'un tocco la apre', 'un clic la apre'],
+    ['tour.fleet.3', 'Tocca questo simbolo sul cargo che usi di più', 'Fai clic sul simbolo del cargo che usi di più'],
+    ['tour.fleet.4', 'Cosa non parte mai da questo corpo', 'Cosa non parte mai dal corpo in cui sei'],
+    ['tour.fleet.5', 'Salta questo corpo: il giro lo salta.', '«Salta questo corpo» toglie dal giro il corpo in cui sei.'],
+    ['tour.fleet.7', 'tutto verso la luna di questo pianeta', 'tutto verso la luna del pianeta in cui sei'],
+    ['tour.fleet.8', 'Qui Future dice cosa ha preparato o cosa manca.', 'La riga sotto i pulsanti delle missioni dice cosa ha preparato Future o cosa manca.'],
+    ['tour.settings.2', 'tocca un corpo', 'fai clic su un corpo'],
+  ],
+};
+for (const [lang, rows] of Object.entries(PATCH)) {
+  for (const [key, from, to] of rows) {
+    if (!I18N[lang][key]?.includes(from)) throw new Error(`guide patch out of date: ${lang} ${key} no longer says «${from}»`);
+    I18N[lang][key] = I18N[lang][key].replace(from, to);
+  }
+}
 /** Steps whose later lines talk to the player inside the tour: only their first paragraph is kept. */
 const FIRST_LINE = { fleet: [0] };
 
@@ -236,7 +268,9 @@ function tourSteps(lang, id) {
   const rows = [];
   for (let n = 0; dict[`tour.${id}.${n}`] !== undefined; n++) {
     if (SKIP[id]?.includes(n)) continue;
-    const [title, text = ''] = dict[`tour.${id}.${n}`].split('|');
+    const [raw, text = ''] = dict[`tour.${id}.${n}`].split('|');
+    // The tour numbers the Fleet setup («1 · Fleet settings»); on the page every guide's rows read alike.
+    const title = raw.replace(/^\d+ · /, '');
     const paras = text.split('\n').filter(Boolean);
     rows.push([title, FIRST_LINE[id]?.includes(n) ? paras.slice(0, 1) : paras]);
   }
