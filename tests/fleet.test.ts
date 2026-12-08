@@ -543,6 +543,42 @@ describe('fleetsave reserve', () => {
     prepareFleetsave(fd2, fleetPage(), { reserve: { ships: { '203': 50 }, resources: { metal: 0, crystal: 0, deuterium: 0 } }, save }, save);
     expect(fd2.selected).toEqual({ 203: 100, 202: 50, 210: 3 });
   });
+
+  it('a new speed on page 2 loads the cargo again with the new fuel, so the reserve stays exactly home', async () => {
+    const { prepareFleetsave, reloadCargo } = await import('../src/modules/fleet/actions');
+    const { cargoUntouched } = await import('../src/engines/fleet');
+    let fuel = 1000;
+    const fd = fakeDispatcher({ getConsumption: () => fuel });
+    const save = { galaxy: null, system: null, position: 16, type: 1 as const, mission: 6, speed: 100 };
+    const keep = { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 5000 } };
+    const r = prepareFleetsave(fd, fleetPage(), { reserve: { ships: {}, resources: { metal: 0, crystal: 0, deuterium: 0 } }, saveReserve: keep, save }, save);
+    // 20.000 here: 1.000 of fuel and 5.000 kept.
+    expect(r.loaded!.cargo).toEqual({ metal: 150_000, crystal: 50_000, deuterium: 14_000 });
+    // Slower: less fuel, more deuterium goes; still 5.000 home.
+    fuel = 400;
+    let next = reloadCargo(fd, r.loaded!)!;
+    expect(fd.cargoDeuterium).toBe(14_600);
+    expect(fd.deuteriumOnPlanet - fuel - Number(fd.cargoDeuterium)).toBe(5000);
+    // Faster, and the game already cut the deuterium to what the fuel leaves: still Future's, loaded again.
+    fuel = 16_000;
+    fd.cargoDeuterium = 4000;
+    next = reloadCargo(fd, next)!;
+    expect(fd.cargoDeuterium).toBe(0);
+    expect(next.cargo).toEqual({ metal: 150_000, crystal: 50_000, deuterium: 0 });
+    // A cargo changed by hand is left as it is, and no longer followed.
+    fd.cargoMetal = 100;
+    fuel = 1000;
+    expect(reloadCargo(fd, next)).toBeNull();
+    expect(fd.cargoMetal).toBe(100);
+    expect(fd.cargoDeuterium).toBe(0);
+    // The check on its own: same cargo, or the deuterium the game cut; anything else was the player.
+    const loaded = { metal: 1, crystal: 2, deuterium: 300 };
+    expect(cargoUntouched(loaded, { ...loaded }, 1000, 900)).toBe(true);
+    expect(cargoUntouched(loaded, { ...loaded, deuterium: 100 }, 1000, 900)).toBe(true);
+    expect(cargoUntouched(loaded, { ...loaded, deuterium: 0 }, 1000, 1200)).toBe(true);
+    expect(cargoUntouched(loaded, { ...loaded, deuterium: 50 }, 1000, 900)).toBe(false);
+    expect(cargoUntouched(loaded, { ...loaded, crystal: 3 }, 1000, 900)).toBe(false);
+  });
 });
 
 describe('shortcuts, last fleet and jump gate', () => {

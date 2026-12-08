@@ -93,7 +93,9 @@ import {
   prepareTransport,
   clearOurSelection,
   pickedByHand,
+  reloadCargo,
   type FleetMode,
+  type LoadedCargo,
   type PrepareResult,
   type Target,
 } from './actions';
@@ -137,7 +139,13 @@ const STYLE_ID = 'fut-fleet-style';
 /** Per page: the round in progress, the options, and the speed (%) Future's last preparation set here. */
 const pageState = new WeakMap<
   Document,
-  { active: RepeatState | null; o: FleetOptions; prepared?: number; rerun?: (mode: FleetMode, dest?: number | null) => void; say?: (msg: string, err?: boolean) => void; send?: (order: number[]) => void }
+  {
+    active: RepeatState | null;
+    o: FleetOptions;
+    prepared?: number;
+    /** The cargo the last preparation loaded above a reserve, followed while the speed changes on page 2. */
+    loaded?: LoadedCargo;
+    rerun?: (mode: FleetMode, dest?: number | null) => void; say?: (msg: string, err?: boolean) => void; send?: (order: number[]) => void }
 >();
 const REPEATABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave', 'plan'];
 /** Rounds that offer "Salta" (nothing worth moving here: on to the next body). */
@@ -1211,6 +1219,27 @@ export function fixSpeedBarTouch(doc: Document): void {
   );
 }
 
+/**
+ * A new speed on page 2 changes the fuel: the cargo Future loaded above a reserve is loaded again with it, so
+ * what stays home is the reserve again (Nicola, 2026-12-08). Listened on the page once; the game's bar answers
+ * a click (also a tap) and has set the new speed by the next turn.
+ */
+function followSpeed(doc: Document): void {
+  const root = doc.documentElement;
+  if (root.dataset.futFollowSpeed) return;
+  root.dataset.futFollowSpeed = '1';
+  doc.addEventListener('click', (e) => {
+    if (!(e.target as Element | null)?.closest?.('#speedPercentage')) return;
+    (doc.defaultView ?? globalThis).setTimeout(() => {
+      const state = pageState.get(doc);
+      const fd = getDispatcher();
+      if (!state?.loaded || !fd) return;
+      // Changed by hand: no longer followed.
+      state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
+    }, 0);
+  });
+}
+
 function keepReserveOnLoadAll(o: FleetOptions): void {
   const { doc } = o;
   const root = doc.documentElement;
@@ -1834,10 +1863,12 @@ export function renderFleetTools(o: FleetOptions): void {
   // What is said after a redraw (a tile lit, Trasporto on) lands in the bar on the page, not in the one it replaced.
   state.say = out.say;
   const say = (msg: string, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
-  const report = (r: PrepareResult, okKey: string, vars: Record<string, string | number> = {}) =>
-    r.ok
+  const report = (r: PrepareResult, okKey: string, vars: Record<string, string | number> = {}) => {
+    state.loaded = r.ok ? r.loaded : undefined;
+    return r.ok
       ? say(t(okKey, { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), ...vars }))
       : say(t(r.reason ?? 'fleet.err.noShips'), true);
+  };
   const expUniverse = () => ({
     economySpeed: universeSpeed(doc),
     topScore: topScore(o.store),
@@ -2330,6 +2361,7 @@ export function renderFleetTools(o: FleetOptions): void {
   // The game's "all resources" keeps the resources reserve home (page 2; listened on the page once).
   if (fleet2) {
     fixSpeedBarTouch(doc);
+    followSpeed(doc);
     keepReserveOnLoadAll(o);
     markResourceReserve(o, profile.reserve.resources);
   }
