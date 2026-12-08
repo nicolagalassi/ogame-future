@@ -792,43 +792,9 @@ export function openSettings(o: SettingsOptions): void {
     root.querySelector<HTMLButtonElement>(`.keycap[data-id="${id}"]`)?.focus();
   };
 
-  const draw = () => {
-    const head = el('div', 'head');
-    const titles = el('div', 'titles');
-    titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
-    const close = el('button', 'close');
-    close.type = 'button';
-    close.title = t('fleet.close');
-    close.setAttribute('aria-label', t('fleet.close'));
-    close.append(icon(doc, 'close', 16));
-    close.addEventListener('click', () => closeSettings(doc));
-    head.append(titles);
-    if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
-    head.append(close);
-
-    const tabs = el('div', 'tabs');
-    tabs.setAttribute('role', 'tablist');
-    for (const s of sections) {
-      const b = el('button', 'tab', t(`settings.section.${s}`));
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.dataset.section = s;
-      b.setAttribute('aria-selected', String(s === section));
-      b.setAttribute('aria-pressed', String(s === section));
-      b.addEventListener('click', () => {
-        section = s;
-        status = '';
-        osyncStatus = '';
-        listening = null;
-        store.set(TAB_KEY, s);
-        draw();
-      });
-      tabs.append(b);
-    }
-
-    const body = el('div', 'body');
-    body.setAttribute('role', 'tabpanel');
-    if (section === 'menu') {
+  /** Fills `body` with section `s`: the page on show, or one block of the search results. */
+  const fill = (s: Section, body: HTMLElement): void => {
+    if (s === 'menu') {
       const setMenu = (next: Partial<MenuSettings>) => {
         menu = { ...menu, ...next };
         o.menu.onChange(menu);
@@ -911,7 +877,7 @@ export function openSettings(o: SettingsOptions): void {
           }),
         ),
       );
-    } else if (section === 'mail') {
+    } else if (s === 'mail') {
       const set = (key: string, v: unknown) => {
         store.set(key, v);
         o.onMailChange?.();
@@ -1000,7 +966,7 @@ export function openSettings(o: SettingsOptions): void {
         ...HL_METRICS.map(hlRow),
         hlStatus,
       );
-    } else if (section === 'galaxy') {
+    } else if (s === 'galaxy') {
       // Debris from this size up is lit in the galaxy and in the targets bar: "1M", "500k", "2,5G".
       const current = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
       const box = el('span', 'control');
@@ -1019,24 +985,24 @@ export function openSettings(o: SettingsOptions): void {
       const st = el('div', 'status', status);
       st.setAttribute('role', 'status');
       body.append(row(t('settings.bigDebris'), t('settings.bigDebrisHint'), box), st);
-    } else if (section === 'fleet' || section === 'expedition') {
-      body.append(...fleetRows(section));
-    } else if (section === 'bodies' && o.rules) {
+    } else if (s === 'fleet' || s === 'expedition') {
+      body.append(...fleetRows(s));
+    } else if (s === 'bodies' && o.rules) {
       rulesPanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'bodies' ? o.rules.bodyId : null, onChange: o.onFleetChange });
       body.append(rulesPanel);
-    } else if (section === 'fleetsave' && o.rules) {
+    } else if (s === 'fleetsave' && o.rules) {
       savePanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'fleetsave' ? o.rules.bodyId : null, onChange: o.onFleetChange, kind: 'fleetsave' });
       body.append(savePanel);
-    } else if (section === 'keys') {
+    } else if (s === 'keys') {
       body.append(...keyRows());
-    } else if (section === 'team') {
+    } else if (s === 'team') {
       // PTRE and OStats Sync, the two teams' services, one under the other (OStats only where it can be reached).
       if (o.ostats) body.append(group('PTRE', icon(doc, 'chart', 14)));
       body.append(...ptreRows());
       if (o.ostats) body.append(group('OStats Sync', icon(doc, 'swap', 14)), ...ostatsRows(o.ostats));
-    } else if (section === 'guide' && o.guide) {
+    } else if (s === 'guide' && o.guide) {
       body.append(...o.guide(draw));
-    } else if (section === 'look' && o.theme) {
+    } else if (s === 'look' && o.theme) {
       body.append(themeCards(o.theme));
     } else {
       if (o.backup) {
@@ -1082,12 +1048,51 @@ export function openSettings(o: SettingsOptions): void {
           picker,
         );
         if (o.reset) body.append(...resetRows(o.reset));
-        const s = el('div', 'status', status);
-        s.setAttribute('role', 'status');
-        body.append(s);
+        const st = el('div', 'status', status);
+        st.setAttribute('role', 'status');
+        body.append(st);
       }
       if (o.notes?.length) body.append(el('div', 'notes', o.notes.join(' · ')));
     }
+  };
+
+  const draw = () => {
+    const head = el('div', 'head');
+    const titles = el('div', 'titles');
+    titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
+    const close = el('button', 'close');
+    close.type = 'button';
+    close.title = t('fleet.close');
+    close.setAttribute('aria-label', t('fleet.close'));
+    close.append(icon(doc, 'close', 16));
+    close.addEventListener('click', () => closeSettings(doc));
+    head.append(titles);
+    if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
+    head.append(close);
+
+    const tabs = el('div', 'tabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const s of sections) {
+      const b = el('button', 'tab', t(`settings.section.${s}`));
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.section = s;
+      b.setAttribute('aria-selected', String(s === section));
+      b.setAttribute('aria-pressed', String(s === section));
+      b.addEventListener('click', () => {
+        section = s;
+        status = '';
+        osyncStatus = '';
+        listening = null;
+        store.set(TAB_KEY, s);
+        draw();
+      });
+      tabs.append(b);
+    }
+
+    const body = el('div', 'body');
+    body.setAttribute('role', 'tabpanel');
+    fill(section, body);
     panel.replaceChildren(head, tabs, body);
     // On a phone the tabs scroll sideways: the one in use stays in sight.
     revealActiveTabs(panel);
