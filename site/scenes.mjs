@@ -1,7 +1,7 @@
 // The guide's scans: what site/capture.mjs photographs in the dev browser and where each point sits.
 // A point names the element the in-game guide lights for that step (src/modules/guide POINTS), so the site's
 // markers land where the tool's own guide points. Find specs, measured inside the page:
-//   '.sel'                  first match in the document
+//   '.sel'                  first match on screen
 //   '.sel@2'                third match
 //   'win:host-id .sel@n'    inside a Future window's shadow root
 //   'a || b'                the first spec that finds something
@@ -80,8 +80,30 @@ export const SCENES = [
     extra: [
       { at: 'win:fut-dashboard .scrap-group@0', title: 'dash.scrapFrom', text: ['dash.scrapIntro'] },
       { at: 'win:fut-dashboard .scrap-group@2', title: 'dash.scrapRate', text: ['dash.scrapHint'] },
-      { at: 'win:fut-dashboard .unit-label@0', title: 'dash.scrapPickAll', text: ['dash.scrapPick'] },
+      // The ship's name: its tooltip is this hint.
+      { at: 'win:fut-dashboard .unit-label@0', title: 'dash.tab.ships', text: ['dash.scrapPick'] },
     ],
+  },
+  {
+    id: 'mines',
+    guide: 'dashboard',
+    tour: false,
+    title: 'dash.tab.mines',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="mines"]'],
+    clip: { at: 'win:fut-dashboard .panel' },
+    // The tab's heading: its tooltip is this hint.
+    extra: [{ at: 'win:fut-dashboard h3[title]', title: 'dash.tab.mines', text: ['dash.minesHint'] }],
+  },
+  {
+    id: 'lifeforms',
+    guide: 'dashboard',
+    tour: false,
+    title: 'dash.tab.lifeforms',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="lifeforms"]'],
+    clip: { at: 'win:fut-dashboard .panel' },
+    extra: [{ at: 'win:fut-dashboard p.hint', title: 'dash.tab.lifeforms', text: ['dash.lfHint'] }],
   },
   {
     id: 'fleet',
@@ -141,9 +163,21 @@ export const SCENES = [
     nudge: "document.querySelector('#scannerResultHolder')?.append(document.createComment(''))",
     clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-top', pad: 12 },
     extra: [
-      { at: '.fut-or-head', title: 'orion.boxTitle', text: ['orion.sub'] },
       { at: '.fut-or-box .fut-or-sw', title: 'orion.kHeld', text: ['orion.toggleHint'] },
       { at: '.fut-or-sort', title: 'orion.sortLabel', text: ['orion.sortHint'] },
+    ],
+  },
+  {
+    id: 'orionjournal',
+    guide: 'orion',
+    tour: false,
+    title: 'orion.title',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['#fut-dock section.card button.head', 'win:fut-journal .tabs .tab@2'],
+    clip: { at: 'win:fut-journal .panel' },
+    extra: [
+      { at: 'win:fut-journal .titles', title: 'orion.title', text: ['orion.sub'] },
+      { at: 'win:fut-journal .card.hero', title: 'orion.balance', text: ['orion.balanceHint'] },
     ],
   },
   {
@@ -154,11 +188,13 @@ export const SCENES = [
     url: '/game/index.php?page=ingame&component=galaxy',
     ready: '.fut-g-name',
     prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => { if (!r.querySelector('.cellPlayerName')?.textContent.includes('Dalinar')) r.classList.add('fut-shot-other'); })",
-    blur: '#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellPlayerName, .cellAlliance)',
+    blur: '#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellAlliance, .fut-g-name, .fut-g-rank, .honorRank)',
+    // The flag shows on the row under the pointer: the first other player's row, on its position number.
+    hover: '#galaxyContent .ctContentRow:has(.fut-g-name) > .galaxyCell',
     clip: { at: '#galaxyContent', top: '#galaxyHeader', pad: 8 },
     points: {
       0: { at: '#fut-galaxy-bar' },
-      1: { at: '.fut-mk-flag.on || .fut-mk-flag' },
+      1: { at: '#galaxyContent .ctContentRow:has(.fut-g-name) .fut-mk-flag' },
       2: { at: '.fut-g-name' },
       3: { at: '.fut-g-rank' },
       4: { at: '.fut-g-dval' },

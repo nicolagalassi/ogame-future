@@ -413,7 +413,8 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 @media (prefers-reduced-motion: reduce) { .scan-focus, .scan-card { transition: none; } }
 @media (max-width: 760px) {
   /* Phones: the shot stays legible, wider than the screen, and pans to the point picked. */
-  .scan-frame { overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scrollbar-width: thin; }
+  /* Room above the shot for the numbers set over small elements on its top edge. */
+  .scan-frame { overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 16px var(--gutter) 0; scrollbar-width: thin; }
   .scan-stage { width: 600px; }
   .scan-card { position: static; width: auto; margin-top: 16px; }
   .scan-card[hidden] { display: none; }

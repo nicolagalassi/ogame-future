@@ -71,9 +71,10 @@ for (const scan of document.querySelectorAll('.scan')) {
   fit();
   for (const m of markers) {
     const [x, y, w] = m.dataset.r.split(',').map(Number);
-    // On a small element (a 20px mark) the number would cover it: it sits just left of it instead.
-    m.style.left = (w / 100) * natural < 48 ? `calc(${x}% - 20px)` : `${x}%`;
-    m.style.top = `${y}%`;
+    // On a small element (an icon, a 20px mark) the number would cover it: it sits centred just above it.
+    const small = (w / 100) * natural < 48;
+    m.style.left = small ? `calc(${x + w / 2}% - 2px)` : `${x}%`;
+    m.style.top = small ? `calc(${y}% - 16px)` : `${y}%`;
     m.setAttribute('aria-pressed', 'false');
   }
   const card = document.createElement('div');

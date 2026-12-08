@@ -39,15 +39,16 @@ const ev = async (expr) => {
 /** In the page: the element a find spec names, or null. */
 const EL = `(spec) => {
   for (const one of spec.split('||').map((s) => s.trim())) {
-    const [path, nth = '0'] = one.split('@');
-    let el;
+    const [path, nth] = one.split('@');
+    let all;
     if (path.startsWith('win:')) {
       const [host, ...rest] = path.slice(4).split(' ');
-      el = document.getElementById(host)?.shadowRoot?.querySelectorAll(rest.join(' '))[+nth];
-    } else el = document.querySelectorAll(path)[+nth];
-    if (!el) continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) continue;
+      all = [...(document.getElementById(host)?.shadowRoot?.querySelectorAll(rest.join(' ')) ?? [])];
+    } else all = [...document.querySelectorAll(path)];
+    // '@n': that match; none: the first one on screen (a hidden tab keeps its own copies).
+    const shown = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width >= 1 && r.height >= 1; };
+    const el = nth === undefined ? all.find(shown) : all[+nth];
+    if (!shown(el)) continue;
     return el;
   }
   return null;
@@ -117,6 +118,7 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   await sleep(300);
   if (scene.prep) await ev(scene.prep);
   if (scene.check && !(await ev(scene.check))) throw new Error(`${scene.id}: check failed (${scene.check})`);
+  if (scene.blur && !(await ev(`document.querySelectorAll(${JSON.stringify(scene.blur)}).length`))) throw new Error(`${scene.id}: blur matches nothing`);
   if (scene.blur) await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${scene.blur} { filter: blur(5px) !important; }`)}; document.head.append(s); })()`);
 
   // `union`: the box around several elements (the menu and the journal under the game's menu, say).
