@@ -23,8 +23,9 @@ export const PLANET_MENU_CSS = `
 
 /* GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §1.7 / §3.
    The wider menu would sit under the skyscraper banner, so the banner is shifted right
-   by exactly the extra width, as tolerated OGLight does (margin-left on the banner
-   component). The banner is never hidden, resized, faded or covered. */
+   by exactly the extra width, on every window, as tolerated OGLight does (150px on every
+   screen, docs/OGLIGHT-RULES.md rule 16). The banner is never hidden, resized, faded or
+   covered; on a narrow window it may start past the edge, reached by scrolling. */
 body.fut-banner-shift #bannerskyscrapercomponent { margin-left: ${MENU_WIDTH - NATIVE_WIDTH + 8}px !important; }
 
 /* Phones lay the page out at 980px and the banner reaches past it; the game paints its background on
@@ -35,8 +36,6 @@ html { background-color: #030408 !important; }
    the count stays available in the toolbar tooltip and in the settings panel. */
 body.fut-on #planetbarcomponent #countColonies { display: none !important; }
 
-#planetbarcomponent:not(.fut-wide) .fut-toolbar,
-#planetbarcomponent:not(.fut-wide) .fut-totals { width: ${NATIVE_WIDTH}px !important; }
 ${L} { width: 100% !important; display: flex !important; flex-direction: column; gap: 2px; padding: 0 !important; background: none !important; }
 ${L} .smallplanet.fut-row {
   position: relative !important; display: flex !important; flex-direction: row; align-items: stretch;
@@ -311,10 +310,6 @@ ${L} .smallplanet a.alert {
 #planetbarcomponent .fut-tool.fut-stale { color: var(--warn); }
 #planetbarcomponent .fut-tool.fut-failed { color: var(--bad); }
 #planetbarcomponent .fut-tool.fut-busy svg { animation: fut-spin 1s linear infinite; }
-/* Game width: no room for the names, the icon and the tooltip say what the number is. */
-#planetbarcomponent:not(.fut-wide) .fut-toolbar .fut-cell { padding: 0 5px; }
-#planetbarcomponent:not(.fut-wide) .fut-cell-k, #planetbarcomponent:not(.fut-wide) .fut-cell-v small { display: none; }
-#planetbarcomponent:not(.fut-wide) .fut-cell-v { font-size: 13px; }
 @keyframes fut-spin { to { transform: rotate(360deg); } }
 
 
@@ -338,11 +333,6 @@ ${L} .smallplanet a.alert {
 .fut-totals .fut-msu .fut-tico { color: var(--on-band); }
 .fut-totals .fut-msu .fut-tnum { font-size: 15px; }
 .fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
-#planetbarcomponent:not(.fut-wide) .fut-totals { padding: 0 0 4px; }
-#planetbarcomponent:not(.fut-wide) .fut-totals .fut-trow { padding-left: 4px; padding-right: 4px; }
-#planetbarcomponent:not(.fut-wide) .fut-totals .fut-trow { grid-template-columns: 13px minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
-#planetbarcomponent:not(.fut-wide) .fut-totals .fut-tlabel { display: none; }
-#planetbarcomponent:not(.fut-wide) .fut-totals .fut-tnum { font-size: 12px; }
 
 /* The plan's hover card, in the game's tooltip style (dark blue gradient, thin frame, centred title). */
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;

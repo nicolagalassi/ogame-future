@@ -3,8 +3,7 @@
  * - "Affiancato" (side): planet and moon side by side on one row, resources in a column.
  *   Planet: the game's planet image behind name and coords, storage fill behind each number.
  *   Moon: the game's moon link as its own click target, with its resources (no storage).
- * - "Compatto": one row per planet at the game's width, moon as a square button.
- * - Future's toolbar replaces the colony counter at the top: view switch, sync, settings.
+ * - Future's toolbar replaces the colony counter at the top: sync, settings.
  * Pure DOM work on data already loaded: the only network call is the Sync button,
  * which runs from a real click (see core/guard.ts).
  */
@@ -510,27 +509,6 @@ export function clearPlanetMenu(doc: Document): void {
   doc.querySelectorAll('.fut-gate-sr').forEach((n) => n.remove());
 }
 
-/**
- * Widens the planet column only when the shifted banner still fits on screen,
- * so the banner is never pushed out of view (AGENTS.md §1.7). Otherwise the game's own planet list
- * stays as it is (no compact view any more: in practice the game always leaves room).
- * A banner that already starts past the screen edge without Future (phones lay the page out at
- * 980px, the banner begins around 991px) is reached by scrolling either way: the shift hides nothing.
- */
-export function canWiden(doc: Document): boolean {
-  const banner = doc.getElementById('bannerskyscrapercomponent');
-  const view = doc.documentElement.clientWidth;
-  if (!banner) return true;
-  const rect = banner.getBoundingClientRect();
-  if (rect.width === 0) return true;
-  // Measured where the game puts it: on a redraw the banner may already carry Future's shift.
-  const extra = MENU_WIDTH - NATIVE_WIDTH + 8;
-  const offset = doc.body.classList.contains('fut-banner-shift') ? extra : 0;
-  const left = rect.left - offset;
-  const right = rect.right - offset;
-  return left >= view || right + extra <= view;
-}
-
 function formatTime(at: number, locale: string): string {
   return new Date(at).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
@@ -853,13 +831,13 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   }
 
   clearPlanetMenu(doc);
-  // The side-by-side menu needs the extra width (and the banner shift). Without room for it the game's
-  // own list is left as it is; the toolbar and the totals still sit above it, in the game's width.
-  const roomy = canWiden(doc);
-  doc.getElementById('planetbarcomponent')?.classList.toggle('fut-wide', roomy);
-  doc.body.classList.toggle('fut-banner-shift', roomy);
-  doc.body.classList.add('fut-on');
-  list.classList.toggle('fut-menu', roomy);
+  // The side-by-side menu always takes the extra width and shifts the banner by as much, whatever the window
+  // (Nicola, 2026-12-08: on a narrow window the menu went back to the game's list). A banner the shift pushes
+  // past the edge stays whole, reached by scrolling, as on a phone; OGLight shifts it 150px on every screen
+  // (docs/OGLIGHT-RULES.md rule 16).
+  doc.getElementById('planetbarcomponent')?.classList.add('fut-wide');
+  doc.body.classList.add('fut-banner-shift', 'fut-on');
+  list.classList.add('fut-menu');
 
   const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
   const view = { fleet: o.settings.showFleet === true, t: o.t };
@@ -880,7 +858,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     setGameTip(entry.moonLink, cardMode === 'game');
   }
   watchPlanetCards(doc, list, cardMode === 'future' ? cardBuilder(o, byId) : null);
-  for (const entry of roomy ? o.entries : []) {
+  for (const entry of o.entries) {
     entry.element.classList.add('fut-row');
     if (entry.current) entry.element.classList.add('fut-current');
 
