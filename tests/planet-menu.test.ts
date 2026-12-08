@@ -292,6 +292,27 @@ describe('width and banner', () => {
     expect(document.querySelectorAll('.fut-toolbar')).toHaveLength(1);
     delete (document.documentElement as { clientWidth?: number }).clientWidth;
   });
+
+  it('keeps the wide menu on a wide window, without a banner and over a redraw, without doubling it', () => {
+    document.body.innerHTML = `<div id="planetbarcomponent">${PLANET_LIST_HTML}</div><div id="bannerskyscrapercomponent"></div>`;
+    const banner = document.getElementById('bannerskyscrapercomponent')!;
+    banner.getBoundingClientRect = () => ({ left: 600, right: 760, width: 160 }) as DOMRect;
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1920 });
+    draw();
+    expect(document.getElementById('planetbarcomponent')?.classList.contains('fut-wide')).toBe(true);
+    expect(document.body.classList.contains('fut-banner-shift')).toBe(true);
+    const rows = document.querySelectorAll('.fut-row').length;
+    expect(rows).toBeGreaterThan(0);
+    // The game drew no banner: the menu is wide all the same.
+    banner.remove();
+    draw();
+    expect(document.getElementById('planetList')?.classList.contains('fut-menu')).toBe(true);
+    // A redraw puts each row and the toolbar back once.
+    expect(document.querySelectorAll('.fut-row')).toHaveLength(rows);
+    expect(document.querySelectorAll('.fut-toolbar')).toHaveLength(1);
+    expect(document.querySelectorAll('.fut-current').length).toBeLessThanOrEqual(1);
+    delete (document.documentElement as { clientWidth?: number }).clientWidth;
+  });
 });
 
 describe('data age badge', () => {
