@@ -39,7 +39,13 @@ export interface ActionDef {
 export const ACTIONS: ActionDef[] = [
   { id: 'planet.prev', key: 'i', label: 'shortcut.prev', group: 'planet', glyph: { core: 'back' } },
   { id: 'planet.next', key: 'o', label: 'shortcut.next', group: 'planet', glyph: { core: 'next' } },
-  { id: 'targets.next', key: 'm', label: 'shortcut.nextTarget', group: 'targets', glyph: { core: 'target' } },
+  // Any page but the fleet's: one tap to it (Nicola, 2026-12-08: from the overview on a phone).
+  { id: 'page.fleet', key: 'f', label: 'shortcut.fleet', group: 'planet', glyph: { fleet: 'ships' }, touchName: 'touch.fleet' },
+  // Named in the touch bar: a bare crosshair did not say what it does (Nicola, 2026-12-08).
+  { id: 'targets.next', key: 'm', label: 'shortcut.nextTarget', group: 'targets', glyph: { core: 'target' }, touchName: 'touch.targets' },
+  // In the touch bar only while a round has a next body (fleet/index.ts registers it then); first of
+  // the fleet keys, so a phone shows it without scrolling the bar.
+  { id: 'fleet.skip', key: 'n', label: 'fleet.btn.skip', group: 'fleet', glyph: { fleet: 'skip' }, touchName: 'fleet.btn.skip' },
   { id: 'fleet.moon', key: 'l', label: 'fleet.btn.moon', group: 'fleet', glyph: { fleet: 'moon' }, keysOnly: true },
   { id: 'fleet.transport', key: 't', label: 'fleet.btn.transport', group: 'fleet', glyph: { fleet: 'transport' }, keysOnly: true },
   { id: 'fleet.deploy', key: 'd', label: 'fleet.btn.deploy', group: 'fleet', glyph: { fleet: 'deploy' }, keysOnly: true },
@@ -47,7 +53,6 @@ export const ACTIONS: ActionDef[] = [
   { id: 'fleet.collectDeploy', key: 'v', label: 'fleet.btn.collectDeploy', group: 'fleet', glyph: { fleet: 'deploy' }, touchName: 'fleet.btn.touchDeploy', touchSub: 'fleet.btn.touchSubDeploy', tone: 'collect' },
   { id: 'fleet.expedition', key: 'x', label: 'fleet.btn.expedition', group: 'fleet', glyph: { fleet: 'expedition' }, touchName: 'fleet.btn.expedition', tone: 'expedition' },
   { id: 'fleet.fleetsave', key: 'e', label: 'fleet.btn.fleetsave', group: 'fleet', glyph: { fleet: 'fleetsave' }, touchName: 'fleet.btn.fleetsave', tone: 'fleetsave' },
-  { id: 'fleet.skip', key: 'n', label: 'fleet.btn.skip', group: 'fleet', glyph: { fleet: 'skip' }, keysOnly: true },
   { id: 'fleet.last', key: 'p', label: 'fleet.btn.last', group: 'fleet', glyph: { fleet: 'last' }, keysOnly: true },
   { id: 'galaxy.left', key: 'ArrowLeft', label: 'shortcut.galaxyLeft', group: 'galaxy', glyph: { core: 'back' }, fixed: true, touchOnly: true },
   { id: 'galaxy.right', key: 'ArrowRight', label: 'shortcut.galaxyRight', group: 'galaxy', glyph: { core: 'next' }, fixed: true, touchOnly: true },
@@ -127,9 +132,12 @@ function typing(doc: Document, e?: Event): boolean {
 
 const WINDOWS = ['fut-tour', 'fut-dashboard', 'fut-planner', 'fut-journal', 'fut-settings-window'];
 
-/** Makes `run` the action `id` on this page: on its key and in the touch bar. */
-export function registerActions(doc: Document, store: Store, t: (k: string) => string, list: Record<string, () => void>): void {
-  for (const [id, run] of Object.entries(list)) runs.set(id, run);
+/** Makes `run` the action `id` on this page: on its key and in the touch bar; null takes it away again. */
+export function registerActions(doc: Document, store: Store, t: (k: string) => string, list: Record<string, (() => void) | null>): void {
+  for (const [id, run] of Object.entries(list)) {
+    if (run) runs.set(id, run);
+    else runs.delete(id);
+  }
   current = { doc, store, t };
   if (installed !== doc) {
     installed = doc;
@@ -168,6 +176,14 @@ export function switchBodyUrl(href: string, cp: number): string {
   const u = new URL(href);
   for (const k of [...u.searchParams.keys()]) if (k.startsWith('fut')) u.searchParams.delete(k);
   u.searchParams.set('cp', String(cp));
+  return u.toString();
+}
+
+/** The fleet page of the same game, from any of its pages (the body stays the one the game has open). */
+export function fleetPageUrl(href: string): string {
+  const u = new URL(href);
+  u.search = '?page=ingame&component=fleetdispatch';
+  u.hash = '';
   return u.toString();
 }
 
@@ -320,6 +336,8 @@ export function mountTouchBar(doc: Document, store: Store, t: (k: string) => str
     // Galaxy view: its own four arrows move through systems and galaxies; the planet arrows, drawn the same,
     // would be mistaken for them and push the last one off the bar.
     if (def.group === 'planet' && (doc.getElementById('fleetdispatchcomponent') || runs.has('galaxy.left'))) continue;
+    // Bersagli opens the galaxy: on the fleet page it took the room of the fleet keys (Salta fell off on a phone).
+    if (def.group === 'targets' && doc.getElementById('fleetdispatchcomponent')) continue;
     if (group && group !== def.group) {
       const sep = doc.createElement('span');
       sep.className = `sep ${def.group}`;

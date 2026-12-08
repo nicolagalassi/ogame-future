@@ -363,6 +363,18 @@ export interface FleetSettings {
   defaultMission: 0 | 3 | 4;
   /** Bodies (planet or moon ids) the round passes over: "Ripeti" and "Salta" never open them. */
   skipBodies: number[];
+  /** The rounds that pass over them (Nicola, 2026-12-08: before, expeditions only). */
+  skipIn: SkipUse[];
+}
+
+/** The rounds «Salta questo corpo» can hold in: expeditions, fleetsave, collections (transport and deploy). */
+export type SkipUse = 'expedition' | 'fleetsave' | 'collect';
+export const SKIP_USES: SkipUse[] = ['expedition', 'fleetsave', 'collect'];
+
+/** The bodies a round of `mode` passes over: the marked ones, if «Salta questo corpo» holds in it. */
+export function roundSkips(mode: string, s: Pick<FleetSettings, 'skipBodies' | 'skipIn'>): number[] {
+  const use: SkipUse | null = mode === 'expedition' || mode === 'fleetsave' ? mode : mode === 'collect' || mode === 'collectDeploy' ? 'collect' : null;
+  return use && s.skipIn.includes(use) ? s.skipBodies : [];
 }
 
 /** Destination of the plain Trasporto / Schiera: planet (1) or moon (3). Empty galaxy/system = the origin's. */
@@ -419,6 +431,7 @@ export const DEFAULT_SETTINGS: FleetSettings = {
   // Transport, as OGLight's own default (defaultMission 3 in its options).
   defaultMission: 3,
   skipBodies: [],
+  skipIn: ['expedition'],
 };
 
 /** Stored settings with the defaults; the old single "reserves" switch becomes the ships and resources ones. */

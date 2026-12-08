@@ -395,6 +395,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fuses { border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; background: var(--raised); }
 .fut-fuse { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; }
 .fut-fuse + .fut-fuse { border-top: 1px solid var(--line-soft); }
+.fut-fuses.one .fut-fuse { grid-template-columns: minmax(0, 1fr) 72px; }
 .fut-fuse.head { min-height: 0; padding: 6px 10px 4px; background: var(--surface); color: var(--muted); font-size: 11px; }
 .fut-fuse.head span { text-align: center; }
 .fut-fuse.sect { display: block; min-height: 0; padding: 8px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }

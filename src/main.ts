@@ -54,7 +54,7 @@ import { universeRanks } from './data/universe-ranks';
 import { loadProfiles, renderFleetTools } from './modules/fleet';
 import { gateLevelInList, watchJumpgate } from './modules/fleet/jumpgate';
 import { GATE_KEY, liveTimers, type GateTimers } from './engines/jumpgate';
-import { mountTouchBar, registerActions, setTouchSettings, switchBodyUrl } from './modules/shortcuts';
+import { mountTouchBar, registerActions, setTouchSettings, switchBodyUrl, fleetPageUrl } from './modules/shortcuts';
 import { nextBody, SETTINGS_KEY as FLEET_SETTINGS_KEY } from './engines/fleet';
 import { syncTechList, watchTechPages } from './modules/tech';
 import { accountResources, openPlanner } from './modules/tech/planner-view';
@@ -540,7 +540,12 @@ async function bootstrap(): Promise<void> {
       const id = nextBody(list, currentId, { backwards });
       if (id) location.assign(switchBodyUrl(location.href, id));
     };
-    registerActions(document, store, t, { 'planet.prev': () => go(true), 'planet.next': () => go(false) });
+    registerActions(document, store, t, {
+      'planet.prev': () => go(true),
+      'planet.next': () => go(false),
+      // F: the fleet page, from any other (a normal page change, the same as the game's menu).
+      ...(new URL(location.href).searchParams.get('component') === 'fleetdispatch' ? {} : { 'page.fleet': () => location.assign(fleetPageUrl(location.href)) }),
+    });
     // Jump gate dialog: keeps the moon's gate reserve at home; its button opens this moon's Regole, where it is set.
     // Its reply to a jump also starts the recharge clock of both moons, shown in the planet list.
     watchJumpgate(document, store, currentId, t, () => openFutureSettings('bodies'), {
