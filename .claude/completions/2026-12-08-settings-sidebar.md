@@ -60,3 +60,8 @@ Terzo giro (dopo la revisione):
 - Bandierina galassia 24px al tocco.
 
 Dimensione 1647550/1650000: restano ~2,4 KB. Test 621. `npm run check` ok salvo la versione.
+
+## Aggiunte chieste durante il lavoro (2026-12-08)
+- Lista eventi: il conto alla rovescia delle proprie flotte nel colore della missione (ostili e altrui coi colori del gioco). Pagina movimenti: il nome della missione nello stesso colore. Una mappa sola, `GAME_MISSION_TONES` in `src/modules/movement` (trasporto, schiera e spedizione da `MISSION_TONES`). Visti in gioco spedizione e Orion; le altre missioni misurate su righe copiate e tolte. Contrasto ≥5,6:1.
+- Pagina movimenti: sotto il pulsante di richiamo del gioco, l'ora di rientro se richiami adesso (regola 15 in docs/OGLIGHT-RULES.md). Esclusa Orion: misurato 1,74 s al secondo invece di 2. Il «2×» per le altre missioni viene dalla meccanica e da OGLight, **non misurato** in gioco: nessuna flotta richiamabile diversa da Orion durante la prova. Telefono non provato: la scheda era quella su cui Nicola giocava.
+- Dimensione: 1651xxx byte, sopra il tetto di 1650000: serve che Nicola alzi il tetto (CONSTRAINTS.md) o tolga peso.

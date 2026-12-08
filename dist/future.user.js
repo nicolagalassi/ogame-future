@@ -11945,7 +11945,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #eventContent tr td.countDown .friendly, #movementcomponent .fleetDetails .mission { color: var(--fut-mt, inherit); }
 /* Under the game's recall link, on the empty top band of the route (the dotted line and the fleet run lower). */
 .fut-recall { position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: 3px; background: rgba(8, 13, 20, 0.8);
-  color: var(--fut-mt, #9AA3AE); font: 11px/16px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: none; z-index: 2; }`;
+  color: var(--fut-mt, #9AA3AE); font: 11px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; z-index: 2; }`;
   function wallTime(text) {
     const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})\D+(\d{1,2}):(\d{2}):(\d{2})/.exec(text);
     return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]) : null;

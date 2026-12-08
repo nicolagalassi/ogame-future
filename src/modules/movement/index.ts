@@ -22,7 +22,7 @@ export const MISSION_STYLE = `${Object.entries(GAME_MISSION_TONES).map(([m, c]) 
 #eventContent tr td.countDown .friendly, #movementcomponent .fleetDetails .mission { color: var(--fut-mt, inherit); }
 /* Under the game's recall link, on the empty top band of the route (the dotted line and the fleet run lower). */
 .fut-recall { position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: 3px; background: rgba(8, 13, 20, 0.8);
-  color: var(--fut-mt, #9AA3AE); font: 11px/16px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: none; z-index: 2; }`;
+  color: var(--fut-mt, #9AA3AE); font: 11px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; z-index: 2; }`;
 
 /** A game date and time ("08.12.2026<br>18:20:05", "08.12.2026 16:14:32") as milliseconds of that wall clock, or null. */
 export function wallTime(text: string): number | null {
