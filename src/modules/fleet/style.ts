@@ -356,8 +356,11 @@ export const RULES_CSS = `
 .fut-fpickto .bpick, .fut-fpickto .bpick-btn { min-width: 0; max-width: 100%; }
 .fut-fpickto .bpick-btn { width: 260px; }
 .fut-fpickto .bpick-btn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (max-width: 560px) {
-  /* Phone: the label on its line, the button under it across the row. */
+/* The grid is its own container: the picker follows how many columns the grid has (one below 414px:
+   2 × 200 + the gap), not the width of the window around it. */
+.fut-fgrid.wide { container: fgrid / inline-size; }
+@container fgrid (max-width: 413px) {
+  /* One column: the label on its line, the button under it across the row. */
   .fut-fgrid.wide .fut-ffield.fut-fpickto { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .fut-fpickto > span { max-width: none; }
   .fut-fpickto > :last-child { grid-column: 1; justify-self: stretch; margin-left: 0; }

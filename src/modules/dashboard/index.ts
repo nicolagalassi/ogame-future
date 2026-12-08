@@ -584,6 +584,19 @@ function svg<K extends keyof SVGElementTagNameMap>(doc: Document, tag: K, attrs:
   return node;
 }
 
+/**
+ * The two figures on a chart's axis. Close ends round to the same figure («2,1G» twice): then more decimals
+ * in the unit of the top one, until they differ.
+ */
+export function axisEnds(lo: number, hi: number, fmt: (v: number) => string, locale: string): string[] {
+  let ends = [fmt(lo), fmt(hi)];
+  const [size, unit] = ([[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k']] as const).find(([n]) => Math.abs(hi) >= n) ?? [1, ''];
+  for (let digits = 2; digits <= 4 && ends[0] === ends[1]; digits++) {
+    ends = [lo, hi].map((v) => `${(v / size).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit}`);
+  }
+  return ends;
+}
+
 /** One measure over the days: a 2px line, min/max on the axis, crosshair and tooltip on hover. */
 function lineChart(doc: Document, days: HistoryDay[], value: (d: HistoryDay) => number, fmt: (v: number) => string, label: string, locale: string): HTMLElement {
   const W = 520, H = 140, L = 56, R = 8, T = 10, B = 22;
@@ -601,10 +614,11 @@ function lineChart(doc: Document, days: HistoryDay[], value: (d: HistoryDay) => 
   const x = (at: number) => L + ((at - t0) / Math.max(1, t1 - t0)) * (W - L - R);
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const chart = svg(doc, 'svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${label}: ${fmt(vs[0]!)} → ${fmt(vs.at(-1)!)}` });
-  for (const v of [lo, hi]) {
+  const ends = axisEnds(lo, hi, fmt, locale);
+  for (const [i, v] of [lo, hi].entries()) {
     chart.append(svg(doc, 'line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }));
     const tx = svg(doc, 'text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' });
-    tx.textContent = fmt(v);
+    tx.textContent = ends[i]!;
     chart.append(tx);
   }
   const date = (at: number) => new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'short' });

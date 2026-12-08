@@ -361,7 +361,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col .lbl { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
 /* Thirty days on a phone: a column is narrower than «28». Only every fifth day has a label, so it may
    overhang its neighbours, centred on its own column. */
-.chart.dense .lbl { display: flex; justify-content: center; overflow: visible; }
+.col .lbl { display: flex; justify-content: center; min-width: 0; overflow: visible; }
 @media (hover: hover) and (pointer: fine) { .col:hover .stack { filter: brightness(1.15); } }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
@@ -408,6 +408,13 @@ table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--accent); opacity: 0.55; }
+/* Narrow: the net and its parts in two columns. A part that wrapped kept its rule and indent on the left and
+   sat off the left edge: in the first column it has neither. */
+@container (max-width: 640px) {
+  .hero-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .hero-top > .hero-part { padding-left: 16px; }
+  .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
+}
 @container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 /* The «API» button right after a click copied the key: a green ring for a moment. */

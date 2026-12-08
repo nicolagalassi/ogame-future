@@ -8922,9 +8922,12 @@
   .backdrop[style*="scale"] { padding: 0; align-items: flex-start; overscroll-behavior: contain; }
   .backdrop[style*="scale"] .panel { width: 100%; min-height: 100%; border-radius: 0; overflow: visible; }
   .backdrop[style*="scale"] .head { position: sticky; top: 0; z-index: 5; }
-  /* The head stays on screen: beside the buttons its line would run to six rows and hide a quarter of the
-     window. Two rows; the whole of it is in the window's guide (?). */
-  .backdrop[style*="scale"] .head .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  /* The head stays on screen: squeezed beside the buttons its line ran to six rows. The title keeps the
+     buttons' line and the line goes under them, across the whole width (before the settings' search). */
+  .backdrop[style*="scale"] .head { flex-wrap: wrap; row-gap: 2px; }
+  .backdrop[style*="scale"] .head .titles { display: contents; }
+  .backdrop[style*="scale"] .head h2 { flex: 1 1 0; min-width: 0; }
+  .backdrop[style*="scale"] .head .sub { order: 4; flex: 1 0 100%; margin: 0; }
   .backdrop[style*="scale"] .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .backdrop[style*="scale"] .tab { flex: none; height: 40px; }
   .backdrop[style*="scale"] .close { width: 44px; height: 44px; }
@@ -9484,7 +9487,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 #galaxyContent .galaxyRow:hover .fut-mk-flag, #galaxyContent .fut-mk-flag:focus-visible { opacity: 1; }
 #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; border-color: transparent; }
 /* Touch screens point at nothing: the flag shows dimmed in every player's row, a size a finger can hit. */
-@media (hover: none) { #galaxyContent .cellPlayerName .fut-mk-flag { width: 22px; height: 22px; opacity: 0.45; } #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; } }
+@media (hover: none) { #galaxyContent .cellPlayerName .fut-mk-flag { width: 24px; height: 24px; opacity: 0.45; } #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; } }
 /* Debris: the number in place of the icon. The game's icon keeps its place and its tooltip (the
    way to send recyclers), only its picture is not drawn. */
 #galaxyContent .cellDebris { position: relative; }
@@ -13783,7 +13786,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col .lbl { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
 /* Thirty days on a phone: a column is narrower than «28». Only every fifth day has a label, so it may
    overhang its neighbours, centred on its own column. */
-.chart.dense .lbl { display: flex; justify-content: center; overflow: visible; }
+.col .lbl { display: flex; justify-content: center; min-width: 0; overflow: visible; }
 @media (hover: hover) and (pointer: fine) { .col:hover .stack { filter: brightness(1.15); } }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
@@ -13830,6 +13833,13 @@ table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--accent); opacity: 0.55; }
+/* Narrow: the net and its parts in two columns. A part that wrapped kept its rule and indent on the left and
+   sat off the left edge: in the first column it has neither. */
+@container (max-width: 640px) {
+  .hero-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .hero-top > .hero-part { padding-left: 16px; }
+  .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
+}
 @container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 /* The «API» button right after a click copied the key: a green ring for a moment. */
@@ -16105,8 +16115,11 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fpickto .bpick, .fut-fpickto .bpick-btn { min-width: 0; max-width: 100%; }
 .fut-fpickto .bpick-btn { width: 260px; }
 .fut-fpickto .bpick-btn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (max-width: 560px) {
-  /* Phone: the label on its line, the button under it across the row. */
+/* The grid is its own container: the picker follows how many columns the grid has (one below 414px:
+   2 × 200 + the gap), not the width of the window around it. */
+.fut-fgrid.wide { container: fgrid / inline-size; }
+@container fgrid (max-width: 413px) {
+  /* One column: the label on its line, the button under it across the row. */
   .fut-fgrid.wide .fut-ffield.fut-fpickto { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .fut-fpickto > span { max-width: none; }
   .fut-fpickto > :last-child { grid-column: 1; justify-self: stretch; margin-left: 0; }
@@ -19121,7 +19134,7 @@ input.field { width: 190px; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
 /* Narrow: a choice of several goes under its text; a switch stays on the right, where the thumb finds it. */
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } }
 `;
   var keyHandler = null;
   function closeSettings(doc) {
@@ -19609,7 +19622,7 @@ input.field { width: 190px; }
         grid2.append(r);
       }
       const all2 = el9("span", "control");
-      const b = el9("button", "seg", t("settings.keysDefault"));
+      const b = el9("button", "seg", t("tour.resetDo"));
       b.type = "button";
       b.addEventListener("click", () => {
         resetKeys2(store);
@@ -22481,6 +22494,12 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
   table.scrap .unit-label { gap: 8px; padding-right: 4px; }
   /* What each unit gives back: the total fields below carry it, the table keeps unit, owned and amount. */
   table.scrap .ret { display: none; }
+  /* Fixed columns: a long name («Cupola scudo grande») goes on two lines instead of pushing the amount out of
+     the card; cut short, the two domes would read the same. */
+  .scrap-cols > .table-wrap table.scrap, .scrap-cols > .table-wrap:only-child table.scrap { width: 100%; table-layout: fixed; }
+  table.scrap th:nth-child(2) { width: 64px; }
+  table.scrap th:nth-child(3) { width: 78px; }
+  table.scrap .unit-label span { min-width: 0; white-space: normal; line-height: 1.2; text-align: left; }
 }
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -22955,6 +22974,14 @@ td.pos { color: var(--ok); }
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
     return node;
   }
+  function axisEnds(lo, hi, fmt, locale) {
+    let ends = [fmt(lo), fmt(hi)];
+    const [size, unit] = [[1e12, "T"], [1e9, "G"], [1e6, "M"], [1e3, "k"]].find(([n]) => Math.abs(hi) >= n) ?? [1, ""];
+    for (let digits = 2; digits <= 4 && ends[0] === ends[1]; digits++) {
+      ends = [lo, hi].map((v) => `${(v / size).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit}`);
+    }
+    return ends;
+  }
   function lineChart(doc, days2, value, fmt, label, locale) {
     const W = 520, H = 140, L2 = 56, R = 8, T = 10, B = 22;
     const pts = days2.filter((d) => value(d) > 0);
@@ -22974,10 +23001,11 @@ td.pos { color: var(--ok); }
     const x = (at) => L2 + (at - t0) / Math.max(1, t1 - t0) * (W - L2 - R);
     const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     const chart = svg(doc, "svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${fmt(vs[0])} → ${fmt(vs.at(-1))}` });
-    for (const v of [lo, hi]) {
+    const ends = axisEnds(lo, hi, fmt, locale);
+    for (const [i, v] of [lo, hi].entries()) {
       chart.append(svg(doc, "line", { x1: L2, x2: W - R, y1: y(v), y2: y(v), class: "grid" }));
       const tx = svg(doc, "text", { x: L2 - 6, y: y(v) + 4, "text-anchor": "end", class: "axis" });
-      tx.textContent = fmt(v);
+      tx.textContent = ends[i];
       chart.append(tx);
     }
     const date = (at) => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });

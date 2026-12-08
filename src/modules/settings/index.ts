@@ -271,7 +271,7 @@ input.field { width: 190px; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
 /* Narrow: a choice of several goes under its text; a switch stays on the right, where the thumb finds it. */
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } }
 `;
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -820,7 +820,7 @@ export function openSettings(o: SettingsOptions): void {
       grid.append(r);
     }
     const all = el('span', 'control');
-    const b = el('button', 'seg', t('settings.keysDefault'));
+    const b = el('button', 'seg', t('tour.resetDo'));
     b.type = 'button';
     b.addEventListener('click', () => {
       resetKeys(store);

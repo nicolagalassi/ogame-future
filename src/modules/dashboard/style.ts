@@ -321,6 +321,12 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
   table.scrap .unit-label { gap: 8px; padding-right: 4px; }
   /* What each unit gives back: the total fields below carry it, the table keeps unit, owned and amount. */
   table.scrap .ret { display: none; }
+  /* Fixed columns: a long name («Cupola scudo grande») goes on two lines instead of pushing the amount out of
+     the card; cut short, the two domes would read the same. */
+  .scrap-cols > .table-wrap table.scrap, .scrap-cols > .table-wrap:only-child table.scrap { width: 100%; table-layout: fixed; }
+  table.scrap th:nth-child(2) { width: 64px; }
+  table.scrap th:nth-child(3) { width: 78px; }
+  table.scrap .unit-label span { min-width: 0; white-space: normal; line-height: 1.2; text-align: left; }
 }
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
