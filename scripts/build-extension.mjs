@@ -1,7 +1,7 @@
 // Builds dist/extension/: Future as a browser extension (Manifest V3, one folder for Chrome and Firefox).
 // Run after scripts/build.mjs: future.js is dist/future.user.js as it is (same bundle, same checks in
 // constraints.mjs dist), the bridge is built here. NOT minified (AGENTS.md §0, AMO source review).
-// COMPLIANCE: AGENTS.md §5 — store review only together with the toleration request (a ToolDev's go-ahead, 2026-12-08;
+// COMPLIANCE: AGENTS.md §5 — store review runs together with the toleration request (Nicola, 2026-12-08;
 // docs/PUBLISHING.md); if the toleration is refused, the listings are withdrawn.
 // Zips for the stores (package and, for AMO, the source): npm run package:extension (scripts/package-extension.mjs).
 import { build } from 'esbuild';
