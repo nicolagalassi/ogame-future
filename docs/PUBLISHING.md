@@ -1,6 +1,6 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-08 (1.17.1). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 700 000 byte
+Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 700 000 byte
 (`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
 riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
 Informativa privacy: `docs/PRIVACY.md`.
@@ -29,6 +29,8 @@ Informativa privacy: `docs/PRIVACY.md`.
    conformità e la bozza sotto. **Insieme** si caricano l'estensione su Chrome Web Store e AMO: un ToolDev ha
    confermato a Nicola (2026-12-08) che le revisioni degli store possono partire durante l'attesa. È un'eccezione
    ad AGENTS.md §5 per Future; se la toleration viene negata, le schede si ritirano.
+   **2026-12-08: 1.19.2 inviata in revisione su Chrome Web Store (pubblicazione automatica spenta) e su AMO.**
+   La richiesta sul forum: da pubblicare (bozza sotto).
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -61,7 +63,12 @@ l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo us
   sviluppatore › «Carica estensione non pacchettizzata» › `dist/extension`. Firefox › `about:debugging` › Questo
   Firefox › «Carica componente aggiuntivo temporaneo» › `dist/extension/manifest.json`. Controllare: menu pianeti,
   plancia, flotta (Ripeti, jumpgate), M in galassia, Orion, una modifica salvata che si vede in un'altra scheda,
-  console senza `[Future] no storage`. **Mai provato in un browser al 2026-12-01.**
+  console senza `[Future] no storage`.
+  **Provato in Chrome 158 il 2026-12-08 (1.19.2)**, su un universo di prova: Future parte dall'estensione (profilo
+  senza Tampermonkey), nessun errore `[Future]` su panoramica, flotta e galassia, plancia, investimenti e diario con
+  i dati. Non provati: la modifica vista da un'altra scheda, Firefox, Android. Per una prova guidata da riga di comando:
+  `npx web-ext run -s dist/extension -t chromium --chromium-profile <cartella> --keep-profile-changes --arg=--remote-debugging-port=9224`
+  (Chrome dalla 137 non accetta più `--load-extension`; web-ext lo carica lo stesso), poi il login a mano.
 - **Controllo.** `npx web-ext lint -s dist/extension`: 0 errori; 43 avvisi `innerHTML` in `future.js` (2026-12-08) (il
   revisore AMO può chiedere come sono protetti i valori).
 - **Zip.** Dopo il commit: `npm run build:extension && npm run package:extension` scrive in `dist/` (non versionati)
