@@ -1421,5 +1421,6 @@
   "fleet.skipUse.foot": "A body to skip is marked in the fleet bar, on that planet or moon.",
   "shortcut.fleet": "Open the fleet",
   "touch.fleet": "Fleet",
-  "touch.targets": "Targets"
+  "touch.targets": "Targets",
+  "movement.recallAt": "Back home if recalled now"
 }

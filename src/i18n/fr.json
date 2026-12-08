@@ -1421,5 +1421,6 @@
   "fleet.skipUse.foot": "Le corps à sauter se marque dans la barre de la flotte, sur cette planète ou lune.",
   "shortcut.fleet": "Ouvrir la flotte",
   "touch.fleet": "Flotte",
-  "touch.targets": "Cibles"
+  "touch.targets": "Cibles",
+  "movement.recallAt": "Retour si rappelée maintenant"
 }

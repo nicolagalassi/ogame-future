@@ -3342,7 +3342,8 @@
     "fleet.skipUse.foot": "Il corpo da saltare si segna nella barra della flotta, su quel pianeta o luna.",
     "shortcut.fleet": "Apri la flotta",
     "touch.fleet": "Flotta",
-    "touch.targets": "Bersagli"
+    "touch.targets": "Bersagli",
+    "movement.recallAt": "Rientro se la richiami adesso"
   };
 
   // src/i18n/en.json
@@ -4769,7 +4770,8 @@
     "fleet.skipUse.foot": "A body to skip is marked in the fleet bar, on that planet or moon.",
     "shortcut.fleet": "Open the fleet",
     "touch.fleet": "Fleet",
-    "touch.targets": "Targets"
+    "touch.targets": "Targets",
+    "movement.recallAt": "Back home if recalled now"
   };
 
   // src/i18n/fr.json
@@ -6196,7 +6198,8 @@
     "fleet.skipUse.foot": "Le corps à sauter se marque dans la barre de la flotte, sur cette planète ou lune.",
     "shortcut.fleet": "Ouvrir la flotte",
     "touch.fleet": "Flotte",
-    "touch.targets": "Cibles"
+    "touch.targets": "Cibles",
+    "movement.recallAt": "Retour si rappelée maintenant"
   };
 
   // src/i18n/de.json
@@ -7623,7 +7626,8 @@
     "fleet.skipUse.foot": "Ein auszulassender Körper wird in der Flottenleiste markiert, auf diesem Planeten oder Mond.",
     "shortcut.fleet": "Flotte öffnen",
     "touch.fleet": "Flotte",
-    "touch.targets": "Ziele"
+    "touch.targets": "Ziele",
+    "movement.recallAt": "Zurück, wenn jetzt zurückgerufen"
   };
 
   // src/core/i18n.ts
@@ -11919,6 +11923,74 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return `\uFEFF${[head.join(";"), ...lines].join("\n")}`;
   }
   var clearOrion = (store) => store.set(ARCHIVE_KEY, emptyArchive());
+
+  // src/modules/movement/index.ts
+  var GAME_MISSION_TONES = {
+    1: "#EF5F5F",
+    2: "#EF5F5F",
+    3: MISSION_TONES.transport,
+    4: MISSION_TONES.deploy,
+    5: "#E08A4A",
+    6: "#C3A8F5",
+    7: "#5AE8EA",
+    8: "#3FCF6E",
+    9: "#FF6A4D",
+    10: "#97B0C3",
+    14: "#E86FC0",
+    15: MISSION_TONES.expedition,
+    17: "#7EACB5",
+    18: "#7EACB5"
+  };
+  var MISSION_STYLE = `${Object.entries(GAME_MISSION_TONES).map(([m, c]) => `[data-mission-type="${m}"] { --fut-mt: ${c}; }`).join("\n")}
+#eventContent tr td.countDown .friendly, #movementcomponent .fleetDetails .mission { color: var(--fut-mt, inherit); }
+/* Under the game's recall link, on the empty top band of the route (the dotted line and the fleet run lower). */
+.fut-recall { position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: 3px; background: rgba(8, 13, 20, 0.8);
+  color: var(--fut-mt, #9AA3AE); font: 11px/16px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: none; z-index: 2; }`;
+  function wallTime(text) {
+    const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})\D+(\d{1,2}):(\d{2}):(\d{2})/.exec(text);
+    return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]) : null;
+  }
+  function recallTime(title, loaded, now, arrival = Infinity) {
+    const base3 = wallTime(title);
+    if (base3 === null) return null;
+    const out = Math.max(0, Math.min(now, arrival) - loaded);
+    const hold = Math.max(0, now - Math.max(loaded, arrival));
+    return new Date(base3 + 2 * out + hold).toISOString().slice(11, 19);
+  }
+  function watchMovement(doc, t) {
+    if (!doc.getElementById("fut-mission-style")) {
+      const s = doc.createElement("style");
+      s.id = "fut-mission-style";
+      s.textContent = MISSION_STYLE;
+      doc.head.append(s);
+    }
+    const page = doc.getElementById("movementcomponent");
+    if (!page) return;
+    const clock2 = () => wallTime(doc.querySelector(".OGameClock")?.textContent ?? "") ?? Date.now();
+    const loaded = clock2();
+    const draw = () => {
+      var _a, _b;
+      const now = clock2();
+      for (const a of page.querySelectorAll('.fleetDetails:not([data-mission-type="14"]) .reversal_time a')) {
+        const span = a.parentElement;
+        const base3 = (_a = span.dataset).futRecall ?? (_a.futRecall = a.getAttribute("data-tooltip-title") ?? a.getAttribute("title") ?? "");
+        const at = (_b = span.dataset).futArrive ?? (_b.futArrive = span.closest(".fleetDetails")?.querySelector(".timer")?.getAttribute("data-tooltip-title") ?? "");
+        const time = recallTime(base3, loaded, now, wallTime(at) ?? Infinity);
+        if (!time) continue;
+        let out = span.parentElement.querySelector(":scope > .fut-recall");
+        if (!out) {
+          out = doc.createElement("span");
+          out.className = "fut-recall";
+          out.title = t("movement.recallAt");
+          span.before(out);
+        }
+        out.style.left = `${span.offsetLeft + span.offsetWidth / 2}px`;
+        if (out.textContent !== time) out.textContent = time;
+      }
+    };
+    draw();
+    new MutationObserver(draw).observe(page, { subtree: true, characterData: true, childList: true });
+  }
 
   // src/engines/ping.ts
   function pageTiming(perf) {
@@ -27947,6 +28019,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     safely("dock", drawDock);
     safely("footer", () => addFooterLinks(document));
+    safely("movement", () => watchMovement(document, t));
     safely("ping", () => showPing(document, t, locale));
     safely("queue-ends", () => watchQueueEnds(document, t, locale, clockOffset(document, Date.now())));
     safely("planet-move", () => {

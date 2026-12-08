@@ -1421,5 +1421,6 @@
   "fleet.skipUse.foot": "Il corpo da saltare si segna nella barra della flotta, su quel pianeta o luna.",
   "shortcut.fleet": "Apri la flotta",
   "touch.fleet": "Flotta",
-  "touch.targets": "Bersagli"
+  "touch.targets": "Bersagli",
+  "movement.recallAt": "Rientro se la richiami adesso"
 }

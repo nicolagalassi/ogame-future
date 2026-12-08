@@ -1421,5 +1421,6 @@
   "fleet.skipUse.foot": "Ein auszulassender Körper wird in der Flottenleiste markiert, auf diesem Planeten oder Mond.",
   "shortcut.fleet": "Flotte öffnen",
   "touch.fleet": "Flotte",
-  "touch.targets": "Ziele"
+  "touch.targets": "Ziele",
+  "movement.recallAt": "Zurück, wenn jetzt zurückgerufen"
 }
