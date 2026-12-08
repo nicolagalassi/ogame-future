@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { SpyMessage } from '../src/data/messages';
-import { distance, flightSeconds, rememberSpies, SPY_MAX_AGE, targetRows, type SpyBoard, type Universe } from '../src/engines/raids';
+import { distance, dropDeleted, flightSeconds, rememberSpies, SPY_MAX_AGE, targetRows, type SpyBoard, type Universe } from '../src/engines/raids';
 import { sortRows } from '../src/modules/messages/spy-table';
 
 const U: Universe = { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 2 };
 const spy = (over: Partial<SpyMessage>): SpyMessage => ({
   kind: 'spy', id: '1', at: 1000, coords: '1:476:11', moon: false, playerId: 5, playerName: 'Bob', statuses: ['inactive'], counter: false,
-  sourceId: 0, sourceName: '', sourceCoords: '', activity: 60, res: { metal: 1000, crystal: 1000, deuterium: 1000, food: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, attacked: false, apiKey: 'sr-en-808-abc', ...over,
+  sourceId: 0, sourceName: '', sourceCoords: '', activity: 60, res: { metal: 1000, crystal: 1000, deuterium: 1000, food: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, attacked: false, apiKey: `sr-en-808-${over.id ?? '1'}`, ...over,
 });
 
 describe('spy board', () => {
@@ -33,6 +33,57 @@ describe('spy board', () => {
     const legacy: SpyBoard = { '1:476:11': board.a! };
     rememberSpies(legacy, [spy({ id: 'a', at: 1000 }), spy({ id: 'z', at: 2000 })], 3000);
     expect(Object.keys(legacy).sort()).toEqual(['a', 'z']);
+  });
+
+  it('hides reports past three days even while no new report comes to clear them (an empty inbox)', () => {
+    const board: SpyBoard = {};
+    rememberSpies(board, [spy({ id: 'old', at: 1000 }), spy({ id: 'new', coords: '2:2:2', at: 2000 })], 2000);
+    const rows = targetRows(board, [], { capacity: 1000, speed: 0, universe: U, now: 1000 + SPY_MAX_AGE + 1 });
+    expect(rows.map((r) => r.entry.id)).toEqual(['new']);
+    expect(rows[0]!.latest).toBe(true);
+  });
+
+  it('takes off the board the own reports a page of the inbox shows gone, never the shared ones', () => {
+    const fill = () => {
+      const board: SpyBoard = {};
+      rememberSpies(board, [100, 200, 300, 400, 500].map((at) => spy({ id: String(at), coords: `1:1:${at / 100}`, at })), 600);
+      rememberSpies(board, [spy({ id: 'ally', coords: '2:2:2', at: 300 })], 600, true);
+      return board;
+    };
+    // A middle page with 200 and 400: 300 sat between them and is gone; 100 and 500 may be on other pages.
+    const mid = fill();
+    expect(dropDeleted(mid, { ids: new Set(['200', '400']), min: 200, max: 400, oldestEnd: false, newestEnd: false })).toBe(1);
+    expect(Object.keys(mid).sort()).toEqual(['100', '200', '400', '500', 'ally']);
+    // The page holding the oldest reports: nothing older is left in the game.
+    const oldest = fill();
+    dropDeleted(oldest, { ids: new Set(['200', '300']), min: 200, max: 300, oldestEnd: true, newestEnd: false });
+    expect(Object.keys(oldest).sort()).toEqual(['200', '300', '400', '500', 'ally']);
+    // Newest end too, and the same second as the page's edge stays (it can be on the next page).
+    const newest = fill();
+    dropDeleted(newest, { ids: new Set(['300']), min: 400, max: 400, oldestEnd: false, newestEnd: true });
+    expect(Object.keys(newest).sort()).toEqual(['100', '200', '300', '400', 'ally']);
+    // An empty tab: every own report is gone.
+    const empty = fill();
+    dropDeleted(empty, { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true });
+    expect(Object.keys(empty)).toEqual(['ally']);
+  });
+
+  it('keeps a report shared with the alliance once, as the player own (same API key, another message id)', () => {
+    const board: SpyBoard = {};
+    // Own first, then its copy from the shared tab: the copy adds nothing.
+    rememberSpies(board, [spy({ id: '548413', apiKey: 'sr-it-284-a1' })], 2000);
+    expect(rememberSpies(board, [spy({ id: '553311', apiKey: 'sr-it-284-a1' })], 2000, true)).toBe(0);
+    expect(Object.keys(board)).toEqual(['548413']);
+    expect(board['548413']!.shared).toBeUndefined();
+    // Shared copy first: the own report replaces it.
+    const other: SpyBoard = {};
+    rememberSpies(other, [spy({ id: '553311', apiKey: 'sr-it-284-a1' })], 2000, true);
+    rememberSpies(other, [spy({ id: '548413', apiKey: 'sr-it-284-a1' })], 2000);
+    expect(Object.keys(other)).toEqual(['548413']);
+    // A board saved with both copies (before this fix) keeps the own one at the next read.
+    const saved: SpyBoard = { '553311': { ...board['548413']!, id: '553311', shared: true }, '548413': board['548413']! };
+    expect(rememberSpies(saved, [], 2000)).toBe(1);
+    expect(Object.keys(saved)).toEqual(['548413']);
   });
 
   it('measures distance like the game, with donut galaxies and systems', () => {

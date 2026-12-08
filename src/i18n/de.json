@@ -460,7 +460,7 @@
   "msg.combat.netHint": "Beute minus Verluste",
   "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
   "spy.removeShared": "Aus der Tabelle entfernen (geteilter Bericht: die Nachricht bleibt)",
-  "spy.hint": "Eine Zeile pro Bericht, 3 Tage lang, auch wenn du die Berichte löschst. Berichte, die von einem neueren desselben Planeten oder Mondes überholt sind, sind abgeschwächt und zählen nicht zur Summe. Beute: Ressourcen, die du mitnehmen kannst. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet Flotte.",
+  "spy.hint": "Eine Zeile pro Bericht, 3 Tage lang; ein im Spiel gelöschter Bericht verlässt die Tabelle. Berichte, die von einem neueren desselben Planeten oder Mondes überholt sind, sind abgeschwächt und zählen nicht zur Summe. Beute: Ressourcen, die du mitnehmen kannst. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet Flotte.",
   "spy.status.inactive": "i",
   "spy.status.longinactive": "I",
   "spy.status.vacation": "u",

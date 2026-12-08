@@ -460,7 +460,7 @@
   "msg.combat.netHint": "butin moins pertes",
   "spy.remove": "Retirer du tableau et supprimer le message du rapport",
   "spy.removeShared": "Retirer du tableau (rapport partagé : le message reste)",
-  "spy.hint": "Une ligne par rapport, gardée 3 jours même si vous supprimez les rapports. Les rapports dépassés par un plus récent de la même planète ou lune sont atténués et ne comptent pas dans le total. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
+  "spy.hint": "Une ligne par rapport, pendant 3 jours ; un rapport supprimé dans le jeu quitte le tableau. Les rapports dépassés par un plus récent de la même planète ou lune sont atténués et ne comptent pas dans le total. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
   "spy.status.inactive": "i",
   "spy.status.longinactive": "I",
   "spy.status.vacation": "v",

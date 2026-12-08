@@ -39,13 +39,30 @@ export interface SpyEntry {
 /** Report id → report. Boards saved before 2026-12-06 are keyed by target: `byReport` rekeys them. */
 export type SpyBoard = Record<string, SpyEntry>;
 
-/** Keys every entry by its report id, in place (a board saved by target keeps working). */
+/**
+ * Keys every entry by its report id and keeps each report once, in place: a board saved by target keeps working, and
+ * a report the player shared with the alliance (its copy in the shared tab has another message id, the same API key)
+ * stays as the player's own.
+ */
 export function byReport(board: SpyBoard): SpyBoard {
   for (const [k, e] of Object.entries(board)) {
     if (!e.id || k === e.id) continue;
     delete board[k];
     const known = board[e.id];
     if (!known || known.at < e.at) board[e.id] = e;
+  }
+  const byApiKey = new Map<string, string>();
+  for (const [k, e] of Object.entries(board)) {
+    if (!e.apiKey) continue;
+    const other = byApiKey.get(e.apiKey);
+    if (other === undefined) {
+      byApiKey.set(e.apiKey, k);
+      continue;
+    }
+    // The player's own copy wins over the shared one.
+    const drop = board[other]!.shared && !e.shared ? other : k;
+    if (drop === other) byApiKey.set(e.apiKey, k);
+    delete board[drop];
   }
   return board;
 }
@@ -75,8 +92,9 @@ export function dismissSpy(dismissed: SpyDismissed, key: string, at: number, now
 
 /** Adds every report not on the board yet, drops old ones. Returns how many entries changed. */
 export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: number, shared = false, dismissed: SpyDismissed = {}): number {
-  let changed = 0;
+  const before = Object.keys(board).length;
   byReport(board);
+  let changed = before - Object.keys(board).length;
   for (const r of reports) {
     if (r.counter || !r.playerId || !r.id) continue;
     const key = spyKey(r.coords, r.moon);
@@ -90,6 +108,14 @@ export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: numbe
     }
     // Same report seen again: skip, unless the stored copy predates the API key.
     if (known && (known.apiKey || !r.apiKey)) continue;
+    // The same report under another message id (the player's own and its copy shared with the alliance): once,
+    // as the player's own.
+    const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : undefined;
+    if (copy) {
+      if (!copy.shared || shared) continue;
+      delete board[copy.id];
+      changed++;
+    }
     board[r.id] = {
       key, id: r.id, at: r.at, coords: r.coords, moon: r.moon, playerId: r.playerId, playerName: r.playerName, statuses: r.statuses,
       activity: r.activity, res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium }, loot: r.loot, fleetValue: r.fleetValue, defValue: r.defValue, apiKey: r.apiKey,
@@ -102,6 +128,38 @@ export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: numbe
   }
   for (const [key, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) { delete board[key]; changed++; }
   return changed;
+}
+
+/**
+ * One page of the game's Espionage tab sorted by age: the report ids it shows and the time span they cover.
+ * `oldestEnd` / `newestEnd`: no older / newer report sits on another page. An empty tab is both ends with no ids.
+ */
+export interface InboxSlice {
+  ids: ReadonlySet<string>;
+  min: number;
+  max: number;
+  oldestEnd: boolean;
+  newestEnd: boolean;
+}
+
+/**
+ * Takes off the board the player's own reports the game no longer has (deleted with the game's buttons, on another
+ * device, by another tool): those inside the span the page covers but not on it. Shared ones live in another tab.
+ * Only off the board, not dismissed: a wrong guess comes back on the next read of the report. Returns how many went.
+ */
+export function dropDeleted(board: SpyBoard, page: InboxSlice): number {
+  let dropped = 0;
+  for (const [k, e] of Object.entries(board)) {
+    if (e.shared || page.ids.has(e.id)) continue;
+    const empty = page.ids.size === 0;
+    // Equal times can sit on the next page: only strictly inside the span.
+    const gone = empty || (e.at > page.min && e.at < page.max) || (page.oldestEnd && e.at < page.min) || (page.newestEnd && e.at > page.max);
+    if (gone) {
+      delete board[k];
+      dropped++;
+    }
+  }
+  return dropped;
 }
 
 export interface Universe {
@@ -167,12 +225,14 @@ export interface TargetRow {
 
 /** Rows for the board: loot, cargo ships needed, nearest base and value per hour of flight. */
 export function targetRows(board: SpyBoard, bases: Base[], o: { capacity: number; speed: number; universe: Universe; now: number }): TargetRow[] {
+  // Too old to show, even while no new report has come to clear it from the store (an empty inbox).
+  const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
   const newest = new Map<string, SpyEntry>();
-  for (const e of Object.values(board)) {
+  for (const e of live) {
     const n = newest.get(e.key);
     if (!n || e.at > n.at || (e.at === n.at && e.id > n.id)) newest.set(e.key, e);
   }
-  return Object.values(board).map((entry) => {
+  return live.map((entry) => {
     const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
     const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
     const { base, dist } = nearestBase(bases, entry.coords, o.universe);

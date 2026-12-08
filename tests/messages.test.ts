@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
 import { addSources, byDay, dayTotals, sourceTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
-import { processMessages } from '../src/modules/messages';
+import { espionageSlice, processMessages, sharedByMe, watchMessages } from '../src/modules/messages';
 import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
@@ -359,6 +359,94 @@ describe('reports shared by the alliance', () => {
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
     expect(store.get<Record<string, { shared?: boolean }>>(SPY_BOARD_KEY, {})['40']?.shared).toBe(true);
   });
+
+  it('drop from the spy table the reports the game deleted, read from the Espionage tab sorted by age', async () => {
+    const { SPY_BOARD_KEY } = await import('../src/engines/raids');
+    const spyAt = (coords: string, ts: number) => ({ coordinates: coords, playername: 'x', targetplayerid: '5', resources: '1', loot: '75', metal: '1', crystal: '0', deuterium: '0', fleetvalue: '0', defensevalue: '0', activity: '-1', timestamp: String(ts) });
+    const page = (cur: number, total: number, order = 'ascending', sortBy = 'reportAge') => {
+      document.body.innerHTML = `<div class="innerTabItem active" data-subtab-id="20"></div><div id="messages"><div id="filteredHeadersRow"><div id="messagesFiltersSortOrder" class="${order}"></div><div id="filteredHeaderCell_${sortBy}" class="filteredHeaderCell sortBy"></div></div><div class="messagePaginator"><span class="current">${cur}</span>/<span class="total">${total}</span></div><div class="messagesHolder"></div></div>`;
+      return document.querySelector('.messagesHolder')!;
+    };
+    const store = new Store(new MemoryStore(), 'deleted');
+    // Page 1 of 2, newest first: three reports at 1000, 2000, 3000 s.
+    const holder = page(1, 2);
+    holder.append(msg('3', spyAt('1:1:3', 3000)), msg('2', spyAt('1:1:2', 2000)), msg('1', spyAt('1:1:1', 1000)));
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '2', '3']);
+    // An old page passed again (another browser tab left open): nothing drawn since, nothing dropped.
+    const other = store.get<Record<string, unknown>>(SPY_BOARD_KEY, {});
+    store.set(SPY_BOARD_KEY, { ...other, x: { ...(other['3'] as object), id: 'x', key: '9:9:9', at: 2_500_000, apiKey: 'sr-x' } });
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '2', '3', 'x']);
+    // Report 2 deleted in the game, which draws the page again: 3 and 1 around it, 2 and x are gone.
+    holder.querySelector('[data-msg-id="2"]')!.remove();
+    holder.querySelectorAll('.msg').forEach((m) => m.removeAttribute('data-fut-done'));
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '3']);
+    expect(espionageSlice(document)).toMatchObject({ min: 1_000_000, max: 3_000_000, newestEnd: true, oldestEnd: false });
+    // Sorted by another column, or a page still loading: nothing can be told.
+    page(1, 2, 'ascending', 'coordinates').append(msg('3', spyAt('1:1:3', 3000)));
+    expect(espionageSlice(document)).toBeNull();
+    page(1, 2);
+    expect(espionageSlice(document)).toBeNull();
+    // Oldest first: not seen in game, nothing told.
+    page(1, 3, 'descending').append(msg('1', spyAt('1:1:1', 1000)));
+    expect(espionageSlice(document)).toBeNull();
+    // The last page of several holds the oldest.
+    page(3, 3).append(msg('1', spyAt('1:1:1', 1000)));
+    expect(espionageSlice(document)).toMatchObject({ oldestEnd: true, newestEnd: false });
+    // The tab emptied ("delete all"): every own report goes.
+    page(1, 1).innerHTML = '<div class="noEntry">Al momento questo tab non contiene messaggi</div>';
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
+    expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
+  });
+
+  it('leave the spy table when deleted with the game delete button', async () => {
+    const { SPY_BOARD_KEY } = await import('../src/engines/raids');
+    const store = new Store(new MemoryStore(), 'gamedel');
+    document.body.innerHTML = '<div class="innerTabItem active" data-subtab-id="11"></div>';
+    const m = msg('77', { coordinates: '1:1:7', playername: 'x', targetplayerid: '5', resources: '1', loot: '75', metal: '1', crystal: '0', deuterium: '0', fleetvalue: '0', defensevalue: '0', activity: '-1' });
+    m.insertAdjacentHTML('beforeend', '<button class="custom_btn msgDeleteBtn" data-message-id="77"><img></button>');
+    document.body.append(m);
+    watchMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {}))).toEqual(['77']);
+    m.querySelector<HTMLElement>('.msgDeleteBtn img')!.click();
+    expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
+  });
+
+  it('shared by the player themself stay out of the spy table (the own report is in the Espionage tab)', async () => {
+    const { SPY_BOARD_KEY } = await import('../src/engines/raids');
+    const head = (name: string, id: number) => `<div class="msgHead"><div class="msgHeadItem delActions"> Condiviso da <span class="tooltipHTML player" data-tooltip-title="Giocatore: ${name}|&lt;a href=&quot;index.php?page=ingame&amp;component=highscore&amp;searchRelId=${id}&amp;category=1&quot;&gt;17&lt;/a&gt;">${name}</span></div></div>`;
+    const attrs = { coordinates: '1:184:12', playername: 'x', targetplayerid: '5', resources: '1', loot: '75', metal: '1', crystal: '0', deuterium: '0', fleetvalue: '0', defensevalue: '0', activity: '-1', hashcode: 'sr-it-284-a1' };
+    const store = new Store(new MemoryStore(), 'sharedme');
+    document.body.innerHTML = '<div class="innerTabItem active" data-subtab-id="11"></div><meta name="ogame-player-name" content="Dalinar">';
+    const mine = msg('553311', attrs);
+    mine.insertAdjacentHTML('afterbegin', head('Dalinar', OWN));
+    const ally = msg('552310', { ...attrs, coordinates: '2:2:2', hashcode: 'sr-it-284-b2' });
+    ally.insertAdjacentHTML('afterbegin', head('BOZZY', 7));
+    document.body.append(mine, ally);
+    expect([sharedByMe(mine, OWN), sharedByMe(ally, OWN)]).toEqual([true, false]);
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {}))).toEqual(['552310']);
+    // No id in the tooltip: the name tells.
+    mine.querySelector('.player')!.removeAttribute('data-tooltip-title');
+    expect(sharedByMe(mine, OWN)).toBe(true);
+  });
+
+  it('leave the game Trash out of the spy table (deleted reports)', async () => {
+    const { SPY_BOARD_KEY } = await import('../src/engines/raids');
+    const spyAttrs = { coordinates: '1:476:7', playername: 'el_loco', targetplayerid: '5', resources: '1', loot: '75', metal: '1', crystal: '0', deuterium: '0', fleetvalue: '0', defensevalue: '0', activity: '-1' };
+    const store = new Store(new MemoryStore(), 'trash');
+    document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><gradient-button id="messagesTrashcanBtns"><button disabled="disabled"></button></gradient-button>';
+    document.body.append(msg('41', spyAttrs));
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
+    // Back from the Trash (button enabled): the same report counts again.
+    document.querySelector('#messagesTrashcanBtns button')!.removeAttribute('disabled');
+    document.querySelector('.msg')!.removeAttribute('data-fut-done');
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(Object.keys(store.get(SPY_BOARD_KEY, {}))).toEqual(['41']);
+  });
 });
 
 describe('expedition rarity', () => {
@@ -589,7 +677,7 @@ describe('reports shared by the alliance', () => {
 describe('spy reports taken off the table', () => {
   it('stay off when the inbox is read again, the other reports of that target stay on', async () => {
     const { dismissSpy, rememberSpies } = await import('../src/engines/raids');
-    const report = (at: number) => ({ kind: 'spy', id: String(at), at, coords: '1:2:3', moon: false, playerId: 5, playerName: 'Bob', statuses: [], activity: 60, res: { metal: 1, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, counter: false, apiKey: 'k' }) as never;
+    const report = (at: number) => ({ kind: 'spy', id: String(at), at, coords: '1:2:3', moon: false, playerId: 5, playerName: 'Bob', statuses: [], activity: 60, res: { metal: 1, crystal: 0, deuterium: 0 }, loot: 0.5, fleetValue: 0, defValue: 0, counter: false, apiKey: `k${at}` }) as never;
     const now = 1_000_000;
     // One report removed: only that one stays off; an old removal past the board's age is forgotten.
     let dismissed = dismissSpy({ '9:9:9': now - 80 * 3_600_000 }, '900000', 900_000, now);
