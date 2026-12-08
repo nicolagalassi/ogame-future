@@ -144,6 +144,13 @@ ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzi
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main.
 
+**Canale di prova per i tester** (Nicola, 2026-12-09): la build scrive anche `dist/future-test.user.js`, lo stesso
+script con `@updateURL`/`@downloadURL` verso il branch `fixes`. Link da dare ai tester:
+`https://raw.githubusercontent.com/nicolagalassi/ogame-future/fixes/dist/future-test.user.js`. Stesso `@name` e
+`@namespace`: installato sopra la versione normale tiene i dati salvati, e da lì si aggiorna a ogni versione alzata su
+`fixes`. Per tornare al canale normale si reinstalla `dist/future.user.js` da main (Tampermonkey lo accetta solo quando
+la versione di main supera quella installata, oppure dopo aver tolto lo script).
+
 ## Richiesta di toleration (modulo del forum OGame Origin)
 
 Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegati: le cinque schermate 1280×800.

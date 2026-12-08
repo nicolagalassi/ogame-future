@@ -1,6 +1,6 @@
 {
   "name": "ogame-future",
-  "version": "1.19.9",
+  "version": "1.19.10",
   "private": true,
   "description": "Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.",
   "license": "MIT",
@@ -18,7 +18,7 @@
     "dev:goto": "node scripts/dev-browser.mjs goto",
     "dev:shot": "node scripts/dev-browser.mjs shot",
     "dev:tabs": "node scripts/dev-browser.mjs tabs",
-    "check:push": "npm run check && node scripts/constraints.mjs audit && (git diff --quiet HEAD -- dist/future.user.js || (echo 'check:push: dist/future.user.js ricostruito non è quello del commit: fai il commit del build prima del push' && exit 1))",
+    "check:push": "npm run check && node scripts/constraints.mjs audit && (git diff --quiet HEAD -- dist/future.user.js dist/future-test.user.js || (echo 'check:push: dist/future.user.js o dist/future-test.user.js ricostruito non è quello del commit: fai il commit del build prima del push' && exit 1))",
     "hooks": "node scripts/constraints.mjs install-hook"
   },
   "devDependencies": {
