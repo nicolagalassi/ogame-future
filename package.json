@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:extension": "node scripts/build.mjs && node scripts/build-extension.mjs",
+    "package:extension": "node scripts/package-extension.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && node scripts/constraints.mjs src && node scripts/floor-guard.mjs && vitest run --coverage && npm run build && node scripts/constraints.mjs dist coverage",

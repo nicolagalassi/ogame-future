@@ -2,7 +2,7 @@
 // Run after scripts/build.mjs: future.js is dist/future.user.js as it is (same bundle, same checks in
 // constraints.mjs dist), the bridge is built here. NOT minified (AGENTS.md §0, AMO source review).
 // COMPLIANCE: AGENTS.md §5 — no extension-store release before the OGame team's toleration (docs/PUBLISHING.md).
-// Zip for the stores: `npx web-ext build -s dist/extension -a dist --overwrite-dest` (see docs/PUBLISHING.md).
+// Zips for the stores (package and, for AMO, the source): npm run package:extension (scripts/package-extension.mjs).
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -28,6 +28,17 @@ await build({
 const SIZES = [16, 32, 48, 128];
 for (const size of SIZES) copyFileSync(`src/extension/icons/icon-${size}.png`, `${OUT}/icons/icon-${size}.png`);
 const icons = Object.fromEntries(SIZES.map((size) => [String(size), `icons/icon-${size}.png`]));
+
+// Licences travel with the package: MIT for Future and OGLight's parts, OFL for the three fonts inside future.js
+// (the OFL asks for its text next to every copy of the font). The list of what is bundled is in NOTICE.
+const LICENCES = {
+  LICENSE: 'LICENSE',
+  NOTICE: 'NOTICE',
+  'OFL-barlow.txt': 'src/assets/fonts/OFL.txt',
+  'OFL-rajdhani.txt': 'src/themes/fonts/OFL-rajdhani.txt',
+  'OFL-nunito.txt': 'src/themes/fonts/OFL-nunito.txt',
+};
+for (const [name, from] of Object.entries(LICENCES)) copyFileSync(from, `${OUT}/${name}`);
 
 const manifest = {
   manifest_version: 3,
