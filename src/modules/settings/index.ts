@@ -6,6 +6,7 @@
 import { REMIND_DESKTOP_KEY } from '../../engines/reminders';
 import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
+import { detectLocale } from '../../core/i18n';
 import type { Store } from '../../core/storage';
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
@@ -179,6 +180,10 @@ const CSS = `
 .row .name { color: var(--text); font-size: 12px; font-weight: 700; }
 .row .desc { grid-column: 1; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .row .control { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; }
+/* A control taller than name + description (a field with its note under it, chips on two lines): the extra
+   height goes under the description, so the two stay together at the top. */
+.row { grid-template-rows: auto 1fr; }
+.row > .desc { align-self: start; }
 /* A field with a small note under it (the value the game works out). */
 .row .control:has(.calc) { flex-direction: column; align-items: flex-end; gap: 4px; }
 .calc { color: var(--muted); font-size: 12px; }
@@ -210,7 +215,7 @@ a.seg .fut-ico { color: var(--bad); }
 .row .tiers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .tier { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tier .from { min-width: 14px; color: var(--muted); font-size: 11px; }
-.field.num { width: 72px; text-align: right; box-shadow: inset 3px 0 0 var(--hl); }
+.field.num { width: 72px; text-align: right; box-shadow: inset 0 -2px 0 var(--hl); }
 .swatches { display: inline-flex; }
 .swatch { box-sizing: border-box; width: 24px; height: 24px; padding: 3px; border: 2px solid transparent; border-radius: 50%; background: var(--hl) content-box; cursor: pointer;
   transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
@@ -279,6 +284,8 @@ export function closeSettings(doc: Document): void {
 
 export function openSettings(o: SettingsOptions): void {
   const { doc, store, t } = o;
+  // Numbers and dates in the language the player reads (the page's own lang is the server's: «en» on s808-en).
+  const uiLang = detectLocale(doc);
   closeSettings(doc);
   const host = doc.createElement('div');
   host.id = SETTINGS_ID;
@@ -461,8 +468,8 @@ export function openSettings(o: SettingsOptions): void {
     value.append(input);
     // What the game allows, as worked out on the fleet page last time (it needs the class data there).
     const seen = store.get<ExpeditionMaxSeen | null>(EXPEDITION_MAX_KEY, null);
-    const calc = el('small', 'calc', seen ? t('fleet.expCalc', { value: formatUnits(seen.max, doc.documentElement.lang || 'it') }) : t('fleet.expCalcUnknown'));
-    if (seen) calc.title = new Date(seen.at).toLocaleString(doc.documentElement.lang || undefined);
+    const calc = el('small', 'calc', seen ? t('fleet.expCalc', { value: formatUnits(seen.max, uiLang) }) : t('fleet.expCalcUnknown'));
+    if (seen) calc.title = new Date(seen.at).toLocaleString(uiLang);
     value.append(calc);
     // OGLight's random system: ±N systems around the origin (0 = the origin's own system).
     const spread = el('span', 'control');
@@ -476,11 +483,10 @@ export function openSettings(o: SettingsOptions): void {
     spread.append(spreadIn);
     // The share calculator: the cargo ships seen on the fleet page last time, divided by the free slots there.
     const split = yesNo(f.expeditionSplit, (v) => set({ expeditionSplit: v }));
-    const lang = doc.documentElement.lang || 'it';
     const shares = seen?.cargo && seen.free
       ? Object.entries(seen.cargo)
           .filter(([, n]) => n > 0)
-          .map(([id, n]) => t('fleet.expSplitCalc', { ship: shipName(Number(id)), n: n.toLocaleString(lang), slots: seen.free!, each: expeditionShare(n, seen.free!).toLocaleString(lang) }))
+          .map(([id, n]) => t('fleet.expSplitCalc', { ship: shipName(Number(id)), n: n.toLocaleString(uiLang), slots: seen.free!, each: expeditionShare(n, seen.free!).toLocaleString(uiLang) }))
       : [];
     // Under the row, across its whole width, one line per ship: in the switch's column it squeezed the text.
     const splitCalc = el('div', 'calc wide');
@@ -661,7 +667,7 @@ export function openSettings(o: SettingsOptions): void {
       box.append(el('b', '', t('osync.last')));
       if (!lastPull) box.append(el('p', '', t('osync.lastNone')));
       else {
-        const when = new Date(lastPull.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const when = new Date(lastPull.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         box.append(el('p', '', t('osync.lastLine', { when, id: lastPull.playerId, status: lastPull.status || '—', rows: lastPull.rows, planets: lastPull.planets })));
         if (lastPull.fields.length) box.append(el('p', '', t('osync.lastFields', { fields: lastPull.fields.join(', ') })));
       }
@@ -669,7 +675,7 @@ export function openSettings(o: SettingsOptions): void {
       const lastTargets = store.get<OsyncTargetsLast | null>(OSYNC_TARGETS_LAST_KEY, null);
       if (lastTargets) {
         const tbox = el('div', 'notes fut-ptre-errors');
-        const when = new Date(lastTargets.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const when = new Date(lastTargets.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         tbox.append(el('b', '', t('osync.targetsLast')), el('p', '', t('osync.targetsLastLine', { when, status: lastTargets.status || '—', rows: lastTargets.rows, targets: lastTargets.targets })));
         if (lastTargets.fields.length) tbox.append(el('p', '', t('osync.lastFields', { fields: lastTargets.fields.join(', ') })));
         diag.append(tbox);
@@ -680,7 +686,6 @@ export function openSettings(o: SettingsOptions): void {
   };
 
   const ptreRows = (): HTMLElement[] => {
-    const lang = doc.documentElement.lang || 'it';
     const key = normalTeamKey(store.get<string>(PTRE_TEAM_KEY, ''));
     // COMPLIANCE (AGENTS.md §1.9): what goes is open until a key is saved; then folded, one click away.
     const intro = key ? fold(t('ptre.sentTitle')) : el('div', 'notes fut-ptre-intro');
@@ -746,7 +751,7 @@ export function openSettings(o: SettingsOptions): void {
     lastBox.append(el('b', '', t('ptre.last')));
     if (!last) lastBox.append(el('p', '', t('ptre.lastNone')));
     else {
-      const when = new Date(last.at).toLocaleString(lang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const when = new Date(last.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       const whatKey = `ptre.what.${last.script.replace(/\.php$/, '')}`;
       const what = t(whatKey) === whatKey ? last.script : t(whatKey);
       lastBox.append(el('p', last.ok ? '' : 'bad', `${when} · ${what} · ${last.ok ? 'ok' : `${t('ptre.lastRefused')} (${last.code})`}${last.message ? ` · ${last.message}` : ''}`));
@@ -757,7 +762,7 @@ export function openSettings(o: SettingsOptions): void {
     const list = errors.length ? fold(t('ptre.errorsCount', { n: errors.length }), false, 'fut-ptre-errors') : el('div', 'notes fut-ptre-errors');
     if (!errors.length) list.append(el('b', '', t('ptre.errors')), el('p', '', t('ptre.noErrors')));
     for (const e of [...errors].reverse()) {
-      const when = new Date(e.at).toLocaleString(lang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const when = new Date(e.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       list.append(el('p', '', `${when} · ${e.code} · ${e.message || '—'}`));
     }
     rows.push(list);
@@ -953,7 +958,6 @@ export function openSettings(o: SettingsOptions): void {
       };
       const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k as SimTool, v.name] as [SimTool, string]);
       // Spy table highlights: up to three thresholds per column, each with its colour.
-      const lang = doc.documentElement.lang || 'it';
       const hlRow = (metric: HlMetric) => {
         const all = highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null));
         const tiers = all[metric];
@@ -978,7 +982,7 @@ export function openSettings(o: SettingsOptions): void {
           line.style.setProperty('--hl', HIGHLIGHT_COLORS[tier.color]);
           const input = el('input', 'field num');
           input.type = 'text';
-          input.value = formatUnits(tier.min, lang);
+          input.value = formatUnits(tier.min, uiLang);
           input.setAttribute('aria-label', t('settings.hl.min', { name: t(`settings.hl.${metric}`), n: i + 1 }));
           input.addEventListener('keydown', (e) => e.stopPropagation());
           input.addEventListener('change', () => {
@@ -1043,13 +1047,13 @@ export function openSettings(o: SettingsOptions): void {
       const box = el('span', 'control');
       const input = el('input', 'field');
       input.type = 'text';
-      input.value = formatUnits(current, doc.documentElement.lang || 'it');
+      input.value = formatUnits(current, uiLang);
       input.setAttribute('aria-label', t('settings.bigDebris'));
       input.addEventListener('keydown', (e) => e.stopPropagation());
       input.addEventListener('change', () => {
         const n = parseAmount(input.value);
         if (n > 0) store.set(BIG_DEBRIS_KEY, n);
-        status = n > 0 ? t('settings.bigDebrisSaved', { n: n.toLocaleString(doc.documentElement.lang || 'it') }) : t('settings.bigDebrisBad');
+        status = n > 0 ? t('settings.bigDebrisSaved', { n: n.toLocaleString(uiLang) }) : t('settings.bigDebrisBad');
         draw();
       });
       box.append(input);
@@ -1110,18 +1114,19 @@ export function openSettings(o: SettingsOptions): void {
           return box;
         };
         body.append(
+          group(t('settings.dataBackup'), icon(doc, 'upload', 14)),
           ...(onImportStats ? [row(t('settings.statsJoin'), t('settings.statsHint'), buttons([[t('settings.backupImport'), pick(true)]]))] : []),
           row(t('settings.backup'), t('settings.backupHint'), buttons([[t('settings.backupExport'), () => {
             status = t('settings.backupSaved', { n: onExport() });
             draw();
           }], [t('settings.backupImport'), pick(false)]])),
           row(t('settings.oglight'), t('settings.backupImportHint'), buttons([[t('settings.oglightImport'), pick(false)]])),
-          picker,
         );
-        if (o.reset) body.append(...resetRows(o.reset));
+        if (o.reset) body.append(group(t('settings.dataReset'), icon(doc, 'trash', 14)), ...resetRows(o.reset));
         const st = el('div', 'status', status);
         st.setAttribute('role', 'status');
-        body.append(st);
+        // The hidden file field last: between the rows it would split their box without a gap.
+        body.append(st, picker);
       }
       if (o.notes?.length) body.append(el('div', 'notes', o.notes.join(' · ')));
     }

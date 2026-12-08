@@ -34,6 +34,7 @@ export const ORION_CSS = `
 .otable td { white-space: nowrap; }
 /* Many columns: a narrower gutter between them, so the table fits the window more often. */
 .otable th, .otable td { padding-left: 4px; padding-right: 4px; }
+.ostars { display: inline-flex; align-items: center; gap: 2px; }
 .otype { display: inline-flex; gap: 3px; }
 .otable td.num, .otable th.num { text-align: right; font-family: var(--mono); }
 .otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: ${themed('glare')}; }
@@ -286,7 +287,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     { k: 'date', label: t('orion.col.spawned'), num: true, v: (r) => r.date, show: (r) => (r.date ? new Date(r.date).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') },
     { k: 'coords', label: t('orion.col.coords'), v: (r) => r.coords, show: (r) => r.coords },
     { k: 'level', label: t('orion.col.level'), num: true, v: (r) => r.level, show: (r) => (r.level ? String(r.level) : '') },
-    { k: 'stars', label: t('orion.col.stars'), num: true, v: (r) => r.stars, show: (r) => (r.stars ? `${r.stars}★` : '') },
+    { k: 'stars', label: t('orion.col.stars'), num: true, v: (r) => r.stars, show: (r) => { if (!r.stars) return ''; const s = h('span', 'ostars', String(r.stars)); s.append(icon(document, 'star', 11)); return s; } },
     // Mode and type in one cell, two badges: «PvP» and the type cut short (full in the tooltip).
     { k: 'kind', label: t('orion.col.kind'), v: (r) => `${r.mode} ${r.kind}`, show: (r) => {
       if (!r.mode && !r.kind) return '';

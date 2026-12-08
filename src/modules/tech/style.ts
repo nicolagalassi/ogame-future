@@ -192,6 +192,16 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
 @media (hover: hover) and (pointer: fine) { .pchip.qchip:hover { border-color: var(--line); color: var(--muted); } }
 .grow.queued .gbody { align-items: center; padding-left: 2px; color: var(--muted); white-space: nowrap; }
 .grow.queued .gbody > span { white-space: nowrap; }
-.qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--muted); font-size: 10px; white-space: nowrap; }
+.qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--muted); font-size: 11px; white-space: nowrap; }
 @container (max-width: 640px) { .kpis { grid-template-columns: 1fr; } }
+/* A narrow window (phone): the planet line needs about 560px, so it stacks. Name on top, the planned
+   things under it, then the three figures with the buttons at their right. Section captions wrap. */
+@container (max-width: 600px) {
+  .group.body .ghead, .group.body .grow { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; row-gap: 6px; padding: 6px 6px 6px 10px; }
+  .group.body .ghead > .gname, .group.body .ghead > .pchips, .group.body .grow > .gbody { grid-column: 1 / -1; }
+  .group.body .grow > .gbody + span:empty { display: none; }
+  .group.body .ghead > .acts, .group.body .grow > .acts { grid-column: 4; }
+  .sec { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .sec-name, .sec-col { grid-column: 1; text-align: left; }
+}
 `;

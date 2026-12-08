@@ -334,9 +334,10 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 /* Total, then its two parts: resources and fleet. */
 .hero-top { align-items: flex-start; }
 .hero-part { display: flex; flex-direction: column; gap: 4px; padding-left: 20px; border-left: 1px solid var(--line); }
-.hero-pv { font: 700 24px/1.2 var(--mono); color: var(--text); }
+/* The unit goes under the figure when the column is too narrow for both (phone), never over the next one. */
+.hero-pv { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; min-width: 0; font: 700 24px/1.2 var(--mono); color: var(--text); }
 .hero-pv.neg { color: var(--bad); }
-.hero-pv small { margin-left: 5px; font: 400 12px var(--body); color: var(--muted); }
+.hero-pv small { font: 400 12px var(--body); color: var(--muted); }
 .hero-note { color: var(--muted); font-size: 11px; }
 .hero-note b { color: var(--text-2); font: 400 11px var(--mono); }
 .hero-note b.neg { color: var(--bad); }
@@ -358,6 +359,9 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col .stack i { display: block; flex: none; }
 .col.empty .area { border-bottom-color: var(--line-soft); }
 .col .lbl { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
+/* Thirty days on a phone: a column is narrower than «28». Only every fifth day has a label, so it may
+   overhang its neighbours, centred on its own column. */
+.chart.dense .lbl { display: flex; justify-content: center; overflow: visible; }
 @media (hover: hover) and (pointer: fine) { .col:hover .stack { filter: brightness(1.15); } }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
@@ -404,7 +408,7 @@ table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--accent); opacity: 0.55; }
-@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 10px; } }
+@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 /* The «API» button right after a click copied the key: a green ring for a moment. */
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }

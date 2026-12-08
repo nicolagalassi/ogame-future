@@ -416,6 +416,8 @@
   "galaxy.loading": "Reading the public API…",
   "galaxy.apiError": "Public API unreachable. Try again later.",
   "galaxy.apiAge": "Public API, {time}",
+  "settings.dataBackup": "Backup and import",
+  "settings.dataReset": "Start over",
   "settings.backup": "Data backup",
   "settings.backupExport": "Export",
   "settings.backupImport": "Import",

@@ -334,7 +334,7 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
 .plot { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid { stroke: var(--line-soft); stroke-width: 1; }
-.chart .axis { fill: var(--muted); font: 10px var(--mono); }
+.chart .axis { fill: var(--muted); font: 11px var(--mono); }
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .cross { stroke: var(--faint); stroke-width: 1; }
 .chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }

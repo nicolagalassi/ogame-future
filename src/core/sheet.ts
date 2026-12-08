@@ -160,6 +160,9 @@ export const WINDOW_SHEET = `
   .backdrop[style*="scale"] { padding: 0; align-items: flex-start; overscroll-behavior: contain; }
   .backdrop[style*="scale"] .panel { width: 100%; min-height: 100%; border-radius: 0; overflow: visible; }
   .backdrop[style*="scale"] .head { position: sticky; top: 0; z-index: 5; }
+  /* The head stays on screen: beside the buttons its line would run to six rows and hide a quarter of the
+     window. Two rows; the whole of it is in the window's guide (?). */
+  .backdrop[style*="scale"] .head .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .backdrop[style*="scale"] .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .backdrop[style*="scale"] .tab { flex: none; height: 40px; }
   .backdrop[style*="scale"] .close { width: 44px; height: 44px; }

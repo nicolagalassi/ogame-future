@@ -82,6 +82,8 @@ export const GALAXY_CSS = `
 #galaxyContent .cellPlayerName .fut-mk-flag { flex: none; width: 16px; height: 16px; margin: 0; border-color: transparent; background: none; opacity: 0; transition: opacity 120ms ease-out; }
 #galaxyContent .galaxyRow:hover .fut-mk-flag, #galaxyContent .fut-mk-flag:focus-visible { opacity: 1; }
 #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; border-color: transparent; }
+/* Touch screens point at nothing: the flag shows dimmed in every player's row, a size a finger can hit. */
+@media (hover: none) { #galaxyContent .cellPlayerName .fut-mk-flag { width: 22px; height: 22px; opacity: 0.45; } #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; } }
 /* Debris: the number in place of the icon. The game's icon keeps its place and its tooltip (the
    way to send recyclers), only its picture is not drawn. */
 #galaxyContent .cellDebris { position: relative; }

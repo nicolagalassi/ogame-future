@@ -416,6 +416,8 @@
   "galaxy.loading": "Lecture de l'API publique…",
   "galaxy.apiError": "API publique injoignable. Réessayez plus tard.",
   "galaxy.apiAge": "API publique, {time}",
+  "settings.dataBackup": "Sauvegarde et import",
+  "settings.dataReset": "Repartir de zéro",
   "settings.backup": "Sauvegarde des données",
   "settings.backupExport": "Exporter",
   "settings.backupImport": "Importer",

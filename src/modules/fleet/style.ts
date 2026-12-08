@@ -88,7 +88,7 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 .fut-finv { position: absolute; top: 2px; left: 2px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
   border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.85); color: var(--txt); cursor: pointer; opacity: 0.75; }
 .fut-finv:hover, .fut-finv:focus-visible { opacity: 1; border-color: var(--line-hover); color: var(--hi); }
-@media (pointer: coarse) { .fut-finv { width: 26px; height: 26px; opacity: 1; } }
+@media (pointer: coarse) { .fut-finv { width: 26px; height: 26px; opacity: 1; } .fut-mainship { width: 26px; height: 26px; } }
 
 /* Editors, pushed to the far end of the first row: on the tiles' line (not centred on label + tiles, which left
    them floating half a label too high, Nicola) and as tall as the tiles. */

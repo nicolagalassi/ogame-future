@@ -8,6 +8,13 @@ import { SPY_SHARED_KEY } from '../src/modules/messages/spy-table';
 import { SPY_HIGHLIGHT_KEY } from '../src/modules/messages/spy-highlight';
 
 const t = translator('it');
+// As on the game page: the player's language in its own meta. Numbers and dates follow it, not <html lang>
+// (the server's: «en» on an English server read in Italian).
+const uiMeta = document.createElement('meta');
+uiMeta.name = 'ogame-ui-language';
+uiMeta.content = 'it';
+document.head.append(uiMeta);
+document.documentElement.lang = 'en';
 const open = (store: Store, over: Partial<Parameters<typeof openSettings>[0]> = {}) => {
   const onChange = vi.fn();
   const onMailChange = vi.fn();
