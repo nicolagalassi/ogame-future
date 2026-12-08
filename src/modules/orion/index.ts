@@ -68,7 +68,7 @@ const CSS = `
 .fut-or-x { color: var(--d); }
 .fut-or-cap { flex-basis: 100%; color: var(--mute); font-size: 10px; }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-.fut-or-sim:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
 .fut-or-best { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
 .fut-or-best .fut-or-val b { color: var(--accent); }
 .fut-or-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }

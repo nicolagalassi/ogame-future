@@ -25,7 +25,7 @@ export const GALAXY_CSS = `
   border: 1px solid var(--accent-line) !important; border-radius: calc(5px * var(--fut-t-round, 1)) !important; background: var(--accent-soft) !important; box-shadow: none !important; text-shadow: none !important;
   color: var(--text) !important; font: 700 11px/22px Verdana, Arial, sans-serif !important; white-space: nowrap; cursor: pointer;
 }
-#galaxycomponent #galaxyHeader .btn_blue:hover { border-color: var(--accent) !important; background: #16344A !important; }
+@media (hover: hover) and (pointer: fine) { #galaxycomponent #galaxyHeader .btn_blue:hover { border-color: var(--accent) !important; background: #16344A !important; } }
 #galaxycomponent #galaxyHeader .btn_blue[disabled] { border-color: var(--line) !important; background: var(--bg) !important; color: var(--muted) !important; font-weight: 400 !important; cursor: default; }
 #galaxycomponent #galaxyHeader .btn_blue img { height: 14px; width: auto; margin: 0 !important; }
 #galaxycomponent #galaxyHeader form > .btn_blue { flex: none; }
@@ -77,7 +77,7 @@ export const GALAXY_CSS = `
   margin-left: auto; flex: none; padding: 0 2px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: none;
   color: var(--muted); font: 12px/14px var(--display); font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer;
 }
-.fut-g-rank:hover { background: var(--line); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .fut-g-rank:hover { background: var(--line); color: var(--text); } }
 /* The flag stays out of the way until the row is pointed at, or the player has one. */
 #galaxyContent .cellPlayerName .fut-mk-flag { flex: none; width: 16px; height: 16px; margin: 0; border-color: transparent; background: none; opacity: 0; transition: opacity 120ms ease-out; }
 #galaxyContent .galaxyRow:hover .fut-mk-flag, #galaxyContent .fut-mk-flag:focus-visible { opacity: 1; }

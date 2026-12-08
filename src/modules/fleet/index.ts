@@ -983,7 +983,8 @@ export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
   };
   const showBody = (id: number) => {
     const o = opts(id);
-    const back = el(doc, 'button', 'fut-fbtn fut-fback', `← ${t('fleet.bodiesAll')}`);
+    const back = el(doc, 'button', 'fut-fbtn fut-fback');
+    back.append(icon(doc, 'back', 14), doc.createTextNode(t('fleet.bodiesAll')));
     back.type = 'button';
     back.addEventListener('click', () => {
       status.textContent = '';

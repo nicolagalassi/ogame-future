@@ -376,9 +376,11 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
         tr.append(td);
       }
       // Two clicks, no browser dialog: the first arms the ×.
-      const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : '×');
+      const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : undefined);
+      if (state.armed !== r.id) del.append(icon(document, 'close', 12));
       del.type = 'button';
       del.title = t('orion.del');
+      del.setAttribute('aria-label', state.armed === r.id ? t('orion.delConfirm') : t('orion.del'));
       del.addEventListener('click', () => {
         if (state.armed !== r.id) {
           state.armed = r.id;

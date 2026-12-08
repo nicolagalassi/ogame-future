@@ -135,14 +135,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .title { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; }
 .title .name { overflow: hidden; text-overflow: ellipsis; }
 .title a { color: var(--on-band); font-weight: 400; font-size: 13px; text-decoration: none; }
-.title a:hover { color: var(--accent-hi); }
+@media (hover: hover) and (pointer: fine) { .title a:hover { color: var(--accent-hi); } }
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--on-band); cursor: pointer; flex: none; text-decoration: none; }
-.ib:hover { background: var(--band-2); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .ib:hover { background: var(--band-2); color: var(--text); } }
 
 /* Tabs and filters. */
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 0 auto; min-width: 30px; height: 28px; padding: 0 6px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
-.chip:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .chip:hover { background: var(--hover); } }
 .chip[aria-pressed="true"] { background: var(--hover); color: var(--text); box-shadow: inset 0 2px 0 currentColor; }
 .chip .n { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 
@@ -158,16 +158,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* The game's own pages about this player. */
 .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; flex: none; }
 .actions a { display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); text-decoration: none; white-space: nowrap; overflow: hidden; }
-.actions a:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .actions a:hover { background: var(--hover); color: var(--text); } }
 .actions button { all: unset; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); white-space: nowrap; overflow: hidden; cursor: pointer; }
-.actions button:hover { background: var(--hover); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .actions button:hover { background: var(--hover); color: var(--text); } }
 .actions a, .actions button { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 .actions a:active, .actions button:active { transform: scale(0.97); }
 .actions button[aria-expanded="true"] { background: var(--hover); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
 /* PTRE: the player's activity through the day and the team's best report on them. */
 .ptre { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; padding: 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); }
 .ptre .chips .chip { min-width: 0; font-size: 11px; background: var(--raised); }
-.ptre .chips .chip:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .ptre .chips .chip:hover { background: var(--hover); } }
 .ptre .lbl { color: var(--label); font-size: 11px; }
 .ptre .bars { display: flex; align-items: flex-end; gap: 2px; height: 44px; padding-top: 2px; }
 .ptre .bar { flex: 1 1 0; min-width: 0; height: max(3px, calc(var(--h) * 100%)); border-radius: calc(2px * var(--fut-t-round, 1)) calc(2px * var(--fut-t-round, 1)) 0 0; background: var(--fresh); }
@@ -205,7 +205,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .cols { min-height: 24px; color: var(--on-band); font-size: 11px; background: var(--band); }
 .row + .row { border-top: 1px solid var(--line-soft); }
 .row.gap { border-top-color: var(--line-strong); }
-.row:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { .row:hover { background: var(--hover); } }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
 .pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
 .ps .row { grid-template-columns: 18px minmax(0, 1fr) auto auto 30px auto; min-height: 30px; }
@@ -225,7 +225,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .lk-d { grid-column: 1 / -1; color: var(--label); font-size: 11px; }
 .idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
 .coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
-.coords:hover { background: var(--band-2); color: var(--accent-hi); }
+@media (hover: hover) and (pointer: fine) { .coords:hover { background: var(--band-2); color: var(--accent-hi); } }
 .row.active .coords { color: var(--accent); }
 .coords.new::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .where { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
@@ -247,7 +247,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .pst { flex: none; font: var(--fut-t-display-stretch, condensed) 12px var(--display); color: var(--label); }
 .act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; height: 22px; padding: 0 2px; border-radius: calc(3px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); text-decoration: none; color: var(--quiet); }
 .act svg { color: var(--quiet); flex: none; }
-a.act:hover { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { a.act:hover { background: var(--hover); } }
 .act.on { color: var(--old); } .act.mid { color: var(--warm); } .act.off { color: var(--fresh); } .act.unknown { color: var(--quiet); font-weight: 400; }
 .age { text-align: right; font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
 .age.fresh { color: var(--fresh); } .age.warm { color: var(--warm); } .age.old { color: var(--old); } .age.none { color: var(--quiet); }

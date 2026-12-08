@@ -60,11 +60,11 @@ p { margin: 6px 0 0; }
 .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
 .ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
-.ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); } }
 .quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
-.quiet:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .quiet:hover { color: var(--text); } }
 .primary { background: var(--accent); color: var(--on-accent); }
-.primary:hover { background: var(--accent-hi); }
+@media (hover: hover) and (pointer: fine) { .primary:hover { background: var(--accent-hi); } }
 .b:active { transform: scale(0.97); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) { .b { height: 40px; padding: 0 16px; } }
@@ -97,7 +97,7 @@ const CSS = `${CARD_CSS}
 .count { font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
-.x:hover { color: var(--text); background: var(--band-2); }
+@media (hover: hover) and (pointer: fine) { .x:hover { color: var(--text); background: var(--band-2); } }
 @media (pointer: coarse) { .x { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
 `;

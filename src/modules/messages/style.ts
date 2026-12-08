@@ -185,7 +185,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-help { flex: none; display: inline-flex; padding: 4px; color: var(--mute); cursor: help; }
 #fut-spypanel .fut-sp-help:hover, #fut-spypanel .fut-sp-help:focus-visible { color: var(--hi); }
 #fut-spypanel .fut-sp-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
-#fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); } }
 #fut-spypanel .fut-sp-chip[aria-pressed="true"] { background: ${tint('signal', 14)}; border-color: var(--accent); color: var(--on-accent); }
 .fut-sp-table { margin-top: 6px; }
 .fut-sp-row { display: grid; column-gap: 6px; align-items: center; min-height: 22px; padding: 0 6px; border-radius: calc(3px * var(--fut-t-round, 1)); }
@@ -204,7 +204,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-h { display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 2px; border: 0; background: none; color: var(--mute);
   font-size: 11px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 #fut-spypanel button.fut-sp-h { cursor: inherit; }
-#fut-spypanel button.fut-sp-h:hover { color: var(--hi); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel button.fut-sp-h:hover { color: var(--hi); } }
 #fut-spypanel .fut-sp-h.sortBy { color: var(--on-accent); }
 [aria-sort="ascending"] > .fut-sp-h .fut-sp-sort { transform: rotate(180deg); }
 .fut-sp-who { display: flex; align-items: center; gap: 4px; }
@@ -220,7 +220,7 @@ ${outcomeCss}
 .fut-sp-st.st-shared { color: #D2B8FF; background: color-mix(in srgb, ${RARITY_COLORS[0]} 16%, transparent); }
 .fut-sp-st.st-noob, .fut-sp-st.st-strong, .fut-sp-st.st-honorableTarget { color: var(--warn); }
 #fut-spypanel a.fut-sp-coords { display: inline-flex; align-items: center; gap: 5px; color: var(--link); text-decoration: none; }
-#fut-spypanel a.fut-sp-coords:hover { color: var(--hi); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel a.fut-sp-coords:hover { color: var(--hi); } }
 .fut-sp-kind { flex: none; color: var(--mute); }
 .fut-sp-c.fut-sp-loot { color: var(--loot); font-weight: 700; }
 /* A value past a threshold of the settings: the cell tinted in the chosen colour, a bar under it, bright text. */
@@ -235,12 +235,12 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 #fut-spypanel .fut-sp-ib:hover { color: var(--hi); border-color: var(--line); background: ${tint('tile', 20)}; }
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 #fut-spypanel .fut-sp-attack { color: var(--attack); }
-#fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); } }
 /* An own attack in flight there (event list): the sword filled while it goes, outlined while it flies home;
    the row carries a red edge so the targets being hit stand out in a long table. */
 #fut-spypanel .fut-sp-attack { position: relative; }
 #fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
-#fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; } }
 #fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
 #fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 13px; padding: 0 2px; border-radius: calc(7px * var(--fut-t-round, 1)); box-sizing: border-box;
   background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
@@ -255,7 +255,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 #fut-spypanel .fut-sp-ptre.ok { color: var(--ok); }
 #fut-spypanel .fut-sp-ptre.bad { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); }
 #fut-spypanel .fut-sp-ptre[aria-busy="true"] { opacity: 0.5; cursor: progress; }
-#fut-spypanel .fut-sp-del:hover { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); background: rgba(240, 122, 110, 0.14); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-del:hover { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); background: rgba(240, 122, 110, 0.14); } }
 .fut-sp-waves { padding: 6px 8px 8px 34px; background: ${tint('signal', 5)}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .fut-sp-wgrid { display: grid; grid-template-columns: 120px repeat(6, minmax(0, 1fr)); align-items: center; column-gap: 6px; row-gap: 0; max-width: 560px; }
 .fut-sp-wgrid > * { min-height: 24px; line-height: 24px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -276,6 +276,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
   #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 20px; min-height: 20px; }
+  #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
 }
 @media (max-width: 640px) {
   .fut-sp-head { flex-wrap: wrap; }
@@ -357,7 +358,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col .stack i { display: block; flex: none; }
 .col.empty .area { border-bottom-color: var(--line-soft); }
 .col .lbl { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
-.col:hover .stack { filter: brightness(1.15); }
+@media (hover: hover) and (pointer: fine) { .col:hover .stack { filter: brightness(1.15); } }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .col.on .stack { box-shadow: 0 0 0 2px var(--accent); }
@@ -366,7 +367,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 5px 10px; font-size: 12px; }
 /* Raid targets: the coordinates open the galaxy there. */
 .outs a.o-l { color: var(--link); text-decoration: none; font-variant-numeric: tabular-nums; }
-.outs a.o-l:hover { color: var(--text); text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }
 .outs.raids { grid-template-columns: max-content minmax(40px, 1fr) auto auto; }
 .outs.raids .o-p { white-space: nowrap; }
 .outs .track { height: 8px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line-soft); overflow: hidden; }

@@ -26,7 +26,7 @@ export const TECH_CSS = `
 #technologydetails.fut-tp-unit .content .shipyardSelection label:first-of-type { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); }
 #technologydetails.fut-tp-unit .content .shipyardSelection label:last-of-type { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
 #technologydetails.fut-tp-unit .content .shipyardSelection label + input + label { margin-left: 2px; }
-#technologydetails.fut-tp-unit .content .shipyardSelection label:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { #technologydetails.fut-tp-unit .content .shipyardSelection label:hover { color: var(--text); } }
 #technologydetails.fut-tp-unit .content .shipyardSelection input:checked + label { background: ${tint('hover', 96)}; color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
 #technologydetails.fut-tp-unit .content .shipyardSelection input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
 #technologydetails.fut-tp-unit .content .build_amount { position: absolute; top: 104px; right: 6px; width: 146px; height: 28px; margin: 0; padding: 0;
@@ -76,7 +76,7 @@ export const TECH_CSS = `
 .fut-tp-pop svg { color: #E58CDB; }
 .fut-tp-lack { border-color: var(--warn); color: var(--warn); } .fut-tp-lack svg { color: var(--warn); }
 .fut-tp-sat { border-color: color-mix(in srgb, ${RES_COLORS.energy} 35%, transparent); color: var(--energy); cursor: pointer; } .fut-tp-sat svg { color: var(--energy); }
-.fut-tp-sat:hover { border-color: var(--energy); }
+@media (hover: hover) and (pointer: fine) { .fut-tp-sat:hover { border-color: var(--energy); } }
 .fut-tp-lab { border-color: var(--accent-line); color: var(--text, var(--text-2)); }
 .fut-tp-sat-link { display: inline-flex; max-width: 100%; text-decoration: none; }
 /* Tools over the picture: one stepper (− / the jump printed large / +) and the plan button with its word,
@@ -95,7 +95,7 @@ export const TECH_CSS = `
 #technologydetails .fut-tp-range .fut-tp-arrow { color: var(--label); font-weight: 400; }
 #technologydetails .fut-tp-range .fut-tp-to { color: var(--accent); }
 #technologydetails .fut-tp-plan { flex: none; padding: 0 9px 0 7px; background: var(--accent); color: var(--on-accent); }
-#technologydetails .fut-tp-plan:hover:not(:disabled) { background: var(--accent-hi); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { #technologydetails .fut-tp-plan:hover:not(:disabled) { background: var(--accent-hi); color: var(--on-accent); } }
 #technologydetails .fut-tp-plan.on { background: ${tint('raised', 92)}; box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
 #technologydetails .fut-tp-plan.on:hover { background: ${tint('hover', 96)}; color: var(--accent); }
 /* Our amount (for the plan) over the picture: same dark field as the game's one, beating the game's input skin. */
@@ -121,7 +121,7 @@ export const PLANNER_CSS = `
 .ghead, .grow { display: grid; grid-template-columns: 28px minmax(0, 1fr) 70px 70px 70px 68px; gap: 8px; align-items: center; padding: 4px 6px; }
 .grow { grid-template-columns: minmax(0, 1fr) 70px 70px 70px 68px; min-height: 26px; padding: 2px 6px 2px 42px; border-top: 1px solid var(--line-soft); background: var(--surface); }
 .ghead.clickable .gname { cursor: pointer; }
-.ghead.clickable .gname:hover .gtitle { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .ghead.clickable .gname:hover .gtitle { color: var(--accent); } }
 .gname { display: flex; flex-direction: column; min-width: 0; }
 .gtitle { font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gmeta { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -132,9 +132,9 @@ export const PLANNER_CSS = `
 .num.short { color: var(--warn) !important; }
 .acts { display: flex; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; }
 .ib, .x { width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; font: 11px var(--body); }
-.ib:hover { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .ib:hover { border-color: var(--accent); color: var(--text); } }
 .ib.bring { color: var(--warn); }
-.x:hover { border-color: var(--bad); color: var(--bad); }
+@media (hover: hover) and (pointer: fine) { .x:hover { border-color: var(--bad); color: var(--bad); } }
 .ib.copy.on { border-color: var(--accent); color: var(--text); }
 .copyrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px 8px 14px; border-top: 1px dashed var(--line); }
 .copy-label { color: var(--muted); font-size: 12px; }
@@ -149,7 +149,7 @@ export const PLANNER_CSS = `
 .seg { align-self: flex-start; display: inline-flex; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; }
 .seg button { height: 26px; padding: 0 12px; border: 0; background: var(--bg); color: var(--muted); font: 12px var(--body); cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .seg button:hover { color: var(--text); } }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
 /* Planet view: one line per planet. Who, what is planned (a picture and a level each, picked with a
    click), what it costs, the one button that brings it. Tiles sit flush, as rows of one list. */
@@ -157,12 +157,12 @@ export const PLANNER_CSS = `
 .group.body { border: 0; border-radius: 0; }
 .group.body + .group.body { border-top: 1px solid var(--line-soft); }
 .group.body .ghead, .group.body .grow { grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr) 62px 62px 62px 172px; min-height: 32px; padding: 2px 6px 2px 10px; }
-.group.body .ghead:hover { background: var(--line); }
+@media (hover: hover) and (pointer: fine) { .group.body .ghead:hover { background: var(--line); } }
 .group.body .gtitle { display: flex; align-items: center; gap: 5px; font-weight: 700; }
 .group.body .gtitle svg { flex: none; color: var(--muted); }
 .pchips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
 .pchip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px 0 2px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 12px var(--mono); cursor: pointer; }
-.pchip:hover { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .pchip:hover { border-color: var(--accent); color: var(--text); } }
 .pchip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 700; }
 .group.body .grow { background: var(--surface); border-top: 1px solid var(--line-soft); }
 .group.body .grow .gbody { grid-column: 1 / span 1; }
@@ -171,7 +171,7 @@ export const PLANNER_CSS = `
 .bring-all span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bring-all:hover { background: ${tint('amber', 20)}; color: var(--text); }
 button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; font: 12px var(--body); text-align: left; cursor: pointer; }
-button.gbody:hover { border-color: var(--line); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { button.gbody:hover { border-color: var(--line); color: var(--text); } }
 .grow.pick.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .grow.pick.on button.gbody { color: var(--text); font-weight: 700; }
 /* Planet view sections: to supply, arriving, unknown, ready. The caption says what the numbers are. */
@@ -189,7 +189,7 @@ button.gbody:hover { border-color: var(--line); color: var(--text); }
 .bring-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Levels queued in the game, resources held back. */
 .pchip.qchip { border-style: dashed; background: none; color: var(--muted); cursor: default; }
-.pchip.qchip:hover { border-color: var(--line); color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .pchip.qchip:hover { border-color: var(--line); color: var(--muted); } }
 .grow.queued .gbody { align-items: center; padding-left: 2px; color: var(--muted); white-space: nowrap; }
 .grow.queued .gbody > span { white-space: nowrap; }
 .qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--muted); font-size: 10px; white-space: nowrap; }

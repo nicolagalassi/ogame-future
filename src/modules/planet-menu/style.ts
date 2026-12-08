@@ -125,6 +125,9 @@ ${L} .fut-fleet svg, ${L} .fut-fleet-peek svg { flex: none; }
 /* Touch screens have no hover: the fleet stays as a third line (moon included), in the smaller sizes that fit 40px. */
 @media (hover: none) {
   ${L} .fut-fleet { display: flex; margin-top: 1px; line-height: 12px; }
+  /* The name column is about 72px here: the ship symbol gives its room to the moon's value (cut before), the
+     red under the coordinates already says fleet and the moon keeps its mark. */
+  ${L} .fut-fleet > svg { display: none; }
   ${L} .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
   ${L} .fut-name .planet-koords { line-height: 12px !important; }
 }
@@ -281,8 +284,8 @@ ${L} .smallplanet a.alert {
   display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; min-width: 0; padding: 0 6px 0 8px; margin: 0;
   border: 0 !important; border-right: 2px solid var(--bg) !important; background: none !important; color: inherit; text-align: left; cursor: pointer;
 }
-#planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) { background: var(--band-2) !important; }
-#planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) .fut-cell-k { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) { background: var(--band-2) !important; } }
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) .fut-cell-k { color: var(--text); } }
 #planetbarcomponent .fut-toolbar .fut-cell:focus-visible, #planetbarcomponent .fut-tool:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
 #planetbarcomponent .fut-toolbar .fut-cell:disabled { cursor: default; }
 #planetbarcomponent .fut-cell-t { display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -299,7 +302,7 @@ ${L} .smallplanet a.alert {
 }
 #planetbarcomponent .fut-tool + .fut-tool { border-left: 2px solid var(--bg) !important; }
 #planetbarcomponent .fut-tool svg { width: 16px; height: 16px; }
-#planetbarcomponent .fut-tool:hover { background: var(--band-2) !important; color: var(--text); }
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tool:hover { background: var(--band-2) !important; color: var(--text); } }
 #planetbarcomponent .fut-tool:disabled { opacity: 0.35; cursor: default; background: none; }
 #planetbarcomponent .fut-tool[aria-expanded="true"] { background: var(--accent-soft) !important; color: var(--accent); }
 #planetbarcomponent .fut-tool.fut-stale { color: var(--warn); }
