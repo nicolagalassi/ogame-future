@@ -223,7 +223,7 @@ input.fut-fin:focus { outline: none; border-color: var(--accent); background: va
 .fut-fcl .n:empty { display: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fcl:hover { border-color: var(--accent); } }
 .fut-fcl:hover .pic { opacity: 1; }
-.fut-fcl.short .n { color: var(--warn); }
+.fut-fcl.short .n { color: var(--neg); }
 .fut-fcl.none { border-style: dashed; }
 .fut-fcl.none .pic { opacity: 0.3; filter: grayscale(1); }
 .fut-fcl.none .n { color: var(--neg); }
