@@ -240,7 +240,8 @@ export function openPlanner(o: PlannerOptions): void {
       kpi(t('plan.account'), account, '', account ? t('plan.accountNote') : t('plan.accountUnknown')),
       covered ? kpi(t('plan.accountCovered'), null, 'ok') : kpi(t('plan.accountMissing'), missing, 'warn'),
     );
-    if (covered) kpis.lastElementChild!.querySelector('.kpi-line')!.replaceChildren(h('span', 'num okv', '✓'));
+    if (covered) kpis.lastElementChild!.querySelector('.kpi-line')!.replaceChildren(h('span', 'num okv'));
+    if (covered) kpis.lastElementChild!.querySelector('.okv')!.append(icon(doc, 'check', 22));
 
     const seg = h('div', 'seg');
     seg.setAttribute('role', 'group');
@@ -337,7 +338,9 @@ export function openPlanner(o: PlannerOptions): void {
       b.type = 'button';
       b.dataset.body = String(g.id);
       b.disabled = !g.added;
-      b.append(h('span', '', labelOf(g.id)), h('b', '', g.added ? `+${g.added}` : '✓'));
+      const n = h('b', '', g.added ? `+${g.added}` : undefined);
+      if (!g.added) n.append(icon(doc, 'check', 12));
+      b.append(h('span', '', labelOf(g.id)), n);
       b.title = g.added ? t('plan.copyAdds', { n: g.added }) : t('plan.copyNothing');
       b.addEventListener('click', () => done(copyTo(o.store.get<Plan>(PLAN_KEY, {}), bodyId, g.id, chosen).plan));
       chips.append(b);

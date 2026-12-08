@@ -59,7 +59,7 @@ export const DASHBOARD_CSS = `
   height: 26px; padding: 0 10px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: none;
   color: var(--text-2); font: 12px var(--body); cursor: pointer;
 }
-.chip:hover { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--accent); color: var(--text); } }
 /* Quick scrap rates: the one in use outlined in pawn yellow, like a pressed filter chip. */
 .scrap-rates { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .rate-chip { padding: 0 8px; font: var(--fut-t-display-weight, 600) 12px var(--display); font-variant-numeric: tabular-nums; }
@@ -69,12 +69,12 @@ table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th { text-align: left; padding: 6px 8px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); border-bottom: 1px solid var(--line); white-space: nowrap; }
 th.num, td.num { text-align: right; }
 .sort { all: unset; cursor: pointer; }
-.sort:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .sort:hover { color: var(--text); } }
 td { padding: 5px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
 tr.moon td { background: ${tint('bg', 35)}; color: var(--text-2); }
-tbody tr:hover td { background: var(--hover); }
+@media (hover: hover) and (pointer: fine) { tbody tr:hover td { background: var(--hover); } }
 td.name a { color: var(--text); text-decoration: none; font-weight: 700; }
-td.name a:hover { color: var(--accent-hi); }
+@media (hover: hover) and (pointer: fine) { td.name a:hover { color: var(--accent-hi); } }
 tr.moon td.name a { font-weight: 400; color: var(--text-2); }
 .coords { margin-left: 6px; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .tag { margin-left: 6px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn); font-size: 11px; }
@@ -115,7 +115,7 @@ span.pic { display: inline-block !important; }
 .tech-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tech-label span:not(.pic) { overflow: hidden; text-overflow: ellipsis; }
 .matrix .col-name { display: block; font-size: 10px; font-weight: 600; color: var(--muted); text-decoration: none; overflow-wrap: normal; hyphens: auto; }
-.matrix a.col-name:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .matrix a.col-name:hover { color: var(--text); } }
 .matrix th.col.on .col-name { color: var(--accent); }
 .matrix th.col.on { box-shadow: inset 0 -2px 0 var(--accent); }
 .matrix td { padding: 4px 6px; }
@@ -255,7 +255,7 @@ h3:has(> .head-toggle)::before { white-space: pre; }
 .seg button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; background: var(--bg); color: var(--muted); font: 12px var(--body); cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button i { font-style: normal; font-size: 11px; color: var(--muted); }
-.seg button:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .seg button:hover { color: var(--text); } }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
 .seg button[aria-pressed="true"] i { color: var(--accent); font-weight: 400; }
 /* A narrow window (a phone): the choices wrap, each its own pill, instead of running off the edge. */
@@ -275,7 +275,7 @@ h3:has(> .head-toggle)::before { white-space: pre; }
 .field:focus { border-color: var(--accent); outline: none; }
 .field-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .field.rate { width: 44px; text-align: center; }
-.field.qty { width: 110px; text-align: right; font-family: "JetBrains Mono", Consolas, monospace; }
+.field.qty { width: 110px; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* Rottamatore: tall enough for the planet list to open whole; three labelled control groups; ships and defences
    side by side (one column on a narrow window) in rows a finger can hit; the total as one field per resource. */
 .scrap-card { min-height: 480px; }
@@ -301,7 +301,7 @@ table.scrap .field.qty { width: 92px; height: 30px; font-size: 14px; }
 table.scrap .unit-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 table.scrap td.unit { padding: 2px 6px 2px 2px; }
 table.scrap .unit-label { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 2px 8px 2px 3px; border: 1px solid transparent; border-radius: calc(6px * var(--fut-t-round, 1)); background: none; color: var(--text); font: 14px var(--body); text-align: left; cursor: pointer; }
-table.scrap .unit-label:hover { border-color: var(--line); }
+@media (hover: hover) and (pointer: fine) { table.scrap .unit-label:hover { border-color: var(--line); } }
 table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .scrap-total { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin-top: 14px; }
 .scrap-total .part { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; background: var(--surface); }
@@ -321,6 +321,12 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
   table.scrap .unit-label { gap: 8px; padding-right: 4px; }
   /* What each unit gives back: the total fields below carry it, the table keeps unit, owned and amount. */
   table.scrap .ret { display: none; }
+  /* Fixed columns: a long name («Cupola scudo grande») goes on two lines instead of pushing the amount out of
+     the card; cut short, the two domes would read the same. */
+  .scrap-cols > .table-wrap table.scrap, .scrap-cols > .table-wrap:only-child table.scrap { width: 100%; table-layout: fixed; }
+  table.scrap th:nth-child(2) { width: 64px; }
+  table.scrap th:nth-child(3) { width: 78px; }
+  table.scrap .unit-label span { min-width: 0; white-space: normal; line-height: 1.2; text-align: left; }
 }
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -334,7 +340,7 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
 .plot { position: relative; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid { stroke: var(--line-soft); stroke-width: 1; }
-.chart .axis { fill: var(--muted); font: 10px var(--mono); }
+.chart .axis { fill: var(--muted); font: 11px var(--mono); }
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .cross { stroke: var(--faint); stroke-width: 1; }
 .chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }

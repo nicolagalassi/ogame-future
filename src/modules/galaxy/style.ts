@@ -17,7 +17,7 @@ export const GALAXY_CSS = `
 #galaxycomponent #galaxyHeader input {
   box-sizing: border-box; float: none !important; width: 46px !important; height: 24px !important; margin: 0 !important; padding: 0 4px !important;
   border: 1px solid var(--line) !important; border-radius: calc(5px * var(--fut-t-round, 1)) !important; background: var(--bg) !important; color: var(--text) !important;
-  font: 700 13px/22px Consolas, "JetBrains Mono", monospace !important; text-align: center; box-shadow: none !important;
+  font: 700 14px/22px var(--display) !important; font-variant-numeric: tabular-nums; text-align: center; box-shadow: none !important;
 }
 #galaxycomponent #galaxyHeader input:focus { outline: none; border-color: var(--accent) !important; }
 #galaxycomponent #galaxyHeader .btn_blue {
@@ -25,7 +25,7 @@ export const GALAXY_CSS = `
   border: 1px solid var(--accent-line) !important; border-radius: calc(5px * var(--fut-t-round, 1)) !important; background: var(--accent-soft) !important; box-shadow: none !important; text-shadow: none !important;
   color: var(--text) !important; font: 700 11px/22px Verdana, Arial, sans-serif !important; white-space: nowrap; cursor: pointer;
 }
-#galaxycomponent #galaxyHeader .btn_blue:hover { border-color: var(--accent) !important; background: #16344A !important; }
+@media (hover: hover) and (pointer: fine) { #galaxycomponent #galaxyHeader .btn_blue:hover { border-color: var(--accent) !important; background: #16344A !important; } }
 #galaxycomponent #galaxyHeader .btn_blue[disabled] { border-color: var(--line) !important; background: var(--bg) !important; color: var(--muted) !important; font-weight: 400 !important; cursor: default; }
 #galaxycomponent #galaxyHeader .btn_blue img { height: 14px; width: auto; margin: 0 !important; }
 #galaxycomponent #galaxyHeader form > .btn_blue { flex: none; }
@@ -43,7 +43,7 @@ export const GALAXY_CSS = `
 #galaxyContent .galaxyRow.ctGalaxyFleetInfo { border-bottom: 0 !important; border-radius: calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)) 0 0; margin-top: 6px; }
 #galaxyContent .galaxyRow.ctGalaxyFooter { border-radius: 0 0 calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)); }
 #galaxyContent .galaxyRow.ctGalaxyFooter #colonized { color: var(--label) !important; }
-.fut-g-bar b { color: var(--text); font-family: Consolas, "JetBrains Mono", monospace; }
+.fut-g-bar b { color: var(--text); font-family: var(--display); font-variant-numeric: tabular-nums; }
 .fut-g-muted { color: var(--muted); }
 .fut-g-inact { color: #9BE36D; }
 .fut-g-vac { color: var(--c); }
@@ -75,20 +75,22 @@ export const GALAXY_CSS = `
 #galaxyContent .cellPlayerName > .playerName { flex: 0 1 auto; min-width: 0; }
 .fut-g-rank {
   margin-left: auto; flex: none; padding: 0 2px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: none;
-  color: var(--muted); font: 10px/14px Consolas, "JetBrains Mono", monospace; text-decoration: none; cursor: pointer;
+  color: var(--muted); font: 12px/14px var(--display); font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer;
 }
-.fut-g-rank:hover { background: var(--line); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .fut-g-rank:hover { background: var(--line); color: var(--text); } }
 /* The flag stays out of the way until the row is pointed at, or the player has one. */
 #galaxyContent .cellPlayerName .fut-mk-flag { flex: none; width: 16px; height: 16px; margin: 0; border-color: transparent; background: none; opacity: 0; transition: opacity 120ms ease-out; }
 #galaxyContent .galaxyRow:hover .fut-mk-flag, #galaxyContent .fut-mk-flag:focus-visible { opacity: 1; }
 #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; border-color: transparent; }
+/* Touch screens point at nothing: the flag shows dimmed in every player's row, a size a finger can hit. */
+@media (hover: none) { #galaxyContent .cellPlayerName .fut-mk-flag { width: 24px; height: 24px; opacity: 0.45; } #galaxyContent .cellPlayerName .fut-mk-flag.on { opacity: 1; } }
 /* Debris: the number in place of the icon. The game's icon keeps its place and its tooltip (the
    way to send recyclers), only its picture is not drawn. */
 #galaxyContent .cellDebris { position: relative; }
 #galaxyContent .cellDebris .microdebris, #expeditionDebrisSlotDebrisContainer .microdebris { background-image: none !important; }
 #galaxyContent .cellDebris > a, #galaxyContent .cellDebris .microdebris { position: absolute !important; inset: 0; width: auto !important; height: auto !important; margin: 0 !important; }
 .fut-g-dval { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: var(--text-2); font: 11px/12px Consolas, "JetBrains Mono", monospace; white-space: nowrap; pointer-events: none; }
+  color: var(--text-2); font: 12px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .fut-g-dval.big { color: var(--warn); font-weight: 700; text-shadow: 0 0 6px ${tint('amber', 45)}; }
 .fut-g-dval.deep { position: static; display: inline-flex; margin-left: 6px; font-size: 12px; }
 

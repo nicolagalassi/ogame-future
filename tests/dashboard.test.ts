@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { readPlanetList } from '../src/data/planet-list';
 import { readScore, watchScore } from '../src/data/score';
 import { accountAlerts, bodyRows, summarize } from '../src/engines/account';
-import { closeDashboard, groupSteps, isDashboardOpen, openDashboard, scrapReturn, TABS } from '../src/modules/dashboard';
+import { formatUnits } from '../src/core/format';
+import { axisEnds, closeDashboard, groupSteps, isDashboardOpen, openDashboard, scrapReturn, TABS } from '../src/modules/dashboard';
 import { lfResearch, techName } from '../src/data/tech-names';
 import { translator } from '../src/core/i18n';
 import { PLANET_LIST_HTML, SNAPSHOT } from './fixtures';
@@ -379,5 +380,17 @@ describe('Project Orion levels in the facilities tab', () => {
     // Never seen: the snapshot stays as it is; the stored bodies are not changed.
     expect(out[2]!.levels).toEqual({ '4001': 2 });
     expect(bodies[0]!.levels).toEqual({ '14': 10, '45': 20 });
+  });
+});
+
+describe('history chart axis', () => {
+  const fmt = (v: number) => formatUnits(v, 'it');
+  it('keeps the usual figures when they differ', () => {
+    expect(axisEnds(1.2e9, 2.1e9, fmt, 'it')).toEqual(['1,2G', '2,1G']);
+  });
+  it('adds decimals, in the top figure\'s unit, when both ends round alike (points that barely moved)', () => {
+    expect(axisEnds(2.0635e9, 2.0812e9, fmt, 'it')).toEqual(['2,06G', '2,08G']);
+    // Still alike at three decimals (2,064G both): four.
+    expect(axisEnds(2.0635e9, 2.0641e9, fmt, 'it')).toEqual(['2,0635G', '2,0641G']);
   });
 });

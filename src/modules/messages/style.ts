@@ -83,7 +83,7 @@ export const MESSAGES_CSS = `
 /* Tiles: symbol and amount, the name under them (data-l). */
 .fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note { display: inline-grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 1px 5px;
   box-sizing: border-box; min-width: 72px; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 8)}; font-size: 13px; line-height: 16px; font-weight: 700; white-space: nowrap; }
-.fut-msg-b [data-l]::after { content: attr(data-l); grid-column: 1 / -1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; line-height: 13px; font-weight: 400; color: var(--mute); }
+.fut-msg-b [data-l]::after { content: attr(data-l); grid-column: 1 / -1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 13px; font-weight: 400; color: var(--mute); }
 .fut-msg-b .fut-r { color: var(--dot); }
 .fut-msg-b .fut-u { color: var(--ship); }
 .fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg, .fut-msg-b .fut-note.fut-neg { color: var(--neg); }
@@ -109,7 +109,7 @@ export const MESSAGES_CSS = `
 .fut-msg-b .fut-msg-val:not(:has(b)):not(:has(.fut-depl)) { display: none; }
 .fut-msg-b .fut-msg-val:not(:has(b)) { border-left: 0; }
 .fut-msg-b .fut-msg-val b { font-size: 18px; line-height: 22px; }
-.fut-msg-b .fut-msg-val small { font-size: 10px; }
+.fut-msg-b .fut-msg-val small { font-size: 11px; }
 .msg.fut-msgrar .fut-msg-b .fut-r, .msg.fut-msgrar .fut-msg-b .fut-u { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 55%, transparent); }
 .msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 20px; }
 /* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
@@ -185,7 +185,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-help { flex: none; display: inline-flex; padding: 4px; color: var(--mute); cursor: help; }
 #fut-spypanel .fut-sp-help:hover, #fut-spypanel .fut-sp-help:focus-visible { color: var(--hi); }
 #fut-spypanel .fut-sp-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
-#fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); } }
 #fut-spypanel .fut-sp-chip[aria-pressed="true"] { background: ${tint('signal', 14)}; border-color: var(--accent); color: var(--on-accent); }
 .fut-sp-table { margin-top: 6px; }
 .fut-sp-row { display: grid; column-gap: 6px; align-items: center; min-height: 22px; padding: 0 6px; border-radius: calc(3px * var(--fut-t-round, 1)); }
@@ -204,7 +204,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-h { display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 2px; border: 0; background: none; color: var(--mute);
   font-size: 11px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 #fut-spypanel button.fut-sp-h { cursor: inherit; }
-#fut-spypanel button.fut-sp-h:hover { color: var(--hi); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel button.fut-sp-h:hover { color: var(--hi); } }
 #fut-spypanel .fut-sp-h.sortBy { color: var(--on-accent); }
 [aria-sort="ascending"] > .fut-sp-h .fut-sp-sort { transform: rotate(180deg); }
 .fut-sp-who { display: flex; align-items: center; gap: 4px; }
@@ -220,7 +220,7 @@ ${outcomeCss}
 .fut-sp-st.st-shared { color: #D2B8FF; background: color-mix(in srgb, ${RARITY_COLORS[0]} 16%, transparent); }
 .fut-sp-st.st-noob, .fut-sp-st.st-strong, .fut-sp-st.st-honorableTarget { color: var(--warn); }
 #fut-spypanel a.fut-sp-coords { display: inline-flex; align-items: center; gap: 5px; color: var(--link); text-decoration: none; }
-#fut-spypanel a.fut-sp-coords:hover { color: var(--hi); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel a.fut-sp-coords:hover { color: var(--hi); } }
 .fut-sp-kind { flex: none; color: var(--mute); }
 .fut-sp-c.fut-sp-loot { color: var(--loot); font-weight: 700; }
 /* A value past a threshold of the settings: the cell tinted in the chosen colour, a bar under it, bright text. */
@@ -235,12 +235,12 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 #fut-spypanel .fut-sp-ib:hover { color: var(--hi); border-color: var(--line); background: ${tint('tile', 20)}; }
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 #fut-spypanel .fut-sp-attack { color: var(--attack); }
-#fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); } }
 /* An own attack in flight there (event list): the sword filled while it goes, outlined while it flies home;
    the row carries a red edge so the targets being hit stand out in a long table. */
 #fut-spypanel .fut-sp-attack { position: relative; }
 #fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
-#fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; } }
 #fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
 #fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 13px; padding: 0 2px; border-radius: calc(7px * var(--fut-t-round, 1)); box-sizing: border-box;
   background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
@@ -255,7 +255,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 #fut-spypanel .fut-sp-ptre.ok { color: var(--ok); }
 #fut-spypanel .fut-sp-ptre.bad { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); }
 #fut-spypanel .fut-sp-ptre[aria-busy="true"] { opacity: 0.5; cursor: progress; }
-#fut-spypanel .fut-sp-del:hover { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); background: rgba(240, 122, 110, 0.14); }
+@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-del:hover { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); background: rgba(240, 122, 110, 0.14); } }
 .fut-sp-waves { padding: 6px 8px 8px 34px; background: ${tint('signal', 5)}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .fut-sp-wgrid { display: grid; grid-template-columns: 120px repeat(6, minmax(0, 1fr)); align-items: center; column-gap: 6px; row-gap: 0; max-width: 560px; }
 .fut-sp-wgrid > * { min-height: 24px; line-height: 24px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -275,7 +275,9 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 /* Fingers: taller rows on phones and touch screens. */
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
-  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 20px; min-height: 20px; }
+  #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
+  #fut-spypanel .fut-sp-h { min-height: 32px; }
+  #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
 }
 @media (max-width: 640px) {
   .fut-sp-head { flex-wrap: wrap; }
@@ -293,13 +295,13 @@ export const JOURNAL_CSS = `
 .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 12px; }
 .legend div { display: flex; align-items: center; gap: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.legend .n { margin-left: auto; font-family: "JetBrains Mono", Consolas, monospace; color: var(--text-2); }
+.legend .n { margin-left: auto; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
 .legend .pct { color: var(--muted); font-size: 11px; min-width: 38px; text-align: right; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th { text-align: right; color: var(--muted); font-weight: 400; padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
-td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line-soft); font-family: "JetBrains Mono", Consolas, monospace; white-space: nowrap; }
-td:first-child { font-family: Arial, sans-serif; color: var(--text-2); }
+td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td:first-child { font-family: var(--body); color: var(--text-2); }
 .scroll { overflow-x: auto; }
 .sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .rar { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); font-size: 12px; font-weight: 700; color: var(--rar);
@@ -326,16 +328,17 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .hero-k { color: var(--muted); font-size: 12px; }
 .hero-v { font: 700 36px/1 var(--mono); color: var(--text); letter-spacing: -0.5px; }
 .hero-v.neg { color: var(--bad); }
-.hero-v small { margin-left: 6px; font: 400 14px Arial, sans-serif; color: var(--muted); letter-spacing: 0; }
+.hero-v small { margin-left: 6px; font: 400 14px var(--body); color: var(--muted); letter-spacing: 0; }
 .hero-sub { margin: 0 0 3px; color: var(--muted); font-size: 12px; }
 .hero-sub b { color: var(--text-2); font: 400 12px var(--mono); }
 .hero-sub b.neg { color: var(--bad); }
 /* Total, then its two parts: resources and fleet. */
 .hero-top { align-items: flex-start; }
 .hero-part { display: flex; flex-direction: column; gap: 4px; padding-left: 20px; border-left: 1px solid var(--line); }
-.hero-pv { font: 700 24px/1.2 var(--mono); color: var(--text); }
+/* The unit goes under the figure when the column is too narrow for both (phone), never over the next one. */
+.hero-pv { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; min-width: 0; font: 700 24px/1.2 var(--mono); color: var(--text); }
 .hero-pv.neg { color: var(--bad); }
-.hero-pv small { margin-left: 5px; font: 400 12px Arial, sans-serif; color: var(--muted); }
+.hero-pv small { font: 400 12px var(--body); color: var(--muted); }
 .hero-note { color: var(--muted); font-size: 11px; }
 .hero-note b { color: var(--text-2); font: 400 11px var(--mono); }
 .hero-note b.neg { color: var(--bad); }
@@ -357,7 +360,10 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col .stack i { display: block; flex: none; }
 .col.empty .area { border-bottom-color: var(--line-soft); }
 .col .lbl { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
-.col:hover .stack { filter: brightness(1.15); }
+/* Thirty days on a phone: a column is narrower than «28». Only every fifth day has a label, so it may
+   overhang its neighbours, centred on its own column. */
+.col .lbl { display: flex; justify-content: center; min-width: 0; overflow: visible; }
+@media (hover: hover) and (pointer: fine) { .col:hover .stack { filter: brightness(1.15); } }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .col.on .stack { box-shadow: 0 0 0 2px var(--accent); }
@@ -366,7 +372,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 5px 10px; font-size: 12px; }
 /* Raid targets: the coordinates open the galaxy there. */
 .outs a.o-l { color: var(--link); text-decoration: none; font-variant-numeric: tabular-nums; }
-.outs a.o-l:hover { color: var(--text); text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }
 .outs.raids { grid-template-columns: max-content minmax(40px, 1fr) auto auto; }
 .outs.raids .o-p { white-space: nowrap; }
 .outs .track { height: 8px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line-soft); overflow: hidden; }
@@ -403,7 +409,14 @@ table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }
 tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 td.spark-cell { width: 90px; }
 .spark { display: block; height: 7px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--accent); opacity: 0.55; }
-@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 10px; } }
+/* Narrow: the net and its parts in two columns. A part that wrapped kept its rule and indent on the left and
+   sat off the left edge: in the first column it has neither. */
+@container (max-width: 640px) {
+  .hero-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .hero-top > .hero-part { padding-left: 16px; }
+  .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
+}
+@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 /* The «API» button right after a click copied the key: a green ring for a moment. */
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }

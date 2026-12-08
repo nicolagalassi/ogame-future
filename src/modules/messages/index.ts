@@ -14,7 +14,7 @@ import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
 import { dedupe, JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
-import { rememberSpies, SPY_BOARD_KEY, SPY_DISMISSED_KEY, type SpyBoard, type SpyDismissed, type Universe } from '../../engines/raids';
+import { byReport, dropDeleted, rememberSpies, SPY_BOARD_KEY, SPY_DISMISSED_KEY, type InboxSlice, type SpyBoard, type SpyDismissed, type Universe } from '../../engines/raids';
 import { MESSAGES_CSS } from './style';
 import { mountSpyPanel, universeOf, type SpyContext } from './spy-table';
 import { showFreshExpeditions } from './exp-fresh';
@@ -57,6 +57,48 @@ export function foreignTool(msg: Element): boolean {
     if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el.id)) return true;
   }
   return false;
+}
+
+/**
+ * The Espionage tab's page as `dropDeleted` needs it: null outside the tab, while it loads, or when the game sorts
+ * it by another column than the age (its default; a page is then not a span of time).
+ */
+export function espionageSlice(doc: Document): InboxSlice | null {
+  if (!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]')) return null;
+  if (doc.querySelector('#messagesTrashcanBtns button[disabled]')) return null;
+  const holder = doc.querySelector('#messages .messagesHolder');
+  if (!holder) return null;
+  if (holder.querySelector(':scope > .noEntry')) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
+  if (!doc.querySelector('#filteredHeaderCell_reportAge.sortBy')) return null;
+  // Ascending age = newest first, the game's default and the only order seen in game (2026-12-08): pages split
+  // the list by time there. The other order is not known to do the same.
+  if (!doc.querySelector('#messagesFiltersSortOrder.ascending')) return null;
+  const current = Number(doc.querySelector('.messagePaginator .current')?.textContent);
+  const total = Number(doc.querySelector('.messagePaginator .total')?.textContent);
+  if (!(current >= 1 && total >= current)) return null;
+  const ids = new Set<string>();
+  let min = Infinity;
+  let max = -Infinity;
+  for (const m of Array.from(holder.querySelectorAll<HTMLElement>('.msg[data-msg-id]'))) {
+    ids.add(m.getAttribute('data-msg-id')!);
+    const at = Number(m.querySelector<HTMLElement>('.rawMessageData')?.dataset.rawTimestamp) * 1000;
+    if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
+  }
+  if (!ids.size || max < 0) return null;
+  return { ids, min, max, newestEnd: current === 1, oldestEnd: current === total };
+}
+
+/**
+ * A report the player shared themself: the copy in the shared tab repeats the one in the Espionage tab, and would bring
+ * it back to the spy table after the player deleted it. The sharer's id is in the name's tooltip (its highscore link).
+ */
+export function sharedByMe(msg: Element, playerId: number): boolean {
+  const who = msg.querySelector('.msgHead .delActions .player');
+  if (!who) return false;
+  const id = /searchRelId=(\d+)/.exec(who.getAttribute('data-tooltip-title') ?? '')?.[1];
+  if (id) return Number(id) === playerId;
+  const me = msg.ownerDocument.querySelector('meta[name="ogame-player-name"]')?.getAttribute('content');
+  return !!me && who.textContent?.trim() === me;
 }
 
 /** A report an alliance member shared: the game writes "Condiviso da <player>" in its header. */
@@ -505,6 +547,8 @@ export function processMessages(o: MessagesOptions): number {
   const sharedTab = !!doc.querySelector('[data-subtab-id="11"].active, [data-subtab-id="11"][aria-selected="true"]');
   // Communication › shared reports (11 spy, 12 combat, 13 expeditions): an alliance member's, not the player's.
   const sharedAny = !!doc.querySelector(['11', '12', '13'].map((n) => `[data-subtab-id="${n}"].active, [data-subtab-id="${n}"][aria-selected="true"]`).join(', '));
+  // The game's Trash keeps the tab active and its button disabled: the reports there were deleted, not for the spy table.
+  const trash = !!doc.querySelector('#messagesTrashcanBtns button[disabled]');
   const expeditions: ExpeditionMessage[] = [];
   const spies: SpyMessage[] = [];
   const counters: SpyMessage[] = [];
@@ -516,9 +560,12 @@ export function processMessages(o: MessagesOptions): number {
   let archiveChanged = false;
   /** What entered the journal in this pass, for the "just read" panel. */
   const fresh: JournalEntry[] = [];
+  /** Messages the game drew since the last pass. */
+  let read = 0;
   for (const msg of Array.from(doc.querySelectorAll('.msg[data-msg-id]'))) {
     if (msg.hasAttribute('data-fut-done') || msg.closest('#fut-journal')) continue;
     msg.setAttribute('data-fut-done', '');
+    read++;
     const parsed = readMessage(msg, o.playerId);
     if (!parsed) continue;
     if (parsed.kind === 'expedition') msg.setAttribute('data-fut-kind', 'expedition');
@@ -573,7 +620,7 @@ export function processMessages(o: MessagesOptions): number {
         journal = rest;
         dropped++;
       }
-      if (parsed.kind === 'spy') spies.push(parsed);
+      if (parsed.kind === 'spy' && !sharedByMe(msg, o.playerId)) spies.push(parsed);
       continue;
     }
     if (parsed.kind === 'expedition' || parsed.kind === 'discovery') expeditions.push(parsed);
@@ -641,10 +688,17 @@ export function processMessages(o: MessagesOptions): number {
     for (const e of expeditions) if (!before[e.id]) fresh.push(journal[e.id]!);
   }
   // Spy board: newest report per target, kept locally for the spy table (no network).
-  if (spies.length) {
+  // The reports the game no longer has (deleted) leave it: the page shows which ones are gone. Only right after the
+  // game drew the page: an old one left open in another browser tab would drop reports read since elsewhere.
+  const emptied = doc.querySelector('#messages .messagesHolder > .noEntry:not([data-fut-done])');
+  emptied?.setAttribute('data-fut-done', '');
+  const slice = read || emptied ? espionageSlice(doc) : null;
+  if ((spies.length && !trash) || slice) {
     const board = store.get<SpyBoard>(SPY_BOARD_KEY, {});
     // Targets the player took off the table stay off until a newer report of them arrives.
-    if (rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get<SpyDismissed>(SPY_DISMISSED_KEY, {}))) store.set(SPY_BOARD_KEY, board);
+    let changed = spies.length && !trash ? rememberSpies(board, spies, o.now?.() ?? Date.now(), sharedTab, store.get<SpyDismissed>(SPY_DISMISSED_KEY, {})) : 0;
+    if (slice) changed += dropDeleted(board, slice);
+    if (changed) store.set(SPY_BOARD_KEY, board);
   }
   // Astrophysics seen in a report (the player's or an alliance member's): the player sheet's planets.
   let astro = store.get<PtreAstro>(ASTRO_KEY, {});
@@ -698,6 +752,16 @@ export function watchMessages(o: MessagesOptions): () => void {
     }, 50);
   });
   observer.observe(doc.body, { childList: true, subtree: true });
+  // The game's own delete button on a report (list, card or opened report): it leaves the spy table at once.
+  // Only off the board, not dismissed: restored from the Trash, the report comes back on the next read.
+  doc.addEventListener('click', (e) => {
+    const id = (e.target as Element | null)?.closest?.('.msgDeleteBtn[data-message-id]')?.getAttribute('data-message-id');
+    if (!id || doc.querySelector('#messagesTrashcanBtns button[disabled]')) return;
+    const board = byReport(o.store.get<SpyBoard>(SPY_BOARD_KEY, {}));
+    if (!board[id]) return;
+    delete board[id];
+    o.store.set(SPY_BOARD_KEY, board);
+  }, true);
   function redraw(): void {
     doc.querySelectorAll('.msg .fut-msg, .msg .fut-msg-acts').forEach((n) => n.remove());
     doc.querySelectorAll('.msg[data-fut-done]').forEach((m) => {

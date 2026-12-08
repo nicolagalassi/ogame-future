@@ -886,12 +886,12 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
     skips.append(row);
   }
   return [
-    el(doc, 'h5', 'fut-fsec', t('fleet.rules.masters')),
+    secTitle(doc, 'rules', t('fleet.rules.masters')),
     masters,
-    el(doc, 'h5', 'fut-fsec', t('fleet.reserveUseTitle')),
+    secTitle(doc, 'reserve', t('fleet.reserveUseTitle')),
     table,
     el(doc, 'p', 'fut-fnote', t('fleet.use.foot')),
-    el(doc, 'h5', 'fut-fsec', t('fleet.skipUseTitle')),
+    secTitle(doc, 'skip', t('fleet.skipUseTitle')),
     skips,
     el(doc, 'p', 'fut-fnote', t('fleet.skipUse.foot')),
   ];
@@ -904,6 +904,15 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
  * before split between this tab and Flotta). With `kind: 'fleetsave'` the Fleetsave tab: the same list of
  * bodies with where each one's fleet flees (Nicola, 2026-12-07: out of Riserve, where it was hidden).
  */
+/** A group's title in the rules panel: its icon and its name, as every group title in the settings. */
+function secTitle(doc: Document, glyph: IconName, text: string): HTMLElement {
+  const h = el(doc, 'h5', 'fut-fsec');
+  const gi = el(doc, 'span', 'gi');
+  gi.innerHTML = iconSvg(glyph, 16);
+  h.append(gi, doc.createTextNode(text));
+  return h;
+}
+
 export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
   const { doc, t } = r;
   const kind = r.kind ?? 'reserves';
@@ -968,13 +977,14 @@ export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
       table.append(row);
     }
     const top = el(doc, 'div', 'fut-fbtop');
-    top.append(el(doc, 'h5', 'fut-fsec', t(kind === 'fleetsave' ? 'fleet.save.listTitle' : 'fleet.rules.values')), switcher);
+    top.append(secTitle(doc, kind === 'fleetsave' ? 'fleetsave' : 'planet', t(kind === 'fleetsave' ? 'fleet.save.listTitle' : 'fleet.rules.values')), switcher);
     if (kind === 'fleetsave') root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.save.listHint')), top, table);
     else root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.bodiesHint')), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
   };
   const showBody = (id: number) => {
     const o = opts(id);
-    const back = el(doc, 'button', 'fut-fbtn fut-fback', `← ${t('fleet.bodiesAll')}`);
+    const back = el(doc, 'button', 'fut-fbtn fut-fback');
+    back.append(icon(doc, 'back', 14), doc.createTextNode(t('fleet.bodiesAll')));
     back.type = 'button';
     back.addEventListener('click', () => {
       status.textContent = '';
@@ -1263,6 +1273,32 @@ function followSpeed(doc: Document): void {
       state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
     }, 0);
   });
+}
+
+/**
+ * Page 2 can change the fuel without a click on the speed: the game checks the target and gets the real distance
+ * (Nicola, 2026-12-08: a fleetsave 100 systems away, page 1 said 12865, page 2 12200, and the 18181 deuterium of
+ * fuel saved stayed on the moon). Each time the game redraws its fuel, the cargo Future loaded is loaded again
+ * with it. COMPLIANCE: wraps the game's own redraw only to set the form's cargo fields; the player still sends.
+ */
+function followFuel(doc: Document): void {
+  const fd = getDispatcher() as (FleetDispatcher & { futFuel?: boolean }) | null;
+  if (!fd || fd.futFuel || typeof fd.refreshConsumption !== 'function') return;
+  fd.futFuel = true;
+  const redraw = fd.refreshConsumption.bind(fd);
+  let busy = false;
+  fd.refreshConsumption = () => {
+    redraw();
+    const state = pageState.get(doc);
+    if (busy || !state?.loaded) return;
+    busy = true;
+    try {
+      // Changed by hand: no longer followed.
+      state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
+    } finally {
+      busy = false;
+    }
+  };
 }
 
 function keepReserveOnLoadAll(o: FleetOptions): void {
@@ -2398,6 +2434,7 @@ export function renderFleetTools(o: FleetOptions): void {
   if (fleet2) {
     fixSpeedBarTouch(doc);
     followSpeed(doc);
+    followFuel(doc);
     keepReserveOnLoadAll(o);
     markResourceReserve(o, profile.reserve.resources);
   }

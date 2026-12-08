@@ -3,8 +3,8 @@
  * three days, one compact row per planet or moon (newest report wins), with what matters for a raid:
  * the resources you can carry away, the fleet and the defence; the columns can be sorted and moved,
  * and each row opens the next three raids with the cargo ships each one needs. Idea and layout from
- * OGLight's spy table; the board survives deleting the reports. Reports shared by the alliance count too, unless turned off
- * in the settings.
+ * OGLight's spy table. A report the game no longer has (deleted anywhere) leaves the board when an inbox page shows it
+ * gone (messages/index espionageSlice). Reports shared by the alliance count too, unless turned off in the settings.
  *
  * COMPLIANCE: stored data only, no network call (§4). No probe button (§1.5.1): the name opens the
  * game's own report window, Attack opens the game's fleet page of the selected planet or moon with the
@@ -257,7 +257,9 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const here: Base | null = Number(meta('id')) > 0 ? { id: Number(meta('id')), name: meta('name'), coords: meta('coordinates'), moon: meta('type') === 'moon' } : null;
   const baseName = (b: Base) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || '';
   const sendTo = sendTarget(store, spy);
-  const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${sendTo ? 128 : 102}px`;
+  // The sorted column also holds the order arrow (10px + 3px gap): it takes that room from the name, the one elastic column.
+  const width = (c: ColKey) => (c === view.sort && c !== 'target' ? `calc(${WIDTH[c]} + 13px)` : WIDTH[c]);
+  const grid = `22px ${view.cols.map(width).join(' ')} ${sendTo ? 128 : 102}px`;
   // The player's own attacks on their way to each target, or flying home from it (stored event list, no call).
   const raids = raidsByPlace(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], now);
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });

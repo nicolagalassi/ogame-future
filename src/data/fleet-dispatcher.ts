@@ -56,6 +56,8 @@ export interface FleetDispatcher {
   selectShip(id: number, count: number): void;
   getCargoCapacity(): number;
   getConsumption(): number;
+  /** The game redraws the fuel on page 2 (after checking the target, a new speed or mission). */
+  refreshConsumption?: () => void;
   refresh(): void;
   focusSubmitFleet1(): void;
 }

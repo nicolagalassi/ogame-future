@@ -426,7 +426,9 @@ describe('planner window', () => {
     root().querySelector<HTMLButtonElement>('.ib.copy')!.click();
     // Planets only (not the moon), the source left out.
     const targets = () => [...root().querySelectorAll<HTMLButtonElement>('.copy-to')];
-    expect(targets().map((b) => [b.dataset.body, b.textContent, b.disabled])).toEqual([['20', 'P1 [1:2:1]+3', false], ['30', 'P2 [1:2:2]+2', false], ['40', 'P3 [1:2:3]✓', true]]);
+    expect(targets().map((b) => [b.dataset.body, b.textContent, b.disabled])).toEqual([['20', 'P1 [1:2:1]+3', false], ['30', 'P2 [1:2:2]+2', false], ['40', 'P3 [1:2:3]', true]]);
+    // Nothing to add: the check icon, drawn (not a text glyph).
+    expect(targets()[2]!.querySelector('b svg')).not.toBeNull();
     root().querySelector<HTMLButtonElement>('.copy-to[data-body="30"]')!.click();
     expect(store.get<Record<string, { level: number }[]>>('planner', {})['30']!.map((x) => x.level)).toEqual([2, 3]);
     // The row closes; open again from the source: 30 gains nothing more, «Tutti» is gone (one target left).

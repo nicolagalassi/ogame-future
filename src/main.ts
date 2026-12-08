@@ -28,6 +28,7 @@ import { galaxyDrawn, nextInSide, onSideNavigate, openSide, restoreSide, toggleS
 import { DOCK_JOURNAL_KEY, dockJournal, renderDock, type DockJournal } from './modules/dock';
 import { orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
+import { watchMovement } from './modules/movement';
 import { showPing } from './modules/ping';
 import { watchQueueEnds } from './modules/queue-ends';
 import { fetchImportExport, forgetImportExportRead, importExportOncePerSession } from './data/import-export';
@@ -618,6 +619,8 @@ async function bootstrap(): Promise<void> {
   safely('dock', drawDock);
   // Quick links in the game's footer, as OGLight adds its own (ostats.eu).
   safely('footer', () => addFooterLinks(document));
+  // Own fleets in their mission's colour (event list, movement page); on the movement page the time a fleet would be home if recalled now.
+  safely('movement', () => watchMovement(document, t));
   // The game's ping next to its clock, from this page's own load timing (no request).
   safely('ping', () => showPing(document, t, locale));
   // The hour each running construction ends, beside the game's countdown (read from the page, no request).

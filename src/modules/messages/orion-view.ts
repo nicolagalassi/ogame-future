@@ -27,13 +27,14 @@ export const ORION_CSS = `
 .olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
 .olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-.ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
+.ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px ${themed('body')}; }
 .ofilters input { width: 200px; }
 /* Headers wrap at their spaces («Litio / pagato»): the figures under them are short. */
 .otable th { cursor: pointer; white-space: normal; vertical-align: bottom; line-height: 1.25; }
 .otable td { white-space: nowrap; }
 /* Many columns: a narrower gutter between them, so the table fits the window more often. */
 .otable th, .otable td { padding-left: 4px; padding-right: 4px; }
+.ostars { display: inline-flex; align-items: center; gap: 2px; }
 .otype { display: inline-flex; gap: 3px; }
 .otable td.num, .otable th.num { text-align: right; font-family: var(--mono); }
 .otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: ${themed('glare')}; }
@@ -286,7 +287,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     { k: 'date', label: t('orion.col.spawned'), num: true, v: (r) => r.date, show: (r) => (r.date ? new Date(r.date).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') },
     { k: 'coords', label: t('orion.col.coords'), v: (r) => r.coords, show: (r) => r.coords },
     { k: 'level', label: t('orion.col.level'), num: true, v: (r) => r.level, show: (r) => (r.level ? String(r.level) : '') },
-    { k: 'stars', label: t('orion.col.stars'), num: true, v: (r) => r.stars, show: (r) => (r.stars ? `${r.stars}★` : '') },
+    { k: 'stars', label: t('orion.col.stars'), num: true, v: (r) => r.stars, show: (r) => { if (!r.stars) return ''; const s = h('span', 'ostars', String(r.stars)); s.append(icon(document, 'star', 11)); return s; } },
     // Mode and type in one cell, two badges: «PvP» and the type cut short (full in the tooltip).
     { k: 'kind', label: t('orion.col.kind'), v: (r) => `${r.mode} ${r.kind}`, show: (r) => {
       if (!r.mode && !r.kind) return '';
@@ -376,9 +377,11 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
         tr.append(td);
       }
       // Two clicks, no browser dialog: the first arms the ×.
-      const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : '×');
+      const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : undefined);
+      if (state.armed !== r.id) del.append(icon(document, 'close', 12));
       del.type = 'button';
       del.title = t('orion.del');
+      del.setAttribute('aria-label', state.armed === r.id ? t('orion.delConfirm') : t('orion.del'));
       del.addEventListener('click', () => {
         if (state.armed !== r.id) {
           state.armed = r.id;

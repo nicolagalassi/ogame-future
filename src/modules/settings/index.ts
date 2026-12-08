@@ -6,6 +6,7 @@
 import { REMIND_DESKTOP_KEY } from '../../engines/reminders';
 import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
+import { detectLocale } from '../../core/i18n';
 import type { Store } from '../../core/storage';
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
@@ -24,7 +25,7 @@ import { halfSpeedSteps, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet
 import { iconSvg, type IconName as FleetIcon } from '../fleet/icons';
 import { bodyRulesPanel, RULES_CSS, type FleetBody } from '../fleet';
 import { ACTIONS, assignKey, glyph, keyLabel, keymap, resetKeys, TOUCH_KEY, usableKey, type TouchMode } from '../shortcuts';
-import { followViewport, revealActiveTabs } from '../../core/viewport';
+import { followViewport } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
@@ -33,7 +34,22 @@ export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
 export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'guide';
 /** PTRE and OStats Sync share the «Team» tab (Nicola, 2026-12-05: fewer tabs); a tab saved before still opens it. */
-const SECTIONS: Section[] = ['menu', 'mail', 'galaxy', 'fleet', 'fleetsave', 'expedition', 'bodies', 'keys', 'look', 'data', 'team', 'guide'];
+/** The sidebar: five areas and their sections (Nicola, 2026-12-08: main sections and secondary ones). */
+const AREAS: [string, Section[]][] = [
+  ['planets', ['menu']],
+  ['fleet', ['fleet', 'expedition', 'fleetsave', 'bodies']],
+  ['mail', ['mail', 'galaxy']],
+  ['commands', ['keys', 'guide']],
+  ['account', ['look', 'team', 'data']],
+];
+const SECTIONS = AREAS.flatMap(([, list]) => list);
+/** Lower case, accents off: «velocita» finds «Velocità». */
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Does `text` hold every word of `query`, in any order, accents and case aside? */
+export function matches(text: string, query: string): boolean {
+  const hay = fold(text);
+  return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
 const OLD_TABS: Record<string, Section> = { ptre: 'team', ostats: 'team' };
 
 export interface SettingsOptions {
@@ -86,7 +102,52 @@ export interface SettingsOptions {
 }
 
 const CSS = `
-:host { --panel-w: 620px; }
+:host { --panel-w: 880px; }
+/* The window keeps one height: the sidebar and the page scroll each on their own, the head with the search stays. */
+.panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
+@media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
+.panel > .shell:not(.head):not(.tabs) { flex: 1; min-height: 0; margin: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+.search { flex: 0 1 220px; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 13px var(--body); }
+.search::placeholder { color: var(--muted); }
+.search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Sidebar: the areas as quiet labels, their sections below; the one open printed on the accent's soft tint. */
+.nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; padding: 4px 8px 16px; border-right: 1px solid var(--line); scrollbar-width: thin; }
+.area { margin: 14px 10px 4px; color: var(--muted); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); letter-spacing: 0.02em; }
+.item, .subitem { display: flex; align-items: center; flex: none; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
+  color: var(--text-2); font: 13px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
+.subitem { min-height: 26px; padding-left: 20px; color: var(--muted); font-size: 12px; }
+.item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
+.subs { display: flex; flex-direction: column; margin-bottom: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .item:hover, .subitem:hover { background: var(--hover); color: var(--text); }
+  .item[aria-current="page"]:hover { background: var(--accent-soft); }
+}
+.item:active, .subitem:active, .hit:active, .back:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .item:active, .subitem:active, .hit:active, .back:active { transform: none; } }
+.item:focus-visible, .subitem:focus-visible, .hit:focus-visible, .back:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.page { position: relative; display: flex; flex-direction: column; overflow-y: auto; padding: 0 16px 18px; container-type: inline-size; scrollbar-width: thin; }
+.pagehead { display: flex; align-items: center; gap: 4px; padding: 14px 0 6px; }
+.pagehead h3 { margin: 0; }
+.back { display: none; align-items: center; gap: 2px; height: 36px; margin-left: -6px; padding: 0 10px 0 2px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
+  color: var(--accent); font: 13px var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
+/* Search results: each section's name opens it, its rows that match below, working as in the section. */
+.hit { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 14px 0 6px; padding: 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none;
+  color: var(--text); font: 700 12px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
+.pagehead + .hit { margin-top: 4px; }
+.hit .fut-ico { color: var(--accent); }
+.page > .keyrow + .keyrow { margin-top: 6px; }
+.empty { margin: 8px 2px; color: var(--muted); font-size: 12px; }
+/* A phone: one column, the list of sections or the open page with its «Back»; the search on a line of its own. */
+@container (max-width: 640px) {
+  .panel > .shell:not(.head):not(.tabs) { grid-template-columns: minmax(0, 1fr); }
+  .shell.at-page .nav, .shell:not(.at-page) .page { display: none; }
+  .nav { border-right: 0; padding: 0 12px 16px; }
+  .item { min-height: 44px; font-size: 14px; }
+  .subs { display: none; }
+  .back { display: inline-flex; }
+  .head { flex-wrap: wrap; }
+  .search { order: 5; flex: 1 0 100%; height: 38px; font-size: 15px; }
+}
 /* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
 .look .hint { margin: 0 0 10px; }
 .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
@@ -119,25 +180,34 @@ const CSS = `
 .row .name { color: var(--text); font-size: 12px; font-weight: 700; }
 .row .desc { grid-column: 1; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .row .control { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; }
+/* A control taller than name + description (a field with its note under it, chips on two lines): the extra
+   height goes under the description, so the two stay together at the top. */
+.row { grid-template-rows: auto 1fr; }
+.row > .desc { align-self: start; }
 /* A field with a small note under it (the value the game works out). */
 .row .control:has(.calc) { flex-direction: column; align-items: flex-end; gap: 4px; }
 .calc { color: var(--muted); font-size: 12px; }
 .row .calc.wide { grid-column: 1 / -1; margin-top: 4px; line-height: 1.5; }
-.seg { height: 26px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: 12px Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+.seg { height: 26px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: 12px var(--body); cursor: pointer; white-space: nowrap; }
 .seg:first-child { border-radius: calc(13px * var(--fut-t-round, 1)) 0 0 calc(13px * var(--fut-t-round, 1)); }
 .seg:last-child { border-radius: 0 calc(13px * var(--fut-t-round, 1)) calc(13px * var(--fut-t-round, 1)) 0; }
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: calc(13px * var(--fut-t-round, 1)); }
-.seg:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 /* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Pressed: every control gives a little under the finger, at once (no delay on the choice itself). */
+.seg, .switch, .keycap, .mini { transition: transform 140ms var(--ease-out); }
+.seg:not(:disabled):active, .switch:active, .keycap:not(:disabled):active, .mini:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .seg:active, .switch:active, .keycap:active, .mini:active { transform: none; } }
 /* Several on at once (the card's parts): separate pills that wrap, not one segmented bar. */
 .row .control.chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
-.chips .seg { border-radius: calc(13px * var(--fut-t-round, 1)); }
+/* Several at once: each chip on its own, a check on the ones taken (a segmented bar means one of them). */
+.chips .seg { display: inline-flex; align-items: center; gap: 4px; border-radius: calc(13px * var(--fut-t-round, 1)); }
 .chips .seg + .seg { border-left: 1px solid var(--line); }
 .chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
@@ -145,7 +215,7 @@ a.seg .fut-ico { color: var(--bad); }
 .row .tiers { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .tier { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tier .from { min-width: 14px; color: var(--muted); font-size: 11px; }
-.field.num { width: 72px; text-align: right; box-shadow: inset 3px 0 0 var(--hl); }
+.field.num { width: 72px; text-align: right; box-shadow: inset 0 -2px 0 var(--hl); }
 .swatches { display: inline-flex; }
 .swatch { box-sizing: border-box; width: 24px; height: 24px; padding: 3px; border: 2px solid transparent; border-radius: 50%; background: var(--hl) content-box; cursor: pointer;
   transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
@@ -165,7 +235,7 @@ a.seg .fut-ico { color: var(--bad); }
 /* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
 .fut-fold { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .fut-fold > summary { width: fit-content; padding: 2px 0; color: var(--text-2, var(--text)); font-size: 12px; cursor: pointer; }
-.fut-fold > summary:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .fut-fold > summary:hover { color: var(--text); } }
 .fut-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-fold[open] > summary { margin-bottom: 4px; }
 .fut-fold p { margin: 0 0 6px; }
@@ -173,9 +243,9 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
-.field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px Arial, sans-serif; }
+.field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
-.field:hover { border-color: #2B6F7D; }
+@media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
 .group .gi { display: inline-flex; color: var(--accent); }
@@ -188,19 +258,20 @@ input.field { width: 190px; }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
 .keyrow .name { color: var(--text); font-size: 12px; }
 .keyrow .fixed { display: block; color: var(--muted); font-size: 11px; }
-.keycap { min-width: 44px; height: 28px; padding: 0 10px; border: 1px solid #2B6F7D; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--accent);
+.keycap { min-width: 44px; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--accent);
   font: 700 12px var(--mono); cursor: pointer; }
-.keycap:hover { border-color: var(--accent); }
-.keycap.none { border-style: dashed; border-color: var(--line); color: var(--muted); font: 11px Arial, sans-serif; }
-.keycap.listening { border-color: var(--warn); color: var(--warn); font: 11px Arial, sans-serif; }
+@media (hover: hover) and (pointer: fine) { .keycap:hover { border-color: var(--accent); } }
+.keycap.none { border-style: dashed; border-color: var(--line); color: var(--muted); font: 11px var(--body); }
+.keycap.listening { border-color: var(--warn); color: var(--warn); font: 11px var(--body); }
 .keycap:disabled { cursor: default; border-color: var(--line); color: var(--muted); }
-.mini { height: 28px; padding: 0 8px; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: none; color: var(--muted); font: 11px Arial, sans-serif; cursor: pointer; }
-.mini:hover { background: var(--line); color: var(--text); }
+.mini { height: 28px; padding: 0 8px; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: none; color: var(--muted); font: 11px var(--body); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .mini:hover { background: var(--line); color: var(--text); } }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 /* Guide tab: a first step already done reads as done, quietly. */
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row { grid-template-columns: 1fr; } .row .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } }
+/* Narrow: a choice of several goes under its text; a switch stays on the right, where the thumb finds it. */
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } }
 `;
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -213,6 +284,8 @@ export function closeSettings(doc: Document): void {
 
 export function openSettings(o: SettingsOptions): void {
   const { doc, store, t } = o;
+  // Numbers and dates in the language the player reads (the page's own lang is the server's: «en» on s808-en).
+  const uiLang = detectLocale(doc);
   closeSettings(doc);
   const host = doc.createElement('div');
   host.id = SETTINGS_ID;
@@ -395,8 +468,8 @@ export function openSettings(o: SettingsOptions): void {
     value.append(input);
     // What the game allows, as worked out on the fleet page last time (it needs the class data there).
     const seen = store.get<ExpeditionMaxSeen | null>(EXPEDITION_MAX_KEY, null);
-    const calc = el('small', 'calc', seen ? t('fleet.expCalc', { value: formatUnits(seen.max, doc.documentElement.lang || 'it') }) : t('fleet.expCalcUnknown'));
-    if (seen) calc.title = new Date(seen.at).toLocaleString(doc.documentElement.lang || undefined);
+    const calc = el('small', 'calc', seen ? t('fleet.expCalc', { value: formatUnits(seen.max, uiLang) }) : t('fleet.expCalcUnknown'));
+    if (seen) calc.title = new Date(seen.at).toLocaleString(uiLang);
     value.append(calc);
     // OGLight's random system: ±N systems around the origin (0 = the origin's own system).
     const spread = el('span', 'control');
@@ -410,11 +483,10 @@ export function openSettings(o: SettingsOptions): void {
     spread.append(spreadIn);
     // The share calculator: the cargo ships seen on the fleet page last time, divided by the free slots there.
     const split = yesNo(f.expeditionSplit, (v) => set({ expeditionSplit: v }));
-    const lang = doc.documentElement.lang || 'it';
     const shares = seen?.cargo && seen.free
       ? Object.entries(seen.cargo)
           .filter(([, n]) => n > 0)
-          .map(([id, n]) => t('fleet.expSplitCalc', { ship: shipName(Number(id)), n: n.toLocaleString(lang), slots: seen.free!, each: expeditionShare(n, seen.free!).toLocaleString(lang) }))
+          .map(([id, n]) => t('fleet.expSplitCalc', { ship: shipName(Number(id)), n: n.toLocaleString(uiLang), slots: seen.free!, each: expeditionShare(n, seen.free!).toLocaleString(uiLang) }))
       : [];
     // Under the row, across its whole width, one line per ship: in the switch's column it squeezed the text.
     const splitCalc = el('div', 'calc wide');
@@ -595,7 +667,7 @@ export function openSettings(o: SettingsOptions): void {
       box.append(el('b', '', t('osync.last')));
       if (!lastPull) box.append(el('p', '', t('osync.lastNone')));
       else {
-        const when = new Date(lastPull.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const when = new Date(lastPull.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         box.append(el('p', '', t('osync.lastLine', { when, id: lastPull.playerId, status: lastPull.status || '—', rows: lastPull.rows, planets: lastPull.planets })));
         if (lastPull.fields.length) box.append(el('p', '', t('osync.lastFields', { fields: lastPull.fields.join(', ') })));
       }
@@ -603,7 +675,7 @@ export function openSettings(o: SettingsOptions): void {
       const lastTargets = store.get<OsyncTargetsLast | null>(OSYNC_TARGETS_LAST_KEY, null);
       if (lastTargets) {
         const tbox = el('div', 'notes fut-ptre-errors');
-        const when = new Date(lastTargets.at).toLocaleString(doc.documentElement.lang || 'it', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const when = new Date(lastTargets.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
         tbox.append(el('b', '', t('osync.targetsLast')), el('p', '', t('osync.targetsLastLine', { when, status: lastTargets.status || '—', rows: lastTargets.rows, targets: lastTargets.targets })));
         if (lastTargets.fields.length) tbox.append(el('p', '', t('osync.lastFields', { fields: lastTargets.fields.join(', ') })));
         diag.append(tbox);
@@ -614,7 +686,6 @@ export function openSettings(o: SettingsOptions): void {
   };
 
   const ptreRows = (): HTMLElement[] => {
-    const lang = doc.documentElement.lang || 'it';
     const key = normalTeamKey(store.get<string>(PTRE_TEAM_KEY, ''));
     // COMPLIANCE (AGENTS.md §1.9): what goes is open until a key is saved; then folded, one click away.
     const intro = key ? fold(t('ptre.sentTitle')) : el('div', 'notes fut-ptre-intro');
@@ -680,7 +751,7 @@ export function openSettings(o: SettingsOptions): void {
     lastBox.append(el('b', '', t('ptre.last')));
     if (!last) lastBox.append(el('p', '', t('ptre.lastNone')));
     else {
-      const when = new Date(last.at).toLocaleString(lang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const when = new Date(last.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       const whatKey = `ptre.what.${last.script.replace(/\.php$/, '')}`;
       const what = t(whatKey) === whatKey ? last.script : t(whatKey);
       lastBox.append(el('p', last.ok ? '' : 'bad', `${when} · ${what} · ${last.ok ? 'ok' : `${t('ptre.lastRefused')} (${last.code})`}${last.message ? ` · ${last.message}` : ''}`));
@@ -691,7 +762,7 @@ export function openSettings(o: SettingsOptions): void {
     const list = errors.length ? fold(t('ptre.errorsCount', { n: errors.length }), false, 'fut-ptre-errors') : el('div', 'notes fut-ptre-errors');
     if (!errors.length) list.append(el('b', '', t('ptre.errors')), el('p', '', t('ptre.noErrors')));
     for (const e of [...errors].reverse()) {
-      const when = new Date(e.at).toLocaleString(lang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const when = new Date(e.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       list.append(el('p', '', `${when} · ${e.code} · ${e.message || '—'}`));
     }
     rows.push(list);
@@ -712,7 +783,7 @@ export function openSettings(o: SettingsOptions): void {
       if (a.group !== section) {
         section = a.group;
         grid = el('div', 'keygrid');
-        out.push(el('div', 'group', t(`settings.keys.${section}`)), grid);
+        out.push(group(t(`settings.keys.${section}`), icon(doc, ({ planet: 'planet', targets: 'target', fleet: 'fleet', galaxy: 'star' } as const)[section as 'planet'] ?? 'sliders', 16)), grid);
       }
       const r = el('div', 'keyrow');
       const g = el('span', 'g');
@@ -749,7 +820,7 @@ export function openSettings(o: SettingsOptions): void {
       grid.append(r);
     }
     const all = el('span', 'control');
-    const b = el('button', 'seg', t('settings.keysDefault'));
+    const b = el('button', 'seg', t('tour.resetDo'));
     b.type = 'button';
     b.addEventListener('click', () => {
       resetKeys(store);
@@ -792,43 +863,9 @@ export function openSettings(o: SettingsOptions): void {
     root.querySelector<HTMLButtonElement>(`.keycap[data-id="${id}"]`)?.focus();
   };
 
-  const draw = () => {
-    const head = el('div', 'head');
-    const titles = el('div', 'titles');
-    titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
-    const close = el('button', 'close');
-    close.type = 'button';
-    close.title = t('fleet.close');
-    close.setAttribute('aria-label', t('fleet.close'));
-    close.append(icon(doc, 'close', 16));
-    close.addEventListener('click', () => closeSettings(doc));
-    head.append(titles);
-    if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
-    head.append(close);
-
-    const tabs = el('div', 'tabs');
-    tabs.setAttribute('role', 'tablist');
-    for (const s of sections) {
-      const b = el('button', 'tab', t(`settings.section.${s}`));
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.dataset.section = s;
-      b.setAttribute('aria-selected', String(s === section));
-      b.setAttribute('aria-pressed', String(s === section));
-      b.addEventListener('click', () => {
-        section = s;
-        status = '';
-        osyncStatus = '';
-        listening = null;
-        store.set(TAB_KEY, s);
-        draw();
-      });
-      tabs.append(b);
-    }
-
-    const body = el('div', 'body');
-    body.setAttribute('role', 'tabpanel');
-    if (section === 'menu') {
+  /** Fills `body` with section `s`: the page on show, or one block of the search results. */
+  const fill = (s: Section, body: HTMLElement): void => {
+    if (s === 'menu') {
       const setMenu = (next: Partial<MenuSettings>) => {
         menu = { ...menu, ...next };
         o.menu.onChange(menu);
@@ -844,6 +881,7 @@ export function openSettings(o: SettingsOptions): void {
         const b = el('button', 'seg', t(`settings.cardPart.${p}`));
         b.type = 'button';
         b.setAttribute('aria-pressed', String(on));
+        if (on) b.prepend(icon(doc, 'check', 12));
         b.disabled = mode !== 'future';
         b.addEventListener('click', () => {
           setMenu({ cardParts: CARD_PARTS.filter((x) => (x === p ? !on : parts.includes(x))) });
@@ -869,15 +907,17 @@ export function openSettings(o: SettingsOptions): void {
         o.onDockChange?.();
       };
       // Several sources at once; the last one left stays on.
-      const sources = el('span', 'control');
+      const sources = el('span', 'control chips');
       sources.setAttribute('role', 'group');
       for (const k of SOURCES) {
         const on = dock.sources.includes(k);
         const b = el('button', 'seg', t(({ expedition: 'exp.kind.expedition', raid: 'exp.kind.raid', orion: 'exp.totalOrion' } as Record<Source, string>)[k]));
         b.type = 'button';
         b.setAttribute('aria-pressed', String(on));
-        b.disabled = on && dock.sources.length === 1;
+        if (on) b.prepend(icon(doc, 'check', 12));
         b.addEventListener('click', () => {
+          // The last source left stays on: pressed as the others, a click on it does nothing.
+          if (on && dock.sources.length === 1) return;
           setDock({ sources: SOURCES.filter((x) => (x === k ? !on : dock.sources.includes(x))) });
           draw();
         });
@@ -911,14 +951,13 @@ export function openSettings(o: SettingsOptions): void {
           }),
         ),
       );
-    } else if (section === 'mail') {
+    } else if (s === 'mail') {
       const set = (key: string, v: unknown) => {
         store.set(key, v);
         o.onMailChange?.();
       };
       const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k as SimTool, v.name] as [SimTool, string]);
       // Spy table highlights: up to three thresholds per column, each with its colour.
-      const lang = doc.documentElement.lang || 'it';
       const hlRow = (metric: HlMetric) => {
         const all = highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null));
         const tiers = all[metric];
@@ -943,7 +982,7 @@ export function openSettings(o: SettingsOptions): void {
           line.style.setProperty('--hl', HIGHLIGHT_COLORS[tier.color]);
           const input = el('input', 'field num');
           input.type = 'text';
-          input.value = formatUnits(tier.min, lang);
+          input.value = formatUnits(tier.min, uiLang);
           input.setAttribute('aria-label', t('settings.hl.min', { name: t(`settings.hl.${metric}`), n: i + 1 }));
           input.addEventListener('keydown', (e) => e.stopPropagation());
           input.addEventListener('change', () => {
@@ -984,8 +1023,7 @@ export function openSettings(o: SettingsOptions): void {
       const hlStatus = el('div', 'status', status);
       hlStatus.setAttribute('role', 'status');
       body.append(
-        row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
-        row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
+        group(t('settings.msgGroup'), icon(doc, 'note', 16)),
         row(t('settings.fold'), t('settings.foldHint'), yesNo(store.get<boolean>(FOLD_KEY, true), (v) => set(FOLD_KEY, v))),
         row(
           t('settings.expStyle'),
@@ -996,47 +1034,50 @@ export function openSettings(o: SettingsOptions): void {
             (v) => set(EXP_STYLE_KEY, v),
           ),
         ),
+        group(t('spy.title'), icon(doc, 'eye', 16)),
+        row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
+        row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
         group(t('settings.hlGroup'), icon(doc, 'sliders', 16)),
         ...HL_METRICS.map(hlRow),
         hlStatus,
       );
-    } else if (section === 'galaxy') {
+    } else if (s === 'galaxy') {
       // Debris from this size up is lit in the galaxy and in the targets bar: "1M", "500k", "2,5G".
       const current = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
       const box = el('span', 'control');
       const input = el('input', 'field');
       input.type = 'text';
-      input.value = formatUnits(current, doc.documentElement.lang || 'it');
+      input.value = formatUnits(current, uiLang);
       input.setAttribute('aria-label', t('settings.bigDebris'));
       input.addEventListener('keydown', (e) => e.stopPropagation());
       input.addEventListener('change', () => {
         const n = parseAmount(input.value);
         if (n > 0) store.set(BIG_DEBRIS_KEY, n);
-        status = n > 0 ? t('settings.bigDebrisSaved', { n: n.toLocaleString(doc.documentElement.lang || 'it') }) : t('settings.bigDebrisBad');
+        status = n > 0 ? t('settings.bigDebrisSaved', { n: n.toLocaleString(uiLang) }) : t('settings.bigDebrisBad');
         draw();
       });
       box.append(input);
       const st = el('div', 'status', status);
       st.setAttribute('role', 'status');
       body.append(row(t('settings.bigDebris'), t('settings.bigDebrisHint'), box), st);
-    } else if (section === 'fleet' || section === 'expedition') {
-      body.append(...fleetRows(section));
-    } else if (section === 'bodies' && o.rules) {
+    } else if (s === 'fleet' || s === 'expedition') {
+      body.append(...fleetRows(s));
+    } else if (s === 'bodies' && o.rules) {
       rulesPanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'bodies' ? o.rules.bodyId : null, onChange: o.onFleetChange });
       body.append(rulesPanel);
-    } else if (section === 'fleetsave' && o.rules) {
+    } else if (s === 'fleetsave' && o.rules) {
       savePanel ??= bodyRulesPanel({ doc, store, t, locale: o.rules.locale, bodies: o.rules.bodies, bodyId: o.section === 'fleetsave' ? o.rules.bodyId : null, onChange: o.onFleetChange, kind: 'fleetsave' });
       body.append(savePanel);
-    } else if (section === 'keys') {
+    } else if (s === 'keys') {
       body.append(...keyRows());
-    } else if (section === 'team') {
+    } else if (s === 'team') {
       // PTRE and OStats Sync, the two teams' services, one under the other (OStats only where it can be reached).
       if (o.ostats) body.append(group('PTRE', icon(doc, 'chart', 14)));
       body.append(...ptreRows());
       if (o.ostats) body.append(group('OStats Sync', icon(doc, 'swap', 14)), ...ostatsRows(o.ostats));
-    } else if (section === 'guide' && o.guide) {
+    } else if (s === 'guide' && o.guide) {
       body.append(...o.guide(draw));
-    } else if (section === 'look' && o.theme) {
+    } else if (s === 'look' && o.theme) {
       body.append(themeCards(o.theme));
     } else {
       if (o.backup) {
@@ -1073,30 +1114,167 @@ export function openSettings(o: SettingsOptions): void {
           return box;
         };
         body.append(
+          group(t('settings.dataBackup'), icon(doc, 'upload', 14)),
           ...(onImportStats ? [row(t('settings.statsJoin'), t('settings.statsHint'), buttons([[t('settings.backupImport'), pick(true)]]))] : []),
           row(t('settings.backup'), t('settings.backupHint'), buttons([[t('settings.backupExport'), () => {
             status = t('settings.backupSaved', { n: onExport() });
             draw();
           }], [t('settings.backupImport'), pick(false)]])),
           row(t('settings.oglight'), t('settings.backupImportHint'), buttons([[t('settings.oglightImport'), pick(false)]])),
-          picker,
         );
-        if (o.reset) body.append(...resetRows(o.reset));
-        const s = el('div', 'status', status);
-        s.setAttribute('role', 'status');
-        body.append(s);
+        if (o.reset) body.append(group(t('settings.dataReset'), icon(doc, 'trash', 14)), ...resetRows(o.reset));
+        const st = el('div', 'status', status);
+        st.setAttribute('role', 'status');
+        // The hidden file field last: between the rows it would split their box without a gap.
+        body.append(st, picker);
       }
       if (o.notes?.length) body.append(el('div', 'notes', o.notes.join(' · ')));
     }
-    panel.replaceChildren(head, tabs, body);
-    // On a phone the tabs scroll sideways: the one in use stays in sight.
-    revealActiveTabs(panel);
+  };
+
+  // Built once: the head with the search, the sidebar and the page. A redraw refills the sidebar and the
+  // page only, so the search keeps its focus while typing and the page its scroll after a choice.
+  const head = el('div', 'head');
+  const titles = el('div', 'titles');
+  titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
+  const close = el('button', 'close');
+  close.type = 'button';
+  close.title = t('fleet.close');
+  close.setAttribute('aria-label', t('fleet.close'));
+  close.append(icon(doc, 'close', 16));
+  close.addEventListener('click', () => closeSettings(doc));
+  const search = el('input', 'search');
+  search.type = 'search';
+  search.placeholder = t('settings.search');
+  search.setAttribute('aria-label', t('settings.search'));
+  search.addEventListener('keydown', (e) => e.stopPropagation());
+  search.addEventListener('input', () => {
+    page.scrollTop = 0;
+    draw();
+  });
+  head.append(titles, search);
+  if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
+  head.append(close);
+  const shell = el('div', 'shell');
+  const nav = el('nav', 'nav');
+  nav.setAttribute('aria-label', t('toolbar.settings'));
+  const page = el('div', 'page');
+  shell.append(nav, page);
+  panel.replaceChildren(head, shell);
+  // On a narrow window (a phone) one column: the list of sections, or the page with its «Back».
+  let atPage = !!o.section;
+  const go = (s: Section) => {
+    section = s;
+    status = '';
+    osyncStatus = '';
+    listening = null;
+    store.set(TAB_KEY, s);
+    search.value = '';
+    atPage = true;
+    page.scrollTop = 0;
+    draw();
+    // The sidebar was drawn again: the keyboard stays on the section just opened (hidden on a phone's page).
+    nav.querySelector<HTMLButtonElement>('.item[aria-current="page"]')?.focus({ preventScroll: true });
+  };
+  // Up and down walk the sidebar, as in a list.
+  nav.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = Array.from(nav.querySelectorAll<HTMLButtonElement>('.item'));
+    const i = items.indexOf(root.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]!.focus();
+  });
+
+  /** The planets' and moons' rules are a panel of their own, kept open between redraws: found by its titles. */
+  const PANEL_TITLES: Partial<Record<Section, string[]>> = {
+    bodies: ['fleet.rules.masters', 'fleet.reserveUseTitle', 'fleet.skipUseTitle', 'fleet.rules.values'],
+    fleetsave: ['fleet.save.listTitle'],
+  };
+  /** Every row whose name or note holds the words typed, every row of a group whose title does; a section by its name. */
+  const results = (query: string): HTMLElement[] => {
+    const out: HTMLElement[] = [];
+    for (const s of sections) {
+      const name = t(`settings.section.${s}`);
+      const found = matches([name, ...(PANEL_TITLES[s] ?? []).map((k) => t(k))].join(' '), query);
+      const box = el('div');
+      if (!PANEL_TITLES[s]) fill(s, box);
+      const hits: HTMLElement[] = [];
+      let inGroup = false;
+      for (const n of Array.from(box.querySelectorAll<HTMLElement>('.group, .row, .keyrow'))) {
+        if (n.classList.contains('group')) inGroup = matches(n.textContent ?? '', query);
+        else if (inGroup || matches(Array.from(n.querySelectorAll('.name, .desc'), (x) => x.textContent ?? '').join(' '), query)) hits.push(n);
+      }
+      if (!hits.length && !found) continue;
+      const open = el('button', 'hit', name);
+      open.type = 'button';
+      open.append(icon(doc, 'next', 14));
+      open.addEventListener('click', () => go(s));
+      out.push(open, ...hits);
+    }
+    return out.length ? out : [el('p', 'empty', t('settings.searchNone'))];
+  };
+
+  const draw = () => {
+    const query = search.value.trim();
+    const title = el('div', 'pagehead');
+    const back = el('button', 'back');
+    back.type = 'button';
+    back.append(icon(doc, 'back', 16), doc.createTextNode(t('tour.back')));
+    back.addEventListener('click', () => {
+      search.value = '';
+      atPage = false;
+      draw();
+      nav.querySelector<HTMLButtonElement>('.item[aria-current="page"]')?.focus();
+    });
+    title.append(back, el('h3', '', query ? t('settings.search') : t(`settings.section.${section}`)));
+    page.replaceChildren(title);
+    if (query) page.append(...results(query));
+    else fill(section, page);
+
+    nav.replaceChildren();
+    for (const [area, list] of AREAS) {
+      const shown = list.filter((s) => sections.includes(s));
+      if (!shown.length) continue;
+      nav.append(el('div', 'area', t(`settings.area.${area}`)));
+      for (const s of shown) {
+        const on = !query && s === section;
+        const b = el('button', 'item', t(`settings.section.${s}`));
+        b.type = 'button';
+        b.dataset.section = s;
+        if (on) b.setAttribute('aria-current', 'page');
+        b.addEventListener('click', () => go(s));
+        nav.append(b);
+        // The section in use lists its groups: one click brings each to the top of the page.
+        const heads = on ? Array.from(page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')) : [];
+        if (heads.length < 2) continue;
+        const subs = el('div', 'subs');
+        heads.forEach((h, i) => {
+          const a = el('button', 'subitem', h.textContent ?? '');
+          a.type = 'button';
+          // Looked up at the click: a panel (Riserve: Planets or Moons) may have drawn its headings again.
+          a.addEventListener('click', () => {
+            const now = page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')[i];
+            if (now) page.scrollTop = now.offsetTop - 8;
+          });
+          subs.append(a);
+        });
+        nav.append(subs);
+      }
+    }
+    shell.classList.toggle('at-page', atPage || !!query);
   };
   draw();
 
   keyHandler = (e: KeyboardEvent) => {
     if (listening) return capture(e);
-    if (e.key === 'Escape') closeSettings(doc);
+    if (e.key !== 'Escape') return;
+    // A search under way is cleared first; the next Escape closes.
+    if (search.value) {
+      search.value = '';
+      draw();
+    } else closeSettings(doc);
   };
   doc.addEventListener('keydown', keyHandler, true);
 }
