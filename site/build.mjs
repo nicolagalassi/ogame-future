@@ -1,7 +1,7 @@
 // Builds the presentation site into site/dist: one page per language from site/content.mjs, plus the files
 // in site/public. No dependencies: `node site/build.mjs`. Deployed as Cloudflare Worker static assets
 // (site/wrangler.jsonc), never by this script.
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LINKS, en, it } from './content.mjs';
@@ -9,6 +9,16 @@ import { LINKS, en, it } from './content.mjs';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT = join(ROOT, 'dist');
 const ORIGIN = 'https://future.ovalue.net';
+
+/** The tool's own strings: the guide page reads its guides (tour.*) from them, so site and tool say the same. */
+const I18N = {
+  en: JSON.parse(readFileSync(join(ROOT, '..', 'src', 'i18n', 'en.json'), 'utf8')),
+  it: JSON.parse(readFileSync(join(ROOT, '..', 'src', 'i18n', 'it.json'), 'utf8')),
+};
+/** Guide steps that only make sense beside a lit element in the game (welcome card, hand-over, closing card). */
+const SKIP = { board: [0, 9], fleet: [10] };
+/** Steps whose later lines talk to the player inside the tour: only their first paragraph is kept. */
+const FIRST_LINE = { fleet: [0] };
 
 /** Pixel sizes of the screenshots in public/img, so the page reserves their space before they load. */
 const IMG = {
@@ -86,45 +96,8 @@ function page(t, other) {
     )
     .join('');
 
-  return `<!DOCTYPE html>
-<html lang="${t.lang}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(t.title)}</title>
-<meta name="description" content="${esc(t.description)}">
-<meta name="theme-color" content="#0A101A">
-<link rel="canonical" href="${ORIGIN}${t.path}">
-<link rel="alternate" hreflang="${t.lang}" href="${ORIGIN}${t.path}">
-<link rel="alternate" hreflang="${other.lang}" href="${ORIGIN}${other.path}">
-<link rel="alternate" hreflang="x-default" href="${ORIGIN}/">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${esc(t.title)}">
-<meta property="og:description" content="${esc(t.description)}">
-<meta property="og:url" content="${ORIGIN}${t.path}">
-<meta property="og:image" content="${ORIGIN}/img/og.png">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/img/icon-64.png" sizes="64x64">
-<link rel="apple-touch-icon" href="/img/icon-180.png">
-<link rel="preload" href="/fonts/barlow-semi-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css">
-<script src="/site.js" defer></script>
-</head>
-<body>
-${orbit()}
-<a class="skip" href="#main">${t.lang === 'it' ? 'Vai al contenuto' : 'Skip to content'}</a>
-<header class="top">
-  <a class="top-brand" href="${t.path}"><img src="/img/mark.png" width="305" height="200" alt=""><span>Future</span></a>
-  <nav aria-label="${t.lang === 'it' ? 'Sezioni' : 'Sections'}">
-    <a href="#features">${esc(t.nav.features)}</a>
-    <a href="#rules">${esc(t.nav.rules)}</a>
-    <a href="#privacy">${esc(t.nav.privacy)}</a>
-    <a href="#faq">${esc(t.nav.faq)}</a>
-  </nav>
-  <a class="top-lang" href="${other.path}" hreflang="${other.lang}" lang="${other.lang}">${esc(t.nav.other)}</a>
-  <a class="btn btn-sm" href="#install">${esc(t.nav.install_cta)}</a>
-</header>
-
+  return `${head(t, other, { path: t.path, otherPath: other.path, title: t.title, description: t.description })}
+${header(t, other, '', other.path)}
 <main id="main">
   <section class="hero" aria-labelledby="h-hero">
     <div class="hero-copy">
@@ -163,6 +136,7 @@ ${orbit()}
     <div class="install-get">
       <a class="btn" href="${LINKS.greasyfork}">${ICON.install}${esc(t.hero.cta)}</a>
       <a class="link" href="${LINKS.tampermonkey}">${esc(t.install.tm)}${ICON.out}</a>
+      <a class="link" href="${t.guide.path}">${esc(t.guide.link)}</a>
     </div>
     <div class="install-ext">
       <h3>${esc(t.install.ext_h)}</h3>
@@ -187,19 +161,135 @@ ${orbit()}
   </section>
 </main>
 
-<footer class="foot">
+${footer(t, other.path)}`;
+}
+
+
+/** <head> of every page; `meta` holds the page's own path, its other-language path, title and description. */
+function head(t, other, meta) {
+  return `<!DOCTYPE html>
+<html lang="${t.lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(meta.title)}</title>
+<meta name="description" content="${esc(meta.description)}">
+<meta name="theme-color" content="#0A101A">
+<link rel="canonical" href="${ORIGIN}${meta.path}">
+<link rel="alternate" hreflang="${t.lang}" href="${ORIGIN}${meta.path}">
+<link rel="alternate" hreflang="${other.lang}" href="${ORIGIN}${meta.otherPath}">
+<link rel="alternate" hreflang="x-default" href="${ORIGIN}${t.lang === 'en' ? meta.path : meta.otherPath}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(meta.title)}">
+<meta property="og:description" content="${esc(meta.description)}">
+<meta property="og:url" content="${ORIGIN}${meta.path}">
+<meta property="og:image" content="${ORIGIN}/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="preload" href="/fonts/barlow-semi-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+</head>
+<body>
+${orbit()}
+<a class="skip" href="#main">${t.lang === 'it' ? 'Vai al contenuto' : 'Skip to content'}</a>`;
+}
+
+/** Top bar. `base` is '' on the home page and the home path elsewhere, so section links lead home. */
+function header(t, other, base, otherPath, current = '') {
+  const cur = (id) => (current === id ? ' aria-current="page"' : '');
+  return `<header class="top">
+  <a class="top-brand" href="${t.path}"><img src="/img/mark.png" width="305" height="200" alt=""><span>Future</span></a>
+  <nav aria-label="${t.lang === 'it' ? 'Sezioni' : 'Sections'}">
+    <a href="${base}#features">${esc(t.nav.features)}</a>
+    <a href="${t.guide.path}"${cur('guide')}>${esc(t.nav.guide)}</a>
+    <a href="${base}#rules">${esc(t.nav.rules)}</a>
+    <a href="${base}#privacy">${esc(t.nav.privacy)}</a>
+    <a href="${base}#faq">${esc(t.nav.faq)}</a>
+  </nav>
+  <a class="top-lang" href="${otherPath}" hreflang="${other.lang}" lang="${other.lang}">${esc(t.nav.other)}</a>
+  <a class="btn btn-sm" href="${base}#install">${esc(t.nav.install_cta)}</a>
+</header>`;
+}
+
+function footer(t, otherPath) {
+  return `<footer class="foot">
   <nav aria-label="${t.lang === 'it' ? 'Collegamenti' : 'Links'}">
+    <a href="${t.guide.path}">${esc(t.nav.guide)}</a>
     <a href="${LINKS.github}">${esc(t.footer.github)}</a>
     <a href="${LINKS.issues}">${esc(t.footer.issues)}</a>
     <a href="${LINKS.privacy}">${esc(t.footer.privacy)}</a>
     <a href="${LINKS.licence}">${esc(t.footer.licence)}</a>
-    <a href="${other.path}" hreflang="${other.lang}" lang="${other.lang}">${esc(t.nav.other)}</a>
+    <a href="${otherPath}" hreflang="${t.lang === 'it' ? 'en' : 'it'}" lang="${t.lang === 'it' ? 'en' : 'it'}">${esc(t.nav.other)}</a>
   </nav>
   <p>${esc(t.footer.legal)} ${esc(t.footer.credit)}</p>
 </footer>
 </body>
 </html>
 `;
+}
+
+/** One guide of the tool as [title, paragraphs[]] rows, read from its tour.<id>.<n> strings ("Title|Text"). */
+function tourSteps(lang, id) {
+  const dict = I18N[lang];
+  const rows = [];
+  for (let n = 0; dict[`tour.${id}.${n}`] !== undefined; n++) {
+    if (SKIP[id]?.includes(n)) continue;
+    const [title, text = ''] = dict[`tour.${id}.${n}`].split('|');
+    const paras = text.split('\n').filter(Boolean);
+    rows.push([title, FIRST_LINE[id]?.includes(n) ? paras.slice(0, 1) : paras]);
+  }
+  return rows;
+}
+
+function guidePage(t, other) {
+  const g = t.guide;
+  const dict = I18N[t.lang];
+  const name = (id) => dict[`tour.name.${id}`];
+  const first = ['sync', 'fleetsave', 'mainShip', 'plan', 'journal'];
+  const toc = [['first', g.first], ...g.sections.map((sec) => [sec.id, name(sec.id)])]
+    .map(([id, label]) => `<li><a href="#${id}">${esc(label)}</a></li>`)
+    .join('');
+  const sections = g.sections
+    .map((sec) => {
+      const steps = tourSteps(t.lang, sec.id);
+      // A first step named like the section ("The Fleet page", "Dashboard") is its introduction, not a row.
+      const title0 = steps[0]?.[0].toLowerCase() ?? '';
+      const intro = title0.includes(name(sec.id).toLowerCase()) ? steps.shift()[1] : [];
+      const rows = steps
+        .map(([title, paras]) => `<div><dt>${esc(title)}</dt><dd>${paras.map((p) => `<p>${esc(p)}</p>`).join('')}</dd></div>`)
+        .join('');
+      const shot = sec.img
+        ? `<figure class="shot g-shot shot-${sec.img}"><a href="/img/${sec.img}.webp" title="${esc(t.open_full)}">${img(sec.img, `${name(sec.id)}.`)}</a></figure>`
+        : '';
+      return `
+    <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
+      <h2 id="h-${sec.id}">${esc(name(sec.id))}</h2>
+      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}
+      <dl class="g-steps">${rows}</dl>${shot}
+    </section>`;
+    })
+    .join('');
+  return `${head(t, other, { path: g.path, otherPath: other.guide.path, title: g.title, description: g.description })}
+${header(t, other, t.path, other.guide.path, 'guide')}
+
+<main id="main" class="guide">
+  <header class="g-head">
+    <h1>${esc(g.h1)}</h1>
+    <p>${esc(g.lede)}</p>
+  </header>
+  <nav class="g-toc" aria-label="${esc(g.toc)}"><ol>${toc}</ol></nav>
+  <div class="g-body">
+    <section class="g-sec" id="first" aria-labelledby="h-first">
+      <h2 id="h-first">${esc(g.first)}</h2>
+      <p class="g-where">${esc(g.first_lede)}</p>
+      <ol class="g-first">${first.map((k) => `<li><strong>${esc(dict[`tour.step.${k}`])}</strong><span>${esc(dict[`tour.step.${k}Hint`])}</span></li>`).join('')}</ol>
+    </section>${sections}
+  </div>
+</main>
+
+${footer(t, other.guide.path)}`;
 }
 
 function notFound() {
@@ -214,10 +304,14 @@ cpSync(join(ROOT, 'public'), OUT, { recursive: true, filter: (src) => !src.endsW
 writeFileSync(join(OUT, 'index.html'), page(en, it));
 mkdirSync(join(OUT, 'it'), { recursive: true });
 writeFileSync(join(OUT, 'it', 'index.html'), page(it, en));
+for (const [t, other] of [[en, it], [it, en]]) {
+  mkdirSync(join(OUT, t.guide.path), { recursive: true });
+  writeFileSync(join(OUT, t.guide.path, 'index.html'), guidePage(t, other));
+}
 writeFileSync(join(OUT, '404.html'), notFound());
 writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(
   join(OUT, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${ORIGIN}/</loc></url>\n  <url><loc>${ORIGIN}/it/</loc></url>\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${ORIGIN}/</loc></url>\n  <url><loc>${ORIGIN}/it/</loc></url>\n  <url><loc>${ORIGIN}${en.guide.path}</loc></url>\n  <url><loc>${ORIGIN}${it.guide.path}</loc></url>\n</urlset>\n`,
 );
 console.log('site built:', OUT);

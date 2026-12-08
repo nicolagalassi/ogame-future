@@ -31,3 +31,19 @@ if (bar) {
   edge();
   window.addEventListener('scroll', edge, { passive: true });
 }
+
+// Guide page: the contents list marks the section being read (the last one whose top has passed the bar).
+const toc = document.querySelector('.g-toc');
+if (toc) {
+  const links = [...toc.querySelectorAll('a')];
+  const secs = links.map((a) => document.getElementById(a.hash.slice(1)));
+  let queued = false;
+  const mark = () => {
+    queued = false;
+    let at = 0;
+    secs.forEach((sec, i) => { if (sec && sec.getBoundingClientRect().top < 160) at = i; });
+    links.forEach((a, i) => (i === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  };
+  mark();
+  window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+}

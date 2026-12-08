@@ -289,3 +289,53 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   .steps li::before { font-size: 48px; }
   .faq details p { padding-right: 0; }
 }
+
+/* Guide page (/guide/, /it/guida/): Read mode, the tool's own guides with a contents list. */
+.top nav a[aria-current="page"] { color: var(--text); }
+.guide {
+  width: var(--page); margin: 0 auto; padding: clamp(56px, 9vh, 104px) 0 clamp(80px, 12vh, 140px);
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); column-gap: clamp(32px, 5vw, 88px);
+}
+.g-head { grid-column: 1 / -1; max-width: 46em; padding-bottom: 56px; border-bottom: 1px solid var(--line); }
+.g-head h1 { font-size: clamp(44px, 5.4vw, 80px); line-height: 1; text-wrap: balance; }
+.g-head p { color: var(--text-2); font-size: clamp(17px, 1.25vw, 19px); margin-top: 24px; max-width: 34em; }
+.g-toc { position: sticky; top: 96px; align-self: start; padding-top: 72px; }
+.g-toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.g-toc a {
+  display: block; padding: 6px 0 6px 16px; border-left: 1px solid var(--line-2);
+  color: var(--label); text-decoration: none; font-size: 15px; line-height: 1.35;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.g-toc a[aria-current="true"] { color: var(--text); border-left-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .g-toc a:hover { color: var(--text); } }
+.g-body { min-width: 0; }
+.g-sec { padding-top: 72px; scroll-margin-top: 64px; }
+.g-sec h2 { font-size: clamp(30px, 3vw, 44px); line-height: 1.05; }
+.g-where { color: var(--text-2); margin-top: 12px; max-width: 40em; }
+.g-where span { color: var(--label); margin-right: 8px; }
+.g-intro { color: var(--text-2); margin-top: 16px; max-width: 40em; font-size: 17px; }
+.g-steps { margin: 32px 0 0; max-width: 52em; }
+.g-steps div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 8px 32px; padding: 20px 0; border-top: 1px solid var(--line); }
+.g-steps div:last-child { border-bottom: 1px solid var(--line); }
+.g-steps dt { font: 600 19px/1.25 var(--display); }
+.g-steps dd { margin: 0; color: var(--text-2); }
+.g-steps dd p + p { margin-top: 8px; }
+.g-shot { margin: 40px 0 0; max-width: 760px; }
+.g-shot.shot-menu { max-width: 230px; }
+.g-first { list-style: none; margin: 32px 0 0; padding: 0; counter-reset: first; max-width: 52em; }
+.g-first li { counter-increment: first; display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 5fr); gap: 8px 24px; padding: 20px 0; border-top: 1px solid var(--line); }
+.g-first li:last-child { border-bottom: 1px solid var(--line); }
+.g-first li::before { content: counter(first); font: 600 28px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.g-first strong { font: 600 19px/1.25 var(--display); }
+.g-first span { color: var(--text-2); }
+@media (max-width: 1000px) {
+  .guide { grid-template-columns: 1fr; }
+  .g-toc { position: static; padding-top: 40px; }
+  .g-toc ol { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
+@media (max-width: 760px) {
+  .g-steps div, .g-first li { grid-template-columns: 1fr; }
+  .g-first li { grid-template-columns: 32px minmax(0, 1fr); }
+  .g-first li span { grid-column: 2; }
+  .g-toc ol { grid-template-columns: 1fr; }
+}
