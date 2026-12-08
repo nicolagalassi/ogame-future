@@ -112,12 +112,16 @@ const CSS = `
 .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Sidebar: the areas as quiet labels, their sections below; the one open printed on the accent's soft tint. */
 .nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; padding: 4px 8px 16px; border-right: 1px solid var(--line); scrollbar-width: thin; }
-.area { margin: 14px 10px 4px; color: var(--muted); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); letter-spacing: 0.02em; }
+/* Areas as small capitals under a hairline, sections as a branch under theirs (Nicola, 2026-12-08: area titles
+   and the sections below an item, both small and grey, looked alike). */
+.area { margin: 14px 10px 4px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 11px var(--heading);
+  letter-spacing: 0.08em; text-transform: uppercase; }
+.area ~ .area { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .item, .subitem { display: flex; align-items: center; flex: none; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
   color: var(--text-2); font: 13px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
-.subitem { min-height: 26px; padding-left: 20px; color: var(--muted); font-size: 12px; }
+.subitem { min-height: 26px; padding-left: 11px; color: var(--muted); font-size: 12px; }
 .item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
-.subs { display: flex; flex-direction: column; margin-bottom: 4px; }
+.subs { display: flex; flex-direction: column; margin: 2px 0 6px 18px; padding-left: 1px; border-left: 1px solid var(--line-strong); }
 @media (hover: hover) and (pointer: fine) {
   .item:hover, .subitem:hover { background: var(--hover); color: var(--text); }
   .item[aria-current="page"]:hover { background: var(--accent-soft); }

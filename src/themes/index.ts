@@ -21,7 +21,7 @@ import { THEME_DEFAULTS, type ThemeColor, type ThemeKey } from '../core/sheet';
 import rajdhani from './fonts/rajdhani-600.woff2';
 import nunito from './fonts/nunito-700.woff2';
 
-export type ThemeId = 'plancia' | 'terminale' | 'nebula' | 'neon';
+export type ThemeId = 'plancia' | 'rame' | 'nebula' | 'neon';
 export type ThemeValues = Partial<Record<ThemeKey, string>>;
 
 /** Where the player's choice is kept: one per browser, for every universe (store namespace `future`). */
@@ -30,7 +30,6 @@ const STYLE_ID = 'fut-theme';
 const FONTS_ID = 'fut-theme-fonts';
 
 const SYSTEM = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-const MONO = 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
 const RAJDHANI = `'Future Rajdhani', ${SYSTEM}`;
 const NUNITO = `'Future Nunito', ${SYSTEM}`;
 /** One weight each, matched for the whole range so headings (600) and ghost buttons (500) use it as drawn. */
@@ -39,50 +38,49 @@ const face = (family: string, data: string) =>
 const FONT_FACES = `${face('Future Rajdhani', rajdhani)}\n${face('Future Nunito', nunito)}`;
 
 /**
- * Terminale: a phosphor screen, read in the dark. Monospace titles with a prompt before each zone title (its
- * one mark), square everything, zones as fields one step lighter than the window, tabs as plain labels
- * underlined in phosphor.
- * Nothing glows: the green is ink, not light.
+ * Rame: a warm night, the only warm theme (Nicola, 2026-12-08, in place of Terminale). Warm graphite, zones a
+ * step lighter with medium corners, the accent in copper; its one mark is the copper line under the tab in use.
+ * Nothing glows. Copper is not the selection's yellow: the board's yellow stays the selection's alone.
  */
-const TERMINALE: ThemeValues = {
-  bg: '#070F0D', surface: '#0F1C19', raised: '#0B1513', band: '#0C1A17', 'band-2': '#12241F', 'band-hover': '#183229',
-  line: '#1D332D', 'line-soft': '#152622', faint: '#3B544C', 'line-strong': '#27443C', 'line-hover': '#3F665B', 'accent-line': '#1F7A68', hover: '#13271F',
-  text: '#D8F5EC', 'text-2': '#BBDFD4', label: '#93BDB1', muted: '#86B0A4', quiet: '#7AA498', 'on-band': '#C2E7DC',
-  accent: '#3EE6C1', 'accent-hi': '#80F2D9', 'on-accent': '#03110D', 'accent-soft': '#0F2B24', link: '#72D4E9', selection: '#1E5446',
-  tile: '#6FA59A', veil: '#06110E', signal: '#3EE6C1', chip: '#12241F',
-  'page-fill': '#08110F', 'page-heading': MONO,
-  scrim: 'rgba(1,6,4,0.86)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.75)',
-  round: '0', 'panel-outline': '1px solid #27443C',
-  'panel-fill': '#0B1513',
-  'band-fill': 'linear-gradient(180deg, #0F221D, #0A1714)',
-  'zone-fill': '#0F1C19',
-  heading: MONO, 'heading-mark': '"> "',
-  'tab-gap': '0', 'tab-radius': '0', 'tab-fill': 'transparent', 'tab-fill-on': 'rgba(62,230,193,0.1)', 'tab-mark': '-2px',
-  'act-fill': 'transparent', 'act-text': '#3EE6C1', 'act-fill-hover': 'rgba(62,230,193,0.12)',
-  'row-fill': 'linear-gradient(90deg, #0B1513, #0E1C18)',
+const RAME: ThemeValues = {
+  bg: '#120F0D', surface: '#1F1A15', raised: '#18140F', band: '#1B1612', 'band-2': '#261F19', 'band-hover': '#322820',
+  line: '#2E261F', 'line-soft': '#221C17', faint: '#55483C', 'line-strong': '#3D3228', 'line-hover': '#6B5644', 'accent-line': '#9A5A2E', hover: '#251E18',
+  text: '#F3E9E0', 'text-2': '#DDCFC2', label: '#BFAE9F', muted: '#B09F90', quiet: '#A08F80', 'on-band': '#E6D8CB',
+  accent: '#E08A4A', 'accent-hi': '#F0A872', 'on-accent': '#1C0F05', 'accent-soft': '#33210F', link: '#E3B98F', selection: '#5A3A1E',
+  tile: '#B08D70', veil: '#100D0B', signal: '#E08A4A', chip: '#261F19',
+  'page-fill': '#15110E',
+  scrim: 'rgba(10,6,3,0.74)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.65)',
+  round: '1.4',
+  'panel-fill': '#18140F',
+  'band-fill': 'linear-gradient(180deg, #1F1914, #18130F)',
+  'zone-fill': '#1F1A15', 'zone-radius': '10px',
+  heading: SYSTEM,
+  'tab-gap': '0', 'tab-radius': '0', 'tab-fill': 'transparent', 'tab-fill-on': 'rgba(224,138,74,0.1)', 'tab-mark': '-2px',
+  'row-fill': 'linear-gradient(90deg, #1B1612, #16120F)',
 };
 
 /**
- * Nebula: a quiet violet night. One soft glow on the band of the head and tabs, brightening to the right as a
- * nebula on the horizon (its one mark); below it the window is plain, rounded zones as steps of the same
- * ink, a rounded face for the titles, the main button in solid violet.
+ * Nebula: a quiet night with violet light. Slate surfaces, close to neutral (Nicola, 2026-12-08: violet
+ * everywhere, the galaxy too, was too much); the violet is the accent alone: one soft glow on the band of the
+ * head and tabs, brightening to the right as a nebula on the horizon (its one mark), tabs, the main button
+ * in solid violet. Rounded zones, a rounded face for the titles.
  */
 const NEBULA: ThemeValues = {
-  bg: '#110E1B', surface: '#1C172E', raised: '#161224', band: '#1D1633', 'band-2': '#271E43', 'band-hover': '#322857',
-  line: '#2B2444', 'line-soft': '#211B37', faint: '#4D4570', 'line-strong': '#3A3160', 'line-hover': '#5E5390', 'accent-line': '#6E4FB8', hover: '#241D3C',
-  text: '#EEE9FA', 'text-2': '#D6CFEA', label: '#B3AACB', muted: '#A59CBE', quiet: '#968DB1', 'on-band': '#DCD5F0',
+  bg: '#0F1018', surface: '#181A26', raised: '#14151F', band: '#191A29', 'band-2': '#222436', 'band-hover': '#2C2F45',
+  line: '#272A3C', 'line-soft': '#1C1E2C', faint: '#474B66', 'line-strong': '#33364E', 'line-hover': '#565B80', 'accent-line': '#6E4FB8', hover: '#1F2133',
+  text: '#EEECF8', 'text-2': '#D5D4E8', label: '#AEB0C8', muted: '#A1A3BE', quiet: '#9295B1', 'on-band': '#DADBEE',
   accent: '#B48CFF', 'accent-hi': '#CDB2FF', 'on-accent': '#1A0F33', 'accent-soft': '#2A2048', link: '#A3BBFF', selection: '#43327A',
-  tile: '#9A88C8', veil: '#140F22', signal: '#B48CFF', chip: '#271E43',
-  'page-fill': '#120E20', 'page-heading': NUNITO,
-  scrim: 'rgba(12,6,24,0.7)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(238,233,250,0.08)',
+  tile: '#9196C4', veil: '#12131C', signal: '#B48CFF', chip: '#222436',
+  'page-fill': '#11121B', 'page-heading': NUNITO,
+  scrim: 'rgba(8,8,18,0.7)', 'shadow-panel': '0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(238,236,248,0.08)',
   round: '2.2',
-  'panel-fill': '#161224',
-  'band-fill': 'linear-gradient(100deg, #1D1633 45%, #2C1F56)',
-  'zone-fill': '#1C172E', 'zone-radius': '16px',
+  'panel-fill': '#14151F',
+  'band-fill': 'linear-gradient(100deg, #191A29 45%, #2C1F56)',
+  'zone-fill': '#181A26', 'zone-radius': '16px',
   heading: NUNITO,
-  'tabs-pad': '6px 14px 0', 'tab-gap': '4px', 'tab-radius': '14px 14px 0 0', 'tab-fill': 'rgba(39,30,67,0.6)', 'tab-fill-on': '#1F1838',
+  'tabs-pad': '6px 14px 0', 'tab-gap': '4px', 'tab-radius': '14px 14px 0 0', 'tab-fill': 'rgba(34,36,54,0.6)', 'tab-fill-on': '#1B1C2B',
   'act-fill': '#B48CFF', 'act-text': '#1A0F33', 'act-fill-hover': '#CDB2FF',
-  'row-fill': 'linear-gradient(90deg, #1D1633, #161224)',
+  'row-fill': 'linear-gradient(90deg, #191A29, #14151F)',
 };
 
 /**
@@ -108,9 +106,13 @@ const NEON: ThemeValues = {
   'tab-mark': '0px', 'tab-shadow-on': '0 0 0 1px #22D3EE, 0 0 12px rgba(34,211,238,0.45)',
   'act-fill': 'transparent', 'act-text': '#7DEBFA', 'act-fill-hover': 'rgba(34,211,238,0.14)',
   'row-fill': 'linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))', 'row-line': 'rgba(234,246,255,0.1)',
+  // The body you are on lit in cyan; the row around it only a pale frame (Nicola, 2026-12-08: the two cyan frames,
+  // row and body, looked alike and the body did not stand out).
+  'row-line-on': 'rgba(234,246,255,0.3)', 'body-fill-on': 'rgba(34,211,238,0.3)',
+  'body-ring-on': 'inset 0 0 0 2px #22D3EE, inset 4px 0 0 #22D3EE, inset 0 0 12px rgba(34,211,238,0.5)',
 };
 
-export const THEMES: Record<ThemeId, ThemeValues> = { plancia: {}, terminale: TERMINALE, nebula: NEBULA, neon: NEON };
+export const THEMES: Record<ThemeId, ThemeValues> = { plancia: {}, rame: RAME, nebula: NEBULA, neon: NEON };
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 
 export const isThemeId = (v: unknown): v is ThemeId => typeof v === 'string' && v in THEMES;

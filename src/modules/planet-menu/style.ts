@@ -224,7 +224,7 @@ ${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
 
 /* Selection: the body you are on (planet OR moon) gets a cyan frame and a bar on the left. */
 ${L} a.planetlink.active, ${L} a.moonlink.active {
-  background: ${tint('signal', 18)} !important; box-shadow: inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent) !important;
+  background: ${themed('body-fill-on')} !important; box-shadow: ${themed('body-ring-on')} !important;
 }
 ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 

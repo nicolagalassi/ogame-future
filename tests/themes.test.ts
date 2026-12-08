@@ -64,7 +64,7 @@ describe.each(THEME_IDS)('theme %s', (id) => {
 
 describe('applyTheme', () => {
   it('writes one style on the page and takes it away for the board', () => {
-    applyTheme(document, 'terminale');
+    applyTheme(document, 'rame');
     applyTheme(document, 'nebula');
     const styles = document.querySelectorAll('#fut-theme');
     expect(styles).toHaveLength(1);

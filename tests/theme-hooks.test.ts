@@ -26,6 +26,6 @@ describe('theme hooks', () => {
         seen.add(name);
       }
     }
-    expect([...seen].sort()).toEqual(['display-stretch', 'display-weight', 'round']);
+    expect([...seen].sort()).toEqual(['display-stretch', 'display-weight', 'round', 'signal']);
   });
 });
