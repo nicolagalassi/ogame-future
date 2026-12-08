@@ -32,8 +32,9 @@ export interface ActionDef {
   touchName?: string;
   /** Second, smaller line under the name: which kind, when two keys share it (Accentra trasporto / schiera). */
   touchSub?: string;
-  /** Colour of the key in the touch bar, one per kind of fleet action, so it is found at a glance. */
-  tone?: 'collect' | 'expedition' | 'fleetsave';
+  /** Colour of the key in the touch bar, one per kind of fleet action, so it is found at a glance: the two Accentra
+   * keys in the colours of their missions, transport and deploy (Nicola, 2026-12-08: one green for both looked alike). */
+  tone?: 'transport' | 'deploy' | 'expedition' | 'fleetsave';
 }
 
 export const ACTIONS: ActionDef[] = [
@@ -49,8 +50,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'fleet.moon', key: 'l', label: 'fleet.btn.moon', group: 'fleet', glyph: { fleet: 'moon' }, keysOnly: true },
   { id: 'fleet.transport', key: 't', label: 'fleet.btn.transport', group: 'fleet', glyph: { fleet: 'transport' }, keysOnly: true },
   { id: 'fleet.deploy', key: 'd', label: 'fleet.btn.deploy', group: 'fleet', glyph: { fleet: 'deploy' }, keysOnly: true },
-  { id: 'fleet.collect', key: 'c', label: 'fleet.btn.collectTransport', group: 'fleet', glyph: { fleet: 'transport' }, touchName: 'fleet.btn.touchCollect', touchSub: 'fleet.btn.touchSubTransport', tone: 'collect' },
-  { id: 'fleet.collectDeploy', key: 'v', label: 'fleet.btn.collectDeploy', group: 'fleet', glyph: { fleet: 'deploy' }, touchName: 'fleet.btn.touchDeploy', touchSub: 'fleet.btn.touchSubDeploy', tone: 'collect' },
+  { id: 'fleet.collect', key: 'c', label: 'fleet.btn.collectTransport', group: 'fleet', glyph: { fleet: 'transport' }, touchName: 'fleet.btn.touchCollect', touchSub: 'fleet.btn.touchSubTransport', tone: 'transport' },
+  { id: 'fleet.collectDeploy', key: 'v', label: 'fleet.btn.collectDeploy', group: 'fleet', glyph: { fleet: 'deploy' }, touchName: 'fleet.btn.touchDeploy', touchSub: 'fleet.btn.touchSubDeploy', tone: 'deploy' },
   { id: 'fleet.expedition', key: 'x', label: 'fleet.btn.expedition', group: 'fleet', glyph: { fleet: 'expedition' }, touchName: 'fleet.btn.expedition', tone: 'expedition' },
   { id: 'fleet.fleetsave', key: 'e', label: 'fleet.btn.fleetsave', group: 'fleet', glyph: { fleet: 'fleetsave' }, touchName: 'fleet.btn.fleetsave', tone: 'fleetsave' },
   { id: 'fleet.last', key: 'p', label: 'fleet.btn.last', group: 'fleet', glyph: { fleet: 'last' }, keysOnly: true },
@@ -245,6 +246,7 @@ const TOUCH_CSS = `
 #${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
 #${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
 #${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
+#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph { display: block; line-height: 0; }
 #${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
 #${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
 /* One colour per kind of fleet action (core/sheet MISSION_TONES): glyph and a bottom line in the colour,
@@ -253,7 +255,9 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} button[data-tone] { background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 -2px 0 var(--tone); }
 #${TOUCH_ID} button[data-tone] .fut-tb-glyph { color: var(--tone); }
 #${TOUCH_ID} button[data-tone]:active { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
-@media (pointer: coarse) { #${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; } }
+/* A named key keeps its glyph in place under the key letter: the room is in its width, and the 6px drop cut the
+   second line (Accentra «trasporto», «schiera») at the bottom of the 46px key. */
+#${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; }
 #${TOUCH_ID}[data-page="fleet2"] button.fleet, #${TOUCH_ID}[data-page="fleet2"] .sep.fleet { display: none; }
 /* Future's settings: the same key shape, kept apart at the right end. */
 #${TOUCH_ID} .gear { margin-left: auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
