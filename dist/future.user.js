@@ -2085,8 +2085,8 @@
     "fleet.acs.hint": "L'ACS arriva alle {time}. Una flotta che si unisce può ritardarlo al massimo del 30% del volo che gli resta: oltre, il gioco non la accetta.",
     "fleet.speedAsk.done": "I prossimi fleetsave del giro partiranno al {pct}%. Il preset generale non cambia.",
     "fleet.speedAsk.hint": "Il giro finora usa il {pct}%. Vale solo per questo giro: il preset nelle impostazioni resta com'è.",
-    "fleet.rule.skip": "Salta nelle spedizioni",
-    "fleet.rule.skipHint": "Solo per le spedizioni: Ripeti e Salta passano oltre questo pianeta o luna, anche se è vuoto.",
+    "fleet.rule.skip": "Salta questo corpo",
+    "fleet.rule.skipHint": "Ripeti e Salta passano oltre questo pianeta o luna, anche se è vuoto, nei giri scelti in Impostazioni → Riserve: {uses}.",
     "fleet.on": "sì",
     "fleet.off": "no",
     "fleet.repeatNext": "Inviata. Passo a {body}…",
@@ -2938,8 +2938,8 @@
     "settings.expStayHint": "Con Ripeti, resta sullo stesso pianeta finché ci sono slot liberi.",
     "fleet.ok.expSystem": "verso {coords} (±{n})",
     "fleet.ok.expSplit": "cargo divisi per {slots} slot",
-    "fleet.emptyHint": "Nessuna nave qui. Puoi segnare questo corpo da saltare nelle spedizioni.",
-    "fleet.tip.skipEmpty": "Qui non ci sono navi: apre il prossimo pianeta o luna del giro con la spedizione già pronta. Da qui non parte nulla.",
+    "fleet.emptyHint": "Nessuna nave qui. Puoi segnare questo corpo da saltare nei giri.",
+    "fleet.tip.skipEmpty": "Qui non ci sono navi: apre il prossimo pianeta o luna del giro con la stessa azione già pronta. Da qui non parte nulla.",
     "ping.label": "Ping {ms} ms",
     "ping.hint": "Il server ha risposto in {ms} ms; la pagina si è caricata in {s} s. Misurato al caricamento di questa pagina: un invio fatto ora arriva al server con un ritardo simile.",
     "ping.hintShort": "Il server ha risposto in {ms} ms. Misurato al caricamento di questa pagina.",
@@ -3318,7 +3318,21 @@
     "theme.nebula": "Nebula",
     "theme.nebula.desc": "Una notte viola: un chiarore sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Una sala giochi a luci basse: finestra blu notte, schede a pillola, solo la scheda aperta accesa in ciano."
+    "theme.neon.desc": "Una sala giochi a luci basse: finestra blu notte, schede a pillola, solo la scheda aperta accesa in ciano.",
+    "fleet.skipUseTitle": "Dove vale «Salta questo corpo»",
+    "fleet.skipUse.expedition": "Spedizioni",
+    "fleet.skipUse.fleetsave": "Fleetsave",
+    "fleet.skipUse.collect": "Accentra",
+    "fleet.skipUse.none": "nessun giro",
+    "settings.skipUse.expedition": "Il giro delle spedizioni passa oltre i corpi segnati.",
+    "settings.skipUse.fleetsave": "Il giro del fleetsave passa oltre i corpi segnati.",
+    "settings.skipUse.collect": "Trasporto e schieramento, su pianeti e lune.",
+    "fleet.skipUse.holds": "Acceso: questo giro salta i corpi segnati. Tocca per non saltarli.",
+    "fleet.skipUse.free": "Spento: questo giro passa anche dai corpi segnati. Tocca per saltarli.",
+    "fleet.skipUse.foot": "Il corpo da saltare si segna nella barra della flotta, su quel pianeta o luna.",
+    "shortcut.fleet": "Apri la flotta",
+    "touch.fleet": "Flotta",
+    "touch.targets": "Bersagli"
   };
 
   // src/i18n/en.json
@@ -3488,8 +3502,8 @@
     "fleet.acs.hint": "The ACS lands at {time}. A fleet joining it may delay it by at most 30% of the flight it still has; later than that, the game refuses the fleet.",
     "fleet.speedAsk.done": "The next fleetsaves of the round will fly at {pct}%. The general preset does not change.",
     "fleet.speedAsk.hint": "The round uses {pct}% so far. Only for this round: the preset in the settings stays as it is.",
-    "fleet.rule.skip": "Skip in expeditions",
-    "fleet.rule.skipHint": "Expeditions only: Repeat and Skip pass over this planet or moon, empty or not.",
+    "fleet.rule.skip": "Skip this body",
+    "fleet.rule.skipHint": "Repeat and Skip pass over this planet or moon, empty or not, in the rounds chosen in Settings → Reserves: {uses}.",
     "fleet.on": "on",
     "fleet.off": "off",
     "fleet.repeatNext": "Sent. Moving to {body}…",
@@ -4341,8 +4355,8 @@
     "settings.expStayHint": "With Repeat, stay on the same planet while slots are free.",
     "fleet.ok.expSystem": "to {coords} (±{n})",
     "fleet.ok.expSplit": "cargo shared over {slots} slots",
-    "fleet.emptyHint": "No ships here. You can mark this body to be skipped in expeditions.",
-    "fleet.tip.skipEmpty": "No ships here: opens the next planet or moon of the round with the expedition prepared. Nothing leaves from here.",
+    "fleet.emptyHint": "No ships here. You can mark this body to be skipped in the rounds.",
+    "fleet.tip.skipEmpty": "No ships here: opens the next planet or moon of the round with the same action prepared. Nothing leaves from here.",
     "ping.label": "Ping {ms} ms",
     "ping.hint": "The server answered in {ms} ms; the page loaded in {s} s. Measured when this page loaded: a send made now reaches the server with a similar delay.",
     "ping.hintShort": "The server answered in {ms} ms. Measured when this page loaded.",
@@ -4721,7 +4735,21 @@
     "theme.nebula": "Nebula",
     "theme.nebula.desc": "A violet night: a soft glow on the title band, round zones, soft letters, a solid violet button.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "A night arcade with the lights down: a navy window, pill tabs, only the open tab lit in cyan."
+    "theme.neon.desc": "A night arcade with the lights down: a navy window, pill tabs, only the open tab lit in cyan.",
+    "fleet.skipUseTitle": "Where «Skip this body» holds",
+    "fleet.skipUse.expedition": "Expeditions",
+    "fleet.skipUse.fleetsave": "Fleetsave",
+    "fleet.skipUse.collect": "Collect",
+    "fleet.skipUse.none": "no round",
+    "settings.skipUse.expedition": "The expedition round passes over the marked bodies.",
+    "settings.skipUse.fleetsave": "The fleetsave round passes over the marked bodies.",
+    "settings.skipUse.collect": "Transport and deploy, on planets and moons.",
+    "fleet.skipUse.holds": "On: this round skips the marked bodies. Tap to stop skipping them.",
+    "fleet.skipUse.free": "Off: this round also opens the marked bodies. Tap to skip them.",
+    "fleet.skipUse.foot": "A body to skip is marked in the fleet bar, on that planet or moon.",
+    "shortcut.fleet": "Open the fleet",
+    "touch.fleet": "Fleet",
+    "touch.targets": "Targets"
   };
 
   // src/i18n/fr.json
@@ -4891,8 +4919,8 @@
     "fleet.acs.hint": "L'AG arrive à {time}. Une flotte qui la rejoint peut la retarder d'au plus 30 % du vol qui lui reste ; au-delà, le jeu refuse la flotte.",
     "fleet.speedAsk.done": "Les fleetsaves suivants de la tournée partiront à {pct}%. Le préréglage général ne change pas.",
     "fleet.speedAsk.hint": "La tournée utilise {pct}% jusqu'ici. Seulement pour cette tournée : le préréglage des paramètres reste tel quel.",
-    "fleet.rule.skip": "Ignorer en expédition",
-    "fleet.rule.skipHint": "Expéditions uniquement : Répéter et Passer ignorent cette planète ou lune, même vide.",
+    "fleet.rule.skip": "Sauter ce corps",
+    "fleet.rule.skipHint": "Répéter et Passer ignorent cette planète ou lune, même vide, dans les tours choisis dans Paramètres → Réserves : {uses}.",
     "fleet.on": "oui",
     "fleet.off": "non",
     "fleet.repeatNext": "Envoyée. Passage à {body}…",
@@ -5744,8 +5772,8 @@
     "settings.expStayHint": "Avec Répéter, rester sur la même planète tant qu’il reste des emplacements.",
     "fleet.ok.expSystem": "vers {coords} (±{n})",
     "fleet.ok.expSplit": "transporteurs répartis sur {slots} empl.",
-    "fleet.emptyHint": "Aucun vaisseau ici. Vous pouvez marquer ce corps à ignorer pendant les expéditions.",
-    "fleet.tip.skipEmpty": "Aucun vaisseau ici : ouvre la planète ou lune suivante du tour avec l'expédition prête. Rien ne part d'ici.",
+    "fleet.emptyHint": "Aucun vaisseau ici. Vous pouvez marquer ce corps à sauter dans les tours.",
+    "fleet.tip.skipEmpty": "Aucun vaisseau ici : ouvre la planète ou lune suivante du tour avec la même action prête. Rien ne part d'ici.",
     "ping.label": "Ping {ms} ms",
     "ping.hint": "Le serveur a répondu en {ms} ms ; la page s'est chargée en {s} s. Mesuré au chargement de cette page : un envoi fait maintenant arrive au serveur avec un retard semblable.",
     "ping.hintShort": "Le serveur a répondu en {ms} ms. Mesuré au chargement de cette page.",
@@ -6124,7 +6152,21 @@
     "theme.nebula": "Nébuleuse",
     "theme.nebula.desc": "Une nuit violette : une lueur sur le bandeau du titre, zones rondes, lettres douces, bouton violet plein.",
     "theme.neon": "Néon",
-    "theme.neon.desc": "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan."
+    "theme.neon.desc": "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan.",
+    "fleet.skipUseTitle": "Où vaut « Sauter ce corps »",
+    "fleet.skipUse.expedition": "Expéditions",
+    "fleet.skipUse.fleetsave": "Fleetsave",
+    "fleet.skipUse.collect": "Collecte",
+    "fleet.skipUse.none": "aucun tour",
+    "settings.skipUse.expedition": "Le tour des expéditions saute les corps marqués.",
+    "settings.skipUse.fleetsave": "Le tour du fleetsave saute les corps marqués.",
+    "settings.skipUse.collect": "Transport et stationnement, sur planètes et lunes.",
+    "fleet.skipUse.holds": "Activé : ce tour saute les corps marqués. Touchez pour ne plus les sauter.",
+    "fleet.skipUse.free": "Désactivé : ce tour passe aussi par les corps marqués. Touchez pour les sauter.",
+    "fleet.skipUse.foot": "Le corps à sauter se marque dans la barre de la flotte, sur cette planète ou lune.",
+    "shortcut.fleet": "Ouvrir la flotte",
+    "touch.fleet": "Flotte",
+    "touch.targets": "Cibles"
   };
 
   // src/i18n/de.json
@@ -6294,8 +6336,8 @@
     "fleet.acs.hint": "Der AKS landet um {time}. Eine beitretende Flotte darf ihn um höchstens 30 % seiner restlichen Flugzeit verzögern; danach lehnt das Spiel die Flotte ab.",
     "fleet.speedAsk.done": "Die nächsten Fleetsaves der Runde fliegen mit {pct}%. Die allgemeine Vorgabe bleibt.",
     "fleet.speedAsk.hint": "Die Runde nutzt bisher {pct}%. Nur für diese Runde: die Vorgabe in den Einstellungen bleibt unverändert.",
-    "fleet.rule.skip": "Bei Expeditionen überspringen",
-    "fleet.rule.skipHint": "Nur Expeditionen: Wiederholen und Überspringen lassen diesen Planeten oder Mond aus, auch wenn er leer ist.",
+    "fleet.rule.skip": "Diesen Körper überspringen",
+    "fleet.rule.skipHint": "Wiederholen und Überspringen lassen diesen Planeten oder Mond aus, auch wenn er leer ist, in den Runden aus Einstellungen → Reserven: {uses}.",
     "fleet.on": "an",
     "fleet.off": "aus",
     "fleet.repeatNext": "Gesendet. Weiter zu {body}…",
@@ -7147,8 +7189,8 @@
     "settings.expStayHint": "Mit Wiederholen auf demselben Planeten bleiben, solange Slots frei sind.",
     "fleet.ok.expSystem": "nach {coords} (±{n})",
     "fleet.ok.expSplit": "Transporter auf {slots} Slots verteilt",
-    "fleet.emptyHint": "Hier sind keine Schiffe. Du kannst diesen Körper bei Expeditionen überspringen lassen.",
-    "fleet.tip.skipEmpty": "Hier sind keine Schiffe: öffnet den nächsten Planeten oder Mond der Runde mit vorbereiteter Expedition. Von hier startet nichts.",
+    "fleet.emptyHint": "Hier sind keine Schiffe. Du kannst diesen Körper in den Runden überspringen lassen.",
+    "fleet.tip.skipEmpty": "Hier sind keine Schiffe: öffnet den nächsten Planeten oder Mond der Runde mit derselben vorbereiteten Aktion. Von hier startet nichts.",
     "ping.label": "Ping {ms} ms",
     "ping.hint": "Der Server hat in {ms} ms geantwortet; die Seite war in {s} s geladen. Beim Laden dieser Seite gemessen: ein jetzt gesendeter Flug erreicht den Server mit ähnlicher Verzögerung.",
     "ping.hintShort": "Der Server hat in {ms} ms geantwortet. Beim Laden dieser Seite gemessen.",
@@ -7527,7 +7569,21 @@
     "theme.nebula": "Nebel",
     "theme.nebula.desc": "Eine violette Nacht: ein sanfter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
     "theme.neon": "Neon",
-    "theme.neon.desc": "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan."
+    "theme.neon.desc": "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan.",
+    "fleet.skipUseTitle": "Wo «Diesen Körper überspringen» gilt",
+    "fleet.skipUse.expedition": "Expeditionen",
+    "fleet.skipUse.fleetsave": "Fleetsave",
+    "fleet.skipUse.collect": "Sammeln",
+    "fleet.skipUse.none": "keine Runde",
+    "settings.skipUse.expedition": "Die Expeditionsrunde lässt die markierten Körper aus.",
+    "settings.skipUse.fleetsave": "Die Fleetsave-Runde lässt die markierten Körper aus.",
+    "settings.skipUse.collect": "Transport und Stationierung, auf Planeten und Monden.",
+    "fleet.skipUse.holds": "An: diese Runde lässt die markierten Körper aus. Tippen, um sie nicht mehr auszulassen.",
+    "fleet.skipUse.free": "Aus: diese Runde öffnet auch die markierten Körper. Tippen, um sie auszulassen.",
+    "fleet.skipUse.foot": "Ein auszulassender Körper wird in der Flottenleiste markiert, auf diesem Planeten oder Mond.",
+    "shortcut.fleet": "Flotte öffnen",
+    "touch.fleet": "Flotte",
+    "touch.targets": "Ziele"
   };
 
   // src/core/i18n.ts
@@ -8065,6 +8121,11 @@
     const value = Number(num5) * unit;
     return Number.isFinite(value) ? Math.floor(value) : 0;
   }
+  var SKIP_USES = ["expedition", "fleetsave", "collect"];
+  function roundSkips(mode, s) {
+    const use = mode === "expedition" || mode === "fleetsave" ? mode : mode === "collect" || mode === "collectDeploy" ? "collect" : null;
+    return use && s.skipIn.includes(use) ? s.skipBodies : [];
+  }
   var SETTINGS_KEY = "fleet.settings";
   var DEFAULT_SETTINGS = {
     mainShip: 203,
@@ -8103,7 +8164,8 @@
     sendShips: [],
     // Transport, as OGLight's own default (defaultMission 3 in its options).
     defaultMission: 3,
-    skipBodies: []
+    skipBodies: [],
+    skipIn: ["expedition"]
   };
   function settingsFrom(stored) {
     const { reserveOn, ...rest } = stored;
@@ -15585,11 +15647,18 @@ ${key}`;
   }
   function nextInRound(state, bodyId, list, skipIds = []) {
     if (state.mode === "expedition") return nextBody(list, bodyId, { skipIds });
-    const next = nextBody(list, bodyId, {
+    const opts = {
       skip: state.mode === "collect" || state.mode === "collectDeploy" || state.mode === "plan" ? state.dest : null,
       onlyWithMoon: state.mode === "moon"
-    });
-    return next === null || next === state.first ? null : next;
+    };
+    let at = bodyId;
+    for (let n = 0; n <= list.length; n++) {
+      const next = nextBody(list, at, opts);
+      if (next === null || next === state.first) return null;
+      if (!skipIds.includes(next)) return next;
+      at = next;
+    }
+    return null;
   }
   function hookSend(fd, onSent) {
     const original = fd.submitFleet2;
@@ -16017,6 +16086,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .fut-fuses { border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); overflow: hidden; background: var(--raised); }
 .fut-fuse { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; }
 .fut-fuse + .fut-fuse { border-top: 1px solid var(--line-soft); }
+.fut-fuses.one .fut-fuse { grid-template-columns: minmax(0, 1fr) 72px; }
 .fut-fuse.head { min-height: 0; padding: 6px 10px 4px; background: var(--surface); color: var(--muted); font-size: 11px; }
 .fut-fuse.head span { text-align: center; }
 .fut-fuse.sect { display: block; min-height: 0; padding: 8px 10px 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -16442,7 +16512,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   var ACTIONS = [
     { id: "planet.prev", key: "i", label: "shortcut.prev", group: "planet", glyph: { core: "back" } },
     { id: "planet.next", key: "o", label: "shortcut.next", group: "planet", glyph: { core: "next" } },
-    { id: "targets.next", key: "m", label: "shortcut.nextTarget", group: "targets", glyph: { core: "target" } },
+    // Any page but the fleet's: one tap to it (Nicola, 2026-12-08: from the overview on a phone).
+    { id: "page.fleet", key: "f", label: "shortcut.fleet", group: "planet", glyph: { fleet: "ships" }, touchName: "touch.fleet" },
+    // Named in the touch bar: a bare crosshair did not say what it does (Nicola, 2026-12-08).
+    { id: "targets.next", key: "m", label: "shortcut.nextTarget", group: "targets", glyph: { core: "target" }, touchName: "touch.targets" },
+    // In the touch bar only while a round has a next body (fleet/index.ts registers it then); first of
+    // the fleet keys, so a phone shows it without scrolling the bar.
+    { id: "fleet.skip", key: "n", label: "fleet.btn.skip", group: "fleet", glyph: { fleet: "skip" }, touchName: "fleet.btn.skip" },
     { id: "fleet.moon", key: "l", label: "fleet.btn.moon", group: "fleet", glyph: { fleet: "moon" }, keysOnly: true },
     { id: "fleet.transport", key: "t", label: "fleet.btn.transport", group: "fleet", glyph: { fleet: "transport" }, keysOnly: true },
     { id: "fleet.deploy", key: "d", label: "fleet.btn.deploy", group: "fleet", glyph: { fleet: "deploy" }, keysOnly: true },
@@ -16450,7 +16526,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "collect" },
     { id: "fleet.expedition", key: "x", label: "fleet.btn.expedition", group: "fleet", glyph: { fleet: "expedition" }, touchName: "fleet.btn.expedition", tone: "expedition" },
     { id: "fleet.fleetsave", key: "e", label: "fleet.btn.fleetsave", group: "fleet", glyph: { fleet: "fleetsave" }, touchName: "fleet.btn.fleetsave", tone: "fleetsave" },
-    { id: "fleet.skip", key: "n", label: "fleet.btn.skip", group: "fleet", glyph: { fleet: "skip" }, keysOnly: true },
     { id: "fleet.last", key: "p", label: "fleet.btn.last", group: "fleet", glyph: { fleet: "last" }, keysOnly: true },
     { id: "galaxy.left", key: "ArrowLeft", label: "shortcut.galaxyLeft", group: "galaxy", glyph: { core: "back" }, fixed: true, touchOnly: true },
     { id: "galaxy.right", key: "ArrowRight", label: "shortcut.galaxyRight", group: "galaxy", glyph: { core: "next" }, fixed: true, touchOnly: true },
@@ -16501,7 +16576,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   }
   var WINDOWS = ["fut-tour", "fut-dashboard", "fut-planner", "fut-journal", "fut-settings-window"];
   function registerActions(doc, store, t, list) {
-    for (const [id, run] of Object.entries(list)) runs.set(id, run);
+    for (const [id, run] of Object.entries(list)) {
+      if (run) runs.set(id, run);
+      else runs.delete(id);
+    }
     current = { doc, store, t };
     if (installed !== doc) {
       installed = doc;
@@ -16531,6 +16609,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     const u = new URL(href);
     for (const k of [...u.searchParams.keys()]) if (k.startsWith("fut")) u.searchParams.delete(k);
     u.searchParams.set("cp", String(cp));
+    return u.toString();
+  }
+  function fleetPageUrl(href) {
+    const u = new URL(href);
+    u.search = "?page=ingame&component=fleetdispatch";
+    u.hash = "";
     return u.toString();
   }
   function keyLabel(key) {
@@ -16657,6 +16741,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       const run = runs.get(def.id);
       if (!run || def.keysOnly) continue;
       if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || runs.has("galaxy.left"))) continue;
+      if (def.group === "targets" && doc.getElementById("fleetdispatchcomponent")) continue;
       if (group && group !== def.group) {
         const sep = doc.createElement("span");
         sep.className = `sep ${def.group}`;
@@ -16749,7 +16834,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   var STYLE_ID4 = "fut-fleet-style";
   var pageState = /* @__PURE__ */ new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
-  var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition"];
+  var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
   function el5(doc, tag, className = "", text) {
     const node = doc.createElement(tag);
     if (className) node.className = className;
@@ -17302,12 +17387,33 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       table.append(row2);
     }
+    const skips = el5(doc, "div", "fut-fuses one");
+    skips.setAttribute("role", "table");
+    skips.setAttribute("aria-label", t("fleet.skipUseTitle"));
+    for (const use of SKIP_USES) {
+      const row2 = el5(doc, "div", "fut-fuse");
+      row2.setAttribute("role", "row");
+      const name = el5(doc, "span", "nm");
+      name.setAttribute("role", "rowheader");
+      name.append(el5(doc, "b", "", t(`fleet.skipUse.${use}`)), el5(doc, "small", "", t(`settings.skipUse.${use}`)));
+      const cell = el5(doc, "span", "cell");
+      cell.setAttribute("role", "cell");
+      const holds = settings.skipIn.includes(use);
+      cell.append(
+        switchButton(doc, `${t("fleet.rule.skipHere")}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set2({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? "fleet.skipUse.holds" : "fleet.skipUse.free"))
+      );
+      row2.append(name, cell);
+      skips.append(row2);
+    }
     return [
       el5(doc, "h5", "fut-fsec", t("fleet.rules.masters")),
       masters,
       el5(doc, "h5", "fut-fsec", t("fleet.reserveUseTitle")),
       table,
-      el5(doc, "p", "fut-fnote", t("fleet.use.foot"))
+      el5(doc, "p", "fut-fnote", t("fleet.use.foot")),
+      el5(doc, "h5", "fut-fsec", t("fleet.skipUseTitle")),
+      skips,
+      el5(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
     ];
   }
   function bodyRulesPanel(r) {
@@ -18042,6 +18148,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later2();
     });
   }
+  function skipUsesText(t, uses) {
+    const on = SKIP_USES.filter((u) => uses.includes(u)).map((u) => t(`fleet.skipUse.${u}`));
+    return on.length ? on.join(", ") : t("fleet.skipUse.none");
+  }
   function skipSwitch(o, out, redraw) {
     const { doc, t } = o;
     const skipped = loadSettings(o.store).skipBodies.includes(o.bodyId);
@@ -18051,7 +18161,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       o.store.set(SETTINGS_KEY, { ...now, skipBodies: skipped ? others : [...others, o.bodyId] });
       redraw();
     });
-    out.peek(b, `${t("fleet.rule.skip")}: ${skipped ? t("fleet.on") : t("fleet.off")}.`, t("fleet.rule.skipHint"));
+    out.peek(b, `${t("fleet.rule.skip")}: ${skipped ? t("fleet.on") : t("fleet.off")}.`, t("fleet.rule.skipHint", { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) }));
     return b;
   }
   function renderFleetTools(o) {
@@ -18153,7 +18263,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const skipTarget = () => {
       const a = state.active;
       if (!a || !SKIPPABLE.includes(a.mode)) return null;
-      return nextInRound(a, o.bodyId, o.bodies, loadSettings(o.store).skipBodies);
+      return nextInRound(a, o.bodyId, o.bodies, roundSkips(a.mode, loadSettings(o.store)));
     };
     const skip = () => {
       const a = state.active;
@@ -18382,8 +18492,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         "fleet.collectDeploy": favRun.collectDeploy,
         "fleet.expedition": () => run.expedition(),
         "fleet.fleetsave": () => run.fleetsave(),
-        "fleet.last": () => run.last(),
-        "fleet.skip": skip
+        "fleet.last": () => run.last()
       });
       const rules = el5(doc, "div", "fut-frules");
       rules.setAttribute("role", "group");
@@ -18458,6 +18567,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         }
         skipSlot.replaceChildren(...skipTile ? [skipTile] : []);
         skipSlot.hidden = !skipTile;
+        registerActions(doc, o.store, t, { "fleet.skip": next !== null ? skip : null });
       };
       drawSkip();
       roundChips.append(skipSlot);
@@ -18527,7 +18637,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       row2.append(round);
       strip.append(row2, rulesOut.box);
-      host.prepend(strip);
+      const warning = host.querySelector("#warning");
+      if (warning) warning.before(strip);
+      else host.prepend(strip);
       registerActions(doc, o.store, t, { "fleet.skip": skip });
     }
     if (fleet2) {
@@ -18553,7 +18665,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (!box) return;
         const pct = fd ? Math.round(fd.speedPercent * 10) : 0;
         const current3 = a?.speed ?? state.prepared;
-        const next = a ? nextInRound(a, o.bodyId, o.bodies, loadSettings(o.store).skipBodies) : null;
+        const next = a ? nextInRound(a, o.bodyId, o.bodies, roundSkips(a.mode, loadSettings(o.store))) : null;
         if (!fd || !a || a.mode !== "fleetsave" || !loadSettings(o.store).repeat || current3 === void 0 || pct === current3 || next === null) {
           box.hidden = true;
           return;
@@ -18639,7 +18751,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           const done = need.metal + need.crystal + need.deuterium <= 0;
           current3.o.store.set(DELIVERY_KEY, done ? null : { ...d, need });
           if (done) return false;
-          const nextBody2 = nextInRound(current3.active, current3.o.bodyId, current3.o.bodies, loadSettings(current3.o.store).skipBodies);
+          const nextBody2 = nextInRound(current3.active, current3.o.bodyId, current3.o.bodies, roundSkips(current3.active.mode, loadSettings(current3.o.store)));
           if (nextBody2 === null) return false;
           navigate(repeatUrl(href, nextBody2, current3.active));
           return true;
@@ -18651,7 +18763,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           return true;
         }
         if (current3.active.mode === "expedition" && freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
-        const next = nextInRound(current3.active, current3.o.bodyId, current3.o.bodies, loadSettings(current3.o.store).skipBodies);
+        const next = nextInRound(current3.active, current3.o.bodyId, current3.o.bodies, roundSkips(current3.active.mode, loadSettings(current3.o.store)));
         if (next === null) return false;
         navigate(repeatUrl(href, next, current3.active));
         return true;
@@ -27485,7 +27597,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         const id = nextBody(list, currentId, { backwards });
         if (id) location.assign(switchBodyUrl(location.href, id));
       };
-      registerActions(document, store, t, { "planet.prev": () => go(true), "planet.next": () => go(false) });
+      registerActions(document, store, t, {
+        "planet.prev": () => go(true),
+        "planet.next": () => go(false),
+        // F: the fleet page, from any other (a normal page change, the same as the game's menu).
+        ...new URL(location.href).searchParams.get("component") === "fleetdispatch" ? {} : { "page.fleet": () => location.assign(fleetPageUrl(location.href)) }
+      });
       watchJumpgate(document, store, currentId, t, () => openFutureSettings("bodies"), {
         levelOf: (id) => gateLevelInList(document, id) ?? (snapshot?.bodies.find((b) => b.id === id)?.levels["43"] || null),
         warSpeed: () => store.get(SERVER_DATA_KEY, null)?.speedFleetWar || Number(document.querySelector('meta[name="ogame-universe-speed-fleet-war"]')?.getAttribute("content")) || 1,

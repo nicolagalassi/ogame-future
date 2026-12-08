@@ -57,16 +57,25 @@ export function repeatUrl(base: string, cp: number, state: RepeatState): string 
  * Where the round goes after `bodyId` (after a send, or when the player presses "Salta"): a body id,
  * or null when done.
  * Expeditions (Nicola): the round goes round and round, from the last body back to the first, and passes
- * over the bodies marked to skip (`skipIds`, expeditions only); it ends when the expedition slots are used
- * up (index.ts), not when it is back where it started. Every other round ends at its first body.
+ * over the bodies marked to skip (`skipIds`: engines/fleet roundSkips, the rounds the player chose); it ends when
+ * the expedition slots are used up (index.ts), not when it is back where it started. Every other round ends at
+ * its first body, and passes over the marked ones on the way.
  */
 export function nextInRound(state: RepeatState, bodyId: number, list: BodyRef[], skipIds: readonly number[] = []): number | null {
   if (state.mode === 'expedition') return nextBody(list, bodyId, { skipIds });
-  const next = nextBody(list, bodyId, {
+  const opts = {
     skip: state.mode === 'collect' || state.mode === 'collectDeploy' || state.mode === 'plan' ? state.dest : null,
     onlyWithMoon: state.mode === 'moon',
-  });
-  return next === null || next === state.first ? null : next;
+  };
+  // One body at a time: the round ends on its first body even when that one is marked to skip.
+  let at = bodyId;
+  for (let n = 0; n <= list.length; n++) {
+    const next = nextBody(list, at, opts);
+    if (next === null || next === state.first) return null;
+    if (!skipIds.includes(next)) return next;
+    at = next;
+  }
+  return null;
 }
 
 type PostFn = (url: string, params: unknown, cb: (response: string) => void) => unknown;

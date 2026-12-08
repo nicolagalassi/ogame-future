@@ -49,6 +49,9 @@ import {
   type Reserve,
   type ReserveSection,
   type ReserveUse,
+  roundSkips,
+  SKIP_USES,
+  type SkipUse,
   type FleetSettings,
   type FleetsaveProfile,
   type ResourcePick,
@@ -149,7 +152,7 @@ const pageState = new WeakMap<
 >();
 const REPEATABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave', 'plan'];
 /** Rounds that offer "Salta" (nothing worth moving here: on to the next body). */
-const SKIPPABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition'];
+const SKIPPABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave'];
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className = '', text?: string) {
   const node = doc.createElement(tag);
@@ -863,12 +866,34 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
     }
     table.append(row);
   }
+  // Where «Salta questo corpo» holds: one switch per round (Nicola, 2026-12-08; before, expeditions only).
+  const skips = el(doc, 'div', 'fut-fuses one');
+  skips.setAttribute('role', 'table');
+  skips.setAttribute('aria-label', t('fleet.skipUseTitle'));
+  for (const use of SKIP_USES) {
+    const row = el(doc, 'div', 'fut-fuse');
+    row.setAttribute('role', 'row');
+    const name = el(doc, 'span', 'nm');
+    name.setAttribute('role', 'rowheader');
+    name.append(el(doc, 'b', '', t(`fleet.skipUse.${use}`)), el(doc, 'small', '', t(`settings.skipUse.${use}`)));
+    const cell = el(doc, 'span', 'cell');
+    cell.setAttribute('role', 'cell');
+    const holds = settings.skipIn.includes(use);
+    cell.append(
+      switchButton(doc, `${t('fleet.rule.skipHere')}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? 'fleet.skipUse.holds' : 'fleet.skipUse.free')),
+    );
+    row.append(name, cell);
+    skips.append(row);
+  }
   return [
     el(doc, 'h5', 'fut-fsec', t('fleet.rules.masters')),
     masters,
     el(doc, 'h5', 'fut-fsec', t('fleet.reserveUseTitle')),
     table,
     el(doc, 'p', 'fut-fnote', t('fleet.use.foot')),
+    el(doc, 'h5', 'fut-fsec', t('fleet.skipUseTitle')),
+    skips,
+    el(doc, 'p', 'fut-fnote', t('fleet.skipUse.foot')),
   ];
 }
 
@@ -1789,9 +1814,15 @@ function watchDefaultMission(o: FleetOptions, href: string): void {
   });
 }
 
+/** The rounds «Salta questo corpo» holds in, as words: «Spedizioni, Fleetsave». */
+function skipUsesText(t: FleetOptions['t'], uses: readonly SkipUse[]): string {
+  const on = SKIP_USES.filter((u) => uses.includes(u)).map((u) => t(`fleet.skipUse.${u}`));
+  return on.length ? on.join(', ') : t('fleet.skipUse.none');
+}
+
 /**
- * "Salta nelle spedizioni" for this planet or moon: the expedition round (Ripeti, Salta) passes over it,
- * empty or not. Only a list of bodies in Future's settings; nothing is sent.
+ * "Salta questo corpo" for this planet or moon: the rounds chosen in Riserve («Dove vale», expeditions by
+ * default) pass over it, empty or not (Ripeti, Salta). Only a list of bodies in Future's settings; nothing is sent.
  */
 function skipSwitch(o: FleetOptions, out: ReturnType<typeof readout>, redraw: () => void): HTMLButtonElement {
   const { doc, t } = o;
@@ -1802,7 +1833,7 @@ function skipSwitch(o: FleetOptions, out: ReturnType<typeof readout>, redraw: ()
     o.store.set(SETTINGS_KEY, { ...now, skipBodies: skipped ? others : [...others, o.bodyId] });
     redraw();
   });
-  out.peek(b, `${t('fleet.rule.skip')}: ${skipped ? t('fleet.on') : t('fleet.off')}.`, t('fleet.rule.skipHint'));
+  out.peek(b, `${t('fleet.rule.skip')}: ${skipped ? t('fleet.on') : t('fleet.off')}.`, t('fleet.rule.skipHint', { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) }));
   return b;
 }
 
@@ -1928,7 +1959,7 @@ export function renderFleetTools(o: FleetOptions): void {
   const skipTarget = (): number | null => {
     const a = state.active;
     if (!a || !SKIPPABLE.includes(a.mode)) return null;
-    return nextInRound(a, o.bodyId, o.bodies, loadSettings(o.store).skipBodies);
+    return nextInRound(a, o.bodyId, o.bodies, roundSkips(a.mode, loadSettings(o.store)));
   };
   // "Salta": nothing to move from here, open the next body of the round with the same action prepared.
   // COMPLIANCE: a normal page change with cp on the player's own click or key (the same as the planet
@@ -2188,7 +2219,6 @@ export function renderFleetTools(o: FleetOptions): void {
       'fleet.expedition': () => run.expedition(),
       'fleet.fleetsave': () => run.fleetsave(),
       'fleet.last': () => run.last(),
-      'fleet.skip': skip,
     });
 
     // Rules: what the actions keep back, one switch each.
@@ -2272,6 +2302,8 @@ export function renderFleetTools(o: FleetOptions): void {
       }
       skipSlot.replaceChildren(...(skipTile ? [skipTile] : []));
       skipSlot.hidden = !skipTile;
+      // N and the touch bar's Salta only while there is a next body to open (a round started here too).
+      registerActions(doc, o.store, t, { 'fleet.skip': next !== null ? skip : null });
     };
     drawSkip();
     roundChips.append(skipSlot);
@@ -2354,7 +2386,11 @@ export function renderFleetTools(o: FleetOptions): void {
     }
     row.append(round);
     strip.append(row, rulesOut.box);
-    host.prepend(strip);
+    // Where the ships would be listed, above the game's «no ships» box, as the bar on a page with ships
+    // (Nicola, 2026-12-08: at the top of the page it was far from where the eye looks).
+    const warning = host.querySelector('#warning');
+    if (warning) warning.before(strip);
+    else host.prepend(strip);
     registerActions(doc, o.store, t, { 'fleet.skip': skip });
   }
 
@@ -2389,7 +2425,7 @@ export function renderFleetTools(o: FleetOptions): void {
       if (!box) return;
       const pct = fd ? Math.round(fd.speedPercent * 10) : 0;
       const current = a?.speed ?? state.prepared;
-      const next = a ? nextInRound(a, o.bodyId, o.bodies, loadSettings(o.store).skipBodies) : null;
+      const next = a ? nextInRound(a, o.bodyId, o.bodies, roundSkips(a.mode, loadSettings(o.store))) : null;
       if (!fd || !a || a.mode !== 'fleetsave' || !loadSettings(o.store).repeat || current === undefined || pct === current || next === null) {
         box.hidden = true;
         return;
@@ -2488,7 +2524,7 @@ export function renderFleetTools(o: FleetOptions): void {
         const done = need.metal + need.crystal + need.deuterium <= 0;
         current.o.store.set(DELIVERY_KEY, done ? null : { ...d, need });
         if (done) return false;
-        const nextBody = nextInRound(current.active, current.o.bodyId, current.o.bodies, loadSettings(current.o.store).skipBodies);
+        const nextBody = nextInRound(current.active, current.o.bodyId, current.o.bodies, roundSkips(current.active.mode, loadSettings(current.o.store)));
         if (nextBody === null) return false;
         navigate(repeatUrl(href, nextBody, current.active));
         return true;
@@ -2504,7 +2540,7 @@ export function renderFleetTools(o: FleetOptions): void {
       }
       // Expeditions go round and round: once this send took the last free slot, the round is over.
       if (current.active.mode === 'expedition' && freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
-      const next = nextInRound(current.active, current.o.bodyId, current.o.bodies, loadSettings(current.o.store).skipBodies);
+      const next = nextInRound(current.active, current.o.bodyId, current.o.bodies, roundSkips(current.active.mode, loadSettings(current.o.store)));
       if (next === null) return false;
       navigate(repeatUrl(href, next, current.active));
       return true;

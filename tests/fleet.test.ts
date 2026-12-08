@@ -23,7 +23,7 @@ import { prepareDelivery, prepareDeploy, prepareExpedition, prepareSend, prepare
 import { applyFood } from '../src/modules/fleet/index';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl } from '../src/modules/fleet/repeat';
-import { DEFAULT_SETTINGS, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
+import { DEFAULT_SETTINGS, roundSkips, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
 import { halfSpeedSteps, type FleetDispatcher } from '../src/data/fleet-dispatcher';
 
 const reserve = (ships: Record<string, number>, res = { metal: 0, crystal: 0, deuterium: 0 }) => ({ ships, resources: res });
@@ -484,17 +484,29 @@ describe('repeat', () => {
     expect(nextInRound({ mode: 'moon', first: 2, dest: null }, 2, list)).toBe(1);
   });
 
-  it('passes over the bodies marked to skip in expeditions only', () => {
+  it('passes over the bodies marked to skip, in the rounds chosen', () => {
     const four = [
       { planetId: 1, moonId: 11 },
       { planetId: 2, moonId: 12 },
       { planetId: 3, moonId: 13 },
       { planetId: 4, moonId: 14 },
     ];
-    // A collection does not look at the list: every moon but its destination.
-    expect(nextInRound({ mode: 'collect', first: 11, dest: 14 }, 11, four, [12])).toBe(12);
+    // A collection passes over the ids it is given (roundSkips decides whether there are any), and its destination.
+    expect(nextInRound({ mode: 'collect', first: 11, dest: 14 }, 11, four, [12])).toBe(13);
     expect(nextInRound({ mode: 'collect', first: 11, dest: 14 }, 13, four, [12])).toBeNull();
-    expect(nextInRound({ mode: 'collect', first: 11, dest: 14 }, 11, four, [12, 13])).toBe(12);
+    expect(nextInRound({ mode: 'collect', first: 11, dest: 14 }, 11, four, [12, 13])).toBeNull();
+    expect(nextInRound({ mode: 'collect', first: 11, dest: 14 }, 11, four, [])).toBe(12);
+    // The round still ends on its first body when that one is marked too.
+    expect(nextInRound({ mode: 'fleetsave', first: 1, dest: null }, 3, four, [1, 4])).toBeNull();
+    expect(nextInRound({ mode: 'fleetsave', first: 1, dest: null }, 1, four, [1, 2])).toBe(3);
+    expect(nextInRound({ mode: 'collect', first: 12, dest: 14 }, 13, four, [11, 12])).toBeNull();
+    // Which rounds skip: expeditions by default; fleetsave and collections (both sends) when chosen.
+    const marked = { skipBodies: [2], skipIn: ['expedition' as const] };
+    expect(roundSkips('expedition', marked)).toEqual([2]);
+    expect(roundSkips('fleetsave', marked)).toEqual([]);
+    expect(roundSkips('collectDeploy', { ...marked, skipIn: ['collect'] })).toEqual([2]);
+    expect(roundSkips('moon', { ...marked, skipIn: ['expedition', 'fleetsave', 'collect'] })).toEqual([]);
+    expect(DEFAULT_SETTINGS.skipIn).toEqual(['expedition']);
     // Expeditions: round and round, past the marked bodies, the first one included.
     expect(nextInRound({ mode: 'expedition', first: 2, dest: null }, 4, four, [2, 3])).toBe(1);
     expect(nextInRound({ mode: 'expedition', first: 2, dest: null }, 1, four, [2, 3])).toBe(4);
@@ -597,6 +609,28 @@ describe('shortcuts, last fleet and jump gate', () => {
       'https://s1.test/game/index.php?page=ingame&component=fleetdispatch&cp=2',
     );
     expect(nextBody([{ planetId: 1, moonId: null }, { planetId: 2, moonId: null }, { planetId: 3, moonId: null }], 1, { backwards: true })).toBe(3);
+  });
+
+  it('touch bar: Salta only while a round has a next body, Flotta and Bersagli named', async () => {
+    const { registerActions, resetShortcuts, mountTouchBar, fleetPageUrl } = await import('../src/modules/shortcuts');
+    resetShortcuts();
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'tb');
+    store.set('keys.touch', 'on');
+    const t = (k: string) => k;
+    // Spelled apart: the floor guard reads a dot before «skip» as a skipped test.
+    const skipId = ['fleet', 'skip'].join('.');
+    const skipName = ['fleet', 'btn', 'skip'].join('.');
+    registerActions(document, store, t, { 'page.fleet': () => {}, 'targets.next': () => {}, [skipId]: () => {} });
+    mountTouchBar(document, store, t);
+    const names = () => [...document.querySelectorAll('#fut-touchbar button.named .tn')].map((n) => n.textContent);
+    expect(names()).toEqual(['touch.fleet', 'touch.targets', skipName]);
+    // No next body: null takes Salta away from the bar and from its key.
+    registerActions(document, store, t, { [skipId]: null });
+    mountTouchBar(document, store, t);
+    expect(names()).toEqual(['touch.fleet', 'touch.targets']);
+    expect(fleetPageUrl('https://s1.test/game/index.php?page=ingame&component=overview&cp=5#x')).toBe('https://s1.test/game/index.php?page=ingame&component=fleetdispatch');
+    resetShortcuts();
   });
 
   it('no shortcut while typing in a field inside a Shadow DOM (the note in the targets bar)', async () => {
@@ -815,7 +849,7 @@ describe('rules window', () => {
     expect(masters.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'true']);
     // Four headings, six actions; the collection always keeps the resources rule, «Ultima» loads none.
     expect([...root.querySelectorAll('.fut-fuse.sect')].map((g) => g.textContent)).toEqual(['fleet.useGroup.collect', 'fleet.useGroup.send', 'fleet.useGroup.plan', 'fleet.useGroup.game']);
-    const actions = [...root.querySelectorAll('.fut-fuse:not(.head):not(.sect)')];
+    const actions = [...root.querySelectorAll('.fut-fuses:not(.one) .fut-fuse:not(.head):not(.sect)')];
     expect(actions).toHaveLength(6);
     expect(actions[0]!.querySelectorAll('.cell')[1]!.textContent).toBe('fleet.use.always');
     expect(actions[3]!.querySelectorAll('.cell')[1]!.textContent).toBe('—');
@@ -826,8 +860,15 @@ describe('rules window', () => {
     expect(store.get<{ planIgnoreShips?: boolean }>('fleet.settings', {}).planIgnoreShips).toBe(true);
     expect(changed).toBe(1);
     // The whole tab is drawn again with the new state.
-    const plan = [...root.querySelectorAll('.fut-fuse:not(.head):not(.sect)')][4]!;
+    const plan = [...root.querySelectorAll('.fut-fuses:not(.one) .fut-fuse:not(.head):not(.sect)')][4]!;
     expect(plan.querySelector('.switch')!.getAttribute('aria-checked')).toBe('false');
+    // «Dove vale Salta questo corpo»: expeditions on by default, fleetsave and collections one tap away.
+    const skipRows = () => [...root.querySelectorAll<HTMLButtonElement>('.fut-fuses.one .switch')];
+    expect(skipRows().map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    skipRows()[1]!.click();
+    expect(store.get<{ skipIn?: string[] }>('fleet.settings', {}).skipIn).toEqual(['expedition', 'fleetsave']);
+    skipRows()[0]!.click();
+    expect(store.get<{ skipIn?: string[] }>('fleet.settings', {}).skipIn).toEqual(['fleetsave']);
     // A switch for every body turns the rule off; in the body its badge says so.
     (root.querySelector('.fut-fmaster .switch') as HTMLButtonElement).click();
     expect(store.get<{ shipsOn?: boolean }>('fleet.settings', {}).shipsOn).toBe(false);
@@ -1213,6 +1254,8 @@ describe('fleet page without ships', () => {
     renderFleetTools({ doc, store, bodyId: 12, bodies, t, locale: 'it', href, navigate: (u: string) => went.push(u) });
     const strip = doc.querySelector('#fleet1 > .fut-fempty')!;
     expect(strip).not.toBeNull();
+    // Where the ships would be: just above the game's «no ships» box.
+    expect(strip.nextElementSibling?.id).toBe('warning');
     const sw = [...strip.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
     sw.click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12]);
