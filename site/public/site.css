@@ -86,7 +86,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: clamp(16px, 2.4vw, 32px);
   height: 64px; padding: 0 var(--gutter);
-  background: rgba(10, 16, 26, 0.94);
+  background: var(--bg);
   border-bottom: 1px solid transparent;
   transition: border-color 200ms ease-out;
 }
@@ -152,7 +152,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 
 .ch-planets .ch-copy { grid-column: 1 / span 6; }
 .ch-planets .ch-media { grid-column: 8 / span 5; justify-self: center; }
-.ch-planets .shot { width: 300px; }
+.ch-planets .shot { width: 230px; }
 
 .ch-scrap .ch-copy, .ch-journal .ch-copy, .ch-galaxy .ch-copy {
   grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: clamp(20px, 3vw, 48px); align-items: end;
@@ -283,7 +283,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   .get { margin-top: 24px; }
   .stores { display: grid; grid-template-columns: auto auto; justify-content: start; }
   .stores-label { grid-column: 1 / -1; }
-  .ch-planets .shot { width: 260px; margin: 0 auto; }
+  .ch-planets .shot { margin: 0 auto; }
   .rule-list, .steps { grid-template-columns: 1fr; }
   .steps li::before { font-size: 48px; }
   .faq details p { padding-right: 0; }
