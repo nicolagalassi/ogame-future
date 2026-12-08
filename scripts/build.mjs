@@ -35,7 +35,7 @@ const headerFor = (pkg) => `// ==UserScript==
 // @grant        unsafeWindow
 // @run-at       document-start
 // ==/UserScript==
-// Written from scratch. OGLight (Copyright (c) 2019 Oz, MIT License) used as a reference; the game's cost table comes from OGLight's data table.
+// Written from scratch. OGLight (Copyright (c) 2019 Oz, MIT License) used as a reference; some game data and formulas come from it (see NOTICE).
 // Includes Barlow Semi Condensed (base64, src/assets/fonts), Copyright 2017 The Barlow Project Authors, SIL Open Font License 1.1.
 // Includes Rajdhani (Copyright (c) 2014 Indian Type Foundry) and Nunito (Copyright 2014 The Nunito Project Authors), base64 in src/themes/fonts, SIL Open Font License 1.1.
 `;

@@ -54,7 +54,7 @@ Future is free and has no ads. If it helps you, you can buy me a coffee on [Ko-f
 
 ## Credits and licence
 
-MIT, © 2026 Nicola Galassi: see [LICENSE](LICENSE). The code is written from scratch; [OGLight](https://openuserjs.org/users/nullNaN) (© 2019 Oz, MIT) was used as a reference, and the table of the game's cost constants comes from its data table. The script includes the fonts Barlow Semi Condensed (© 2017 The Barlow Project Authors), Rajdhani (© 2014 Indian Type Foundry) and Nunito (© 2014 The Nunito Project Authors), all under the SIL Open Font License 1.1. The full list is in [NOTICE](NOTICE); the privacy policy is in [docs/PRIVACY.md](docs/PRIVACY.md).
+MIT, © 2026 Nicola Galassi: see [LICENSE](LICENSE). The code is written from scratch; [OGLight](https://openuserjs.org/users/nullNaN) (© 2019 Oz, MIT) was used as a reference, and some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time). The script includes the fonts Barlow Semi Condensed (© 2017 The Barlow Project Authors), Rajdhani (© 2014 Indian Type Foundry) and Nunito (© 2014 The Nunito Project Authors), all under the SIL Open Font License 1.1. The full list is in [NOTICE](NOTICE); the privacy policy is in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## For developers
 

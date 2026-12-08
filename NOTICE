@@ -11,9 +11,13 @@ Copyright (c) 2019 Oz
 MIT License
 
 OGLight was used as a reference: to compare behaviour, and for the data format PTRE expects. No code was
-copied from it. The table of the game's cost constants (src/data/tech-table.ts: base costs and growth factors
-of buildings, research, ships and defences) was extracted from OGLight's data table, and is used under this
-licence:
+copied from it. Some game data and formulas come from OGLight, and are used under this licence:
+- the game's cost constants (src/data/tech-table.ts: base costs and growth factors of buildings, research, ships
+  and defences), extracted from OGLight's data table;
+- the expedition limits and the expedition items' bonuses (src/data/bonuses.ts, src/engines/fleet.ts), from
+  OGLight's calcExpeditionMax;
+- the jump gate recharge time (src/engines/jumpgate.ts), OGLight's fit of the game's table;
+- the player status letters PTRE expects (src/engines/ptre-galaxy.ts), from OGLight's playerStatus table.
 
 Copyright (c) 2019 Oz
 
