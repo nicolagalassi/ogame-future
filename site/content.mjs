@@ -1,0 +1,309 @@
+// The site's words, one object per language. The build (site/build.mjs) prints the same page from each.
+// Facts only from README.md, docs/PRIVACY.md and the screenshots: no invented users, counts or reviews.
+
+export const LINKS = {
+  greasyfork: 'https://greasyfork.org/scripts/609808-future',
+  tampermonkey: 'https://www.tampermonkey.net/',
+  github: 'https://github.com/nicolagalassi/ogame-future',
+  issues: 'https://github.com/nicolagalassi/ogame-future/issues',
+  privacy: 'https://github.com/nicolagalassi/ogame-future/blob/main/docs/PRIVACY.md',
+  licence: 'https://github.com/nicolagalassi/ogame-future/blob/main/LICENSE',
+  kofi: 'https://ko-fi.com/galax95',
+  // Filled in when the stores approve the extension; until then the page says "in review".
+  chrome: '',
+  firefox: '',
+};
+
+export const en = {
+  lang: 'en',
+  path: '/',
+  title: 'Future for OGame: your whole account on one board',
+  description:
+    'Future is a free, open-source add-on for OGame: a board for every planet, a construction plan with payback times, an expedition journal and fleet helpers, inside the game\'s own pages.',
+  nav: { features: 'Features', rules: 'Rules', privacy: 'Privacy', install: 'Install', faq: 'Q&A', other: 'Italiano', install_cta: 'Install' },
+  hero: {
+    h1: 'Your whole OGame account, on one board',
+    lede: 'Every planet and moon on one board, inside the game\'s own pages. Every fleet still leaves on your click.',
+    cta: 'Install from Greasy Fork',
+    cta_note: 'Userscript for Tampermonkey · free, open source',
+    stores: 'Browser extension',
+    review: 'in review',
+    shot_alt: 'Future\'s dashboard over the OGame overview page: production, best investments, running queues and research.',
+  },
+  chapters: [
+    {
+      id: 'planets',
+      h2: 'Every planet beside its moon',
+      text:
+        'The planet list becomes a menu: resources, construction timers and fleets in flight for each planet and its moon, and the production of the whole account in one figure at the top.',
+      shots: [{ img: 'menu', alt: 'Future\'s planet menu: each planet with its moon, resources and lifeform levels.' }],
+    },
+    {
+      id: 'scrap',
+      h2: 'What comes back, before you sell',
+      text:
+        'The dashboard also prices the scrap merchant: pick a planet, a moon or the whole fleet, the rate and the units, and see the metal, crystal and deuterium that come back and whether the storage holds them. You still sell at the Merchant.',
+      shots: [{ img: 'scrap', alt: 'Scrap merchant calculator: ships and defences to scrap, the resources that come back and whether storage holds them.' }],
+    },
+    {
+      id: 'plan',
+      h2: 'Know what to build next',
+      text:
+        'Press Plan on any building or research. Future lists what each planet still misses, counts what is already on the way, and prepares the transport that brings it, one button per planet.',
+      shots: [{ img: 'planner', alt: 'Construction plan: fifteen planets, the metal and crystal each still misses, and a Bring all button on each row.' }],
+    },
+    {
+      id: 'fleet',
+      h2: 'Fleets prepared. Sent by you',
+      text:
+        'Transport, Deploy, Expedition and Fleetsave fill in the game\'s own form, and keep back the reserves you set for ships, resources and the jump gate. Pressing Send is always yours.',
+      shots: [
+        { tab: 'Fleet page', img: 'fleet', alt: 'The game\'s fleet page with Future\'s mission buttons, reserves and round options.' },
+        { tab: 'Reserves', img: 'reserve-settings', alt: 'Settings: the reserves of ships, resources and jump gate kept on each moon.' },
+      ],
+    },
+    {
+      id: 'journal',
+      h2: 'Every expedition, counted',
+      text:
+        'Open your reports as usual. Future keeps a journal of expeditions, discovery missions, raids and Project Orion anomalies, with daily totals, outcomes, and ships found or lost, without a single request to the server.',
+      shots: [
+        { tab: 'Expeditions', img: 'journal', alt: 'Expedition journal, 30 days: 165G MSU from 4,437 expeditions, day-by-day bars, outcomes and ships found.' },
+        { tab: 'Project Orion', img: 'orion', alt: 'Orion journal: balance of the anomalies over 30 days, ships received and lost, and the list of anomalies.' },
+      ],
+    },
+    {
+      id: 'galaxy',
+      h2: 'Know who is out there',
+      text:
+        'A card on every player name with rankings, planets and moons, your notes and marks, a list of targets, and a summary of each system you open.',
+      shots: [{ img: 'galaxy', alt: 'The galaxy page with Future\'s player card open on the left and the planet menu on the right.' }],
+    },
+  ],
+  rules: {
+    h2: 'Built to the game\'s rules',
+    lede: 'Future follows the OGame team\'s rules for tools by construction, not by setting.',
+    items: [
+      ['One click, one action', 'Nothing is scheduled and nothing is sent on its own. Every fleet leaves on your click.'],
+      ['No background polling', 'Every network call goes through one guard. Account data loads with the page, never on a timer.'],
+      ['Nothing of the game is hidden', 'Ads, the Merchant, the Shop and the footer stay where the game puts them.'],
+      ['Readable source', 'The published file is not minified, and the whole code is on GitHub under the MIT licence.'],
+    ],
+  },
+  privacy: {
+    h2: 'Your data stays in your browser',
+    text:
+      'Everything Future stores lives in your browser\'s storage. There is no Future server and no analytics. Backup and restore use a file you save yourself.',
+    optional: 'A few calls go elsewhere, and you can see each one:',
+    items: [
+      ['Your universe\'s public OGame API', 'The public files of your universe. Nothing of yours is sent.'],
+      ['PTRE', 'Your universe\'s rankings. With a team key, only the reports you choose to share.'],
+      ['OStats Sync', 'Only after you connect your own OStats account (userscript).'],
+    ],
+    link: 'Read the full privacy policy',
+  },
+  install: {
+    h2: 'Install in a minute',
+    steps: [
+      ['Install Tampermonkey', 'The browser extension that runs userscripts, for Chrome, Firefox, Edge and others.'],
+      ['Install Future from Greasy Fork', 'Press Install on its page. Updates arrive on their own.'],
+      ['Open OGame', 'Future appears on the next page, and a short guided tour shows each part.'],
+    ],
+    tm: 'Get Tampermonkey',
+    ext_h: 'Prefer an extension?',
+    ext:
+      'Future for Chrome and Firefox is in review on the stores. The links will appear here as soon as it is approved.',
+  },
+  faq: {
+    h2: 'Questions and answers',
+    items: [
+      [
+        'Is Future allowed?',
+        'Future is built to the OGame team\'s rules for tools and has been submitted to them for review (toleration). Until their answer, use it at your own discretion.',
+      ],
+      ['Does it play for me?', 'No. Future prepares forms and fills in fields; you press Send. One click or key performs at most one game action.'],
+      ['Is it free?', 'Yes: free, no ads, open source under the MIT licence. If it helps you, you can buy the author a coffee on Ko-fi.'],
+      [
+        'Which browsers does it run on?',
+        'The userscript runs in any desktop browser with Tampermonkey, and is tested on Chrome and Firefox. The extension needs Chrome 111 or Firefox 140 and later.',
+      ],
+      ['Does it work on a phone?', 'Future has a touch bar for phones. You need a mobile browser that runs Tampermonkey userscripts.'],
+      [
+        'Which languages and servers?',
+        'The interface is in English, Italian, French and German. Future reads numbers and the game\'s own data rather than its text, so it works on every community; it is tested on English and Italian servers.',
+      ],
+      [
+        'Can I move my data to another browser?',
+        'Yes. Settings › Data saves a backup file; restore it in the other browser or in the extension. Data does not travel on its own.',
+      ],
+      [
+        'I used OGLight. Can I bring my data?',
+        'Yes. Export your data from OGLight, then import the file in Settings › Data: marked players, galaxy positions and daily statistics come across, and what Future already has is kept.',
+      ],
+      ['How do updates work?', 'Tampermonkey checks Greasy Fork for new versions on its own, and the stores update the extension.'],
+      ['Found a bug?', 'Report it on GitHub Issues, with what you did and what you saw.'],
+    ],
+  },
+  close: {
+    h2: 'Plan the next move',
+    text: 'Free, open source and without ads.',
+    kofi: 'Support on Ko-fi',
+  },
+  footer: {
+    github: 'Source on GitHub',
+    issues: 'Report a problem',
+    privacy: 'Privacy policy',
+    licence: 'MIT licence',
+    legal: 'Future is not made, run or endorsed by Gameforge or the OGame team. OGame is a trademark of Gameforge.',
+    credit: 'Made by Nicola Galassi.',
+  },
+  tabs_label: 'Screenshots',
+  open_full: 'Open the full-size image',
+};
+
+export const it = {
+  lang: 'it',
+  path: '/it/',
+  title: 'Future for OGame: tutto il tuo account in una plancia',
+  description:
+    'Future è un componente aggiuntivo gratuito e open source per OGame: una plancia per ogni pianeta, un piano di costruzione con i tempi di rientro, un diario delle spedizioni e aiuti per la flotta, dentro le pagine del gioco.',
+  nav: { features: 'Funzioni', rules: 'Regole', privacy: 'Privacy', install: 'Installa', faq: 'Domande', other: 'English', install_cta: 'Installa' },
+  hero: {
+    h1: 'Tutto il tuo account OGame, in una plancia',
+    lede: 'Ogni pianeta e luna in una plancia, dentro le pagine del gioco. Ogni flotta parte sempre con il tuo clic.',
+    cta: 'Installa da Greasy Fork',
+    cta_note: 'Userscript per Tampermonkey · gratis, open source',
+    stores: 'Estensione per il browser',
+    review: 'in revisione',
+    shot_alt: 'La plancia di Future sopra la panoramica di OGame: produzione, investimenti migliori, code in corso e ricerche.',
+  },
+  chapters: [
+    {
+      id: 'planets',
+      h2: 'Ogni pianeta accanto alla sua luna',
+      text:
+        'La lista dei pianeti diventa un menu: risorse, timer di costruzione e flotte in volo per ogni pianeta e la sua luna, e in alto la produzione di tutto l\'account in una cifra.',
+      shots: [{ img: 'menu', alt: 'Il menu pianeti di Future: ogni pianeta con la sua luna, le risorse e i livelli delle forme di vita.' }],
+    },
+    {
+      id: 'scrap',
+      h2: 'Cosa torna, prima di vendere',
+      text:
+        'La plancia calcola anche il rottamatore: scegli un pianeta, una luna o tutta la flotta, la percentuale e le unità, e vedi il metallo, il cristallo e il deuterio che tornano e se i depositi li contengono. A vendere resti tu, dal Mercante.',
+      shots: [{ img: 'scrap', alt: 'Calcolo del rottamatore: navi e difese da rottamare, le risorse che tornano e se i depositi le contengono.' }],
+    },
+    {
+      id: 'plan',
+      h2: 'Sai cosa costruire dopo',
+      text:
+        'Premi Piano su qualunque edificio o ricerca. Future elenca cosa manca a ogni pianeta, conta quello che è già in viaggio e prepara il trasporto che lo porta, con un pulsante per pianeta.',
+      shots: [{ img: 'planner', alt: 'Piano di costruzione: quindici pianeti, il metallo e il cristallo che mancano a ciascuno e un pulsante per portare tutto su ogni riga.' }],
+    },
+    {
+      id: 'fleet',
+      h2: 'Flotte pronte. Le mandi tu',
+      text:
+        'Trasporto, Schieramento, Spedizione e Fleetsave compilano il modulo del gioco e tengono da parte le riserve che imposti per navi, risorse e portale di salto. Premere Invia resta sempre tuo.',
+      shots: [
+        { tab: 'Pagina flotta', img: 'fleet', alt: 'La pagina flotta del gioco con i pulsanti di missione di Future, le riserve e le opzioni del giro.' },
+        { tab: 'Riserve', img: 'reserve-settings', alt: 'Impostazioni: le riserve di navi, risorse e portale di salto tenute su ogni luna.' },
+      ],
+    },
+    {
+      id: 'journal',
+      h2: 'Ogni spedizione, contata',
+      text:
+        'Apri i rapporti come sempre. Future tiene un diario di spedizioni, missioni di scoperta, raid e anomalie di Project Orion, con i totali di ogni giorno, gli esiti e le navi trovate o perse, senza una sola richiesta al server.',
+      shots: [
+        { tab: 'Spedizioni', img: 'journal', alt: 'Diario delle spedizioni, 30 giorni: 165G MSU da 4.437 spedizioni, barre giorno per giorno, esiti e navi trovate.' },
+        { tab: 'Project Orion', img: 'orion', alt: 'Diario di Orion: bilancio delle anomalie in 30 giorni, navi ricevute e perse, elenco delle anomalie.' },
+      ],
+    },
+    {
+      id: 'galaxy',
+      h2: 'Sai chi c\'è intorno',
+      text:
+        'Una scheda su ogni nome di giocatore con classifiche, pianeti e lune, le tue note e i tuoi segni, una lista di bersagli e il riepilogo di ogni sistema che apri.',
+      shots: [{ img: 'galaxy', alt: 'La pagina galassia con la scheda giocatore di Future aperta a sinistra e il menu pianeti a destra.' }],
+    },
+  ],
+  rules: {
+    h2: 'Fatto secondo le regole del gioco',
+    lede: 'Future segue le regole del team di OGame per i tool per come è costruito, non per un\'impostazione.',
+    items: [
+      ['Un clic, un\'azione', 'Niente è programmato e niente parte da solo. Ogni flotta parte con il tuo clic.'],
+      ['Nessuna richiesta in sottofondo', 'Ogni chiamata di rete passa da un unico controllo. I dati dell\'account si caricano con la pagina, mai a intervalli.'],
+      ['Niente del gioco viene nascosto', 'Pubblicità, Mercante, Shop e piè di pagina restano dove li mette il gioco.'],
+      ['Codice leggibile', 'Il file pubblicato non è minificato, e tutto il codice è su GitHub con licenza MIT.'],
+    ],
+  },
+  privacy: {
+    h2: 'I tuoi dati restano nel browser',
+    text:
+      'Tutto quello che Future salva sta nella memoria del tuo browser. Non c\'è un server di Future e non ci sono statistiche d\'uso. Backup e ripristino usano un file che salvi tu.',
+    optional: 'Poche chiamate vanno altrove, e le vedi tutte:',
+    items: [
+      ['L\'API pubblica del tuo universo', 'I file pubblici del tuo universo. Non viene inviato niente di tuo.'],
+      ['PTRE', 'Le classifiche del tuo universo. Con una chiave di team, solo i rapporti che scegli di condividere.'],
+      ['OStats Sync', 'Solo dopo che colleghi il tuo account OStats (userscript).'],
+    ],
+    link: 'Leggi l\'informativa completa',
+  },
+  install: {
+    h2: 'Si installa in un minuto',
+    steps: [
+      ['Installa Tampermonkey', 'L\'estensione del browser che esegue gli userscript, per Chrome, Firefox, Edge e altri.'],
+      ['Installa Future da Greasy Fork', 'Premi Installa sulla sua pagina. Gli aggiornamenti arrivano da soli.'],
+      ['Apri OGame', 'Future compare alla pagina successiva, e una breve visita guidata mostra ogni parte.'],
+    ],
+    tm: 'Scarica Tampermonkey',
+    ext_h: 'Preferisci un\'estensione?',
+    ext:
+      'Future per Chrome e Firefox è in revisione sugli store. I link compariranno qui appena verrà approvata.',
+  },
+  faq: {
+    h2: 'Domande e risposte',
+    items: [
+      [
+        'Future è consentito?',
+        'Future è costruito secondo le regole del team di OGame per i tool ed è stato inviato al team per la revisione (toleration). In attesa della risposta, usalo a tua discrezione.',
+      ],
+      ['Gioca al posto mio?', 'No. Future prepara i moduli e compila i campi; Invia lo premi tu. Un clic o un tasto fa al massimo un\'azione di gioco.'],
+      ['È gratis?', 'Sì: gratis, senza pubblicità, open source con licenza MIT. Se ti è utile, puoi offrire un caffè all\'autore su Ko-fi.'],
+      [
+        'Su quali browser funziona?',
+        'Lo userscript funziona in qualsiasi browser desktop con Tampermonkey ed è provato su Chrome e Firefox. L\'estensione richiede Chrome 111 o Firefox 140 e successivi.',
+      ],
+      ['Funziona sul telefono?', 'Future ha una barra per il touch pensata per il telefono. Serve un browser mobile che esegua gli userscript di Tampermonkey.'],
+      [
+        'In che lingue e su quali server?',
+        'L\'interfaccia è in italiano, inglese, francese e tedesco. Future legge numeri e dati del gioco, non i suoi testi, quindi funziona in ogni comunità; è provato su server italiani e inglesi.',
+      ],
+      [
+        'Posso portare i miei dati su un altro browser?',
+        'Sì. Impostazioni › Dati salva un file di backup; ripristinalo nell\'altro browser o nell\'estensione. I dati non si spostano da soli.',
+      ],
+      [
+        'Usavo OGLight. Posso portare i miei dati?',
+        'Sì. Esporta i dati da OGLight, poi importa il file in Impostazioni › Dati: giocatori segnati, posizioni in galassia e statistiche giornaliere passano in Future, e quello che Future ha già resta.',
+      ],
+      ['Come arrivano gli aggiornamenti?', 'Tampermonkey controlla da solo le nuove versioni su Greasy Fork, e gli store aggiornano l\'estensione.'],
+      ['Hai trovato un errore?', 'Segnalalo su GitHub Issues, con cosa hai fatto e cosa hai visto.'],
+    ],
+  },
+  close: {
+    h2: 'Pianifica la prossima mossa',
+    text: 'Gratis, open source e senza pubblicità.',
+    kofi: 'Sostieni su Ko-fi',
+  },
+  footer: {
+    github: 'Codice su GitHub',
+    issues: 'Segnala un problema',
+    privacy: 'Informativa privacy',
+    licence: 'Licenza MIT',
+    legal: 'Future non è realizzato, gestito o approvato da Gameforge o dal team di OGame. OGame è un marchio di Gameforge.',
+    credit: 'Realizzato da Nicola Galassi.',
+  },
+  tabs_label: 'Schermate',
+  open_full: 'Apri l\'immagine a grandezza piena',
+};

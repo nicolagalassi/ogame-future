@@ -19,7 +19,8 @@
     "dev:shot": "node scripts/dev-browser.mjs shot",
     "dev:tabs": "node scripts/dev-browser.mjs tabs",
     "check:push": "npm run check && node scripts/constraints.mjs audit && (git diff --quiet HEAD -- dist/future.user.js || (echo 'check:push: dist/future.user.js ricostruito non è quello del commit: fai il commit del build prima del push' && exit 1))",
-    "hooks": "node scripts/constraints.mjs install-hook"
+    "hooks": "node scripts/constraints.mjs install-hook",
+    "site:build": "node site/build.mjs"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.0",
