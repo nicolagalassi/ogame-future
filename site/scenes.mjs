@@ -5,16 +5,84 @@
 //   '.sel@2'                third match
 //   'win:host-id .sel@n'    inside a Future window's shadow root
 //   'a || b'                the first spec that finds something
-// clip: the shot is `at`'s width, from `top` (default: `at`'s top) to `bottom` (default: `at`'s bottom), `pad` above and below.
+// clip: the shot is `at`'s width (or the box around every `union` element, `side` more on each side), from `top`
+// (default: its top) to `bottom` (default: its bottom), `pad` above and below.
+// points: the steps of the tool's guide for that section (tour.<guide>.<n>, keyed by n). extra: further points with
+// their own words, [title key, text keys]: i18n strings of the tool, never written here (the build refuses a
+// missing key or a string with a {placeholder}). A section's first scene carries its guide; the others
+// (`tour: false`) follow under their own `title` key.
+// open: clicked in order once the page is loaded (a Future window, a tab inside it). hover: the pointer rests there.
+// ready: a selector to wait for (a part Future draws late), `nudge` run meanwhile. prep: an expression run before the shot. check: one that must be true. blur: a selector blurred in the shot (other players).
 // tips: [label key, hint key, settings section key]: the setting that tunes that point, from the settings page's own
 // rows (label, explanation, section), shown as «Settings › section › label: explanation».
 // `optional`: the element may be missing on the account (touch bar on a desktop, an empty plan): the step stays
 // in the list without a marker. Any other missing or zero-size element stops the capture.
 //
 // LIVE ACCOUNT: capture only navigates, opens Future windows and hovers. Never list a button that acts on the
-// game (Sync, missions, Bring all, Plan, Next/Send, Scan, merchant, delete, reset, import, export, toggles).
+// game (Sync, missions, Bring all, Plan, Next/Send, Scan, merchant, delete, reset, import, export, toggles), nor
+// one that changes what Future remembers (flags, bells, plan rows). The inbox is left alone: opening it marks mail read.
 
 export const SCENES = [
+  {
+    id: 'board',
+    guide: 'board',
+    url: '/game/index.php?page=ingame&component=overview',
+    clip: { union: ['#fut-dock', '.fut-toolbar', '#rechts'], pad: 12, side: 12 },
+    points: {
+      1: { at: '.fut-toolbar > button.fut-cell@0' },
+      2: { at: '.fut-toolbar > button.fut-cell@1' },
+      3: { at: '#planetList .fut-current || #planetList .smallplanet' },
+      4: { at: '.fut-tool-sync' },
+      5: { at: '.fut-tool-settings' },
+      6: { at: '#fut-dock section.card@0', tips: [['settings.dockView', 'settings.dockViewHint', 'settings.section.menu']] },
+      7: { at: '#fut-dock section.card@1' },
+      8: { at: '#fut-touchbar', optional: true, tips: [['settings.touch', 'settings.touchHint', 'settings.section.keys']] },
+    },
+  },
+  {
+    id: 'planetcard',
+    guide: 'board',
+    tour: false,
+    title: 'settings.cardGroup',
+    url: '/game/index.php?page=ingame&component=overview',
+    hover: '#planetList .smallplanet@8',
+    clip: { union: ['#fut-planet-card', '#rechts'], pad: 12, side: 12 },
+    extra: [
+      { at: '#fut-planet-card', title: 'settings.cardGroup', text: ['settings.cardHint'], tips: [['settings.cardParts', 'settings.cardPartsHint', 'settings.section.menu']] },
+      { at: '#planetList .fut-age', title: 'settings.age', text: ['planetMenu.age'] },
+      { at: '.fut-totals', title: 'settings.totals', text: ['settings.totalsHint'] },
+    ],
+  },
+  {
+    id: 'dashboard',
+    guide: 'dashboard',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-toolbar > button.fut-cell@0'],
+    clip: { at: 'win:fut-dashboard .panel' },
+    points: {
+      1: { at: 'win:fut-dashboard [data-tab="investments"]' },
+      2: { at: 'win:fut-dashboard [data-tab="history"]' },
+      3: { at: 'win:fut-dashboard [data-tab="mines"]' },
+    },
+    extra: [
+      { at: 'win:fut-dashboard .card@1', title: 'dash.moves', text: ['dash.movesHint'] },
+      { at: 'win:fut-dashboard .card@3', title: 'dash.queuesTitle', text: ['dash.queuesHint'] },
+    ],
+  },
+  {
+    id: 'scrap',
+    guide: 'dashboard',
+    tour: false,
+    title: 'dash.tab.scrap',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="scrap"]'],
+    clip: { at: 'win:fut-dashboard .panel' },
+    extra: [
+      { at: 'win:fut-dashboard .scrap-group@0', title: 'dash.scrapFrom', text: ['dash.scrapIntro'] },
+      { at: 'win:fut-dashboard .scrap-group@2', title: 'dash.scrapRate', text: ['dash.scrapHint'] },
+      { at: 'win:fut-dashboard .unit-label@0', title: 'dash.scrapPickAll', text: ['dash.scrapPick'] },
+    ],
+  },
   {
     id: 'fleet',
     guide: 'fleet',
@@ -49,6 +117,78 @@ export const SCENES = [
       },
       8: { at: '.fut-fbar .fut-fread' },
       9: { at: '#fut-touchbar .send', optional: true, tips: [['settings.touch', 'settings.touchHint', 'settings.section.keys']] },
+    },
+  },
+  {
+    id: 'journal',
+    guide: 'journal',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['#fut-dock section.card button.head'],
+    clip: { at: 'win:fut-journal .panel' },
+    points: {
+      1: { at: 'win:fut-journal .tabs@1' },
+      2: { at: 'win:fut-journal .card.hero' },
+      3: { at: 'win:fut-journal .card-head' },
+    },
+  },
+  {
+    id: 'orion',
+    guide: 'orion',
+    tour: false,
+    url: '/game/index.php?page=ingame&component=orion&tab=scanner',
+    ready: '.fut-or-box',
+    // Future redraws Orion on page changes: an empty comment in the results is one, and changes nothing else.
+    nudge: "document.querySelector('#scannerResultHolder')?.append(document.createComment(''))",
+    clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-top', pad: 12 },
+    extra: [
+      { at: '.fut-or-head', title: 'orion.boxTitle', text: ['orion.sub'] },
+      { at: '.fut-or-box .fut-or-sw', title: 'orion.kHeld', text: ['orion.toggleHint'] },
+      { at: '.fut-or-sort', title: 'orion.sortLabel', text: ['orion.sortHint'] },
+    ],
+  },
+  {
+    id: 'galaxy',
+    guide: 'galaxy',
+    // The system of the planet in view (no deuterium spent). Rows of other players are marked, then blurred;
+    // the account's own rows stay readable.
+    url: '/game/index.php?page=ingame&component=galaxy',
+    ready: '.fut-g-name',
+    prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => { if (!r.querySelector('.cellPlayerName')?.textContent.includes('Dalinar')) r.classList.add('fut-shot-other'); })",
+    blur: '#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellPlayerName, .cellAlliance)',
+    clip: { at: '#galaxyContent', top: '#galaxyHeader', pad: 8 },
+    points: {
+      0: { at: '#fut-galaxy-bar' },
+      1: { at: '.fut-mk-flag.on || .fut-mk-flag' },
+      2: { at: '.fut-g-name' },
+      3: { at: '.fut-g-rank' },
+      4: { at: '.fut-g-dval' },
+    },
+  },
+  {
+    id: 'tech',
+    guide: 'tech',
+    url: '/game/index.php?page=ingame&component=supplies&openTech=1',
+    wait: 1000,
+    clip: { at: '#technologydetails', pad: 8 },
+    points: {
+      0: { at: '.fut-tp-plan' },
+      1: { at: '.fut-tp-stepper' },
+      2: { at: '.fut-tp' },
+    },
+  },
+  {
+    id: 'settings',
+    guide: 'settings',
+    // The first page (Look): no key, team or OStats field in the shot.
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-tool-settings'],
+    clip: { at: 'win:fut-settings-window .panel' },
+    points: {
+      1: { at: 'win:fut-settings-window .page .row', optional: true },
+      2: { at: 'win:fut-settings-window .item[data-section="bodies"]' },
+      3: { at: 'win:fut-settings-window .item[data-section="keys"]' },
+      4: { at: 'win:fut-settings-window .item[data-section="data"]' },
+      5: { at: 'win:fut-settings-window .item[data-section="guide"]' },
     },
   },
 ];

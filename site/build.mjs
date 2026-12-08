@@ -287,52 +287,74 @@ function tip(lang, [label, hint, section]) {
   return `<p class="g-tip"><span>${esc(dict['tour.name.settings'])} › ${esc(dict[section])} › ${esc(dict[label])}</span> ${esc(dict[hint])}</p>`;
 }
 
+/** A string of the tool for a point of a scan: a missing key or a {placeholder} stops the build. */
+function word(lang, key) {
+  const v = I18N[lang][key];
+  if (v === undefined) throw new Error(`scan: ${lang} has no ${key}`);
+  if (/\{\w+\}/.test(v)) throw new Error(`scan: ${lang} ${key} has a {placeholder}`);
+  return v;
+}
+
 /**
- * A guide section built on a scan: the shot with one marker per point it measured, and the full list of steps
- * (complete without JavaScript). site.js turns it live: a marker or a list title selects its point.
+ * The points of a scene: its section's guide steps (tour.<id>.<n>) unless `tour: false`, then its extra points.
+ * Points with a marker come first; a step the shot could not show (no touch bar on a desktop) goes last, unnumbered
+ * on the shot but complete in the list.
  */
-function scanSection(t, sec, scene, steps, intro) {
-  const g = t.guide;
-  const dict = I18N[t.lang];
+function scanItems(t, scene, steps) {
   const scan = SCANS[scene.id];
-  const title = dict[`tour.name.${sec.id}`];
-  const items = steps.map((st, i) => ({ ...st, num: i + 1, at: scan.points[st.n], tips: scene.points[st.n]?.tips ?? [] }));
+  const tour = scene.tour === false ? [] : steps.map((st) => ({ ...st, at: scan.points[st.n], tips: scene.points?.[st.n]?.tips ?? [] }));
+  const extra = (scene.extra ?? []).map((x, i) => ({
+    title: word(t.lang, x.title),
+    paras: x.text.map((k) => word(t.lang, k)),
+    at: scan.points[`x${i + 1}`],
+    tips: x.tips ?? [],
+  }));
+  const all = [...tour, ...extra];
+  return [...all.filter((it) => it.at), ...all.filter((it) => !it.at)].map((it, i) => ({ ...it, num: i + 1 }));
+}
+
+/**
+ * One scan: the shot with one marker per point it measured, and the full list of points (complete without
+ * JavaScript). site.js turns it live: a marker or a list title selects its point. `sub`: a further scan of the
+ * section, under its own h3.
+ */
+function scanBlock(t, scene, items, alt, sub) {
+  const g = t.guide;
+  const scan = SCANS[scene.id];
+  const hx = sub ? 'h4' : 'h3';
   const markers = items
     .filter((it) => it.at)
-    .map((it) => `<button type="button" class="hs" data-p="${it.num}" data-r="${it.at.join(',')}" aria-label="${esc(`${it.num} · ${it.title}`)}" aria-controls="${sec.id}-p${it.num}">${it.num}</button>`)
+    .map((it) => `<button type="button" class="hs" data-p="${it.num}" data-r="${it.at.join(',')}" aria-label="${esc(`${it.num} · ${it.title}`)}" aria-controls="${scene.id}-p${it.num}">${it.num}</button>`)
     .join('');
   const list = items
     .map(
-      (it) => `<li id="${sec.id}-p${it.num}" data-p="${it.num}"${it.at ? '' : ' class="is-off"'}>
-        <h3><button type="button" class="scan-pick" data-p="${it.num}"${it.at ? '' : ' disabled'}><span class="scan-num">${it.num}</span>${esc(it.title)}</button></h3>
+      (it) => `<li id="${scene.id}-p${it.num}" data-p="${it.num}"${it.at ? '' : ' class="is-off"'}>
+        <${hx}><button type="button" class="scan-pick" data-p="${it.num}"${it.at ? '' : ' disabled'}><span class="scan-num">${it.at ? it.num : '·'}</span>${esc(it.title)}</button></${hx}>
         <div class="scan-text">${it.paras.map((p) => `<p>${esc(p)}</p>`).join('')}${it.tips.map((tp) => tip(t.lang, tp)).join('')}</div>
       </li>`,
     )
     .join('');
-  return `
-    <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
-      <h2 id="h-${sec.id}">${esc(title)}</h2>
-      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}
+  return `${sub ? `
+      <h3 class="scan-sub" id="${scene.id}">${esc(sub)}</h3>` : ''}
       <div class="scan" data-of="${esc(g.scan.of)}" data-prev="${esc(g.scan.prev)}" data-next="${esc(g.scan.next)}" data-close="${esc(g.scan.close)}">
         <p class="scan-hint">${esc(g.scan.hint)}</p>
         <div class="scan-shot">
           <div class="scan-frame">
             <div class="scan-stage">
-              <img src="/img/scan-${scene.id}.webp" width="${scan.w}" height="${scan.h}" alt="${esc(`${title}.`)}" loading="lazy" decoding="async">
+              <img src="/img/scan-${scene.id}.webp" width="${scan.w}" height="${scan.h}" alt="${esc(`${alt}.`)}" loading="lazy" decoding="async">
               <div class="scan-dim" aria-hidden="true"><div class="scan-focus"></div></div>
               ${markers}
             </div>
           </div>
         </div>
         <ol class="scan-list">${list}</ol>
-      </div>
-    </section>`;
+      </div>`;
 }
 
 function guidePage(t, other) {
   const g = t.guide;
   const dict = I18N[t.lang];
-  const name = (id) => dict[`tour.name.${id}`];
+  const name = (id) => g.sections.find((sec) => sec.id === id)?.title ?? dict[`tour.name.${id}`];
   const first = ['sync', 'fleetsave', 'mainShip', 'plan', 'journal'];
   const toc = [['first', g.first], ...g.sections.map((sec) => [sec.id, name(sec.id)])]
     .map(([id, label]) => `<li><a href="#${id}">${esc(label)}</a></li>`)
@@ -343,19 +365,28 @@ function guidePage(t, other) {
       // A first step named like the section ("The Fleet page", "Dashboard") is its introduction, not a row.
       const title0 = steps[0]?.title.toLowerCase() ?? '';
       const intro = title0.includes(name(sec.id).toLowerCase()) ? steps.shift().paras : [];
-      const scene = SCENES.find((sc) => sc.guide === sec.id && SCANS[sc.id]);
-      if (scene) return scanSection(t, sec, scene, steps, intro);
-      const rows = steps
-        .map(({ title, paras }) => `<div><dt>${esc(title)}</dt><dd>${paras.map((p) => `<p>${esc(p)}</p>`).join('')}</dd></div>`)
-        .join('');
-      const shot = sec.img
-        ? `<figure class="shot g-shot shot-${sec.img}"><a href="/img/${sec.img}.webp" title="${esc(t.open_full)}">${img(sec.img, `${name(sec.id)}.`)}</a></figure>`
-        : '';
+      const scenes = SCENES.filter((sc) => sc.guide === sec.id && SCANS[sc.id]);
+      const main = scenes.find((sc) => sc.tour !== false);
+      let body;
+      if (main) body = scanBlock(t, main, scanItems(t, main, steps), name(sec.id));
+      else {
+        const rows = steps
+          .map(({ title, paras }) => `<div><dt>${esc(title)}</dt><dd>${paras.map((p) => `<p>${esc(p)}</p>`).join('')}</dd></div>`)
+          .join('');
+        body = rows ? `
+      <dl class="g-steps">${rows}</dl>` : '';
+        if (sec.img && !scenes.length)
+          body += `<figure class="shot g-shot shot-${sec.img}"><a href="/img/${sec.img}.webp" title="${esc(t.open_full)}">${img(sec.img, `${name(sec.id)}.`)}</a></figure>`;
+      }
+      // Further scans of the section (the planet card, the scrap merchant): their own title, their own points.
+      for (const sc of scenes.filter((x) => x.tour === false)) {
+        const sub = sc.title ? word(t.lang, sc.title) : '';
+        body += scanBlock(t, sc, scanItems(t, sc, steps), sub || name(sec.id), sub);
+      }
       return `
     <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
       <h2 id="h-${sec.id}">${esc(name(sec.id))}</h2>
-      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}
-      <dl class="g-steps">${rows}</dl>${shot}
+      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}${body}
     </section>`;
     })
     .join('');

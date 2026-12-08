@@ -399,7 +399,8 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .scan-list { list-style: none; margin: 32px 0 0; padding: 0; max-width: 52em; }
 .scan-list li { padding: 20px 0; border-top: 1px solid var(--line); }
 .scan-list li:last-child { border-bottom: 1px solid var(--line); }
-.scan-list h3 { font: 600 19px/1.25 var(--display); }
+.scan-list h3, .scan-list h4 { font: 600 19px/1.25 var(--display); }
+.scan-sub { margin-top: 64px; font: 600 24px/1.2 var(--display); }
 .scan-pick { display: flex; align-items: baseline; gap: 12px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
 .scan-num { min-width: 20px; color: var(--label); font-variant-numeric: tabular-nums; }
 .scan-text { margin: 8px 0 0 32px; color: var(--text-2); }

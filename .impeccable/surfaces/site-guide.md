@@ -18,3 +18,10 @@ Later: a short video per section may join the scan; nothing is reserved for it n
 
 Same world as the home page (navy, orbit grid, pawn yellow only for install, the current contents item and the selected scan point, Barlow Semi Condensed headings, system sans body). Quieter than home: no hero shot, no entrance motion; measure 65-75ch; rows separated by hairlines like the rules list.
 Scan markers: small numbered rings in label grey, numbered like their list rows (the same numbers, nowhere else); no pulsing, no looping motion. Selection moves the brackets in about 220ms ease-out; under reduced motion it jumps. The list is complete without JavaScript; markers are buttons with visible focus. On phones the list drives: selecting a point pans the scan (shown larger than the screen, scrollable) to it.
+
+Scans per section (2026-12-08): a section may hold several scans. The first carries the tool's own guide for that
+section; further ones (planet card, scrap merchant) sit under an h3 with their own points. Every point's words are
+strings of the tool (src/i18n), never written for the site. Points with a marker come first; a point the shot cannot
+show stays in the list, unnumbered. A shot is shown at most at its own size; on phones it is about 90% of it, panned.
+Other players' names, planets and alliances are blurred in every scan; the account's own rows stay readable.
+

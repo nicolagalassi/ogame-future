@@ -36,8 +36,8 @@ const ev = async (expr) => {
   return r.result?.result?.value;
 };
 
-/** In the page: the element a find spec names, as a page-coordinate rect, or null. */
-const FIND = `(spec) => {
+/** In the page: the element a find spec names, or null. */
+const EL = `(spec) => {
   for (const one of spec.split('||').map((s) => s.trim())) {
     const [path, nth = '0'] = one.split('@');
     let el;
@@ -48,10 +48,25 @@ const FIND = `(spec) => {
     if (!el) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
-    return { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height };
+    return el;
   }
   return null;
 }`;
+/** The same element as a page-coordinate rect. */
+const FIND = `(spec) => { const el = (${EL})(spec); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height }; }`;
+
+/** Every animation at its end state, in the page and in each Future window: a background tab does not run them,
+ *  and a window would be caught half transparent. */
+const STILL = `(() => {
+  const css = '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; }';
+  for (const root of [document, ...[...document.querySelectorAll('*')].map((e) => e.shadowRoot).filter(Boolean)]) {
+    if (root.querySelector?.(':scope > style[data-still], style[data-still]')) continue;
+    const s = document.createElement('style');
+    s.dataset.still = '';
+    s.textContent = css;
+    (root === document ? document.head : root).append(s);
+  }
+})()`;
 
 const outDir = mkdtempSync(join(tmpdir(), 'future-scan-'));
 const scansFile = join(ROOT, 'scans.json');
@@ -70,23 +85,47 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   for (let i = 0; i < 80 && !events.some((e) => e.method === 'Page.loadEventFired'); i++) await sleep(250);
   await sleep(3000);
   await send('Page.bringToFront');
+  await ev(STILL);
+  if (scene.wait) await sleep(scene.wait);
+  // `ready`: a Future part drawn late (Orion's box waits for the game's own redraws): wait for it, nudging the
+  // viewport once in a while so the page lays itself out again.
+  for (let i = 0; scene.ready && i < 30 && !(await ev(`!!document.querySelector(${JSON.stringify(scene.ready)})`)); i++) {
+    if (scene.nudge && i % 2 === 1) await ev(scene.nudge);
+    if (i % 4 === 3) {
+      await send('Emulation.setDeviceMetricsOverride', { width: W - 8, height: H, deviceScaleFactor: 1, mobile: false });
+      await sleep(300);
+      await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: false });
+    }
+    await sleep(1000);
+  }
+  // Opens a Future window or tab: a plain click on the element itself, so it works inside a shadow root too.
   for (const spec of scene.open ?? []) {
-    const ok = await ev(`(() => { const r = (${FIND})(${JSON.stringify(spec)}); if (!r) return false; const p = document.elementFromPoint(r.x - scrollX + r.w / 2, r.y - scrollY + r.h / 2); (p?.closest('button,a') ?? p)?.click(); return true; })()`);
+    const ok = await ev(`(() => { const el = (${EL})(${JSON.stringify(spec)}); el?.click(); return !!el; })()`);
     if (!ok) throw new Error(`${scene.id}: nothing to open at ${spec}`);
     await sleep(2500);
   }
   if (scene.hover) {
     const r = await ev(`(${FIND})(${JSON.stringify(scene.hover)})`);
     if (!r) throw new Error(`${scene.id}: nothing to hover at ${scene.hover}`);
-    await ev(`scrollTo(0, ${Math.max(0, r.y - 200)})`);
+    if (r.y + r.h > H) await ev(`scrollTo(0, ${r.y - 200})`);
     const y = await ev('scrollY');
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.y - y + r.h / 2 });
     await sleep(1500);
   }
+  // Again, for the windows just opened (their shadow roots).
+  await ev(STILL);
+  await sleep(300);
+  if (scene.prep) await ev(scene.prep);
+  if (scene.check && !(await ev(scene.check))) throw new Error(`${scene.id}: check failed (${scene.check})`);
   if (scene.blur) await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${scene.blur} { filter: blur(5px) !important; }`)}; document.head.append(s); })()`);
 
-  const area = await ev(`(${FIND})(${JSON.stringify(scene.clip.at)})`);
-  if (!area) throw new Error(`${scene.id}: no clip element ${scene.clip.at}`);
+  // `union`: the box around several elements (the menu and the journal under the game's menu, say).
+  let area = null;
+  for (const spec of scene.clip.union ?? [scene.clip.at]) {
+    const r = await ev(`(${FIND})(${JSON.stringify(spec)})`);
+    if (!r) throw new Error(`${scene.id}: no clip element ${spec}`);
+    area = area ? { x: Math.min(area.x, r.x), y: Math.min(area.y, r.y), w: Math.max(area.x + area.w, r.x + r.w) - Math.min(area.x, r.x), h: Math.max(area.y + area.h, r.y + r.h) - Math.min(area.y, r.y) } : r;
+  }
   const pad = scene.clip.pad ?? 0;
   let top = area.y;
   if (scene.clip.top) {
@@ -100,11 +139,13 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     if (!b) throw new Error(`${scene.id}: no clip bottom ${scene.clip.bottom}`);
     bottom = b.y + b.h;
   }
+  const side = scene.clip.side ?? 0;
   // `pad` is vertical only: sideways the shot keeps the element's own edges, without the game around it.
-  const clip = { x: Math.round(area.x), y: Math.round(top - pad), width: Math.round(area.w), height: Math.round(bottom - top + pad), scale: 1 };
+  const clip = { x: Math.round(area.x - side), y: Math.round(top - pad), width: Math.round(area.w + 2 * side), height: Math.round(bottom - top + 2 * pad), scale: 1 };
 
   const points = {};
-  for (const [n, p] of Object.entries(scene.points)) {
+  const all = [...Object.entries(scene.points ?? {}), ...(scene.extra ?? []).map((p, i) => [`x${i + 1}`, p])];
+  for (const [n, p] of all) {
     const r = await ev(`(${FIND})(${JSON.stringify(p.at)})`);
     if (!r) {
       if (p.optional) continue;
@@ -121,9 +162,9 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   execFileSync('cwebp', ['-quiet', '-q', '84', png, '-o', join(ROOT, 'public', 'img', `scan-${scene.id}.webp`)]);
   scans[scene.id] = { w: clip.width, h: clip.height, points };
   console.log(`${scene.id}: ${clip.width}x${clip.height}, ${Object.keys(points).length} points`);
+  writeFileSync(scansFile, `${JSON.stringify(scans, null, 2)}\n`);
 }
 
 await send('Emulation.clearDeviceMetricsOverride');
 await send('Emulation.setEmulatedMedia', { features: [] });
-writeFileSync(scansFile, `${JSON.stringify(scans, null, 2)}\n`);
 ws.close();

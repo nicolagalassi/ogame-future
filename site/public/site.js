@@ -64,10 +64,15 @@ for (const scan of document.querySelectorAll('.scan')) {
   const markers = [...scan.querySelectorAll('.hs')];
   const order = markers.map((m) => m.dataset.p);
   const rect = (p) => scan.querySelector(`.hs[data-p="${p}"]`).dataset.r.split(',').map(Number);
+  // The shot at most at its own size (CSS pixels of the game); on a phone wider than the screen, and panned.
+  const natural = Number(stage.querySelector('img').getAttribute('width'));
+  shot.style.maxWidth = `${natural}px`;
+  const fit = () => { stage.style.width = wide.matches ? '' : `${natural < 600 ? natural : Math.round(Math.max(600, natural * 0.9))}px`; };
+  fit();
   for (const m of markers) {
     const [x, y, w] = m.dataset.r.split(',').map(Number);
     // On a small element (a 20px mark) the number would cover it: it sits just left of it instead.
-    m.style.left = (w / 100) * 760 < 48 ? `calc(${x}% - 20px)` : `${x}%`;
+    m.style.left = (w / 100) * natural < 48 ? `calc(${x}% - 20px)` : `${x}%`;
     m.style.top = `${y}%`;
     m.setAttribute('aria-pressed', 'false');
   }
@@ -130,7 +135,7 @@ for (const scan of document.querySelectorAll('.scan')) {
     card.replaceChildren();
     const count = document.createElement('p');
     count.className = 'scan-count';
-    count.textContent = `${p} ${scan.dataset.of} ${item.parentElement.children.length}`;
+    count.textContent = `${p} ${scan.dataset.of} ${order.length}`;
     const title = document.createElement('h4');
     title.textContent = item.querySelector('.scan-pick').lastChild.textContent;
     const nav = document.createElement('div');
@@ -150,7 +155,7 @@ for (const scan of document.querySelectorAll('.scan')) {
   for (const m of markers) m.addEventListener('click', () => pick(m.dataset.p, 'marker'));
   for (const b of scan.querySelectorAll('.scan-pick:not(:disabled)')) b.addEventListener('click', () => pick(b.dataset.p, 'list'));
   scan.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { const p = current; pick(null); scan.querySelector(`.hs[data-p="${p}"]`).focus(); } });
-  wide.addEventListener('change', () => current && place(rect(current)));
+  wide.addEventListener('change', () => { fit(); if (current) place(rect(current)); });
   window.addEventListener('resize', () => current && wide.matches && place(rect(current)));
   scan.classList.add('is-live');
 }
