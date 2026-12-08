@@ -1633,18 +1633,19 @@ function sendPanel(
       const here = have[String(id)] ?? 0;
       const alone = cargoMix(amount, [id], stock);
       const going = lit.includes(id) ? (mix.ships[id] ?? 0) : (alone.ships[id] ?? 0);
-      // None here: how many it would take, in red (Nicola, 2026-12-08: to know at once what to build or bring).
-      const need = here ? 0 : alone.missing;
-      const shown = here ? going : need;
+      // Not enough (or none) here: the whole count it would take, in red, not the ones there are (Nicola, 2026-12-08
+      // and 2026-12-09: to know at once what to build or bring). Lit, the mix as a whole falls short: on the last lit.
+      const missing = lit.includes(id) ? (id === lit.at(-1) ? mix.missing : 0) : alone.missing;
+      const shown = going + missing;
       // From 100.000 up the count goes short (829,8k, 3,3M): the whole one spilled out of the 48px tile (Nicola,
       // 2026-12-09); the exact number stays in the tooltip.
       const big = shown >= 100_000;
-      n.textContent = here || need ? `×${big ? formatUnits(shown, o.locale) : shown.toLocaleString(o.locale)}` : '0';
-      if (need) n.title = t('fleet.send.cargoNone', { n: need.toLocaleString(o.locale) });
-      else if (big) n.title = `×${shown.toLocaleString(o.locale)}`;
+      const whole = shown.toLocaleString(o.locale);
+      n.textContent = shown ? `×${big ? formatUnits(shown, o.locale) : whole}` : '0';
+      if (missing) n.title = here ? t('fleet.send.cargoShort', { have: here.toLocaleString(o.locale), n: whole }) : t('fleet.send.cargoNone', { n: whole });
+      else if (big) n.title = `×${whole}`;
       else n.removeAttribute('title');
-      // Short: alone it cannot carry everything; lit, the mix as a whole cannot (marked on the last lit).
-      n.parentElement?.classList.toggle('short', lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
+      n.parentElement?.classList.toggle('short', missing > 0);
       n.parentElement?.classList.toggle('none', !here);
     }
   };

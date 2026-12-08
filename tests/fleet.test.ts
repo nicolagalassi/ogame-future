@@ -1819,8 +1819,14 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     expect(tile.classList.contains('none')).toBe(true);
     expect(tile.querySelector('.n')?.textContent).toBe('×22');
     expect(tile.querySelector('.n')?.getAttribute('title')).toBe('fleet.send.cargoNone');
-    // A ship that is here keeps its plain count, without the note.
-    expect(doc.querySelector('.fut-fcl[data-ship="202"] .n')?.hasAttribute('title')).toBe(false);
+    // Here but not enough (50 small cargo for 440): the whole count it would take, in red, with how many there are.
+    const small = doc.querySelector<HTMLElement>('.fut-fcl[data-ship="202"]')!;
+    expect(small.classList.contains('short')).toBe(true);
+    expect(small.querySelector('.n')?.textContent).toBe('×440');
+    expect(small.querySelector('.n')?.getAttribute('title')).toBe('fleet.send.cargoShort');
+    // 100 large cargo here for 110: short as well, the whole count.
+    const large = doc.querySelector<HTMLElement>('.fut-fcl[data-ship="203"]')!;
+    expect(large.querySelector('.n')?.textContent).toBe('×110');
     delete win.fleetDispatcher;
   });
 
@@ -1830,7 +1836,7 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     const fd = fakeDispatcher({
       metalOnPlanet: 80_000_000_000,
       fleetHelper: { shipsData: { 203: { cargoCapacity: 25_000 }, 202: { cargoCapacity: 500 }, 219: { cargoCapacity: 10_000 } } },
-      shipsOnPlanet: [{ id: 202, number: 5_000_000 }],
+      shipsOnPlanet: [{ id: 202, number: 200_000_000 }],
     } as Partial<FleetDispatcher>);
     win.fleetDispatcher = fd;
     renderFleetTools({ doc, store: new Store(new MemoryStore(), 'big'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
@@ -1838,7 +1844,7 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
     await tick();
     const n = (id: number) => doc.querySelector<HTMLElement>(`.fut-fcl[data-ship="${id}"] .n`)!;
-    // Here, more than 100.000 going: short, the whole count on hover.
+    // Here and enough, more than 100.000 going (160M at 500 each): short, the whole count on hover.
     expect(n(202).textContent).toMatch(/^×[\d,]+M$/);
     expect(n(202).title).toMatch(/^×[\d.]+$/);
     // Not here: short too, the note keeps the exact number.

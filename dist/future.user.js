@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.10
+// @version      1.19.11
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2749,6 +2749,7 @@
     "fleet.send.cargoWith": "Prepara con",
     "fleet.send.cargoHint": "accendi una o più navi: la prima si usa per prima, le altre coprono il resto; ogni clic riprepara la flotta (destinazione, missione, carico)",
     "fleet.send.cargoNone": "Nessuna qui: ne servirebbero {n}",
+    "fleet.send.cargoShort": "Qui ne hai {have}: ne servirebbero {n}",
     "fleet.send.noneLit": "Nessuna nave da carico accesa: restano solo le navi scelte a mano",
     "fleet.pickedDest": "Destinazione: {body} · {mission}. Premi Avanti",
     "fleet.defaultAimed": "Missione di default: {mission} verso {body}. Clicca un altro tuo pianeta nel menu per cambiarla",
@@ -4178,6 +4179,7 @@
     "fleet.send.cargoWith": "Prepare with",
     "fleet.send.cargoHint": "light one or more ships: the first is used first, the others cover the rest; each click prepares the fleet again (destination, mission, cargo)",
     "fleet.send.cargoNone": "None here: it would take {n}",
+    "fleet.send.cargoShort": "You have {have} here: it would take {n}",
     "fleet.send.noneLit": "No cargo ship lit: only the ships picked by hand stay",
     "fleet.pickedDest": "Destination: {body} · {mission}. Press Continue",
     "fleet.defaultAimed": "Default mission: {mission} to {body}. Click another of your planets in the menu to change it",
@@ -5607,6 +5609,7 @@
     "fleet.send.cargoWith": "Préparer avec",
     "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
     "fleet.send.cargoNone": "Aucun ici : il en faudrait {n}",
+    "fleet.send.cargoShort": "Vous en avez {have} ici : il en faudrait {n}",
     "fleet.send.noneLit": "Aucun transporteur allumé : seuls les vaisseaux choisis à la main restent",
     "fleet.pickedDest": "Destination : {body} · {mission}. Appuyez sur Continuer",
     "fleet.defaultAimed": "Mission par défaut : {mission} vers {body}. Cliquez une autre de vos planètes dans le menu pour la changer",
@@ -7036,6 +7039,7 @@
     "fleet.send.cargoWith": "Vorbereiten mit",
     "fleet.send.cargoHint": "ein oder mehrere Schiffe einschalten: das erste wird zuerst genutzt, die anderen decken den Rest; jeder Klick bereitet die Flotte neu vor (Ziel, Auftrag, Ladung)",
     "fleet.send.cargoNone": "Keines hier: es bräuchte {n}",
+    "fleet.send.cargoShort": "Hier sind {have}: es bräuchte {n}",
     "fleet.send.noneLit": "Kein Frachter eingeschaltet: nur die von Hand gewählten Schiffe bleiben",
     "fleet.pickedDest": "Ziel: {body} · {mission}. Weiter drücken",
     "fleet.defaultAimed": "Standardauftrag: {mission} nach {body}. Klicke einen anderen deiner Planeten im Menü, um es zu ändern",
@@ -16154,7 +16158,7 @@ input.fut-fin:focus { outline: none; border-color: var(--accent); background: va
 .fut-fcl .n:empty { display: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fcl:hover { border-color: var(--accent); } }
 .fut-fcl:hover .pic { opacity: 1; }
-.fut-fcl.short .n { color: var(--warn); }
+.fut-fcl.short .n { color: var(--neg); }
 .fut-fcl.none { border-style: dashed; }
 .fut-fcl.none .pic { opacity: 0.3; filter: grayscale(1); }
 .fut-fcl.none .n { color: var(--neg); }
@@ -18259,14 +18263,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const here = have[String(id)] ?? 0;
         const alone = cargoMix(amount, [id], stock2);
         const going = lit.includes(id) ? mix.ships[id] ?? 0 : alone.ships[id] ?? 0;
-        const need = here ? 0 : alone.missing;
-        const shown3 = here ? going : need;
+        const missing2 = lit.includes(id) ? id === lit.at(-1) ? mix.missing : 0 : alone.missing;
+        const shown3 = going + missing2;
         const big = shown3 >= 1e5;
-        n.textContent = here || need ? `×${big ? formatUnits(shown3, o.locale) : shown3.toLocaleString(o.locale)}` : "0";
-        if (need) n.title = t("fleet.send.cargoNone", { n: need.toLocaleString(o.locale) });
-        else if (big) n.title = `×${shown3.toLocaleString(o.locale)}`;
+        const whole = shown3.toLocaleString(o.locale);
+        n.textContent = shown3 ? `×${big ? formatUnits(shown3, o.locale) : whole}` : "0";
+        if (missing2) n.title = here ? t("fleet.send.cargoShort", { have: here.toLocaleString(o.locale), n: whole }) : t("fleet.send.cargoNone", { n: whole });
+        else if (big) n.title = `×${whole}`;
         else n.removeAttribute("title");
-        n.parentElement?.classList.toggle("short", lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
+        n.parentElement?.classList.toggle("short", missing2 > 0);
         n.parentElement?.classList.toggle("none", !here);
       }
     };

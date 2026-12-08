@@ -828,6 +828,7 @@
   "fleet.send.cargoWith": "Vorbereiten mit",
   "fleet.send.cargoHint": "ein oder mehrere Schiffe einschalten: das erste wird zuerst genutzt, die anderen decken den Rest; jeder Klick bereitet die Flotte neu vor (Ziel, Auftrag, Ladung)",
   "fleet.send.cargoNone": "Keines hier: es bräuchte {n}",
+  "fleet.send.cargoShort": "Hier sind {have}: es bräuchte {n}",
   "fleet.send.noneLit": "Kein Frachter eingeschaltet: nur die von Hand gewählten Schiffe bleiben",
   "fleet.pickedDest": "Ziel: {body} · {mission}. Weiter drücken",
   "fleet.defaultAimed": "Standardauftrag: {mission} nach {body}. Klicke einen anderen deiner Planeten im Menü, um es zu ändern",

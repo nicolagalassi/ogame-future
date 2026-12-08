@@ -828,6 +828,7 @@
   "fleet.send.cargoWith": "Préparer avec",
   "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
   "fleet.send.cargoNone": "Aucun ici : il en faudrait {n}",
+  "fleet.send.cargoShort": "Vous en avez {have} ici : il en faudrait {n}",
   "fleet.send.noneLit": "Aucun transporteur allumé : seuls les vaisseaux choisis à la main restent",
   "fleet.pickedDest": "Destination : {body} · {mission}. Appuyez sur Continuer",
   "fleet.defaultAimed": "Mission par défaut : {mission} vers {body}. Cliquez une autre de vos planètes dans le menu pour la changer",
