@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.7
+// @version      1.19.8
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -18252,8 +18252,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const alone = cargoMix(amount, [id], stock2);
         const going = lit.includes(id) ? mix.ships[id] ?? 0 : alone.ships[id] ?? 0;
         const need = here ? 0 : alone.missing;
-        n.textContent = here ? `×${going.toLocaleString(o.locale)}` : need ? `×${need.toLocaleString(o.locale)}` : "0";
+        const shown3 = here ? going : need;
+        const big = shown3 >= 1e5;
+        n.textContent = here || need ? `×${big ? formatUnits(shown3, o.locale) : shown3.toLocaleString(o.locale)}` : "0";
         if (need) n.title = t("fleet.send.cargoNone", { n: need.toLocaleString(o.locale) });
+        else if (big) n.title = `×${shown3.toLocaleString(o.locale)}`;
         else n.removeAttribute("title");
         n.parentElement?.classList.toggle("short", lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
         n.parentElement?.classList.toggle("none", !here);

@@ -1824,6 +1824,29 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     delete win.fleetDispatcher;
   });
 
+  it('a big cargo count goes short on its tile, the exact one in its tooltip', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher({
+      metalOnPlanet: 80_000_000_000,
+      fleetHelper: { shipsData: { 203: { cargoCapacity: 25_000 }, 202: { cargoCapacity: 500 }, 219: { cargoCapacity: 10_000 } } },
+      shipsOnPlanet: [{ id: 202, number: 5_000_000 }],
+    } as Partial<FleetDispatcher>);
+    win.fleetDispatcher = fd;
+    renderFleetTools({ doc, store: new Store(new MemoryStore(), 'big'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    await tick();
+    const n = (id: number) => doc.querySelector<HTMLElement>(`.fut-fcl[data-ship="${id}"] .n`)!;
+    // Here, more than 100.000 going: short, the whole count on hover.
+    expect(n(202).textContent).toMatch(/^×[\d,]+M$/);
+    expect(n(202).title).toMatch(/^×[\d.]+$/);
+    // Not here: short too, the note keeps the exact number.
+    expect(n(219).textContent).toMatch(/^×[\d,]+M$/);
+    expect(n(219).title).toBe('fleet.send.cargoNone');
+    delete win.fleetDispatcher;
+  });
+
   it('ships picked by hand go to the moon with the default mission; a click on another body sets it instead', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = page();
