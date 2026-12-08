@@ -13882,7 +13882,7 @@ td.spark-cell { width: 90px; }
   var VIEW_KEY2 = "spy.view";
   var SPY_SHARED_KEY = "spy.shared";
   var COLS = ["age", "act", "coords", "target", "loot", "fleet", "def"];
-  var WIDTH = { age: "40px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
+  var WIDTH = { age: "36px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
   var RIGHT = ["loot", "fleet", "def"];
   var DEFAULT_VIEW = { sort: "loot", desc: true, cols: COLS, hideDefended: false, inactiveOnly: false, open: true };
   var expanded = /* @__PURE__ */ new Set();
@@ -14027,7 +14027,8 @@ td.spark-cell { width: 90px; }
     const here = Number(meta("id")) > 0 ? { id: Number(meta("id")), name: meta("name"), coords: meta("coordinates"), moon: meta("type") === "moon" } : null;
     const baseName = (b) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || "";
     const sendTo = sendTarget(store, spy);
-    const grid2 = `22px ${view2.cols.map((c) => WIDTH[c]).join(" ")} ${sendTo ? 128 : 102}px`;
+    const width = (c) => c === view2.sort && c !== "target" ? `calc(${WIDTH[c]} + 13px)` : WIDTH[c];
+    const grid2 = `22px ${view2.cols.map(width).join(" ")} ${sendTo ? 128 : 102}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const panel = el9("div", "fut-sp");

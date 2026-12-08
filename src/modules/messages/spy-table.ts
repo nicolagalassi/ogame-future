@@ -38,7 +38,7 @@ export const SPY_SHARED_KEY = 'spy.shared';
 /** Columns the player can sort and move; the row number and the actions stay at the ends. */
 export type ColKey = 'age' | 'act' | 'coords' | 'target' | 'loot' | 'fleet' | 'def';
 export const COLS: ColKey[] = ['age', 'act', 'coords', 'target', 'loot', 'fleet', 'def'];
-const WIDTH: Record<ColKey, string> = { age: '40px', act: '28px', coords: '74px', target: 'minmax(0, 1fr)', loot: '62px', fleet: '56px', def: '50px' };
+const WIDTH: Record<ColKey, string> = { age: '36px', act: '28px', coords: '74px', target: 'minmax(0, 1fr)', loot: '62px', fleet: '56px', def: '50px' };
 const RIGHT: ColKey[] = ['loot', 'fleet', 'def'];
 
 export interface View {
@@ -257,7 +257,9 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const here: Base | null = Number(meta('id')) > 0 ? { id: Number(meta('id')), name: meta('name'), coords: meta('coordinates'), moon: meta('type') === 'moon' } : null;
   const baseName = (b: Base) => b.name || doc.querySelector(`#planet-${b.id} .planet-name, #planet-${b.id} .moon-name`)?.textContent?.trim() || '';
   const sendTo = sendTarget(store, spy);
-  const grid = `22px ${view.cols.map((c) => WIDTH[c]).join(' ')} ${sendTo ? 128 : 102}px`;
+  // The sorted column also holds the order arrow (10px + 3px gap): it takes that room from the name, the one elastic column.
+  const width = (c: ColKey) => (c === view.sort && c !== 'target' ? `calc(${WIDTH[c]} + 13px)` : WIDTH[c]);
+  const grid = `22px ${view.cols.map(width).join(' ')} ${sendTo ? 128 : 102}px`;
   // The player's own attacks on their way to each target, or flying home from it (stored event list, no call).
   const raids = raidsByPlace(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], now);
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });

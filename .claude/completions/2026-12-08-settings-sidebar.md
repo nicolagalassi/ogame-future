@@ -22,13 +22,15 @@ Branch `claude/settings-sidebar` (da main 1.17.1). Scelte di Nicola dopo l'audit
 ## Non fatto / non verificato (aggiornato dopo il giro su Celestia)
 - Sul telefono le scorciatoie dei gruppi non compaiono; il passo 2 del tour resta al centro nella vista elenco.
 - Riga «di cui in volo» dei totali: misurata su una copia (nessuna flotta in volo al momento), non vista con dati veri.
-- Il rilevatore impeccable segnala ancora colori fuori da DESIGN.md (sfumature delle risorse, rossi degli avvisi: esistevano già) e cifre/icone a 10px nelle griglie della Dashboard e nel cantiere (dentro icone di 40px, lasciate così).
+- Il rilevatore impeccable segnala ancora colori fuori da DESIGN.md (sfumature delle risorse, rossi degli avvisi: esistevano già su main).
+- Testo vero ancora a 10px, già così su main: nomi dei pianeti nella tabella Forme di vita (`.matrix .col-name`, 15 colonne strette), nome di ripiego quando manca l'immagine (`.lv .lv-name`), punteggio d'onore della classifica (`#ranks .honorScore`, elemento del gioco). Non portati a 11px perché nessuno dei due account ha dati delle forme di vita e il ripiego non compare: da vedere prima di cambiarli.
+- Etichette sotto i valori dei riepiloghi di posta (`[data-l]::after`, max 120px con puntini) ora a 11px: viste solo quelle delle spedizioni, corte.
 
 ## Giro su Celestia (spie vere, portale) e ultimo passaggio impeccable + Emil
-- Tabella spie con 33 righe vere, PC e telefono: colonna Età da 36 a 40px (la freccia d'ordine usciva di 3px); al tocco intestazioni alte 32px e bandierina 24px. Dettaglio «Le 6 razzie del giorno» aperto e allineato.
+- Tabella spie con 33 righe vere, PC e telefono: la freccia d'ordine usciva dalla colonna ordinata (Età 3px, Att. 12px, Bottino/Flotta/Difesa 4-9px a sinistra); ora la colonna ordinata riceve 13px presi da Nome, provato ordinando per ogni colonna nei due versi (ordinamento rimesso a Età crescente). Al tocco intestazioni alte 32px e bandierina 24px; ricontrollato dopo: nessun bersaglio nostro sotto 24px. Dettaglio «Le 6 razzie del giorno» aperto e allineato.
 - Totali sotto i pianeti: «di cui in volo» era a 9px (0.92em applicato tre volte), ora 11px sulla riga.
 - Portale aperto su una luna (senza saltare), PC e telefono: barra di Future allineata, interruttore acceso e spento come quello delle Impostazioni; ora scorre in 120ms (prima scattava), pressione 0.97, fermo con riduzione del movimento.
-- impeccable (rilevatore sui 20 file del branch): piccole unità e didascalie portate da 10 a 11px in spedizioni, Orion e suggerimento del Piano; riepiloghi di spedizione riguardati in gioco.
+- impeccable (rilevatore sui 20 file del branch): piccole unità e didascalie portate da 10 a 11px in spedizioni, Orion e suggerimento del Piano; viste in gioco le spedizioni (PC), Orion (PC e telefono) e il suggerimento del Piano (PC, su s808-en).
 
 ## Controllo approfondito (dopo la segnalazione del selettore del fleetsave)
 Nicola ha trovato a occhio il selettore «Tuo pianeta o luna» spostato nella colonna di destra: il primo giro non l'aveva visto. Secondo giro con uno script in pagina (allineamento dei bordi dei controlli, testo tagliato, elementi che escono dal contenitore, sovrapposizioni, testo <11px, simboli di testo usati come icone, bersagli <24px al tocco) su tutte le 12 sezioni, Dashboard, Piano, Diario e 7 pagine del gioco (panoramica, flotta, galassia, posta, risorse, ricerca, cantiere) a 1280 e a 390px, a riposo; aperti a mano: editor del fleetsave, menu del selettore pianeti, riquadro delle bandierine, «Regole» della pagina flotta. Schermate guardate per tutte le sezioni delle Impostazioni (PC e telefono) e per le finestre; non per ogni scheda della Dashboard al telefono.
