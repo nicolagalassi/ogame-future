@@ -41,9 +41,9 @@ const THEME_KNOBS = {
   'panel-fill': 'var(--raised)', 'panel-blur': 'none', 'scrim-blur': 'none', 'band-fill': 'var(--band)', 'zone-fill': 'var(--surface)',
   'heading-glow': 'none', 'heading-mark': 'none', 'act-shadow': 'none', 'page-heading': 'inherit',
   'tabs-pad': '0 14px', 'tab-gap': '2px', 'tab-radius': 'calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0', 'tab-fill': 'var(--band-2)', 'tab-fill-on': 'var(--raised)', 'tab-shadow-on': '0 0 transparent',
-  'row-fill': 'var(--raised)', 'row-line': 'var(--line)', 'row-line-on': 'var(--accent-line)', 'row-shadow': 'none', 'row-shadow-on': 'none',
-  // The body you are on in the planet menu (planet or moon): its fill and its frame, the brightest mark of the list.
-  'body-fill-on': 'color-mix(in srgb, var(--fut-t-signal, #4FD1E8) 18%, transparent)', 'body-ring-on': 'inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent)',
+  'row-fill': 'var(--raised)', 'row-line': 'var(--line)', 'row-shadow': 'none',
+  // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
+  'body-fill-on': 'color-mix(in srgb, var(--accent) 26%, transparent)', 'body-ring-on': 'inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)',
   body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   'display-weight': '600', 'display-stretch': 'condensed', 'display-case': 'revert', 'display-tracking': 'revert',
 } as const;

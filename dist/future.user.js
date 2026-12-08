@@ -8847,12 +8847,10 @@
     "tab-shadow-on": "0 0 transparent",
     "row-fill": "var(--raised)",
     "row-line": "var(--line)",
-    "row-line-on": "var(--accent-line)",
     "row-shadow": "none",
-    "row-shadow-on": "none",
-    // The body you are on in the planet menu (planet or moon): its fill and its frame, the brightest mark of the list.
-    "body-fill-on": "color-mix(in srgb, var(--fut-t-signal, #4FD1E8) 18%, transparent)",
-    "body-ring-on": "inset 0 0 0 1px var(--accent), inset 3px 0 0 var(--accent)",
+    // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
+    "body-fill-on": "color-mix(in srgb, var(--accent) 26%, transparent)",
+    "body-ring-on": "inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)",
     body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     "display-weight": "600",
     "display-stretch": "condensed",
@@ -12782,9 +12780,7 @@ ${face("Future Nunito", nunito_700_default)}`;
     "act-fill-hover": "rgba(34,211,238,0.14)",
     "row-fill": "linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))",
     "row-line": "rgba(234,246,255,0.1)",
-    // The body you are on lit in cyan; the row around it only a pale frame (Nicola, 2026-12-08: the two cyan frames,
-    // row and body, looked alike and the body did not stand out).
-    "row-line-on": "rgba(234,246,255,0.3)",
+    // The body you are on lit in cyan, its one glow besides the tab in use.
     "body-fill-on": "rgba(34,211,238,0.3)",
     "body-ring-on": "inset 0 0 0 2px #22D3EE, inset 4px 0 0 #22D3EE, inset 0 0 12px rgba(34,211,238,0.5)"
   };
@@ -20692,7 +20688,8 @@ ${L} .smallplanet.fut-row {
   width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
   border: 1px solid ${themed("row-line")}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed("row-fill")} !important; box-shadow: ${themed("row-shadow")}; overflow: hidden; box-sizing: border-box;
 }
-${L} .smallplanet.fut-current { border-color: ${themed("row-line-on")}; box-shadow: ${themed("row-shadow-on")}; }
+/* No frame on the row you are on: only the body you are on (planet or moon) is marked (Nicola, 2026-12-08: a frame on the
+   row went round the planet too when the moon was selected, two frames in one colour, and the eye lost which one counted). */
 
 /* Planet: small skin behind name and coords, resources in a column on the right. */
 ${L} a.planetlink {
@@ -20871,7 +20868,7 @@ ${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
   border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--muted), var(--line-strong) 65%, var(--bg)) !important;
 }
 
-/* Selection: the body you are on (planet OR moon) gets a cyan frame and a bar on the left. */
+/* Selection: the body you are on (planet OR moon) gets the theme's accent, a fill and a frame with a bar on the left. */
 ${L} a.planetlink.active, ${L} a.moonlink.active {
   background: ${themed("body-fill-on")} !important; box-shadow: ${themed("body-ring-on")} !important;
 }

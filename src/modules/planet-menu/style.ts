@@ -43,7 +43,8 @@ ${L} .smallplanet.fut-row {
   width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
   border: 1px solid ${themed('row-line')}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed('row-fill')} !important; box-shadow: ${themed('row-shadow')}; overflow: hidden; box-sizing: border-box;
 }
-${L} .smallplanet.fut-current { border-color: ${themed('row-line-on')}; box-shadow: ${themed('row-shadow-on')}; }
+/* No frame on the row you are on: only the body you are on (planet or moon) is marked (Nicola, 2026-12-08: a frame on the
+   row went round the planet too when the moon was selected, two frames in one colour, and the eye lost which one counted). */
 
 /* Planet: small skin behind name and coords, resources in a column on the right. */
 ${L} a.planetlink {
@@ -222,7 +223,7 @@ ${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
   border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--muted), var(--line-strong) 65%, var(--bg)) !important;
 }
 
-/* Selection: the body you are on (planet OR moon) gets a cyan frame and a bar on the left. */
+/* Selection: the body you are on (planet OR moon) gets the theme's accent, a fill and a frame with a bar on the left. */
 ${L} a.planetlink.active, ${L} a.moonlink.active {
   background: ${themed('body-fill-on')} !important; box-shadow: ${themed('body-ring-on')} !important;
 }

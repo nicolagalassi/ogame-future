@@ -4,8 +4,8 @@
  * whole tool changes at once, shadow roots included, and nothing is redrawn. The board (Plancia) sets nothing:
  * it is today's look, the defaults themselves.
  *
- * The row of the current planet keeps the theme's quiet accent line: the frame of the body you are on (planet
- * or moon, in the theme's accent) must stay the brightest mark in the list, as on the board.
+ * The body you are on (planet or moon) is the one mark of the planet list, in the theme's accent: its row has no
+ * frame of its own (`body-fill-on`, `body-ring-on`).
  *
  * Rules for a theme (tests/themes.test.ts checks them):
  * - Dark only: the text Future prints on the game's own panels keeps fixed colours (PAGE_TOKENS), so every
@@ -106,9 +106,8 @@ const NEON: ThemeValues = {
   'tab-mark': '0px', 'tab-shadow-on': '0 0 0 1px #22D3EE, 0 0 12px rgba(34,211,238,0.45)',
   'act-fill': 'transparent', 'act-text': '#7DEBFA', 'act-fill-hover': 'rgba(34,211,238,0.14)',
   'row-fill': 'linear-gradient(90deg, rgba(22,30,72,0.85), rgba(10,12,34,0.85))', 'row-line': 'rgba(234,246,255,0.1)',
-  // The body you are on lit in cyan; the row around it only a pale frame (Nicola, 2026-12-08: the two cyan frames,
-  // row and body, looked alike and the body did not stand out).
-  'row-line-on': 'rgba(234,246,255,0.3)', 'body-fill-on': 'rgba(34,211,238,0.3)',
+  // The body you are on lit in cyan, its one glow besides the tab in use.
+  'body-fill-on': 'rgba(34,211,238,0.3)',
   'body-ring-on': 'inset 0 0 0 2px #22D3EE, inset 4px 0 0 #22D3EE, inset 0 0 12px rgba(34,211,238,0.5)',
 };
 
