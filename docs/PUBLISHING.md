@@ -1,13 +1,13 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-08 (1.17.1). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 650 000 byte
+Stato al 2026-12-08 (1.17.1). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 700 000 byte
 (`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
 riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
 Informativa privacy: `docs/PRIVACY.md`.
 
 ## Nome
 
-- Logo (Nicola, 2026-12-05, sostituisce quello del 2026-12-01): F gialla con orbita su blu notte, piatto, nei colori del tema (oro `#F2D04A`, avorio `#ECE6D6`, fondo `#0F141B`). In `docs/brand/`: `future-logo.png` (icona 1254×1254), `future-logo-320.png`, `future-wordmark.png` (simbolo + scritta, nel README), `future-banner.png` (1280×640 con «for OGame», per l'anteprima social del repository: si carica a mano da Settings → Social preview).
+- Logo (Nicola, 2026-12-05, sostituisce quello del 2026-12-01): F gialla con orbita su blu notte, piatto, nei colori del tema (oro `#F2D04A`, avorio `#ECE6D6`, fondo `#0F141B`). In `docs/brand/`: `future-logo.png` (icona 1254×1254), `future-logo-320.png`, `future-wordmark.png` (simbolo + scritta, nel README), `future-banner.png` (1280×640 con «for OGame», per l'anteprima social del repository: si carica a mano da Settings → Social preview). Il benvenuto nello script usa `src/assets/logo-mark.png`, l'icona ridotta a 128 (2026-12-08: prima era ancora il primo logo, la F argentata).
 
 - Pubblico: «Future for OGame» (README, descrizioni in quattro lingue nell'intestazione, scheda del forum).
 - `@name Future` e `@namespace` (URL del repo) **non cambiano**: sono l'identità dello script in Tampermonkey. Cambiarli
