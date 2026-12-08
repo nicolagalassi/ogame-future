@@ -15,7 +15,7 @@ Branch `claude/spy-table-stale`. Segnalazione di Nicola: spiate cancellate ancor
 ## Prova
 - s808: scheda Spionaggio vuota, 4 righe di 90 h → 0.
 - s284 (Celestia): pagina 6/6 → le 20 spiate oltre 36 h (cancellate nel gioco) escono, le 20 delle pagine 1-5 restano; copia 553311 unita a 548413, la scheda Condivisi non la riporta.
-- `npm run check`: test verdi; resta solo la versione (1.17.1 quando Nicola dice di pubblicare).
+- `npm run check`: test verdi; resta solo la versione (1.17.2, dopo la 1.17.1 degli store, quando Nicola dice di pubblicare).
 
 ## Limiti
 - Con la lista ordinata per un'altra colonna, o dal più vecchio, la pulizia dalle pagine non parte (resta il pulsante Cancella e le 72 h).
