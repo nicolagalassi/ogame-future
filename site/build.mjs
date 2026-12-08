@@ -207,7 +207,8 @@ function notFound() {
 }
 
 rmSync(OUT, { recursive: true, force: true });
-cpSync(join(ROOT, 'public'), OUT, { recursive: true });
+// Provenance sidecars (img/*.json, impeccable embed-prompt) stay in the repo and are not served.
+cpSync(join(ROOT, 'public'), OUT, { recursive: true, filter: (src) => !src.endsWith('.webp.json') });
 writeFileSync(join(OUT, 'index.html'), page(en, it));
 mkdirSync(join(OUT, 'it'), { recursive: true });
 writeFileSync(join(OUT, 'it', 'index.html'), page(it, en));
