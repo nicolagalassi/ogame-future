@@ -26,13 +26,13 @@ Informativa privacy: `docs/PRIVACY.md`.
    (`ogapi@faw-kes.de`), poi guard + livello data + tabella dati del README in una modifica sola.
 2. **Aree grigie: approvazione scritta di un ToolDev** (§3), una per una, elenco sotto.
 3. **Richiesta di toleration** (§5) sul forum OGame Origin («Tool Submission Guidelines»), con la dichiarazione di
-   conformità e la bozza sotto. **Insieme** si caricano l'estensione su Chrome Web Store e AMO: un ToolDev ha
-   confermato a Nicola (2026-12-08) che le revisioni degli store possono partire durante l'attesa. È un'eccezione
-   ad AGENTS.md §5 per Future; se la toleration viene negata, le schede si ritirano.
+   conformità: il modulo è sotto. **Insieme** si caricano l'estensione su Chrome Web Store e AMO (decisione di
+   Nicola, 2026-12-08): le revisioni degli store corrono durante l'attesa. È un'eccezione ad AGENTS.md §5 per
+   Future; se la toleration viene negata, le schede si ritirano.
    **2026-12-08: 1.19.2 inviata in revisione su Chrome Web Store (pubblicazione automatica spenta) e su AMO.**
    **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
    Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
-   La richiesta sul forum: da pubblicare col modulo del forum (testo nella conversazione del 2026-12-08).
+   La richiesta sul forum: col modulo sotto, alla 1.19.4. **Da quel momento main è congelato** (sezione sotto).
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
    classifica, Orion, telefono. Console senza `[Future]`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -137,27 +137,97 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | Aree grigie segnate | sì | `// GRAY AREA` nel codice, tabella sopra |
 | Toleration | **non ancora chiesta** | passo 3 |
 
-## Bozza della richiesta (forum OGame Origin)
+## Main congelato durante la revisione
 
-> **Tool submission: Future for OGame (userscript)**
->
-> Future for OGame is a Tampermonkey userscript that adds planning and overview tools inside the game's own pages:
-> a construction plan with ROI, an account board, a planet menu with moons side by side, fleet helpers that fill in
-> the game's form (the player always presses Send), inbox summaries, an expedition journal and Project Orion tools.
-> Source (MIT, not minified): https://github.com/nicolagalassi/ogame-future
->
-> Network: every request goes through one guard. Background requests happen only on page load (accountInfo once per
-> session, the page's event list and production queues), the rest only from what the player clicks or opens. No timers
-> or polling, no `cp=` in background requests, no automatic notifications. Data stays in the browser; PTRE receives the
-> player's data only with the player's team key (sending while playing is off by default), and OStats Sync (userscript
-> only) only after the player connects their own OStats account.
->
-> Future is also built, from the same source, as a browser extension for Chrome and Firefox (Manifest V3): the
-> same code runs in the page, and a small bridge keeps its data in the extension's storage, with no network. We ask
-> that the toleration cover both forms. As a ToolDev confirmed we could, the extension is being submitted to the
-> Chrome Web Store and Firefox Add-ons while this request is reviewed; if the toleration is refused, we withdraw it.
->
-> We would like your approval on these points, several of which follow OGLight: [table above].
-> Question: Future reads the universe's public API files (players/highscore/serverData/playerData.xml) directly from
-> the universe's own server, without cookies and cached, as §6 lists them and as OGLight does. Is that fine, or should
-> they go through ogapi.faw-kes.de as well (and with which URL format)?
+Dalla richiesta sul forum (1.19.4, 2026-12-08) il codice su main resta quello inviato ai ToolDev: è la versione che
+ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
+`fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
+bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main.
+
+## Richiesta di toleration (modulo del forum OGame Origin)
+
+Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegati: le cinque schermate 1280×800.
+
+```text
+TOOL INFORMATION
+Tool Name: Future for OGame
+Current Version: 1.19.4
+Author / Team: Nicola Galassi
+Website / Repository: https://github.com/nicolagalassi/ogame-future
+Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
+License: MIT
+Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension for Chrome and Firefox: the store links will be posted here as soon as the extension is approved.
+
+TOOL CLASSIFICATION
+Userscript and Browser Extension (same source code).
+
+BROWSER / PLATFORM COMPATIBILITY
+Supported: userscript in Tampermonkey; extension for Chrome and Firefox (desktop).
+Minimum: extension Chrome 111, Firefox 140.
+
+SUPPORTED OGAME LANGUAGES / COMMUNITIES
+All communities. Future reads numbers, ids, data attributes and the game's JSON exports, not UI text; names of ships and buildings are learned from the pages in the player's own language. Tested on EN and IT servers. Interface: English, Italian, French, German.
+
+TOOL DESCRIPTION
+Planning and overview tools inside the game's own pages: a construction plan with ROI, an account dashboard, a planet menu with moons, fleet helpers that fill in the game's form (the player always presses Send), inbox summaries and an expedition journal, galaxy helpers, Project Orion tools.
+
+COMPLETE FEATURE LIST
+- Planet menu: each planet next to its moon, with resources, construction timers and fleets in flight; production total in MSU.
+- Dashboard: production, storage, queues, mines, facilities, lifeforms, ships, defences; best investments by payback; history; scrap merchant values.
+- Construction plan: "Plan" button on buildings and research; per-planet list of what is missing, with a button that prepares a transport of the missing resources.
+- Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and reserves; jump gate helper; "Repeat" (see gray areas). The player always presses Send.
+- Inbox: report summaries, spy table (with delete, see gray areas), expedition and raid journal with daily totals.
+- Galaxy: system summary, player marks, a player card on player names, target list.
+- Project Orion: anomaly profitability, lithium planning, archive.
+- Settings, backup/restore to a file, a guided tour, a touch bar for phones, themes.
+- Optional, off by default: PTRE (with the player's team key) and OStats Sync (userscript only, after the player connects their OStats account).
+
+API USAGE
+Yes.
+- Public API on the universe's own server: players.xml, highscore.xml, serverData.xml, playerData.xml. On page load or when the player opens a player's card; results are cached; no cookies. Question: should these go through ogapi.faw-kes.de instead?
+- In-game endpoints, on page load only: externaldataexport accountInfo (once per session), externaldataexport speciesBonuses and importExportInfo, eventList (not within 10 s of the previous), productionqueue.
+- No timers, polling or auto-refresh; no cp= in background requests. Everything else only on a player's click.
+
+UI MODIFICATIONS
+Planet menu widened on the right (the vertical banner is moved, never hidden or covered); dashboard, plan and journal as windows over the page; extra buttons on the fleet page; summaries and a spy table in the inbox; marks and a player card in the galaxy; a small journal box under the left menu. Screenshots attached.
+
+SCREENSHOTS / DEMO
+Attached: dashboard, investments, expedition journal, galaxy, fleet page. Demo: install the userscript from the link above.
+
+INSTALLATION INSTRUCTIONS
+Install Tampermonkey, open https://greasyfork.org/scripts/609808-future and click Install. Future appears on the next game page; a short guided tour explains each part.
+
+DATA HANDLING / PRIVACY
+- Stores user data locally: yes, in the browser (Tampermonkey's or the extension's storage).
+- Sends data to external servers: only if the player turns on PTRE (team key) or OStats Sync. No server of our own.
+- Analytics / telemetry: none.
+Privacy policy: https://github.com/nicolagalassi/ogame-future/blob/main/docs/PRIVACY.md
+
+SOURCE AVAILABILITY
+Open source (MIT). The published file is bundled but not minified; full source on GitHub.
+
+GRAY AREAS (for your approval)
+1. Vertical banner moved right by the planet menu's extra width (never hidden).
+2. "Merchant" label coloured while the daily offer is unused.
+3. Fleet "Repeat": after the player sends, the next body opens with the same button applied; one click per send.
+4. Spy table: one click removes the row and deletes the report with the game's own delete button.
+5. Fleet page: a click on a body in the planet menu sets it as destination.
+6. Event list read once on page load.
+7. Player card replaces the game's tooltip on names in the galaxy (game actions kept).
+8. PTRE with team key; "Send while you play" off by default.
+9. OStats Sync after the player connects their account.
+
+CHANGELOG
+Version 1.19.4: first version submitted for toleration.
+
+COMPLIANCE DECLARATION
+I confirm that this tool:
+- Does not automate gameplay
+- Does not provide forbidden functionality
+- Does not exceed permitted API usage (pending your answer on the API question above)
+- Complies with all current OGame Origin tool guidelines (gray areas listed above for your approval)
+- Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. The only thing taken from it is the table of the game's cost constants (base costs and growth factors), credited in NOTICE.
+
+CODE FREEZE DURING REVIEW
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.19.4) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
+```

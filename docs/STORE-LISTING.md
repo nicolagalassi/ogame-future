@@ -2,7 +2,7 @@
 
 Testi pronti da incollare: Chrome Web Store, AMO (Firefox), Greasy Fork, OpenUserJS. I blocchi `text` si copiano così
 come sono (niente `>` né a capo forzati). Chrome Web Store e AMO si caricano **insieme alla richiesta di toleration**
-(un ToolDev, 2026-12-08: docs/PUBLISHING.md). Greasy Fork: pubblicato il 2026-12-08 (decisione di Nicola), id
+(decisione di Nicola, 2026-12-08: docs/PUBLISHING.md). Greasy Fork: pubblicato il 2026-12-08 (decisione di Nicola), id
 609808, https://greasyfork.org/scripts/609808-future. OpenUserJS: scelta aperta, consigliato saltarlo.
 
 **Stato (2026-12-08):** 1.19.2 inviata in revisione su Chrome Web Store (senza pubblicazione automatica: dopo
