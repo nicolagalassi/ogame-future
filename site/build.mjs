@@ -302,12 +302,13 @@ function word(lang, key) {
  */
 function scanItems(t, scene, steps) {
   const scan = SCANS[scene.id];
-  const tour = scene.tour === false ? [] : steps.map((st) => ({ ...st, at: scan.points[st.n], tips: scene.points?.[st.n]?.tips ?? [] }));
+  const tour = scene.tour === false ? [] : steps.map((st) => ({ ...st, at: scan.points[st.n], tips: scene.points?.[st.n]?.tips ?? [], mark: scene.points?.[st.n]?.mark }));
   const extra = (scene.extra ?? []).map((x, i) => ({
     title: word(t.lang, x.title),
     paras: x.text.map((k) => word(t.lang, k)),
     at: scan.points[`x${i + 1}`],
     tips: x.tips ?? [],
+    mark: x.mark,
   }));
   const all = [...tour, ...extra];
   return [...all.filter((it) => it.at), ...all.filter((it) => !it.at)].map((it, i) => ({ ...it, num: i + 1 }));
@@ -324,7 +325,7 @@ function scanBlock(t, scene, items, alt, sub) {
   const hx = sub ? 'h4' : 'h3';
   const markers = items
     .filter((it) => it.at)
-    .map((it) => `<button type="button" class="hs" data-p="${it.num}" data-r="${it.at.join(',')}" aria-label="${esc(`${it.num} · ${it.title}`)}" aria-controls="${scene.id}-p${it.num}">${it.num}</button>`)
+    .map((it) => `<button type="button" class="hs" data-p="${it.num}" data-r="${it.at.join(',')}"${it.mark ? ` data-mark="${it.mark}"` : ''} aria-label="${esc(`${it.num} · ${it.title}`)}" aria-controls="${scene.id}-p${it.num}">${it.num}</button>`)
     .join('');
   const list = items
     .map(

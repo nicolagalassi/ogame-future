@@ -70,11 +70,17 @@ for (const scan of document.querySelectorAll('.scan')) {
   const fit = () => { stage.style.width = wide.matches ? '' : `${natural < 600 ? natural : Math.round(Math.max(600, natural * 0.9))}px`; };
   fit();
   for (const m of markers) {
-    const [x, y, w] = m.dataset.r.split(',').map(Number);
-    // On a small element (an icon, a 20px mark) the number would cover it: it sits centred just above it.
+    const [x, y, w, h] = m.dataset.r.split(',').map(Number);
+    // On a small element (an icon, a 20px mark) the number would cover it: it sits centred just above it, or
+    // just left of it where the rows are tight (`mark: 'left'` in scenes.mjs).
     const small = (w / 100) * natural < 48;
-    m.style.left = small ? `calc(${x + w / 2}% - 2px)` : `${x}%`;
-    m.style.top = small ? `calc(${y}% - 16px)` : `${y}%`;
+    if (m.dataset.mark === 'left') {
+      m.style.left = `calc(${x}% - 18px)`;
+      m.style.top = `calc(${y + h / 2}% - 2px)`;
+    } else {
+      m.style.left = small ? `calc(${x + w / 2}% - 2px)` : `${x}%`;
+      m.style.top = small ? `calc(${y}% - 16px)` : `${y}%`;
+    }
     m.setAttribute('aria-pressed', 'false');
   }
   const card = document.createElement('div');
@@ -104,8 +110,10 @@ for (const scan of document.querySelectorAll('.scan')) {
     }
     const sw = stage.offsetWidth, sh = stage.offsetHeight, cw = card.offsetWidth, gap = 16;
     const L = (x / 100) * sw, T = (y / 100) * sh, R = ((x + w) / 100) * sw, B = ((y + h) / 100) * sh;
+    // A narrow shot (a side bar, 388px) leaves the column free on its right: the card may sit there.
+    const room = Math.max(sw, shot.parentElement.getBoundingClientRect().right - shot.getBoundingClientRect().left);
     let left, top;
-    if (R + gap + cw <= sw) { left = R + gap; top = T; }
+    if (R + gap + cw <= room) { left = R + gap; top = T; }
     else if (L - gap - cw >= 0) { left = L - gap - cw; top = T; }
     else { left = Math.min(Math.max(L, 0), sw - cw); top = B + gap; }
     top = Math.max(0, Math.min(top, sh - card.offsetHeight));

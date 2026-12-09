@@ -99,6 +99,8 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     }
     await sleep(1000);
   }
+  // `before`: run ahead of the opens (a side bar left open from an earlier page, closed so a click opens it).
+  if (scene.before) { await ev(scene.before); await sleep(800); }
   // Opens a Future window or tab: a plain click on the element itself, so it works inside a shadow root too.
   for (const spec of scene.open ?? []) {
     const ok = await ev(`(() => { const el = (${EL})(${JSON.stringify(spec)}); el?.click(); return !!el; })()`);
@@ -118,8 +120,14 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   await sleep(300);
   if (scene.prep) await ev(scene.prep);
   if (scene.check && !(await ev(scene.check))) throw new Error(`${scene.id}: check failed (${scene.check})`);
-  if (scene.blur && !(await ev(`document.querySelectorAll(${JSON.stringify(scene.blur)}).length`))) throw new Error(`${scene.id}: blur matches nothing`);
-  if (scene.blur) await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${scene.blur} { filter: blur(5px) !important; }`)}; document.head.append(s); })()`);
+  // Each blur spec: a page selector, or 'win:host-id .sel' inside a Future window (its own style sheet).
+  for (const spec of [scene.blur ?? []].flat()) {
+    const [host, sel] = spec.startsWith('win:') ? [spec.slice(4).split(' ')[0], spec.slice(4).split(' ').slice(1).join(' ')] : ['', spec];
+    const root = host ? `document.getElementById(${JSON.stringify(host)})?.shadowRoot` : 'document';
+    const n = await ev(`(${root})?.querySelectorAll(${JSON.stringify(sel)}).length ?? 0`);
+    if (!n) throw new Error(`${scene.id}: blur matches nothing (${spec})`);
+    await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${sel} { filter: blur(5px) !important; }`)}; const r = ${root}; (r === document ? document.head : r).append(s); })()`);
+  }
 
   // `union`: the box around several elements (the menu and the journal under the game's menu, say).
   let area = null;
@@ -162,6 +170,8 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   const png = join(outDir, `${scene.id}.png`);
   writeFileSync(png, Buffer.from(shot.result.data, 'base64'));
   execFileSync('cwebp', ['-quiet', '-q', '84', png, '-o', join(ROOT, 'public', 'img', `scan-${scene.id}.webp`)]);
+  // `after`: run once the shot is taken, to leave Future as it was (a side bar it remembers open).
+  if (scene.after) await ev(scene.after);
   scans[scene.id] = { w: clip.width, h: clip.height, points };
   console.log(`${scene.id}: ${clip.width}x${clip.height}, ${Object.keys(points).length} points`);
   writeFileSync(scansFile, `${JSON.stringify(scans, null, 2)}\n`);

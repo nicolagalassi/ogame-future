@@ -12,15 +12,26 @@
 // missing key or a string with a {placeholder}). A section's first scene carries its guide; the others
 // (`tour: false`) follow under their own `title` key.
 // open: clicked in order once the page is loaded (a Future window, a tab inside it). hover: the pointer rests there.
-// ready: a selector to wait for (a part Future draws late), `nudge` run meanwhile. prep: an expression run before the shot. check: one that must be true. blur: a selector blurred in the shot (other players).
+// ready: a selector to wait for (a part Future draws late), `nudge` run meanwhile. prep: an expression run before the shot. check: one that must be true.
+// before: an expression run ahead of the opens. after: one run once the shot is taken.
+// blur: selectors blurred in the shot (other players), 'win:host-id .sel' inside a Future window.
 // tips: [label key, hint key, settings section key]: the setting that tunes that point, from the settings page's own
 // rows (label, explanation, section), shown as «Settings › section › label: explanation».
+// mark: 'left': the number sits left of the element (tight rows), not above it.
 // `optional`: the element may be missing on the account (touch bar on a desktop, an empty plan): the step stays
 // in the list without a marker. Any other missing or zero-size element stops the capture.
 //
 // LIVE ACCOUNT: capture only navigates, opens Future windows and hovers. Never list a button that acts on the
 // game (Sync, missions, Bring all, Plan, Next/Send, Scan, merchant, delete, reset, import, export, toggles), nor
 // one that changes what Future remembers (flags, bells, plan rows). The inbox is left alone: opening it marks mail read.
+
+// Closes the targets side bar on its list: Future remembers the bar's view (a player's sheet, open or not), so a
+// sheet goes «back» first (the head's first button), then the close button (its last).
+const CLOSE_SIDE = `(async () => {
+  const root = () => document.getElementById('fut-side')?.shadowRoot;
+  if (root()?.querySelector('.scores')) { root().querySelector('.head > button.ib').click(); await new Promise((r) => setTimeout(r, 800)); }
+  root()?.querySelector('.head > button.ib:last-of-type')?.click();
+})()`;
 
 export const SCENES = [
   {
@@ -51,6 +62,43 @@ export const SCENES = [
       { at: '#fut-planet-card', title: 'settings.cardGroup', text: ['settings.cardHint'], tips: [['settings.cardParts', 'settings.cardPartsHint', 'settings.section.menu']] },
       { at: '#planetList .fut-age', title: 'settings.age', text: ['planetMenu.age'] },
       { at: '.fut-totals', title: 'settings.totals', text: ['settings.totalsHint'] },
+    ],
+  },
+  {
+    id: 'targets',
+    guide: 'board',
+    tour: false,
+    title: 'marks.title',
+    url: '/game/index.php?page=ingame&component=overview',
+    // The dock's second card (Targets) opens the side bar; Future remembers it open, so it is closed after the shot.
+    before: CLOSE_SIDE,
+    open: ['#fut-dock section.card + section.card button.head'],
+    blur: ['win:fut-side .pname', 'win:fut-side .rank'],
+    clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .ps' },
+    extra: [
+      { at: 'win:fut-side .chips', title: 'marks.title', text: ['bar.targetsHint'] },
+      // Tight rows: the numbers sit left of these two, not on the row above.
+      { at: 'win:fut-side .row .fut-mk-flag', title: 'mark.flag.watch', text: ['mark.change'], mark: 'left' },
+      { at: 'win:fut-side .pname', title: 'marks.openSheet', text: [], mark: 'left' },
+    ],
+    after: CLOSE_SIDE,
+  },
+  {
+    id: 'bells',
+    guide: 'board',
+    tour: false,
+    title: 'settings.remindGroup',
+    url: '/game/index.php?page=ingame&component=overview',
+    // The game's event list, shown in the page only (its own toggle would be remembered by the game).
+    prep: "document.querySelector('#eventboxContent').style.display = 'block'",
+    clip: { at: '#eventboxContent', bottom: '#eventContent tr@7' },
+    extra: [
+      {
+        at: '#eventContent .fut-bell',
+        title: 'settings.remindGroup',
+        text: ['remind.add', 'dash.queuesHint'],
+        tips: [['settings.remindDesktop', 'settings.remindDesktopHint', 'settings.section.menu']],
+      },
     ],
   },
   {
@@ -104,6 +152,19 @@ export const SCENES = [
     open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="lifeforms"]'],
     clip: { at: 'win:fut-dashboard .panel' },
     extra: [{ at: 'win:fut-dashboard p.hint', title: 'dash.tab.lifeforms', text: ['dash.lfHint'] }],
+  },
+  {
+    id: 'planner',
+    guide: 'planner',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-toolbar > button.fut-cell@1'],
+    clip: { at: 'win:fut-planner .panel' },
+    points: {
+      0: { at: 'win:fut-planner .kpis' },
+      1: { at: 'win:fut-planner .seg' },
+      2: { at: 'win:fut-planner .bring-all' },
+      3: { at: 'win:fut-planner .empty', optional: true },
+    },
   },
   {
     id: 'fleet',
@@ -199,6 +260,23 @@ export const SCENES = [
       3: { at: '.fut-g-rank' },
       4: { at: '.fut-g-dval' },
     },
+  },
+  {
+    id: 'sheet',
+    guide: 'galaxy',
+    tour: false,
+    title: 'marks.openSheet',
+    url: '/game/index.php?page=ingame&component=overview',
+    // A flagged player's sheet, from the targets side bar: name, ranks, coordinates and planet names blurred.
+    before: CLOSE_SIDE,
+    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
+    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .pn'],
+    clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .pl' },
+    extra: [
+      { at: 'win:fut-side .scores', title: 'marks.rank', text: ['galaxy.splitHint'] },
+      { at: 'win:fut-side label.note', title: 'marks.note', text: ['marks.noteNeedsFlag'] },
+    ],
+    after: CLOSE_SIDE,
   },
   {
     id: 'tech',
