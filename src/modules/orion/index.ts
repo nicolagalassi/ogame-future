@@ -21,10 +21,11 @@ import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dis
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, missionsTotal, MULT_KEY, multKey, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
+import { matcher } from '../messages/orion-view';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -443,6 +444,7 @@ export function watchOrion(o: OrionOptions): void {
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
     }
     if (learned) store.set(MULT_KEY, mults);
+    const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
     for (const card of Array.from(doc.querySelectorAll(kind.card))) {
       card.setAttribute('data-fut-or', fingerprint(card, kind.rewards));
@@ -460,7 +462,14 @@ export function watchOrion(o: OrionOptions): void {
       const waves = s ? s.waves : m?.total ?? 0;
       const est = extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
       const extraMsu = est ? est.extra * SHIP_RATE : 0;
-      const p = profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+      // What the done waves left on the card (ships at their build cost), for the lithium it costs now.
+      const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
+      // The possible rewards cannot be valued (ships of a type not learned yet): the whole mission at the
+      // MSU per lithium of what is ready.
+      const seen = ready && whole.rewards.other.length && !est ? ready : null;
+      const p = seen
+        ? profit(whole.cost, { ...noRewards(), metal: seen.whole, lithium: whole.rewards.lithium }, perHour)
+        : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
       const combat = isCombat(s ? s.type : m?.kind ?? '', win);
       // Compact, to read many cards at a glance: the value and what decides it on one line; on a mission its
       // possible rewards in small chips under it (a scanner card lists them itself, so they are not repeated).
@@ -478,7 +487,12 @@ export function watchOrion(o: OrionOptions): void {
       const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
       const fact = (text: string, cls = '') => facts.append(h(doc, 'span', cls, text));
       // The whole card's MSU (the other rewards' estimate included), when the big figure is a rate.
-      if (whole.cost && p.msu) fact(t(m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }), 'fut-or-total');
+      if (whole.cost && p.msu) {
+        const projected = !!seen && !!m && whole.cost > m.cost;
+        const x = h(doc, 'span', 'fut-or-total', t(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }));
+        if (projected) x.title = t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) });
+        facts.append(x);
+      }
       // The figure the cards are ordered by, when it is not the main one: what put this card here, first.
       if (by !== 'lithium' && !p.free) {
         const kindName = by === 'mission' ? '' : t(`orion.kind.${by}`);
@@ -494,8 +508,8 @@ export function watchOrion(o: OrionOptions): void {
         x.title = t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
         facts.append(x);
       }
-      // Combat: all the rewards, or 37.5% of them (deliveries always all).
-      if (combat && p.msu) {
+      // Combat: all the rewards, or 37.5% of them (deliveries always all); from the done waves, already rolled.
+      if (combat && p.msu && !seen) {
         const low = h(doc, 'span', 'fut-or-risk', t('orion.lowRoll', { v: fmt(p.msu * LOW_ROLL) }));
         low.title = t('orion.lowRollHint');
         facts.append(low);
@@ -537,6 +551,7 @@ export function watchOrion(o: OrionOptions): void {
           if (m.rewards.other.length) parts.push(m.rewards.other.join(', '));
           now.append(h(doc, 'b', '', parts.join(' · ') || '—'));
           if (m.cost) now.append(h(doc, 'span', 'fut-or-dim', t('orion.nowCost', { v: fmt(m.cost) })));
+          if (ready) now.append(h(doc, 'span', 'fut-or-dim', t('orion.nowMsu', { v: fmt(ready.now) })));
         }
         if (now.childNodes.length) box.append(now);
         // A delivery: only cargo ships, at least the capacity of each incoming NPC fleet.
@@ -600,9 +615,12 @@ export function watchOrion(o: OrionOptions): void {
     const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
     if (!read.length) return null;
     const mults = store.get<Mults>(MULT_KEY, {});
+    const shipOf = matcher(store, locale, t);
     const sum = missionsTotal(read.map((m) => {
       const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
-      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : null) : 0 };
+      // Not learned: the whole mission at the MSU per lithium of what its done waves left (as on its card).
+      const seen = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
+      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : seen ? Math.max(0, seen.whole - msu(m.possible)) : null) : 0 };
     }));
     const box = h(doc, 'div', 'fut-or fut-or-sum');
     const tiles = h(doc, 'div', 'fut-or-tiles');

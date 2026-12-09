@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
   budgetOf, iasProduction, learnMult, rollOf, waveBonus, type Mults,
-  balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, settle, shipMatcher, syncArchive, syncLedger, dueList,
+  balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
 import { durationHours, parseGameDate, readCollectDialog, readMissionCard, readScanCard, readWaveFleet } from '../src/data/orion';
@@ -239,3 +239,18 @@ describe('orion deliveries', () => {
     expect(shipsFor(1, 0)).toBe(0);
   });
 });
+
+describe('orion: a mission valued from its done waves', () => {
+  const shipOf = shipMatcher([[204, 'Caccia Leggero'], [206, 'Incrociatore']]);
+  it('values the ships ready at build cost, with the resources, and carries them to the whole mission', () => {
+    const now = rw({ metal: 1_000, other: ['Caccia Leggero 10', 'Manufatti 3'] });
+    // 10 × (3.000 + 1.000 × 1,5) + 1.000 = 46.000 for 100 lithium; the whole costs 300.
+    expect(fromWaves(now, 100, 300, shipOf)).toEqual({ now: 46_000, whole: 138_000 });
+    // A completed mission: what is waiting is the whole.
+    expect(fromWaves(rw({ other: ['Caccia Leggero 28.238', 'Incrociatore 1.091'] }), 18_717_723, 0, shipOf)!.whole).toBe(28_238 * 4_500 + 1_091 * (20_000 + 7_000 * 1.5 + 2_000 * 3));
+    // Nothing with a cost, or nothing valued: no figure.
+    expect(fromWaves(now, 0, 300, shipOf)).toBeNull();
+    expect(fromWaves(rw({ other: ['Manufatti 3'] }), 100, 300, shipOf)).toBeNull();
+  });
+});
+

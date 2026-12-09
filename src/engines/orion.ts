@@ -847,6 +847,24 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
   return { budget, extra: Math.max(0, budget - msu(r)) };
 }
 
+/**
+ * A mission's value from what its done waves left to collect: the resources and the ships named on the
+ * card (at their build cost, as the archive counts ships received), for the lithium they cost now; the
+ * whole mission carried at the same MSU per lithium (`wholeCost` 0 or not above `nowCost`: what is
+ * waiting is the whole). Null when nothing waiting has a cost or a value.
+ */
+export function fromWaves(now: Rewards, nowCost: number, wholeCost: number, shipOf: (text: string) => { id: number; n: number } | null): { now: number; whole: number } | null {
+  if (!nowCost) return null;
+  const units: Record<number, number> = {};
+  for (const text of now.other) {
+    const s = shipOf(text);
+    if (s) units[s.id] = (units[s.id] ?? 0) + s.n;
+  }
+  const value = msu(now) + msu(unitsValue(units));
+  if (!value) return null;
+  return { now: value, whole: wholeCost > nowCost ? (value * wholeCost) / nowCost : value };
+}
+
 /** Combat anomalies pay either all their rewards or 37.5% of them (deliveries always all). */
 export const LOW_ROLL = 0.375;
 

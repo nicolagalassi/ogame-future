@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.17
+// @version      1.19.18
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1321,6 +1321,7 @@
   var HOUR = 36e5;
   var REWARD_KINDS = ["ships", "artifacts", "experience"];
   var spanMid = (x) => x ? (x.min + x.max) / 2 : 0;
+  var noRewards = () => ({ metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] });
   function profit(cost, rewards, perHour) {
     const value = msu(rewards);
     const net = cost - rewards.lithium;
@@ -1731,6 +1732,17 @@
     if (!k || !cost || !waves) return null;
     const budget = k * cost * waveBonus(waves);
     return { budget, extra: Math.max(0, budget - msu(r)) };
+  }
+  function fromWaves(now, nowCost, wholeCost, shipOf) {
+    if (!nowCost) return null;
+    const units3 = {};
+    for (const text of now.other) {
+      const s = shipOf(text);
+      if (s) units3[s.id] = (units3[s.id] ?? 0) + s.n;
+    }
+    const value = msu(now) + msu(unitsValue(units3));
+    if (!value) return null;
+    return { now: value, whole: wholeCost > nowCost ? value * wholeCost / nowCost : value };
   }
   var LOW_ROLL = 0.375;
   function rollOf(collectedMsu, possibleMsu, waves, totalWaves) {
@@ -3275,6 +3287,9 @@
     "orion.extraShort": "altre ricompense ≈{v}",
     "orion.msuWhole": "≈{v} MSU in tutto",
     "orion.msuWholeMission": "≈{v} MSU la missione intera",
+    "orion.msuFromWaves": "≈{v} MSU la missione intera, stimati dalle ondate fatte",
+    "orion.fromWavesHint": "Pronto ora, navi al costo di costruzione: {now} MSU per {cost} di litio. Le ondate che mancano sono stimate con lo stesso rapporto tra MSU e litio.",
+    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "In corso",
     "settings.cardGroup": "Scheda del pianeta",
     "settings.card": "Scheda al passaggio",
@@ -4708,6 +4723,9 @@
     "orion.extraShort": "other rewards ≈{v}",
     "orion.msuWhole": "≈{v} MSU in all",
     "orion.msuWholeMission": "≈{v} MSU the whole mission",
+    "orion.msuFromWaves": "≈{v} MSU the whole mission, estimated from the waves done",
+    "orion.fromWavesHint": "Ready now, ships at their build cost: {now} MSU for {cost} lithium. The waves still to come are estimated at the same MSU per lithium.",
+    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Under way",
     "settings.cardGroup": "Planet card",
     "settings.card": "Card on hover",
@@ -6141,6 +6159,9 @@
     "orion.extraShort": "autres récompenses ≈{v}",
     "orion.msuWhole": "≈{v} MSU au total",
     "orion.msuWholeMission": "≈{v} MSU la mission entière",
+    "orion.msuFromWaves": "≈{v} MSU la mission entière, estimés sur les vagues faites",
+    "orion.fromWavesHint": "Prêt maintenant, vaisseaux à leur coût de construction : {now} MSU pour {cost} de lithium. Les vagues restantes sont estimées au même rapport MSU/lithium.",
+    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "En cours",
     "settings.cardGroup": "Fiche de la planète",
     "settings.card": "Fiche au survol",
@@ -7574,6 +7595,9 @@
     "orion.extraShort": "andere Belohnungen ≈{v}",
     "orion.msuWhole": "≈{v} MSU insgesamt",
     "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
+    "orion.msuFromWaves": "≈{v} MSU die ganze Mission, geschätzt aus den erledigten Wellen",
+    "orion.fromWavesHint": "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt.",
+    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Laufend",
     "settings.cardGroup": "Planetenkarte",
     "settings.card": "Karte beim Überfahren",
@@ -11636,13 +11660,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var STATUS_ICON = { running: "clock", collected: "check" };
   var loadOrion = (store) => loadArchive(store.get(ARCHIVE_KEY, null));
   var hasOrion = (store) => Object.keys(loadOrion(store).entries).length > 0 || loadOrion(store).fuel.length > 0;
-  function matcher(store, locale) {
+  function matcher(store, locale, t) {
     const info = store.get(SHIPS_INFO_KEY, {});
     const learned = store.get(TECH_NAMES_KEY, {});
     const names = [];
     for (const id of SHIPS) {
       if (info[String(id)]?.name) names.push([id, info[String(id)].name]);
-      names.push([id, techName(id, locale, learned)], [id, techName(id, "en")]);
+      names.push([id, techName(id, locale, learned, t)], [id, techName(id, "en")]);
     }
     return shipMatcher(names);
   }
@@ -27381,6 +27405,7 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
         if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
       }
       if (learned) store.set(MULT_KEY, mults);
+      const shipOf = kind.scanner ? null : matcher(store, locale, t);
       const scored = [];
       for (const card of Array.from(doc.querySelectorAll(kind.card))) {
         card.setAttribute("data-fut-or", fingerprint(card, kind.rewards));
@@ -27394,7 +27419,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
         const waves = s ? s.waves : m?.total ?? 0;
         const est = extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
-        const p = profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
+        const seen2 = ready && whole.rewards.other.length && !est ? ready : null;
+        const p = seen2 ? profit(whole.cost, { ...noRewards(), metal: seen2.whole, lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
         const box = h7(doc, "div", "fut-or fut-or-compact");
         const top = h7(doc, "div", "fut-or-top");
@@ -27409,7 +27436,12 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
         const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
         const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
         const fact = (text, cls = "") => facts.append(h7(doc, "span", cls, text));
-        if (whole.cost && p.msu) fact(t(m ? "orion.msuWholeMission" : "orion.msuWhole", { v: fmt(p.msu) }), "fut-or-total");
+        if (whole.cost && p.msu) {
+          const projected = !!seen2 && !!m && whole.cost > m.cost;
+          const x = h7(doc, "span", "fut-or-total", t(projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuWhole", { v: fmt(p.msu) }));
+          if (projected) x.title = t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) });
+          facts.append(x);
+        }
         if (by !== "lithium" && !p.free) {
           const kindName = by === "mission" ? "" : t(`orion.kind.${by}`);
           fact(metric === null ? by === "mission" ? t("orion.rankNoLength") : t("orion.rankNone", { kind: kindName }) : by === "mission" ? t("orion.perMissionHour", { v: fmt(metric) }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? " none" : ""}`);
@@ -27421,7 +27453,7 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
           x.title = t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
           facts.append(x);
         }
-        if (combat && p.msu) {
+        if (combat && p.msu && !seen2) {
           const low = h7(doc, "span", "fut-or-risk", t("orion.lowRoll", { v: fmt(p.msu * LOW_ROLL) }));
           low.title = t("orion.lowRollHint");
           facts.append(low);
@@ -27460,6 +27492,7 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
             if (m.rewards.other.length) parts.push(m.rewards.other.join(", "));
             now.append(h7(doc, "b", "", parts.join(" · ") || "—"));
             if (m.cost) now.append(h7(doc, "span", "fut-or-dim", t("orion.nowCost", { v: fmt(m.cost) })));
+            if (ready) now.append(h7(doc, "span", "fut-or-dim", t("orion.nowMsu", { v: fmt(ready.now) })));
           }
           if (now.childNodes.length) box.append(now);
           if (!combat) {
@@ -27516,9 +27549,11 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
       if (!read.length) return null;
       const mults = store.get(MULT_KEY, {});
+      const shipOf = matcher(store, locale, t);
       const sum = missionsTotal(read.map((m) => {
         const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
-        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : null : 0 };
+        const seen2 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
+        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : seen2 ? Math.max(0, seen2.whole - msu(m.possible)) : null : 0 };
       }));
       const box = h7(doc, "div", "fut-or fut-or-sum");
       const tiles = h7(doc, "div", "fut-or-tiles");
