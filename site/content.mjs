@@ -49,14 +49,14 @@ export const en = {
       id: 'plan',
       h2: 'Know what to build next',
       text:
-        'Press Plan on any building or research. Future lists what each planet still misses, counts what is already on the way, and prepares the transport that brings it, one button per planet.',
+        'Press Plan on any building or research. Future lists what each planet still misses, counts what is already on the way, and prepares the transport that brings it, one button per planet. A level queued in the game but not yet paid keeps its resources aside: no transport carries them off.',
       shots: [{ img: 'planner', alt: 'Construction plan: fifteen planets, the metal and crystal each still misses, and a Bring all button on each row.' }],
     },
     {
       id: 'fleet',
       h2: 'Fleets prepared. Sent by you',
       text:
-        'Transport, Deploy, Expedition and Fleetsave fill in the game\'s own form, and keep back the reserves you set for ships, resources and the jump gate. Pressing Send is always yours.',
+        'Transport, Deploy, Expedition and Fleetsave fill in the game\'s own form. Each planet and moon keeps its own reserves: ships, metal, crystal and deuterium, and what the jump gate holds back, and you choose which actions respect them. Each body also has its own fleetsave: target, mission, speed and what stays home. Pressing Send is always yours.',
       shots: [
         { tab: 'Fleet page', img: 'fleet', alt: 'The game\'s fleet page with Future\'s mission buttons, reserves and round options.' },
         { tab: 'Reserves', img: 'reserve-settings', alt: 'Settings: the reserves of ships, resources and jump gate kept on each moon.' },
@@ -233,14 +233,14 @@ export const it = {
       id: 'plan',
       h2: 'Sai cosa costruire dopo',
       text:
-        'Premi Piano su qualunque edificio o ricerca. Future elenca cosa manca a ogni pianeta, conta quello che è già in viaggio e prepara il trasporto che lo porta, con un pulsante per pianeta.',
+        'Premi Piano su qualunque edificio o ricerca. Future elenca cosa manca a ogni pianeta, conta quello che è già in viaggio e prepara il trasporto che lo porta, con un pulsante per pianeta. Un livello in coda nel gioco e non ancora pagato tiene da parte le sue risorse: nessun trasporto le porta via.',
       shots: [{ img: 'planner', alt: 'Piano di costruzione: quindici pianeti, il metallo e il cristallo che mancano a ciascuno e un pulsante per portare tutto su ogni riga.' }],
     },
     {
       id: 'fleet',
       h2: 'Flotte pronte. Le mandi tu',
       text:
-        'Trasporto, Schieramento, Spedizione e Fleetsave compilano il modulo del gioco e tengono da parte le riserve che imposti per navi, risorse e portale di salto. Premere Invia resta sempre tuo.',
+        'Trasporto, Schieramento, Spedizione e Fleetsave compilano il modulo del gioco. Ogni pianeta e ogni luna ha le sue riserve: navi, metallo, cristallo e deuterio, e quello che il portale di salto tiene da parte, e scegli tu quali azioni le rispettano. Ogni corpo ha anche il suo fleetsave: bersaglio, missione, velocità e cosa resta a casa. Premere Invia resta sempre tuo.',
       shots: [
         { tab: 'Pagina flotta', img: 'fleet', alt: 'La pagina flotta del gioco con i pulsanti di missione di Future, le riserve e le opzioni del giro.' },
         { tab: 'Riserve', img: 'reserve-settings', alt: 'Impostazioni: le riserve di navi, risorse e portale di salto tenute su ogni luna.' },

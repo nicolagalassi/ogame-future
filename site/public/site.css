@@ -42,7 +42,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 img, picture { max-width: 100%; height: auto; display: block; }
-h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.005em; }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.005em; }
 p { margin: 0; text-wrap: pretty; }
 a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
 ::selection { background: var(--accent); color: var(--on-accent); }
@@ -318,7 +318,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .g-steps { margin: 32px 0 0; max-width: 52em; }
 .g-steps div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 8px 32px; padding: 20px 0; border-top: 1px solid var(--line); }
 .g-steps div:last-child { border-bottom: 1px solid var(--line); }
-.g-steps dt { font: 600 19px/1.25 var(--display); }
+.g-steps dt { font: 600 21px/1.25 var(--display); }
 .g-steps dd { margin: 0; color: var(--text-2); }
 .g-steps dd p + p { margin-top: 8px; }
 .g-shot { margin: 40px 0 0; max-width: 760px; }
@@ -327,7 +327,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .g-first li { counter-increment: first; display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 5fr); gap: 8px 24px; padding: 20px 0; border-top: 1px solid var(--line); }
 .g-first li:last-child { border-bottom: 1px solid var(--line); }
 .g-first li::before { content: counter(first); font: 600 28px/1 var(--display); color: var(--label); font-variant-numeric: tabular-nums; }
-.g-first strong { font: 600 19px/1.25 var(--display); }
+.g-first strong { font: 600 21px/1.25 var(--display); }
 .g-first span { color: var(--text-2); }
 @media (max-width: 1000px) {
   .guide { grid-template-columns: 1fr; }
@@ -370,7 +370,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   font: 600 14px/1 var(--display); font-variant-numeric: tabular-nums; cursor: pointer;
   transition: transform 160ms var(--ease-out), border-color 160ms ease, color 160ms ease;
 }
-.scan.is-live .hs:active { transform: scale(0.94); }
+.scan.is-live .hs:active { transform: scale(0.95); }
 .scan.is-live .hs[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .scan.has-pick .hs:not([aria-pressed="true"]) { opacity: 0.75; }
 @media (hover: hover) and (pointer: fine) { .scan.is-live .hs:hover { border-color: var(--text); } }
@@ -389,7 +389,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
   background: transparent; color: var(--label); cursor: pointer; transition: color 160ms ease, background-color 160ms ease, transform 160ms var(--ease-out);
 }
-.scan-nav button:active { transform: scale(0.94); }
+.scan-nav button:active { transform: scale(0.95); }
 .scan-nav button:disabled { opacity: 0.35; cursor: default; }
 @media (hover: hover) and (pointer: fine) { .scan-nav button:not(:disabled):hover { color: var(--text); background: var(--panel-2); } }
 .scan-nav .ic { width: 18px; height: 18px; }
@@ -399,8 +399,8 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .scan-list { list-style: none; margin: 32px 0 0; padding: 0; max-width: 52em; }
 .scan-list li { padding: 20px 0; border-top: 1px solid var(--line); }
 .scan-list li:last-child { border-bottom: 1px solid var(--line); }
-.scan-list h3, .scan-list h4 { font: 600 19px/1.25 var(--display); }
-.scan-sub { margin-top: 64px; font: 600 24px/1.2 var(--display); }
+.scan-list h3, .scan-list h4 { font: 600 21px/1.25 var(--display); }
+.scan-sub { margin-top: 72px; font: 600 28px/1.15 var(--display); }
 .scan-pick { display: flex; align-items: baseline; gap: 12px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
 .scan-num { min-width: 20px; color: var(--label); font-variant-numeric: tabular-nums; }
 .scan-text { margin: 8px 0 0 32px; color: var(--text-2); }

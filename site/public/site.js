@@ -112,11 +112,16 @@ for (const scan of document.querySelectorAll('.scan')) {
     const L = (x / 100) * sw, T = (y / 100) * sh, R = ((x + w) / 100) * sw, B = ((y + h) / 100) * sh;
     // A narrow shot (a side bar, 388px) leaves the column free on its right: the card may sit there.
     const room = Math.max(sw, shot.parentElement.getBoundingClientRect().right - shot.getBoundingClientRect().left);
+    const ch = card.offsetHeight;
     let left, top;
-    if (R + gap + cw <= room) { left = R + gap; top = T; }
-    else if (L - gap - cw >= 0) { left = L - gap - cw; top = T; }
-    else { left = Math.min(Math.max(L, 0), sw - cw); top = B + gap; }
-    top = Math.max(0, Math.min(top, sh - card.offsetHeight));
+    if (R + gap + cw <= room) { left = R + gap; top = Math.max(0, Math.min(T, sh - ch)); }
+    else if (L - gap - cw >= 0) { left = L - gap - cw; top = Math.max(0, Math.min(T, sh - ch)); }
+    else {
+      // A wide element: under it, else over it; never on it. With no room either way it stays under, past the
+      // shot's bottom edge (over the list, which says the same).
+      left = Math.min(Math.max(L, 0), sw - cw);
+      top = B + gap + ch <= sh || T - gap - ch < 0 ? B + gap : T - gap - ch;
+    }
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
   };

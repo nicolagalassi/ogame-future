@@ -323,7 +323,7 @@ function scanItems(t, scene, steps) {
  * JavaScript). site.js turns it live: a marker or a list title selects its point. `sub`: a further scan of the
  * section, under its own h3.
  */
-function scanBlock(t, scene, items, alt, sub) {
+function scanBlock(t, scene, items, alt, sub, hint = true) {
   const g = t.guide;
   const scan = SCANS[scene.id];
   const hx = sub ? 'h4' : 'h3';
@@ -342,8 +342,8 @@ function scanBlock(t, scene, items, alt, sub) {
   return `${sub ? `
       <h3 class="scan-sub" id="${scene.id}">${esc(sub)}</h3>` : ''}
       <div class="scan" data-of="${esc(g.scan.of)}" data-prev="${esc(g.scan.prev)}" data-next="${esc(g.scan.next)}" data-close="${esc(g.scan.close)}">
-        <p class="scan-hint">${esc(g.scan.hint)}</p>
-        <div class="scan-shot">
+${hint ? `        <p class="scan-hint">${esc(g.scan.hint)}</p>
+` : ''}        <div class="scan-shot">
           <div class="scan-frame">
             <div class="scan-stage">
               <img src="/img/scan-${scene.id}.webp" width="${scan.w}" height="${scan.h}" alt="${esc(`${alt}.`)}" loading="lazy" decoding="async">
@@ -384,9 +384,10 @@ function guidePage(t, other) {
           body += `<figure class="shot g-shot shot-${sec.img}"><a href="/img/${sec.img}.webp" title="${esc(t.open_full)}">${img(sec.img, `${name(sec.id)}.`)}</a></figure>`;
       }
       // Further scans of the section (the planet card, the scrap merchant): their own title, their own points.
-      for (const sc of scenes.filter((x) => x.tour === false)) {
+      // How to use a scan is said once per section, on its first one.
+      for (const [i, sc] of scenes.filter((x) => x.tour === false).entries()) {
         const sub = sc.title ? word(t.lang, sc.title) : '';
-        body += scanBlock(t, sc, scanItems(t, sc, steps), sub || name(sec.id), sub);
+        body += scanBlock(t, sc, scanItems(t, sc, steps), sub || name(sec.id), sub, !main && i === 0);
       }
       return `
     <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
