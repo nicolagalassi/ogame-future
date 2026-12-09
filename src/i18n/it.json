@@ -404,6 +404,7 @@
   "galaxy.targets": "Bersagli ({count})",
   "galaxy.rankTitle": "Punti e classifiche di {name}",
   "galaxy.rankOpen": "apri la classifica",
+  "galaxy.debrisClick": "Clic: {action}",
   "galaxy.score.total": "Generale",
   "galaxy.score.economy": "Economia",
   "galaxy.score.research": "Ricerca",

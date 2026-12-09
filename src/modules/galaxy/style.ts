@@ -93,5 +93,9 @@ export const GALAXY_CSS = `
   color: var(--text-2); font: 12px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .fut-g-dval.big { color: var(--warn); font-weight: 700; text-shadow: 0 0 6px ${tint('amber', 45)}; }
 .fut-g-dval.deep { position: static; display: inline-flex; margin-left: 6px; font-size: 12px; }
+/* With the game's «Ricicla» in the tooltip: the figure is that link (a click sends the recyclers). */
+.fut-g-dval.go { pointer-events: auto; cursor: pointer; border-radius: calc(3px * var(--fut-t-round, 1)); }
+@media (hover: hover) and (pointer: fine) { .fut-g-dval.go:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.fut-g-dval.go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 `;

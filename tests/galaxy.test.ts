@@ -112,6 +112,35 @@ describe('rank badge in the galaxy', () => {
   });
 });
 
+describe('debris figure in the galaxy', () => {
+  it("is the game's «Ricicla»: one click on the figure clicks the game's link once; no link, no button", async () => {
+    const { watchGalaxy } = await import('../src/modules/galaxy');
+    const { translator } = await import('../src/core/i18n');
+    // As on s808 (Nicola, 2026-12-09): the tooltip's last line is the game's recycle link.
+    document.querySelector('#galaxyRow4 .ListLinks')!.insertAdjacentHTML('beforeend', '<li class="debris-recyclers">Riciclatrici necessarie: 12</li><li><a href="#" onclick="sendShips(8, 7, 337, 6, 2, 12);return false;">\n Ricicla\n </a></li>');
+    const store = new Store(new MemoryStore(), 'gd');
+    const guard = new NetworkGuard((async () => new Response('')) as never, 'https://s1-it.ogame.gameforge.com');
+    watchGalaxy({ doc: document, store, guard, ownPlanetIds: new Set([71]), locale: 'it', t: translator('it') });
+    // The game's link (its onclick calls the game's sendShips, not on this test page): clicks counted.
+    const link = document.querySelector<HTMLAnchorElement>('#galaxyRow4 a[onclick*="sendShips"]')!;
+    link.onclick = null;
+    const sent = vi.fn();
+    link.addEventListener('click', sent);
+    const v = document.querySelector<HTMLElement>('#galaxyRow4 .fut-g-dval')!;
+    expect(v.classList.contains('go')).toBe(true);
+    expect(v.getAttribute('role')).toBe('button');
+    expect(v.title).toBe('63.800 · Clic: Ricicla');
+    v.click();
+    expect(sent).toHaveBeenCalledTimes(1);
+    v.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(sent).toHaveBeenCalledTimes(2);
+    // Deep space without the game's link: a figure only.
+    document.getElementById('expeditionDebrisSlotDebrisContainer')!.innerHTML = '<div id="expeditionDebris"><div class="htmlTooltip" id="debris16"><ul class="ListLinks"><li class="debris-content">Metallo: 1.000</li></ul></div></div>';
+    await vi.waitFor(() => expect(document.querySelector('#expeditionDebrisSlotDebrisContainer .fut-g-dval')).not.toBeNull());
+    expect(document.querySelector('#expeditionDebrisSlotDebrisContainer .fut-g-dval')!.classList.contains('go')).toBe(false);
+  });
+});
+
 describe('PTRE while playing, in the galaxy', () => {
   it('one call per table the game draws, only with the switch on', async () => {
     const { watchGalaxy } = await import('../src/modules/galaxy');

@@ -404,6 +404,7 @@
   "galaxy.targets": "Cibles ({count})",
   "galaxy.rankTitle": "Points et classements de {name}",
   "galaxy.rankOpen": "ouvrir le classement",
+  "galaxy.debrisClick": "Clic : {action}",
   "galaxy.score.total": "Général",
   "galaxy.score.economy": "Économie",
   "galaxy.score.research": "Recherche",
