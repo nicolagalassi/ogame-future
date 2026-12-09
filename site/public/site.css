@@ -349,6 +349,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .scan-stage { position: relative; }
 .scan-stage img { width: 100%; height: auto; border-radius: 6px; box-shadow: var(--lift); }
 .scan-dim { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; pointer-events: none; }
+/* The frame travels by left/top/width/height, not by scale: scaling would stretch its corner marks. One small box, so the layout cost stays negligible. */
 .scan-focus {
   position: absolute; opacity: 0; border-radius: 4px;
   box-shadow: 0 0 0 200vmax rgba(6, 10, 17, 0.68);
@@ -368,7 +369,7 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
   position: absolute; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; margin: -11px 0 0 -11px; padding: 0;
   border: 1px solid var(--label); border-radius: 50%; background: rgba(10, 16, 26, 0.92); color: var(--text);
   font: 600 14px/1 var(--display); font-variant-numeric: tabular-nums; cursor: pointer;
-  transition: transform 160ms var(--ease-out), border-color 160ms ease, color 160ms ease;
+  transition: transform 160ms var(--ease-out), border-color 160ms ease, color 160ms ease, opacity 160ms ease;
 }
 .scan.is-live .hs:active { transform: scale(0.95); }
 .scan.is-live .hs[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
@@ -410,7 +411,8 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 .scan.is-live .scan-list li:not(.is-off) .scan-text { display: none; }
 .scan.is-live .scan-list li.is-on .scan-num { color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .scan.is-live .scan-pick:not(:disabled):hover { color: var(--text-2); } }
-@media (prefers-reduced-motion: reduce) { .scan-focus, .scan-card { transition: none; } }
+/* Less motion: the frame and the card still fade, they no longer travel. */
+@media (prefers-reduced-motion: reduce) { .scan-focus { transition: opacity 160ms ease; } .scan-card { transition: opacity 180ms ease; } .scan-card[hidden] { transform: none; } }
 @media (max-width: 760px) {
   /* Phones: the shot stays legible, wider than the screen, and pans to the point picked. */
   /* Room above the shot for the numbers set over small elements on its top edge. */
