@@ -93,14 +93,14 @@ const STATUS_ICON: Partial<Record<string, 'clock' | 'check'>> = { running: 'cloc
 export const loadOrion = (store: Store): Archive => loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
 export const hasOrion = (store: Store): boolean => Object.keys(loadOrion(store).entries).length > 0 || loadOrion(store).fuel.length > 0;
 
-/** Ship names in the game's language (fleet page, technology pages) and in English, for the ship rewards. */
-function matcher(store: Store, locale: string) {
+/** Ship names in the game's language (fleet page, technology pages, Future's own) and in English, for the ship rewards. */
+export function matcher(store: Store, locale: string, t?: (key: string) => string) {
   const info = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
   const learned = store.get<TechNames>(TECH_NAMES_KEY, {});
   const names: [number, string][] = [];
   for (const id of SHIPS) {
     if (info[String(id)]?.name) names.push([id, info[String(id)]!.name]);
-    names.push([id, techName(id, locale, learned)], [id, techName(id, 'en')]);
+    names.push([id, techName(id, locale, learned, t)], [id, techName(id, 'en')]);
   }
   return shipMatcher(names);
 }
