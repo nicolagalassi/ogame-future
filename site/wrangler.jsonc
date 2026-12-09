@@ -1,6 +1,6 @@
 // Presentation site, served as static assets by a Worker on future.ovalue.net.
 // Build first (`npm run site:build`), then `npx wrangler deploy -c site/wrangler.jsonc`.
-// Not deployed until the OGame team answers the toleration request (Nicola, 2026-12-08).
+// Online since 2026-12-09, on Nicola's go-ahead. Redeploy after every site change.
 {
   "name": "future-site",
   "compatibility_date": "2026-12-01",

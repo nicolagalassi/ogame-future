@@ -7,7 +7,7 @@ related_targets: ["site/content.mjs", "site/public/site.css"]
 
 # Surface: presentation site (future.ovalue.net)
 
-Scope: public presentation site for Future, Persuade mode. EN at /, IT at /it/. Static, in site/, deployed later as a Cloudflare Worker with static assets on future.ovalue.net, only after the OGame team's toleration answer.
+Scope: public presentation site for Future, Persuade mode. EN at /, IT at /it/. Static, in site/, deployed as a Cloudflare Worker with static assets on future.ovalue.net (online since 2026-12-09).
 Audience: OGame players arriving from the forum, Greasy Fork or a store listing. Job: understand what Future does, trust that it plays by the rules, install it.
 Proof: Nicola's nine real screenshots (dashboard, scrap merchant, construction plan, planet menu, fleet, reserves settings, expedition journal, Orion journal, galaxy). No invented users, counts or testimonials.
 Constraints: no fonts over the network (self-host Barlow Semi Condensed); no Gameforge branding as our own; disclaimer in footer; store links say "in review" until approved.
