@@ -168,7 +168,15 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     if (points[n].some((v, i) => (i < 2 ? v < -1 || v > 101 : v <= 0))) throw new Error(`${scene.id}: step ${n} falls outside the shot`);
   }
 
-  const shot = await send('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true });
+  // A tab the game opens by itself (the lobby) can take the front, and a window nobody looks at may paint no
+  // frame: the shot is retried in front, with the metrics set again, before giving up.
+  let shot = null;
+  for (let i = 0; i < 3 && !shot; i++) {
+    await send('Page.bringToFront');
+    if (i) await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: false });
+    shot = await Promise.race([send('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true }), sleep(15000).then(() => null)]);
+  }
+  if (!shot) throw new Error(`${scene.id}: the shot never came`);
   const png = join(outDir, `${scene.id}.png`);
   writeFileSync(png, Buffer.from(shot.result.data, 'base64'));
   execFileSync('cwebp', ['-quiet', '-q', '84', png, '-o', join(ROOT, 'public', 'img', `scan-${scene.id}.webp`)]);
