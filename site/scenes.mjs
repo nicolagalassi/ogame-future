@@ -2,14 +2,14 @@
 // A point names the element the in-game guide lights for that step (src/modules/guide POINTS), so the site's
 // markers land where the tool's own guide points. Find specs, measured inside the page:
 //   '.sel'                  first match on screen
-//   '.sel@2'                third match
+//   '.sel@2'                third match ('.sel@2 > b': inside it)
 //   'win:host-id .sel@n'    inside a Future window's shadow root
 //   'a || b'                the first spec that finds something
 // clip: the shot is `at`'s width (or the box around every `union` element, `side` more on each side), from `top`
 // (default: its top) to `bottom` (default: its bottom), `pad` above and below.
 // points: the steps of the tool's guide for that section (tour.<guide>.<n>, keyed by n). extra: further points with
 // their own words, [title key, text keys]: i18n strings of the tool, never written here (the build refuses a
-// missing key or a string with a {placeholder}). A section's first scene carries its guide; the others
+// missing key or a string with a {placeholder}; a text key may be [key, { name: sample }] to fill one). A section's first scene carries its guide; the others
 // (`tour: false`) follow under their own `title` key.
 // open: clicked in order once the page is loaded (a Future window, a tab inside it). hover: the pointer rests there.
 // ready: a selector to wait for (a part Future draws late), `nudge` run meanwhile. prep: an expression run before the shot. check: one that must be true.
@@ -165,6 +165,9 @@ export const SCENES = [
       2: { at: 'win:fut-planner .bring-all' },
       3: { at: 'win:fut-planner .empty', optional: true },
     },
+    // A level queued in the game holds its resources back: shown when the account has one queued (none on
+    // 2026-12-09, so the point stays in the list without a marker).
+    extra: [{ at: 'win:fut-planner .qtag', title: 'plan.queued', text: ['plan.queuedHint', 'plan.sub'], optional: true }],
   },
   {
     id: 'fleet',
@@ -201,6 +204,71 @@ export const SCENES = [
       8: { at: '.fut-fbar .fut-fread' },
       9: { at: '#fut-touchbar .send', optional: true, tips: [['settings.touch', 'settings.touchHint', 'settings.section.keys']] },
     },
+  },
+  {
+    id: 'reserves',
+    guide: 'fleet',
+    tour: false,
+    title: 'settings.section.bodies',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="bodies"]'],
+    clip: { at: 'win:fut-settings-window .panel' },
+    extra: [
+      { at: 'win:fut-settings-window .fut-fmasters', title: 'fleet.rules.masters', text: ['fleet.rules.mastersHint'] },
+      { at: 'win:fut-settings-window .fut-fuses', title: 'fleet.reserveUseTitle', text: ['fleet.use.foot'] },
+      { at: 'win:fut-settings-window .fut-fuses.one', title: 'fleet.skipUseTitle', text: ['fleet.skipUse.foot'] },
+    ],
+  },
+  {
+    id: 'reserverules',
+    guide: 'fleet',
+    tour: false,
+    title: 'fleet.rules.values',
+    // The fleet page's Rules button: Settings › Reserves on the body in view (a moon also has its jump gate).
+    // Resources unfolded: a fold opens and closes, nothing is saved.
+    url: '/game/index.php?page=ingame&component=fleetdispatch',
+    open: ['.fut-frules-open', 'win:fut-settings-window details.fut-freserve@1 > summary'],
+    clip: { at: 'win:fut-settings-window .panel' },
+    extra: [
+      { at: 'win:fut-settings-window details.fut-freserve@0 > summary', title: 'fleet.rule.ships', text: ['fleet.rule.shipsHint'] },
+      { at: 'win:fut-settings-window details.fut-freserve@1', title: 'fleet.rule.resources', text: ['fleet.rule.resourcesHint'] },
+      { at: 'win:fut-settings-window details.fut-freserve@2 > summary', title: 'fleet.rule.gate', text: ['fleet.rule.gateHint'], optional: true },
+    ],
+  },
+  {
+    id: 'fleetsave',
+    guide: 'fleet',
+    tour: false,
+    title: 'fleet.save.listTitle',
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="fleetsave"]'],
+    clip: { at: 'win:fut-settings-window .panel' },
+    extra: [
+      { at: 'win:fut-settings-window .fut-fbodies.saves', title: 'fleet.save.listTitle', text: ['fleet.save.listHint'] },
+      { at: 'win:fut-settings-window .fut-fscope', title: 'settings.section.fleetsave', text: ['fleet.err.noFleetsave'] },
+    ],
+  },
+  {
+    id: 'fleetsaveedit',
+    guide: 'fleet',
+    tour: false,
+    title: 'fleet.fleetsave',
+    // The first body's fleetsave, opened and left as it is (its fields save on change: none is touched).
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="fleetsave"]', 'win:fut-settings-window .page button.fut-fbrow'],
+    clip: { at: 'win:fut-settings-window .panel' },
+    extra: [
+      { at: 'win:fut-settings-window .fut-fgrid.wide', title: 'fleet.save.target', text: ['fleet.fleetsaveHint'] },
+      { at: 'win:fut-settings-window .fut-fcopyopen', title: 'fleet.copyTo', text: ['fleet.copy.saveWarn'] },
+      // On the fleet page, page 2, during a fleetsave round: the speed changed by hand is offered for the next
+      // bodies. Shown when such a round is open (it is not on 2026-12-09: listed without a marker).
+      {
+        at: '.fut-fask',
+        title: 'fleet.speed',
+        text: [['fleet.speedAsk.q', { pct: 50 }], ['fleet.speedAsk.hint', { pct: 100 }], ['fleet.speedAsk.done', { pct: 50 }]],
+        optional: true,
+      },
+    ],
   },
   {
     id: 'journal',

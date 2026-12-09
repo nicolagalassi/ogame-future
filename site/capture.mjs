@@ -39,7 +39,8 @@ const ev = async (expr) => {
 /** In the page: the element a find spec names, or null. */
 const EL = `(spec) => {
   for (const one of spec.split('||').map((s) => s.trim())) {
-    const [path, nth] = one.split('@');
+    // 'a@n rest': the n-th a, then rest inside it ('details@1 > summary').
+    const [, path, nth, rest = ''] = one.match(/^(.*?)(?:@(\\d+)(.*))?$/);
     let all;
     if (path.startsWith('win:')) {
       const [host, ...rest] = path.slice(4).split(' ');
@@ -47,7 +48,8 @@ const EL = `(spec) => {
     } else all = [...document.querySelectorAll(path)];
     // '@n': that match; none: the first one on screen (a hidden tab keeps its own copies).
     const shown = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width >= 1 && r.height >= 1; };
-    const el = nth === undefined ? all.find(shown) : all[+nth];
+    let el = nth === undefined ? all.find(shown) : all[+nth];
+    if (el && rest.trim()) el = el.querySelector(':scope ' + rest.trim());
     if (!shown(el)) continue;
     return el;
   }

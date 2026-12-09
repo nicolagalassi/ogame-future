@@ -287,10 +287,14 @@ function tip(lang, [label, hint, section]) {
   return `<p class="g-tip"><span>${esc(dict['tour.name.settings'])} › ${esc(dict[section])} › ${esc(dict[label])}</span> ${esc(dict[hint])}</p>`;
 }
 
-/** A string of the tool for a point of a scan: a missing key or a {placeholder} stops the build. */
-function word(lang, key) {
-  const v = I18N[lang][key];
-  if (v === undefined) throw new Error(`scan: ${lang} has no ${key}`);
+/**
+ * A string of the tool for a point of a scan: a missing key or a {placeholder} left unfilled stops the build.
+ * `params` fills a string that has them with a sample value (a speed of 50%), as the tool would.
+ */
+function word(lang, key, params = {}) {
+  const raw = I18N[lang][key];
+  if (raw === undefined) throw new Error(`scan: ${lang} has no ${key}`);
+  const v = raw.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
   if (/\{\w+\}/.test(v)) throw new Error(`scan: ${lang} ${key} has a {placeholder}`);
   return v;
 }
@@ -305,7 +309,7 @@ function scanItems(t, scene, steps) {
   const tour = scene.tour === false ? [] : steps.map((st) => ({ ...st, at: scan.points[st.n], tips: scene.points?.[st.n]?.tips ?? [], mark: scene.points?.[st.n]?.mark }));
   const extra = (scene.extra ?? []).map((x, i) => ({
     title: word(t.lang, x.title),
-    paras: x.text.map((k) => word(t.lang, k)),
+    paras: x.text.map((k) => (Array.isArray(k) ? word(t.lang, k[0], k[1]) : word(t.lang, k))),
     at: scan.points[`x${i + 1}`],
     tips: x.tips ?? [],
     mark: x.mark,
