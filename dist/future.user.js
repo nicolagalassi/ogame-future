@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.19
+// @version      1.19.20
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2338,6 +2338,7 @@
     "galaxy.targets": "Bersagli ({count})",
     "galaxy.rankTitle": "Punti e classifiche di {name}",
     "galaxy.rankOpen": "apri la classifica",
+    "galaxy.debrisClick": "Clic: {action}",
     "galaxy.score.total": "Generale",
     "galaxy.score.economy": "Economia",
     "galaxy.score.research": "Ricerca",
@@ -3776,6 +3777,7 @@
     "galaxy.targets": "Targets ({count})",
     "galaxy.rankTitle": "Points and ranks of {name}",
     "galaxy.rankOpen": "open the highscore",
+    "galaxy.debrisClick": "Click: {action}",
     "galaxy.score.total": "Overall",
     "galaxy.score.economy": "Economy",
     "galaxy.score.research": "Research",
@@ -5214,6 +5216,7 @@
     "galaxy.targets": "Cibles ({count})",
     "galaxy.rankTitle": "Points et classements de {name}",
     "galaxy.rankOpen": "ouvrir le classement",
+    "galaxy.debrisClick": "Clic : {action}",
     "galaxy.score.total": "Général",
     "galaxy.score.economy": "Économie",
     "galaxy.score.research": "Recherche",
@@ -6652,6 +6655,7 @@
     "galaxy.targets": "Ziele ({count})",
     "galaxy.rankTitle": "Punkte und Ränge von {name}",
     "galaxy.rankOpen": "Rangliste öffnen",
+    "galaxy.debrisClick": "Klick: {action}",
     "galaxy.score.total": "Gesamt",
     "galaxy.score.economy": "Wirtschaft",
     "galaxy.score.research": "Forschung",
@@ -9575,6 +9579,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   color: var(--text-2); font: 12px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .fut-g-dval.big { color: var(--warn); font-weight: 700; text-shadow: 0 0 6px ${tint("amber", 45)}; }
 .fut-g-dval.deep { position: static; display: inline-flex; margin-left: 6px; font-size: 12px; }
+/* With the game's «Ricicla» in the tooltip: the figure is that link (a click sends the recyclers). */
+.fut-g-dval.go { pointer-events: auto; cursor: pointer; border-radius: calc(3px * var(--fut-t-round, 1)); }
+@media (hover: hover) and (pointer: fine) { .fut-g-dval.go:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.fut-g-dval.go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 `;
 
@@ -11218,11 +11226,29 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const marks = loadMarks(store.get(MARKS_KEY, null));
     const redraw = () => decorate(o, content);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-    const value = (total2, cls = "") => {
+    const value = (total2, cls = "", recycle = null) => {
       const v = el2(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
       v.title = total2.toLocaleString(locale);
+      if (recycle) {
+        const action = (recycle.textContent ?? "").replace(/\s+/g, " ").trim();
+        v.classList.add("go");
+        v.setAttribute("role", "button");
+        v.tabIndex = 0;
+        v.title = `${total2.toLocaleString(locale)} · ${t("galaxy.debrisClick", { action })}`;
+        v.setAttribute("aria-label", v.title);
+        const go = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          recycle.click();
+        };
+        v.addEventListener("click", go);
+        v.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") go(e);
+        });
+      }
       return v;
     };
+    const recycleLink = (box) => box?.querySelector('a[onclick*="sendShips(8"]') ?? null;
     const picker = { doc, store, t, onChange: redraw };
     for (const r of s.rows) {
       const coords = coordsOf(s, r);
@@ -11255,11 +11281,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       const debrisCell = r.row.querySelector(".cellDebris");
       debrisCell?.querySelector(".fut-g-dval")?.remove();
-      if (debrisCell && r.debris) debrisCell.append(value(debrisTotal(r.debris)));
+      if (debrisCell && r.debris) debrisCell.append(value(debrisTotal(r.debris), "", recycleLink(debrisCell)));
     }
     const deep = doc.getElementById("expeditionDebrisSlotDebrisContainer");
     deep?.querySelector(".fut-g-dval")?.remove();
-    if (deep && s.deepDebris) deep.append(value(debrisTotal(s.deepDebris), " deep"));
+    if (deep && s.deepDebris) deep.append(value(debrisTotal(s.deepDebris), " deep", recycleLink(deep) ?? recycleLink(doc.getElementById("debris16"))));
     renderBar(o, content, s);
   }
   function renderBar(o, content, s) {

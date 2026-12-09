@@ -213,11 +213,34 @@ function decorate(o: GalaxyOptions, content: Element): void {
   // Debris from this size up is lit (the player's own threshold, set in the settings).
   const big = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
   /** The field's size as a number, in place of the game's icon (which stays there, unseen, for its tooltip). */
-  const value = (total: number, cls = '') => {
+  const value = (total: number, cls = '', recycle: HTMLElement | null = null) => {
     const v = el(doc, 'span', `fut-g-dval${total >= big ? ' big' : ''}${cls}`, formatUnits(total, locale));
     v.title = total.toLocaleString(locale);
+    // A click on the figure is a click on the game's own «Ricicla» in the field's tooltip (OGLight 5.4.2,
+    // updateDebris, calls sendShips with that link's figures): the game sends its recyclers, one click, one
+    // send, in the galaxy view, where the game itself sends from (§1.5.1). Gray area: the tooltip's link is
+    // reached without opening the tooltip (docs/OGLIGHT-RULES.md, 18). Future sends nothing of its own.
+    if (recycle) {
+      const action = (recycle.textContent ?? '').replace(/\s+/g, ' ').trim();
+      v.classList.add('go');
+      v.setAttribute('role', 'button');
+      v.tabIndex = 0;
+      v.title = `${total.toLocaleString(locale)} · ${t('galaxy.debrisClick', { action })}`;
+      v.setAttribute('aria-label', v.title);
+      const go = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+        recycle.click();
+      };
+      v.addEventListener('click', go);
+      v.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') go(e);
+      });
+    }
     return v;
   };
+  /** The game's own recycle link in a field's tooltip (`sendShips(8, …)`), when it offers one. */
+  const recycleLink = (box: ParentNode | null) => box?.querySelector<HTMLElement>('a[onclick*="sendShips(8"]') ?? null;
   const picker = { doc, store, t, onChange: redraw };
 
   for (const r of s.rows) {
@@ -261,12 +284,12 @@ function decorate(o: GalaxyOptions, content: Element): void {
     // Debris: the value alone, lit from the threshold up.
     const debrisCell = r.row.querySelector('.cellDebris');
     debrisCell?.querySelector('.fut-g-dval')?.remove();
-    if (debrisCell && r.debris) debrisCell.append(value(debrisTotal(r.debris)));
+    if (debrisCell && r.debris) debrisCell.append(value(debrisTotal(r.debris), '', recycleLink(debrisCell)));
   }
   // Deep space (position 16): the same, next to the game's own slot.
   const deep = doc.getElementById('expeditionDebrisSlotDebrisContainer');
   deep?.querySelector('.fut-g-dval')?.remove();
-  if (deep && s.deepDebris) deep.append(value(debrisTotal(s.deepDebris), ' deep'));
+  if (deep && s.deepDebris) deep.append(value(debrisTotal(s.deepDebris), ' deep', recycleLink(deep) ?? recycleLink(doc.getElementById('debris16'))));
 
   renderBar(o, content, s);
 }
