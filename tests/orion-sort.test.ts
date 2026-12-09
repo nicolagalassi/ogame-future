@@ -157,4 +157,28 @@ describe('orion page: total and order', () => {
     expect(document.querySelector('.fut-or-sum .fut-or-risk')).toBeNull();
     expect(document.querySelector('.fut-or-sum .fut-or-val b')!.textContent).toBe('≈594M');
   });
+
+  it('reads a completed mission: its rewards and the cost written under them, valued at the ships\' build cost', () => {
+    // Nicola's card (s284-it, 2026-12-09), as the game draws it.
+    const line = (attr: string, name: string, n: string) => `<span class="rewardLine"><technology-icon regular="" ${attr}="" class="tooltip" data-tooltip-title="${name}"></technology-icon><span class="rewardName">${name}</span><span class="rewardAmount">${n}</span></span>`;
+    document.body.innerHTML = `<span id="lithiumAmount">1.000.000</span><div class="orionTabContentWrapper anomalyMissions"><div class="orionTabContent">
+      <div class="anomalyMission pve" data-space-object-id="33640113"><div class="missionCompleted"><div class="missionCompletedHeader">Missione anomalia completata!</div>
+        <p class="missionCompletedHint">Hai delle ricompense non riscossi. Scompaiono tra: <span class="missionCountdown missionCompletedTimer" id="rewardTimer_33640113" data-seconds="2872">47m 34s</span></p>
+        <div class="rewardsCell missionCompletedRewards">${line('fighterlight', 'Caccia Leggero', '77.039')}${line('transportersmall', 'Cargo leggero', '11.232')}${line('fighterheavy', 'Caccia Pesante', '2.570')}${line('deathstar', 'Morte Nera', '1')}${line('cruiser', 'Incrociatore', '402')}</div>
+        <p class="missionCompletedCost">Costi in Litio: 37.166.059</p></div>
+        <div class="missionActionBar"><div class="actionCenter"><gradient-button><button class="custom_btn green collectRewards overlay"><span class="btnLabel">Raccogli le ricompense</span></button></gradient-button></div></div></div></div></div>`;
+    const card = document.querySelector('.anomalyMission')!;
+    expect(readMissionCard(card)).toMatchObject({ id: '33640113', cost: 37_166_059, totalCost: 0 });
+    const store = new Store(new MemoryStore(), 't');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    // 77.039 × 4.500 + 11.232 × 5.000 + 2.570 × 12.000 + 1 × 14.000.000 + 402 × 36.500 = 462.348.500 MSU.
+    expect(card.querySelector('.fut-or-total')!.textContent).toBe('≈462M MSU la missione intera');
+    expect(card.querySelector('.fut-or-val b')!.textContent).not.toBe('—');
+    expect(card.querySelector('.fut-or-line')!.textContent).toContain('per 37,2M di litio');
+    expect(card.querySelector('.fut-or-line')!.textContent).toContain('≈462M MSU');
+    // Nothing expected is left on a completed card: no empty «Previste:» row, no «in attesa».
+    expect(card.querySelector('.fut-or-chips')).toBeNull();
+    expect(card.querySelector('.fut-or-wait')).toBeNull();
+  });
 });
+

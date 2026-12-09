@@ -226,7 +226,9 @@ export function readMissionCard(card: Element, words?: RewardWords): MissionCard
     id: card.getAttribute('data-space-object-id') ?? '',
     name: clean(card.querySelector('.missionNameText')?.textContent) || clean(card.querySelector('.missionNameCompact')?.textContent) || coords,
     coords,
-    cost: parseNumber((card.querySelector('.collectRewards .btnSub')?.textContent ?? '').split(':').pop()),
+    // Under way the cost is on the collect button; a completed mission writes it under its rewards
+    // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
+    cost: parseNumber((card.querySelector('.collectRewards .btnSub')?.textContent ?? '').split(':').pop()) || parseNumber((card.querySelector('.missionCompletedCost')?.textContent ?? '').split(':').pop()),
     rewards: readRewards(card, '.rewardsCell .rewardLine', words),
     totalCost: (() => {
       const cell = Array.from(card.querySelectorAll('.missionDetailsTable .cell')).find((c) => c.querySelector('lithium-icon'));

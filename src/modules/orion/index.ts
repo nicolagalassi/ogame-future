@@ -525,7 +525,8 @@ export function watchOrion(o: OrionOptions): void {
         if (m.totalCost) chips.append(chip('fut-or-li neg', lithiumIcon(), `−${fmt(m.totalCost)}`, t('orion.redeemCost')));
         // Nothing waiting yet: a word at the end of the row, not a line of its own.
         if (!m.cost && !msu(m.rewards) && !m.rewards.lithium) chips.append(h(doc, 'span', 'fut-or-dim fut-or-wait', t('orion.waitingShort')));
-        box.append(chips);
+        // A completed mission has no details left (nothing expected, no total): no empty «Previste:» row.
+        if (chips.childNodes.length > 1) box.append(chips);
       }
       // The launch plan, on scanner cards: the mission's length and waves are on the card.
       const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
