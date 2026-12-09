@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.15
+// @version      1.19.16
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1747,6 +1747,7 @@
   }
   var shipsFor = (capacity, perShip) => perShip > 0 ? Math.ceil(capacity / perShip) : 0;
   var SORT_KEY = "orion.sort";
+  var FOLD_KEY = "orion.folded";
   var SORTS = ["lithium", "mission", "metal", "crystal", "deuterium", "ships", "artifacts", "experience"];
   var sortOf = (v) => SORTS.includes(v) ? v : "lithium";
   var amountOf = (r, k) => k === "metal" || k === "crystal" || k === "deuterium" ? r[k] : spanMid(r[k]);
@@ -3251,6 +3252,8 @@
     "orion.rankNoLength": "durata sconosciuta",
     "orion.excluded": "esclusa",
     "orion.sortLabel": "Ordina",
+    "orion.fold": "Ripiega il riquadro del litio",
+    "orion.unfold": "Apri il riquadro del litio",
     "orion.sortHint": "L'ordine delle anomalie e quale ha la cornice dorata. Le quantità contano per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo. Navi: il centro dell'intervallo.",
     "orion.sort.lithium": "MSU per h di litio",
     "orion.sort.mission": "MSU per h di missione",
@@ -4681,6 +4684,8 @@
     "orion.rankNoLength": "length unknown",
     "orion.excluded": "left out",
     "orion.sortLabel": "Sort",
+    "orion.fold": "Fold the lithium box",
+    "orion.unfold": "Open the lithium box",
     "orion.sortHint": "The order of the anomalies and which one gets the gold frame. Amounts count per hour of lithium production spent; those without that reward go last. Ships: the middle of the range.",
     "orion.sort.lithium": "MSU per h of lithium",
     "orion.sort.mission": "MSU per h of mission",
@@ -6111,6 +6116,8 @@
     "orion.rankNoLength": "durée inconnue",
     "orion.excluded": "exclue",
     "orion.sortLabel": "Trier",
+    "orion.fold": "Replier le cadre du lithium",
+    "orion.unfold": "Ouvrir le cadre du lithium",
     "orion.sortHint": "L'ordre des anomalies et celle qui a le cadre doré. Les quantités comptent par heure de production de lithium dépensée ; celles sans cette récompense passent en dernier. Vaisseaux : le milieu de la fourchette.",
     "orion.sort.lithium": "MSU par h de lithium",
     "orion.sort.mission": "MSU par h de mission",
@@ -7541,6 +7548,8 @@
     "orion.rankNoLength": "Dauer unbekannt",
     "orion.excluded": "ausgenommen",
     "orion.sortLabel": "Sortieren",
+    "orion.fold": "Lithium-Feld einklappen",
+    "orion.unfold": "Lithium-Feld aufklappen",
     "orion.sortHint": "Die Reihenfolge der Anomalien und welche den goldenen Rahmen bekommt. Mengen zählen pro Stunde Lithiumproduktion; ohne diese Belohnung ans Ende. Schiffe: die Mitte der Spanne.",
     "orion.sort.lithium": "MSU pro h Lithium",
     "orion.sort.mission": "MSU pro h Mission",
@@ -14539,7 +14548,7 @@ td.spark-cell { width: 90px; }
   }
 
   // src/modules/messages/index.ts
-  var FOLD_KEY = "msg.fold";
+  var FOLD_KEY2 = "msg.fold";
   var EXP_STYLE_KEY = "msg.expStyle";
   var FOREIGN_KEY = "msg.foreignAt";
   var FOREIGN_MS = 3 * 864e5;
@@ -14924,7 +14933,7 @@ ${key}`;
     const { doc, store, t, locale } = o;
     const ships = store.get(SHIPS_INFO_KEY, {});
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
-    const fold2 = store.get(FOLD_KEY, true);
+    const fold2 = store.get(FOLD_KEY2, true);
     const sim = simTool(store.get(SIM_KEY, "osims"));
     const now = o.now?.() ?? Date.now();
     const style = store.get(EXP_STYLE_KEY, "auto");
@@ -20035,7 +20044,7 @@ input.field { width: 190px; }
         hlStatus.setAttribute("role", "status");
         body.append(
           group(t("settings.msgGroup"), icon(doc, "note", 16)),
-          row2(t("settings.fold"), t("settings.foldHint"), yesNo(store.get(FOLD_KEY, true), (v) => set2(FOLD_KEY, v))),
+          row2(t("settings.fold"), t("settings.foldHint"), yesNo(store.get(FOLD_KEY2, true), (v) => set2(FOLD_KEY2, v))),
           row2(
             t("settings.expStyle"),
             t("settings.expStyleHint"),
@@ -26377,8 +26386,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       box.type = "checkbox";
       box.className = "sw";
       box.setAttribute("role", "switch");
-      box.checked = store.get(FOLD_KEY, true);
-      box.addEventListener("change", () => store.set(FOLD_KEY, box.checked));
+      box.checked = store.get(FOLD_KEY2, true);
+      box.addEventListener("change", () => store.set(FOLD_KEY2, box.checked));
       opt.append(box, h6("i", "sw-track"), document.createTextNode(t("exp.fold")));
       const acts = h6("div", "acts");
       const exp = h6("button", "act", t("exp.export"));
@@ -27058,6 +27067,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-head > b { font-size: 12px; color: var(--hi); }
 .fut-or-head > span { color: var(--mute); }
 .fut-or-head > span.warn { color: var(--warn); }
+/* Fold: the box down to its head line, the free lithium kept in it (Nicola: it filled the page above the missions). */
+.fut-or-head > .fut-or-free { color: var(--hi); font-weight: 700; }
+.fut-or-head > .fut-or-free.neg { color: var(--neg); }
+.fut-or-fold { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid ${tint("tile", 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); cursor: pointer; }
+.fut-or-fold svg { transform: rotate(180deg); }
+.fut-or-box.folded .fut-or-fold svg { transform: none; }
+.fut-or-box.folded .fut-or-head { margin-bottom: 0; }
+@media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint("tile", 55)}; } }
+.fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
 .fut-or-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
 .fut-or-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 7)}; }
 .fut-or-kpi span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -27520,13 +27539,41 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       if (!holder || !l) return;
       const sorted = [...records].sort((a, b) => a.endAt - b.endAt);
       const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
-      const box = h7(doc, "div", "fut-or-box");
+      const folded = store.get(FOLD_KEY, false);
+      const box = h7(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
       const head = h7(doc, "div", "fut-or-head");
       head.append(h7(doc, "b", "", t("orion.boxTitle")));
+      const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
+      const free = scans?.free ?? freeLithium(l, sorted, Date.now());
+      if (folded) head.append(h7(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`, `${t("orion.kFree")} ${fmt(free)}`));
       if (l.perHour > 0) head.append(h7(doc, "span", "", `${t("orion.prod", { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t("orion.stopsIn", { h: hoursText(l.stopsIn) })}` : ""}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) })}` : ""}`));
       else head.append(h7(doc, "span", "warn", Number.isFinite(l.cap) && l.now >= l.cap ? t("orion.prodFull") : t("orion.prodStopped")));
       head.append(sortControl());
+      const fold2 = h7(doc, "button", "fut-or-fold");
+      fold2.type = "button";
+      fold2.title = t(folded ? "orion.unfold" : "orion.fold");
+      fold2.setAttribute("aria-label", fold2.title);
+      fold2.setAttribute("aria-expanded", String(!folded));
+      fold2.append(icon(doc, "chevron", 16));
+      fold2.addEventListener("click", (e) => {
+        e.preventDefault();
+        store.set(FOLD_KEY, !folded);
+        redraw();
+        doc.querySelector(".fut-or-fold")?.focus();
+      });
+      head.append(fold2);
       box.append(head);
+      const panel = doc.querySelector("#scannerPanelGroup");
+      if (scans && scans.count === 0 && sorted.length && panel) {
+        const warn = h7(doc, "div", "fut-or-warn");
+        warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
+        panel.after(warn);
+      }
+      lastScanCost = scanCost(doc);
+      if (folded) {
+        holder.before(box);
+        return;
+      }
       const kpis = h7(doc, "div", "fut-or-kpis");
       const kpi = (label, value, cls = "", sub = "") => {
         const k = h7(doc, "div", "fut-or-kpi");
@@ -27534,8 +27581,6 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         if (sub) k.append(h7(doc, "em", "", sub));
         kpis.append(k);
       };
-      const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
-      const free = scans?.free ?? freeLithium(l, sorted, Date.now());
       if (scans) kpi(t("orion.kScans"), String(scans.count), scans.count ? "ok" : "warn", t("orion.kScansSub", { v: fmt(scans.cost) }));
       kpi(t("orion.kFree"), fmt(free), free < 0 ? "neg" : "", t("orion.kFreeSub"));
       kpi(t("orion.kHeld"), fmt(toPay), "", t("orion.kHeldSub", { n: sorted.length }));
@@ -27564,13 +27609,6 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       if (!scanner && missions) {
         const sum = missionsBox();
         if (sum) box.after(sum);
-      }
-      lastScanCost = scanCost(doc);
-      const panel = doc.querySelector("#scannerPanelGroup");
-      if (scans && scans.count === 0 && sorted.length && panel) {
-        const warn = h7(doc, "div", "fut-or-warn");
-        warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
-        panel.after(warn);
       }
     };
     const placeSimButtons = () => {

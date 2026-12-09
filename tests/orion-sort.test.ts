@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, type Rewards } from '../src/engines/orion';
+import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, FOLD_KEY, type Rewards } from '../src/engines/orion';
 import { parseSpan, readMissionCard, readRewards, rewardWords } from '../src/data/orion';
 import { watchOrion } from '../src/modules/orion';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -104,6 +104,15 @@ describe('orion page: total and order', () => {
     expect(readMissionCard(document.querySelector('.anomalyMission')!).possible.ships).toBeUndefined();
     // The missions tab lists the missions itself: no lithium rows with switches there, and none on the cards.
     expect(document.querySelector('.fut-or-row, .fut-or-sw')).toBeNull();
+    // Folded: the box down to its head, the free lithium in it, no missions total; kept across redraws.
+    document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
+    expect(store.get(FOLD_KEY, false)).toBe(true);
+    expect(document.querySelector('.fut-or-box')!.classList.contains('folded')).toBe(true);
+    expect(document.querySelector('.fut-or-kpis, .fut-or-sum')).toBeNull();
+    expect(document.querySelector('.fut-or-free')!.textContent).toContain('Litio libero');
+    expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-expanded')).toBe('false');
+    document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
+    expect(document.querySelector('.fut-or-sum')).not.toBeNull();
     // Compact: the possible rewards as chips, the redemption cost with them.
     expect([...document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
   });

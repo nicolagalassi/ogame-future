@@ -21,7 +21,7 @@ import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dis
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, missionsTotal, MULT_KEY, multKey, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, missionsTotal, MULT_KEY, multKey, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -91,6 +91,16 @@ const CSS = `
 .fut-or-head > b { font-size: 12px; color: var(--hi); }
 .fut-or-head > span { color: var(--mute); }
 .fut-or-head > span.warn { color: var(--warn); }
+/* Fold: the box down to its head line, the free lithium kept in it (Nicola: it filled the page above the missions). */
+.fut-or-head > .fut-or-free { color: var(--hi); font-weight: 700; }
+.fut-or-head > .fut-or-free.neg { color: var(--neg); }
+.fut-or-fold { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid ${tint('tile', 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); cursor: pointer; }
+.fut-or-fold svg { transform: rotate(180deg); }
+.fut-or-box.folded .fut-or-fold svg { transform: none; }
+.fut-or-box.folded .fut-or-head { margin-bottom: 0; }
+@media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint('tile', 55)}; } }
+.fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
 .fut-or-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
 .fut-or-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 7)}; }
 .fut-or-kpi span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -620,14 +630,45 @@ export function watchOrion(o: OrionOptions): void {
     if (!holder || !l) return;
     const sorted = [...records].sort((a, b) => a.endAt - b.endAt);
     const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
-    const box = h(doc, 'div', 'fut-or-box');
+    const folded = store.get<boolean>(FOLD_KEY, false);
+    const box = h(doc, 'div', `fut-or-box${folded ? ' folded' : ''}`);
     const head = h(doc, 'div', 'fut-or-head');
     head.append(h(doc, 'b', '', t('orion.boxTitle')));
+    const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
+    const free = scans?.free ?? freeLithium(l, sorted, Date.now());
+    // Folded: the free lithium stays in sight, the one figure that says whether a scan or a launch fits.
+    if (folded) head.append(h(doc, 'span', `fut-or-free${free < 0 ? ' neg' : ''}`, `${t('orion.kFree')} ${fmt(free)}`));
     // Production: per hour, until the conversion runs dry or the storage is full.
     if (l.perHour > 0) head.append(h(doc, 'span', '', `${t('orion.prod', { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t('orion.stopsIn', { h: hoursText(l.stopsIn) })}` : ''}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t('orion.fullIn', { h: hoursText((l.cap - l.now) / l.perHour) })}` : ''}`));
     else head.append(h(doc, 'span', 'warn', Number.isFinite(l.cap) && l.now >= l.cap ? t('orion.prodFull') : t('orion.prodStopped')));
     head.append(sortControl());
+    const fold = h(doc, 'button', 'fut-or-fold');
+    fold.type = 'button';
+    fold.title = t(folded ? 'orion.unfold' : 'orion.fold');
+    fold.setAttribute('aria-label', fold.title);
+    fold.setAttribute('aria-expanded', String(!folded));
+    fold.append(icon(doc, 'chevron', 16));
+    fold.addEventListener('click', (e) => {
+      e.preventDefault();
+      store.set(FOLD_KEY, !folded);
+      redraw();
+      doc.querySelector<HTMLButtonElement>('.fut-or-fold')?.focus();
+    });
+    head.append(fold);
     box.append(head);
+    // The case that costs something: anomalies under way and one more scan would leave one of them
+    // unredeemable. Said under the scan panel, read before the Scan button is pressed; folded too.
+    const panel = doc.querySelector('#scannerPanelGroup');
+    if (scans && scans.count === 0 && sorted.length && panel) {
+      const warn = h(doc, 'div', 'fut-or-warn');
+      warn.append(rich(scans.free < 0 ? 'orion.warnShort' : 'orion.warnFree', { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
+      panel.after(warn);
+    }
+    lastScanCost = scanCost(doc);
+    if (folded) {
+      holder.before(box);
+      return;
+    }
     const kpis = h(doc, 'div', 'fut-or-kpis');
     const kpi = (label: string, value: string, cls = '', sub = '') => {
       const k = h(doc, 'div', 'fut-or-kpi');
@@ -635,8 +676,6 @@ export function watchOrion(o: OrionOptions): void {
       if (sub) k.append(h(doc, 'em', '', sub));
       kpis.append(k);
     };
-    const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
-    const free = scans?.free ?? freeLithium(l, sorted, Date.now());
     if (scans) kpi(t('orion.kScans'), String(scans.count), scans.count ? 'ok' : 'warn', t('orion.kScansSub', { v: fmt(scans.cost) }));
     kpi(t('orion.kFree'), fmt(free), free < 0 ? 'neg' : '', t('orion.kFreeSub'));
     kpi(t('orion.kHeld'), fmt(toPay), '', t('orion.kHeldSub', { n: sorted.length }));
@@ -671,15 +710,6 @@ export function watchOrion(o: OrionOptions): void {
     if (!scanner && missions) {
       const sum = missionsBox();
       if (sum) box.after(sum);
-    }
-    lastScanCost = scanCost(doc);
-    // The case that costs something: anomalies under way and one more scan would leave one of them
-    // unredeemable. Said under the scan panel, read before the Scan button is pressed.
-    const panel = doc.querySelector('#scannerPanelGroup');
-    if (scans && scans.count === 0 && sorted.length && panel) {
-      const warn = h(doc, 'div', 'fut-or-warn');
-      warn.append(rich(scans.free < 0 ? 'orion.warnShort' : 'orion.warnFree', { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
-      panel.after(warn);
     }
   };
 

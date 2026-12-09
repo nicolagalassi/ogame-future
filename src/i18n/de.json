@@ -1330,6 +1330,8 @@
   "orion.rankNoLength": "Dauer unbekannt",
   "orion.excluded": "ausgenommen",
   "orion.sortLabel": "Sortieren",
+  "orion.fold": "Lithium-Feld einklappen",
+  "orion.unfold": "Lithium-Feld aufklappen",
   "orion.sortHint": "Die Reihenfolge der Anomalien und welche den goldenen Rahmen bekommt. Mengen zählen pro Stunde Lithiumproduktion; ohne diese Belohnung ans Ende. Schiffe: die Mitte der Spanne.",
   "orion.sort.lithium": "MSU pro h Lithium",
   "orion.sort.mission": "MSU pro h Mission",
