@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "site-guide"
-primary_target: "site/build.mjs (guidePage)"
-related_targets: ["site/index.html"]
+primary_target: "site/build.mjs"
+related_targets: ["site/content.mjs", "site/public/site.js", "site/public/site.css"]
 ---
 
 # Surface: guide page of the presentation site (/guide/, /it/guida/)

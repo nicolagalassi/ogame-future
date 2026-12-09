@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "site-index-html"
-primary_target: "site/index.html"
-related_targets: []
+primary_target: "site/build.mjs"
+related_targets: ["site/content.mjs", "site/public/site.css"]
 ---
 
 # Surface: presentation site (future.ovalue.net)
