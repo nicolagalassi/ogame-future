@@ -637,6 +637,12 @@ describe('shortcuts, last fleet and jump gate', () => {
     registerActions(document, store, t, { [skipId]: null });
     mountTouchBar(document, store, t);
     expect(names()).toEqual(['touch.fleet', 'touch.targets']);
+    // Galaxy view: its arrows take the place of the planet arrows, Flotta stays (it was gone with them).
+    registerActions(document, store, t, { 'planet.prev': () => {}, 'planet.next': () => {}, 'galaxy.left': () => {}, 'galaxy.right': () => {} });
+    mountTouchBar(document, store, t);
+    expect(names()).toEqual(['touch.fleet', 'touch.targets']);
+    expect(document.querySelectorAll('#fut-touchbar button.planet')).toHaveLength(1);
+    expect(document.querySelectorAll('#fut-touchbar button.galaxy')).toHaveLength(2);
     expect(fleetPageUrl('https://s1.test/game/index.php?page=ingame&component=overview&cp=5#x')).toBe('https://s1.test/game/index.php?page=ingame&component=fleetdispatch');
     resetShortcuts();
   });
