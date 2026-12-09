@@ -2162,12 +2162,19 @@ export function renderFleetTools(o: FleetOptions): void {
     collectDeploy: () => (settings.favDeploy ? run.collectDeploy(settings.favDeploy) : say(t('fleet.err.noDefault'), true)),
   };
 
-  if (fleet1 && anchor1) {
+  // No ships on this planet or moon: the game draws no ship list, but the whole bar still shows (Nicola,
+  // 2026-12-09: only Salta and the skip switch were there). Its actions say there is nothing to move and
+  // offer Salta; Trasporto / Schiera still show how many cargo ships would be needed. It sits where the ships
+  // would be listed, above the game's «no ships» box (Nicola, 2026-12-08: at the top it was far from the eye).
+  const dispatch = doc.getElementById('fleetdispatchcomponent');
+  const emptyHost = !anchor1 && !fleet2?.offsetParent ? (fleet1 ?? dispatch) : null;
+  if (anchor1 || emptyHost) {
+    const empty = !anchor1;
     // Main cargo ship, chosen on the ship itself (as in OGLight): the automatic transports (planet
     // → moon, collection, plan delivery) take it first. A click saves the choice and prepares the
     // running action again with it. COMPLIANCE: only the form changes, the player still sends.
     const AUTO_CARGO: FleetMode[] = ['moon', 'collect', 'plan'];
-    for (const li of Array.from(fleet1.querySelectorAll<HTMLElement>('#technologies li[data-technology]'))) {
+    for (const li of Array.from(fleet1?.querySelectorAll<HTMLElement>('#technologies li[data-technology]') ?? [])) {
       li.querySelector('.fut-mainship')?.remove();
       const id = Number(li.dataset.technology);
       if (!CARGO_SHIPS.includes(id)) continue;
@@ -2277,7 +2284,7 @@ export function renderFleetTools(o: FleetOptions): void {
     rules.setAttribute('role', 'group');
     rules.setAttribute('aria-label', t('fleet.rulesLabel'));
     type Flag = 'shipsOn' | 'resourcesOn' | 'gateOn' | 'ignoreFood' | 'repeat';
-    const rulesOut = readout(doc, t('fleet.reservesHint'));
+    const rulesOut = readout(doc, t(empty ? 'fleet.emptyHint' : 'fleet.reservesHint'));
     const sw = (ico: IconName, label: string, hint: string, key: Flag, after?: () => void, value?: Node | string) => {
       const b = ruleSwitch(doc, ico, label, settings[key], () => {
         o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: !loadSettings(o.store)[key] });
@@ -2348,7 +2355,7 @@ export function renderFleetTools(o: FleetOptions): void {
           e.preventDefault();
           skip();
         });
-        rulesOut.peek(b, label, t('fleet.tip.skip'));
+        rulesOut.peek(b, label, t(empty ? 'fleet.tip.skipEmpty' : 'fleet.tip.skip'));
         skipTile = b;
       }
       skipSlot.replaceChildren(...(skipTile ? [skipTile] : []));
@@ -2391,7 +2398,10 @@ export function renderFleetTools(o: FleetOptions): void {
     }
     if (focusRes) doc.querySelector<HTMLInputElement>('.fut-fsend .fut-fresin.metal input')?.focus();
     bar.append(bottom);
-    anchor1.before(bar);
+    const warning = emptyHost?.querySelector('#warning');
+    if (anchor1) anchor1.before(bar);
+    else if (warning) warning.before(bar);
+    else emptyHost?.prepend(bar);
     // A redraw (or a page opened by "Ripeti") keeps the mark on the action in use.
     markUsed(state.active?.mode ?? null);
     // Reserves and the round live under the ships, apart from the actions: what is kept back is a
@@ -2406,43 +2416,15 @@ export function renderFleetTools(o: FleetOptions): void {
     const foot = el(doc, 'div', 'fut-frow fut-ffoot');
     foot.append(rulesOut.box, cap);
     strip.append(stripRow, foot);
-    const below = fleet1.querySelector('#allornone') ?? null;
+    // No ships: the rules right under the bar, whatever the game draws further down.
+    const below = anchor1 ? fleet1?.querySelector('#allornone') : null;
     if (below) below.before(strip);
-    else anchor1.after(strip);
+    else (anchor1 ?? bar).after(strip);
     // Once the strip is on the page: the first count shows ships already picked (Ripeti, Ultima…).
     watchSelectedCargo(o);
     addInvertButtons(o);
     keepReserveOnSelectAll(o);
     markShipReserve(o, profile.reserve.ships);
-  }
-
-  // No ships on this planet or moon: the game draws no ship list, so there is no action bar. The switch
-  // that passes this body over in expeditions, and Salta during a round, still matter here (an empty moon).
-  const dispatch = doc.getElementById('fleetdispatchcomponent');
-  if (!anchor1 && (fleet1 || dispatch) && !fleet2?.offsetParent) {
-    const host = (fleet1 ?? dispatch)!;
-    const strip = el(doc, 'div', 'fut-fbar fut-freserves fut-fempty');
-    const row = el(doc, 'div', 'fut-frow');
-    const rulesOut = readout(doc, t('fleet.emptyHint'));
-    const round = el(doc, 'span', 'fut-fgroup');
-    round.setAttribute('role', 'group');
-    round.setAttribute('aria-label', t('fleet.zone.round'));
-    round.append(skipSwitch(o, rulesOut, redraw));
-    const next = skipTarget();
-    if (next !== null) {
-      const keys = keymap(o.store);
-      const b = tile(doc, 'skip', `${t('fleet.btn.skip')} → ${shortLabel(o, next)}`, skip, '', keys.get('fleet.skip') ?? '', t('fleet.btn.skip'));
-      rulesOut.peek(b, `${t('fleet.btn.skip')} → ${shortLabel(o, next)}`, t('fleet.tip.skipEmpty'));
-      round.append(b);
-    }
-    row.append(round);
-    strip.append(row, rulesOut.box);
-    // Where the ships would be listed, above the game's «no ships» box, as the bar on a page with ships
-    // (Nicola, 2026-12-08: at the top of the page it was far from where the eye looks).
-    const warning = host.querySelector('#warning');
-    if (warning) warning.before(strip);
-    else host.prepend(strip);
-    registerActions(doc, o.store, t, { 'fleet.skip': skip });
   }
 
   // The game's "all resources" keeps the resources reserve home (page 2; listened on the page once).
