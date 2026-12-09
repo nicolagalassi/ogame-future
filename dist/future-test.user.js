@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.11
+// @version      1.19.12
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -16903,6 +16903,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
 #${TOUCH_ID} .keys::-webkit-scrollbar { display: none; }
 #${TOUCH_ID} .sep { flex: none; width: 2px; align-self: stretch; margin: 0 6px; background: var(--line-strong); }
+/* Galaxy view, Flotta, Bersagli and its four arrows on a 390px phone with the gear: Flotta and Bersagli side by
+   side (both take you somewhere) and the arrows 40px wide, still 46px tall, so the last one is not under the fade. */
+#${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
+#${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
 #${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
   width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
   font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -16987,6 +16991,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     bar.id = TOUCH_ID;
     bar.setAttribute("role", "toolbar");
     bar.setAttribute("aria-label", t("touch.bar"));
+    if (runs.has("galaxy.left")) bar.dataset.view = "galaxy";
     const keys = doc.createElement("div");
     keys.className = "keys";
     const map = keymap(store);
@@ -16994,7 +16999,8 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     for (const def of ACTIONS) {
       const run = runs.get(def.id);
       if (!run || def.keysOnly) continue;
-      if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || runs.has("galaxy.left"))) continue;
+      const planetArrow = def.id === "planet.prev" || def.id === "planet.next";
+      if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || planetArrow && runs.has("galaxy.left"))) continue;
       if (def.group === "targets" && doc.getElementById("fleetdispatchcomponent")) continue;
       if (group && group !== def.group) {
         const sep = doc.createElement("span");
