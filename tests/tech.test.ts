@@ -832,6 +832,25 @@ describe('research network', () => {
     expect(lab.textContent).toBe('Rete 51 · 3 lab');
     expect(lab.getAttribute('title')).toContain('51 = qui 18 + 17 + 16');
   });
+
+  it('drops the game\'s bare lab figure when the network chip says the same total, keeps the others', () => {
+    const raw = rawCost(122, 11);
+    // As on Astrofisica (Nicola, 2026-12-09): «Sconosciuto» (possible start) and the game's lab levels, 154.
+    const info = '<li class="possible_build_start"><strong>Inizio:</strong><span class="value">Sconosciuto</span></li><li class="research_laboratory_levels_sum"><strong>Livelli lab:</strong><span class="value">51</span></li>';
+    const html = techPage({ id: 122, built: 10, shown: { metal: raw.metal, crystal: raw.crystal, deuterium: raw.deuterium }, info });
+    document.getElementById('technologydetails_content')!.innerHTML = html;
+    const labs = () => ({ here: 18, others: [17, 16, 2], irn: 2 });
+    const store = new Store(new MemoryStore(), 'lab2');
+    const chips = (box: HTMLElement) => [...box.querySelectorAll('.fut-tp-chip')].map((c) => c.textContent);
+    const box = renderTechPanel({ doc: document, store, bodyId: 10, t, locale: 'it', have: () => null, energy: (): number | null => null, maxTemp: null, labs }, readTechDetails(document)!)!;
+    expect(chips(box)).toContain('Sconosciuto');
+    expect(chips(box)).not.toContain('51');
+    expect(chips(box)).toContain('Rete 51 · 3 lab');
+    // A different figure from the game stays: it says something the network chip does not.
+    const html60 = techPage({ id: 122, built: 10, shown: { metal: raw.metal, crystal: raw.crystal, deuterium: raw.deuterium }, info: info.replace('>51<', '>60<') });
+    document.getElementById('technologydetails_content')!.innerHTML = html60;
+    expect(chips(renderTechPanel({ doc: document, store, bodyId: 10, t, locale: 'it', have: () => null, energy: (): number | null => null, maxTemp: null, labs }, readTechDetails(document)!)!)).toContain('60');
+  });
 });
 
 describe('shipyard amount field', () => {

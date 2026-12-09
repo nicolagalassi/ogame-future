@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.18
+// @version      1.19.19
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2976,6 +2976,8 @@
     "fleet.keepRes": "riserva {n}",
     "fleet.keepResHint": "Riserva risorse: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
     "fleet.cargoPicked": "Stiva {n}",
+    "fleet.cargoShort": "Stiva {n} di {need}",
+    "fleet.expShort": "Spedizione con poca stiva: {room} su {need}. Mancano {n} × {ship}.",
     "fleet.cargoPickedHint": "Stiva delle navi selezionate: {n}",
     "fleet.btn.touchCollect": "Accentra",
     "fleet.btn.touchDeploy": "Accentra",
@@ -4412,6 +4414,8 @@
     "fleet.keepRes": "reserve {n}",
     "fleet.keepResHint": "Resources reserve: {n} stay on this body (not for expeditions and the fleetsave)",
     "fleet.cargoPicked": "Cargo {n}",
+    "fleet.cargoShort": "Cargo {n} of {need}",
+    "fleet.expShort": "Expedition short of cargo: {room} of {need}. {n} × {ship} missing.",
     "fleet.cargoPickedHint": "Cargo room of the ships picked: {n}",
     "fleet.btn.touchCollect": "Collect",
     "fleet.btn.touchDeploy": "Collect",
@@ -5848,6 +5852,8 @@
     "fleet.keepRes": "réserve {n}",
     "fleet.keepResHint": "Réserve de ressources : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
     "fleet.cargoPicked": "Fret {n}",
+    "fleet.cargoShort": "Fret {n} sur {need}",
+    "fleet.expShort": "Expédition avec peu de fret : {room} sur {need}. Il manque {n} × {ship}.",
     "fleet.cargoPickedHint": "Capacité de fret des vaisseaux choisis : {n}",
     "fleet.btn.touchCollect": "Collecter",
     "fleet.btn.touchDeploy": "Collecter",
@@ -7284,6 +7290,8 @@
     "fleet.keepRes": "Reserve {n}",
     "fleet.keepResHint": "Rohstoffreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
     "fleet.cargoPicked": "Laderaum {n}",
+    "fleet.cargoShort": "Laderaum {n} von {need}",
+    "fleet.expShort": "Expedition mit zu wenig Laderaum: {room} von {need}. Es fehlen {n} × {ship}.",
     "fleet.cargoPickedHint": "Laderaum der gewählten Schiffe: {n}",
     "fleet.btn.touchCollect": "Sammeln",
     "fleet.btn.touchDeploy": "Sammeln",
@@ -8376,6 +8384,9 @@
   }
   function freeExpeditionSlots(used, max) {
     return Math.max(1, (max || 0) - (used || 0));
+  }
+  function expeditionShortfall(room, target, share = Infinity) {
+    return Math.max(0, Math.min(target, share) - room);
   }
   function expeditionShare(available, slots) {
     if (available <= 0) return 0;
@@ -15992,7 +16003,7 @@ ${key}`;
   var TONED = Object.keys(MISSION_TONES).map((k) => `.fut-fact[data-mode="${k}"]`).join(", ");
   var FLEET_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fcargo, .fut-fcl, .fut-fcaret, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
+.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcaret, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
 /* The fleet bar speaks the inbox's language: Verdana 11px, tabular numbers, one set of tokens. */
 .fut-fbar, .fut-fmenu {
   ${PAGE_TOKENS} --line: var(--line-strong); --line-soft: ${themed("line-soft")};
@@ -16195,6 +16206,13 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
   background: ${tint("accent", 10)}; box-shadow: inset 0 0 0 1px ${themed("accent-line")}, 0 0 10px ${tint("accent", 18)};
   color: ${themed("accent-hi")}; font: 700 12px Verdana, Arial, sans-serif; white-space: nowrap; text-shadow: 0 0 6px ${tint("accent-hi", 35)}; }
 .fut-fcap .ico { display: inline-flex; color: ${themed("accent")}; }
+/* An expedition short of cargo: the room in red, the cargo ships picked outlined, a line over the send button on page 2. */
+.fut-fexpwarn, #fleet1 #technologies li.fut-fshort { --neg: ${STATE_COLORS.bad}; }
+.fut-fcap.short { background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); text-shadow: none; }
+.fut-fcap.short .ico { color: var(--neg); }
+#fleet1 #technologies li.fut-fshort { outline: 2px solid var(--neg); outline-offset: -2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+.fut-fexpwarn { margin: 6px 0; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); font: 700 12px/1.4 Verdana, Arial, sans-serif; }
+.fut-fexpwarn[hidden] { display: none; }
 .fut-fcap:empty { display: none; }
 .fut-ffoot { align-items: center; }
 /* Resources reserve next to the game's resource field (page 2). */
@@ -17964,21 +17982,51 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function selectedCargo(doc, capacityOf) {
     return readShipSlots(doc).reduce((sum, s) => sum + Math.min(s.available, parseAmount(s.input.value) || 0) * capacityOf(Number(s.id)), 0);
   }
-  function watchSelectedCargo(o) {
+  var drawCargo = null;
+  function expeditionShort(fd, settings, target) {
+    if (Number(fd.mission) !== 15 || target <= 0) return null;
+    const ship = settings.expeditionShip;
+    const cap = shipCapacity(fd, ship);
+    const share = settings.expeditionSplit ? expeditionShare(shipsOnPlanet(fd)[String(ship)] ?? 0, freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount)) * cap : Infinity;
+    const room = fd.getCargoCapacity();
+    const short = expeditionShortfall(room, target, share);
+    if (short <= 0) return null;
+    return { need: room + short, room, missing: cap > 0 ? Math.ceil(short / cap) : 0, ship };
+  }
+  function watchSelectedCargo(o, target) {
     const { doc, t } = o;
     const draw = () => {
       const out = doc.querySelector(".fut-fcap");
       const fd = getDispatcher();
-      if (!out) return;
       const room = fd ? selectedCargo(doc, (id) => shipCapacity(fd, id)) : 0;
+      const short = fd ? expeditionShort(fd, loadSettings(o.store), target(fd)) : null;
+      const slots = readShipSlots(doc);
+      const warn = short ? t("fleet.expShort", { room: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale), n: short.missing.toLocaleString(o.locale), ship: slots.find((x) => x.id === String(short.ship))?.name || shipName(short.ship, o.store.get(SHIPS_INFO_KEY, {}), t) }) : "";
+      for (const s of slots) {
+        s.input.closest("li")?.classList.toggle("fut-fshort", !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+      }
+      const buttons = doc.querySelector("#fleet2 #buttonz");
+      let line = doc.querySelector(".fut-fexpwarn");
+      if (short && buttons && !line) {
+        line = el5(doc, "div", "fut-fexpwarn");
+        line.setAttribute("role", "alert");
+        buttons.before(line);
+      }
+      if (line) {
+        line.hidden = !short;
+        line.textContent = warn;
+      }
+      if (!out) return;
       out.replaceChildren();
-      if (room > 0) {
+      out.classList.toggle("short", !!short);
+      if (room > 0 || short) {
         const ico = el5(doc, "span", "ico");
         ico.innerHTML = iconSvg("cargo", 14);
-        out.append(ico, el5(doc, "span", "", t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
+        out.append(ico, el5(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
       }
-      out.title = room > 0 ? t("fleet.cargoPickedHint", { n: room.toLocaleString(o.locale) }) : "";
+      out.title = short ? warn : room > 0 ? t("fleet.cargoPickedHint", { n: room.toLocaleString(o.locale) }) : "";
     };
+    drawCargo = draw;
     draw();
     const list = doc.querySelector("#fleet1 #technologies");
     if (!list || list.dataset.futCap) return;
@@ -17986,7 +18034,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const later2 = () => (doc.defaultView ?? globalThis).setTimeout(draw, 0);
     for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later2);
     doc.addEventListener("click", (e) => {
-      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all")) later2();
+      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2")) later2();
+    });
+    doc.addEventListener("keyup", (e) => {
+      if (e.key === "Enter") later2();
     });
   }
   function cappedByReserve(loaded, onPlanet2, keep, fuel) {
@@ -18589,6 +18640,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         try {
           fn(fd);
           state.prepared = Math.round(fd.speedPercent * 10);
+          drawCargo?.();
         } finally {
           releaseHold();
         }
@@ -18969,7 +19021,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const below = anchor1 ? fleet1?.querySelector("#allornone") : null;
       if (below) below.before(strip);
       else (anchor1 ?? bar).after(strip);
-      watchSelectedCargo(o);
+      watchSelectedCargo(o, (fd) => expeditionTarget(expeditionLimits(fd, expUniverse()).max, loadSettings(o.store).expeditionValue));
       addInvertButtons(o);
       keepReserveOnSelectAll(o);
       markShipReserve(o, profile.reserve.ships);
@@ -24879,7 +24931,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.t("tech.labNeed", { need }),
       ...net.hereOk ? [] : [o.t("tech.labHereShort", { need })]
     ].join(" · ");
-    return chip(o.doc, ICON.lab, o.t("tech.labShort", { total: net.total, n: net.linked.length + 1 }), title, net.hereOk ? "fut-tp-lab" : "fut-tp-lab fut-tp-lack");
+    const c = chip(o.doc, ICON.lab, o.t("tech.labShort", { total: net.total, n: net.linked.length + 1 }), title, net.hereOk ? "fut-tp-lab" : "fut-tp-lab fut-tp-lack");
+    c.dataset.total = String(net.total);
+    return c;
   }
   function satelliteChip(o, need, amountInput) {
     const { doc, t, locale } = o;
@@ -25005,13 +25059,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const text = `${to > start2.level ? `${t("plan.level", { level: start2.level })}: ` : ""}${formatUnits(p.value, locale)}`;
           row2.append(chip(doc, ICON.pop, text, `${t("tech.population", { level: start2.level })}: ${p.value.toLocaleString(locale)}${p.enough ? "" : ` · ${t("tech.populationShort")}`}`, p.enough ? "fut-tp-pop" : "fut-tp-pop fut-tp-lack"));
         }
-        row2.append(...chips);
+        const net = labChip(o, details.id);
+        row2.append(...chips.filter((c) => !net || !/^[\d.,\s]+$/.test(c.textContent ?? "") || (c.textContent ?? "").replace(/\D/g, "") !== net.dataset.total));
         if (details.energyNeed !== null) {
           const need = extraConsumption(details.id, start2.level, to, details.energyNeed);
           const sat = need === null ? null : satelliteChip(o, need, null);
           if (sat) row2.append(sat);
         }
-        const net = labChip(o, details.id);
         if (net) row2.append(net);
         if (details.id === PHALANX) {
           const phx = phalanxChip(o, start2.level - 1, to);

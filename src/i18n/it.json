@@ -1042,6 +1042,8 @@
   "fleet.keepRes": "riserva {n}",
   "fleet.keepResHint": "Riserva risorse: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
   "fleet.cargoPicked": "Stiva {n}",
+  "fleet.cargoShort": "Stiva {n} di {need}",
+  "fleet.expShort": "Spedizione con poca stiva: {room} su {need}. Mancano {n} × {ship}.",
   "fleet.cargoPickedHint": "Stiva delle navi selezionate: {n}",
   "fleet.btn.touchCollect": "Accentra",
   "fleet.btn.touchDeploy": "Accentra",

@@ -359,7 +359,9 @@ function labChip(o: TechOptions, id: number): HTMLElement | null {
     o.t('tech.labNeed', { need }),
     ...(net.hereOk ? [] : [o.t('tech.labHereShort', { need })]),
   ].join(' · ');
-  return chip(o.doc, ICON.lab, o.t('tech.labShort', { total: net.total, n: net.linked.length + 1 }), title, net.hereOk ? 'fut-tp-lab' : 'fut-tp-lab fut-tp-lack');
+  const c = chip(o.doc, ICON.lab, o.t('tech.labShort', { total: net.total, n: net.linked.length + 1 }), title, net.hereOk ? 'fut-tp-lab' : 'fut-tp-lab fut-tp-lack');
+  c.dataset.total = String(net.total);
+  return c;
 }
 
 function satelliteChip(o: TechOptions, need: number, amountInput: HTMLInputElement | null): HTMLElement | null {
@@ -501,14 +503,16 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         const text = `${to > start.level ? `${t('plan.level', { level: start.level })}: ` : ''}${formatUnits(p.value, locale)}`;
         row.append(chip(doc, ICON.pop, text, `${t('tech.population', { level: start.level })}: ${p.value.toLocaleString(locale)}${p.enough ? '' : ` · ${t('tech.populationShort')}`}`, p.enough ? 'fut-tp-pop' : 'fut-tp-pop fut-tp-lack'));
       }
-      row.append(...chips);
+      // The lab levels: Future's network chip gives the game's bare figure again (the same total), so that
+      // one goes and the row keeps room for the packages (on a third line they hid under the description).
+      const net = labChip(o, details.id);
+      row.append(...chips.filter((c) => !net || !/^[\d.,\s]+$/.test(c.textContent ?? '') || (c.textContent ?? '').replace(/\D/g, '') !== net.dataset.total));
       // Energy the levels picked need beyond what the planet has left: as solar satellites.
       if (details.energyNeed !== null) {
         const need = extraConsumption(details.id, start.level, to, details.energyNeed);
         const sat = need === null ? null : satelliteChip(o, need, null);
         if (sat) row.append(sat);
       }
-      const net = labChip(o, details.id);
       if (net) row.append(net);
       if (details.id === PHALANX) {
         const phx = phalanxChip(o, start.level - 1, to);

@@ -1042,6 +1042,8 @@
   "fleet.keepRes": "reserve {n}",
   "fleet.keepResHint": "Resources reserve: {n} stay on this body (not for expeditions and the fleetsave)",
   "fleet.cargoPicked": "Cargo {n}",
+  "fleet.cargoShort": "Cargo {n} of {need}",
+  "fleet.expShort": "Expedition short of cargo: {room} of {need}. {n} × {ship} missing.",
   "fleet.cargoPickedHint": "Cargo room of the ships picked: {n}",
   "fleet.btn.touchCollect": "Collect",
   "fleet.btn.touchDeploy": "Collect",

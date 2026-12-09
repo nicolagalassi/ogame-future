@@ -670,6 +670,14 @@ export function freeExpeditionSlots(used: number, max: number): number {
   return Math.max(1, (max || 0) - (used || 0));
 }
 
+/**
+ * The cargo room an expedition fleet is short of (0: enough): what it should carry (the target), or less when
+ * the cargo ships are shared out over the free slots (`share`: the room of this expedition's share).
+ */
+export function expeditionShortfall(room: number, target: number, share = Infinity): number {
+  return Math.max(0, Math.min(target, share) - room);
+}
+
 /** Cargo ships one expedition may take when they are shared out over the free slots (at least 1 while any is here). */
 export function expeditionShare(available: number, slots: number): number {
   if (available <= 0) return 0;
