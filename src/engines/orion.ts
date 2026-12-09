@@ -880,7 +880,8 @@ export const shipsFor = (capacity: number, perShip: number): number => (perShip 
 // ---------- ranking: what the player prefers ----------
 
 export const SORT_KEY = 'orion.sort';
-/** The lithium box folded to its head line (Nicola, 2026-12-09: it filled the page above the missions). */
+/** Future's figures hidden on the Orion pages: the lithium box down to its head line, the cards as the game draws them
+ * (Nicola, 2026-12-09: they filled the page when he only wanted to see the missions). */
 export const FOLD_KEY = 'orion.folded';
 /** lithium: MSU per hour of lithium production (the default); mission: MSU per hour of mission; else that reward per hour of lithium. */
 export type SortBy = 'lithium' | 'mission' | 'metal' | 'crystal' | 'deuterium' | RewardKind;

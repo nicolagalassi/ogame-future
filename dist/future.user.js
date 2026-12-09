@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.16
+// @version      1.19.17
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3252,8 +3252,9 @@
     "orion.rankNoLength": "durata sconosciuta",
     "orion.excluded": "esclusa",
     "orion.sortLabel": "Ordina",
-    "orion.fold": "Ripiega il riquadro del litio",
-    "orion.unfold": "Apri il riquadro del litio",
+    "orion.dataToggle": "Dati di Future sulle anomalie",
+    "orion.hideData": "Nascondi i dati di Future (restano le missioni del gioco)",
+    "orion.showData": "Mostra i dati di Future",
     "orion.sortHint": "L'ordine delle anomalie e quale ha la cornice dorata. Le quantità contano per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo. Navi: il centro dell'intervallo.",
     "orion.sort.lithium": "MSU per h di litio",
     "orion.sort.mission": "MSU per h di missione",
@@ -4684,8 +4685,9 @@
     "orion.rankNoLength": "length unknown",
     "orion.excluded": "left out",
     "orion.sortLabel": "Sort",
-    "orion.fold": "Fold the lithium box",
-    "orion.unfold": "Open the lithium box",
+    "orion.dataToggle": "Future's figures on the anomalies",
+    "orion.hideData": "Hide Future's figures (the game's missions stay)",
+    "orion.showData": "Show Future's figures",
     "orion.sortHint": "The order of the anomalies and which one gets the gold frame. Amounts count per hour of lithium production spent; those without that reward go last. Ships: the middle of the range.",
     "orion.sort.lithium": "MSU per h of lithium",
     "orion.sort.mission": "MSU per h of mission",
@@ -6116,8 +6118,9 @@
     "orion.rankNoLength": "durée inconnue",
     "orion.excluded": "exclue",
     "orion.sortLabel": "Trier",
-    "orion.fold": "Replier le cadre du lithium",
-    "orion.unfold": "Ouvrir le cadre du lithium",
+    "orion.dataToggle": "Données de Future sur les anomalies",
+    "orion.hideData": "Masquer les données de Future (les missions du jeu restent)",
+    "orion.showData": "Afficher les données de Future",
     "orion.sortHint": "L'ordre des anomalies et celle qui a le cadre doré. Les quantités comptent par heure de production de lithium dépensée ; celles sans cette récompense passent en dernier. Vaisseaux : le milieu de la fourchette.",
     "orion.sort.lithium": "MSU par h de lithium",
     "orion.sort.mission": "MSU par h de mission",
@@ -7548,8 +7551,9 @@
     "orion.rankNoLength": "Dauer unbekannt",
     "orion.excluded": "ausgenommen",
     "orion.sortLabel": "Sortieren",
-    "orion.fold": "Lithium-Feld einklappen",
-    "orion.unfold": "Lithium-Feld aufklappen",
+    "orion.dataToggle": "Future-Daten zu den Anomalien",
+    "orion.hideData": "Future-Daten ausblenden (die Missionen des Spiels bleiben)",
+    "orion.showData": "Future-Daten einblenden",
     "orion.sortHint": "Die Reihenfolge der Anomalien und welche den goldenen Rahmen bekommt. Mengen zählen pro Stunde Lithiumproduktion; ohne diese Belohnung ans Ende. Schiffe: die Mitte der Spanne.",
     "orion.sort.lithium": "MSU pro h Lithium",
     "orion.sort.mission": "MSU pro h Mission",
@@ -9090,6 +9094,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
     eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeOff: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/>',
     warn: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
     farm: '<path d="M4 20.5V10l8-5.5 8 5.5v10.5z"/><path d="M9.5 20.5v-6h5v6"/>',
     user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
@@ -27067,12 +27072,15 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-head > b { font-size: 12px; color: var(--hi); }
 .fut-or-head > span { color: var(--mute); }
 .fut-or-head > span.warn { color: var(--warn); }
-/* Fold: the box down to its head line, the free lithium kept in it (Nicola: it filled the page above the missions). */
+/* Data hidden (the eye): the box down to its head line, the free lithium kept in it, and the figures on the cards
+   gone, the cards as the game draws them (Nicola: they filled the page when he only wanted the missions). */
+html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
+.fut-or-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.fut-or-tools .fut-or-sort { margin-left: 0; }
 .fut-or-head > .fut-or-free { color: var(--hi); font-weight: 700; }
 .fut-or-head > .fut-or-free.neg { color: var(--neg); }
 .fut-or-fold { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid ${tint("tile", 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); cursor: pointer; }
-.fut-or-fold svg { transform: rotate(180deg); }
-.fut-or-box.folded .fut-or-fold svg { transform: none; }
+.fut-or-fold[aria-pressed="true"] { color: var(--mute); }
 .fut-or-box.folded .fut-or-head { margin-bottom: 0; }
 @media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint("tile", 55)}; } }
 .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -27142,7 +27150,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: ${themed("glare")}; }
-@media (max-width: 640px) { .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
+@media (max-width: 640px) { .fut-or-tools { margin-left: 0; } .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
 `;
   function h7(doc, tag, cls = "", text) {
     const node = doc.createElement(tag);
@@ -27541,6 +27549,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
       const folded = store.get(FOLD_KEY, false);
       const box = h7(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
+      doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
       const head = h7(doc, "div", "fut-or-head");
       head.append(h7(doc, "b", "", t("orion.boxTitle")));
       const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
@@ -27548,20 +27557,21 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       if (folded) head.append(h7(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`, `${t("orion.kFree")} ${fmt(free)}`));
       if (l.perHour > 0) head.append(h7(doc, "span", "", `${t("orion.prod", { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t("orion.stopsIn", { h: hoursText(l.stopsIn) })}` : ""}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) })}` : ""}`));
       else head.append(h7(doc, "span", "warn", Number.isFinite(l.cap) && l.now >= l.cap ? t("orion.prodFull") : t("orion.prodStopped")));
-      head.append(sortControl());
+      const tools = h7(doc, "span", "fut-or-tools");
       const fold2 = h7(doc, "button", "fut-or-fold");
       fold2.type = "button";
-      fold2.title = t(folded ? "orion.unfold" : "orion.fold");
-      fold2.setAttribute("aria-label", fold2.title);
-      fold2.setAttribute("aria-expanded", String(!folded));
-      fold2.append(icon(doc, "chevron", 16));
+      fold2.title = t(folded ? "orion.showData" : "orion.hideData");
+      fold2.setAttribute("aria-label", t("orion.dataToggle"));
+      fold2.setAttribute("aria-pressed", String(folded));
+      fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
       fold2.addEventListener("click", (e) => {
         e.preventDefault();
         store.set(FOLD_KEY, !folded);
         redraw();
         doc.querySelector(".fut-or-fold")?.focus();
       });
-      head.append(fold2);
+      tools.append(sortControl(), fold2);
+      head.append(tools);
       box.append(head);
       const panel = doc.querySelector("#scannerPanelGroup");
       if (scans && scans.count === 0 && sorted.length && panel) {

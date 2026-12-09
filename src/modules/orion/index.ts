@@ -91,12 +91,15 @@ const CSS = `
 .fut-or-head > b { font-size: 12px; color: var(--hi); }
 .fut-or-head > span { color: var(--mute); }
 .fut-or-head > span.warn { color: var(--warn); }
-/* Fold: the box down to its head line, the free lithium kept in it (Nicola: it filled the page above the missions). */
+/* Data hidden (the eye): the box down to its head line, the free lithium kept in it, and the figures on the cards
+   gone, the cards as the game draws them (Nicola: they filled the page when he only wanted the missions). */
+html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
+.fut-or-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.fut-or-tools .fut-or-sort { margin-left: 0; }
 .fut-or-head > .fut-or-free { color: var(--hi); font-weight: 700; }
 .fut-or-head > .fut-or-free.neg { color: var(--neg); }
 .fut-or-fold { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid ${tint('tile', 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); cursor: pointer; }
-.fut-or-fold svg { transform: rotate(180deg); }
-.fut-or-box.folded .fut-or-fold svg { transform: none; }
+.fut-or-fold[aria-pressed="true"] { color: var(--mute); }
 .fut-or-box.folded .fut-or-head { margin-bottom: 0; }
 @media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint('tile', 55)}; } }
 .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -166,7 +169,7 @@ const CSS = `
 .anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: ${themed('glare')}; }
-@media (max-width: 640px) { .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
+@media (max-width: 640px) { .fut-or-tools { margin-left: 0; } .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
 `;
 
 function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -632,6 +635,8 @@ export function watchOrion(o: OrionOptions): void {
     const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
     const folded = store.get<boolean>(FOLD_KEY, false);
     const box = h(doc, 'div', `fut-or-box${folded ? ' folded' : ''}`);
+    // The figures on the cards go with it (CSS: they are drawn as usual, ready when shown again).
+    doc.documentElement.toggleAttribute('data-fut-or-hidden', folded);
     const head = h(doc, 'div', 'fut-or-head');
     head.append(h(doc, 'b', '', t('orion.boxTitle')));
     const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
@@ -641,20 +646,22 @@ export function watchOrion(o: OrionOptions): void {
     // Production: per hour, until the conversion runs dry or the storage is full.
     if (l.perHour > 0) head.append(h(doc, 'span', '', `${t('orion.prod', { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t('orion.stopsIn', { h: hoursText(l.stopsIn) })}` : ''}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t('orion.fullIn', { h: hoursText((l.cap - l.now) / l.perHour) })}` : ''}`));
     else head.append(h(doc, 'span', 'warn', Number.isFinite(l.cap) && l.now >= l.cap ? t('orion.prodFull') : t('orion.prodStopped')));
-    head.append(sortControl());
+    // On the right, together: the order and the eye, which never wraps onto a line of its own.
+    const tools = h(doc, 'span', 'fut-or-tools');
     const fold = h(doc, 'button', 'fut-or-fold');
     fold.type = 'button';
-    fold.title = t(folded ? 'orion.unfold' : 'orion.fold');
-    fold.setAttribute('aria-label', fold.title);
-    fold.setAttribute('aria-expanded', String(!folded));
-    fold.append(icon(doc, 'chevron', 16));
+    fold.title = t(folded ? 'orion.showData' : 'orion.hideData');
+    fold.setAttribute('aria-label', t('orion.dataToggle'));
+    fold.setAttribute('aria-pressed', String(folded));
+    fold.append(icon(doc, folded ? 'eyeOff' : 'eye', 16));
     fold.addEventListener('click', (e) => {
       e.preventDefault();
       store.set(FOLD_KEY, !folded);
       redraw();
       doc.querySelector<HTMLButtonElement>('.fut-or-fold')?.focus();
     });
-    head.append(fold);
+    tools.append(sortControl(), fold);
+    head.append(tools);
     box.append(head);
     // The case that costs something: anomalies under way and one more scan would leave one of them
     // unredeemable. Said under the scan panel, read before the Scan button is pressed; folded too.

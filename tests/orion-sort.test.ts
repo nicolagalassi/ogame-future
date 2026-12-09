@@ -104,15 +104,19 @@ describe('orion page: total and order', () => {
     expect(readMissionCard(document.querySelector('.anomalyMission')!).possible.ships).toBeUndefined();
     // The missions tab lists the missions itself: no lithium rows with switches there, and none on the cards.
     expect(document.querySelector('.fut-or-row, .fut-or-sw')).toBeNull();
-    // Folded: the box down to its head, the free lithium in it, no missions total; kept across redraws.
+    // The eye: the box down to its head, the free lithium in it, no missions total; kept across redraws.
     document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
     expect(store.get(FOLD_KEY, false)).toBe(true);
     expect(document.querySelector('.fut-or-box')!.classList.contains('folded')).toBe(true);
     expect(document.querySelector('.fut-or-kpis, .fut-or-sum')).toBeNull();
     expect(document.querySelector('.fut-or-free')!.textContent).toContain('Litio libero');
-    expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-pressed')).toBe('true');
+    // The figures on the cards go too (hidden by the page's attribute, still drawn for when they come back).
+    expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(true);
+    expect(document.querySelector('.anomalyMission .fut-or-compact')).not.toBeNull();
     document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
     expect(document.querySelector('.fut-or-sum')).not.toBeNull();
+    expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(false);
     // Compact: the possible rewards as chips, the redemption cost with them.
     expect([...document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
   });
