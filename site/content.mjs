@@ -56,7 +56,7 @@ export const en = {
       id: 'fleet',
       h2: 'Fleets prepared. Sent by you',
       text:
-        'Transport, Deploy, Expedition and Fleetsave fill in the game\'s own form. Each planet and moon keeps its own reserves: ships, metal, crystal and deuterium, and what the jump gate holds back, and you choose which actions respect them. Each body also has its own fleetsave: target, mission, speed and what stays home. Pressing Send is always yours.',
+        'Transport, Deploy, Expedition and Fleetsave fill in the game\'s own form. Every planet and moon has its own reserves of ships, resources and jump gate, and its own fleetsave: target, mission and speed. Pressing Send is always yours.',
       shots: [
         { tab: 'Fleet page', img: 'fleet', alt: 'The game\'s fleet page with Future\'s mission buttons, reserves and round options.' },
         { tab: 'Reserves', img: 'reserve-settings', alt: 'Settings: the reserves of ships, resources and jump gate kept on each moon.' },
@@ -240,7 +240,7 @@ export const it = {
       id: 'fleet',
       h2: 'Flotte pronte. Le mandi tu',
       text:
-        'Trasporto, Schieramento, Spedizione e Fleetsave compilano il modulo del gioco. Ogni pianeta e ogni luna ha le sue riserve: navi, metallo, cristallo e deuterio, e quello che il portale di salto tiene da parte, e scegli tu quali azioni le rispettano. Ogni corpo ha anche il suo fleetsave: bersaglio, missione, velocità e cosa resta a casa. Premere Invia resta sempre tuo.',
+        'Trasporto, Schieramento, Spedizione e Fleetsave compilano il modulo del gioco. Ogni pianeta e ogni luna ha le sue riserve di navi, risorse e portale di salto, e il suo fleetsave: bersaglio, missione e velocità. Premere Invia resta sempre tuo.',
       shots: [
         { tab: 'Pagina flotta', img: 'fleet', alt: 'La pagina flotta del gioco con i pulsanti di missione di Future, le riserve e le opzioni del giro.' },
         { tab: 'Riserve', img: 'reserve-settings', alt: 'Impostazioni: le riserve di navi, risorse e portale di salto tenute su ogni luna.' },

@@ -25,3 +25,5 @@ strings of the tool (src/i18n), never written for the site. Points with a marker
 show stays in the list, unnumbered. A shot is shown at most at its own size; on phones it is about 90% of it, panned.
 Other players' names, planets and alliances are blurred in every scan; the account's own rows stay readable.
 
+
+Future-only features (Nicola, 2026-12-09: show what exists only in Future): the Fleet section carries Settings › Reserves (masters, where reserves hold, Skip rounds), the body's rules from the fleet page's Rules button, Fleetsave per body and its editor; the Plan carries the queued-levels hold. Points whose state the account lacks (a level queued, a fleetsave round asking about speed) stay in the list without a marker until a capture can show them; captures only open and fold, they never type into Future's settings. How to read a scan is said once per section. Markers on tight rows sit beside the element (`mark: 'left'|'right'`); the card never covers the lit element (under, else over, else under past the shot).

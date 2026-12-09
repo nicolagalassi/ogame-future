@@ -17,7 +17,7 @@
 // blur: selectors blurred in the shot (other players), 'win:host-id .sel' inside a Future window.
 // tips: [label key, hint key, settings section key]: the setting that tunes that point, from the settings page's own
 // rows (label, explanation, section), shown as «Settings › section › label: explanation».
-// mark: 'left': the number sits left of the element (tight rows), not above it.
+// mark: 'left' or 'right': the number sits beside the element (tight rows), not above it.
 // `optional`: the element may be missing on the account (touch bar on a desktop, an empty plan): the step stays
 // in the list without a marker. Any other missing or zero-size element stops the capture.
 //
@@ -44,7 +44,8 @@ export const SCENES = [
       2: { at: '.fut-toolbar > button.fut-cell@1' },
       3: { at: '#planetList .fut-current || #planetList .smallplanet' },
       4: { at: '.fut-tool-sync' },
-      5: { at: '.fut-tool-settings' },
+      // Beside the gear: above it, its number would touch Sync's.
+      5: { at: '.fut-tool-settings', mark: 'right' },
       6: { at: '#fut-dock section.card@0', tips: [['settings.dockView', 'settings.dockViewHint', 'settings.section.menu']] },
       7: { at: '#fut-dock section.card@1' },
       8: { at: '#fut-touchbar', optional: true, tips: [['settings.touch', 'settings.touchHint', 'settings.section.keys']] },
@@ -323,7 +324,8 @@ export const SCENES = [
     clip: { at: '#galaxyContent', top: '#galaxyHeader', pad: 8 },
     points: {
       0: { at: '#fut-galaxy-bar' },
-      1: { at: '#galaxyContent .ctContentRow:has(.fut-g-name) .fut-mk-flag' },
+      // Beside the flag: above it, its number would sit on the ranking's.
+      1: { at: '#galaxyContent .ctContentRow:has(.fut-g-name) .fut-mk-flag', mark: 'right' },
       2: { at: '.fut-g-name' },
       3: { at: '.fut-g-rank' },
       4: { at: '.fut-g-dval' },

@@ -235,7 +235,7 @@ ${orbit()}
 function header(t, other, base, otherPath, current = '') {
   const cur = (id) => (current === id ? ' aria-current="page"' : '');
   return `<header class="top">
-  <a class="top-brand" href="${t.path}"><img src="/img/mark.png" width="305" height="200" alt=""><span>Future</span></a>
+  <a class="top-brand" href="${t.path}" aria-label="Future"><img src="/img/mark.png" width="305" height="200" alt=""><span>Future</span></a>
   <nav aria-label="${t.lang === 'it' ? 'Sezioni' : 'Sections'}">
     <a href="${base}#features">${esc(t.nav.features)}</a>
     <a href="${t.guide.path}"${cur('guide')}>${esc(t.nav.guide)}</a>

@@ -72,10 +72,10 @@ for (const scan of document.querySelectorAll('.scan')) {
   for (const m of markers) {
     const [x, y, w, h] = m.dataset.r.split(',').map(Number);
     // On a small element (an icon, a 20px mark) the number would cover it: it sits centred just above it, or
-    // just left of it where the rows are tight (`mark: 'left'` in scenes.mjs).
+    // beside it where the rows are tight (`mark: 'left'` or `'right'` in scenes.mjs).
     const small = (w / 100) * natural < 48;
-    if (m.dataset.mark === 'left') {
-      m.style.left = `calc(${x}% - 18px)`;
+    if (m.dataset.mark === 'left' || m.dataset.mark === 'right') {
+      m.style.left = m.dataset.mark === 'left' ? `calc(${x}% - 18px)` : `calc(${x + w}% + 14px)`;
       m.style.top = `calc(${y + h / 2}% - 2px)`;
     } else {
       m.style.left = small ? `calc(${x + w / 2}% - 2px)` : `${x}%`;
