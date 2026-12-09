@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.13
+// @version      1.19.14
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -16105,16 +16105,15 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 }
 .fut-fsend .lbl { grid-column: 1; color: var(--mute); }
 .fut-fdest { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 3px; }
-/* Metal and crystal on one line, deuterium under metal, «all» and the eraser under crystal: two columns that line up. */
+/* Metal, crystal and deuterium one under the other, «all» and the eraser beside deuterium (Nicola, 2026-12-09). */
 .fut-fres { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(2, max-content); justify-content: start; align-items: center; gap: 4px 6px; }
-.fut-fresact { display: inline-flex; align-items: center; gap: 4px; }
+.fut-fresin { grid-column: 1; }
+.fut-fresact { grid-column: 2; grid-row: 3; display: inline-flex; align-items: center; gap: 4px; }
 .fut-fdest .colon { color: var(--dim); }
 .fut-fdest .fut-fpick { margin: 0 4px 0 2px; }
-/* input.fut-fin: the game's own input[type=text] rule (20px tall, content-box) outranks a bare class. */
-input.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .fut-fin::placeholder { color: var(--dim); }
-/* Its own field colour when focused too: the game turns a focused input almost white (input[type=text]:focus). */
-input.fut-fin:focus { outline: none; border-color: var(--accent); background: var(--field); }
+.fut-fin:focus { outline: none; border-color: var(--accent); }
 .fut-fin.bad { border-color: var(--neg); }
 .fut-fin.g, .fut-fin.p { width: 34px; text-align: center; }
 .fut-fin.s { width: 46px; text-align: center; }
@@ -16186,7 +16185,10 @@ input.fut-fin:focus { outline: none; border-color: var(--accent); background: va
   /* Riserve and Giro one under the other: one column of switches beside the labels. */
   .fut-fgroup > .fut-fzone { min-width: 4em; }
   .fut-fread { flex-basis: 100%; }
-  input.fut-fin, .fut-fclear, .fut-fpick { height: 40px; }
+  .fut-fclear, .fut-fpick { height: 40px; }
+  /* The fields keep the game's own look (its input[type=text] rule outranks the bare class, colours included);
+     only their height follows the 40px keys beside them, on a touch screen. */
+  input.fut-fin { box-sizing: border-box; height: 40px; }
   .fut-fall, .fut-fclear { width: 40px; height: 40px; }
   .fut-fsend { grid-template-columns: minmax(0, 1fr); }
   .fut-fsend .lbl { display: none; }
