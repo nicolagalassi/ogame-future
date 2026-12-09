@@ -62,6 +62,10 @@ import {
   EXPEDITION_MAX_KEY,
   type ExpeditionMaxSeen,
   freeExpeditionSlots,
+  expeditionShare,
+  expeditionShortfall,
+  expeditionTarget,
+  EXPEDITION_SHIPS,
   nearestSpeed,
   speedSteps,
   DEPLOY_MISSION,
@@ -82,7 +86,7 @@ import { applyPageShips, shipsAfterSend } from '../../engines/account';
 import { FLEET_PAGE_SHIPS, originCoords, readShipSlots } from '../../data/fleet-page';
 import { idFromLink } from '../../data/planet-list';
 import { techName, TECH_NAMES_KEY, type TechNames } from '../../data/tech-names';
-import { getDispatcher, halfSpeedSteps, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, whenDispatcherReady, type FleetDispatcher } from '../../data/fleet-dispatcher';
+import { getDispatcher, halfSpeedSteps, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, whenDispatcherReady, type FleetDispatcher, type ShipsInfo } from '../../data/fleet-dispatcher';
 import {
   prepareLast,
   snapshotFleet,
@@ -110,7 +114,7 @@ import { helpButton } from '../../core/tour';
 export { RULES_CSS } from './style';
 import { keyLabel, keymap, registerActions, setTouchNote } from '../shortcuts';
 import { iconSvg, type IconName } from './icons';
-import { SHIP_ICONS } from '../../data/ship-icons';
+import { SHIP_ICONS, shipName } from '../../data/ship-icons';
 
 export interface FleetBody {
   planetId: number | null;
@@ -1188,22 +1192,69 @@ export function selectedCargo(doc: Document, capacityOf: (id: number) => number)
   return readShipSlots(doc).reduce((sum, s) => sum + Math.min(s.available, parseAmount(s.input.value) || 0) * capacityOf(Number(s.id)), 0);
 }
 
-function watchSelectedCargo(o: FleetOptions): void {
+/** Redraws the cargo room and the expedition check (set by watchSelectedCargo; Future's own actions call it). */
+let drawCargo: (() => void) | null = null;
+
+/** The expedition the form holds is short of cargo: what it should carry, what is picked, how many of the chosen ship are missing. */
+export interface ExpShort {
+  need: number;
+  room: number;
+  missing: number;
+  ship: number;
+}
+
+/**
+ * The game's form holds an expedition (mission 15) whose cargo room is below what it should carry (the
+ * expedition target; with the cargo shared out over the free slots, this one's share). Null otherwise.
+ */
+export function expeditionShort(fd: FleetDispatcher, settings: FleetSettings, target: number): ExpShort | null {
+  if (Number(fd.mission) !== 15 || target <= 0) return null;
+  const ship = settings.expeditionShip;
+  const cap = shipCapacityOf(fd, ship);
+  const share = settings.expeditionSplit ? expeditionShare(shipsOnPlanet(fd)[String(ship)] ?? 0, freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount)) * cap : Infinity;
+  const room = fd.getCargoCapacity();
+  const short = expeditionShortfall(room, target, share);
+  if (short <= 0) return null;
+  return { need: room + short, room, missing: cap > 0 ? Math.ceil(short / cap) : 0, ship };
+}
+
+function watchSelectedCargo(o: FleetOptions, target: (fd: FleetDispatcher) => number): void {
   const { doc, t } = o;
   const draw = () => {
     const out = doc.querySelector<HTMLElement>('.fut-fcap');
     const fd = getDispatcher();
-    if (!out) return;
     const room = fd ? selectedCargo(doc, (id) => shipCapacityOf(fd, id)) : 0;
-    // Lit as the pawn yellow: the one figure on this strip that changes while the player picks ships.
+    // An expedition leaving with less cargo than it should carry (a fast round on a body with few left):
+    // red on page 1 and above the game's send button on page 2. Only shown: nothing is held back.
+    const short = fd ? expeditionShort(fd, loadSettings(o.store), target(fd)) : null;
+    const slots = readShipSlots(doc);
+    const warn = short ? t('fleet.expShort', { room: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale), n: short.missing.toLocaleString(o.locale), ship: slots.find((x) => x.id === String(short.ship))?.name || shipName(short.ship, o.store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t) }) : '';
+    for (const s of slots) {
+      s.input.closest('li')?.classList.toggle('fut-fshort', !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+    }
+    const buttons = doc.querySelector('#fleet2 #buttonz');
+    let line = doc.querySelector<HTMLElement>('.fut-fexpwarn');
+    if (short && buttons && !line) {
+      line = el(doc, 'div', 'fut-fexpwarn');
+      line.setAttribute('role', 'alert');
+      buttons.before(line);
+    }
+    if (line) {
+      line.hidden = !short;
+      line.textContent = warn;
+    }
+    if (!out) return;
+    // Lit as the pawn yellow: the one figure on this strip that changes while the player picks ships; red when short.
     out.replaceChildren();
-    if (room > 0) {
+    out.classList.toggle('short', !!short);
+    if (room > 0 || short) {
       const ico = el(doc, 'span', 'ico');
       ico.innerHTML = iconSvg('cargo', 14);
-      out.append(ico, el(doc, 'span', '', t('fleet.cargoPicked', { n: formatUnits(room, o.locale) })));
+      out.append(ico, el(doc, 'span', '', short ? t('fleet.cargoShort', { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t('fleet.cargoPicked', { n: formatUnits(room, o.locale) })));
     }
-    out.title = room > 0 ? t('fleet.cargoPickedHint', { n: room.toLocaleString(o.locale) }) : '';
+    out.title = short ? warn : room > 0 ? t('fleet.cargoPickedHint', { n: room.toLocaleString(o.locale) }) : '';
   };
+  drawCargo = draw;
   draw();
   const list = doc.querySelector('#fleet1 #technologies');
   if (!list || (list as HTMLElement).dataset.futCap) return;
@@ -1211,8 +1262,12 @@ function watchSelectedCargo(o: FleetOptions): void {
   // After the game's own handler (its max and select-all buttons too).
   const later = () => (doc.defaultView ?? globalThis).setTimeout(draw, 0);
   for (const type of ['input', 'keyup', 'change', 'click']) list.addEventListener(type, later);
+  // Also the mission picked on page 2 and the step from page 1 to page 2 (button or Invio).
   doc.addEventListener('click', (e) => {
-    if ((e.target as Element | null)?.closest?.('#sendall, a.send_all, #resetall, a.reset_all')) later();
+    if ((e.target as Element | null)?.closest?.('#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2')) later();
+  });
+  doc.addEventListener('keyup', (e) => {
+    if (e.key === 'Enter') later();
   });
 }
 
@@ -1982,6 +2037,7 @@ export function renderFleetTools(o: FleetOptions): void {
       try {
         fn(fd);
         state.prepared = Math.round(fd.speedPercent * 10);
+        drawCargo?.();
       } finally {
         releaseHold();
       }
@@ -2421,7 +2477,7 @@ export function renderFleetTools(o: FleetOptions): void {
     if (below) below.before(strip);
     else (anchor1 ?? bar).after(strip);
     // Once the strip is on the page: the first count shows ships already picked (Ripeti, Ultima…).
-    watchSelectedCargo(o);
+    watchSelectedCargo(o, (fd) => expeditionTarget(expeditionLimits(fd, expUniverse()).max, loadSettings(o.store).expeditionValue));
     addInvertButtons(o);
     keepReserveOnSelectAll(o);
     markShipReserve(o, profile.reserve.ships);

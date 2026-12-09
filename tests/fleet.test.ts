@@ -1967,3 +1967,54 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     delete win.fleetDispatcher;
   });
 });
+
+describe('an expedition short of cargo', () => {
+  it('is short below the target, or below the share when the cargo is shared out over the free slots', async () => {
+    const { expeditionShort } = await import('../src/modules/fleet/index');
+    const fd = fakeDispatcher({ mission: 15 });
+    fd.selectShip(203, 10);
+    // 10 × 2.000 = 20.000 of 50.000: 15 large cargos missing.
+    expect(expeditionShort(fd, DEFAULT_SETTINGS, 50_000)).toEqual({ need: 50_000, room: 20_000, missing: 15, ship: 203 });
+    expect(expeditionShort(fd, DEFAULT_SETTINGS, 20_000)).toBeNull();
+    // Shared out: 100 large cargos over 4 free slots, 25 each (50.000): the target above it does not count.
+    expect(expeditionShort(fd, { ...DEFAULT_SETTINGS, expeditionSplit: true }, 900_000)!.need).toBe(50_000);
+    fd.selectShip(203, 25);
+    expect(expeditionShort(fd, { ...DEFAULT_SETTINGS, expeditionSplit: true }, 900_000)).toBeNull();
+    // Not an expedition: nothing.
+    expect(expeditionShort(fakeDispatcher({ mission: 3 }), DEFAULT_SETTINGS, 50_000)).toBeNull();
+  });
+
+  it('turns the cargo room red, outlines the cargo picked and says it over the send button; gone for another mission', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const page = fleetPage();
+    const doc = document.implementation.createHTMLDocument();
+    doc.head.innerHTML = page.head.innerHTML;
+    doc.body.innerHTML = page.body.innerHTML;
+    doc.querySelector('#fleet2')!.insertAdjacentHTML('beforeend', '<div id="buttonz"><button id="sendFleet"></button></div>');
+    const fd = fakeDispatcher({ mission: 15 });
+    fd.selectShip(203, 10);
+    (window as unknown as { fleetDispatcher: unknown }).fleetDispatcher = fd;
+    doc.querySelector<HTMLInputElement>('li[data-technology="203"] input')!.value = '10';
+    doc.querySelector<HTMLInputElement>('li[data-technology="210"] input')!.value = '1';
+    const store = new Store(new MemoryStore(), 'expshort');
+    renderFleetTools({ doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'en', href: 'https://x/game/index.php?page=ingame&component=fleetdispatch' });
+    const cap = doc.querySelector('.fut-fcap')!;
+    expect(cap.classList.contains('short')).toBe(true);
+    expect(cap.textContent).toBe('fleet.cargoShort:20.0k|15.0M');
+    expect(doc.querySelector('li[data-technology="203"]')!.classList.contains('fut-fshort')).toBe(true);
+    // The probe is not a cargo ship: not outlined.
+    expect(doc.querySelector('li[data-technology="210"]')!.classList.contains('fut-fshort')).toBe(false);
+    const warn = doc.querySelector<HTMLElement>('.fut-fexpwarn')!;
+    expect(warn.parentElement?.id).toBe('fleet2');
+    expect(warn.compareDocumentPosition(doc.querySelector('#buttonz')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(warn.hidden).toBe(false);
+    expect(warn.textContent).toBe('fleet.expShort:20.0k|15.0M|7,490|Cargo grande');
+    // Another mission picked on page 2: the warning goes.
+    fd.mission = 3;
+    doc.querySelector<HTMLElement>('#fleet2 #metal')!.click();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(warn.hidden).toBe(true);
+    expect(cap.classList.contains('short')).toBe(false);
+    expect(doc.querySelector('li[data-technology="203"]')!.classList.contains('fut-fshort')).toBe(false);
+  });
+});
