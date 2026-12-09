@@ -52,10 +52,14 @@ export const MESSAGES_CSS = `
 .fut-fresh-name { display: flex; align-items: center; gap: 5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-fresh-tile b { font-size: 16px; line-height: 1.2; color: var(--dot); white-space: nowrap; }
 .fut-fresh-tile.zero b { color: var(--dim); }
+/* Discoveries read: a fifth tile, the artefacts, in their outcome colour. On a phone it takes a whole row. */
+.fut-fresh-res.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fut-r-art { --dot: ${OUTCOME_COLORS.artefact}; }
+.fut-fresh-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
 .fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
 .fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
-@media (max-width: 640px) { .fut-fresh-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .fut-fresh-res, .fut-fresh-res.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fut-fresh-res.five .fut-r-art { grid-column: span 2; } }
 /* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
    fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
    and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */

@@ -599,6 +599,21 @@ describe('journal: the day\'s total of every source', () => {
 });
 
 describe('"just read" panel', () => {
+  it('discoveries read: a fifth tile with the artefacts they brought', async () => {
+    const { showFreshExpeditions } = await import('../src/modules/messages/exp-fresh');
+    document.body.innerHTML = '<div data-subtab-id="22" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'fresh-art');
+    const disc = (artefacts: number) => ({
+      kind: 'discovery' as const, at: 1, result: 'artefact' as const, size: -1, depletion: 0,
+      res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 }, ships: {}, lost: {}, item: null, lfXp: 0, lifeform: 0, artefacts, coords: null,
+    });
+    showFreshExpeditions({ doc: document, store, locale: 'it', t }, [disc(5), disc(138)]);
+    const panel = document.getElementById('fut-expfresh')!;
+    expect(panel.querySelector('.fut-fresh-res')!.classList.contains('five')).toBe(true);
+    expect(panel.querySelectorAll('.fut-fresh-tile')).toHaveLength(5);
+    expect(panel.querySelector('.fut-r-art b')!.textContent).toBe('143');
+  });
+
   it('shows what the reports just read brought, adds a later batch, and goes away at the end of the countdown', () => {
     const now = () => 1793891482000 + 3600_000;
     document.body.innerHTML = '<div data-subtab-id="22" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';

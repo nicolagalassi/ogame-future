@@ -99,6 +99,16 @@ export function showFreshExpeditions(o: FreshOptions, entries: JournalEntry[]): 
     tile.append(name, el('b', '', v ? fmt(v) : '0'));
     res.append(tile);
   }
+  // Discoveries read: the artefacts they brought, a tile of their own (Nicola, 2026-12-09). A count, not MSU.
+  if (s.discoveries) {
+    res.classList.add('five');
+    const tile = el('div', `fut-fresh-tile fut-r-art${s.artefacts ? '' : ' zero'}`);
+    tile.title = `${t('exp.artefacts')}: ${exact(s.artefacts)}`;
+    const name = el('span', 'fut-fresh-name', t('exp.artefacts'));
+    name.prepend(el('i', 'fut-fresh-dot'));
+    tile.append(name, el('b', '', exact(s.artefacts)));
+    res.append(tile);
+  }
   panel.append(res);
 
   // Ships: small, many per row.
