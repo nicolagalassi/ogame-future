@@ -1330,6 +1330,8 @@
   "orion.rankNoLength": "durée inconnue",
   "orion.excluded": "exclue",
   "orion.sortLabel": "Trier",
+  "orion.fold": "Replier le cadre du lithium",
+  "orion.unfold": "Ouvrir le cadre du lithium",
   "orion.sortHint": "L'ordre des anomalies et celle qui a le cadre doré. Les quantités comptent par heure de production de lithium dépensée ; celles sans cette récompense passent en dernier. Vaisseaux : le milieu de la fourchette.",
   "orion.sort.lithium": "MSU par h de lithium",
   "orion.sort.mission": "MSU par h de mission",
