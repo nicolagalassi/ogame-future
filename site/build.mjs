@@ -89,7 +89,7 @@ function orbit() {
 
 function img(name, alt, { eager = false } = {}) {
   const [w, h] = IMG[name];
-  const tag = `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : ''} decoding="async">`;
+  const tag = `<img src="/img/${name}.webp" width="${w}" height="${h}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
   if (!PHONE[name]) return tag;
   const [pw, ph] = PHONE[name];
   return `<picture><source media="(max-width: 700px)" srcset="/img/${name}-m.webp" width="${pw}" height="${ph}">${tag}</picture>`;
