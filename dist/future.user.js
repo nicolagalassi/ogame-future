@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.12
+// @version      1.19.13
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -18688,9 +18688,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       collect: () => settings.favTransport ? run.collect(settings.favTransport) : say(t("fleet.err.noDefault"), true),
       collectDeploy: () => settings.favDeploy ? run.collectDeploy(settings.favDeploy) : say(t("fleet.err.noDefault"), true)
     };
-    if (fleet1 && anchor1) {
+    const dispatch = doc.getElementById("fleetdispatchcomponent");
+    const emptyHost = !anchor1 && !fleet2?.offsetParent ? fleet1 ?? dispatch : null;
+    if (anchor1 || emptyHost) {
+      const empty = !anchor1;
       const AUTO_CARGO = ["moon", "collect", "plan"];
-      for (const li of Array.from(fleet1.querySelectorAll("#technologies li[data-technology]"))) {
+      for (const li of Array.from(fleet1?.querySelectorAll("#technologies li[data-technology]") ?? [])) {
         li.querySelector(".fut-mainship")?.remove();
         const id = Number(li.dataset.technology);
         if (!CARGO_SHIPS.includes(id)) continue;
@@ -18794,7 +18797,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const rules = el5(doc, "div", "fut-frules");
       rules.setAttribute("role", "group");
       rules.setAttribute("aria-label", t("fleet.rulesLabel"));
-      const rulesOut = readout(doc, t("fleet.reservesHint"));
+      const rulesOut = readout(doc, t(empty ? "fleet.emptyHint" : "fleet.reservesHint"));
       const sw = (ico, label, hint, key, after, value) => {
         const b = ruleSwitch(doc, ico, label, settings[key], () => {
           o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: !loadSettings(o.store)[key] });
@@ -18859,7 +18862,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
             e.preventDefault();
             skip();
           });
-          rulesOut.peek(b, label, t("fleet.tip.skip"));
+          rulesOut.peek(b, label, t(empty ? "fleet.tip.skipEmpty" : "fleet.tip.skip"));
           skipTile = b;
         }
         skipSlot.replaceChildren(...skipTile ? [skipTile] : []);
@@ -18897,7 +18900,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       if (focusRes) doc.querySelector(".fut-fsend .fut-fresin.metal input")?.focus();
       bar.append(bottom);
-      anchor1.before(bar);
+      const warning = emptyHost?.querySelector("#warning");
+      if (anchor1) anchor1.before(bar);
+      else if (warning) warning.before(bar);
+      else emptyHost?.prepend(bar);
       markUsed(state.active?.mode ?? null);
       const strip = el5(doc, "div", "fut-fbar fut-freserves");
       const stripRow = el5(doc, "div", "fut-frow");
@@ -18907,37 +18913,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const foot = el5(doc, "div", "fut-frow fut-ffoot");
       foot.append(rulesOut.box, cap);
       strip.append(stripRow, foot);
-      const below = fleet1.querySelector("#allornone") ?? null;
+      const below = anchor1 ? fleet1?.querySelector("#allornone") : null;
       if (below) below.before(strip);
-      else anchor1.after(strip);
+      else (anchor1 ?? bar).after(strip);
       watchSelectedCargo(o);
       addInvertButtons(o);
       keepReserveOnSelectAll(o);
       markShipReserve(o, profile.reserve.ships);
-    }
-    const dispatch = doc.getElementById("fleetdispatchcomponent");
-    if (!anchor1 && (fleet1 || dispatch) && !fleet2?.offsetParent) {
-      const host = fleet1 ?? dispatch;
-      const strip = el5(doc, "div", "fut-fbar fut-freserves fut-fempty");
-      const row2 = el5(doc, "div", "fut-frow");
-      const rulesOut = readout(doc, t("fleet.emptyHint"));
-      const round = el5(doc, "span", "fut-fgroup");
-      round.setAttribute("role", "group");
-      round.setAttribute("aria-label", t("fleet.zone.round"));
-      round.append(skipSwitch(o, rulesOut, redraw));
-      const next = skipTarget();
-      if (next !== null) {
-        const keys = keymap(o.store);
-        const b = tile(doc, "skip", `${t("fleet.btn.skip")} → ${shortLabel(o, next)}`, skip, "", keys.get("fleet.skip") ?? "", t("fleet.btn.skip"));
-        rulesOut.peek(b, `${t("fleet.btn.skip")} → ${shortLabel(o, next)}`, t("fleet.tip.skipEmpty"));
-        round.append(b);
-      }
-      row2.append(round);
-      strip.append(row2, rulesOut.box);
-      const warning = host.querySelector("#warning");
-      if (warning) warning.before(strip);
-      else host.prepend(strip);
-      registerActions(doc, o.store, t, { "fleet.skip": skip });
     }
     if (fleet2) {
       fixSpeedBarTouch(doc);

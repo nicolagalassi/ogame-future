@@ -1253,7 +1253,7 @@ describe('expeditions: random system, cargo shared over the slots, same planet',
 });
 
 describe('fleet page without ships', () => {
-  it('still shows the expedition skip switch and, in a round, Salta to the next body', async () => {
+  it('shows the whole bar, above the «no ships» box, with the skip switch and Salta in a round', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = document.implementation.createHTMLDocument();
     doc.body.innerHTML = '<div id="fleetdispatchcomponent"><div id="fleet1"><div id="warning"><p>Nessuna nave</p></div></div></div>';
@@ -1266,16 +1266,19 @@ describe('fleet page without ships', () => {
     const t = (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k);
     const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch&cp=12&futmode=expedition&futfirst=1';
     renderFleetTools({ doc, store, bodyId: 12, bodies, t, locale: 'it', href, navigate: (u: string) => went.push(u) });
-    const strip = doc.querySelector('#fleet1 > .fut-fempty')!;
-    expect(strip).not.toBeNull();
-    // Where the ships would be: just above the game's «no ships» box.
+    // The action bar first, then the rules, both just above the game's «no ships» box.
+    const bar = doc.querySelector('#fleet1 > .fut-fbar:not(.fut-freserves)')!;
+    expect(bar).not.toBeNull();
+    expect(bar.querySelectorAll('.fut-fact[data-mode="transport"], .fut-fact[data-mode="expedition"]')).toHaveLength(2);
+    const strip = doc.querySelector('#fleet1 > .fut-freserves')!;
+    expect(bar.nextElementSibling).toBe(strip);
     expect(strip.nextElementSibling?.id).toBe('warning');
     const sw = [...strip.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
     sw.click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12]);
     // Redrawn once, not twice; Salta goes round to the first moon.
-    expect(doc.querySelectorAll('.fut-fempty')).toHaveLength(1);
-    doc.querySelector<HTMLButtonElement>('.fut-fempty .fut-fact')!.click();
+    expect(doc.querySelectorAll('#fleet1 > .fut-freserves')).toHaveLength(1);
+    doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fgo')!.click();
     expect(went[0]).toContain('cp=11');
   });
 });
