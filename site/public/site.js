@@ -109,7 +109,14 @@ for (const scan of document.querySelectorAll('.scan')) {
       return;
     }
     const sw = stage.offsetWidth, sh = stage.offsetHeight, cw = card.offsetWidth, gap = 16;
-    const L = (x / 100) * sw, T = (y / 100) * sh, R = ((x + w) / 100) * sw, B = ((y + h) / 100) * sh;
+    let L = (x / 100) * sw, T = (y / 100) * sh, R = ((x + w) / 100) * sw, B = ((y + h) / 100) * sh;
+    // A number set beside its element (`mark: 'left'|'right'`) is part of what the card must leave in view.
+    const own = current && scan.querySelector(`.hs[data-p="${current}"]`);
+    if (own) {
+      const m = own.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      L = Math.min(L, m.left - s.left); R = Math.max(R, m.right - s.left);
+      T = Math.min(T, m.top - s.top); B = Math.max(B, m.bottom - s.top);
+    }
     // A narrow shot (a side bar, 388px) leaves the column free on its right: the card may sit there.
     const room = Math.max(sw, shot.parentElement.getBoundingClientRect().right - shot.getBoundingClientRect().left);
     const ch = card.offsetHeight;
