@@ -1236,7 +1236,16 @@ function watchSelectedCargo(o: FleetOptions, target: (fd: FleetDispatcher) => nu
     const slots = readShipSlots(doc);
     const warn = short ? t('fleet.expShort', { room: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale), n: short.missing.toLocaleString(o.locale), ship: slots.find((x) => x.id === String(short.ship))?.name || shipName(short.ship, o.store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t) }) : '';
     for (const s of slots) {
-      s.input.closest('li')?.classList.toggle('fut-fshort', !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+      const tile = s.input.closest('li');
+      if (!tile) continue;
+      tile.classList.toggle('fut-fshort', !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+      // On the chosen ship, how many are missing: the ring alone was easy to miss (Nicola, 2026-12-10).
+      tile.querySelector('.fut-fmissing')?.remove();
+      if (short && short.missing > 0 && s.id === String(short.ship)) {
+        const b = el(doc, 'span', 'fut-fmissing', t('fleet.missingTile', { n: formatUnits(short.missing, o.locale) }));
+        b.title = warn;
+        tile.append(b);
+      }
     }
     const buttons = doc.querySelector('#fleet2 #buttonz');
     let line = doc.querySelector<HTMLElement>('.fut-fexpwarn');

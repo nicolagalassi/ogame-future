@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.20.4
+// @version      1.20.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3044,6 +3044,7 @@
     "msg.apiCopyFailed": "Impossibile copiare l'API: il browser non lo permette",
     "fleet.keepShips": "Riserva navi: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
     "fleet.keepResHint": "Riserva risorse: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
+    "fleet.missingTile": "mancano {n}",
     "fleet.cargoPicked": "Stiva {n}",
     "fleet.cargoShort": "Stiva {n} di {need}",
     "fleet.expShort": "Spedizione con poca stiva: {room} su {need}. Mancano {n} × {ship}.",
@@ -4488,6 +4489,7 @@
     "msg.apiCopyFailed": "Could not copy the API: the browser does not allow it",
     "fleet.keepShips": "Ships reserve: {n} stay on this body (not for expeditions and the fleetsave)",
     "fleet.keepResHint": "Resources reserve: {n} stay on this body (not for expeditions and the fleetsave)",
+    "fleet.missingTile": "{n} short",
     "fleet.cargoPicked": "Cargo {n}",
     "fleet.cargoShort": "Cargo {n} of {need}",
     "fleet.expShort": "Expedition short of cargo: {room} of {need}. {n} × {ship} missing.",
@@ -5932,6 +5934,7 @@
     "msg.apiCopyFailed": "Impossible de copier l'API : le navigateur ne le permet pas",
     "fleet.keepShips": "Réserve de vaisseaux : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
     "fleet.keepResHint": "Réserve de ressources : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
+    "fleet.missingTile": "il manque {n}",
     "fleet.cargoPicked": "Fret {n}",
     "fleet.cargoShort": "Fret {n} sur {need}",
     "fleet.expShort": "Expédition avec peu de fret : {room} sur {need}. Il manque {n} × {ship}.",
@@ -7376,6 +7379,7 @@
     "msg.apiCopyFailed": "API konnte nicht kopiert werden: der Browser erlaubt es nicht",
     "fleet.keepShips": "Schiffsreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
     "fleet.keepResHint": "Rohstoffreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
+    "fleet.missingTile": "{n} fehlen",
     "fleet.cargoPicked": "Laderaum {n}",
     "fleet.cargoShort": "Laderaum {n} von {need}",
     "fleet.expShort": "Expedition mit zu wenig Laderaum: {room} von {need}. Es fehlen {n} × {ship}.",
@@ -16443,7 +16447,10 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fexpwarn, #fleet1 #technologies li.fut-fshort { --neg: ${STATE_COLORS.bad}; }
 .fut-fcap.short { background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); text-shadow: none; }
 .fut-fcap.short .ico { color: var(--neg); }
-#fleet1 #technologies li.fut-fshort { outline: 2px solid var(--neg); outline-offset: -2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+#fleet1 #technologies li.fut-fshort::after { content: ''; position: absolute; inset: -3px -3px 27px; z-index: 4; pointer-events: none; border-radius: calc(4px * var(--fut-t-round, 1));
+  box-shadow: inset 0 0 0 2px var(--neg), 0 0 0 1px var(--neg), 0 0 12px color-mix(in srgb, var(--neg) 70%, transparent); }
+#fleet1 #technologies li.fut-fshort input { box-shadow: 0 0 0 2px var(--neg) !important; }
+#fleet1 #technologies li .fut-fmissing { position: absolute; left: 50%; top: 22px; z-index: 5; transform: translateX(-50%); padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--neg); color: ${themed("glare")}; font: 700 10px/13px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; box-shadow: 0 1px 4px ${tint("shade", 60)}; }
 .fut-fexpwarn { margin: 6px 0; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); font: 700 12px/1.4 Verdana, Arial, sans-serif; }
 .fut-fexpwarn[hidden] { display: none; }
 .fut-fcap:empty { display: none; }
@@ -18239,7 +18246,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const slots = readShipSlots(doc);
       const warn = short ? t("fleet.expShort", { room: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale), n: short.missing.toLocaleString(o.locale), ship: slots.find((x) => x.id === String(short.ship))?.name || shipName(short.ship, o.store.get(SHIPS_INFO_KEY, {}), t) }) : "";
       for (const s of slots) {
-        s.input.closest("li")?.classList.toggle("fut-fshort", !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+        const tile2 = s.input.closest("li");
+        if (!tile2) continue;
+        tile2.classList.toggle("fut-fshort", !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+        tile2.querySelector(".fut-fmissing")?.remove();
+        if (short && short.missing > 0 && s.id === String(short.ship)) {
+          const b = el5(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
+          b.title = warn;
+          tile2.append(b);
+        }
       }
       const buttons = doc.querySelector("#fleet2 #buttonz");
       let line = doc.querySelector(".fut-fexpwarn");

@@ -2013,6 +2013,11 @@ describe('an expedition short of cargo', () => {
     expect(doc.querySelector('li[data-technology="203"]')!.classList.contains('fut-fshort')).toBe(true);
     // The probe is not a cargo ship: not outlined.
     expect(doc.querySelector('li[data-technology="210"]')!.classList.contains('fut-fshort')).toBe(false);
+    // On the expedition ship, how many are missing, the whole sentence in its tooltip.
+    const missing = doc.querySelector<HTMLElement>('li[data-technology="203"] .fut-fmissing')!;
+    expect(missing.textContent).toMatch(/^fleet\.missingTile:7[.,]/);
+    expect(missing.title).toBe('fleet.expShort:20.0k|15.0M|7,490|Cargo grande');
+    expect(doc.querySelectorAll('.fut-fmissing')).toHaveLength(1);
     const warn = doc.querySelector<HTMLElement>('.fut-fexpwarn')!;
     expect(warn.parentElement?.id).toBe('fleet2');
     expect(warn.compareDocumentPosition(doc.querySelector('#buttonz')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -2025,5 +2030,6 @@ describe('an expedition short of cargo', () => {
     expect(warn.hidden).toBe(true);
     expect(cap.classList.contains('short')).toBe(false);
     expect(doc.querySelector('li[data-technology="203"]')!.classList.contains('fut-fshort')).toBe(false);
+    expect(doc.querySelector('.fut-fmissing')).toBeNull();
   });
 });
