@@ -129,8 +129,28 @@ describe('debris figure in the galaxy', () => {
     const v = document.querySelector<HTMLElement>('#galaxyRow4 .fut-g-dval')!;
     expect(v.classList.contains('go')).toBe(true);
     expect(v.getAttribute('role')).toBe('button');
-    expect(v.title).toBe('63.800 · Clic: Ricicla');
+    expect(v.getAttribute('aria-label')).toBe('63.800 · Clic: Ricicla');
+    // The figure covers the game's icon: what the field holds shows in Future's tooltip instead.
+    expect(v.title).toBe('');
+    v.dispatchEvent(new MouseEvent('mouseenter'));
+    const tip = document.getElementById('fut-g-dtip')!;
+    expect(tip.getAttribute('role')).toBe('tooltip');
+    expect([...tip.querySelectorAll('dl > div')].map((r) => r.textContent)).toEqual([
+      `Metallo${Number(document.querySelector('#galaxyRow4 .debris-content')!.textContent!.replace(/\D/g, '')).toLocaleString('it')}`,
+      expect.stringMatching(/^Cristallo[\d.]+$/),
+      'Deuterio0',
+    ]);
+    expect(tip.querySelector('.need')!.textContent).toBe('Riciclatrici necessarie: 12');
+    expect(tip.querySelector('.hint')!.textContent).toBe('Clic: Ricicla');
+    v.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(document.getElementById('fut-g-dtip')).toBeNull();
+    v.dispatchEvent(new FocusEvent('focus'));
+    expect(document.getElementById('fut-g-dtip')).not.toBeNull();
+    v.dispatchEvent(new FocusEvent('blur'));
+    expect(document.getElementById('fut-g-dtip')).toBeNull();
+    v.dispatchEvent(new MouseEvent('mouseenter'));
     v.click();
+    expect(document.getElementById('fut-g-dtip')).toBeNull();
     expect(sent).toHaveBeenCalledTimes(1);
     v.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(sent).toHaveBeenCalledTimes(2);

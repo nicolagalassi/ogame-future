@@ -1,8 +1,8 @@
-import { tint, WINDOW_TOKENS } from '../../core/sheet';
+import { RES_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
 /** Galaxy view: summary strip, row marks, debris values, target list and the scores card (prefixed classes). */
 export const GALAXY_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-g-name, #galaxycomponent, .fut-g-bar, #galaxyContent, .fut-g-muted, .fut-g-inact, .fut-g-vac, .fut-g-deb, .fut-g-rank, #expeditionDebrisSlotDebrisContainer, .fut-g-dval { ${WINDOW_TOKENS} }
+.fut-g-name, #galaxycomponent, .fut-g-bar, #galaxyContent, .fut-g-muted, .fut-g-inact, .fut-g-vac, .fut-g-deb, .fut-g-rank, #expeditionDebrisSlotDebrisContainer, .fut-g-dval, #fut-g-dtip { ${WINDOW_TOKENS} }
 .fut-g-name { cursor: pointer; }
 .fut-g-name:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
 /* The game's own header, drawn as the first row of one card with Future's summary under it:
@@ -97,5 +97,18 @@ export const GALAXY_CSS = `
 .fut-g-dval.go { pointer-events: auto; cursor: pointer; border-radius: calc(3px * var(--fut-t-round, 1)); }
 @media (hover: hover) and (pointer: fine) { .fut-g-dval.go:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .fut-g-dval.go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* What the field holds, under its figure (the game's tooltip, drawn as Future's cards). */
+#fut-g-dtip { position: fixed; z-index: 1000002; min-width: 168px; padding: 8px 10px; border: 1px solid var(--line-strong);
+  border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px ${tint('shade', 60)};
+  font: 12px/16px var(--body); color: var(--text-2); text-align: left; pointer-events: none; }
+#fut-g-dtip dl { margin: 0; }
+#fut-g-dtip dl > div { display: flex; align-items: baseline; gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--line-soft); }
+#fut-g-dtip dt { display: inline-flex; align-items: center; gap: 6px; }
+#fut-g-dtip dt::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+#fut-g-dtip .metal { --dot: ${RES_COLORS.metal}; } #fut-g-dtip .crystal { --dot: ${RES_COLORS.crystal}; } #fut-g-dtip .deuterium { --dot: ${RES_COLORS.deuterium}; }
+#fut-g-dtip dd { margin: 0 0 0 auto; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/18px var(--display); font-variant-numeric: tabular-nums; }
+#fut-g-dtip p { margin: 6px 0 0; font-size: 11px; }
+#fut-g-dtip .need { color: var(--text-2); }
+#fut-g-dtip .hint { color: var(--accent); }
 
 `;

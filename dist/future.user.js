@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.21
+// @version      1.19.22
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -9488,7 +9488,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/modules/galaxy/style.ts
   var GALAXY_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-g-name, #galaxycomponent, .fut-g-bar, #galaxyContent, .fut-g-muted, .fut-g-inact, .fut-g-vac, .fut-g-deb, .fut-g-rank, #expeditionDebrisSlotDebrisContainer, .fut-g-dval { ${WINDOW_TOKENS} }
+.fut-g-name, #galaxycomponent, .fut-g-bar, #galaxyContent, .fut-g-muted, .fut-g-inact, .fut-g-vac, .fut-g-deb, .fut-g-rank, #expeditionDebrisSlotDebrisContainer, .fut-g-dval, #fut-g-dtip { ${WINDOW_TOKENS} }
 .fut-g-name { cursor: pointer; }
 .fut-g-name:hover { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
 /* The game's own header, drawn as the first row of one card with Future's summary under it:
@@ -9583,6 +9583,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .fut-g-dval.go { pointer-events: auto; cursor: pointer; border-radius: calc(3px * var(--fut-t-round, 1)); }
 @media (hover: hover) and (pointer: fine) { .fut-g-dval.go:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .fut-g-dval.go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* What the field holds, under its figure (the game's tooltip, drawn as Future's cards). */
+#fut-g-dtip { position: fixed; z-index: 1000002; min-width: 168px; padding: 8px 10px; border: 1px solid var(--line-strong);
+  border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px ${tint("shade", 60)};
+  font: 12px/16px var(--body); color: var(--text-2); text-align: left; pointer-events: none; }
+#fut-g-dtip dl { margin: 0; }
+#fut-g-dtip dl > div { display: flex; align-items: baseline; gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--line-soft); }
+#fut-g-dtip dt { display: inline-flex; align-items: center; gap: 6px; }
+#fut-g-dtip dt::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+#fut-g-dtip .metal { --dot: ${RES_COLORS.metal}; } #fut-g-dtip .crystal { --dot: ${RES_COLORS.crystal}; } #fut-g-dtip .deuterium { --dot: ${RES_COLORS.deuterium}; }
+#fut-g-dtip dd { margin: 0 0 0 auto; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/18px var(--display); font-variant-numeric: tabular-nums; }
+#fut-g-dtip p { margin: 6px 0 0; font-size: 11px; }
+#fut-g-dtip .need { color: var(--text-2); }
+#fut-g-dtip .hint { color: var(--accent); }
 
 `;
 
@@ -11226,7 +11239,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const marks = loadMarks(store.get(MARKS_KEY, null));
     const redraw = () => decorate(o, content);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-    const value = (total2, cls = "", recycle = null) => {
+    hideDebrisTip(doc);
+    const recycleLink = (box) => box?.querySelector('a[onclick*="sendShips(8"]') ?? null;
+    const value = (d, cls = "", box = null) => {
+      const total2 = debrisTotal(d);
+      const recycle = recycleLink(box);
       const v = el2(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
       v.title = total2.toLocaleString(locale);
       if (recycle) {
@@ -11234,11 +11251,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         v.classList.add("go");
         v.setAttribute("role", "button");
         v.tabIndex = 0;
-        v.title = `${total2.toLocaleString(locale)} · ${t("galaxy.debrisClick", { action })}`;
-        v.setAttribute("aria-label", v.title);
+        v.removeAttribute("title");
+        v.setAttribute("aria-label", `${total2.toLocaleString(locale)} · ${t("galaxy.debrisClick", { action })}`);
+        const recyclers = (box?.querySelector(".debris-recyclers")?.textContent ?? "").replace(/\s+/g, " ").trim();
+        const show3 = () => debrisTip(o, v, d, recyclers, t("galaxy.debrisClick", { action }));
+        v.addEventListener("mouseenter", show3);
+        v.addEventListener("focus", show3);
+        v.addEventListener("mouseleave", () => hideDebrisTip(doc));
+        v.addEventListener("blur", () => hideDebrisTip(doc));
         const go = (e) => {
           e.preventDefault();
           e.stopPropagation();
+          hideDebrisTip(doc);
           recycle.click();
         };
         v.addEventListener("click", go);
@@ -11248,7 +11272,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       return v;
     };
-    const recycleLink = (box) => box?.querySelector('a[onclick*="sendShips(8"]') ?? null;
     const picker = { doc, store, t, onChange: redraw };
     for (const r of s.rows) {
       const coords = coordsOf(s, r);
@@ -11281,12 +11304,42 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       const debrisCell = r.row.querySelector(".cellDebris");
       debrisCell?.querySelector(".fut-g-dval")?.remove();
-      if (debrisCell && r.debris) debrisCell.append(value(debrisTotal(r.debris), "", recycleLink(debrisCell)));
+      if (debrisCell && r.debris) debrisCell.append(value(r.debris, "", debrisCell));
     }
     const deep = doc.getElementById("expeditionDebrisSlotDebrisContainer");
     deep?.querySelector(".fut-g-dval")?.remove();
-    if (deep && s.deepDebris) deep.append(value(debrisTotal(s.deepDebris), " deep", recycleLink(deep) ?? recycleLink(doc.getElementById("debris16"))));
+    if (deep && s.deepDebris) deep.append(value(s.deepDebris, " deep", recycleLink(deep) ? deep : doc.getElementById("debris16")));
     renderBar(o, content, s);
+  }
+  var DEBRIS_TIP = "fut-g-dtip";
+  function hideDebrisTip(doc) {
+    doc.getElementById(DEBRIS_TIP)?.remove();
+  }
+  function debrisTip(o, anchor, d, recyclers, hint) {
+    const { doc, t, locale } = o;
+    hideDebrisTip(doc);
+    const tip = el2(doc, "div");
+    tip.id = DEBRIS_TIP;
+    tip.setAttribute("role", "tooltip");
+    const list = el2(doc, "dl");
+    for (const key of ["metal", "crystal", "deuterium"]) {
+      const row2 = el2(doc, "div", key);
+      row2.append(el2(doc, "dt", "", t(`res.${key}`)), el2(doc, "dd", "", groupInt(d[key], locale)));
+      list.append(row2);
+    }
+    tip.append(list);
+    if (recyclers) tip.append(el2(doc, "p", "need", recyclers));
+    tip.append(el2(doc, "p", "hint", hint));
+    doc.body.append(tip);
+    const box = anchor.getBoundingClientRect();
+    const vw = doc.defaultView?.innerWidth ?? 1200;
+    const vh = doc.defaultView?.innerHeight ?? 800;
+    const left = Math.max(8, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, vw - tip.offsetWidth - 8));
+    const below = box.bottom + 6;
+    const above = box.top - 6 - tip.offsetHeight;
+    const top = below + tip.offsetHeight > vh - 8 && above >= 8 ? above : below;
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
   }
   function renderBar(o, content, s) {
     const { doc, t, locale } = o;
