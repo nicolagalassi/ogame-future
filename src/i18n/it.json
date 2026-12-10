@@ -1047,6 +1047,7 @@
   "msg.apiCopyFailed": "Impossibile copiare l'API: il browser non lo permette",
   "fleet.keepShips": "Riserva navi: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
   "fleet.keepResHint": "Riserva risorse: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
+  "fleet.missingTile": "mancano {n}",
   "fleet.cargoPicked": "Stiva {n}",
   "fleet.cargoShort": "Stiva {n} di {need}",
   "fleet.expShort": "Spedizione con poca stiva: {room} su {need}. Mancano {n} × {ship}.",
