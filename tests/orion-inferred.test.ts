@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
+import { MemoryStore, Store } from '../src/core/storage';
+import { translator } from '../src/core/i18n';
+import { ARCHIVE_KEY, emptyArchive, inferredEntries, INFERRED_GAP, orionEvents, orionTotals, syncArchive, type Archive, type RewardReport } from '../src/engines/orion';
+
+const H = 3_600_000;
+const NOW = new Date(2026, 11, 10, 20, 0, 0).getTime();
+const report = (at: number, coords: string, metal = 1000): RewardReport => ({ at, coords, metal, crystal: 0, deuterium: 0, lithium: 0, ships: {}, other: [] });
+const none = () => null;
+
+describe('Orion: anomalies known only from the inbox', () => {
+  it('groups the reward reports by coordinates, a new anomaly after a long gap', () => {
+    const a: Archive = { ...emptyArchive(), rewards: { m1: report(NOW - 10 * H, '7:296:11'), m2: report(NOW - 7 * H, '7:296:11'), m3: report(NOW - 9 * H, '3:12:4'), m4: report(NOW - 10 * H - INFERRED_GAP - H, '7:296:11') } };
+    const list = inferredEntries(a, NOW);
+    expect(list).toHaveLength(3);
+    const at7 = list.filter((e) => e.coords === '7:296:11').sort((x, y) => x.spawnedAt - y.spawnedAt);
+    expect(at7.map((e) => e.spawnedAt)).toEqual([NOW - 10 * H - INFERRED_GAP - H, NOW - 10 * H]);
+    expect(at7[1]).toMatchObject({ inferred: true, located: true, status: 'collected', lastSeen: NOW - 7 * H, endedAt: NOW - 7 * H, name: '', level: 0 });
+    // Each report counts under its own anomaly, none under «no anomaly».
+    const events = orionEvents(a, new Set(), NOW);
+    expect(events.every((ev) => ev.entry !== '')).toBe(true);
+    expect(orionTotals(events.filter((ev) => ev.entry === at7[1]!.id), none).gain).toBe(2000);
+  });
+
+  it('leaves out what an archived anomaly already takes', () => {
+    const base = syncArchive(emptyArchive(), [{ id: 'A', name: 'Chaos', coords: '7:296:11', level: 547, stars: 1, mode: 'PvP', kind: 'Battaglia', spawnedAt: NOW - 12 * H, wave: 1, waves: 10 }], NOW - 11 * H);
+    const a: Archive = { ...base, rewards: { m1: report(NOW - 10 * H, '7:296:11') } };
+    expect(inferredEntries(a, NOW)).toEqual([]);
+    expect(orionEvents(a, new Set(), NOW).find((ev) => ev.kind === 'collect')?.entry).toBe('A');
+  });
+
+  it('takes the anomaly id a battle names; a battle alone is running, then expired', () => {
+    const battle = (at: number, entry: string) => ({ at, coords: '5:5:5', entry, lost: { 204: 3 }, won: true, draw: false });
+    const a: Archive = { ...emptyArchive(), battles: { b1: battle(NOW - 2 * H, '987'), b2: battle(NOW - 60 * H, '') } };
+    const list = inferredEntries(a, NOW).sort((x, y) => x.spawnedAt - y.spawnedAt);
+    expect(list.map((e) => [e.id, e.status, e.endedAt])).toEqual([[`inbox:5:5:5:${NOW - 60 * H}`, 'expired', NOW - 60 * H], ['987', 'running', 0]]);
+    const events = orionEvents(a, new Set(), NOW);
+    expect(events.map((ev) => ev.entry).sort()).toEqual(['987', `inbox:5:5:5:${NOW - 60 * H}`]);
+  });
+
+  it('the journal counts and lists them, without a × (nothing stored to take away)', () => {
+    const store = new Store(new MemoryStore(), 'inf');
+    store.set(ARCHIVE_KEY, { ...emptyArchive(), rewards: { m1: report(NOW - 3 * H, '7:296:11'), m2: report(NOW - 2 * H, '3:12:4'), m3: report(NOW - H, '7:296:11') } });
+    const t = translator('it');
+    openJournal({ doc: document, store, now: NOW, locale: 'it', t, kind: 'orion' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    expect([...root.querySelectorAll('button')].some((b) => /Anomalie Orion · 2/.test(b.textContent ?? ''))).toBe(true);
+    const rows = [...root.querySelectorAll('table.otable tr')].slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.getAttribute('title') === t('orion.inferred'))).toBe(true);
+    expect(root.querySelector('table.otable .odel')).toBeNull();
+    closeJournal(document);
+  });
+});

@@ -971,6 +971,7 @@
   "orion.status.collected": "collected",
   "orion.status.expired": "expired",
   "orion.del": "Remove this anomaly from the journal",
+  "orion.inferred": "Seen only in the messages (rewards, battles): name, level, stars and type are unknown. «Appeared» is the first message.",
   "orion.delConfirm": "Remove?",
   "orion.csv": "CSV per day",
   "orion.json": "Export JSON",

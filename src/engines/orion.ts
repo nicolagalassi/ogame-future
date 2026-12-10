@@ -336,6 +336,8 @@ export interface Entry {
   /** The mission's possible resource rewards in MSU (its details), and whether it is a combat one. */
   possibleMsu?: number;
   combat?: boolean;
+  /** Known only from the inbox (reward reports, battles): never stored, rebuilt by inferredEntries. */
+  inferred?: boolean;
 }
 
 export interface Fuel {
@@ -579,6 +581,42 @@ function reportEntry(located: Entry[], r: RewardReport, now: number): string {
   return matchEntry(located, r.coords, r.at, now)?.id ?? '';
 }
 
+/** Reports and battles this far apart at the same coordinates belong to different anomalies (twice matchEntry's margin, so their spans never overlap). */
+export const INFERRED_GAP = 2 * MARGIN;
+
+/**
+ * The anomalies this device never saw on the Orion page but that its inbox tells of: the reward reports and
+ * battles no archived anomaly takes, grouped by coordinates, a new one after a gap of INFERRED_GAP. Name,
+ * level, stars and type are unknown; "appeared" is the first report or battle. A battle naming the
+ * anomaly's id lends it that id, so the anomaly is the same one when the Orion page shows it later.
+ */
+export function inferredEntries(archive: Archive, now: number): Entry[] {
+  const real = Object.values(archive.entries).filter((e) => e.located);
+  const free = (coords: string, at: number) => !!coords && !matchEntry(real, coords, at, now);
+  const seeds: { at: number; coords: string; id: string; report: boolean }[] = [
+    ...Object.values(archive.rewards).filter((r) => free(r.coords, r.at)).map((r) => ({ at: r.at, coords: r.coords, id: '', report: true })),
+    ...Object.values(archive.battles).filter((b) => !archive.entries[b.entry] && free(b.coords, b.at)).map((b) => ({ at: b.at, coords: b.coords, id: b.entry, report: false })),
+  ].sort((a, b) => a.coords.localeCompare(b.coords) || a.at - b.at);
+  const groups: (typeof seeds)[] = [];
+  for (const s of seeds) {
+    const g = groups[groups.length - 1];
+    const last = g?.[g.length - 1];
+    if (g && last && last.coords === s.coords && s.at - last.at <= INFERRED_GAP) g.push(s);
+    else groups.push([s]);
+  }
+  return groups.map((g) => {
+    const first = g[0]!;
+    const last = g[g.length - 1]!;
+    const status: Entry['status'] = g.some((s) => s.report) ? 'collected' : now - last.at < INFERRED_GAP ? 'running' : 'expired';
+    return {
+      id: g.find((s) => s.id)?.id || `inbox:${first.coords}:${first.at}`,
+      name: '', coords: first.coords, level: 0, stars: 0, mode: '', kind: '',
+      spawnedAt: first.at, wave: 0, waves: 0, located: true, firstSeen: first.at, lastSeen: last.at,
+      status, endedAt: status === 'running' ? 0 : last.at, collections: [], inferred: true,
+    };
+  });
+}
+
 /** Anomalies with at least one reward report. */
 export function reportedEntries(archive: Archive, now: number): Set<string> {
   const located = Object.values(archive.entries).filter((e) => e.located);
@@ -613,22 +651,24 @@ export type OrionEvent = { at: number; entry: string } & ({ kind: 'collect'; c: 
  * out unless it carries the anomaly mission (the Orion Calculator before 1.3.2 noted flights home).
  */
 export function orionEvents(archive: Archive, home: Set<string>, now: number): OrionEvent[] {
-  const entries = Object.values(archive.entries);
-  const located = entries.filter((e) => e.located);
+  const inferred = inferredEntries(archive, now);
+  const entries = [...Object.values(archive.entries), ...inferred];
+  const located = Object.values(archive.entries).filter((e) => e.located);
+  // An archived anomaly first; else one known only from the inbox.
+  const entryAt = (coords: string, at: number) => (matchEntry(located, coords, at, now) ?? matchEntry(inferred, coords, at, now))?.id ?? '';
   const out: OrionEvent[] = [];
   const byEntry = new Map<string, RewardReport[]>();
   for (const r of Object.values(archive.rewards)) {
-    const id = reportEntry(located, r, now);
+    const id = entryAt(r.coords, r.at);
     byEntry.set(id, [...(byEntry.get(id) ?? []), r]);
   }
   for (const e of entries) for (const c of collectionsOf(e, byEntry.get(e.id) ?? [])) out.push({ kind: 'collect', at: c.at, entry: e.id, c });
-  // Reports of anomalies this device never saw: counted, under no anomaly.
-  for (const r of byEntry.get('') ?? []) out.push({ kind: 'collect', at: r.at, entry: '', c: { at: r.at, wave: 0, waves: 0, cost: 0, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ships: r.ships } });
+  // Every report has coordinates (noteReward), so each one has its anomaly: archived, or known from the inbox.
   for (const f of archive.fuel) {
     if (f.mission !== ANOMALY_MISSION && home.has(f.coords)) continue;
-    out.push({ kind: 'fuel', at: f.at, entry: matchEntry(located, f.coords, f.at, now)?.id ?? '', deut: f.deut });
+    out.push({ kind: 'fuel', at: f.at, entry: entryAt(f.coords, f.at), deut: f.deut });
   }
-  for (const b of Object.values(archive.battles)) out.push({ kind: 'battle', at: b.at, entry: b.entry, lost: b.lost });
+  for (const b of Object.values(archive.battles)) out.push({ kind: 'battle', at: b.at, entry: archive.entries[b.entry] ? b.entry : entryAt(b.coords, b.at) || b.entry, lost: b.lost });
   return out;
 }
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.20.2
+// @version      1.20.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1573,6 +1573,46 @@
   function reportEntry(located, r, now) {
     return matchEntry(located, r.coords, r.at, now)?.id ?? "";
   }
+  var INFERRED_GAP = 2 * MARGIN;
+  function inferredEntries(archive, now) {
+    const real = Object.values(archive.entries).filter((e) => e.located);
+    const free = (coords, at) => !!coords && !matchEntry(real, coords, at, now);
+    const seeds = [
+      ...Object.values(archive.rewards).filter((r) => free(r.coords, r.at)).map((r) => ({ at: r.at, coords: r.coords, id: "", report: true })),
+      ...Object.values(archive.battles).filter((b) => !archive.entries[b.entry] && free(b.coords, b.at)).map((b) => ({ at: b.at, coords: b.coords, id: b.entry, report: false }))
+    ].sort((a, b) => a.coords.localeCompare(b.coords) || a.at - b.at);
+    const groups = [];
+    for (const s of seeds) {
+      const g = groups[groups.length - 1];
+      const last2 = g?.[g.length - 1];
+      if (g && last2 && last2.coords === s.coords && s.at - last2.at <= INFERRED_GAP) g.push(s);
+      else groups.push([s]);
+    }
+    return groups.map((g) => {
+      const first = g[0];
+      const last2 = g[g.length - 1];
+      const status = g.some((s) => s.report) ? "collected" : now - last2.at < INFERRED_GAP ? "running" : "expired";
+      return {
+        id: g.find((s) => s.id)?.id || `inbox:${first.coords}:${first.at}`,
+        name: "",
+        coords: first.coords,
+        level: 0,
+        stars: 0,
+        mode: "",
+        kind: "",
+        spawnedAt: first.at,
+        wave: 0,
+        waves: 0,
+        located: true,
+        firstSeen: first.at,
+        lastSeen: last2.at,
+        status,
+        endedAt: status === "running" ? 0 : last2.at,
+        collections: [],
+        inferred: true
+      };
+    });
+  }
   function reportedEntries(archive, now) {
     const located = Object.values(archive.entries).filter((e) => e.located);
     return new Set(Object.values(archive.rewards).map((r) => reportEntry(located, r, now)).filter(Boolean));
@@ -1591,21 +1631,22 @@
     return out;
   }
   function orionEvents(archive, home, now) {
-    const entries = Object.values(archive.entries);
-    const located = entries.filter((e) => e.located);
+    const inferred = inferredEntries(archive, now);
+    const entries = [...Object.values(archive.entries), ...inferred];
+    const located = Object.values(archive.entries).filter((e) => e.located);
+    const entryAt = (coords, at) => (matchEntry(located, coords, at, now) ?? matchEntry(inferred, coords, at, now))?.id ?? "";
     const out = [];
     const byEntry = /* @__PURE__ */ new Map();
     for (const r of Object.values(archive.rewards)) {
-      const id = reportEntry(located, r, now);
+      const id = entryAt(r.coords, r.at);
       byEntry.set(id, [...byEntry.get(id) ?? [], r]);
     }
     for (const e of entries) for (const c of collectionsOf(e, byEntry.get(e.id) ?? [])) out.push({ kind: "collect", at: c.at, entry: e.id, c });
-    for (const r of byEntry.get("") ?? []) out.push({ kind: "collect", at: r.at, entry: "", c: { at: r.at, wave: 0, waves: 0, cost: 0, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ships: r.ships } });
     for (const f of archive.fuel) {
       if (f.mission !== ANOMALY_MISSION && home.has(f.coords)) continue;
-      out.push({ kind: "fuel", at: f.at, entry: matchEntry(located, f.coords, f.at, now)?.id ?? "", deut: f.deut });
+      out.push({ kind: "fuel", at: f.at, entry: entryAt(f.coords, f.at), deut: f.deut });
     }
-    for (const b of Object.values(archive.battles)) out.push({ kind: "battle", at: b.at, entry: b.entry, lost: b.lost });
+    for (const b of Object.values(archive.battles)) out.push({ kind: "battle", at: b.at, entry: archive.entries[b.entry] ? b.entry : entryAt(b.coords, b.at) || b.entry, lost: b.lost });
     return out;
   }
   function shownStatus(e, events) {
@@ -2927,6 +2968,7 @@
     "orion.status.collected": "riscattata",
     "orion.status.expired": "scaduta",
     "orion.del": "Togli questa anomalia dal diario",
+    "orion.inferred": "Vista solo nei messaggi (riscatti, battaglie): nome, livello, stelle e tipo non si conoscono. «Apparsa» è il primo messaggio.",
     "orion.delConfirm": "Togli?",
     "orion.csv": "CSV per giorno",
     "orion.json": "Esporta JSON",
@@ -4370,6 +4412,7 @@
     "orion.status.collected": "collected",
     "orion.status.expired": "expired",
     "orion.del": "Remove this anomaly from the journal",
+    "orion.inferred": "Seen only in the messages (rewards, battles): name, level, stars and type are unknown. «Appeared» is the first message.",
     "orion.delConfirm": "Remove?",
     "orion.csv": "CSV per day",
     "orion.json": "Export JSON",
@@ -5813,6 +5856,7 @@
     "orion.status.collected": "rachetée",
     "orion.status.expired": "expirée",
     "orion.del": "Retirer cette anomalie du journal",
+    "orion.inferred": "Vue seulement dans les messages (récompenses, combats) : nom, niveau, étoiles et type inconnus. «Apparue» est le premier message.",
     "orion.delConfirm": "Retirer ?",
     "orion.csv": "CSV par jour",
     "orion.json": "Exporter JSON",
@@ -7256,6 +7300,7 @@
     "orion.status.collected": "eingelöst",
     "orion.status.expired": "abgelaufen",
     "orion.del": "Diese Anomalie aus dem Tagebuch entfernen",
+    "orion.inferred": "Nur aus den Nachrichten bekannt (Belohnungen, Kämpfe): Name, Stufe, Sterne und Typ unbekannt. „Erschienen“ ist die erste Nachricht.",
     "orion.delConfirm": "Entfernen?",
     "orion.csv": "CSV pro Tag",
     "orion.json": "JSON exportieren",
@@ -11787,7 +11832,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   };
   var STATUS_ICON = { running: "clock", collected: "check" };
   var loadOrion = (store) => loadArchive(store.get(ARCHIVE_KEY, null));
-  var hasOrion = (store) => Object.keys(loadOrion(store).entries).length > 0 || loadOrion(store).fuel.length > 0;
+  var hasOrion = (store) => {
+    const a = loadOrion(store);
+    return Object.keys(a.entries).length > 0 || a.fuel.length > 0 || Object.keys(a.rewards).length > 0 || Object.keys(a.battles).length > 0;
+  };
+  var anomalies = (archive, now) => [...Object.values(archive.entries), ...inferredEntries(archive, now)];
   function matcher(store, locale, t) {
     const info = store.get(SHIPS_INFO_KEY, {});
     const learned = store.get(TECH_NAMES_KEY, {});
@@ -11812,7 +11861,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function orionCount(store, period, now) {
     const [from, to] = periodRange(period, now);
-    return Object.values(loadOrion(store).entries).filter((e) => {
+    return anomalies(loadOrion(store), now).filter((e) => {
       const at = e.spawnedAt || e.firstSeen;
       return at >= from && at < to;
     }).length;
@@ -11956,7 +12005,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       two.append(a, b);
       out.push(two);
     }
-    const all2 = Object.values(archive.entries);
+    const all2 = anomalies(archive, now);
     const q2 = state.q.toLowerCase();
     const rows = all2.filter((e) => {
       const at = e.spawnedAt || e.firstSeen || 0;
@@ -12068,10 +12117,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       for (const r of rows) {
         const tr = h2("tr");
         if (r.name) tr.title = r.name;
+        else if (r.inferred) tr.title = t("orion.inferred");
         for (const col of cols2) {
           const td2 = h2("td", col.num ? "num" : "");
           td2.append(col.show(r));
           tr.append(td2);
+        }
+        if (r.inferred) {
+          tr.append(h2("td"));
+          table.append(tr);
+          continue;
         }
         const del = h2("button", `odel${state.armed === r.id ? " armed" : ""}`, state.armed === r.id ? t("orion.delConfirm") : void 0);
         if (state.armed !== r.id) del.append(icon(document, "close", 12));
