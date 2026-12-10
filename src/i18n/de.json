@@ -1045,7 +1045,6 @@
   "msg.apiCopied": "API kopiert",
   "msg.apiCopyFailed": "API konnte nicht kopiert werden: der Browser erlaubt es nicht",
   "fleet.keepShips": "Schiffsreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
-  "fleet.keepRes": "Reserve {n}",
   "fleet.keepResHint": "Rohstoffreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
   "fleet.cargoPicked": "Laderaum {n}",
   "fleet.cargoShort": "Laderaum {n} von {need}",

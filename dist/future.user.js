@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.20.1
+// @version      1.20.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3001,7 +3001,6 @@
     "msg.apiCopied": "API copiata",
     "msg.apiCopyFailed": "Impossibile copiare l'API: il browser non lo permette",
     "fleet.keepShips": "Riserva navi: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
-    "fleet.keepRes": "riserva {n}",
     "fleet.keepResHint": "Riserva risorse: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
     "fleet.cargoPicked": "Stiva {n}",
     "fleet.cargoShort": "Stiva {n} di {need}",
@@ -4445,7 +4444,6 @@
     "msg.apiCopied": "API copied",
     "msg.apiCopyFailed": "Could not copy the API: the browser does not allow it",
     "fleet.keepShips": "Ships reserve: {n} stay on this body (not for expeditions and the fleetsave)",
-    "fleet.keepRes": "reserve {n}",
     "fleet.keepResHint": "Resources reserve: {n} stay on this body (not for expeditions and the fleetsave)",
     "fleet.cargoPicked": "Cargo {n}",
     "fleet.cargoShort": "Cargo {n} of {need}",
@@ -5889,7 +5887,6 @@
     "msg.apiCopied": "API copiée",
     "msg.apiCopyFailed": "Impossible de copier l'API : le navigateur ne le permet pas",
     "fleet.keepShips": "Réserve de vaisseaux : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
-    "fleet.keepRes": "réserve {n}",
     "fleet.keepResHint": "Réserve de ressources : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
     "fleet.cargoPicked": "Fret {n}",
     "fleet.cargoShort": "Fret {n} sur {need}",
@@ -7333,7 +7330,6 @@
     "msg.apiCopied": "API kopiert",
     "msg.apiCopyFailed": "API konnte nicht kopiert werden: der Browser erlaubt es nicht",
     "fleet.keepShips": "Schiffsreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
-    "fleet.keepRes": "Reserve {n}",
     "fleet.keepResHint": "Rohstoffreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)",
     "fleet.cargoPicked": "Laderaum {n}",
     "fleet.cargoShort": "Laderaum {n} von {need}",
@@ -16393,7 +16389,8 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fcap:empty { display: none; }
 .fut-ffoot { align-items: center; }
 /* Resources reserve next to the game's resource field (page 2). */
-.fut-fkeepres { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 10px/16px Verdana, Arial, sans-serif; white-space: nowrap; cursor: help; }
+.fut-fkeephost { position: relative; }
+.fut-fkeepres { position: absolute; left: 2px; bottom: 2px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 10px/14px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; }
 /* Cargo tiles (CL, CP, Pathfinder, Recycler): the game's ship pictures, short name in the corner, ships going along the bottom. */
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
 .fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--tile); color: var(--hi); }
@@ -18148,12 +18145,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const { doc, t } = o;
     for (const k of ["metal", "crystal", "deuterium"]) {
       const input = doc.querySelector(`#fleet2 input#${k}`);
-      if (!input) continue;
-      input.parentElement?.querySelector(".fut-fkeepres")?.remove();
+      const box = input?.closest(".res_wrap") ?? input?.parentElement;
+      if (!box) continue;
+      box.querySelector(".fut-fkeepres")?.remove();
+      box.classList.toggle("fut-fkeephost", keep[k] > 0);
       if (keep[k] <= 0) continue;
-      const b = el5(doc, "span", "fut-fkeepres", t("fleet.keepRes", { n: formatUnits(keep[k], o.locale) }));
+      const b = el5(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
       b.title = t("fleet.keepResHint", { n: keep[k].toLocaleString(o.locale) });
-      input.after(b);
+      box.append(b);
     }
   }
   function selectedCargo(doc, capacityOf) {
