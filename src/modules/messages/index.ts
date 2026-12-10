@@ -467,19 +467,24 @@ function shareControl(doc: Document, store: Store, t: SummaryContext['t'], local
   const wrap = h(doc, 'label', 'fut-share');
   wrap.title = t('msg.shareHint');
   const input = h(doc, 'input');
-  input.type = 'number';
-  input.min = '0';
-  input.max = '100';
-  input.step = '1';
+  // Text, not number: the browser's spin arrows (and the game's input styles) left no room for «100».
+  input.type = 'text';
   input.inputMode = 'numeric';
+  input.maxLength = 3;
+  input.className = 'fut-share-in';
+  input.setAttribute('aria-label', t('msg.share'));
   input.value = String(pct);
   const part = h(doc, 'span', 'fut-share-v');
   const show = (p: number) => {
     part.textContent = p < 100 ? t('msg.sharePart', { v: formatUnits((whole * p) / 100, locale) }) : '';
     wrap.classList.toggle('on', p < 100);
   };
+  let kept = pct;
   input.addEventListener('change', () => {
-    const p = Math.min(100, Math.max(0, Math.round(Number(input.value) || 0)));
+    // Only digits count; nothing typed (or only letters) leaves the share as it was.
+    const digits = input.value.replace(/\D/g, '');
+    const p = digits ? Math.min(100, Number(digits)) : kept;
+    kept = p;
     input.value = String(p);
     store.set(JOURNAL_KEY, setRaidShare(store.get<Journal>(JOURNAL_KEY, {}), id, p, now?.() ?? Date.now()));
     show(p);

@@ -353,6 +353,12 @@ describe('raids in the journal', () => {
     expect(acs.querySelector('.fut-share-v')!.textContent).toBe('= 200k MSU');
     clock = 2_000;
     expect(share(harvest, '250').value).toBe('100'); // typed past 100: all of it
+    const typed = harvest.querySelector<HTMLInputElement>('.fut-share input')!;
+    typed.value = 'abc';
+    typed.dispatchEvent(new Event('change'));
+    expect(typed.value).toBe('100'); // nothing that counts: as it was
+    expect(typed.type).toBe('text');
+    expect(typed.inputMode).toBe('numeric');
     journal = store.get<Journal>(JOURNAL_KEY, {});
     expect(journal['50']!.share).toEqual({ pct: 50, at: 1_000 });
     expect(journal['53']!.share).toEqual({ pct: 100, at: 2_000 });
