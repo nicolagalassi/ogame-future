@@ -971,6 +971,7 @@
   "orion.status.collected": "rachetée",
   "orion.status.expired": "expirée",
   "orion.del": "Retirer cette anomalie du journal",
+  "orion.inferred": "Vue seulement dans les messages (récompenses, combats) : nom, niveau, étoiles et type inconnus. «Apparue» est le premier message.",
   "orion.delConfirm": "Retirer ?",
   "orion.csv": "CSV par jour",
   "orion.json": "Exporter JSON",

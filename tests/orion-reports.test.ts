@@ -138,9 +138,9 @@ describe('Orion collections from the reports', () => {
     expect(orionEvents(a, new Set(), AT)).toMatchObject([{ c: { metal: 7, cost: 4 } }]);
   });
 
-  it('a report of an anomaly this device never saw counts under no anomaly', () => {
+  it('a report of an anomaly this device never saw counts under an anomaly known from the inbox', () => {
     const a = noteReward(emptyArchive(), 'r1', report({ coords: '9:9:9' }))!;
-    expect(orionEvents(a, new Set(), AT)).toMatchObject([{ kind: 'collect', entry: '', c: { metal: 1_000 } }]);
+    expect(orionEvents(a, new Set(), AT)).toMatchObject([{ kind: 'collect', entry: expect.stringMatching(/^inbox:9:9:9:/), c: { metal: 1_000 } }]);
   });
 
   it('an anomaly that left the list with only a report is collected, not expired', () => {

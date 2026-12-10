@@ -971,6 +971,7 @@
   "orion.status.collected": "riscattata",
   "orion.status.expired": "scaduta",
   "orion.del": "Togli questa anomalia dal diario",
+  "orion.inferred": "Vista solo nei messaggi (riscatti, battaglie): nome, livello, stelle e tipo non si conoscono. «Apparsa» è il primo messaggio.",
   "orion.delConfirm": "Togli?",
   "orion.csv": "CSV per giorno",
   "orion.json": "Esporta JSON",

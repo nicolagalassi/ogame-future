@@ -10,7 +10,7 @@ import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
 import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
-import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
+import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
 import { CHART_COLORS, themed } from '../../core/sheet';
 
@@ -91,7 +91,13 @@ export const kindShort = (kind: string): string => {
 const STATUS_ICON: Partial<Record<string, 'clock' | 'check'>> = { running: 'clock', collected: 'check' };
 
 export const loadOrion = (store: Store): Archive => loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
-export const hasOrion = (store: Store): boolean => Object.keys(loadOrion(store).entries).length > 0 || loadOrion(store).fuel.length > 0;
+export const hasOrion = (store: Store): boolean => {
+  const a = loadOrion(store);
+  return Object.keys(a.entries).length > 0 || a.fuel.length > 0 || Object.keys(a.rewards).length > 0 || Object.keys(a.battles).length > 0;
+};
+
+/** The anomalies of the journal: those the Orion page showed and those only the inbox tells of. */
+const anomalies = (archive: Archive, now: number): Entry[] => [...Object.values(archive.entries), ...inferredEntries(archive, now)];
 
 /** Ship names in the game's language (fleet page, technology pages, Future's own) and in English, for the ship rewards. */
 export function matcher(store: Store, locale: string, t?: (key: string) => string) {
@@ -124,7 +130,7 @@ export function orionValues(doc: Document, store: Store, locale: string, now: nu
 /** Today's balance in MSU, for the journal tab's count. */
 export function orionCount(store: Store, period: Period, now: number): number {
   const [from, to] = periodRange(period, now);
-  return Object.values(loadOrion(store).entries).filter((e) => { const at = e.spawnedAt || e.firstSeen; return at >= from && at < to; }).length;
+  return anomalies(loadOrion(store), now).filter((e) => { const at = e.spawnedAt || e.firstSeen; return at >= from && at < to; }).length;
 }
 
 const inRange = (events: OrionEvent[], from: number, to: number) => events.filter((e) => e.at >= from && e.at < to);
@@ -276,7 +282,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   }
 
   // The anomalies that appeared in the period (or column), with that period's own figures.
-  const all = Object.values(archive.entries);
+  const all = anomalies(archive, now);
   const q = state.q.toLowerCase();
   type Row = Entry & { date: number; x: OrionTotals };
   const rows: Row[] = all
@@ -371,10 +377,17 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
       const tr = h('tr');
       // The name lives in the row's tooltip: the coordinates and the type already tell the anomalies apart.
       if (r.name) tr.title = r.name;
+      else if (r.inferred) tr.title = t('orion.inferred');
       for (const col of cols) {
         const td = h('td', col.num ? 'num' : '');
         td.append(col.show(r));
         tr.append(td);
+      }
+      // Known only from the inbox: nothing stored to take away (its reports stay in the inbox).
+      if (r.inferred) {
+        tr.append(h('td'));
+        table.append(tr);
+        continue;
       }
       // Two clicks, no browser dialog: the first arms the ×.
       const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : undefined);

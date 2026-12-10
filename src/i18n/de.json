@@ -971,6 +971,7 @@
   "orion.status.collected": "eingelöst",
   "orion.status.expired": "abgelaufen",
   "orion.del": "Diese Anomalie aus dem Tagebuch entfernen",
+  "orion.inferred": "Nur aus den Nachrichten bekannt (Belohnungen, Kämpfe): Name, Stufe, Sterne und Typ unbekannt. „Erschienen“ ist die erste Nachricht.",
   "orion.delConfirm": "Entfernen?",
   "orion.csv": "CSV pro Tag",
   "orion.json": "JSON exportieren",
