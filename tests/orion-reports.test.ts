@@ -64,7 +64,21 @@ describe('anomaly reward report (message 76)', () => {
       ships: { 202: 98, 204: 10_382, 213: 165, 215: 888, 218: 572 },
       // A tile it does not know is kept as read.
       other: ['Cosa nuova 3'],
+      lfXp: 0,
     });
+  });
+
+  it("adds up the lifeform experience the game writes under the loot, one line per species (Nicola's report)", () => {
+    // Shape guessed from the screenshot (2026-12-10): a portrait, «Esperienza: <total>» and the gain after a «+»,
+    // the gain in its own span or in the same text.
+    const xp = (total: string, gain: string) => `<div class="lf-row"><img class="species"><span>Esperienza: ${total}</span><span class="up">\n +${gain}\n</span></div>`;
+    const html = REWARD_HTML.replace('</div>\n  <message-footer', `<div class="lf-box">${xp('2.020.675', '13.074')}${xp('1.832.468', '13.074')}${xp('1.926.250', '13.074')}<p>Esperienza: 1.710.602+13.074</p></div></div>\n  <message-footer`);
+    expect(html).toContain('lf-box');
+    expect((readMessage(rewardEl(html), OWN) as { lfXp: number }).lfXp).toBe(52_296);
+    document.body.innerHTML = '';
+    document.body.append(rewardEl(html));
+    processMessages({ doc: document, store: new Store(new MemoryStore(), 'orion-xp'), playerId: OWN, locale: 'it', t });
+    expect(document.querySelector('.fut-msg-anomaly')!.textContent).toContain('+52.296 XP');
   });
 
   it('the inbox keeps it in the Orion archive once, by message id', () => {
