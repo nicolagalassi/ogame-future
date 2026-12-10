@@ -77,8 +77,9 @@ describe('anomaly reward report (message 76)', () => {
     const html = REWARD_HTML.replace('</div>\n  <message-footer', `<div class="loot-row lf-box">${xp(1, 'Umani', '2.020.675')}${xp(2, 'Rock`tal', '1.832.468')}${xp(3, 'Mecha', '1.926.250')}${xp(4, 'Kaelesh', '1.710.602')}</div></div>\n  <message-footer`);
     expect(html).toContain('lf-box');
     expect((readMessage(rewardEl(html), OWN) as { lfXp: number }).lfXp).toBe(13_074);
-    document.body.innerHTML = '';
-    document.body.append(rewardEl(html));
+    // In the game the page around the message carries Future's classes (Nicola, 2026-12-10: no XP shown).
+    document.body.innerHTML = '<div class="fut-page"><div class="fut-list"></div></div>';
+    document.querySelector('.fut-list')!.append(rewardEl(html));
     processMessages({ doc: document, store: new Store(new MemoryStore(), 'orion-xp'), playerId: OWN, locale: 'it', t });
     expect(document.querySelector('.fut-msg-anomaly')!.textContent).toContain('+13.074 XP');
     expect(document.querySelector('.fut-msg-anomaly')!.textContent).not.toContain('52.296');
