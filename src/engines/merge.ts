@@ -53,6 +53,11 @@ export function mergeJournal(mine: Journal, theirs: Journal): Journal {
     const reports = own.get(dayStart(e.at));
     if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
   }
+  // A raid's share set on both devices: the later setting.
+  for (const [id, e] of Object.entries(theirs)) {
+    const kept = next[id];
+    if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
+  }
   return next;
 }
 

@@ -14,6 +14,7 @@ import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 import { FOLD_KEY } from './index';
 import { shipIcon, shipName } from '../../data/ship-icons';
+import { techName } from '../../data/tech-names';
 import type { T } from '../../core/i18n';
 import { JOURNAL_CSS } from './style';
 import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionValues, orionView } from './orion-view';
@@ -91,7 +92,8 @@ export function openJournal(o: JournalOptions): void {
   const shipGrid = (units: [string, number][], lost: boolean) => {
     const list = h('div', `ships${lost ? ' lost' : ''}`);
     for (const [id, n] of units.sort((x, y) => Number(x[0]) - Number(y[0]))) {
-      const name = shipName(Number(id), ships, t);
+      // Defences (raids suffered) have no ship name: the technology's.
+      const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
       const tile = h('div', 'ship');
       const info = h('div', 'ship-info');
       info.append(h('b', lost ? 'neg' : 'pos', `${lost ? '−' : '+'}${n.toLocaleString(locale)}`), h('span', 'ship-name', name));
@@ -336,7 +338,9 @@ export function openJournal(o: JournalOptions): void {
     const big = h('b', `hero-v${r.netMsu < 0 ? ' neg' : ''}`, sign(r.netMsu));
     big.append(h('small', '', 'MSU'));
     const sub = h('p', 'hero-sub');
-    sub.append(h('b', '', r.count.toLocaleString(locale)), ` ${t('exp.raidHeroCount')} · `, h('b', '', r.count ? fmt(r.netMsu / r.count) : '—'), ` ${t('exp.raidAvg')}`);
+    // The average of the player's own raids: what the raids suffered cost stays out of it.
+    const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
+    sub.append(h('b', '', r.count.toLocaleString(locale)), ` ${t('exp.raidHeroCount')} · `, h('b', '', r.count ? fmt(ownNet / r.count) : '—'), ` ${t('exp.raidAvg')}`);
     net.append(big, sub);
     const part = (label: string, value: number, note?: HTMLElement) => {
       const p = h('div', 'hero-part');
@@ -349,6 +353,8 @@ export function openJournal(o: JournalOptions): void {
     const debrisNote = msu(r.debris) ? h('span', 'hero-note') : undefined;
     debrisNote?.append(`${t('exp.raidDebris')} `, h('b', '', fmt(msu(r.debris))));
     top.append(net, part(t('exp.raidLoot'), msu(r.res), debrisNote), part(t('exp.raidLost'), -msu(r.lostValue)));
+    // Raids on the player: what they took (their losses are with the units lost).
+    if (r.suffered) top.append(part(t('exp.raidSuffered'), -msu(r.taken), h('span', 'hero-note', t('exp.raidSufferedNote', { n: r.suffered.toLocaleString(locale) }))));
     // The loot by resource, in MSU, as the expeditions' bar.
     const mix = { metal: r.res.metal, crystal: r.res.crystal * 1.5, deuterium: r.res.deuterium * 3 };
     const mixTotal = mix.metal + mix.crystal + mix.deuterium;
@@ -481,7 +487,7 @@ export function openJournal(o: JournalOptions): void {
       th('MSU');
       th('');
       table.append(hr);
-      const days = buckets.filter((b) => b.stats.count || msu(b.stats.res)).reverse();
+      const days = buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse();
       const most = Math.max(1, ...days.map((d) => d.stats.netMsu));
       for (const { start, stats } of days) {
         const tr = h('tr');

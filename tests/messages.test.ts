@@ -319,6 +319,63 @@ describe('raids in the journal', () => {
     expect(root.querySelector('.chart')).not.toBeNull();
     closeJournal(document);
   });
+
+  it("records the raids on the player and counts only the player's share of a shared raid or harvest (Nicola)", () => {
+    const at = '1793891482';
+    const mine = [{ side: 'attacker', fleetId: 7, player: { id: OWN } }, { side: 'attacker', fleetId: 8, player: { id: 5, name: 'Ally' } }];
+    const result = { winner: 'attacker', loot: { resources: [{ resource: 'metal', amount: 400000 }] } };
+    const acs = msg('50', { messagetype: '25', timestamp: at, coords: '2:418:8', fleets: JSON.stringify(mine), combatrounds: JSON.stringify([{ fleets: [{ fleetId: 7, technologies: [{ technologyId: 204, destroyedTotal: 10 }] }] }]), result: JSON.stringify(result), defenderspaceobject: '{}' });
+    // Raided at home: the metal taken, a light fighter and the launchers the repairs did not bring back.
+    const them = [{ side: 'defender', fleetId: 9, player: { id: OWN } }, { side: 'attacker', fleetId: 3, player: { id: 6, name: 'Foe' } }];
+    const raided = msg('51', { messagetype: '25', timestamp: at, coords: '2:100:4', fleets: JSON.stringify(them), combatrounds: JSON.stringify([{ fleets: [{ fleetId: 9, technologies: [{ technologyId: 401, destroyedTotal: 100 }, { technologyId: 204, destroyedTotal: 1 }] }] }]), result: JSON.stringify({ winner: 'attacker', loot: { resources: [{ resource: 'metal', amount: 300000 }] }, repairedTechnologies: [{ technologyId: 401, amount: 70 }] }), defenderspaceobject: JSON.stringify({ owner: { id: OWN } }) });
+    // An enemy probe shot down over the player's planet: nothing lost, nothing taken, not a raid.
+    const probe = msg('52', { messagetype: '25', timestamp: at, coords: '2:100:4', fleets: JSON.stringify(them), combatrounds: JSON.stringify([{ fleets: [{ fleetId: 3, technologies: [{ technologyId: 210, destroyedTotal: 1 }] }] }]), result: JSON.stringify({ winner: 'defender' }), defenderspaceobject: JSON.stringify({ owner: { id: OWN } }) });
+    const harvest = msg('53', { messagetype: '32', timestamp: at, coords: '2:418:8', recycledresources: '{"metal":100000,"crystal":0,"deuterium":0}' });
+    document.body.innerHTML = '';
+    document.body.append(acs, raided, probe, harvest);
+    const store = new Store(new MemoryStore(), 'raid-share');
+    let clock = 1_000;
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => clock });
+    let journal = store.get<Journal>(JOURNAL_KEY, {});
+    expect(journal['51']).toMatchObject({ kind: 'raid', suffered: true, res: { metal: -300000 }, lost: { 401: 30, 204: 1 } });
+    expect(journal['52']).toBeUndefined();
+    // The share: on the raid's card and the harvest's, not on the raid suffered.
+    expect(raided.querySelector('.fut-share')).toBeNull();
+    const share = (m: HTMLElement, v: string) => {
+      const input = m.querySelector<HTMLInputElement>('.fut-share input')!;
+      expect(input.value).toBe('100');
+      input.value = v;
+      input.dispatchEvent(new Event('change'));
+      return input;
+    };
+    const half = share(acs, '50');
+    expect(acs.querySelector('.fut-share')!.classList.contains('on')).toBe(true);
+    expect(acs.querySelector('.fut-share-v')!.textContent).toBe('= 200k MSU');
+    clock = 2_000;
+    expect(share(harvest, '250').value).toBe('100'); // typed past 100: all of it
+    journal = store.get<Journal>(JOURNAL_KEY, {});
+    expect(journal['50']!.share).toEqual({ pct: 50, at: 1_000 });
+    expect(journal['53']!.share).toEqual({ pct: 100, at: 2_000 });
+    expect(half.closest('.fut-share')!.getAttribute('title')).toContain('ACS');
+    const r = raidStats(Object.values(journal));
+    expect(r).toMatchObject({ count: 1, suffered: 1, res: { metal: 200000 + 100000 }, taken: { metal: 300000 } });
+    // The Raid tab: what the raids suffered took, apart; the average of the player's own raids without it.
+    openJournal({ doc: document, store, now: Number(at) * 1000 + 3600_000, locale: 'it', t, kind: 'raid' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    expect(root.querySelector('.hero')!.textContent).toContain('Raid subiti');
+    expect(root.querySelector('.hero')!.textContent).toContain('attacchi: 1');
+    expect(root.querySelector('.hero .hero-sub')!.textContent).toMatch(/1 raid · [\d,.]+k? a raid/);
+    expect(root.querySelector('.ships.lost')!.textContent).toContain('Lanciamissili');
+    closeJournal(document);
+    // The page drawn again: the card shows the share kept.
+    document.body.innerHTML = '';
+    const again = acs.cloneNode(true) as HTMLElement;
+    again.removeAttribute('data-fut-done');
+    again.querySelectorAll('.fut-msg').forEach((n) => n.remove());
+    document.body.append(again);
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(again.querySelector<HTMLInputElement>('.fut-share input')!.value).toBe('50');
+  });
 });
 
 describe('reports shared by the alliance', () => {
