@@ -13,7 +13,7 @@ import { readMessage, type ExpeditionMessage, type ParsedMessage, type Res, type
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
-import { dedupe, JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
+import { dedupe, JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, recordSuffered, setRaidShare, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
 import { byReport, dropDeleted, rememberSpies, SPY_BOARD_KEY, SPY_DISMISSED_KEY, type InboxSlice, type SpyBoard, type SpyDismissed, type Universe } from '../../engines/raids';
 import { MESSAGES_CSS } from './style';
 import { mountSpyPanel, universeOf, type SpyContext } from './spy-table';
@@ -459,6 +459,38 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
   }
 }
 
+/**
+ * «Your share: [100] %» on a raid's or harvest's card: what the player types is kept on the journal's entry
+ * (engines/expeditions setRaidShare), and the journal counts only that part of the loot or the debris.
+ */
+function shareControl(doc: Document, store: Store, t: SummaryContext['t'], locale: string, id: string, whole: number, pct: number, now?: () => number): HTMLElement {
+  const wrap = h(doc, 'label', 'fut-share');
+  wrap.title = t('msg.shareHint');
+  const input = h(doc, 'input');
+  input.type = 'number';
+  input.min = '0';
+  input.max = '100';
+  input.step = '1';
+  input.inputMode = 'numeric';
+  input.value = String(pct);
+  const part = h(doc, 'span', 'fut-share-v');
+  const show = (p: number) => {
+    part.textContent = p < 100 ? t('msg.sharePart', { v: formatUnits((whole * p) / 100, locale) }) : '';
+    wrap.classList.toggle('on', p < 100);
+  };
+  input.addEventListener('change', () => {
+    const p = Math.min(100, Math.max(0, Math.round(Number(input.value) || 0)));
+    input.value = String(p);
+    store.set(JOURNAL_KEY, setRaidShare(store.get<Journal>(JOURNAL_KEY, {}), id, p, now?.() ?? Date.now()));
+    show(p);
+  });
+  // The card's own clicks (open or fold the report) stay out of it.
+  wrap.addEventListener('click', (e) => e.stopPropagation());
+  wrap.append(h(doc, 'span', '', t('msg.share')), input, h(doc, 'span', '', '%'), part);
+  show(pct);
+  return wrap;
+}
+
 /** Where the summary goes: right under the report's header, in both of the game's views. */
 function place(msg: Element, box: HTMLElement): void {
   // List view (13.x, "collapsible" reports): the body stays hidden until opened, so the
@@ -656,14 +688,22 @@ export function processMessages(o: MessagesOptions): number {
         archiveChanged = true;
       }
     }
-    // The player's own attacks and the debris harvested elsewhere than at an expedition: the journal's Raid
-    // tab (Nicola). Orion anomalies have their own tab; position 16 belongs to the expeditions.
+    // The player's own attacks, the raids on them and the debris harvested elsewhere than at an expedition:
+    // the journal's Raid tab (Nicola). Orion anomalies have their own tab; position 16 belongs to the expeditions.
     const pos = parsed.kind === 'combat' || parsed.kind === 'recycle' ? parsed.coords?.replace(/[[\]]/g, '').split(':')[2] : undefined;
-    if (pos && pos !== '16' && ((parsed.kind === 'combat' && parsed.attacker && parsed.place?.type !== 'anomaly') || parsed.kind === 'recycle')) {
+    if (pos && pos !== '16' && ((parsed.kind === 'combat' && parsed.place?.type !== 'anomaly') || parsed.kind === 'recycle')) {
       journal ??= store.get<Journal>(JOURNAL_KEY, {});
-      const r: { journal: Journal; added: number } = parsed.kind === 'combat' ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords) : recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords);
+      const r: { journal: Journal; added: number } =
+        parsed.kind !== 'combat' ? recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords)
+        : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords)
+        : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords);
       journal = r.journal;
       added += r.added;
+      // A raid or harvest done with others (ACS): the player says their part, and only that counts.
+      const e = journal[parsed.id];
+      const whole = msu(parsed.kind === 'combat' ? parsed.loot : parsed.res);
+      const at = box?.querySelector('.fut-msg-body');
+      if (at && e?.kind === 'raid' && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed.id, whole, e.share?.pct ?? 100, o.now));
     }
     // Pirates and aliens: the losses are in the combat report at position 16.
     if (parsed.kind === 'combat' && parsed.coords?.split(':')[2] === '16' && Object.keys(parsed.lost).length) {

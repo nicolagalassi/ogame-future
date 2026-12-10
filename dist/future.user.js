@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.25
+// @version      1.20.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1052,6 +1052,21 @@
     if (journal[id] || onlyProbes) return { journal, added: 0 };
     return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
   }
+  function recordSuffered(journal, id, at, loot, lost, coords) {
+    const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
+    if (journal[id] || !Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
+  }
+  var raidShare = (e) => e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1;
+  function raidRes(e) {
+    const k = raidShare(e);
+    return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
+  }
+  function setRaidShare(journal, id, pct, at) {
+    const e = journal[id];
+    if (!e || e.kind !== "raid" || e.suffered || !Number.isFinite(pct)) return journal;
+    return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
+  }
   function recordHarvest(journal, id, at, res, coords) {
     if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
     return { journal: { ...journal, [id]: { ...raidEntry(at, res, {}, coords), debris: true } }, added: 1 };
@@ -1197,10 +1212,10 @@
   function raidTargets(entries) {
     const by = /* @__PURE__ */ new Map();
     for (const e of entries) {
-      if (e.kind !== "raid" || e.debris || e.summary || !e.coords) continue;
+      if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
       const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
       t.count++;
-      t.msu += msu(e.res);
+      t.msu += msu(raidRes(e));
       by.set(e.coords, t);
     }
     return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
@@ -1221,11 +1236,11 @@
       o.msu += v.msu;
       for (const k of RES3) o.res[k] += v.res[k];
     }
-    const raidRes = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const k of RES3) raidRes[k] = raid.res[k] - raid.lostValue[k];
+    const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
     return {
       expedition: { msu: exp.netMsu, res: netRes(exp) },
-      raid: { msu: raid.netMsu, res: raidRes },
+      raid: { msu: raid.netMsu, res: raidNet },
       orion: o,
       artefacts: periodStats(list.filter((e) => e.kind === "discovery")).artefacts,
       count: exp.count
@@ -1267,19 +1282,22 @@
     return { days: days2, sum };
   }
   function raidStats(entries) {
-    const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0 };
+    const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
     for (const e of entries) {
       if (e.kind !== "raid") continue;
-      if (!e.debris) s.count += e.summary?.count ?? 1;
-      for (const r of e.debris ? [s.res, s.debris] : [s.res]) {
-        r.metal += e.res.metal;
-        r.crystal += e.res.crystal;
-        r.deuterium += e.res.deuterium;
+      if (e.suffered) {
+        s.suffered++;
+        for (const k of RES3) s.taken[k] -= e.res[k];
+        s.sufferedLost += msu(unitsValue(e.lost));
+      } else {
+        if (!e.debris) s.count += e.summary?.count ?? 1;
+        const got = raidRes(e);
+        for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
       }
       for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
     }
     s.lostValue = unitsValue(s.lost);
-    s.netMsu = msu(s.res) - msu(s.lostValue);
+    s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
     return s;
   }
 
@@ -1815,6 +1833,10 @@
       const reports = own.get(dayStart(e.at));
       if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
     }
+    for (const [id, e] of Object.entries(theirs)) {
+      const kept = next[id];
+      if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
+    }
     return next;
   }
   function mergeHistory(mine, theirs) {
@@ -2210,6 +2232,9 @@
     "msg.depletion": "Esaurimento {n}",
     "msg.discovery": "Scoperta",
     "msg.lfXp": "+{n} XP",
+    "msg.shareHint": "Raid o riciclo fatto con altri (ACS): il diario conta solo questa parte del bottino o dei detriti. Le perdite restano tue per intero.",
+    "msg.sharePart": "= {v} MSU",
+    "msg.share": "Tua quota",
     "msg.dmUnit": "MO",
     "msg.pill.lifeform": "Forme di vita",
     "msg.pill.early": "In anticipo",
@@ -2506,7 +2531,9 @@
     "settings.resetDone.stats": "Statistiche azzerate. Ricarica la pagina.",
     "settings.resetDone.settings": "Impostazioni tornate come all'inizio. Ricarica la pagina.",
     "exp.raidLoot": "Bottino e detriti",
-    "exp.raidLost": "Navi perse",
+    "exp.raidLost": "Unità perse",
+    "exp.raidSufferedNote": "attacchi: {n}",
+    "exp.raidSuffered": "Raid subiti",
     "exp.raidNet": "Netto raid",
     "exp.kind.expedition": "Spedizioni",
     "exp.kind.discovery": "Missioni artefatti",
@@ -3649,6 +3676,9 @@
     "msg.depletion": "Depletion {n}",
     "msg.discovery": "Discovery",
     "msg.lfXp": "+{n} XP",
+    "msg.shareHint": "Raid or harvest shared with others (ACS): the journal counts only this part of the loot or debris. Your losses stay whole.",
+    "msg.sharePart": "= {v} MSU",
+    "msg.share": "Your share",
     "msg.dmUnit": "DM",
     "msg.pill.lifeform": "Lifeform XP",
     "msg.pill.early": "Early",
@@ -3945,7 +3975,9 @@
     "settings.resetDone.stats": "Statistics reset. Reload the page.",
     "settings.resetDone.settings": "Settings back to the start. Reload the page.",
     "exp.raidLoot": "Loot and debris",
-    "exp.raidLost": "Ships lost",
+    "exp.raidLost": "Units lost",
+    "exp.raidSufferedNote": "attacks: {n}",
+    "exp.raidSuffered": "Raids suffered",
     "exp.raidNet": "Raid net",
     "exp.kind.expedition": "Expeditions",
     "exp.kind.discovery": "Discovery missions",
@@ -5088,6 +5120,9 @@
     "msg.depletion": "Épuisement {n}",
     "msg.discovery": "Découverte",
     "msg.lfXp": "+{n} XP",
+    "msg.shareHint": "Raid ou recyclage partagé (AG) : le journal ne compte que cette part du butin ou des débris. Tes pertes restent entières.",
+    "msg.sharePart": "= {v} MSU",
+    "msg.share": "Ta part",
     "msg.dmUnit": "MN",
     "msg.pill.lifeform": "Forme de vie",
     "msg.pill.early": "En avance",
@@ -5384,7 +5419,9 @@
     "settings.resetDone.stats": "Statistiques remises à zéro. Recharge la page.",
     "settings.resetDone.settings": "Réglages revenus au départ. Recharge la page.",
     "exp.raidLoot": "Butin et débris",
-    "exp.raidLost": "Vaisseaux perdus",
+    "exp.raidLost": "Unités perdues",
+    "exp.raidSufferedNote": "attaques : {n}",
+    "exp.raidSuffered": "Raids subis",
     "exp.raidNet": "Net raids",
     "exp.kind.expedition": "Expéditions",
     "exp.kind.discovery": "Missions d'exploration",
@@ -6527,6 +6564,9 @@
     "msg.depletion": "Erschöpfung {n}",
     "msg.discovery": "Entdeckung",
     "msg.lfXp": "+{n} EP",
+    "msg.shareHint": "Raid oder Abbau mit anderen (AKS): Das Tagebuch zählt nur diesen Teil der Beute oder Trümmer. Deine Verluste bleiben ganz.",
+    "msg.sharePart": "= {v} MSU",
+    "msg.share": "Dein Anteil",
     "msg.dmUnit": "DM",
     "msg.pill.lifeform": "Lebensform",
     "msg.pill.early": "Früh",
@@ -6823,7 +6863,9 @@
     "settings.resetDone.stats": "Statistiken zurückgesetzt. Lade die Seite neu.",
     "settings.resetDone.settings": "Einstellungen wie am Anfang. Lade die Seite neu.",
     "exp.raidLoot": "Beute und Trümmer",
-    "exp.raidLost": "Verlorene Schiffe",
+    "exp.raidLost": "Verlorene Einheiten",
+    "exp.raidSufferedNote": "Angriffe: {n}",
+    "exp.raidSuffered": "Erlittene Raids",
     "exp.raidNet": "Raids netto",
     "exp.kind.expedition": "Expeditionen",
     "exp.kind.discovery": "Erkundungsmissionen",
@@ -13790,6 +13832,15 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg-b .fut-cr-row .fut-r { min-width: 96px; padding: 4px 9px; }
 .fut-cr-row [data-l]::after { content: none; }
 .fut-cr-foe { flex-basis: 100%; color: var(--mute); }
+/* The player's share of a raid or harvest done with others (ACS): only that part counts in the journal. */
+.fut-share { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; color: var(--mute); font: 11px Verdana, Arial, sans-serif; cursor: default; }
+.fut-share input { width: 52px; height: 24px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--line, ${themed("line-strong")}); border-radius: calc(4px * var(--fut-t-round, 1));
+  background: ${tint("shade", 35)}; color: var(--txt, ${themed("on-band")}); font: 700 12px Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; text-align: right; }
+.fut-share input:focus-visible { outline: 2px solid ${themed("accent")}; outline-offset: 1px; }
+.fut-share.on { color: var(--txt, ${themed("on-band")}); }
+.fut-share.on input { border-color: ${themed("accent")}; }
+.fut-share-v { color: ${themed("accent")}; font-weight: 700; }
+@media (pointer: coarse) { .fut-share input { font-size: 16px; height: 30px; width: 60px; } }
 .fut-msg-val .fut-cr-with { color: var(--mute); }
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }
@@ -15009,6 +15060,32 @@ ${key}`;
       }
     }
   }
+  function shareControl(doc, store, t, locale, id, whole, pct, now) {
+    const wrap = h3(doc, "label", "fut-share");
+    wrap.title = t("msg.shareHint");
+    const input = h3(doc, "input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "100";
+    input.step = "1";
+    input.inputMode = "numeric";
+    input.value = String(pct);
+    const part = h3(doc, "span", "fut-share-v");
+    const show3 = (p) => {
+      part.textContent = p < 100 ? t("msg.sharePart", { v: formatUnits(whole * p / 100, locale) }) : "";
+      wrap.classList.toggle("on", p < 100);
+    };
+    input.addEventListener("change", () => {
+      const p = Math.min(100, Math.max(0, Math.round(Number(input.value) || 0)));
+      input.value = String(p);
+      store.set(JOURNAL_KEY, setRaidShare(store.get(JOURNAL_KEY, {}), id, p, now?.() ?? Date.now()));
+      show3(p);
+    });
+    wrap.addEventListener("click", (e) => e.stopPropagation());
+    wrap.append(h3(doc, "span", "", t("msg.share")), input, h3(doc, "span", "", "%"), part);
+    show3(pct);
+    return wrap;
+  }
   function place(msg, box) {
     const header = msg.querySelector(":scope > .msgFilteredHeaderRow");
     if (header) return void header.after(box);
@@ -15167,11 +15244,15 @@ ${key}`;
         }
       }
       const pos = parsed.kind === "combat" || parsed.kind === "recycle" ? parsed.coords?.replace(/[[\]]/g, "").split(":")[2] : void 0;
-      if (pos && pos !== "16" && (parsed.kind === "combat" && parsed.attacker && parsed.place?.type !== "anomaly" || parsed.kind === "recycle")) {
+      if (pos && pos !== "16" && (parsed.kind === "combat" && parsed.place?.type !== "anomaly" || parsed.kind === "recycle")) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = parsed.kind === "combat" ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords) : recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords);
+        const r = parsed.kind !== "combat" ? recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords) : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords) : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords);
         journal = r.journal;
         added += r.added;
+        const e = journal[parsed.id];
+        const whole = msu(parsed.kind === "combat" ? parsed.loot : parsed.res);
+        const at = box?.querySelector(".fut-msg-body");
+        if (at && e?.kind === "raid" && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed.id, whole, e.share?.pct ?? 100, o.now));
       }
       if (parsed.kind === "combat" && parsed.coords?.split(":")[2] === "16" && Object.keys(parsed.lost).length) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
@@ -25947,7 +26028,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const shipGrid = (units3, lost) => {
       const list = h6("div", `ships${lost ? " lost" : ""}`);
       for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
-        const name = shipName(Number(id), ships, t);
+        const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
         const tile2 = h6("div", "ship");
         const info = h6("div", "ship-info");
         info.append(h6("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${n.toLocaleString(locale)}`), h6("span", "ship-name", name));
@@ -26176,7 +26257,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const big = h6("b", `hero-v${r.netMsu < 0 ? " neg" : ""}`, sign(r.netMsu));
       big.append(h6("small", "", "MSU"));
       const sub = h6("p", "hero-sub");
-      sub.append(h6("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h6("b", "", r.count ? fmt(r.netMsu / r.count) : "—"), ` ${t("exp.raidAvg")}`);
+      const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
+      sub.append(h6("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h6("b", "", r.count ? fmt(ownNet / r.count) : "—"), ` ${t("exp.raidAvg")}`);
       net.append(big, sub);
       const part = (label2, value, note) => {
         const p = h6("div", "hero-part");
@@ -26189,6 +26271,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const debrisNote = msu(r.debris) ? h6("span", "hero-note") : void 0;
       debrisNote?.append(`${t("exp.raidDebris")} `, h6("b", "", fmt(msu(r.debris))));
       top.append(net, part(t("exp.raidLoot"), msu(r.res), debrisNote), part(t("exp.raidLost"), -msu(r.lostValue)));
+      if (r.suffered) top.append(part(t("exp.raidSuffered"), -msu(r.taken), h6("span", "hero-note", t("exp.raidSufferedNote", { n: r.suffered.toLocaleString(locale) }))));
       const mix = { metal: r.res.metal, crystal: r.res.crystal * 1.5, deuterium: r.res.deuterium * 3 };
       const mixTotal = mix.metal + mix.crystal + mix.deuterium;
       const bar = h6("div", "mix");
@@ -26314,7 +26397,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         th("MSU");
         th("");
         table.append(hr);
-        const days2 = buckets.filter((b) => b.stats.count || msu(b.stats.res)).reverse();
+        const days2 = buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse();
         const most = Math.max(1, ...days2.map((d) => d.stats.netMsu));
         for (const { start: start2, stats } of days2) {
           const tr = h6("tr");

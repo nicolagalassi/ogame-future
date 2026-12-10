@@ -105,6 +105,15 @@ export const MESSAGES_CSS = `
 .fut-msg-b .fut-cr-row .fut-r { min-width: 96px; padding: 4px 9px; }
 .fut-cr-row [data-l]::after { content: none; }
 .fut-cr-foe { flex-basis: 100%; color: var(--mute); }
+/* The player's share of a raid or harvest done with others (ACS): only that part counts in the journal. */
+.fut-share { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; color: var(--mute); font: 11px Verdana, Arial, sans-serif; cursor: default; }
+.fut-share input { width: 52px; height: 24px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--line, ${themed('line-strong')}); border-radius: calc(4px * var(--fut-t-round, 1));
+  background: ${tint('shade', 35)}; color: var(--txt, ${themed('on-band')}); font: 700 12px Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; text-align: right; }
+.fut-share input:focus-visible { outline: 2px solid ${themed('accent')}; outline-offset: 1px; }
+.fut-share.on { color: var(--txt, ${themed('on-band')}); }
+.fut-share.on input { border-color: ${themed('accent')}; }
+.fut-share-v { color: ${themed('accent')}; font-weight: 700; }
+@media (pointer: coarse) { .fut-share input { font-size: 16px; height: 30px; width: 60px; } }
 .fut-msg-val .fut-cr-with { color: var(--mute); }
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }

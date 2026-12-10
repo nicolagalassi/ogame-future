@@ -22,6 +22,12 @@ export type JournalEntry = Omit<ExpeditionMessage, 'id' | 'kind'> & {
   debris?: boolean;
   /** A whole day from OGLight's statistics: how many reports it stands for, and their outcomes. */
   summary?: { count: number; outcomes: Partial<Record<Outcome, number>> };
+  /** A raid suffered (combat report, defender side): `res` is what was taken, as negative amounts, `lost` the
+   *  units lost after the repairs. Not a raid of the player's: out of the count, the average and the targets. */
+  suffered?: boolean;
+  /** The player's part of a shared raid or harvest (ACS), in percent, and when it was set: the later setting
+   *  wins when two devices' journals join. Only the loot or the debris: the losses are the player's own already. */
+  share?: { pct: number; at: number };
 };
 export type Journal = Record<string, JournalEntry>;
 
@@ -129,6 +135,32 @@ export function recordRaid(journal: Journal, id: string, at: number, loot: { met
   const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
   if (journal[id] || onlyProbes) return { journal, added: 0 };
   return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
+}
+
+/**
+ * A raid on the player (combat report, defender side): what was taken (`loot`, negative) and the units lost.
+ * Kept only when it cost something: an enemy probe shot down is not a raid.
+ */
+export function recordSuffered(journal: Journal, id: string, at: number, loot: { metal: number; crystal: number; deuterium: number }, lost: Record<number, number>, coords: string | null): { journal: Journal; added: number } {
+  const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
+  if (journal[id] || (!Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0)) return { journal, added: 0 };
+  return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
+}
+
+/** The player's part of a raid or harvest, 0 to 1 (all of it unless they set a share). */
+export const raidShare = (e: JournalEntry): number => (e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1);
+
+/** A raid's or harvest's resources counted for the player: their share of them. */
+export function raidRes(e: JournalEntry): { metal: number; crystal: number; deuterium: number } {
+  const k = raidShare(e);
+  return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
+}
+
+/** Sets the player's share (percent) of one raid or harvest; the journal as it was when there is none to set. */
+export function setRaidShare(journal: Journal, id: string, pct: number, at: number): Journal {
+  const e = journal[id];
+  if (!e || e.kind !== 'raid' || e.suffered || !Number.isFinite(pct)) return journal;
+  return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
 }
 
 /** Debris the player's recyclers harvested away from expeditions: it counts with the raids, not as one more raid. */
@@ -336,10 +368,10 @@ export function raidDays(entries: JournalEntry[], last: number, n: number): Raid
 export function raidTargets(entries: JournalEntry[]): { coords: string; count: number; msu: number }[] {
   const by = new Map<string, { coords: string; count: number; msu: number }>();
   for (const e of entries) {
-    if (e.kind !== 'raid' || e.debris || e.summary || !e.coords) continue;
+    if (e.kind !== 'raid' || e.debris || e.summary || e.suffered || !e.coords) continue;
     const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
     t.count++;
-    t.msu += msu(e.res);
+    t.msu += msu(raidRes(e));
     by.set(e.coords, t);
   }
   return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
@@ -389,11 +421,11 @@ function sumSources(list: JournalEntry[], orion: OrionValue[]): SourceTotals {
     o.msu += v.msu;
     for (const k of RES3) o.res[k] += v.res[k];
   }
-  const raidRes = { metal: 0, crystal: 0, deuterium: 0 };
-  for (const k of RES3) raidRes[k] = raid.res[k] - raid.lostValue[k];
+  const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
+  for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
   return {
     expedition: { msu: exp.netMsu, res: netRes(exp) },
-    raid: { msu: raid.netMsu, res: raidRes },
+    raid: { msu: raid.netMsu, res: raidNet },
     orion: o,
     artefacts: periodStats(list.filter((e) => e.kind === 'discovery')).artefacts,
     count: exp.count,
@@ -446,7 +478,10 @@ export function dayTotals(entries: JournalEntry[], orion: OrionValue[], [from, t
   return { days, sum };
 }
 
-/** Raids: how many, loot and harvested debris together (`debris` = the harvested part), ships lost. */
+/**
+ * Raids: how many, loot and harvested debris together (`debris` = the harvested part), each at the player's
+ * share; units lost (in raids made and suffered); the raids suffered and what they took.
+ */
 export interface RaidStats {
   count: number;
   res: Res4;
@@ -454,21 +489,29 @@ export interface RaidStats {
   lost: Record<number, number>;
   lostValue: Res4;
   netMsu: number;
+  suffered: number;
+  /** Resources taken by the raids suffered (positive amounts). */
+  taken: Res4;
+  /** What the raids suffered cost in units, MSU (part of `lostValue`). */
+  sufferedLost: number;
 }
 
 export function raidStats(entries: JournalEntry[]): RaidStats {
-  const s: RaidStats = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0 };
+  const s: RaidStats = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
   for (const e of entries) {
     if (e.kind !== 'raid') continue;
-    if (!e.debris) s.count += e.summary?.count ?? 1;
-    for (const r of e.debris ? [s.res, s.debris] : [s.res]) {
-      r.metal += e.res.metal;
-      r.crystal += e.res.crystal;
-      r.deuterium += e.res.deuterium;
+    if (e.suffered) {
+      s.suffered++;
+      for (const k of RES3) s.taken[k] -= e.res[k];
+      s.sufferedLost += msu(unitsValue(e.lost));
+    } else {
+      if (!e.debris) s.count += e.summary?.count ?? 1;
+      const got = raidRes(e);
+      for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
     }
     for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
   }
   s.lostValue = unitsValue(s.lost);
-  s.netMsu = msu(s.res) - msu(s.lostValue);
+  s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
   return s;
 }
