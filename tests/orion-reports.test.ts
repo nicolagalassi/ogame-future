@@ -69,10 +69,12 @@ describe('anomaly reward report (message 76)', () => {
   });
 
   it("reads the lifeform experience the game writes under the loot: one species' gain, the same for all, not their sum (Nicola)", () => {
-    // Shape guessed from the screenshot (2026-12-10): a portrait, «Esperienza: <total>» and the gain after a «+»,
-    // the gain in its own span or in the same text.
-    const xp = (total: string, gain: string) => `<div class="lf-row"><img class="species"><span>Esperienza: ${total}</span><span class="up">\n +${gain}\n</span></div>`;
-    const html = REWARD_HTML.replace('</div>\n  <message-footer', `<div class="lf-box">${xp('2.020.675', '13.074')}${xp('1.832.468', '13.074')}${xp('1.926.250', '13.074')}<p>Esperienza: 1.710.602+13.074</p></div></div>\n  <message-footer`);
+    // The game's lines, as on s808 (Nicola, 2026-12-10): one per species, the gain in an «undermark» span.
+    const xp = (n: number, name: string, total: string) => `<div class="technology-row">
+      <div class="lifeform-item-icon small lifeform${n} tooltip" data-tooltip-title="${name}\n"></div>
+      <span>Esperienza: ${total}<span class="undermark">+13.074</span></span>
+    </div>`;
+    const html = REWARD_HTML.replace('</div>\n  <message-footer', `<div class="loot-row lf-box">${xp(1, 'Umani', '2.020.675')}${xp(2, 'Rock`tal', '1.832.468')}${xp(3, 'Mecha', '1.926.250')}${xp(4, 'Kaelesh', '1.710.602')}</div></div>\n  <message-footer`);
     expect(html).toContain('lf-box');
     expect((readMessage(rewardEl(html), OWN) as { lfXp: number }).lfXp).toBe(13_074);
     document.body.innerHTML = '';
