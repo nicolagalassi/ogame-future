@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.20.3
+// @version      1.20.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -16300,6 +16300,11 @@ ${TONED.split(", ").map((x) => `${x}:hover`).join(", ")} {
 .fut-fchip.fut-fgo .ico { color: var(--accent); opacity: 1; }
 .fut-fchip.fut-fgo kbd { color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fbar[hidden] { display: none; }
+/* The game's ships in two rows: combat five across, civil three across, side by side (the game's 80px tiles;
+   it puts four and three across, and the combat ships need three rows). Nicola, 2026-12-10. */
+#fleet1 #technologies #battleships { width: 412px; }
+#fleet1 #technologies #civilships { width: 252px; }
+#fleet1 #technologies #battleships ul, #fleet1 #technologies #civilships ul { padding: 0 6px; }
 /* Main cargo ship, picked on the ship itself (top right; the game keeps the top left). */
 #fleet1 #technologies li[data-technology] { position: relative; }
 .fut-mainship { position: absolute; top: 2px; right: 2px; z-index: 2; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-soft); border-radius: calc(5px * var(--fut-t-round, 1)); background: ${tint("veil", 85)}; color: var(--muted); cursor: pointer; opacity: 0.75; }
