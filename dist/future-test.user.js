@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.19.24
+// @version      1.19.25
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -13291,7 +13291,8 @@ ${face("Future Nunito", nunito_700_default)}`;
   function anomalyXp(msg) {
     let xp = 0;
     for (const node of msg.querySelectorAll("*")) {
-      if (node.closest('.loot-item, [class^="fut-"], [class*=" fut-"]')) continue;
+      const skip = node.closest('.loot-item, [class^="fut-"], [class*=" fut-"]');
+      if (skip && skip !== msg && msg.contains(skip)) continue;
       const m = XP_LINE.exec((node.textContent ?? "").trim());
       if (!m || [...node.children].some((c) => XP_LINE.test((c.textContent ?? "").trim()))) continue;
       xp = Math.max(xp, Number(m[1].replace(/\D/g, "")) || 0);
