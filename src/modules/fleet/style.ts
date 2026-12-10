@@ -75,6 +75,11 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 .fut-fchip.fut-fgo .ico { color: var(--accent); opacity: 1; }
 .fut-fchip.fut-fgo kbd { color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fbar[hidden] { display: none; }
+/* The game's ships in two rows: combat five across, civil three across, side by side (the game's 80px tiles;
+   it puts four and three across, and the combat ships need three rows). Nicola, 2026-12-10. */
+#fleet1 #technologies #battleships { width: 412px; }
+#fleet1 #technologies #civilships { width: 252px; }
+#fleet1 #technologies #battleships ul, #fleet1 #technologies #civilships ul { padding: 0 6px; }
 /* Main cargo ship, picked on the ship itself (top right; the game keeps the top left). */
 #fleet1 #technologies li[data-technology] { position: relative; }
 .fut-mainship { position: absolute; top: 2px; right: 2px; z-index: 2; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-soft); border-radius: calc(5px * var(--fut-t-round, 1)); background: ${tint('veil', 85)}; color: var(--muted); cursor: pointer; opacity: 0.75; }
