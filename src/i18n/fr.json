@@ -1045,7 +1045,6 @@
   "msg.apiCopied": "API copiée",
   "msg.apiCopyFailed": "Impossible de copier l'API : le navigateur ne le permet pas",
   "fleet.keepShips": "Réserve de vaisseaux : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
-  "fleet.keepRes": "réserve {n}",
   "fleet.keepResHint": "Réserve de ressources : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
   "fleet.cargoPicked": "Fret {n}",
   "fleet.cargoShort": "Fret {n} sur {need}",

@@ -1173,17 +1173,23 @@ function markShipReserve(o: FleetOptions, keep: Record<string, number>): void {
   }
 }
 
-/** Page 2: next to each of the game's resource fields, how much the resources reserve keeps here. */
+/**
+ * Page 2: on each of the game's resource boxes, how much the resources reserve keeps here, as on the ship
+ * tiles of page 1 («−10,0M» over the bottom of the resource picture). It sits on the box (`.res_wrap`), out
+ * of the flow: next to the field it pushed the game's « » buttons onto a line of their own (Nicola, 2026-12-10).
+ */
 function markResourceReserve(o: FleetOptions, keep: Reserve['resources']): void {
   const { doc, t } = o;
   for (const k of ['metal', 'crystal', 'deuterium'] as const) {
     const input = doc.querySelector<HTMLInputElement>(`#fleet2 input#${k}`);
-    if (!input) continue;
-    input.parentElement?.querySelector('.fut-fkeepres')?.remove();
+    const box = input?.closest('.res_wrap') ?? input?.parentElement;
+    if (!box) continue;
+    box.querySelector('.fut-fkeepres')?.remove();
+    box.classList.toggle('fut-fkeephost', keep[k] > 0);
     if (keep[k] <= 0) continue;
-    const b = el(doc, 'span', 'fut-fkeepres', t('fleet.keepRes', { n: formatUnits(keep[k], o.locale) }));
+    const b = el(doc, 'span', 'fut-fkeepres', `−${formatUnits(keep[k], o.locale)}`);
     b.title = t('fleet.keepResHint', { n: keep[k].toLocaleString(o.locale) });
-    input.after(b);
+    box.append(b);
   }
 }
 

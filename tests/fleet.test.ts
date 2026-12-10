@@ -1434,12 +1434,21 @@ describe('what the reserves keep, and the cargo picked', () => {
   it('page 2: the resources reserve next to each field', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = document.implementation.createHTMLDocument();
-    doc.body.innerHTML = '<div id="fleetdispatchcomponent"><div id="fleet2"><div id="buttonz"></div><div><input id="metal"></div><div><input id="crystal"></div><div><input id="deuterium"></div></div></div>';
+    // The game's boxes: picture, then the field with its « » buttons under it.
+    const box = (k: string) => `<div class="res_wrap"><div class="resourceIcon ${k}"></div><div class="res"><input id="${k}"><a class="min"></a><a class="max"></a></div></div>`;
+    doc.body.innerHTML = `<div id="fleetdispatchcomponent"><div id="fleet2"><div id="buttonz"></div><div id="resources">${box('metal')}${box('crystal')}${box('deuterium')}</div></div></div>`;
     const store = new Store(new MemoryStore(), 'keep2');
     store.set('fleet.profiles', { 1: { reserve: { ships: {}, resources: { metal: 300_000_000, crystal: 0, deuterium: 0 } } } });
     renderFleetTools({ doc, store, bodyId: 1, bodies: [], t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'en', href: 'https://x/game/index.php?page=ingame&component=fleetdispatch' });
-    expect(doc.querySelector('#metal + .fut-fkeepres')?.textContent).toContain('fleet.keepRes');
-    expect(doc.querySelector('#crystal + .fut-fkeepres')).toBeNull();
+    const metal = doc.querySelector('#metal')!.closest('.res_wrap')!;
+    const badge = metal.querySelector<HTMLElement>(':scope > .fut-fkeepres')!;
+    expect(badge.textContent).toMatch(/^−300/);
+    expect(badge.title).toContain('fleet.keepResHint');
+    expect(metal.classList.contains('fut-fkeephost')).toBe(true);
+    // Not between the field and the game's buttons: those stay where the game puts them.
+    expect(doc.querySelector('#metal')!.nextElementSibling?.className).toBe('min');
+    expect(doc.querySelector('#crystal')!.closest('.res_wrap')!.querySelector('.fut-fkeepres')).toBeNull();
+    expect(doc.querySelector('#crystal')!.closest('.res_wrap')!.classList.contains('fut-fkeephost')).toBe(false);
   });
 });
 
