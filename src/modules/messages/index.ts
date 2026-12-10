@@ -375,6 +375,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       line.ships(m.ships, 'found');
       if (m.res.lithium) line.note(`${t('msg.lithium')} ${m.res.lithium.toLocaleString(locale)}`, 'muted');
       for (const text of m.other) line.note(text, 'item');
+      if (m.lfXp) line.note(t('msg.lfXp', { n: m.lfXp.toLocaleString(locale) }), 'lf');
       line.value(msu(m.res) + msu(unitsValue(m.ships)));
       return line.box;
     }

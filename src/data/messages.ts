@@ -136,6 +136,8 @@ export interface AnomalyRewardMessage {
   ships: Record<number, number>;
   /** Anything else received, as "<name> <count>". */
   other: string[];
+  /** Lifeform experience gained, all species together. */
+  lfXp: number;
 }
 
 export type ParsedMessage = ExpeditionMessage | SpyMessage | CargoMessage | CombatMessage | AnomalyRewardMessage;
@@ -174,7 +176,27 @@ function readAnomalyReward(msg: Element, id: string, at: number): AnomalyRewardM
     if (name) other.push(`${name} ${n}`);
   }
   const coords = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector('.msgContent a')?.textContent ?? msg.querySelector('.msgContent')?.textContent ?? '')?.[1] ?? null;
-  return { kind: 'anomaly', id, at, coords, res, ships, other };
+  return { kind: 'anomaly', id, at, coords, res, ships, other, lfXp: anomalyXp(msg) };
+}
+
+/** A species' experience line: the total so far, then what this reward added («Esperienza: 2.020.675+13.074»). */
+const XP_LINE = /\d\s*\+\s*(\d[\d.,\s]*)$/;
+
+/**
+ * Lifeform experience from an anomaly reward: the game writes it apart from the loot tiles, one line per
+ * species with the gain after a «+» (Nicola's report, 2026-12-10). Read from the text, the innermost element
+ * that holds a whole line, so it does not depend on the line's markup; loot tiles and Future's own nodes
+ * are left out.
+ */
+function anomalyXp(msg: Element): number {
+  let xp = 0;
+  for (const node of msg.querySelectorAll('*')) {
+    if (node.closest('.loot-item, [class^="fut-"], [class*=" fut-"]')) continue;
+    const m = XP_LINE.exec((node.textContent ?? '').trim());
+    if (!m || [...node.children].some((c) => XP_LINE.test((c.textContent ?? '').trim()))) continue;
+    xp += Number(m[1]!.replace(/\D/g, '')) || 0;
+  }
+  return xp;
 }
 
 /** Units by tech id from a report's JSON attribute (only counts above 0). */
