@@ -136,7 +136,7 @@ export interface AnomalyRewardMessage {
   ships: Record<number, number>;
   /** Anything else received, as "<name> <count>". */
   other: string[];
-  /** Lifeform experience gained, all species together. */
+  /** Lifeform experience gained by each species (the game gives every species the same). */
   lfXp: number;
 }
 
@@ -189,12 +189,12 @@ const XP_LINE = /\d\s*\+\s*(\d[\d.,\s]*)$/;
  * are left out.
  */
 function anomalyXp(msg: Element): number {
-  let xp = 0;
+  let xp = 0; // one species' gain, not their sum: every species gets the same (Nicola, 2026-12-10)
   for (const node of msg.querySelectorAll('*')) {
     if (node.closest('.loot-item, [class^="fut-"], [class*=" fut-"]')) continue;
     const m = XP_LINE.exec((node.textContent ?? '').trim());
     if (!m || [...node.children].some((c) => XP_LINE.test((c.textContent ?? '').trim()))) continue;
-    xp += Number(m[1]!.replace(/\D/g, '')) || 0;
+    xp = Math.max(xp, Number(m[1]!.replace(/\D/g, '')) || 0);
   }
   return xp;
 }
