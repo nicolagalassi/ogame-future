@@ -13,8 +13,8 @@ import { POSITIONS_KEY, recordSystem, type Positions } from '../../engines/posit
 import { ensureMarksStyle, flagButton } from '../marks/picker';
 import type { NetworkGuard } from '../../core/guard';
 import type { Store } from '../../core/storage';
-import { formatUnits } from '../../core/format';
-import { debrisTotal, readGalaxy, type GalaxyRow, type GalaxySystem } from '../../data/galaxy';
+import { formatUnits, groupInt } from '../../core/format';
+import { debrisTotal, readGalaxy, type Debris, type GalaxyRow, type GalaxySystem } from '../../data/galaxy';
 import { PLAYER_SCORES_KEY, type PlayerScores } from '../../data/player-api';
 import { GALAXY_CSS } from './style';
 import { attachPlayerCard } from '../player-card';
@@ -212,8 +212,13 @@ function decorate(o: GalaxyOptions, content: Element): void {
   const redraw = () => decorate(o, content);
   // Debris from this size up is lit (the player's own threshold, set in the settings).
   const big = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
+  hideDebrisTip(doc); // its figure is drawn again below
+  /** The game's own recycle link in a field's tooltip (`sendShips(8, …)`), when it offers one. */
+  const recycleLink = (box: ParentNode | null) => box?.querySelector<HTMLElement>('a[onclick*="sendShips(8"]') ?? null;
   /** The field's size as a number, in place of the game's icon (which stays there, unseen, for its tooltip). */
-  const value = (total: number, cls = '', recycle: HTMLElement | null = null) => {
+  const value = (d: Debris, cls = '', box: ParentNode | null = null) => {
+    const total = debrisTotal(d);
+    const recycle = recycleLink(box);
     const v = el(doc, 'span', `fut-g-dval${total >= big ? ' big' : ''}${cls}`, formatUnits(total, locale));
     v.title = total.toLocaleString(locale);
     // A click on the figure is a click on the game's own «Ricicla» in the field's tooltip (OGLight 5.4.2,
@@ -225,11 +230,19 @@ function decorate(o: GalaxyOptions, content: Element): void {
       v.classList.add('go');
       v.setAttribute('role', 'button');
       v.tabIndex = 0;
-      v.title = `${total.toLocaleString(locale)} · ${t('galaxy.debrisClick', { action })}`;
-      v.setAttribute('aria-label', v.title);
+      // The figure now covers the game's icon, so its tooltip (what the field holds) is Future's: same facts.
+      v.removeAttribute('title');
+      v.setAttribute('aria-label', `${total.toLocaleString(locale)} · ${t('galaxy.debrisClick', { action })}`);
+      const recyclers = (box?.querySelector('.debris-recyclers')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const show = () => debrisTip(o, v, d, recyclers, t('galaxy.debrisClick', { action }));
+      v.addEventListener('mouseenter', show);
+      v.addEventListener('focus', show);
+      v.addEventListener('mouseleave', () => hideDebrisTip(doc));
+      v.addEventListener('blur', () => hideDebrisTip(doc));
       const go = (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
+        hideDebrisTip(doc);
         recycle.click();
       };
       v.addEventListener('click', go);
@@ -239,8 +252,6 @@ function decorate(o: GalaxyOptions, content: Element): void {
     }
     return v;
   };
-  /** The game's own recycle link in a field's tooltip (`sendShips(8, …)`), when it offers one. */
-  const recycleLink = (box: ParentNode | null) => box?.querySelector<HTMLElement>('a[onclick*="sendShips(8"]') ?? null;
   const picker = { doc, store, t, onChange: redraw };
 
   for (const r of s.rows) {
@@ -284,14 +295,52 @@ function decorate(o: GalaxyOptions, content: Element): void {
     // Debris: the value alone, lit from the threshold up.
     const debrisCell = r.row.querySelector('.cellDebris');
     debrisCell?.querySelector('.fut-g-dval')?.remove();
-    if (debrisCell && r.debris) debrisCell.append(value(debrisTotal(r.debris), '', recycleLink(debrisCell)));
+    if (debrisCell && r.debris) debrisCell.append(value(r.debris, '', debrisCell));
   }
   // Deep space (position 16): the same, next to the game's own slot.
   const deep = doc.getElementById('expeditionDebrisSlotDebrisContainer');
   deep?.querySelector('.fut-g-dval')?.remove();
-  if (deep && s.deepDebris) deep.append(value(debrisTotal(s.deepDebris), ' deep', recycleLink(deep) ?? recycleLink(doc.getElementById('debris16'))));
+  if (deep && s.deepDebris) deep.append(value(s.deepDebris, ' deep', recycleLink(deep) ? deep : doc.getElementById('debris16')));
 
   renderBar(o, content, s);
+}
+
+const DEBRIS_TIP = 'fut-g-dtip';
+
+export function hideDebrisTip(doc: Document): void {
+  doc.getElementById(DEBRIS_TIP)?.remove();
+}
+
+/**
+ * What a debris field holds (metal, crystal, deuterium and the recyclers the game says it takes), beside
+ * its figure: the game's tooltip in Future's look, since the clickable figure sits over the game's icon.
+ */
+function debrisTip(o: GalaxyOptions, anchor: HTMLElement, d: Debris, recyclers: string, hint: string): void {
+  const { doc, t, locale } = o;
+  hideDebrisTip(doc);
+  const tip = el(doc, 'div');
+  tip.id = DEBRIS_TIP;
+  tip.setAttribute('role', 'tooltip');
+  const list = el(doc, 'dl');
+  for (const key of ['metal', 'crystal', 'deuterium'] as const) {
+    const row = el(doc, 'div', key);
+    row.append(el(doc, 'dt', '', t(`res.${key}`)), el(doc, 'dd', '', groupInt(d[key], locale)));
+    list.append(row);
+  }
+  tip.append(list);
+  if (recyclers) tip.append(el(doc, 'p', 'need', recyclers));
+  tip.append(el(doc, 'p', 'hint', hint));
+  doc.body.append(tip);
+  // Under the figure, inside the window; above it when only there it fits (never over the figure).
+  const box = anchor.getBoundingClientRect();
+  const vw = doc.defaultView?.innerWidth ?? 1200;
+  const vh = doc.defaultView?.innerHeight ?? 800;
+  const left = Math.max(8, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, vw - tip.offsetWidth - 8));
+  const below = box.bottom + 6;
+  const above = box.top - 6 - tip.offsetHeight;
+  const top = below + tip.offsetHeight > vh - 8 && above >= 8 ? above : below;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
 }
 
 function renderBar(o: GalaxyOptions, content: Element, s: GalaxySystem): void {
