@@ -154,10 +154,16 @@ describe('orion page: total and order', () => {
     expect([...select.options].map((o) => o.value)).not.toContain('mission');
     expect(names()).toEqual(['La mia missione', 'Incontro alieno', 'Covo dei pirati']);
     expect(rar(0)).toBeNull();
-    expect(rar(1)!.textContent).toBe('comune · 1 su 12');
+    // Four pips, as many filled as the type is rare; no odds on the card, they are in the tooltip.
+    const pips = (n: number) => [...rar(n)!.querySelectorAll('i')].map((i) => (i.classList.contains('on') ? '◆' : '◇')).join('');
+    expect(rar(1)!.textContent).toBe('');
+    expect(pips(1)).toBe('◆◇◇◇');
     expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
-    expect(rar(2)!.textContent).toBe('rarissima · 1 su 63');
-    expect(rar(2)!.getAttribute('title')).toBe('Circa 1 offerta dello scanner su 63 è di questo tipo: 37 su 2.327 offerte, contate in 358 scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.\nRarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities (https://www.ogameutilities.it/Ogame-Orion/)');
+    expect(rar(1)!.getAttribute('aria-label')).toBe('Rarità: comune (1 su 4)');
+    expect(rar(1)!.getAttribute('title')).not.toContain('Pochi casi');
+    expect(pips(2)).toBe('◆◆◆◇');
+    expect(rar(2)!.classList.contains('fut-or-rar-rare')).toBe(true);
+    expect(rar(2)!.getAttribute('title')).toBe('Rarità: rara (3 su 4)\nCirca 1 offerta dello scanner su 63 è di questo tipo: 37 su 2.327 offerte, contate in 358 scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.\nPochi casi contati per i tipi più rari: la stima è incerta.\nRarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities (https://www.ogameutilities.it/Ogame-Orion/)');
     // The source credited under the lithium box, with a link to it in a new tab.
     const credit = document.querySelector('.fut-or-box .fut-or-credit')!;
     expect(credit.textContent).toBe('Rarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities');

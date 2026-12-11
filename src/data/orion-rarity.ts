@@ -47,8 +47,12 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
 const key = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
 const COUNTS = new Map(TYPES.flatMap(([count, names]) => names.map((n) => [key(n), count] as const)));
 
-/** The game's own three rarities (core/sheet.ts RARITY_COLORS): 7 common types, 11 rare, 6 very rare. */
-export type RarityTier = 'common' | 'rare' | 'veryRare';
+/**
+ * Four levels, shown as pips on the cards instead of the bare odds (Nicola, 2026-12-11): 7 common types,
+ * 11 uncommon, 4 rare, 2 very rare.
+ */
+export const RARITY_TIERS = ['common', 'uncommon', 'rare', 'veryRare'] as const;
+export type RarityTier = (typeof RARITY_TIERS)[number];
 
 export interface Rarity {
   /** Offers of this type among those counted. */
@@ -58,11 +62,14 @@ export interface Rarity {
   tier: RarityTier;
 }
 
-/** By share of the offers: from 5% common, from 2% rare, below that very rare. */
+/** By share of the offers: from 5% common, from 2% uncommon, from 0.5% rare, below that very rare. */
 export function tierOf(count: number): RarityTier {
   const share = count / OFFERS;
-  return share >= 0.05 ? 'common' : share >= 0.02 ? 'rare' : 'veryRare';
+  return share >= 0.05 ? 'common' : share >= 0.02 ? 'uncommon' : share >= 0.005 ? 'rare' : 'veryRare';
 }
+
+/** How many pips of four a level fills: 1 common … 4 very rare. */
+export const pipsOf = (tier: RarityTier): number => RARITY_TIERS.indexOf(tier) + 1;
 
 /** The rarity of an anomaly type by its name on the card; null when the name is not a known type. */
 export function rarityOf(name: string): Rarity | null {

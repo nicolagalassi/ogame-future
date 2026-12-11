@@ -81,7 +81,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.24.3
+## Note di rilascio: dalla 1.19.5 alla 1.24.4
 
 ### Italiano
 
@@ -127,6 +127,8 @@ la console non ha righe `[Future]`.
   costo in litio con le ore di produzione; le note nel suggerimento del totale.
 - Orion, riquadro del litio: al posto delle tre tessere una riga sola («86,3M di litio libero · 2,7M da tenere per 1
   anomalie · 89,0M in cassa su 302M», sullo Scanner prima le scansioni possibili); le spiegazioni nei suggerimenti.
+- Orion, rarità delle missioni: quattro rombi colorati al posto di «rara · 1 su 43» (comune, non comune, rara,
+  rarissima); la probabilità esatta resta nel suggerimento, con un avviso dove i casi contati sono pochi.
 
 **Impostazioni**
 - Nuova sezione Dati › Diagnostica: gli ultimi errori di Future restano su questo dispositivo, e «Copia» li mette negli
