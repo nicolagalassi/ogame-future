@@ -41,7 +41,11 @@ jobs:
       - run: npm run build:extension
       - run: npm run package:extension
       - name: AMO metadata (release notes, reviewer notes)
-        run: node scripts/amo-metadata.mjs "$RUNNER_TEMP/amo-metadata.json"
+        # written outside the work tree, after packaging: package-extension stops on uncommitted files
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          node scripts/amo-metadata.mjs "$RUNNER_TEMP/out/amo-metadata.json"
+          cp dist/future-for-ogame-*.zip "$RUNNER_TEMP/out/"
       - name: Firefox lint
         run: npx --yes web-ext@10.10.0 lint -s dist/extension
       - name: New version in this push?
@@ -64,9 +68,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firefox-${{ steps.version.outputs.version }}
-          path: |
-            dist/future-for-ogame-*.zip
-            ${{ runner.temp }}/amo-metadata.json
+          path: ${{ runner.temp }}/out/
           if-no-files-found: error
           retention-days: 30
 
