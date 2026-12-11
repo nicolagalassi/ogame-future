@@ -1,0 +1,97 @@
+# Firefox (AMO): a new version on main goes to addons.mozilla.org by itself (docs/PUBLISHING.md, «Firefox in automatico»).
+# - build: on every PR to fixes/main and every push to main. Full check, extension zip, source zip, AMO metadata, lint.
+#   Nothing is sent anywhere; the zips stay as the run's artifacts.
+# - publish: only on main, only when package.json's version changed in that push, and only when the repository
+#   variable AMO_PUBLISH is "true" (off until Nicola switches it on). The AMO key lives in the "amo" environment,
+#   restricted to main: a PR, from a fork or not, never sees it.
+# AMO never accepts a version number twice: if publish fails after the upload, the fix is a new version, not a re-run.
+name: Firefox (AMO)
+
+on:
+  pull_request:
+    branches: [fixes, main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      changed: ${{ steps.version.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # floor-guard compares with origin/main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version # the reviewer's notes quote this version
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build:extension
+      - run: npm run package:extension
+      - name: AMO metadata (release notes, reviewer notes)
+        run: node scripts/amo-metadata.mjs "$RUNNER_TEMP/amo-metadata.json"
+      - name: Firefox lint
+        run: npx --yes web-ext@10.10.0 lint -s dist/extension
+      - name: New version in this push?
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          now=$(node -p "require('./package.json').version")
+          changed=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            changed=true
+          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE:package.json" 2>/dev/null; then
+            before=$(git show "$BEFORE:package.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+            [ "$before" != "$now" ] && changed=true
+          fi
+          echo "version=$now" >> "$GITHUB_OUTPUT"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "Version $now, new in this push: $changed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firefox-${{ steps.version.outputs.version }}
+          path: |
+            dist/future-for-ogame-*.zip
+            ${{ runner.temp }}/amo-metadata.json
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.changed == 'true' && vars.AMO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: amo
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firefox-${{ needs.build.outputs.version }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Send to AMO (listed)
+        env:
+          V: ${{ needs.build.outputs.version }}
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::error::AMO_API_KEY / AMO_API_SECRET missing in the amo environment (docs/PUBLISHING.md)"
+            exit 1
+          fi
+          unzip -q "future-for-ogame-$V.zip" -d extension
+          npx --yes web-ext@10.10.0 sign -s extension -a signed --channel listed --approval-timeout 0 \
+            --upload-source-code "future-for-ogame-$V-source.zip" --amo-metadata amo-metadata.json
