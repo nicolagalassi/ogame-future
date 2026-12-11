@@ -18,6 +18,7 @@
     "dev:goto": "node scripts/dev-browser.mjs goto",
     "dev:shot": "node scripts/dev-browser.mjs shot",
     "dev:tabs": "node scripts/dev-browser.mjs tabs",
+    "dev:fixture": "node scripts/dev-fixture.mjs",
     "check:push": "npm run check && node scripts/constraints.mjs audit && (git diff --quiet HEAD -- dist/future.user.js dist/future-test.user.js || (echo 'check:push: dist/future.user.js o dist/future-test.user.js ricostruito non è quello del commit: fai il commit del build prima del push' && exit 1))",
     "hooks": "node scripts/constraints.mjs install-hook"
   },
