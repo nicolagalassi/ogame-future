@@ -24,7 +24,7 @@ import { PLAN_KEY, QUEUED_KEY, reservedFor, SENT_KEY, type Plan, type Queued, ty
 import { expeditionItemBoost, ITEMS_KEY, LF_BONUS_KEY, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import type { Store } from '../../core/storage';
 import { ARCHIVE_KEY, loadArchive, noteFuel, type Archive } from '../../engines/orion';
-import { CARGO_SHIPS, activeProfile, reserveFor, parseAmount, parseCoords, profileFor, SETTINGS_KEY, LAST_FLEET_KEY, DELIVERY_KEY, type Delivery, type LastFleet, type Reserve, roundSkips, SKIP_USES, type SkipUse, type FleetSettings, type ResourcePick, type SendTarget, pickedLoad, cargoMix, resolveSend, EXPEDITION_MAX_KEY, type ExpeditionMaxSeen, freeExpeditionSlots, expeditionShare, expeditionShortfall, expeditionTarget, EXPEDITION_SHIPS } from '../../engines/fleet';
+import { CARGO_SHIPS, activeProfile, reserveFor, parseAmount, parseCoords, profileFor, SETTINGS_KEY, LAST_FLEET_KEY, DELIVERY_KEY, type Delivery, type LastFleet, type Reserve, roundSkips, SKIP_USES, type SkipUse, type FleetSettings, type ResourcePick, type SendTarget, pickedLoad, cargoMix, resolveSend, EXPEDITION_MAX_KEY, type ExpeditionMaxSeen, freeExpeditionSlots, expeditionShare, expeditionShortfall, expeditionTarget, EXPEDITION_SHIPS, liveFleetsave } from '../../engines/fleet';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
@@ -32,7 +32,7 @@ import { applyPageResources, leftAfterSend } from '../../engines/resources';
 import { applyPageShips, shipsAfterSend } from '../../engines/account';
 import { originCoords, readShipSlots } from '../../data/fleet-page';
 import { idFromLink } from '../../data/planet-list';
-import { getDispatcher, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, whenDispatcherReady, type FleetDispatcher, type ShipsInfo } from '../../data/fleet-dispatcher';
+import { getDispatcher, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, travelOffered, whenDispatcherReady, type FleetDispatcher, type ShipsInfo } from '../../data/fleet-dispatcher';
 import {
   prepareLast,
   snapshotFleet,
@@ -1281,7 +1281,9 @@ export function renderFleetTools(o: FleetOptions): void {
         if (!profile.save) return say(t('fleet.err.noFleetsave'), true);
         begin('fleetsave');
         const u = expUniverse();
-        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed()! } : profile.save, { systems: u.systems, donut: u.donutSystem }), 'fleet.ok.cargo');
+        // Where the game has Travel, one saved with espionage goes with Travel, to position 16.
+        const save = liveFleetsave(profile.save, travelOffered(o.store, fd));
+        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...save, speed: roundSpeed()! } : save, { systems: u.systems, donut: u.donutSystem }), 'fleet.ok.cargo');
       }),
     plan: (dest) =>
       withDispatcher((fd) => {
@@ -1733,6 +1735,8 @@ export function renderFleetTools(o: FleetOptions): void {
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.
     const ships = readShipsInfo(fd);
     if (ships) o.store.set(SHIPS_INFO_KEY, ships);
+    // Whether the game has Travel, for the fleetsave settings opened from any page.
+    travelOffered(o.store, fd);
     try {
       recordShipsHere(o, fd);
     } catch {

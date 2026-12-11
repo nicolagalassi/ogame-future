@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.23.2
+// @version      1.24.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2203,7 +2203,7 @@
     "fleet.mission": "Missione",
     "fleet.speed": "Velocità",
     "fleet.defaultMission": "Missione di default",
-    "fleet.fleetsaveHint": "Prima la missione: sceglie il tipo di destinazione più comune (Raccolta → campo detriti, Stazionamento → luna). Sistema vuoto = quello del corpo da cui parti; +1 o -1 = un sistema più avanti o più indietro, per ogni corpo. Ha le sue navi e risorse da lasciare e ignora gli interruttori delle riserve. Senza posizione il fleetsave è spento.",
+    "fleet.fleetsaveHint": "Prima la missione: sceglie il tipo di destinazione più comune (Raccolta → campo detriti, Stazionamento → luna; Viaggio solo verso la posizione 16, dove il gioco ce l'ha). Sistema vuoto = quello del corpo da cui parti; +1 o -1 = un sistema più avanti o più indietro, per ogni corpo. Ha le sue navi e risorse da lasciare e ignora gli interruttori delle riserve. Senza posizione il fleetsave è spento.",
     "fleet.save": "Salva",
     "fleet.saved": "Salvato.",
     "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
@@ -2218,6 +2218,7 @@
     "mission.6": "Spionaggio",
     "mission.8": "Raccolta",
     "mission.15": "Spedizione",
+    "mission.16": "Viaggio",
     "fleet.editTitlePlanet": "Riserve di {body}",
     "fleet.editTitleMoon": "Riserve della luna {body}",
     "fleet.saveTitlePlanet": "Fleetsave di {body}",
@@ -3657,7 +3658,7 @@
     "fleet.mission": "Mission",
     "fleet.speed": "Speed",
     "fleet.defaultMission": "Default mission",
-    "fleet.fleetsaveHint": "Mission first: it picks the usual target type (Harvest → debris field, ACS Defend → moon). Empty system = the one of the body you leave from; +1 or -1 = one system ahead or back, for each body. It has its own ships and resources to keep and ignores the reserve switches. Without a position the fleetsave is off.",
+    "fleet.fleetsaveHint": "Mission first: it picks the usual target type (Harvest → debris field, ACS Defend → moon; Travel only to position 16, where the game has it). Empty system = the one of the body you leave from; +1 or -1 = one system ahead or back, for each body. It has its own ships and resources to keep and ignores the reserve switches. Without a position the fleetsave is off.",
     "fleet.save": "Save",
     "fleet.saved": "Saved.",
     "fleet.copied": "Copied. Bodies updated: {count}.",
@@ -3672,6 +3673,7 @@
     "mission.6": "Espionage",
     "mission.8": "Harvest",
     "mission.15": "Expedition",
+    "mission.16": "Travel",
     "fleet.editTitlePlanet": "Reserves of {body}",
     "fleet.editTitleMoon": "Reserves of moon {body}",
     "fleet.saveTitlePlanet": "Fleetsave of {body}",
@@ -5111,7 +5113,7 @@
     "fleet.mission": "Mission",
     "fleet.speed": "Vitesse",
     "fleet.defaultMission": "Mission par défaut",
-    "fleet.fleetsaveHint": "D'abord la mission : elle choisit le type de cible habituel (Recycler → champ de débris, Stationner (allié) → lune). Système vide = celui du corps de départ ; +1 ou -1 = un système plus loin ou en arrière, pour chaque corps. Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs des réserves. Sans position, le fleetsave est éteint.",
+    "fleet.fleetsaveHint": "D'abord la mission : elle choisit le type de cible habituel (Recycler → champ de débris, Stationner (allié) → lune ; Voyage seulement vers la position 16, là où le jeu l'a). Système vide = celui du corps de départ ; +1 ou -1 = un système plus loin ou en arrière, pour chaque corps. Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs des réserves. Sans position, le fleetsave est éteint.",
     "fleet.save": "Enregistrer",
     "fleet.saved": "Enregistré.",
     "fleet.copied": "Copié. Corps mis à jour : {count}.",
@@ -5126,6 +5128,7 @@
     "mission.6": "Espionner",
     "mission.8": "Recycler",
     "mission.15": "Expédition",
+    "mission.16": "Voyage",
     "fleet.editTitlePlanet": "Réserves de {body}",
     "fleet.editTitleMoon": "Réserves de la lune {body}",
     "fleet.saveTitlePlanet": "Fleetsave de {body}",
@@ -6565,7 +6568,7 @@
     "fleet.mission": "Auftrag",
     "fleet.speed": "Geschwindigkeit",
     "fleet.defaultMission": "Standardauftrag",
-    "fleet.fleetsaveHint": "Zuerst die Mission: sie wählt den üblichen Zieltyp (Abbau → Trümmerfeld, Halten → Mond). Leeres System = das des Startkörpers; +1 oder -1 = ein System weiter oder zurück, für jeden Körper. Er hat eigene Schiffe und Rohstoffe, die bleiben, und ignoriert die Reserve-Schalter. Ohne Position ist der Fleetsave aus.",
+    "fleet.fleetsaveHint": "Zuerst die Mission: sie wählt den üblichen Zieltyp (Abbau → Trümmerfeld, Halten → Mond; Reise nur zu Position 16, wo das Spiel sie hat). Leeres System = das des Startkörpers; +1 oder -1 = ein System weiter oder zurück, für jeden Körper. Er hat eigene Schiffe und Rohstoffe, die bleiben, und ignoriert die Reserve-Schalter. Ohne Position ist der Fleetsave aus.",
     "fleet.save": "Speichern",
     "fleet.saved": "Gespeichert.",
     "fleet.copied": "Kopiert. Aktualisierte Körper: {count}.",
@@ -6580,6 +6583,7 @@
     "mission.6": "Spionage",
     "mission.8": "Abbau",
     "mission.15": "Expedition",
+    "mission.16": "Reise",
     "fleet.editTitlePlanet": "Reserven von {body}",
     "fleet.editTitleMoon": "Reserven des Mondes {body}",
     "fleet.saveTitlePlanet": "Fleetsave von {body}",
@@ -8287,9 +8291,20 @@
   }
 
   // src/engines/fleet.ts
-  var FLEETSAVE_MISSIONS = [6, 8, 7, 5, 4];
+  var FLEETSAVE_MISSIONS = [16, 8, 7, 5, 4];
   var HOLD_MISSION = 5;
   var DEPLOY_MISSION = 4;
+  var ESPIONAGE_MISSION = 6;
+  var TRAVEL_MISSION = 16;
+  var TRAVEL_KEY = "fleet.travel";
+  function fleetsaveMissions(travel, saved) {
+    const offered = FLEETSAVE_MISSIONS.filter((m) => travel || m !== TRAVEL_MISSION);
+    return saved !== void 0 && !offered.includes(saved) ? [...offered, saved] : offered;
+  }
+  function liveFleetsave(save, travel) {
+    const mission = travel && save.mission === ESPIONAGE_MISSION ? TRAVEL_MISSION : save.mission;
+    return mission === TRAVEL_MISSION ? { ...save, mission, position: 16, type: 1 } : save;
+  }
   var HOLD_HOURS = [0, 1, 2, 4, 8, 16, 32];
   function fleetsaveType(mission) {
     return mission === 8 ? 2 : mission === HOLD_MISSION ? 3 : 1;
@@ -9175,6 +9190,7 @@
     10: "#97B0C3",
     14: "#E86FC0",
     15: MISSION_TONES.expedition,
+    16: MISSION_TONES.fleetsave,
     17: "#7EACB5",
     18: "#7EACB5"
   };
@@ -10208,6 +10224,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function getDispatcher(win2 = pageWindow()) {
     return win2.fleetDispatcher ?? null;
+  }
+  function travelOffered(store, fd = getDispatcher()) {
+    if (fd?.orderNames) {
+      const has = String(TRAVEL_MISSION) in fd.orderNames;
+      if (store.get(TRAVEL_KEY, false) !== has) store.set(TRAVEL_KEY, has);
+      return has;
+    }
+    return store.get(TRAVEL_KEY, false);
   }
   function whenDispatcherReady(win2 = pageWindow(), timeoutMs = 5e3) {
     const ready = getDispatcher(win2);
@@ -17553,7 +17577,8 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       }
       case "fleetsave": {
         if (!p.save) return t("fleet.rule.saveReserveOnly");
-        return `${saveTarget(o, p.save, id)} ${t(`mission.${p.save.mission}`)}`;
+        const save = liveFleetsave(p.save, travelOffered(o.store));
+        return `${saveTarget(o, save, id)} ${t(`mission.${save.mission}`)}`;
       }
     }
   }
@@ -17660,11 +17685,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       return panel;
     }
     const saveGrid = el5(doc, "div", "fut-fgrid wide");
-    const saved = profile.save;
+    const travel = travelOffered(o.store);
+    const saved = profile.save && liveFleetsave(profile.save, travel);
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
     const origin = own && own.length === 3 ? { galaxy: own[0], system: own[1] } : originCoords(doc);
-    const missions = saved && !FLEETSAVE_MISSIONS.includes(saved.mission) ? [...FLEETSAVE_MISSIONS, saved.mission] : FLEETSAVE_MISSIONS;
-    const [misWrap, misSel] = selectField(doc, t("fleet.mission"), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? 6));
+    const missions = fleetsaveMissions(travel, saved?.mission);
+    const [misWrap, misSel] = selectField(doc, t("fleet.mission"), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? missions[0]));
     const [gWrap, gIn] = numberField(doc, t("fleet.galaxy"), saved?.galaxy ?? null, origin ? String(origin.galaxy) : "");
     const [sWrap, sIn] = numberField(doc, t("fleet.system"), systemText(saved), origin ? String(origin.system) : "");
     sIn.inputMode = "text";
@@ -17723,6 +17749,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     misSel.addEventListener("change", () => {
       const m = Number(misSel.value);
       if (m !== DEPLOY_MISSION) typeSel.value = String(fleetsaveType(m));
+      if (m === TRAVEL_MISSION) pIn.value = "16";
       showFor(m);
     });
     sIn.addEventListener("input", () => sIn.toggleAttribute("aria-invalid", parseSystem(sIn.value) === null));
@@ -17830,7 +17857,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   function saveCells(o, p, id) {
     const { t, locale } = o;
-    const save = p.save;
+    const save = p.save && liveFleetsave(p.save, travelOffered(o.store));
     const type = save ? { 1: "", 2: ` ${t("fleet.typeDebris")}`, 3: " ☾" }[save.type] : "";
     const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
     const r = p.saveReserve.resources;
@@ -18974,7 +19001,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (!profile.save) return say(t("fleet.err.noFleetsave"), true);
         begin("fleetsave");
         const u = expUniverse();
-        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed() } : profile.save, { systems: u.systems, donut: u.donutSystem }), "fleet.ok.cargo");
+        const save = liveFleetsave(profile.save, travelOffered(o.store, fd));
+        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...save, speed: roundSpeed() } : save, { systems: u.systems, donut: u.donutSystem }), "fleet.ok.cargo");
       }),
       plan: (dest) => withDispatcher((fd) => {
         const delivery = o.store.get(DELIVERY_KEY, null);
@@ -19367,6 +19395,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       applyFood(o.store, fd);
       const ships = readShipsInfo(fd);
       if (ships) o.store.set(SHIPS_INFO_KEY, ships);
+      travelOffered(o.store, fd);
       try {
         recordShipsHere(o, fd);
       } catch {

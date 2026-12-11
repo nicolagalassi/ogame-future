@@ -345,6 +345,12 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.24.0** (Nicola, 2026-12-11), flotta: la missione 16 «Viaggio» / Travel (s808: «Fly your fleet to the coordinates
+    and back again without any events», solo verso posizione 16, pianeta) prende il posto dello spionaggio nel fleetsave.
+    `FLEETSAVE_MISSIONS` senza 6; `travelOffered` legge `fleetDispatcher.orderNames` sulla pagina flotta e lo ricorda in
+    `fleet.travel` (per universo) per le impostazioni aperte altrove; dove manca, Viaggio non è offerto. `liveFleetsave`:
+    un fleetsave salvato con lo spionaggio parte con Viaggio dove c'è (dati salvati non riscritti, cambiano solo se il
+    giocatore modifica il fleetsave). Provato su s808: pagina 2 con Travel su [1:473:16], nessun invio.
     **1.23.1** (Nicola, 2026-12-11): riquadro delle missioni compatto in tre righe (`.fut-or-top`, poi `.fut-or-grid` con le
     etichette «Intera» / «Ora»): rarità a destra della prima riga, ore di riscatto accanto al costo in litio, stima delle
     altre ricompense nel suggerimento del totale, navi pronte come immagini (`shipIcon`) con il numero.

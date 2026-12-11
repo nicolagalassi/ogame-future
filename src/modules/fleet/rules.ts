@@ -5,11 +5,11 @@
 import { icon } from '../../core/icons';
 import { groupInt, groupWhileTyping, formatUnits } from '../../core/format';
 import type { Store } from '../../core/storage';
-import { copySections, RESERVE_USES, ignoreKey, sameSection, sectionEmpty, parseAmount, parseCoords, PROFILES_KEY, profileFor, SETTINGS_KEY, type FleetProfile, type Reserve, type ReserveSection, type ReserveUse, SKIP_USES, type FleetSettings, type FleetsaveProfile, nearestSpeed, speedSteps, DEPLOY_MISSION, FLEETSAVE_MISSIONS, fleetsaveType, HOLD_HOURS, HOLD_MISSION, parseSystem, systemText } from '../../engines/fleet';
+import { copySections, RESERVE_USES, ignoreKey, sameSection, sectionEmpty, parseAmount, parseCoords, PROFILES_KEY, profileFor, SETTINGS_KEY, type FleetProfile, type Reserve, type ReserveSection, type ReserveUse, SKIP_USES, type FleetSettings, type FleetsaveProfile, nearestSpeed, speedSteps, DEPLOY_MISSION, fleetsaveMissions, fleetsaveType, HOLD_HOURS, HOLD_MISSION, liveFleetsave, parseSystem, systemText, TRAVEL_MISSION } from '../../engines/fleet';
 import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { FLEET_PAGE_SHIPS, originCoords, readShipSlots } from '../../data/fleet-page';
 import { techName, TECH_NAMES_KEY, type TechNames } from '../../data/tech-names';
-import { getDispatcher, halfSpeedSteps, SHIPS_INFO_KEY } from '../../data/fleet-dispatcher';
+import { getDispatcher, halfSpeedSteps, SHIPS_INFO_KEY, travelOffered } from '../../data/fleet-dispatcher';
 import { iconSvg, type IconName } from './icons';
 import { button, el, isMoon, isolate, loadProfiles, loadSettings, saveTarget, shortLabel, type FleetBody, type FleetOptions } from './common';
 
@@ -148,7 +148,8 @@ function ruleText(o: FleetOptions, p: Required<FleetProfile>, id: number, sectio
     }
     case 'fleetsave': {
       if (!p.save) return t('fleet.rule.saveReserveOnly');
-      return `${saveTarget(o, p.save, id)} ${t(`mission.${p.save.mission}`)}`;
+      const save = liveFleetsave(p.save, travelOffered(o.store));
+      return `${saveTarget(o, save, id)} ${t(`mission.${save.mission}`)}`;
     }
   }
 }
@@ -291,13 +292,15 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void, kind: Ru
   // Fleetsave: the mission first (it sets what the rest means), then the target, plus its own ships and
   // resources to keep; no switch, it ignores the others. Nicola, 2026-12-07.
   const saveGrid = el(doc, 'div', 'fut-fgrid wide');
-  const saved = profile.save;
+  // As it goes: where the game has Travel, one saved with espionage opens as Travel (saved so on the next change).
+  const travel = travelOffered(o.store);
+  const saved = profile.save && liveFleetsave(profile.save, travel);
   // The edited body's own coordinates (the settings window opens anywhere, not only on that body).
   const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(':').map(Number);
   const origin = own && own.length === 3 ? { galaxy: own[0]!, system: own[1]! } : originCoords(doc);
   // A body saved with a mission no longer offered keeps it, as its own last option.
-  const missions = saved && !FLEETSAVE_MISSIONS.includes(saved.mission) ? [...FLEETSAVE_MISSIONS, saved.mission] : FLEETSAVE_MISSIONS;
-  const [misWrap, misSel] = selectField(doc, t('fleet.mission'), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? 6));
+  const missions = fleetsaveMissions(travel, saved?.mission);
+  const [misWrap, misSel] = selectField(doc, t('fleet.mission'), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? missions[0]));
   const [gWrap, gIn] = numberField(doc, t('fleet.galaxy'), saved?.galaxy ?? null, origin ? String(origin.galaxy) : '');
   const [sWrap, sIn] = numberField(doc, t('fleet.system'), systemText(saved), origin ? String(origin.system) : '');
   // «+1» and «-1» too: the phone's number pad has no signs.
@@ -362,6 +365,8 @@ function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void, kind: Ru
     const m = Number(misSel.value);
     // The usual target of the mission, chosen by the player's change only: a saved type stays as it is on opening.
     if (m !== DEPLOY_MISSION) typeSel.value = String(fleetsaveType(m));
+    // Travel goes to position 16 only: the field follows (any other mission leaves it as it is).
+    if (m === TRAVEL_MISSION) pIn.value = '16';
     showFor(m);
   });
   sIn.addEventListener('input', () => sIn.toggleAttribute('aria-invalid', parseSystem(sIn.value) === null));
@@ -508,7 +513,8 @@ export interface BodyRulesOptions {
  */
 function saveCells(o: FleetOptions, p: Required<FleetProfile>, id: number): [string, string | null][] {
   const { t, locale } = o;
-  const save = p.save;
+  // As it goes: where the game has Travel, one saved with espionage shows as Travel.
+  const save = p.save && liveFleetsave(p.save, travelOffered(o.store));
   const type = save ? ({ 1: '', 2: ` ${t('fleet.typeDebris')}`, 3: ' ☾' } as const)[save.type] : '';
   const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
   const r = p.saveReserve.resources;
