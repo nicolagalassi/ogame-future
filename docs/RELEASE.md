@@ -61,6 +61,7 @@ la console non ha righe `[Future]`.
 - [ ] **Orion**
   - [ ] L'occhio mostra e nasconde i dati di Future.
   - [ ] MSU delle missioni in corso e di quelle completate.
+  - [ ] Rarità su schede dello scanner e missioni; «Ordina › Rarità»; niente «se esce basso» né «esiti bassi».
   - [ ] Riquadro del litio.
 - [ ] **Diario**: raid subiti e unità perse, anomalie ricavate dai messaggi, esperienza delle forme di vita delle anomalie.
 - [ ] **Mercante, classifica, profilo giocatore, impero**: Future compare e non copre i controlli del gioco.
@@ -80,7 +81,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.22.0
+## Note di rilascio: dalla 1.19.5 alla 1.23.0
 
 ### Italiano
 
@@ -113,6 +114,9 @@ la console non ha righe `[Future]`.
 - Nei rapporti delle anomalie si legge l'esperienza delle forme di vita (per specie).
 - Orion: un occhio mostra o nasconde i dati di Future; l'MSU c'è anche per le missioni in corso con navi casuali e per
   quelle completate.
+- Orion: ogni scheda dice quanto è raro il suo tipo di missione (comune, rara, rarissima, «1 su N» offerte dello
+  scanner), e «Ordina» ha la scelta «Rarità». Tolti «MSU per h di missione» dal menu e «se esce basso» dalle schede.
+  Nomi riconosciuti: tutti in italiano, quattro in inglese.
 
 **Impostazioni**
 - Nuova sezione Dati › Diagnostica: gli ultimi errori di Future restano su questo dispositivo, e «Copia» li mette negli
@@ -130,7 +134,7 @@ la console non ha righe `[Future]`.
 Fleet: metal, crystal and deuterium in one column; ships on two rows; missing cargo ships shown in red, short numbers above 100,000; the full bar also on a body without ships; a red warning when an expedition's cargo space is short (the send stays free); the resource reserve label no longer pushes the game's buttons onto a new line.
 Messages: new message cards (value first, mission colours, an icon per message type), "Just read" in the same style, your share of raids and recycling done with others, spy table cleanup from page 1, the game's API button kept on debris reports.
 Galaxy: the debris field shows its resources and recyclers; a click presses the game's own "Recycle". The Fleet button is back on the touch bar.
-Journal and Orion: raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed.
+Journal and Orion: raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed, how rare each anomaly type is (with a "rarity" sort).
 Settings: a new Data › Diagnostics section keeps Future's latest errors on this device; "Copy" puts them on the clipboard for a bug report. Nothing is sent.
 Other: the script is 36 KB lighter; the merchant's import/export offer is read again during events; research no longer repeats the lab count.
 ```

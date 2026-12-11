@@ -13,18 +13,19 @@
  * - §4.2 no cp=, no planet switching. §1.4 no alarm or notification. §1.9 data stays in this browser.
  */
 import type { Store } from '../../core/storage';
-import { formatUnits } from '../../core/format';
+import { formatUnits, groupInt } from '../../core/format';
 import { resIconSvg } from '../../core/res-icons';
 import { icon } from '../../core/icons';
-import { OUTCOME_COLORS, PAGE_TOKENS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, LOW_ROLL, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
+import { OFFERS, RARITY_SOURCE, rarityOf, SCANS } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -141,6 +142,10 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-credit { margin: 6px 0 0; font-size: 10px; line-height: 14px; color: var(--dim); }
+.fut-or-credit a { color: var(--mute); text-decoration: underline; }
+.fut-or-credit a:hover { color: var(--hi); }
+${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-facts .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(' ')}
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
@@ -262,7 +267,7 @@ export function watchOrion(o: OrionOptions): void {
     const ignored = loadIgnored();
     if (Object.keys(ignored).some((c) => !ledger[c])) store.set(IGNORED_KEY, Object.fromEntries(Object.keys(ignored).filter((c) => ledger[c]).map((c) => [c, true])));
     // The archive: written down or updated, collections settled once the game has paid out.
-    let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total, possibleMsu: msu(m.possible), combat: isCombat(m.kind, win) })), now);
+    let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total })), now);
     const states = new Map<string, CardState>(read.filter((m) => m.id).map((m) => [m.id, { cost: m.cost, value: cardValue(m.rewards), rewards: m.rewards }]));
     const s = settle(pending, archive, states, (id) => !!doc.querySelector(`${COLLECT_DIALOG}[data-space-object-id="${CSS_ESCAPE(id)}"]`), now);
     archive = s.archive;
@@ -483,8 +488,8 @@ export function watchOrion(o: OrionOptions): void {
         val.append(h(doc, 'b', '', t('orion.freeWord')), h(doc, 'small', '', t('orion.freeHint')));
       } else val.append(h(doc, 'b', '', fmt(p.index)), h(doc, 'small', '', t(perHour > 0 ? 'orion.unitH' : 'orion.unitM')));
       const by = sortBy();
-      const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
-      const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
+      const rar = rarityOf(data.name);
+      const metric = rankMetric(by, p, whole.rewards, perHour, rar?.oneIn ?? null);
       const fact = (text: string, cls = '') => facts.append(h(doc, 'span', cls, text));
       // The whole card's MSU (the other rewards' estimate included), when the big figure is a rate.
       if (whole.cost && p.msu) {
@@ -493,27 +498,31 @@ export function watchOrion(o: OrionOptions): void {
         if (projected) x.title = t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) });
         facts.append(x);
       }
+      // How often the scanner offers this type (data/orion-rarity.ts), in the game's rarity colours.
+      const rarity = (cls = '') => {
+        if (!rar) return;
+        const x = h(doc, 'span', `fut-or-rar fut-or-rar-${rar.tier}${cls}`, t('orion.rarity', { tier: t(`orion.rarity.${rar.tier}`), n: groupInt(rar.oneIn, locale) }));
+        x.title = `${t('orion.rarityHint', { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS })}\n${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
+        facts.append(x);
+      };
       // The figure the cards are ordered by, when it is not the main one: what put this card here, first.
-      if (by !== 'lithium' && !p.free) {
-        const kindName = by === 'mission' ? '' : t(`orion.kind.${by}`);
-        fact(metric === null ? (by === 'mission' ? t('orion.rankNoLength') : t('orion.rankNone', { kind: kindName }))
-          : by === 'mission' ? t('orion.perMissionHour', { v: fmt(metric) })
+      if (by === 'rarity') {
+        if (rar) rarity(' fut-or-rank');
+        else facts.append(Object.assign(h(doc, 'span', 'fut-or-rank none', t('orion.rarityUnknown')), { title: t('orion.rarityUnknownHint') }));
+      } else if (by !== 'lithium' && !p.free) {
+        const kindName = t(`orion.kind.${by}`);
+        fact(metric === null ? t('orion.rankNone', { kind: kindName })
           : t(perHour > 0 ? 'orion.rankPerH' : 'orion.rankPerM', { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? ' none' : ''}`);
       }
       // Per hour of the mission itself (the scanner card gives its length): the other way to choose.
-      if (s && s.hours > 0 && p.msu && by !== 'mission') fact(t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }));
+      if (s && s.hours > 0 && p.msu) fact(t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }));
       if (whole.cost && !p.free && perHour > 0) fact(t('orion.redeemHours', { h: hoursText(p.hours) }));
       if (est) {
         const x = h(doc, 'span', '', t('orion.extraShort', { v: fmt(extraMsu) }));
         x.title = t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
         facts.append(x);
       }
-      // Combat: all the rewards, or 37.5% of them (deliveries always all); from the done waves, already rolled.
-      if (combat && p.msu && !seen) {
-        const low = h(doc, 'span', 'fut-or-risk', t('orion.lowRoll', { v: fmt(p.msu * LOW_ROLL) }));
-        low.title = t('orion.lowRollHint');
-        facts.append(low);
-      }
+      if (by !== 'rarity') rarity();
       val.title = `${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`;
       top.append(val, facts);
       box.append(top);
@@ -730,6 +739,14 @@ export function watchOrion(o: OrionOptions): void {
       }
       box.append(rows);
     }
+    // Where the rarity on the cards comes from, with a link to it (Nicola, 2026-12-11: a friend's tool).
+    const credit = h(doc, 'p', 'fut-or-credit', `${t('orion.rarityCredit')} `);
+    const link = h(doc, 'a', '', RARITY_SOURCE.name);
+    link.href = RARITY_SOURCE.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    credit.append(link);
+    box.append(credit);
     // Before the list, not inside it: the game owns that container.
     holder.before(box);
     // The missions tab: what all the missions under way are worth, whole.

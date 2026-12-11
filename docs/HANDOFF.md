@@ -345,6 +345,9 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.23.0** (Nicola, 2026-12-11): via «MSU per h di missione» dal menu «Ordina» (una scelta salvata torna a «MSU per h
+    di litio») e via «se esce basso» da schede e Diario («non è mai successo»). Nuova rarità del tipo su ogni scheda
+    (comune / rara / rarissima, «1 su N» offerte) e scelta «Rarità» nel menu: dati e limiti in `docs/ORION-NOTES.md`.
     **0.3.236** (Nicola, 2026-12-04): menu «Ordina» nel riquadro Litio (`orion.sort`). Le opzioni sono MSU per h di litio
     (predefinito), MSU per h di missione, oppure più metallo, cristallo, deuterio, navi, manufatti o esperienza FdV. Questi ultimi
     contano la quantità per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo, le navi contano
