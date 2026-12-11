@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.1
+// @version      1.24.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -27364,8 +27364,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 16px; line-height: 20px; }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
-.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; color: var(--mute); }
-.fut-or-facts > span + span::before { content: "·"; margin: 0 7px; color: var(--dim); }
+.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
+.fut-or-facts > span { white-space: nowrap; }
+.fut-or-facts > span::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
@@ -27376,6 +27377,11 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(" ")}
+.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "val facts rar"; }
+.fut-or-compact > .fut-or-top > .fut-or-val { grid-area: val; }
+.fut-or-compact > .fut-or-top > .fut-or-facts { grid-area: facts; }
+.fut-or-compact > .fut-or-top > .fut-or-rar { grid-area: rar; justify-self: end; }
+@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "val rar" "facts facts"; } }
 .fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
 .fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
