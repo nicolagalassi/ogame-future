@@ -541,6 +541,9 @@ describe('card view', () => {
     expect(line.querySelector('.fut-pill')?.textContent).toBe('Nientenon è stato trovato niente');
     // The outcome carries a drawn symbol (not the dot), first in the pill.
     expect(line.querySelector('.fut-pill.fut-pill-ico > svg.fut-out-ico:first-child')).not.toBeNull();
+    // The game's footer has no buttons of its own here: Future's stay in the card, beside the content.
+    expect(line.querySelector(':scope > .fut-msg-acts .fut-msg-more')).not.toBeNull();
+    expect(el.querySelector('message-footer > .fut-msg-acts')).toBeNull();
     expect(el.classList.contains('fut-msg-folded')).toBe(true);
     // A find that speaks for itself (resources): a tile, no outcome word, no size word.
     const res = msg('52', { ...deut, size: '0', timestamp: '1793891490' });

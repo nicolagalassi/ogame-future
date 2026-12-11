@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.21.0
+// @version      1.21.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -13806,7 +13806,12 @@ ${face("Future Nunito", nunito_700_default)}`;
 
   // src/modules/messages/style.ts
   var figure = (size, line) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed("display")}`;
-  var outcomeCss = Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`).join("\n");
+  var outcomeCss = [
+    ...Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`),
+    // Transport, deploy, recycling, Orion: the mission's colour, the same as in the fleet movements.
+    ...Object.entries(GAME_MISSION_TONES).map(([k, c]) => `.fut-out-mission-${k} { --tone: ${c}; }`),
+    ".fut-out-return { --tone: var(--mute); }"
+  ].join("\n");
   var MESSAGES_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
@@ -13868,12 +13873,15 @@ ${face("Future Nunito", nunito_700_default)}`;
    a recycling report has none of its own, and the game's stayed hidden (Nicola, 2026-12-09). There a click on the
    game's button copies the key all the same (copyApiOnClick). */
 .msg:is(.fut-carded, .fut-cr):has(.fut-api) gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+/* The game's footer with nothing in it (transport, return, recycling without a key): no empty row. */
+.msg:is(.fut-carded, .fut-cr) message-footer:not(:has(message-footer-actions > *)):not(:has(> :not(message-footer-actions))) { display: none !important; }
 .msg:is(.fut-carded, .fut-cr) message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
-.fut-msg.fut-msg-b { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: start; gap: 6px 16px; margin: 4px 0 2px; padding: 0 12px; background: none; cursor: default; }
+.fut-msg.fut-msg-b { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: start; gap: 4px 14px; margin: 2px 0 8px; padding: 0 12px; background: none; cursor: default; }
 /* The balance first (Nicola, alternative C): the value in a column on the left, what the report holds beside it. */
 .fut-msg-b > .fut-msg-val { grid-row: 1 / span 2; grid-column: 1; }
 .fut-msg-b > .fut-msg-pillcell, .fut-msg-b > .fut-msg-body { grid-column: 2; }
-.fut-msg-b > .fut-msg-acts { grid-column: 1 / -1; }
+/* Future's buttons, when the report has no footer row of the game's to join: beside the content, not on a row of their own. */
+.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 1 / span 2; align-self: end; }
 .fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
 /* Outcome: a coloured word, what happened beside it in grey. */
 .fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, ${themed("glare")}); font-size: 12px; font-weight: 700; }
@@ -13894,7 +13902,7 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg-b .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-msg-b .fut-route { flex-basis: 100%; }
 /* One line (counter-espionage): no value, the line takes the whole card. */
-.fut-msg-b.fut-msg-one { grid-template-columns: minmax(0, 1fr); }
+.fut-msg-b.fut-msg-one { grid-template-columns: minmax(0, 1fr) auto; }
 .fut-msg-b.fut-msg-one > .fut-msg-val { display: none; }
 .fut-msg-b.fut-msg-one > .fut-msg-pillcell { grid-column: 1; }
 /* A combat, under the game's report: a row per thing (losses, loot, debris), resource by resource. */
@@ -13916,12 +13924,12 @@ ${face("Future Nunito", nunito_700_default)}`;
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }
 .fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
-.fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint("tile", 14)}; white-space: normal; }
-.fut-msg-b .fut-msg-val .fut-depl { order: 9; margin: 6px 0 0; padding: 0; }
-.fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(24, 28)}; }
+.fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-flow: row wrap; align-items: baseline; align-content: flex-start; justify-content: flex-start; gap: 0 4px; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint("tile", 14)}; white-space: normal; }
+.fut-msg-b .fut-msg-val .fut-depl { order: 9; flex-basis: 100%; margin: 4px 0 0; padding: 0; }
+.fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(22, 26)}; }
 .fut-msg-b .fut-dash { color: var(--mute); }
 .fut-msg-b .fut-msg-val small { font-size: 11px; line-height: 14px; }
-.fut-msg-b .fut-msg-val .fut-cr-with { margin-top: 2px; }
+.fut-msg-b .fut-msg-val .fut-cr-with { flex-basis: 100%; margin-top: 2px; }
 /* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
 ${RARITY_COLORS.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(" ")}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
@@ -13976,9 +13984,10 @@ ${outcomeCss}
 /* A narrow report (phone, zoomed page): a narrower value column, each combat row's name on its own line. */
 .msg.fut-carded, .msg.fut-cr { container-type: inline-size; }
 @container (max-width: 460px) {
-  .fut-msg.fut-msg-b { grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; padding: 0 8px; }
-  .fut-msg-b .fut-msg-val { padding-right: 12px; }
-  .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 20px; line-height: 24px; }
+  .fut-msg.fut-msg-b { grid-template-columns: 80px minmax(0, 1fr); gap: 4px 10px; padding: 0 8px; }
+  .fut-msg-b > .fut-msg-acts { grid-column: 1 / -1; grid-row: auto; }
+  .fut-msg-b .fut-msg-val { padding-right: 10px; }
+  .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 19px; line-height: 24px; }
   .fut-cr-name { flex-basis: 100%; }
 }
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
@@ -15019,6 +15028,7 @@ ${key}`;
     });
     return b;
   }
+  var CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 };
   var OUTCOME_ICON = {
     nothing: "empty",
     trader: "trader",
@@ -15071,7 +15081,7 @@ ${key}`;
         return line.box;
       }
       case "anomaly": {
-        line.pill(t("msg.anomaly"), "resource", m.coords ? `[${m.coords}]` : void 0);
+        line.pill(t("msg.anomaly"), "mission-14", m.coords ? `[${m.coords}]` : void 0);
         line.res(m.res, 1, "+");
         line.ships(m.ships, "found");
         if (m.res.lithium) line.note(`${t("msg.lithium")} ${m.res.lithium.toLocaleString(locale)}`, "muted");
@@ -15099,7 +15109,7 @@ ${key}`;
       case "deploy":
       case "return":
       case "recycle": {
-        line.pill(t(`msg.${m.kind}`), m.kind === "recycle" ? "resource" : m.kind === "transport" ? "trader" : "early");
+        line.pill(t(`msg.${m.kind}`), m.kind === "return" ? "return" : `mission-${CARGO_MISSION[m.kind]}`);
         if (m.from && m.to) {
           const place3 = (p) => {
             const s = h3(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
@@ -15297,7 +15307,7 @@ ${key}`;
         else place(msg, box);
         const footer = msg.querySelector(":scope > message-footer > message-footer-actions");
         const acts = box.querySelector(".fut-msg-acts");
-        if (footer && acts) footer.after(acts);
+        if (footer?.children.length && acts) footer.after(acts);
         const rar = box.className.match(/fut-rar-([01])/);
         if (rar) msg.classList.add("fut-msgrar", `fut-msgrar-${rar[1]}`);
         if (fold2 && parsed.kind !== "spy" && !combat) msg.classList.add("fut-msg-folded");

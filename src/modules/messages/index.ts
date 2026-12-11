@@ -325,6 +325,9 @@ export function apiButton(doc: Document, key: string, t: T): HTMLButtonElement {
   return b;
 }
 
+/** The game's mission behind each cargo report, for its colour. */
+const CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 } as const;
+
 /** The symbol beside each expedition outcome (core/icons). */
 const OUTCOME_ICON: Partial<Record<string, IconName>> = {
   nothing: 'empty', trader: 'trader', item: 'crate', blackhole: 'vortex', early: 'rewind', late: 'clock', pirate: 'pirate', alien: 'alien',
@@ -379,7 +382,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     }
     case 'anomaly': {
       // Project Orion: what the anomaly paid out (the journal's Orion tab counts it).
-      line.pill(t('msg.anomaly'), 'resource', m.coords ? `[${m.coords}]` : undefined);
+      line.pill(t('msg.anomaly'), 'mission-14', m.coords ? `[${m.coords}]` : undefined);
       line.res(m.res, 1, '+');
       line.ships(m.ships, 'found');
       if (m.res.lithium) line.note(`${t('msg.lithium')} ${m.res.lithium.toLocaleString(locale)}`, 'muted');
@@ -409,7 +412,8 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     case 'deploy':
     case 'return':
     case 'recycle': {
-      line.pill(t(`msg.${m.kind}`), m.kind === 'recycle' ? 'resource' : m.kind === 'transport' ? 'trader' : 'early');
+      // The mission's own colour, as in the fleet movements (core/sheet GAME_MISSION_TONES); a return is grey.
+      line.pill(t(`msg.${m.kind}`), m.kind === 'return' ? 'return' : `mission-${CARGO_MISSION[m.kind]}`);
       if (m.from && m.to) {
         const place = (p: { name: string; coords: string; moon: boolean }) => {
           const s = h(doc, 'span', 'fut-place', p.name ? `${p.name} ` : '');
@@ -648,9 +652,10 @@ export function processMessages(o: MessagesOptions): number {
       if (text) text.after(box);
       else place(msg, box);
       // Card view: the actions join the game's footer row (favourite, share…), one row of buttons.
+      // Only where the game put buttons there: an empty footer would hold ours on a row of their own.
       const footer = msg.querySelector(':scope > message-footer > message-footer-actions');
       const acts = box.querySelector('.fut-msg-acts');
-      if (footer && acts) footer.after(acts);
+      if (footer?.children.length && acts) footer.after(acts);
       // Big and huge finds tint the whole message, not only our line.
       const rar = box.className.match(/fut-rar-([01])/);
       if (rar) msg.classList.add('fut-msgrar', `fut-msgrar-${rar[1]}`);
