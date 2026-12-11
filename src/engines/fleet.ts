@@ -28,12 +28,36 @@ export interface FleetsaveProfile {
 }
 
 /**
- * Missions offered for the fleetsave, in Nicola's order (2026-12-07): espionage, recycle, colonise, hold,
- * deploy. A body saved earlier with another mission keeps it (its own select offers it too).
+ * Missions offered for the fleetsave, in Nicola's order: travel, recycle, colonise, hold, deploy. Espionage
+ * is no longer offered (Nicola, 2026-12-11: on s808 the game's Travel takes its place). A body saved earlier
+ * with another mission keeps it (its own select offers it too).
  */
-export const FLEETSAVE_MISSIONS = [6, 8, 7, 5, 4];
+export const FLEETSAVE_MISSIONS = [16, 8, 7, 5, 4];
 export const HOLD_MISSION = 5;
 export const DEPLOY_MISSION = 4;
+export const ESPIONAGE_MISSION = 6;
+/**
+ * Travel (Viaggio, mission 16, s808 from 2026-12-11): «fly your fleet to the coordinates and back again
+ * without any events», always to a position 16 planet. Not on every server yet: see `fleetsaveMissions`.
+ */
+export const TRAVEL_MISSION = 16;
+/** Whether the game offers Travel, as last read from its fleet page (per universe). */
+export const TRAVEL_KEY = 'fleet.travel';
+
+/** The fleetsave missions this server offers: Travel only where the game has it; a body's own saved one last. */
+export function fleetsaveMissions(travel: boolean, saved?: number): number[] {
+  const offered = FLEETSAVE_MISSIONS.filter((m) => travel || m !== TRAVEL_MISSION);
+  return saved !== undefined && !offered.includes(saved) ? [...offered, saved] : offered;
+}
+
+/**
+ * The fleetsave as it goes: where the game has Travel, one saved with espionage goes with Travel (Nicola,
+ * 2026-12-11), and Travel always to position 16, a planet, as the game allows.
+ */
+export function liveFleetsave(save: FleetsaveProfile, travel: boolean): FleetsaveProfile {
+  const mission = travel && save.mission === ESPIONAGE_MISSION ? TRAVEL_MISSION : save.mission;
+  return mission === TRAVEL_MISSION ? { ...save, mission, position: 16, type: 1 } : save;
+}
 /** Hours the game offers for Stazionamento. */
 export const HOLD_HOURS = [0, 1, 2, 4, 8, 16, 32];
 

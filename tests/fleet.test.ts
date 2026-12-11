@@ -23,8 +23,8 @@ import { prepareDelivery, prepareDeploy, prepareExpedition, prepareSend, prepare
 import { applyFood } from '../src/modules/fleet/index';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl } from '../src/modules/fleet/repeat';
-import { DEFAULT_SETTINGS, roundSkips, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
-import { halfSpeedSteps, type FleetDispatcher } from '../src/data/fleet-dispatcher';
+import { DEFAULT_SETTINGS, fleetsaveMissions, liveFleetsave, TRAVEL_KEY, roundSkips, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
+import { halfSpeedSteps, travelOffered, type FleetDispatcher } from '../src/data/fleet-dispatcher';
 
 const reserve = (ships: Record<string, number>, res = { metal: 0, crystal: 0, deuterium: 0 }) => ({ ships, resources: res });
 
@@ -105,9 +105,29 @@ describe('fleet engine', () => {
     expect(resolveTarget({ ...save, systemDelta: 1 }, { galaxy: 5, system: 200 }, { systems: 200, donut: true })).toMatchObject({ system: 1 });
     // A system written out wins over the delta.
     expect(resolveTarget({ ...save, system: 7 }, { galaxy: 5, system: 185 })).toMatchObject({ system: 7 });
-    // The missions Nicola listed, and the target type each one usually takes.
-    expect(FLEETSAVE_MISSIONS).toEqual([6, 8, 7, 5, 4]);
+    // The missions Nicola listed, and the target type each one usually takes: Travel in place of espionage (2026-12-11).
+    expect(FLEETSAVE_MISSIONS).toEqual([16, 8, 7, 5, 4]);
     expect(FLEETSAVE_MISSIONS.map(fleetsaveType)).toEqual([1, 2, 1, 3, 1]);
+  });
+
+  it('offers Travel where the game has it, never espionage; a fleetsave saved with espionage goes with Travel to position 16', () => {
+    // Travel only where the game has it (s808 from 2026-12-11); espionage on no server, unless a body saved it.
+    expect(fleetsaveMissions(true)).toEqual([16, 8, 7, 5, 4]);
+    expect(fleetsaveMissions(false)).toEqual([8, 7, 5, 4]);
+    expect(fleetsaveMissions(false, 6)).toEqual([8, 7, 5, 4, 6]);
+    const spy = { galaxy: 5, system: 185, position: 15, type: 3 as const, mission: 6, speed: 30 };
+    expect(liveFleetsave(spy, true)).toEqual({ ...spy, mission: 16, position: 16, type: 1 });
+    expect(liveFleetsave(spy, false)).toBe(spy);
+    // Travel itself always to a position 16 planet; another mission as it was saved.
+    expect(liveFleetsave({ ...spy, mission: 16 }, true)).toMatchObject({ position: 16, type: 1 });
+    expect(liveFleetsave({ ...spy, mission: 8 }, true)).toMatchObject({ mission: 8, position: 15, type: 3 });
+    // The fleet page tells, by the game's own mission list; elsewhere what it said last.
+    const store = new Store(new MemoryStore(), 'travel');
+    expect(travelOffered(store, null)).toBe(false);
+    expect(travelOffered(store, { orderNames: { '4': 'Deployment', '16': 'Travel' } } as unknown as FleetDispatcher)).toBe(true);
+    expect(travelOffered(store, null)).toBe(true);
+    expect(travelOffered(store, { orderNames: { '4': 'Deployment' } } as unknown as FleetDispatcher)).toBe(false);
+    expect(travelOffered(store, null)).toBe(false);
   });
 
   it('copies only the chosen rules onto the chosen bodies, as independent copies', () => {
@@ -1644,7 +1664,8 @@ describe('rules of every planet and moon (settings window)', () => {
     const fields = [...panel.querySelectorAll<HTMLLabelElement>('.fut-fgrid.wide > .fut-ffield')];
     expect(fields[0]!.querySelector('span')!.textContent).toBe('fleet.mission');
     const [mission, type, hold, speed] = [...panel.querySelectorAll<HTMLSelectElement>('.fut-fgrid.wide select')];
-    expect([...mission!.options].map((x) => x.value)).toEqual(['6', '8', '7', '5', '4', '3']);
+    // No espionage, and no Travel where the game has not shown it.
+    expect([...mission!.options].map((x) => x.value)).toEqual(['8', '7', '5', '4', '3']);
     expect(mission!.value).toBe('3');
     expect(speed!.value).toBe('30');
     const pick = panel.querySelector<HTMLElement>('.fut-fpickto')!;
@@ -1702,6 +1723,28 @@ describe('rules of every planet and moon (settings window)', () => {
     rows.find((b) => !b.disabled && b.textContent!.includes('Colonia'))!.click();
     expect(saved()).toMatchObject({ mission: 4, galaxy: 5, system: 186, position: 9, type: 1 });
     expect(saved().systemDelta).toBeUndefined();
+  });
+
+  it('where the game has Travel the fleetsave offers it first, and one saved with espionage opens as Travel to position 16', async () => {
+    const { bodyRulesPanel } = await import('../src/modules/fleet/index');
+    const doc = document.implementation.createHTMLDocument();
+    const store = new Store(new MemoryStore(), 'save-travel');
+    store.set(TRAVEL_KEY, true);
+    store.set('fleet.profiles', { '1': { reserve: reserve({}), save: { galaxy: null, system: null, position: 15, type: 3, mission: 6, speed: 30 } } });
+    const bodies = [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }];
+    const panel = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k: string) => k, locale: 'it', bodies, bodyId: 1, kind: 'fleetsave' }));
+    const [mission, type] = [...panel.querySelectorAll<HTMLSelectElement>('.fut-fgrid.wide select')];
+    const pos = [...panel.querySelectorAll<HTMLInputElement>('.fut-fgrid.wide input')][2]!;
+    expect([...mission!.options].map((x) => x.value)).toEqual(['16', '8', '7', '5', '4']);
+    expect([mission!.value, pos.value, type!.value]).toEqual(['16', '16', '1']);
+    // Picking Travel puts the position back to 16.
+    mission!.value = '7';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    pos.value = '9';
+    pos.dispatchEvent(new Event('change', { bubbles: true }));
+    mission!.value = '16';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(store.get<Record<string, FleetProfile>>('fleet.profiles', {})['1']!.save).toMatchObject({ mission: 16, position: 16, type: 1 });
   });
 });
 

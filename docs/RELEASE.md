@@ -81,7 +81,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.23.1
+## Note di rilascio: dalla 1.19.5 alla 1.24.0
 
 ### Italiano
 
@@ -95,6 +95,9 @@ la console non ha righe `[Future]`.
 - Spedizione con poca stiva: la casella Stiva, i cargo e la nave della spedizione si colorano di rosso, con quanti cargo
   mancano. A pagina 2 una riga lo ripete sopra «Invia flotta». È solo un avviso: l'invio resta libero.
 - A pagina 2 l'etichetta della riserva risorse non manda più a capo i pulsanti del gioco.
+- Fleetsave: lo spionaggio non è più tra le missioni. Dove il gioco ha la missione nuova «Viaggio» (per ora s808), il
+  fleetsave la offre per prima e va sempre verso la posizione 16, pianeta; un fleetsave salvato con lo spionaggio parte
+  con «Viaggio».
 
 **Posta**
 - Schede dei messaggi nuove: il valore in grande a sinistra, accanto il contenuto con i simboli, schede più basse, colori
@@ -140,4 +143,5 @@ Galaxy: the debris field shows its resources and recyclers; a click presses the 
 Journal and Orion: raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed, how rare each anomaly type is (with a "rarity" sort), a compact three-row box on missions in progress.
 Settings: a new Data › Diagnostics section keeps Future's latest errors on this device; "Copy" puts them on the clipboard for a bug report. Nothing is sent.
 Other: the script is 36 KB lighter; the merchant's import/export offer is read again during events; research no longer repeats the lab count.
+Fleetsave: espionage is no longer offered; where the game has the new Travel mission, the fleetsave uses it (position 16), also for one saved with espionage.
 ```
