@@ -33,8 +33,8 @@ Informativa privacy: `docs/PRIVACY.md`.
    **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
    Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
    La richiesta sul forum: col modulo sotto, alla 1.19.5. **Da quel momento main è congelato** (sezione sotto).
-4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
-   classifica, Orion, telefono. Console senza `[Future]`.
+4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
+   è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
    `@updateURL`/`@downloadURL` verso sé; OpenUserJS è una scelta aperta, `docs/STORE-LISTING.md`), stato aggiornato
    nel README; l'estensione negli store è già partita al passo 3.
@@ -142,7 +142,8 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 Dalla richiesta sul forum (1.19.5, 2026-12-08) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
-bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main.
+bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
+(decisioni, prove a mano, note di rilascio) segue `docs/RELEASE.md`.
 
 **Canale di prova per i tester** (Nicola, 2026-12-09): la build scrive anche `dist/future-test.user.js`, lo stesso
 script con `@updateURL`/`@downloadURL` verso il branch `fixes`. Link da dare ai tester:
