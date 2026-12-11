@@ -114,7 +114,9 @@ function storeRow(t) {
     url
       ? `<a class="store" href="${url}">${name}${ICON.out}</a>`
       : `<span class="store is-pending">${name}<em>${esc(t.hero.review)}</em></span>`;
-  return `<div class="stores"><span class="stores-label">${esc(t.hero.stores)}</span>${store('Chrome', LINKS.chrome)}${store('Firefox', LINKS.firefox)}</div>`;
+  // Stores already open come first, the ones still in review after.
+  const stores = [['Chrome', LINKS.chrome], ['Firefox', LINKS.firefox]].sort(([, a], [, b]) => Number(!a) - Number(!b));
+  return `<div class="stores"><span class="stores-label">${esc(t.hero.stores)}</span>${stores.map(([n, u]) => store(n, u)).join('')}</div>`;
 }
 
 function page(t, other) {

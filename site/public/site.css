@@ -117,6 +117,11 @@ a { color: var(--link); text-underline-offset: 0.22em; text-decoration-thickness
 }
 .store em { font: 400 13px/1 var(--body); font-style: normal; color: var(--muted); }
 .store.is-pending { color: var(--label); }
+/* A live store link: the arrow sits on the text's centre, not its baseline, so the pill keeps the pending one's height. */
+a.store { transition: border-color 160ms var(--ease-out), transform 160ms var(--ease-out); }
+a.store .ic { width: 16px; height: 16px; align-self: center; color: var(--label); transition: transform 200ms var(--ease-out); }
+a.store:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { a.store:hover { border-color: var(--text-2); } a.store:hover .ic { transform: translate(2px, -2px); } }
 /* The whole dashboard stays in view: it fills its column up to the gutter, never past the window. */
 .hero-shot { grid-area: shot; margin: 0; justify-self: start; align-self: center; width: min(100%, 1121px); }
 .hero-shot img { border-radius: 6px; box-shadow: var(--lift); }

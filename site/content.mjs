@@ -9,9 +9,9 @@ export const LINKS = {
   privacy: 'https://github.com/nicolagalassi/ogame-future/blob/main/docs/PRIVACY.md',
   licence: 'https://github.com/nicolagalassi/ogame-future/blob/main/LICENSE',
   kofi: 'https://ko-fi.com/galax95',
-  // Filled in when the stores approve the extension; until then the page says "in review".
+  // Filled in when the store approves the extension; until then the page says "in review".
   chrome: '',
-  firefox: '',
+  firefox: 'https://addons.mozilla.org/addon/future-for-ogame/',
 };
 
 export const en = {
@@ -149,7 +149,7 @@ export const en = {
     tm: 'Get Tampermonkey',
     ext_h: 'Prefer an extension?',
     ext:
-      'Future for Chrome and Firefox is in review on the stores. The links will appear here as soon as it is approved.',
+      'Future for Firefox is on Firefox Add-ons. The Chrome version is in review on the Chrome Web Store: its link will appear here as soon as it is approved.',
   },
   faq: {
     h2: 'Questions and answers',
@@ -333,7 +333,7 @@ export const it = {
     tm: 'Scarica Tampermonkey',
     ext_h: 'Preferisci un\'estensione?',
     ext:
-      'Future per Chrome e Firefox è in revisione sugli store. I link compariranno qui appena verrà approvata.',
+      'Future per Firefox è su Firefox Add-ons. La versione per Chrome è in revisione sul Chrome Web Store: il link comparirà qui appena verrà approvata.',
   },
   faq: {
     h2: 'Domande e risposte',
