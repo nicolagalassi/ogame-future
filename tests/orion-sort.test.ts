@@ -144,7 +144,12 @@ describe('orion page: total and order', () => {
     expect(rar(1)!.textContent).toBe('comune · 1 su 12');
     expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
     expect(rar(2)!.textContent).toBe('rarissima · 1 su 63');
-    expect(rar(2)!.getAttribute('title')).toBe('Circa 1 offerta dello scanner su 63 è di questo tipo: 37 su 2.327 offerte, contate in 358 scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.');
+    expect(rar(2)!.getAttribute('title')).toBe('Circa 1 offerta dello scanner su 63 è di questo tipo: 37 su 2.327 offerte, contate in 358 scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.\nRarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities (https://www.ogameutilities.it/Ogame-Orion/)');
+    // The source credited under the lithium box, with a link to it in a new tab.
+    const credit = document.querySelector('.fut-or-box .fut-or-credit')!;
+    expect(credit.textContent).toBe('Rarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities');
+    expect(credit.querySelector('a')!.getAttribute('href')).toBe('https://www.ogameutilities.it/Ogame-Orion/');
+    expect(credit.querySelector('a')!.getAttribute('rel')).toBe('noopener noreferrer');
     // Rarest first; the renamed mission last, saying why.
     select.value = 'rarity';
     select.dispatchEvent(new Event('change'));

@@ -3441,6 +3441,7 @@
     "orion.rarityHint": "Circa 1 offerta dello scanner su {n} è di questo tipo: {count} su {offers} offerte, contate in {scans} scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.",
     "orion.rarityUnknown": "rarità sconosciuta",
     "orion.rarityUnknownHint": "Il nome sulla carta non è un tipo di missione conosciuto: la missione è stata rinominata, oppure il tipo non è ancora noto in questa lingua.",
+    "orion.rarityCredit": "Rarità dei tipi di missione: dati della «Simulazione scansioni» di",
     "orion.sort.metal": "Metallo per litio",
     "orion.sort.crystal": "Cristallo per litio",
     "orion.sort.deuterium": "Deuterio per litio",
@@ -4893,6 +4894,7 @@
     "orion.rarityHint": "About 1 scanner offer in {n} is of this type: {count} of {offers} offers, counted in {scans} scans at the maximum scanner level. At lower levels the rarest missions may never come out.",
     "orion.rarityUnknown": "rarity unknown",
     "orion.rarityUnknownHint": "The name on the card is not a known mission type: the mission was renamed, or the type is not known yet in this language.",
+    "orion.rarityCredit": "Mission type rarity: data from the «Scan simulation» by",
     "orion.sort.metal": "Metal per lithium",
     "orion.sort.crystal": "Crystal per lithium",
     "orion.sort.deuterium": "Deuterium per lithium",
@@ -6345,6 +6347,7 @@
     "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type : {count} sur {offers} offres, comptées sur {scans} scans au niveau maximal du scanner. À des niveaux plus bas, les missions les plus rares peuvent ne jamais sortir.",
     "orion.rarityUnknown": "rareté inconnue",
     "orion.rarityUnknownHint": "Le nom sur la carte n’est pas un type de mission connu : la mission a été renommée, ou le type n’est pas encore connu dans cette langue.",
+    "orion.rarityCredit": "Rareté des types de mission : données de la « Simulation des scans » de",
     "orion.sort.metal": "Métal par lithium",
     "orion.sort.crystal": "Cristal par lithium",
     "orion.sort.deuterium": "Deutérium par lithium",
@@ -7797,6 +7800,7 @@
     "orion.rarityHint": "Etwa 1 von {n} Scanner-Angeboten ist von diesem Typ: {count} von {offers} Angeboten, gezählt in {scans} Scans auf der höchsten Scannerstufe. Auf niedrigeren Stufen kommen die seltensten Missionen eventuell nie vor.",
     "orion.rarityUnknown": "Seltenheit unbekannt",
     "orion.rarityUnknownHint": "Der Name auf der Karte ist kein bekannter Missionstyp: Die Mission wurde umbenannt, oder der Typ ist in dieser Sprache noch nicht bekannt.",
+    "orion.rarityCredit": "Seltenheit der Missionstypen: Daten aus der «Scan-Simulation» von",
     "orion.sort.metal": "Metall pro Lithium",
     "orion.sort.crystal": "Kristall pro Lithium",
     "orion.sort.deuterium": "Deuterium pro Lithium",
@@ -27204,6 +27208,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/data/orion-rarity.ts
+  var RARITY_SOURCE = { name: "OGame Utilities", url: "https://www.ogameutilities.it/Ogame-Orion/" };
   var OFFERS = 2327;
   var SCANS = 358;
   var TYPES = [
@@ -27338,6 +27343,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-credit { margin: 6px 0 0; font-size: 10px; line-height: 14px; color: var(--dim); }
+.fut-or-credit a { color: var(--mute); text-decoration: underline; }
+.fut-or-credit a:hover { color: var(--hi); }
 ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-facts .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(" ")}
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
@@ -27636,7 +27644,8 @@ ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-facts .fut-or-rar-${k} {
         const rarity = (cls = "") => {
           if (!rar) return;
           const x = h7(doc, "span", `fut-or-rar fut-or-rar-${rar.tier}${cls}`, t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: groupInt(rar.oneIn, locale) }));
-          x.title = t("orion.rarityHint", { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS });
+          x.title = `${t("orion.rarityHint", { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS })}
+${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
           facts.append(x);
         };
         if (by === "rarity") {
@@ -27846,6 +27855,13 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         }
         box.append(rows);
       }
+      const credit = h7(doc, "p", "fut-or-credit", `${t("orion.rarityCredit")} `);
+      const link = h7(doc, "a", "", RARITY_SOURCE.name);
+      link.href = RARITY_SOURCE.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      credit.append(link);
+      box.append(credit);
       holder.before(box);
       if (!scanner && missions) {
         const sum = missionsBox();

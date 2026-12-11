@@ -1352,6 +1352,7 @@
   "orion.rarityHint": "About 1 scanner offer in {n} is of this type: {count} of {offers} offers, counted in {scans} scans at the maximum scanner level. At lower levels the rarest missions may never come out.",
   "orion.rarityUnknown": "rarity unknown",
   "orion.rarityUnknownHint": "The name on the card is not a known mission type: the mission was renamed, or the type is not known yet in this language.",
+  "orion.rarityCredit": "Mission type rarity: data from the «Scan simulation» by",
   "orion.sort.metal": "Metal per lithium",
   "orion.sort.crystal": "Crystal per lithium",
   "orion.sort.deuterium": "Deuterium per lithium",

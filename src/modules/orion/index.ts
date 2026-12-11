@@ -25,7 +25,7 @@ import {
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { OFFERS, rarityOf, SCANS } from '../../data/orion-rarity';
+import { OFFERS, RARITY_SOURCE, rarityOf, SCANS } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -142,6 +142,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-credit { margin: 6px 0 0; font-size: 10px; line-height: 14px; color: var(--dim); }
+.fut-or-credit a { color: var(--mute); text-decoration: underline; }
+.fut-or-credit a:hover { color: var(--hi); }
 ${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-facts .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(' ')}
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
@@ -499,7 +502,7 @@ export function watchOrion(o: OrionOptions): void {
       const rarity = (cls = '') => {
         if (!rar) return;
         const x = h(doc, 'span', `fut-or-rar fut-or-rar-${rar.tier}${cls}`, t('orion.rarity', { tier: t(`orion.rarity.${rar.tier}`), n: groupInt(rar.oneIn, locale) }));
-        x.title = t('orion.rarityHint', { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS });
+        x.title = `${t('orion.rarityHint', { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS })}\n${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
         facts.append(x);
       };
       // The figure the cards are ordered by, when it is not the main one: what put this card here, first.
@@ -736,6 +739,14 @@ export function watchOrion(o: OrionOptions): void {
       }
       box.append(rows);
     }
+    // Where the rarity on the cards comes from, with a link to it (Nicola, 2026-12-11: a friend's tool).
+    const credit = h(doc, 'p', 'fut-or-credit', `${t('orion.rarityCredit')} `);
+    const link = h(doc, 'a', '', RARITY_SOURCE.name);
+    link.href = RARITY_SOURCE.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    credit.append(link);
+    box.append(credit);
     // Before the list, not inside it: the game owns that container.
     holder.before(box);
     // The missions tab: what all the missions under way are worth, whole.

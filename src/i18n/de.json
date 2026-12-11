@@ -1352,6 +1352,7 @@
   "orion.rarityHint": "Etwa 1 von {n} Scanner-Angeboten ist von diesem Typ: {count} von {offers} Angeboten, gezählt in {scans} Scans auf der höchsten Scannerstufe. Auf niedrigeren Stufen kommen die seltensten Missionen eventuell nie vor.",
   "orion.rarityUnknown": "Seltenheit unbekannt",
   "orion.rarityUnknownHint": "Der Name auf der Karte ist kein bekannter Missionstyp: Die Mission wurde umbenannt, oder der Typ ist in dieser Sprache noch nicht bekannt.",
+  "orion.rarityCredit": "Seltenheit der Missionstypen: Daten aus der «Scan-Simulation» von",
   "orion.sort.metal": "Metall pro Lithium",
   "orion.sort.crystal": "Kristall pro Lithium",
   "orion.sort.deuterium": "Deuterium pro Lithium",

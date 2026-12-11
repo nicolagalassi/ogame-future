@@ -10,6 +10,9 @@
  * name, a renamed mission or another language gives no rarity.
  */
 
+/** The tool the counts come from (a friend's, credited with a link on the Orion page: Nicola, 2026-12-11). */
+export const RARITY_SOURCE = { name: 'OGame Utilities', url: 'https://www.ogameutilities.it/Ogame-Orion/' } as const;
+
 export const OFFERS = 2_327;
 export const SCANS = 358;
 
