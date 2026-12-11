@@ -100,12 +100,17 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-fold[aria-pressed="true"] { color: var(--mute); }
 .fut-or-box.folded .fut-or-head { margin-bottom: 0; }
 @media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint('tile', 55)}; } }
+.fut-or-fold { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease; }
+.fut-or-fold:active { transform: scale(0.96); }
 .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
-/* The lithium in one line: the figures in bold, their words muted, dots between them; the free lithium bigger. */
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; color: var(--mute); }
-.fut-or-k + .fut-or-k::before { content: "·"; margin: 0 8px; color: var(--dim); }
-.fut-or-k b { color: var(--hi); font-weight: 700; }
+/* The lithium in one line: the figures before their muted words, dots between them; the free lithium leads.
+   As the cards' facts: every item after a dot of a fixed width, the strip of the first one cut off, so a wrapped
+   line never starts with a dot. */
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
+.fut-or-k::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
+.fut-or-k b { color: var(--hi); font-weight: 400; }
+.fut-or-k.main b, .fut-or-k.ok b, .fut-or-k.warn b { font-weight: 700; }
 .fut-or-k.main b { font-size: 16px; line-height: 20px; }
 .fut-or-k.neg b { color: var(--neg); } .fut-or-k.ok b { color: var(--ok); } .fut-or-k.warn b { color: var(--warn); }
 .fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
@@ -128,7 +133,7 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 @media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { border-color: ${tint('tile', 55)}; } }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A card, compact (many missions at a glance): value and facts on one line, the mission's rewards in chips under it. */
-.fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 5px; padding: 7px 12px; }
+.fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
 .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 16px; line-height: 20px; }
@@ -141,15 +146,15 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
-.fut-or-credit { margin: 6px 0 0; font-size: 10px; line-height: 14px; color: var(--dim); }
+.fut-or-credit { margin: 8px 0 0; font-size: 11px; line-height: 16px; color: var(--dim); }
 .fut-or-credit a { color: var(--mute); text-decoration: underline; }
-.fut-or-credit a:hover { color: var(--hi); }
+@media (hover: hover) and (pointer: fine) { .fut-or-credit a:hover { color: var(--hi); } }
 /* The rarity closes the value's line, on the right: four pips, as many filled as the type is rare, in the colour
    of its level (grey, blue, purple as the game's rarities, gold above them); the odds in the tooltip. */
 .fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
-.fut-or-top > .fut-or-pips { display: inline-flex; align-items: center; gap: 5px; align-self: center; height: 20px; padding: 0 2px; }
+.fut-or-top > .fut-or-pips { display: inline-flex; align-items: center; gap: 6px; align-self: center; height: 20px; padding: 0 2px; }
 .fut-or-pips i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.4; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
@@ -167,25 +172,29 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
 .fut-or-grid .fut-or-chip, .fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { min-height: 20px; }
 .fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { display: inline-flex; align-items: center; }
-.fut-or-grid > .fut-or-line.fut-or-now { grid-column: auto; padding-top: 0; border-top: 0; gap: 3px 10px; }
+.fut-or-grid > .fut-or-line.fut-or-now { grid-column: auto; padding-top: 0; border-top: 0; gap: 4px 10px; }
 .fut-or-now > b { color: var(--hi); }
 .fut-or-chip.fut-or-ship { gap: 4px; color: var(--hi); }
 .fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
 .fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
 .fut-or-chip small { margin-left: 2px; }
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
-.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
+.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -12px; clip-path: inset(-4px -100vw -4px 12px); }
+/* The gap before each chip is its own margin, cut off at the start of a line (as the facts' dots): so the cost's
+   divider, drawn in that gap, never starts a wrapped line. */
+.fut-or-chips > * { margin-left: 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
 .fut-or-chip.neg { color: var(--neg); }
 .fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-chip svg { flex: none; }
 .fut-or-chip small { font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-chip.fut-or-li.neg { padding-left: 12px; border-left: 1px solid ${tint('tile', 25)}; }
+.fut-or-chip.fut-or-li.neg { position: relative; }
+.fut-or-chip.fut-or-li.neg::before { content: ""; position: absolute; left: -7px; top: 2px; bottom: 2px; width: 1px; background: ${tint('tile', 25)}; }
 .fut-or-chips .fut-or-dim { color: var(--mute); font-weight: 400; }
 .fut-or-chips .fut-or-wait { margin-left: auto; }
-.fut-or-compact .fut-or-line { padding-top: 5px; }
+.fut-or-compact .fut-or-line { padding-top: 6px; }
 /* The missions under way, whole: their sum under the lithium box. */
-.fut-or.fut-or-sum { display: flex; flex-direction: column; gap: 5px; margin: -4px 0 10px; padding: 8px 14px; background: var(--bg); }
+.fut-or.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; background: var(--bg); }
 .fut-or-sum .fut-or-cap { flex-basis: auto; color: var(--hi); font-weight: 700; font-size: 11px; }
 .fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
@@ -774,7 +783,8 @@ export function watchOrion(o: OrionOptions): void {
     };
     if (scans) k(scans.count ? 'ok' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
     k(`main${free < 0 ? ' neg' : ''}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
-    k('', 'orion.lnHeld', { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t('orion.kHeldSub', { n: sorted.length })}`);
+    const one = sorted.length === 1 ? 'One' : '';
+    k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
     k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
     box.append(kline);
     // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the
