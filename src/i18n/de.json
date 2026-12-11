@@ -1025,7 +1025,7 @@
   "orion.nowCost": "für {v} Lithium",
   "orion.rowWhole": "Gesamt",
   "orion.rowNow": "Jetzt",
-  "orion.prodHours": "= {h} Produktion",
+  "orion.prodHours": "{h} Produktion",
   "orion.cargoNeed": "Lieferung: nur Transporter, mit mindestens der Kapazität der ankommenden Flotte. Die größte: {cap} (Welle {wave}) ≈ {lc} große oder {sc} kleine Transporter",
   "orion.cargoHint": "Kapazität der ankommenden NPC-Flotten (Grundkapazität ihrer Schiffe, mit Bonus), aus den Wellendaten; deine Transporter mit der Kapazität von der Flottenseite. Kriegsschiffe in der Flotte = keine Belohnung.",
   "orion.waveN": "Welle {n}",

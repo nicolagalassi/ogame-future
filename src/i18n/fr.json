@@ -1025,7 +1025,7 @@
   "orion.nowCost": "pour {v} de lithium",
   "orion.rowWhole": "Entière",
   "orion.rowNow": "Maintenant",
-  "orion.prodHours": "= {h} de production",
+  "orion.prodHours": "{h} de production",
   "orion.cargoNeed": "Livraison : uniquement des transporteurs, avec au moins la capacité de la flotte entrante. La plus grande : {cap} (vague {wave}) ≈ {lc} grands ou {sc} petits transporteurs",
   "orion.cargoHint": "Capacité des flottes PNJ entrantes (capacité de base de leurs vaisseaux, avec leur bonus), d’après les données de la vague ; tes transporteurs à la capacité lue sur la page flotte. Vaisseaux de guerre dans la flotte = aucune récompense.",
   "orion.waveN": "Vague {n}",

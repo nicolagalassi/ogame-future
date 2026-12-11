@@ -198,7 +198,7 @@ describe('orion page: total and order', () => {
     expect(now.firstElementChild!.textContent).toBe('≈198M MSU');
     expect([...now.querySelectorAll('.fut-or-ship')].map((x) => [x.querySelector('img')!.getAttribute('alt'), x.textContent])).toEqual([['Caccia Leggero', '39.797'], ['Cargo Leggero', '3.716']]);
     // The redemption's production hours with its lithium cost, not in the line above.
-    expect(card.querySelector('.fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M= 1d 23h di produzione');
+    expect(card.querySelector('.fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M1d 23h di produzione');
     expect(card.querySelector('.fut-or-facts')!.textContent).not.toContain('riscatto');
     expect(document.querySelector('.anomalyMission .fut-or-risk')).toBeNull();
     // The missions' total values it too: no mission left unvalued.

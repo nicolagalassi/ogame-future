@@ -3114,7 +3114,7 @@
     "orion.nowCost": "per {v} di litio",
     "orion.rowWhole": "Intera",
     "orion.rowNow": "Ora",
-    "orion.prodHours": "= {h} di produzione",
+    "orion.prodHours": "{h} di produzione",
     "orion.cargoNeed": "Consegna: solo cargo, con capacità almeno pari alla flotta in arrivo. La più grande: {cap} (ondata {wave}) ≈ {lc} cargo pesanti o {sc} cargo leggeri",
     "orion.cargoHint": "Capacità delle flotte NPC in arrivo (capacità base delle loro navi, col loro bonus), dai dati dell’ondata; i cargo del giocatore con la capacità letta dalla pagina flotta. Navi da guerra nella flotta = nessuna ricompensa.",
     "orion.waveN": "Ondata {n}",
@@ -4568,7 +4568,7 @@
     "orion.nowCost": "for {v} lithium",
     "orion.rowWhole": "Whole",
     "orion.rowNow": "Now",
-    "orion.prodHours": "= {h} of production",
+    "orion.prodHours": "{h} of production",
     "orion.cargoNeed": "Delivery: cargo ships only, with at least the incoming fleet’s capacity. The largest: {cap} (wave {wave}) ≈ {lc} large or {sc} small cargoes",
     "orion.cargoHint": "Capacity of the incoming NPC fleets (their ships’ base capacity, with their bonus), from the wave data; the player’s cargoes at the capacity read on the fleet page. Warships in the fleet = no reward.",
     "orion.waveN": "Wave {n}",
@@ -6022,7 +6022,7 @@
     "orion.nowCost": "pour {v} de lithium",
     "orion.rowWhole": "Entière",
     "orion.rowNow": "Maintenant",
-    "orion.prodHours": "= {h} de production",
+    "orion.prodHours": "{h} de production",
     "orion.cargoNeed": "Livraison : uniquement des transporteurs, avec au moins la capacité de la flotte entrante. La plus grande : {cap} (vague {wave}) ≈ {lc} grands ou {sc} petits transporteurs",
     "orion.cargoHint": "Capacité des flottes PNJ entrantes (capacité de base de leurs vaisseaux, avec leur bonus), d’après les données de la vague ; tes transporteurs à la capacité lue sur la page flotte. Vaisseaux de guerre dans la flotte = aucune récompense.",
     "orion.waveN": "Vague {n}",
@@ -7476,7 +7476,7 @@
     "orion.nowCost": "für {v} Lithium",
     "orion.rowWhole": "Gesamt",
     "orion.rowNow": "Jetzt",
-    "orion.prodHours": "= {h} Produktion",
+    "orion.prodHours": "{h} Produktion",
     "orion.cargoNeed": "Lieferung: nur Transporter, mit mindestens der Kapazität der ankommenden Flotte. Die größte: {cap} (Welle {wave}) ≈ {lc} große oder {sc} kleine Transporter",
     "orion.cargoHint": "Kapazität der ankommenden NPC-Flotten (Grundkapazität ihrer Schiffe, mit Bonus), aus den Wellendaten; deine Transporter mit der Kapazität von der Flottenseite. Kriegsschiffe in der Flotte = keine Belohnung.",
     "orion.waveN": "Welle {n}",
@@ -27354,15 +27354,16 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(" ")}
-.fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-lbl { color: var(--mute); font-size: 11px; }
-.fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { min-height: 20px; align-items: center; }
+.fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
+.fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
+.fut-or-grid .fut-or-chip, .fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { min-height: 20px; }
+.fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { display: inline-flex; align-items: center; }
 .fut-or-grid > .fut-or-line.fut-or-now { grid-column: auto; padding-top: 0; border-top: 0; gap: 3px 10px; }
 .fut-or-now > b { color: var(--hi); }
-.fut-or-got { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
 .fut-or-chip.fut-or-ship { gap: 4px; color: var(--hi); }
 .fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
-.fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 9px; color: var(--mute); background: var(--tile); }
+.fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
 .fut-or-chip small { margin-left: 2px; }
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
@@ -27688,7 +27689,11 @@ ${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
           chips.append(...rewardChips(m.possible));
           if (m.totalCost) {
             const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(m.totalCost)}`, t("orion.redeemCost"));
-            if (!p.free && perHour > 0) cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+            if (!p.free && perHour > 0) {
+              cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+              cost.title = `${t("orion.redeemCost")}
+${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
+            }
             chips.append(cost);
           }
           if (chips.childNodes.length) row2(t("orion.rowWhole"), chips);
@@ -27696,10 +27701,9 @@ ${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
           if (m.cost || msu(m.rewards) || m.rewards.lithium) {
             if (ready) now.append(h7(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
             if (m.cost) now.append(h7(doc, "span", "fut-or-dim", t("orion.nowCost", { v: fmt(m.cost) })));
-            const got = h7(doc, "span", "fut-or-got");
             for (const k of ["metal", "crystal", "deuterium"])
-              if (m.rewards[k]) got.append(chip2(`fut-or-${k[0]}`, svg2(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
-            if (m.rewards.lithium) got.append(chip2("fut-or-li", lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t("orion.lithiumBack")));
+              if (m.rewards[k]) now.append(chip2(`fut-or-${k[0]}`, svg2(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
+            if (m.rewards.lithium) now.append(chip2("fut-or-li", lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t("orion.lithiumBack")));
             const rest = [];
             for (const text of m.rewards.other) {
               const ship = shipOf?.(text);
@@ -27707,12 +27711,11 @@ ${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
                 rest.push(text);
                 continue;
               }
-              const name = text.replace(/\s*[\d.,' ]+$/, "");
+              const name = splitCount(text)?.[0] ?? text;
               const x = chip2("fut-or-ship", shipIcon(doc, ship.id, name, "fut-or-pic"), groupInt(ship.n, locale), name);
-              got.append(x);
+              now.append(x);
             }
-            if (rest.length) got.append(chip2("note", null, rest.join(", "), t("orion.notCountedHint")));
-            if (got.childNodes.length) now.append(got);
+            if (rest.length) now.append(chip2("note", null, rest.join(", "), t("orion.notCountedHint")));
           } else now.append(h7(doc, "span", "fut-or-dim fut-or-wait", t("orion.waitingShort")));
           row2(t("orion.rowNow"), now);
           box.append(grid2);

@@ -8,6 +8,8 @@
  * COMPLIANCE (AGENTS.md):
  * - §1.1/§1.2 display only: it neither scans, discovers nor redeems. The Discover and collect clicks
  *   are only READ by capture listeners, never stopped, delayed, changed or repeated.
+ * - The ships ready on a mission are shown with the game's own pictures (data/ship-icons.ts, its CDN), as the
+ *   inbox and the dashboard do: images the page loads, no data sent.
  * - §1.3/§4 no request to the server: everything is read from the tabs the player opened; a DOM-only
  *   observer follows the game redrawing them.
  * - §4.2 no cp=, no planet switching. §1.4 no alarm or notification. §1.9 data stays in this browser.
@@ -22,7 +24,7 @@ import { shipIcon } from '../../data/ship-icons';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, splitCount, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -152,15 +154,17 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 ${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(' ')}
 /* A mission: under the value, two rows with their label in a narrow column (the whole mission, then now). */
-.fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-lbl { color: var(--mute); font-size: 11px; }
-.fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { min-height: 20px; align-items: center; }
+.fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
+/* Each wrapped line of a row is 20px high, so the label sits on the first one however many there are. */
+.fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
+.fut-or-grid .fut-or-chip, .fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { min-height: 20px; }
+.fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { display: inline-flex; align-items: center; }
 .fut-or-grid > .fut-or-line.fut-or-now { grid-column: auto; padding-top: 0; border-top: 0; gap: 3px 10px; }
 .fut-or-now > b { color: var(--hi); }
-.fut-or-got { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
 .fut-or-chip.fut-or-ship { gap: 4px; color: var(--hi); }
 .fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
-.fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 9px; color: var(--mute); background: var(--tile); }
+.fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
 .fut-or-chip small { margin-left: 2px; }
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
@@ -552,7 +556,11 @@ export function watchOrion(o: OrionOptions): void {
         chips.append(...rewardChips(m.possible));
         if (m.totalCost) {
           const cost = chip('fut-or-li neg', lithiumIcon(), `−${fmt(m.totalCost)}`, t('orion.redeemCost'));
-          if (!p.free && perHour > 0) cost.append(h(doc, 'small', '', t('orion.prodHours', { h: hoursText(p.hours) })));
+          // The hours are the redemption net of the lithium it gives back (profit), as the tooltip says.
+          if (!p.free && perHour > 0) {
+            cost.append(h(doc, 'small', '', t('orion.prodHours', { h: hoursText(p.hours) })));
+            cost.title = `${t('orion.redeemCost')}\n${t('orion.redeemHours', { h: hoursText(p.hours) })}`;
+          }
           chips.append(cost);
         }
         // A completed mission has no details left (nothing expected, no total): no empty row.
@@ -562,10 +570,10 @@ export function watchOrion(o: OrionOptions): void {
           // Its value first, as on the line above; then what makes it up, the ships as the game's pictures.
           if (ready) now.append(h(doc, 'b', '', t('orion.nowMsu', { v: fmt(ready.now) })));
           if (m.cost) now.append(h(doc, 'span', 'fut-or-dim', t('orion.nowCost', { v: fmt(m.cost) })));
-          const got = h(doc, 'span', 'fut-or-got');
+          // Every item in the row itself, so a long list wraps item after item under the label's first line.
           for (const k of ['metal', 'crystal', 'deuterium'] as const)
-            if (m.rewards[k]) got.append(chip(`fut-or-${k[0]}`, svg(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
-          if (m.rewards.lithium) got.append(chip('fut-or-li', lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t('orion.lithiumBack')));
+            if (m.rewards[k]) now.append(chip(`fut-or-${k[0]}`, svg(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
+          if (m.rewards.lithium) now.append(chip('fut-or-li', lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t('orion.lithiumBack')));
           const rest: string[] = [];
           for (const text of m.rewards.other) {
             const ship = shipOf?.(text);
@@ -573,12 +581,11 @@ export function watchOrion(o: OrionOptions): void {
               rest.push(text);
               continue;
             }
-            const name = text.replace(/\s*[\d.,' ]+$/, '');
+            const name = splitCount(text)?.[0] ?? text;
             const x = chip('fut-or-ship', shipIcon(doc, ship.id, name, 'fut-or-pic'), groupInt(ship.n, locale), name);
-            got.append(x);
+            now.append(x);
           }
-          if (rest.length) got.append(chip('note', null, rest.join(', '), t('orion.notCountedHint')));
-          if (got.childNodes.length) now.append(got);
+          if (rest.length) now.append(chip('note', null, rest.join(', '), t('orion.notCountedHint')));
         } else now.append(h(doc, 'span', 'fut-or-dim fut-or-wait', t('orion.waitingShort')));
         row(t('orion.rowNow'), now);
         box.append(grid);
