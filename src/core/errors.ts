@@ -31,23 +31,54 @@ export interface LoggedError {
 
 // Module state with names of their own: the bundle shares one scope, and a common name (`list`, `store`) would make
 // the bundler rename hundreds of other variables, which costs bytes under the size ceiling (CONSTRAINTS.md).
-let errList: LoggedError[] = [];
+/** This page load's own errors; the store holds every tab's and every earlier page's. */
+let errMine: LoggedError[] = [];
 let errStore: Store | null = null;
 let errContext = { page: '', version: '' };
 let errWritten = 0;
+let errDirty = false;
+/** Errors the log itself could not keep (a storage refusing, an error that cannot be printed). */
+let errDropped = 0;
+/** A new error is written at most once a second, the same one again once every 10 seconds; the rest on `pagehide`. */
+const NEW_GAP = 1000;
 
-/** Every address cut to its file name: `https://x/game/index.php?page=ingame&cp=1` → `index.php`, `chrome-extension://a/future.js:12:3` → `future.js:12:3`. */
-export function cutAddresses(text: string): string {
-  return text.replace(/[a-z][\w+.-]*:\/\/[^\s)'"]+/g, (url) => {
-    const m = /([^/?#]*)(?:[?#].*?)?(:\d+:\d+)?$/.exec(url);
-    return `${m?.[1] ?? ''}${m?.[2] ?? ''}`;
-  });
+/**
+ * Every address cut to its file name (`https://x/game/index.php?page=ingame&cp=1` → `index.php`,
+ * `chrome-extension://a/future.js:12:3` → `future.js:12:3`), the values of id- and token-like pairs left in the text
+ * hidden (`cp=33624011` → `cp=…`), and the whole kept short: a message can carry a page's payload.
+ */
+export function cutAddresses(text: string, max = 300): string {
+  return text
+    .replace(/(?:[a-z][\w+.-]*:)?\/\/[^\s)'"]+/gi, (url) => {
+      const m = /([^/?#]*)(?:[?#].*?)?(:\d+:\d+)?$/.exec(url);
+      return `${m?.[1] ?? ''}${m?.[2] ?? ''}`;
+    })
+    .replace(/\b(cp|id|token|key|sid|session\w*|hash\w*)=[^\s&)'"]*/gi, '$1=…')
+    .slice(0, max);
 }
 
-function errSave(now: number, force: boolean): void {
-  if (!errStore || (!force && now - errWritten < WRITE_GAP)) return;
+const sameError = (a: LoggedError, b: LoggedError) => a.where === b.where && a.message === b.message;
+
+/**
+ * `mine` written over `kept`: one entry per part and message, the latest time and the highest count (a count can
+ * come from another tab or an earlier page; summing them would count twice on every write).
+ */
+function errJoin(kept: unknown, mine: LoggedError[]): LoggedError[] {
+  const out = Array.isArray(kept) ? [...(kept as LoggedError[])] : [];
+  for (const e of mine) {
+    const i = out.findIndex((k) => sameError(k, e));
+    if (i < 0) out.push(e);
+    else out[i] = { ...e, at: Math.max(e.at, out[i]!.at), count: Math.max(e.count, out[i]!.count) };
+  }
+  return out.sort((a, b) => a.at - b.at).slice(-ERRORS_MAX);
+}
+
+/** Read again before writing: another tab may have written, or cleared, since this page opened. */
+function errSave(now: number, gap: number): void {
+  if (!errStore || !errDirty || now - errWritten < gap) return;
   errWritten = now;
-  errStore.set(ERRORS_KEY, errList);
+  errDirty = false;
+  errStore.set(ERRORS_KEY, errJoin(errStore.get<unknown>(ERRORS_KEY, []), errMine));
 }
 
 /**
@@ -55,39 +86,42 @@ function errSave(now: number, force: boolean): void {
  * inside `safely`'s catch, and an error here would stop every part mounted after the broken one.
  */
 export function recordError(where: string, error: unknown, now = Date.now()): void {
-  console.warn('[Future]', where, error);
   try {
+    console.warn('[Future]', where, error);
     const message = cutAddresses(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-    const same = errList.find((e) => e.where === where && e.message === message);
+    errDirty = true;
+    const same = errMine.find((e) => e.where === where && e.message === message);
     if (same) {
       same.count++;
       same.at = now;
-      errSave(now, false);
+      errSave(now, WRITE_GAP);
       return;
     }
-    const frames = error instanceof Error && error.stack ? cutAddresses(error.stack).split('\n').map((l) => l.trim()) : [];
+    const frames = error instanceof Error && error.stack ? error.stack.split('\n').map((l) => cutAddresses(l.trim(), 200)) : [];
     // Chrome starts the stack with the message, already on a line of its own; Firefox does not.
     if (frames[0] === message) frames.shift();
-    const stack = frames.slice(0, 5).join('\n');
-    errList = [...errList, { at: now, where, message, stack, page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
-    errSave(now, true);
+    errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join('\n'), page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
+    errSave(now, NEW_GAP);
   } catch (failed) {
-    console.warn('[Future] the error log failed', failed);
+    // Nothing safer is left to report it with: counted, and shown at the top of the report.
+    errDropped++;
   }
 }
 
-/** Once the storage is open: the errors kept before join the ones of this page load, and new ones are written. */
+/** Once the storage is open: the errors of this page load so far get the page and version, and are written. */
 export function attachErrors(shared: Store, ctx: { page: string; version: string }, now = Date.now()): void {
   errContext = ctx;
-  const fresh = errList.length;
-  for (const e of errList) {
+  for (const e of errMine) {
     e.page ||= ctx.page;
     e.version ||= ctx.version;
   }
-  const kept = shared.get<LoggedError[]>(ERRORS_KEY, []);
   errStore = shared;
-  errList = [...(Array.isArray(kept) ? kept : []), ...errList].slice(-ERRORS_MAX);
-  if (fresh) errSave(now, true);
+  errSave(now, 0);
+}
+
+/** On `pagehide`: what the gaps held back. */
+export function flushErrors(now = Date.now()): void {
+  errSave(now, 0);
 }
 
 /** Future's version on this page, as the storage gave it (Settings shows it where a bug report looks for it). */
@@ -95,34 +129,38 @@ export function loggedVersion(): string {
   return errContext.version;
 }
 
-/** The errors kept, newest last. */
+/** Every error kept on this device (all tabs and pages) with this page's not yet written, newest last. */
 export function loggedErrors(): readonly LoggedError[] {
-  return errList;
+  return errJoin(errStore?.get<unknown>(ERRORS_KEY, []) ?? [], errMine);
 }
 
 export function clearErrors(): void {
-  errList = [];
+  errMine = [];
+  errDirty = false;
   errStore?.set(ERRORS_KEY, []);
 }
 
 /** The text shown in Settings and put on the clipboard by «Copy»: Future's version, the browser, every error newest first. */
 export function errorsReport(userAgent: string, locale: string): string {
-  const lines = [`Future ${errContext.version || '?'} · ${userAgent}`];
-  for (const e of [...errList].reverse()) {
+  const lines = [`Future ${errContext.version || '?'} · ${userAgent}${errDropped ? ` · ${errDropped} not logged` : ''}`];
+  for (const e of [...loggedErrors()].reverse()) {
     lines.push('', `${new Date(e.at).toLocaleString(locale)} · ${e.where} · ${e.page || '?'} · ${e.version || '?'}${e.count > 1 ? ` · ×${e.count}` : ''}`, e.message);
     if (e.stack) lines.push(e.stack);
   }
   return lines.join('\n');
 }
 
+/** The file of one stack frame (V8: `at x (url:1:2)` or `at url:1:2`, Firefox: `x@url:1:2`). */
+const frameFile = (line: string) => /(?:\(|@|at )([^\s()@]+?):\d+:\d+\)?$/.exec(line.trim())?.[1] ?? null;
+
 /**
- * The file Future runs from, read from the first frame of a stack (V8: `at x (url:1:2)`, Firefox: `x@url:1:2`).
- * Only a real address or a `.js` name: a script run through eval shows `<anonymous>`, which would match any stack.
+ * The file Future runs from, read from the first frame of a stack. Only a real address or a `.js` name: a script
+ * run through eval shows `<anonymous>`, which would match any stack.
  */
 export function scriptFile(stack: string | undefined): string | null {
   for (const line of (stack ?? '').split('\n')) {
-    const m = /(?:\(|@|at )([^\s()@]+?):\d+:\d+\)?$/.exec(line.trim());
-    if (m) return m[1]!.includes('://') || m[1]!.endsWith('.js') ? m[1]! : null;
+    const file = frameFile(line);
+    if (file) return file.includes('://') || file.endsWith('.js') ? file : null;
   }
   return null;
 }
@@ -134,7 +172,8 @@ export function scriptFile(stack: string | undefined): string | null {
  */
 export function listenForErrors(win: Window, self: string | null): void {
   if (!self || self.startsWith(win.location.origin)) return;
-  const ours = (error: unknown, file = '') => file === self || (error instanceof Error && !!error.stack?.includes(self));
+  // Frame by frame, the whole file name: a game script whose address only contains Future's name is not Future's.
+  const ours = (error: unknown, file = '') => file === self || (error instanceof Error && !!error.stack?.split('\n').some((l) => frameFile(l) === self));
   win.addEventListener('error', (e) => {
     if (ours(e.error, e.filename)) recordError('page', e.error ?? e.message);
   });

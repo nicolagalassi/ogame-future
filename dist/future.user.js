@@ -927,81 +927,97 @@
   var ERRORS_KEY = "errors";
   var ERRORS_MAX = 20;
   var WRITE_GAP = 1e4;
-  var errList = [];
+  var errMine = [];
   var errStore = null;
   var errContext = { page: "", version: "" };
   var errWritten = 0;
-  function cutAddresses(text) {
-    return text.replace(/[a-z][\w+.-]*:\/\/[^\s)'"]+/g, (url) => {
+  var errDirty = false;
+  var errDropped = 0;
+  var NEW_GAP = 1e3;
+  function cutAddresses(text, max = 300) {
+    return text.replace(/(?:[a-z][\w+.-]*:)?\/\/[^\s)'"]+/gi, (url) => {
       const m = /([^/?#]*)(?:[?#].*?)?(:\d+:\d+)?$/.exec(url);
       return `${m?.[1] ?? ""}${m?.[2] ?? ""}`;
-    });
+    }).replace(/\b(cp|id|token|key|sid|session\w*|hash\w*)=[^\s&)'"]*/gi, "$1=…").slice(0, max);
   }
-  function errSave(now, force) {
-    if (!errStore || !force && now - errWritten < WRITE_GAP) return;
+  var sameError = (a, b) => a.where === b.where && a.message === b.message;
+  function errJoin(kept, mine) {
+    const out = Array.isArray(kept) ? [...kept] : [];
+    for (const e of mine) {
+      const i = out.findIndex((k) => sameError(k, e));
+      if (i < 0) out.push(e);
+      else out[i] = { ...e, at: Math.max(e.at, out[i].at), count: Math.max(e.count, out[i].count) };
+    }
+    return out.sort((a, b) => a.at - b.at).slice(-ERRORS_MAX);
+  }
+  function errSave(now, gap) {
+    if (!errStore || !errDirty || now - errWritten < gap) return;
     errWritten = now;
-    errStore.set(ERRORS_KEY, errList);
+    errDirty = false;
+    errStore.set(ERRORS_KEY, errJoin(errStore.get(ERRORS_KEY, []), errMine));
   }
   function recordError(where, error, now = Date.now()) {
-    console.warn("[Future]", where, error);
     try {
+      console.warn("[Future]", where, error);
       const message = cutAddresses(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-      const same = errList.find((e) => e.where === where && e.message === message);
+      errDirty = true;
+      const same = errMine.find((e) => e.where === where && e.message === message);
       if (same) {
         same.count++;
         same.at = now;
-        errSave(now, false);
+        errSave(now, WRITE_GAP);
         return;
       }
-      const frames = error instanceof Error && error.stack ? cutAddresses(error.stack).split("\n").map((l) => l.trim()) : [];
+      const frames = error instanceof Error && error.stack ? error.stack.split("\n").map((l) => cutAddresses(l.trim(), 200)) : [];
       if (frames[0] === message) frames.shift();
-      const stack = frames.slice(0, 5).join("\n");
-      errList = [...errList, { at: now, where, message, stack, page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
-      errSave(now, true);
+      errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join("\n"), page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
+      errSave(now, NEW_GAP);
     } catch (failed) {
-      console.warn("[Future] the error log failed", failed);
+      errDropped++;
     }
   }
   function attachErrors(shared, ctx, now = Date.now()) {
     errContext = ctx;
-    const fresh = errList.length;
-    for (const e of errList) {
+    for (const e of errMine) {
       e.page || (e.page = ctx.page);
       e.version || (e.version = ctx.version);
     }
-    const kept = shared.get(ERRORS_KEY, []);
     errStore = shared;
-    errList = [...Array.isArray(kept) ? kept : [], ...errList].slice(-ERRORS_MAX);
-    if (fresh) errSave(now, true);
+    errSave(now, 0);
+  }
+  function flushErrors(now = Date.now()) {
+    errSave(now, 0);
   }
   function loggedVersion() {
     return errContext.version;
   }
   function loggedErrors() {
-    return errList;
+    return errJoin(errStore?.get(ERRORS_KEY, []) ?? [], errMine);
   }
   function clearErrors() {
-    errList = [];
+    errMine = [];
+    errDirty = false;
     errStore?.set(ERRORS_KEY, []);
   }
   function errorsReport(userAgent, locale) {
-    const lines = [`Future ${errContext.version || "?"} · ${userAgent}`];
-    for (const e of [...errList].reverse()) {
+    const lines = [`Future ${errContext.version || "?"} · ${userAgent}${errDropped ? ` · ${errDropped} not logged` : ""}`];
+    for (const e of [...loggedErrors()].reverse()) {
       lines.push("", `${new Date(e.at).toLocaleString(locale)} · ${e.where} · ${e.page || "?"} · ${e.version || "?"}${e.count > 1 ? ` · ×${e.count}` : ""}`, e.message);
       if (e.stack) lines.push(e.stack);
     }
     return lines.join("\n");
   }
+  var frameFile = (line) => /(?:\(|@|at )([^\s()@]+?):\d+:\d+\)?$/.exec(line.trim())?.[1] ?? null;
   function scriptFile(stack) {
     for (const line of (stack ?? "").split("\n")) {
-      const m = /(?:\(|@|at )([^\s()@]+?):\d+:\d+\)?$/.exec(line.trim());
-      if (m) return m[1].includes("://") || m[1].endsWith(".js") ? m[1] : null;
+      const file = frameFile(line);
+      if (file) return file.includes("://") || file.endsWith(".js") ? file : null;
     }
     return null;
   }
   function listenForErrors(win2, self) {
     if (!self || self.startsWith(win2.location.origin)) return;
-    const ours = (error, file = "") => file === self || error instanceof Error && !!error.stack?.includes(self);
+    const ours = (error, file = "") => file === self || error instanceof Error && !!error.stack?.split("\n").some((l) => frameFile(l) === self);
     win2.addEventListener("error", (e) => {
       if (ours(e.error, e.filename)) recordError("page", e.error ?? e.message);
     });
@@ -20439,9 +20455,11 @@ input.field { width: 190px; }
           const errors = loggedErrors();
           const report = errorsReport(navigator.userAgent, uiLang);
           const diag = buttons([[t("settings.diagCopy"), () => {
-            void navigator.clipboard.writeText(report).then(() => {
+            const copy = navigator.clipboard?.writeText(errorsReport(navigator.userAgent, uiLang)) ?? Promise.reject(new Error("no clipboard"));
+            void copy.then(() => {
               status = t("settings.diagCopied");
             }, () => {
+              status = "";
               diagOpen = true;
             }).finally(draw);
           }], [t("exp.clear"), () => {
@@ -27899,6 +27917,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const shared = new Store(opened2.kv, "future");
     const query = new URLSearchParams(location.search);
     attachErrors(shared, { page: query.get("component") ?? query.get("page") ?? "", version: opened2.version });
+    window.addEventListener("pagehide", () => flushErrors());
     const saved = shared.get(THEME_KEY, "plancia");
     let theme = isThemeId(saved) ? saved : "plancia";
     applyTheme(document, theme);

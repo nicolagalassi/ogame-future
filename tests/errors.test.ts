@@ -78,6 +78,70 @@ describe('error log', () => {
     expect(m.loggedErrors()[0]).toMatchObject({ message: 'Error: bad answer from api', stack: 'Error: bad\nat go (b.js:1:2)' });
   });
 
+  it('hides what a public report must not carry: addresses of any form, id- and token-like values, long payloads', () => {
+    expect(m.cutAddresses('fetch failed for //s1.ogame.gameforge.com/game/index.php?page=ingame&cp=33624011')).toBe('fetch failed for index.php');
+    expect(m.cutAddresses('HTTPS://host/x?token=abc')).toBe('x');
+    expect(m.cutAddresses('Bad request: page=ingame&cp=33624011&token=abc')).toBe('Bad request: page=ingame&cp=…&token=…');
+    expect(m.cutAddresses('/game/index.php?cp=1')).toBe('/game/index.php?cp=…');
+    expect(m.cutAddresses('x'.repeat(1000))).toHaveLength(300);
+  });
+
+  it('a write from another tab is kept, and an error of an earlier page cleared elsewhere does not come back', () => {
+    const store = shared();
+    const old = { at: 1, where: 'old', message: 'earlier page', stack: '', page: 'x', version: '0', count: 4 };
+    store.set(m.ERRORS_KEY, [old]);
+    m.attachErrors(store, { page: 'galaxy', version: '1' }, 10);
+    const other = { at: 20, where: 'tab', message: 'other tab', stack: '', page: 'y', version: '1', count: 1 };
+    store.set(m.ERRORS_KEY, [old, other]);
+    m.recordError('mine', 'this tab', 5000);
+    expect(store.get<{ message: string }[]>(m.ERRORS_KEY, []).map((e) => e.message)).toEqual(['earlier page', 'other tab', 'this tab']);
+    store.set(m.ERRORS_KEY, []); // «Clear» in another tab
+    m.recordError('mine', 'later', 7000);
+    expect(store.get<{ message: string }[]>(m.ERRORS_KEY, []).map((e) => e.message)).toEqual(['this tab', 'later']);
+    expect(m.loggedErrors().map((e) => e.message)).toEqual(['this tab', 'later']);
+  });
+
+  it('the same error seen in an earlier page is one entry, with the highest count', () => {
+    const store = shared();
+    store.set(m.ERRORS_KEY, [{ at: 1, where: 'boot', message: 'Error: early', stack: '', page: 'x', version: '0', count: 3 }]);
+    m.recordError('boot', new Error('early'), 100);
+    m.attachErrors(store, { page: 'overview', version: '1' }, 200);
+    expect(m.loggedErrors()).toHaveLength(1);
+    expect(m.loggedErrors()[0]).toMatchObject({ at: 100, count: 3 });
+  });
+
+  it('a burst of different errors is written once a second; what is held back goes on pagehide', () => {
+    const store = shared();
+    const set = vi.spyOn(store, 'set');
+    m.attachErrors(store, { page: '', version: '' }, 0);
+    for (let i = 0; i < 50; i++) m.recordError('observer', `Cannot read id ${i}`, 5000 + i);
+    expect(set).toHaveBeenCalledTimes(1);
+    m.flushErrors(5100);
+    expect(set).toHaveBeenCalledTimes(2);
+    expect(store.get<unknown[]>(m.ERRORS_KEY, [])).toHaveLength(m.ERRORS_MAX);
+  });
+
+  it('a console that throws costs the entry, never the parts mounted after: the report says how many were lost', () => {
+    vi.mocked(console.warn).mockImplementation(() => {
+      throw new Error('console broken');
+    });
+    m.attachErrors(shared(), { page: '', version: '9' });
+    expect(() => m.recordError('menu', new Error('boom'))).not.toThrow();
+    expect(m.errorsReport('UA', 'en-GB')).toBe('Future 9 · UA · 1 not logged');
+  });
+
+  it('a game script whose address only contains Future\'s file name is not Future\'s', () => {
+    m.attachErrors(shared(), { page: '', version: '' });
+    m.listenForErrors(window, 'future.user.js');
+    const game = new Error('game');
+    game.stack = 'Error: game\n    at g (https://cdn.example/js/future.user.js:1:1)';
+    window.dispatchEvent(new ErrorEvent('error', { error: game, filename: 'https://cdn.example/js/future.user.js' }));
+    const ours = new Error('ours');
+    ours.stack = 'Error: ours\n    at h (future.user.js:5:1)';
+    window.dispatchEvent(new ErrorEvent('error', { error: ours }));
+    expect(m.loggedErrors().map((e) => e.message)).toEqual(['Error: ours']);
+  });
+
   it('drops the stack\'s first line when it only repeats the message (Chrome)', () => {
     m.attachErrors(shared(), { page: '', version: '' });
     const e = new TypeError('x is null');

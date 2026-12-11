@@ -12,7 +12,7 @@ import { downloadBackup, importBackup } from './core/backup';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
 import { safely } from './core/safely';
-import { attachErrors, listenForErrors, recordError, scriptFile } from './core/errors';
+import { attachErrors, flushErrors, listenForErrors, recordError, scriptFile } from './core/errors';
 import { detectLocale, translator } from './core/i18n';
 import { SNAPSHOT_KEY, hydrateAccountOncePerSession, syncAccountOnUserClick, type AccountSnapshot } from './data/account-info';
 import { currentBodyId, currentMaxTemperature, readCurrentEnergy, readCurrentResources, readPlanetList } from './data/planet-list';
@@ -112,6 +112,8 @@ async function bootstrap(): Promise<void> {
   // Errors kept on this device (Settings › Data › Diagnostics): the game's component only, never the address.
   const query = new URLSearchParams(location.search);
   attachErrors(shared, { page: query.get('component') ?? query.get('page') ?? '', version: opened.version });
+  // What the write gaps held back (core/errors), kept when the player leaves the page.
+  window.addEventListener('pagehide', () => flushErrors());
   const saved = shared.get<unknown>(THEME_KEY, 'plancia');
   let theme: ThemeId = isThemeId(saved) ? saved : 'plancia';
   applyTheme(document, theme);

@@ -1136,7 +1136,10 @@ export function openSettings(o: SettingsOptions): void {
         const errors = loggedErrors();
         const report = errorsReport(navigator.userAgent, uiLang);
         const diag = buttons([[t('settings.diagCopy'), () => {
-          void navigator.clipboard.writeText(report).then(() => { status = t('settings.diagCopied'); }, () => { diagOpen = true; }).finally(draw);
+          // Built at the click: an error logged while the window is open goes in too. No clipboard, or a refusal:
+          // the text opens below, to select by hand.
+          const copy = navigator.clipboard?.writeText(errorsReport(navigator.userAgent, uiLang)) ?? Promise.reject(new Error('no clipboard'));
+          void copy.then(() => { status = t('settings.diagCopied'); }, () => { status = ''; diagOpen = true; }).finally(draw);
         }], [t('exp.clear'), () => {
           clearErrors();
           status = '';
