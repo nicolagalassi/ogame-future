@@ -19,7 +19,6 @@
  * target itself when page 2 opens. See ./repeat.ts for the "Ripeti" precedent (OGLight).
  */
 import { resToken } from '../../core/res-icons';
-import { icon } from '../../core/icons';
 import { groupInt, groupWhileTyping, formatUnits } from '../../core/format';
 import { PLAN_KEY, QUEUED_KEY, reservedFor, SENT_KEY, type Plan, type Queued, type Shipment } from '../../engines/planner';
 import { expeditionItemBoost, ITEMS_KEY, LF_BONUS_KEY, type ActiveItems, type LfBonuses } from '../../data/bonuses';
@@ -82,7 +81,6 @@ const REPEATABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition
 /** Rounds that offer "Salta" (nothing worth moving here: on to the next body). */
 const SKIPPABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave'];
 
-
 /** Sets a game input the way typing does, so the game's own handlers pick it up. */
 export function typeInto(input: HTMLInputElement, value: number | string): void {
   input.value = String(value);
@@ -111,8 +109,6 @@ export function enableOriginAutofill(doc: Document): void {
 
 
 
-
-
 /* ------------------------------------------------------------------ */
 /* Bodies                                                              */
 /* ------------------------------------------------------------------ */
@@ -136,12 +132,6 @@ function twinTarget(bodies: FleetBody[], id: number): SendTarget | null {
 }
 
 
-function sameTypeIds(bodies: FleetBody[], id: number): number[] {
-  const moon = isMoon(bodies, id);
-  return bodies.map((b) => (moon ? b.moonId : b.planetId)).filter((x): x is number => x !== null);
-}
-
-
 
 /* ------------------------------------------------------------------ */
 /* Bar                                                                 */
@@ -160,11 +150,9 @@ function universeSpeed(doc: Document): number {
 }
 
 
-
 /* ------------------------------------------------------------------ */
 /* Action bar                                                          */
 /* ------------------------------------------------------------------ */
-
 
 /**
  * The line that speaks for the icon-only bar: what happened last (role=status) and, while the

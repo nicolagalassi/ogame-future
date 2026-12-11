@@ -1,6 +1,7 @@
 /**
  * Pieces of the fleet page shared by the bar (index.ts) and the rules editor (rules.ts): the bodies and options
- * they are given, the saved profiles and settings, buttons and fields, a body's names and its fleetsave target.
+ * they are given, the saved profiles and settings, a button, the guard that keeps our fields away from the game's
+ * keys, a body's names and its fleetsave target.
  */
 import type { Store } from '../../core/storage';
 import { settingsFrom, parseCoords, PROFILES_KEY, SETTINGS_KEY, type FleetProfile, type FleetSettings, type FleetsaveProfile, resolveTarget, systemText } from '../../engines/fleet';
