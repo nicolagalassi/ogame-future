@@ -1,5 +1,4 @@
 {
-  "app.name": "Future",
   "sync.button": "Sincronizza dati account",
   "sync.failed": "Aggiornamento non riuscito: il gioco non ha risposto con i dati. Riprova",
   "planetMenu.moon": "Luna",
@@ -422,6 +421,11 @@
   "galaxy.apiAge": "API pubblica, ore {time}",
   "settings.dataBackup": "Backup e import",
   "settings.dataReset": "Ripartire da zero",
+  "settings.diag": "Diagnostica",
+  "settings.diagHint": "Errori di Future su questo dispositivo, da incollare in una segnalazione. Non partono da soli.",
+  "settings.diagCopy": "Copia",
+  "settings.diagCopied": "Copiato: incollalo nella segnalazione",
+  "settings.diagCount": "Ultimi errori ({n})",
   "settings.backup": "Backup dati",
   "settings.backupExport": "Esporta",
   "settings.backupImport": "Importa",

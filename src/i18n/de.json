@@ -1,5 +1,4 @@
 {
-  "app.name": "Future",
   "sync.button": "Kontodaten synchronisieren",
   "sync.failed": "Synchronisierung fehlgeschlagen: Das Spiel hat keine Daten geschickt. Erneut versuchen",
   "planetMenu.moon": "Mond",
@@ -422,6 +421,11 @@
   "galaxy.apiAge": "Öffentliche API, {time}",
   "settings.dataBackup": "Sicherung und Import",
   "settings.dataReset": "Neu anfangen",
+  "settings.diag": "Diagnose",
+  "settings.diagHint": "Fehler von Future auf diesem Gerät, zum Einfügen in eine Meldung. Nie von selbst gesendet.",
+  "settings.diagCopy": "Kopieren",
+  "settings.diagCopied": "Kopiert: in die Meldung einfügen",
+  "settings.diagCount": "Letzte Fehler ({n})",
   "settings.backup": "Datensicherung",
   "settings.backupExport": "Exportieren",
   "settings.backupImport": "Importieren",

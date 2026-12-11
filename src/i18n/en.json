@@ -1,5 +1,4 @@
 {
-  "app.name": "Future",
   "sync.button": "Sync account data",
   "sync.failed": "Sync failed: the game did not send the data. Try again",
   "planetMenu.moon": "Moon",
@@ -422,6 +421,11 @@
   "galaxy.apiAge": "Public API, {time}",
   "settings.dataBackup": "Backup and import",
   "settings.dataReset": "Start over",
+  "settings.diag": "Diagnostics",
+  "settings.diagHint": "Future's errors on this device, to paste into a report. Never sent on their own.",
+  "settings.diagCopy": "Copy",
+  "settings.diagCopied": "Copied: paste it into the report",
+  "settings.diagCount": "Latest errors ({n})",
   "settings.backup": "Data backup",
   "settings.backupExport": "Export",
   "settings.backupImport": "Import",

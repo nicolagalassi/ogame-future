@@ -12,6 +12,7 @@ import { downloadBackup, importBackup } from './core/backup';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
 import { safely } from './core/safely';
+import { attachErrors, listenForErrors, recordError, scriptFile } from './core/errors';
 import { detectLocale, translator } from './core/i18n';
 import { SNAPSHOT_KEY, hydrateAccountOncePerSession, syncAccountOnUserClick, type AccountSnapshot } from './data/account-info';
 import { currentBodyId, currentMaxTemperature, readCurrentEnergy, readCurrentResources, readPlanetList } from './data/planet-list';
@@ -83,6 +84,9 @@ import { metalPerDay } from './engines/account';
 import { discovererPhalanxBonus } from './engines/phalanx';
 import { ARCHIVE_KEY as ORION_ARCHIVE_KEY, IGNORED_KEY as ORION_IGNORED_KEY, IMPORTED_KEY as ORION_IMPORTED_KEY, LEDGER_KEY as ORION_LEDGER_KEY, importLegacy, loadArchive, type Archive as OrionArchive, type Ignored as OrionIgnored, type Ledger as OrionLedger } from './engines/orion';
 
+/** Future's own file, read while the bundle loads: errors whose stack runs through it are Future's (core/errors). */
+const SELF = scriptFile(new Error().stack);
+
 /**
  * Where Future keeps its data: Tampermonkey's storage for the userscript, the extension's bridge for the
  * browser extension (src/extension). The same bundle runs in both; the version comes from whichever loaded it.
@@ -97,6 +101,7 @@ async function openStorage(): Promise<{ kv: KeyValueStore; version: string } | n
 async function bootstrap(): Promise<void> {
   const namespace = serverNamespace(document);
   if (!namespace) return; // not a logged-in game page
+  listenForErrors(window, SELF);
   const opened = await openStorage();
   if (!opened) return;
   // Nothing stored yet: this install's first game page (read before anything below writes).
@@ -104,6 +109,9 @@ async function bootstrap(): Promise<void> {
   installFonts(document);
   // The look the player chose (one per browser), on the page before any Future surface is drawn.
   const shared = new Store(opened.kv, 'future');
+  // Errors kept on this device (Settings › Data › Diagnostics): the game's component only, never the address.
+  const query = new URLSearchParams(location.search);
+  attachErrors(shared, { page: query.get('component') ?? query.get('page') ?? '', version: opened.version });
   const saved = shared.get<unknown>(THEME_KEY, 'plancia');
   let theme: ThemeId = isThemeId(saved) ? saved : 'plancia';
   applyTheme(document, theme);
@@ -168,17 +176,17 @@ async function bootstrap(): Promise<void> {
     ]);
     // Started inside the page-load window (the guard checks it at the call), queued after the reads above and
     // not awaited: the menu is drawn without waiting for it and redrawn when it lands.
-    eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e: unknown) => console.warn(`[${t('app.name')}]`, e));
+    eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e: unknown) => recordError('load.events', e));
     const [account, queue, lf, , , importExport] = await boot;
     if (importExport.status === 'fulfilled') markMerchant(document, importExport.value);
-    else console.warn(`[${t('app.name')}]`, importExport.reason);
+    else recordError('load.merchant', importExport.reason);
     // On the Merchant's pages the offer may be bought or taken now: read it again on the next page.
     if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
-    if (lf.status === 'rejected') console.warn(`[${t('app.name')}]`, lf.reason);
+    if (lf.status === 'rejected') recordError('load.lifeforms', lf.reason);
     if (account.status === 'fulfilled') snapshot = account.value;
-    else console.warn(`[${t('app.name')}]`, account.reason);
+    else recordError('load.account', account.reason);
     if (queue.status === 'fulfilled') queues = queue.value;
-    else console.warn(`[${t('app.name')}]`, queue.reason);
+    else recordError('load.queues', queue.reason);
   } finally {
     // COMPLIANCE: from here on no background call can leave the page (AGENTS.md §4).
     guard.closePageLoadWindow();
@@ -511,14 +519,14 @@ async function bootstrap(): Promise<void> {
           ]);
           if (queue.status === 'fulfilled') queues = queue.value;
           if (account.status === 'rejected') {
-            console.warn(`[${t('app.name')}]`, account.reason);
+            recordError('sync.account', account.reason);
             return false;
           }
           snapshot = account.value;
           draw();
           return true;
         } catch (error) {
-          console.warn(`[${t('app.name')}]`, error);
+          recordError('sync', error);
           return false;
         }
       },
@@ -683,7 +691,7 @@ async function bootstrap(): Promise<void> {
       }
       store.set(ORION_IMPORTED_KEY, true);
     } catch (error) {
-      console.warn(`[${t('app.name')}]`, error);
+      recordError('orion.import', error);
     }
   }
   if (isOrionPage(document)) safely('orion', () =>
@@ -807,7 +815,7 @@ const start = () => {
   const root = document.documentElement;
   if (root.hasAttribute('data-future')) return;
   root.setAttribute('data-future', '');
-  void bootstrap().catch((error: unknown) => console.warn('[Future]', error));
+  void bootstrap().catch((error: unknown) => recordError('boot', error));
 };
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', start, { once: true });
