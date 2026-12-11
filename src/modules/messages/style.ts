@@ -22,7 +22,7 @@ const outcomeCss = [
  */
 export const MESSAGES_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
+.fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-close, .fut-fresh-body, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
@@ -42,30 +42,30 @@ export const MESSAGES_CSS = `
 .fut-fresh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .fut-fresh-head > b { font-size: 12px; color: var(--hi); }
 .fut-fresh-count { color: var(--mute); }
-.fut-rar-chip { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); border: 1px solid color-mix(in srgb, var(--rar) 60%, transparent);
-  background: color-mix(in srgb, var(--rar) 14%, transparent); color: var(--rar); font-weight: 700; white-space: nowrap; }
-.fut-fresh-total { margin-left: auto; display: flex; align-items: baseline; gap: 4px; }
-.fut-fresh-total b { font-size: 15px; color: var(--hi); }
-.fut-fresh-total.fut-neg b { color: var(--neg); }
-.fut-fresh-total small { color: var(--mute); font-size: 11px; }
-.fut-fresh-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; }
+/* Big and huge finds: a word in the rarity's colour, as the value on their cards (no box). */
+.fut-rar-chip { color: var(--rar); font-weight: 700; white-space: nowrap; }
+.fut-fresh-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; }
 .fut-fresh-close:hover, .fut-fresh-close:focus-visible { color: var(--hi); background: ${tint('tile', 14)}; outline: none; }
 .fut-fresh-close:focus-visible { outline: 2px solid var(--accent); }
-.fut-fresh-res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.fut-fresh-name { display: inline-flex; align-items: center; gap: 4px; }
-.fut-fresh-name .fut-res-ico { color: var(--dot); }
-.fut-fresh-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 7)}; }
-.fut-fresh-name { display: flex; align-items: center; gap: 5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fut-fresh-tile b { font-size: 16px; line-height: 1.2; color: var(--dot); white-space: nowrap; }
-.fut-fresh-tile.zero b { color: var(--dim); }
-/* Discoveries read: a fifth tile, the artefacts, in their outcome colour. On a phone it takes a whole row. */
-.fut-fresh-res.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .fut-r-art { --dot: ${OUTCOME_COLORS.artefact}; }
-.fut-fresh-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
-.fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
-.fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
+/* The net on the left, what came in beside it, as on the report cards. */
+.fut-fresh-body { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; gap: 4px 14px; }
+.fut-fresh-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; align-self: stretch; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint('tile', 14)}; }
+.fut-fresh-val b { font: ${figure(22, 26)}; color: var(--hi); }
+.fut-fresh-val.fut-neg b { color: var(--neg); }
+.fut-fresh-val b.fut-dash { color: var(--mute); }
+.fut-fresh-val small { font-size: 11px; color: var(--mute); }
+.fut-fresh-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fut-fresh-figs, .fut-fresh-outs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.fut-fresh .fut-r { gap: 5px; font: ${figure(15, 20)}; color: var(--dot); }
+.fut-fresh .fut-r .fut-res-ico, .fut-fresh .fut-r svg { flex: none; color: var(--dot); }
+.fut-fresh .fut-r.fut-lf { color: ${OUTCOME_COLORS.lifeform}; }
+.fut-fresh-out { --tone: var(--muted); display: inline-flex; align-items: center; gap: 5px; color: color-mix(in srgb, var(--tone) 85%, ${themed('glare')}); font: ${figure(15, 20)}; }
+.fut-fresh-out .fut-out-ico { color: var(--tone); }
+.fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.fut-fresh-ship { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--ship); font: ${figure(15, 20)}; }
+.fut-fresh-ship .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
-@media (max-width: 640px) { .fut-fresh-res, .fut-fresh-res.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fut-fresh-res.five .fut-r-art { grid-column: span 2; } }
 /* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
    fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
    and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
@@ -89,7 +89,7 @@ export const MESSAGES_CSS = `
 .fut-msg-b > .fut-msg-val { grid-row: 1 / span 2; grid-column: 1; }
 .fut-msg-b > .fut-msg-pillcell, .fut-msg-b > .fut-msg-body { grid-column: 2; }
 /* Future's buttons, when the report has no footer row of the game's to join: beside the content, not on a row of their own. */
-.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 1 / span 2; align-self: end; }
+.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 2; align-self: end; }
 .fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
 /* Outcome: a coloured word, what happened beside it in grey. */
 .fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, ${themed('glare')}); font-size: 12px; font-weight: 700; }
@@ -133,7 +133,7 @@ export const MESSAGES_CSS = `
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }
 .fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
 .fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-flow: row wrap; align-items: baseline; align-content: flex-start; justify-content: flex-start; gap: 0 4px; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint('tile', 14)}; white-space: normal; }
-.fut-msg-b .fut-msg-val .fut-depl { order: 9; flex-basis: 100%; margin: 4px 0 0; padding: 0; }
+.fut-msg-b > .fut-depl { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; margin: 0; padding: 0; }
 .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(22, 26)}; }
 .fut-msg-b .fut-dash { color: var(--mute); }
 .fut-msg-b .fut-msg-val small { font-size: 11px; line-height: 14px; }
@@ -197,6 +197,8 @@ ${outcomeCss}
   .fut-msg-b .fut-msg-val { padding-right: 10px; }
   .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 19px; line-height: 24px; }
   .fut-cr-name { flex-basis: 100%; }
+  .fut-msg-b > .fut-depl { grid-column: 2; }
+  .fut-msg-b:has(> .fut-depl) > .fut-msg-pillcell { padding-right: 22px; }
 }
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 

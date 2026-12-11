@@ -4,7 +4,8 @@
  * Expedition reports also go into the expedition journal. Reads the page only: no network,
  * no game action (the game's own buttons, probe included, stay as they are).
  */
-import { icon, type IconName } from '../../core/icons';
+import { icon } from '../../core/icons';
+import { OUTCOME_ICON, SELF_EVIDENT } from './outcomes';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
@@ -269,14 +270,14 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
       acts.append(apiButton(doc, key, t));
     },
     acts,
-    /** Depletion of the expedition spot, as three ticks, over the value (call it after `value`). */
+    /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
     depletion(n: number) {
       const meter = h(doc, 'span', 'fut-depl');
       meter.title = t('msg.depletion', { n });
       meter.setAttribute('role', 'img');
       meter.setAttribute('aria-label', meter.title);
       for (let i = 1; i <= 3; i++) meter.append(h(doc, 'i', i <= n ? 'on' : ''));
-      value.prepend(meter);
+      box.append(meter);
     },
   };
 }
@@ -327,15 +328,6 @@ export function apiButton(doc: Document, key: string, t: T): HTMLButtonElement {
 
 /** The game's mission behind each cargo report, for its colour. */
 const CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 } as const;
-
-/** The symbol beside each expedition outcome (core/icons). */
-const OUTCOME_ICON: Partial<Record<string, IconName>> = {
-  nothing: 'empty', trader: 'trader', item: 'crate', blackhole: 'vortex', early: 'rewind', late: 'clock', pirate: 'pirate', alien: 'alien',
-  lifeform: 'helix', artefact: 'gem', resource: 'planet', darkmatter: 'planet', ship: 'fleet', unknown: 'help',
-};
-
-/** Expedition outcomes the found things already make plain: no pill for these. */
-const SELF_EVIDENT = new Set(['resource', 'darkmatter', 'ship', 'artefact', 'lifeform']);
 
 /** Summary line for one report, or null when there is nothing worth showing. */
 export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): HTMLElement | null {

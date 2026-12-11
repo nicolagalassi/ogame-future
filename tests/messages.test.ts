@@ -667,7 +667,7 @@ describe('journal: the day\'s total of every source', () => {
 });
 
 describe('"just read" panel', () => {
-  it('discoveries read: a fifth tile with the artefacts they brought', async () => {
+  it('discoveries read: the artefacts they brought, and the outcomes the finds do not show with their symbol', async () => {
     const { showFreshExpeditions } = await import('../src/modules/messages/exp-fresh');
     document.body.innerHTML = '<div data-subtab-id="22" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
     const store = new Store(new MemoryStore(), 'fresh-art');
@@ -675,11 +675,19 @@ describe('"just read" panel', () => {
       kind: 'discovery' as const, at: 1, result: 'artefact' as const, size: -1, depletion: 0,
       res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 }, ships: {}, lost: {}, item: null, lfXp: 0, lifeform: 0, artefacts, coords: null,
     });
-    showFreshExpeditions({ doc: document, store, locale: 'it', t }, [disc(5), disc(138)]);
+    const nothing = { ...disc(0), kind: 'expedition' as const, result: 'nothing' as const };
+    showFreshExpeditions({ doc: document, store, locale: 'it', t }, [disc(5), disc(138), nothing, nothing]);
     const panel = document.getElementById('fut-expfresh')!;
-    expect(panel.querySelector('.fut-fresh-res')!.classList.contains('five')).toBe(true);
-    expect(panel.querySelectorAll('.fut-fresh-tile')).toHaveLength(5);
-    expect(panel.querySelector('.fut-r-art b')!.textContent).toBe('143');
+    // Printed figures (no tiles): only what came in, the artefacts as a count with their symbol.
+    expect(panel.querySelector('.fut-fresh-figs .fut-r-art')!.textContent).toBe('143');
+    expect(panel.querySelector('.fut-fresh-figs .fut-r-art svg')).not.toBeNull();
+    expect(panel.querySelector('.fut-fresh-figs .fut-r-m')).toBeNull();
+    // Two expeditions that found nothing: the outcome's symbol and how many; artefacts say themselves.
+    expect(panel.querySelector('.fut-fresh-outs .fut-out-nothing')!.textContent).toBe('2');
+    expect(panel.querySelector('.fut-fresh-outs .fut-out-nothing svg.fut-out-ico')).not.toBeNull();
+    expect(panel.querySelector('.fut-fresh-outs .fut-out-artefact')).toBeNull();
+    // Nothing worth MSU: a dash in the value column.
+    expect(panel.querySelector('.fut-fresh-val b')!.textContent).toBe('—');
   });
 
   it('shows what the reports just read brought, adds a later batch, and goes away at the end of the countdown', () => {
@@ -693,7 +701,9 @@ describe('"just read" panel', () => {
     const panel = document.getElementById('fut-expfresh')!;
     expect(panel.nextElementSibling).toBe(holder);
     expect(panel.textContent).toContain('1 spedizioni');
-    expect(panel.querySelectorAll('.fut-fresh-tile')).toHaveLength(4);
+    // The net first, then the ships found (the report's two), printed.
+    expect(panel.querySelector('.fut-fresh-body > .fut-fresh-val:first-child b')!.textContent).toMatch(/^\+/);
+    expect(panel.querySelectorAll('.fut-fresh-ship')).toHaveLength(2);
     // No "today" recap any more.
     expect(document.getElementById('fut-exprecap')).toBeNull();
     // Nothing new: the panel stays as it is.

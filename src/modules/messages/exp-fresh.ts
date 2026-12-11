@@ -9,6 +9,7 @@ import { icon } from '../../core/icons';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { periodStats, type JournalEntry } from '../../engines/expeditions';
 import { shipIcon, shipName } from '../../data/ship-icons';
+import { OUTCOME_ICON, SELF_EVIDENT } from './outcomes';
 import type { T } from '../../core/i18n';
 
 export const FRESH_ID = 'fut-expfresh';
@@ -76,42 +77,45 @@ export function showFreshExpeditions(o: FreshOptions, entries: JournalEntry[]): 
   head.append(el('b', '', t('fresh.title')), el('span', 'fut-fresh-count', t('recap.count', { n: (s.count + s.discoveries).toLocaleString(locale) })));
   // How many normal / big / huge finds, in the rarity colours.
   for (const i of [0, 1, 2] as const) if (s.sizes[i]) head.append(el('span', `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
-  const total = el('span', `fut-fresh-total${s.netMsu < 0 ? ' fut-neg' : ''}`);
-  total.append(el('b', '', fmt(s.netMsu)), el('small', '', 'MSU'));
-  total.title = `${exact(s.netMsu)} MSU`;
   const close = el('button', 'fut-fresh-close');
   close.type = 'button';
   close.title = t('fresh.close');
   close.setAttribute('aria-label', t('fresh.close'));
   close.append(icon(doc, 'close', 12));
   close.addEventListener('click', () => panel.remove());
-  head.append(total, close);
+  head.append(close);
   panel.append(timer, head);
 
-  // Resources: the big numbers, one tile each (as OGLight).
-  const res = el('div', 'fut-fresh-res');
+  // As the report cards (Nicola, «Bilancio»): the net first, in a column on the left; beside it what came in.
+  const body = el('div', 'fut-fresh-body');
+  const value = el('div', `fut-fresh-val${s.netMsu < 0 ? ' fut-neg' : ''}`);
+  if (s.netMsu) value.append(el('b', '', `${s.netMsu < 0 ? '−' : '+'}${fmt(Math.abs(s.netMsu))}`), el('small', '', 'MSU'));
+  else value.append(el('b', 'fut-dash', '—'));
+  value.title = `${exact(s.netMsu)} MSU`;
+  const main = el('div', 'fut-fresh-main');
+  body.append(value, main);
+  panel.append(body);
+
+  // What came in, printed: each resource with its symbol, the artefacts and the lifeform XP (counts, not MSU).
+  const figs = el('div', 'fut-fresh-figs');
   for (const [key, c] of [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd'], ['darkMatter', 'dm']] as const) {
     const v = s.res[key];
-    const tile = el('div', `fut-fresh-tile fut-r-${c}${v ? '' : ' zero'}`);
-    tile.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
-    const name = el('span', 'fut-fresh-name', t(`msg.res.${key}`));
-    name.insertAdjacentHTML('afterbegin', resIconSvg(key, 13));
-    tile.append(name, el('b', '', v ? fmt(v) : '0'));
-    res.append(tile);
+    if (!v) continue;
+    const fig = el('span', `fut-r fut-r-${c}`, `+${fmt(v)}`);
+    fig.insertAdjacentHTML('afterbegin', resIconSvg(key, 15));
+    fig.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
+    figs.append(fig);
   }
-  // Discoveries read: the artefacts they brought, a tile of their own (Nicola, 2026-12-09). A count, not MSU.
-  if (s.discoveries) {
-    res.classList.add('five');
-    const tile = el('div', `fut-fresh-tile fut-r-art${s.artefacts ? '' : ' zero'}`);
-    tile.title = `${t('exp.artefacts')}: ${exact(s.artefacts)}`;
-    const name = el('span', 'fut-fresh-name', t('exp.artefacts'));
-    name.prepend(el('i', 'fut-fresh-dot'));
-    tile.append(name, el('b', '', exact(s.artefacts)));
-    res.append(tile);
+  if (s.artefacts) {
+    const fig = el('span', 'fut-r fut-r-art', exact(s.artefacts));
+    fig.prepend(icon(doc, 'gem', 15));
+    fig.title = `${t('exp.artefacts')}: ${exact(s.artefacts)}`;
+    figs.append(fig);
   }
-  panel.append(res);
+  if (s.lfXp) figs.append(el('span', 'fut-r fut-lf', t('msg.lfXp', { n: exact(s.lfXp) })));
+  if (figs.childElementCount) main.append(figs);
 
-  // Ships: small, many per row.
+  // Ships found and lost.
   const found = Object.entries(s.shipsFound);
   const lost = Object.entries(s.lost);
   if (found.length || lost.length) {
@@ -125,8 +129,20 @@ export function showFreshExpeditions(o: FreshOptions, entries: JournalEntry[]): 
         list.append(tile);
       }
     }
-    panel.append(list);
+    main.append(list);
   }
+
+  // The outcomes the finds do not show (nothing, aliens, an item…): their symbol and how many.
+  const outs = el('div', 'fut-fresh-outs');
+  for (const [k, n] of Object.entries(s.outcomes)) {
+    if (!n || SELF_EVIDENT.has(k)) continue;
+    const out = el('span', `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
+    out.prepend(icon(doc, OUTCOME_ICON[k] ?? 'help', 14, 'fut-out-ico'));
+    out.title = t(`msg.out.${k}`);
+    out.setAttribute('aria-label', `${t(`msg.out.${k}`)}: ${n}`);
+    outs.append(out);
+  }
+  if (outs.childElementCount) main.append(outs);
 
   if (old) old.replaceWith(panel);
   else anchor.before(panel);
