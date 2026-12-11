@@ -1371,7 +1371,7 @@
   "orion.extraShort": "altre ricompense ≈{v}",
   "orion.msuWhole": "≈{v} MSU in tutto",
   "orion.msuWholeMission": "≈{v} MSU la missione intera",
-  "orion.msuFromWaves": "≈{v} MSU la missione intera, stimati dalle ondate fatte",
+  "orion.msuFromWaves": "≈{v} MSU la missione intera (stima)",
   "orion.fromWavesHint": "Pronto ora, navi al costo di costruzione: {now} MSU per {cost} di litio. Le ondate che mancano sono stimate con lo stesso rapporto tra MSU e litio.",
   "orion.nowMsu": "≈{v} MSU",
   "card.activity": "In corso",

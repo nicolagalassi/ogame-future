@@ -178,7 +178,7 @@ describe('orion page: total and order', () => {
 
   it('values a mission with ships of an unknown type from what its done waves left: ships at build cost, carried to the whole mission', () => {
     // As on Nicola's card (2026-12-09): wave 4 of 9, random ships possible, light fighters and small cargos ready.
-    const ready = `${line('<technology-icon class="fighterLight tooltip"></technology-icon>', 'Caccia Leggero', '39.797')}${line('<technology-icon class="transporterSmall tooltip"></technology-icon>', 'Cargo Leggero', '3.716')}`;
+    const ready = `${line('<technology-icon class="fighterLight tooltip"></technology-icon>', 'Caccia Leggero', '39.797')}${line('<technology-icon class="transporterSmall tooltip"></technology-icon>', 'Cargo Leggero', '3.716')}${line('', 'Manufatti', '156')}${line('', 'Reliquie', '3')}`;
     document.body.innerHTML = `<div id="orioncomponent"><script>var lithiumProduction = 1000000;</script></div><span id="lithiumAmount">1.000.000</span><div class="orionTabContentWrapper anomalyMissions">${mission('9', 'Squadrone di caccia', '7:337:15', SHIPS, '47.800.000')
       .replace('<div class="missionActionBar"></div>', '<div class="missionActionBar"><div class="collectRewards"><span class="btnSub">Costi in Litio: 15.900.000</span></div></div>')
       .replace('<span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span>', ready)}</div>`;
@@ -186,7 +186,7 @@ describe('orion page: total and order', () => {
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     // 39.797 × 4.500 + 3.716 × 5.000 = 197.666.500 MSU for 15,9M lithium; × 47,8 / 15,9 for the whole mission.
     const total = document.querySelector('.anomalyMission .fut-or-total')!;
-    expect(total.textContent).toBe('≈594M MSU la missione intera, stimati dalle ondate fatte');
+    expect(total.textContent).toBe('≈594M MSU la missione intera (stima)');
     expect(total.getAttribute('title')).toContain('198M MSU per 15,9M di litio');
     expect(document.querySelector('.anomalyMission .fut-or-val b')!.textContent).not.toBe('0');
     // Ready now: its MSU next to its lithium. The rolls are done: no low-roll figure.
@@ -197,6 +197,11 @@ describe('orion page: total and order', () => {
     const now = card.querySelector('.fut-or-now')!;
     expect(now.firstElementChild!.textContent).toBe('≈198M MSU');
     expect([...now.querySelectorAll('.fut-or-ship')].map((x) => [x.querySelector('img')!.getAttribute('alt'), x.textContent])).toEqual([['Caccia Leggero', '39.797'], ['Cargo Leggero', '3.716']]);
+    // Artifacts and experience ready now as on the row above, with their symbol; what Future cannot count stays in the row (#340:
+    // with the game's own class «note» it was position: fixed, out of the box, the notes of several missions on top of each other).
+    expect(now.querySelector('.fut-or-artifacts')!.textContent).toBe('156Manufatti');
+    expect(now.querySelector('.fut-or-note')!.textContent).toBe('Reliquie 3');
+    expect(document.querySelectorAll('.note')).toHaveLength(0);
     // The redemption's production hours with its lithium cost, not in the line above.
     expect(card.querySelector('.fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M1d 23h di produzione');
     expect(card.querySelector('.fut-or-facts')!.textContent).not.toContain('riscatto');

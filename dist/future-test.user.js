@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.23.1
+// @version      1.23.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3460,7 +3460,7 @@
     "orion.extraShort": "altre ricompense ≈{v}",
     "orion.msuWhole": "≈{v} MSU in tutto",
     "orion.msuWholeMission": "≈{v} MSU la missione intera",
-    "orion.msuFromWaves": "≈{v} MSU la missione intera, stimati dalle ondate fatte",
+    "orion.msuFromWaves": "≈{v} MSU la missione intera (stima)",
     "orion.fromWavesHint": "Pronto ora, navi al costo di costruzione: {now} MSU per {cost} di litio. Le ondate che mancano sono stimate con lo stesso rapporto tra MSU e litio.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "In corso",
@@ -4914,7 +4914,7 @@
     "orion.extraShort": "other rewards ≈{v}",
     "orion.msuWhole": "≈{v} MSU in all",
     "orion.msuWholeMission": "≈{v} MSU the whole mission",
-    "orion.msuFromWaves": "≈{v} MSU the whole mission, estimated from the waves done",
+    "orion.msuFromWaves": "≈{v} MSU the whole mission (estimate)",
     "orion.fromWavesHint": "Ready now, ships at their build cost: {now} MSU for {cost} lithium. The waves still to come are estimated at the same MSU per lithium.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Under way",
@@ -6368,7 +6368,7 @@
     "orion.extraShort": "autres récompenses ≈{v}",
     "orion.msuWhole": "≈{v} MSU au total",
     "orion.msuWholeMission": "≈{v} MSU la mission entière",
-    "orion.msuFromWaves": "≈{v} MSU la mission entière, estimés sur les vagues faites",
+    "orion.msuFromWaves": "≈{v} MSU la mission entière (estimation)",
     "orion.fromWavesHint": "Prêt maintenant, vaisseaux à leur coût de construction : {now} MSU pour {cost} de lithium. Les vagues restantes sont estimées au même rapport MSU/lithium.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "En cours",
@@ -7822,7 +7822,7 @@
     "orion.extraShort": "andere Belohnungen ≈{v}",
     "orion.msuWhole": "≈{v} MSU insgesamt",
     "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
-    "orion.msuFromWaves": "≈{v} MSU die ganze Mission, geschätzt aus den erledigten Wellen",
+    "orion.msuFromWaves": "≈{v} MSU die ganze Mission (Schätzung)",
     "orion.fromWavesHint": "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Laufend",
@@ -27268,7 +27268,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-t > span { display: inline-flex; align-items: center; gap: 5px; }
 .fut-or-t small { font-size: 11px; font-weight: 400; color: var(--mute); }
 .fut-or-t.neg { color: var(--neg); }
-.fut-or-t.note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-t.fut-or-note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
 .fut-or-t svg { flex: none; }
@@ -27369,7 +27369,7 @@ ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} {
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
 .fut-or-chip.neg { color: var(--neg); }
-.fut-or-chip.note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-chip svg { flex: none; }
 .fut-or-chip small { font-size: 11px; font-weight: 400; color: var(--mute); }
 .fut-or-chip.fut-or-li.neg { padding-left: 12px; border-left: 1px solid ${tint("tile", 25)}; }
@@ -27577,7 +27577,7 @@ ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} {
       if (r.lithium) out.push(tile2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
       const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
       if (rest.length) {
-        const n = tile2("note", null, rest.join(", "));
+        const n = tile2("fut-or-note", null, rest.join(", "));
         n.title = t("orion.notCountedHint");
         out.push(n);
       }
@@ -27601,7 +27601,7 @@ ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} {
       }
       if (r.lithium) out.push(chip2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
       const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
-      if (rest.length) out.push(chip2("note", null, rest.join(", "), t("orion.notCountedHint")));
+      if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
       return out;
     };
     const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
@@ -27704,18 +27704,21 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
             for (const k of ["metal", "crystal", "deuterium"])
               if (m.rewards[k]) now.append(chip2(`fut-or-${k[0]}`, svg2(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
             if (m.rewards.lithium) now.append(chip2("fut-or-li", lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t("orion.lithiumBack")));
+            const kinds = REWARD_KINDS.filter((k) => m.rewards[k]?.max);
+            for (const k of kinds) now.append(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(m.rewards[k]), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
+            const loose = new Set(m.rewards.rest ?? (kinds.length ? [] : m.rewards.other));
             const rest = [];
             for (const text of m.rewards.other) {
               const ship = shipOf?.(text);
               if (!ship) {
-                rest.push(text);
+                if (loose.has(text)) rest.push(text);
                 continue;
               }
               const name = splitCount(text)?.[0] ?? text;
               const x = chip2("fut-or-ship", shipIcon(doc, ship.id, name, "fut-or-pic"), groupInt(ship.n, locale), name);
               now.append(x);
             }
-            if (rest.length) now.append(chip2("note", null, rest.join(", "), t("orion.notCountedHint")));
+            if (rest.length) now.append(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
           } else now.append(h7(doc, "span", "fut-or-dim fut-or-wait", t("orion.waitingShort")));
           row2(t("orion.rowNow"), now);
           box.append(grid2);
