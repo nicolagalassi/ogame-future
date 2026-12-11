@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.2
+// @version      1.24.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3091,13 +3091,16 @@
     "orion.prodFull": "deposito pieno: produzione ferma",
     "orion.prodStopped": "produzione ferma: nessuna conversione attiva",
     "orion.kScans": "Scansioni possibili",
-    "orion.kScansSub": "da {v} ciascuna",
     "orion.kFree": "Litio libero",
     "orion.kFreeSub": "dopo le anomalie in corso",
     "orion.kHeld": "Da tenere",
     "orion.kHeldSub": "per {n} anomalie in corso",
     "orion.kBar": "In cassa",
-    "orion.kBarSub": "deposito {v}",
+    "orion.lnScans": "{v} scansioni da {cost}",
+    "orion.lnFree": "{v} di litio libero",
+    "orion.lnHeld": "{v} da tenere per {n} anomalie",
+    "orion.lnBar": "{v} in cassa",
+    "orion.lnBarCap": "{v} in cassa su {cap}",
     "orion.wholeMission": "intera missione",
     "orion.extraHint": "Budget della scheda ≈{budget} MSU (dal moltiplicatore imparato per questo tipo e modalità); le risorse ne prendono una parte, il resto ≈{extra} va alle altre ricompense, contate al {rate}%.",
     "orion.withExtra": "di cui ≈{v} stimati per le altre ricompense",
@@ -4546,13 +4549,16 @@
     "orion.prodFull": "storage full: production stopped",
     "orion.prodStopped": "production stopped: no conversion running",
     "orion.kScans": "Scans possible",
-    "orion.kScansSub": "{v} each",
     "orion.kFree": "Free lithium",
     "orion.kFreeSub": "after the anomalies under way",
     "orion.kHeld": "Held back",
     "orion.kHeldSub": "for {n} anomalies under way",
     "orion.kBar": "In the bar",
-    "orion.kBarSub": "storage {v}",
+    "orion.lnScans": "{v} scans at {cost}",
+    "orion.lnFree": "{v} lithium free",
+    "orion.lnHeld": "{v} held back for {n} anomalies",
+    "orion.lnBar": "{v} in the bar",
+    "orion.lnBarCap": "{v} in the bar of {cap}",
     "orion.wholeMission": "whole mission",
     "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",
     "orion.withExtra": "≈{v} of it estimated for the other rewards",
@@ -6001,13 +6007,16 @@
     "orion.prodFull": "stockage plein : production arrêtée",
     "orion.prodStopped": "production arrêtée : aucune conversion en cours",
     "orion.kScans": "Scans possibles",
-    "orion.kScansSub": "{v} chacun",
     "orion.kFree": "Lithium libre",
     "orion.kFreeSub": "après les anomalies en cours",
     "orion.kHeld": "Réservé",
     "orion.kHeldSub": "pour {n} anomalies en cours",
     "orion.kBar": "En stock",
-    "orion.kBarSub": "stockage {v}",
+    "orion.lnScans": "{v} scans à {cost}",
+    "orion.lnFree": "{v} de lithium libre",
+    "orion.lnHeld": "{v} à garder pour {n} anomalies",
+    "orion.lnBar": "{v} en stock",
+    "orion.lnBarCap": "{v} en stock sur {cap}",
     "orion.wholeMission": "mission entière",
     "orion.extraHint": "Budget de la carte ≈{budget} MSU (multiplicateur appris pour ce type et ce mode) ; les ressources en prennent une partie, le reste ≈{extra} va aux autres récompenses, comptées à {rate} %.",
     "orion.withExtra": "dont ≈{v} estimés pour les autres récompenses",
@@ -7456,13 +7465,16 @@
     "orion.prodFull": "Speicher voll: Produktion gestoppt",
     "orion.prodStopped": "Produktion gestoppt: keine Umwandlung aktiv",
     "orion.kScans": "Mögliche Scans",
-    "orion.kScansSub": "je {v}",
     "orion.kFree": "Freies Lithium",
     "orion.kFreeSub": "nach den laufenden Anomalien",
     "orion.kHeld": "Zurückgehalten",
     "orion.kHeldSub": "für {n} laufende Anomalien",
     "orion.kBar": "Vorrat",
-    "orion.kBarSub": "Speicher {v}",
+    "orion.lnScans": "{v} Scans zu je {cost}",
+    "orion.lnFree": "{v} Lithium frei",
+    "orion.lnHeld": "{v} zurückgehalten für {n} Anomalien",
+    "orion.lnBar": "{v} Vorrat",
+    "orion.lnBarCap": "{v} Vorrat von {cap}",
     "orion.wholeMission": "ganze Mission",
     "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",
     "orion.withExtra": "davon ≈{v} geschätzt für andere Belohnungen",
@@ -27284,7 +27296,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
   var CSS11 = `
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint("tile", 14)};
@@ -27336,12 +27348,11 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 @media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint("tile", 55)}; } }
 .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
-.fut-or-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-.fut-or-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 7)}; }
-.fut-or-kpi span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fut-or-kpi b { font-size: 16px; line-height: 1.2; color: var(--hi); white-space: nowrap; }
-.fut-or-kpi b.ok { color: var(--ok); } .fut-or-kpi b.neg { color: var(--neg); } .fut-or-kpi b.warn { color: var(--warn); }
-.fut-or-kpi em { font-style: normal; color: var(--dim); font-size: 11px; }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; color: var(--mute); }
+.fut-or-k + .fut-or-k::before { content: "·"; margin: 0 8px; color: var(--dim); }
+.fut-or-k b { color: var(--hi); font-weight: 700; }
+.fut-or-k.main b { font-size: 16px; line-height: 20px; }
+.fut-or-k.neg b { color: var(--neg); } .fut-or-k.ok b { color: var(--ok); } .fut-or-k.warn b { color: var(--warn); }
 .fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 6)}; }
 .fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
@@ -27881,18 +27892,21 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         holder.before(box);
         return;
       }
-      const kpis = h7(doc, "div", "fut-or-kpis");
-      const kpi = (label, value, cls = "", sub = "") => {
-        const k = h7(doc, "div", "fut-or-kpi");
-        k.append(h7(doc, "span", "", label), h7(doc, "b", cls, value));
-        if (sub) k.append(h7(doc, "em", "", sub));
-        kpis.append(k);
+      const kline = h7(doc, "div", "fut-or-kline");
+      const k = (cls, key2, vars, hint) => {
+        const x = h7(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
+        t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
+          if (i) x.append(h7(doc, "b", "", String(vars.v)));
+          if (part) x.append(part);
+        });
+        x.title = hint;
+        kline.append(x);
       };
-      if (scans) kpi(t("orion.kScans"), String(scans.count), scans.count ? "ok" : "warn", t("orion.kScansSub", { v: fmt(scans.cost) }));
-      kpi(t("orion.kFree"), fmt(free), free < 0 ? "neg" : "", t("orion.kFreeSub"));
-      kpi(t("orion.kHeld"), fmt(toPay), "", t("orion.kHeldSub", { n: sorted.length }));
-      kpi(t("orion.kBar"), fmt(l.now), "", Number.isFinite(l.cap) ? t("orion.kBarSub", { v: fmt(l.cap) }) : "");
-      box.append(kpis);
+      if (scans) k(scans.count ? "ok" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
+      k(`main${free < 0 ? " neg" : ""}`, "orion.lnFree", { v: fmt(free) }, `${t("orion.kFree")}: ${t("orion.kFreeSub")}`);
+      k("", "orion.lnHeld", { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t("orion.kHeldSub", { n: sorted.length })}`);
+      k("", Number.isFinite(l.cap) ? "orion.lnBarCap" : "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      box.append(kline);
       const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
       if (scanner && !all2.length) box.append(h7(doc, "p", "fut-or-empty", t("orion.noneRemembered")));

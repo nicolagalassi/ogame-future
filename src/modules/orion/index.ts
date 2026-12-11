@@ -47,7 +47,7 @@ const STYLE_ID = 'fut-orion-style';
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
 const CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint('tile', 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint('tile', 14)};
@@ -102,12 +102,12 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 @media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint('tile', 55)}; } }
 .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
-.fut-or-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-.fut-or-kpi { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 7)}; }
-.fut-or-kpi span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fut-or-kpi b { font-size: 16px; line-height: 1.2; color: var(--hi); white-space: nowrap; }
-.fut-or-kpi b.ok { color: var(--ok); } .fut-or-kpi b.neg { color: var(--neg); } .fut-or-kpi b.warn { color: var(--warn); }
-.fut-or-kpi em { font-style: normal; color: var(--dim); font-size: 11px; }
+/* The lithium in one line: the figures in bold, their words muted, dots between them; the free lithium bigger. */
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; color: var(--mute); }
+.fut-or-k + .fut-or-k::before { content: "·"; margin: 0 8px; color: var(--dim); }
+.fut-or-k b { color: var(--hi); font-weight: 700; }
+.fut-or-k.main b { font-size: 16px; line-height: 20px; }
+.fut-or-k.neg b { color: var(--neg); } .fut-or-k.ok b { color: var(--ok); } .fut-or-k.warn b { color: var(--warn); }
 .fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 6)}; }
 .fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
@@ -743,18 +743,24 @@ export function watchOrion(o: OrionOptions): void {
       holder.before(box);
       return;
     }
-    const kpis = h(doc, 'div', 'fut-or-kpis');
-    const kpi = (label: string, value: string, cls = '', sub = '') => {
-      const k = h(doc, 'div', 'fut-or-kpi');
-      k.append(h(doc, 'span', '', label), h(doc, 'b', cls, value));
-      if (sub) k.append(h(doc, 'em', '', sub));
-      kpis.append(k);
+    // One line in place of the tiles (Nicola, 2026-12-11): each figure in bold before its words, the free lithium
+    // first, as the missions' summary under it; what each one means in its tooltip.
+    const kline = h(doc, 'div', 'fut-or-kline');
+    // Only the main figure ({v}) in bold; the others are plain words of the line.
+    const k = (cls: string, key: string, vars: Record<string, string | number>, hint: string) => {
+      const x = h(doc, 'span', `fut-or-k${cls ? ` ${cls}` : ''}`);
+      t(key, { ...vars, v: '\u0000' }).split('\u0000').forEach((part, i) => {
+        if (i) x.append(h(doc, 'b', '', String(vars.v)));
+        if (part) x.append(part);
+      });
+      x.title = hint;
+      kline.append(x);
     };
-    if (scans) kpi(t('orion.kScans'), String(scans.count), scans.count ? 'ok' : 'warn', t('orion.kScansSub', { v: fmt(scans.cost) }));
-    kpi(t('orion.kFree'), fmt(free), free < 0 ? 'neg' : '', t('orion.kFreeSub'));
-    kpi(t('orion.kHeld'), fmt(toPay), '', t('orion.kHeldSub', { n: sorted.length }));
-    kpi(t('orion.kBar'), fmt(l.now), '', Number.isFinite(l.cap) ? t('orion.kBarSub', { v: fmt(l.cap) }) : '');
-    box.append(kpis);
+    if (scans) k(scans.count ? 'ok' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
+    k(`main${free < 0 ? ' neg' : ''}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
+    k('', 'orion.lnHeld', { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t('orion.kHeldSub', { n: sorted.length })}`);
+    k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
+    box.append(kline);
     // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the
     // scanner only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself.
     const all = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];

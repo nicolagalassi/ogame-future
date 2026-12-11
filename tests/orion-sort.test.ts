@@ -87,6 +87,16 @@ describe('orion page: total and order', () => {
       ${mission('2', 'Incontro alieno', '3:259:7', `${METAL('15.000.000')}${CRYSTAL('18.000.000')}`, '6.300.000')}</div>`;
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    // The lithium in one line, not in tiles: each figure in bold before its words, the free lithium first.
+    const kline = document.querySelector('.fut-or-box .fut-or-kline')!;
+    expect([...kline.querySelectorAll('.fut-or-k')].map((x) => [x.querySelector('b')!.textContent, x.textContent])).toEqual([
+      ['-13,7M', '-13,7M di litio libero'],
+      ['21,0M', '21,0M da tenere per 2 anomalie'],
+      ['7,3M', '7,3M in cassa'],
+    ]);
+    // Short of lithium for the missions: the free figure in red.
+    expect(kline.querySelector('.fut-or-k')!.classList.contains('neg')).toBe(true);
+    expect(document.querySelector('.fut-or-kpis, .fut-or-kpi')).toBeNull();
     const sum = document.querySelector('.fut-or-sum')!;
     expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (2)');
     // As the mission cards (#342): title and total on one line, the rewards and the cost as chips under them.
@@ -115,7 +125,7 @@ describe('orion page: total and order', () => {
     document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
     expect(store.get(FOLD_KEY, false)).toBe(true);
     expect(document.querySelector('.fut-or-box')!.classList.contains('folded')).toBe(true);
-    expect(document.querySelector('.fut-or-kpis, .fut-or-sum')).toBeNull();
+    expect(document.querySelector('.fut-or-kline, .fut-or-sum')).toBeNull();
     expect(document.querySelector('.fut-or-free')!.textContent).toContain('Litio libero');
     expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-pressed')).toBe('true');
     // The figures on the cards go too (hidden by the page's attribute, still drawn for when they come back).
