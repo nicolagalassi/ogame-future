@@ -12,7 +12,7 @@ import { profileFor, SETTINGS_KEY } from '../../engines/fleet';
 import { iconSvg } from './icons';
 import { pageWindow } from '../../data/fleet-dispatcher';
 import { idFromLink } from '../../data/planet-list';
-import { loadProfiles, loadSettings } from './index';
+import { loadProfiles, loadSettings } from './common';
 import { afterJump, GATE_KEY, type GateTimers } from '../../engines/jumpgate';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
