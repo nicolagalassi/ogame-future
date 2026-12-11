@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.21.1
+// @version      1.21.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -13199,6 +13199,25 @@ ${face("Future Nunito", nunito_700_default)}`;
     return `${OGOTCHA}${toolLang(lang)}?CR_KEY=${encodeURIComponent(apiKey)}`;
   }
 
+  // src/modules/messages/outcomes.ts
+  var OUTCOME_ICON = {
+    nothing: "empty",
+    trader: "trader",
+    item: "crate",
+    blackhole: "vortex",
+    early: "rewind",
+    late: "clock",
+    pirate: "pirate",
+    alien: "alien",
+    lifeform: "helix",
+    artefact: "gem",
+    resource: "planet",
+    darkmatter: "planet",
+    ship: "fleet",
+    unknown: "help"
+  };
+  var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
+
   // src/core/res-icons.ts
   var RES_PATHS = {
     // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
@@ -13814,7 +13833,7 @@ ${face("Future Nunito", nunito_700_default)}`;
   ].join("\n");
   var MESSAGES_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
+.fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-close, .fut-fresh-body, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
@@ -13834,30 +13853,30 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-fresh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .fut-fresh-head > b { font-size: 12px; color: var(--hi); }
 .fut-fresh-count { color: var(--mute); }
-.fut-rar-chip { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); border: 1px solid color-mix(in srgb, var(--rar) 60%, transparent);
-  background: color-mix(in srgb, var(--rar) 14%, transparent); color: var(--rar); font-weight: 700; white-space: nowrap; }
-.fut-fresh-total { margin-left: auto; display: flex; align-items: baseline; gap: 4px; }
-.fut-fresh-total b { font-size: 15px; color: var(--hi); }
-.fut-fresh-total.fut-neg b { color: var(--neg); }
-.fut-fresh-total small { color: var(--mute); font-size: 11px; }
-.fut-fresh-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; }
+/* Big and huge finds: a word in the rarity's colour, as the value on their cards (no box). */
+.fut-rar-chip { color: var(--rar); font-weight: 700; white-space: nowrap; }
+.fut-fresh-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; }
 .fut-fresh-close:hover, .fut-fresh-close:focus-visible { color: var(--hi); background: ${tint("tile", 14)}; outline: none; }
 .fut-fresh-close:focus-visible { outline: 2px solid var(--accent); }
-.fut-fresh-res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.fut-fresh-name { display: inline-flex; align-items: center; gap: 4px; }
-.fut-fresh-name .fut-res-ico { color: var(--dot); }
-.fut-fresh-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 7)}; }
-.fut-fresh-name { display: flex; align-items: center; gap: 5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fut-fresh-tile b { font-size: 16px; line-height: 1.2; color: var(--dot); white-space: nowrap; }
-.fut-fresh-tile.zero b { color: var(--dim); }
-/* Discoveries read: a fifth tile, the artefacts, in their outcome colour. On a phone it takes a whole row. */
-.fut-fresh-res.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .fut-r-art { --dot: ${OUTCOME_COLORS.artefact}; }
-.fut-fresh-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
-.fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
-.fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
+/* The net on the left, what came in beside it, as on the report cards. */
+.fut-fresh-body { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; gap: 4px 14px; }
+.fut-fresh-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; align-self: stretch; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint("tile", 14)}; }
+.fut-fresh-val b { font: ${figure(22, 26)}; color: var(--hi); }
+.fut-fresh-val.fut-neg b { color: var(--neg); }
+.fut-fresh-val b.fut-dash { color: var(--mute); }
+.fut-fresh-val small { font-size: 11px; color: var(--mute); }
+.fut-fresh-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fut-fresh-figs, .fut-fresh-outs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.fut-fresh .fut-r { gap: 5px; font: ${figure(15, 20)}; color: var(--dot); }
+.fut-fresh .fut-r .fut-res-ico, .fut-fresh .fut-r svg { flex: none; color: var(--dot); }
+.fut-fresh .fut-r.fut-lf { color: ${OUTCOME_COLORS.lifeform}; }
+.fut-fresh-out { --tone: var(--muted); display: inline-flex; align-items: center; gap: 5px; color: color-mix(in srgb, var(--tone) 85%, ${themed("glare")}); font: ${figure(15, 20)}; }
+.fut-fresh-out .fut-out-ico { color: var(--tone); }
+.fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.fut-fresh-ship { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--ship); font: ${figure(15, 20)}; }
+.fut-fresh-ship .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
-@media (max-width: 640px) { .fut-fresh-res, .fut-fresh-res.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fut-fresh-res.five .fut-r-art { grid-column: span 2; } }
 /* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
    fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
    and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
@@ -13881,7 +13900,7 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg-b > .fut-msg-val { grid-row: 1 / span 2; grid-column: 1; }
 .fut-msg-b > .fut-msg-pillcell, .fut-msg-b > .fut-msg-body { grid-column: 2; }
 /* Future's buttons, when the report has no footer row of the game's to join: beside the content, not on a row of their own. */
-.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 1 / span 2; align-self: end; }
+.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 2; align-self: end; }
 .fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
 /* Outcome: a coloured word, what happened beside it in grey. */
 .fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, ${themed("glare")}); font-size: 12px; font-weight: 700; }
@@ -13925,7 +13944,7 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }
 .fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
 .fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-flow: row wrap; align-items: baseline; align-content: flex-start; justify-content: flex-start; gap: 0 4px; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint("tile", 14)}; white-space: normal; }
-.fut-msg-b .fut-msg-val .fut-depl { order: 9; flex-basis: 100%; margin: 4px 0 0; padding: 0; }
+.fut-msg-b > .fut-depl { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; margin: 0; padding: 0; }
 .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(22, 26)}; }
 .fut-msg-b .fut-dash { color: var(--mute); }
 .fut-msg-b .fut-msg-val small { font-size: 11px; line-height: 14px; }
@@ -13989,6 +14008,8 @@ ${outcomeCss}
   .fut-msg-b .fut-msg-val { padding-right: 10px; }
   .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 19px; line-height: 24px; }
   .fut-cr-name { flex-basis: 100%; }
+  .fut-msg-b > .fut-depl { grid-column: 2; }
+  .fut-msg-b:has(> .fut-depl) > .fut-msg-pillcell { padding-right: 22px; }
 }
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
@@ -14763,37 +14784,39 @@ td.spark-cell { width: 90px; }
     const head = el9("div", "fut-fresh-head");
     head.append(el9("b", "", t("fresh.title")), el9("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
     for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
-    const total2 = el9("span", `fut-fresh-total${s.netMsu < 0 ? " fut-neg" : ""}`);
-    total2.append(el9("b", "", fmt(s.netMsu)), el9("small", "", "MSU"));
-    total2.title = `${exact(s.netMsu)} MSU`;
     const close = el9("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
     close.append(icon(doc, "close", 12));
     close.addEventListener("click", () => panel.remove());
-    head.append(total2, close);
+    head.append(close);
     panel.append(timer2, head);
-    const res = el9("div", "fut-fresh-res");
+    const body = el9("div", "fut-fresh-body");
+    const value = el9("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
+    if (s.netMsu) value.append(el9("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el9("small", "", "MSU"));
+    else value.append(el9("b", "fut-dash", "—"));
+    value.title = `${exact(s.netMsu)} MSU`;
+    const main2 = el9("div", "fut-fresh-main");
+    body.append(value, main2);
+    panel.append(body);
+    const figs = el9("div", "fut-fresh-figs");
     for (const [key, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
       const v = s.res[key];
-      const tile2 = el9("div", `fut-fresh-tile fut-r-${c}${v ? "" : " zero"}`);
-      tile2.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
-      const name = el9("span", "fut-fresh-name", t(`msg.res.${key}`));
-      name.insertAdjacentHTML("afterbegin", resIconSvg(key, 13));
-      tile2.append(name, el9("b", "", v ? fmt(v) : "0"));
-      res.append(tile2);
+      if (!v) continue;
+      const fig = el9("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
+      fig.insertAdjacentHTML("afterbegin", resIconSvg(key, 15));
+      fig.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
+      figs.append(fig);
     }
-    if (s.discoveries) {
-      res.classList.add("five");
-      const tile2 = el9("div", `fut-fresh-tile fut-r-art${s.artefacts ? "" : " zero"}`);
-      tile2.title = `${t("exp.artefacts")}: ${exact(s.artefacts)}`;
-      const name = el9("span", "fut-fresh-name", t("exp.artefacts"));
-      name.prepend(el9("i", "fut-fresh-dot"));
-      tile2.append(name, el9("b", "", exact(s.artefacts)));
-      res.append(tile2);
+    if (s.artefacts) {
+      const fig = el9("span", "fut-r fut-r-art", exact(s.artefacts));
+      fig.prepend(icon(doc, "gem", 15));
+      fig.title = `${t("exp.artefacts")}: ${exact(s.artefacts)}`;
+      figs.append(fig);
     }
-    panel.append(res);
+    if (s.lfXp) figs.append(el9("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
+    if (figs.childElementCount) main2.append(figs);
     const found = Object.entries(s.shipsFound);
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
@@ -14807,8 +14830,18 @@ td.spark-cell { width: 90px; }
           list.append(tile2);
         }
       }
-      panel.append(list);
+      main2.append(list);
     }
+    const outs = el9("div", "fut-fresh-outs");
+    for (const [k, n] of Object.entries(s.outcomes)) {
+      if (!n || SELF_EVIDENT.has(k)) continue;
+      const out = el9("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
+      out.prepend(icon(doc, OUTCOME_ICON[k] ?? "help", 14, "fut-out-ico"));
+      out.title = t(`msg.out.${k}`);
+      out.setAttribute("aria-label", `${t(`msg.out.${k}`)}: ${n}`);
+      outs.append(out);
+    }
+    if (outs.childElementCount) main2.append(outs);
     if (old) old.replaceWith(panel);
     else anchor.before(panel);
   }
@@ -14980,14 +15013,14 @@ td.spark-cell { width: 90px; }
         acts.append(apiButton(doc, key, t));
       },
       acts,
-      /** Depletion of the expedition spot, as three ticks, over the value (call it after `value`). */
+      /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
       depletion(n) {
         const meter = h3(doc, "span", "fut-depl");
         meter.title = t("msg.depletion", { n });
         meter.setAttribute("role", "img");
         meter.setAttribute("aria-label", meter.title);
         for (let i = 1; i <= 3; i++) meter.append(h3(doc, "i", i <= n ? "on" : ""));
-        value.prepend(meter);
+        box.append(meter);
       }
     };
   }
@@ -15029,23 +15062,6 @@ ${key}`;
     return b;
   }
   var CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 };
-  var OUTCOME_ICON = {
-    nothing: "empty",
-    trader: "trader",
-    item: "crate",
-    blackhole: "vortex",
-    early: "rewind",
-    late: "clock",
-    pirate: "pirate",
-    alien: "alien",
-    lifeform: "helix",
-    artefact: "gem",
-    resource: "planet",
-    darkmatter: "planet",
-    ship: "fleet",
-    unknown: "help"
-  };
-  var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
   function summaryFor(doc, m, o) {
     const { t, locale } = o;
     const fmt = (n) => formatUnits(n, locale);
