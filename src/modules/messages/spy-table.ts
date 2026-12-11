@@ -3,8 +3,9 @@
  * three days, one compact row per planet or moon (newest report wins), with what matters for a raid:
  * the resources you can carry away, the fleet and the defence; the columns can be sorted and moved,
  * and each row opens the next three raids with the cargo ships each one needs. Idea and layout from
- * OGLight's spy table. A report the game no longer has (deleted anywhere) leaves the board when an inbox page shows it
- * gone (messages/index espionageSlice). Reports shared by the alliance count too, unless turned off in the settings.
+ * OGLight's spy table. A report the game no longer has (deleted anywhere, or gone with time) leaves the board when an
+ * inbox page shows it gone, or when the pages after it cannot hold it any more (messages/index espionageSlice; the
+ * alliance's from their shared tab). Reports shared by the alliance count too, unless turned off in the settings.
  *
  * COMPLIANCE: stored data only, no network call (§4). No probe button (§1.5.1): the name opens the
  * game's own report window, Attack opens the game's fleet page of the selected planet or moon with the

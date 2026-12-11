@@ -131,8 +131,10 @@ export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: numbe
 }
 
 /**
- * One page of the game's Espionage tab sorted by age: the report ids it shows and the time span they cover.
- * `oldestEnd` / `newestEnd`: no older / newer report sits on another page. An empty tab is both ends with no ids.
+ * One page of the game's Espionage tab (or of the alliance's shared reports, `shared`) sorted by age: the report ids it
+ * shows and the time span they cover. `oldestEnd` / `newestEnd`: no older / newer report sits on another page. An empty
+ * tab is both ends with no ids. `olderSlots`: how many messages the pages after this one hold at most (pages after it
+ * times the messages on this full page), when known.
  */
 export interface InboxSlice {
   ids: ReadonlySet<string>;
@@ -140,21 +142,36 @@ export interface InboxSlice {
   max: number;
   oldestEnd: boolean;
   newestEnd: boolean;
+  olderSlots?: number;
+  shared?: boolean;
 }
 
 /**
- * Takes off the board the player's own reports the game no longer has (deleted with the game's buttons, on another
- * device, by another tool): those inside the span the page covers but not on it. Shared ones live in another tab.
+ * Takes off the board the reports the game no longer has (deleted with the game's buttons, on another device, by
+ * another tool, or gone with time): those inside the span the page covers but not on it. The player's own reports on
+ * the Espionage tab, the alliance's on its shared tab.
+ * Older than the page: the pages after it hold at most `olderSlots` messages, so more reports than that cannot all be
+ * there; the oldest go (Nicola, 2026-12-11: rows stayed a day after their reports were gone, on page 1 of several).
  * Only off the board, not dismissed: a wrong guess comes back on the next read of the report. Returns how many went.
  */
 export function dropDeleted(board: SpyBoard, page: InboxSlice): number {
   let dropped = 0;
+  const shared = !!page.shared;
   for (const [k, e] of Object.entries(board)) {
-    if (e.shared || page.ids.has(e.id)) continue;
+    if (!!e.shared !== shared || page.ids.has(e.id)) continue;
     const empty = page.ids.size === 0;
     // Equal times can sit on the next page: only strictly inside the span.
     const gone = empty || (e.at > page.min && e.at < page.max) || (page.oldestEnd && e.at < page.min) || (page.newestEnd && e.at > page.max);
     if (gone) {
+      delete board[k];
+      dropped++;
+    }
+  }
+  if (page.olderSlots !== undefined && !page.oldestEnd) {
+    const older = Object.entries(board)
+      .filter(([, e]) => !!e.shared === shared && !page.ids.has(e.id) && e.at <= page.min)
+      .sort((a, b) => a[1].at - b[1].at);
+    for (const [k] of older.slice(0, Math.max(0, older.length - page.olderSlots))) {
       delete board[k];
       dropped++;
     }

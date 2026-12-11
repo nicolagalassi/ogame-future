@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.21.3
+// @version      1.21.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -13756,11 +13756,19 @@ ${face("Future Nunito", nunito_700_default)}`;
   }
   function dropDeleted(board, page) {
     let dropped = 0;
+    const shared = !!page.shared;
     for (const [k, e] of Object.entries(board)) {
-      if (e.shared || page.ids.has(e.id)) continue;
+      if (!!e.shared !== shared || page.ids.has(e.id)) continue;
       const empty = page.ids.size === 0;
       const gone = empty || e.at > page.min && e.at < page.max || page.oldestEnd && e.at < page.min || page.newestEnd && e.at > page.max;
       if (gone) {
+        delete board[k];
+        dropped++;
+      }
+    }
+    if (page.olderSlots !== void 0 && !page.oldestEnd) {
+      const older = Object.entries(board).filter(([, e]) => !!e.shared === shared && !page.ids.has(e.id) && e.at <= page.min).sort((a, b) => a[1].at - b[1].at);
+      for (const [k] of older.slice(0, Math.max(0, older.length - page.olderSlots))) {
         delete board[k];
         dropped++;
       }
@@ -14870,11 +14878,13 @@ td.spark-cell { width: 90px; }
     return false;
   }
   function espionageSlice(doc) {
-    if (!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]')) return null;
+    const tab2 = (id) => !!doc.querySelector(`[data-subtab-id="${id}"].active, [data-subtab-id="${id}"][aria-selected="true"]`);
+    const shared = tab2("11");
+    if (!shared && !tab2("20")) return null;
     if (doc.querySelector("#messagesTrashcanBtns button[disabled]")) return null;
     const holder = doc.querySelector("#messages .messagesHolder");
     if (!holder) return null;
-    if (holder.querySelector(":scope > .noEntry")) return { ids: /* @__PURE__ */ new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
+    if (holder.querySelector(":scope > .noEntry")) return { ids: /* @__PURE__ */ new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
     if (!doc.querySelector("#filteredHeaderCell_reportAge.sortBy")) return null;
     if (!doc.querySelector("#messagesFiltersSortOrder.ascending")) return null;
     const current3 = Number(doc.querySelector(".messagePaginator .current")?.textContent);
@@ -14889,7 +14899,7 @@ td.spark-cell { width: 90px; }
       if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
     }
     if (!ids.size || max < 0) return null;
-    return { ids, min, max, newestEnd: current3 === 1, oldestEnd: current3 === total2 };
+    return { ids, min, max, newestEnd: current3 === 1, oldestEnd: current3 === total2, olderSlots: (total2 - current3) * ids.size, shared };
   }
   function sharedByMe(msg, playerId) {
     const who = msg.querySelector(".msgHead .delActions .player");
