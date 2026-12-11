@@ -1371,7 +1371,7 @@
   "orion.extraShort": "andere Belohnungen ≈{v}",
   "orion.msuWhole": "≈{v} MSU insgesamt",
   "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
-  "orion.msuFromWaves": "≈{v} MSU die ganze Mission, geschätzt aus den erledigten Wellen",
+  "orion.msuFromWaves": "≈{v} MSU die ganze Mission (Schätzung)",
   "orion.fromWavesHint": "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt.",
   "orion.nowMsu": "≈{v} MSU",
   "card.activity": "Laufend",

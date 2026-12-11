@@ -60,7 +60,7 @@ const CSS = `
 .fut-or-t > span { display: inline-flex; align-items: center; gap: 5px; }
 .fut-or-t small { font-size: 11px; font-weight: 400; color: var(--mute); }
 .fut-or-t.neg { color: var(--neg); }
-.fut-or-t.note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-t.fut-or-note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
 /* The other kinds, in the inbox summaries' colours (messages/style.ts): artifacts gold, lifeform pink. */
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
@@ -170,7 +170,7 @@ ${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-top > .fut-or
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
 .fut-or-chip.neg { color: var(--neg); }
-.fut-or-chip.note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-chip svg { flex: none; }
 .fut-or-chip small { font-size: 11px; font-weight: 400; color: var(--mute); }
 .fut-or-chip.fut-or-li.neg { padding-left: 12px; border-left: 1px solid ${tint('tile', 25)}; }
@@ -415,7 +415,7 @@ export function watchOrion(o: OrionOptions): void {
     // Lines of a kind not known yet: their text, as the page gives it.
     const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
     if (rest.length) {
-      const n = tile('note', null, rest.join(', '));
+      const n = tile('fut-or-note', null, rest.join(', '));
       n.title = t('orion.notCountedHint');
       out.push(n);
     }
@@ -441,7 +441,8 @@ export function watchOrion(o: OrionOptions): void {
     }
     if (r.lithium) out.push(chip('fut-or-li', lithiumIcon(), `+${fmt(r.lithium)}`, t('orion.lithiumBack')));
     const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
-    if (rest.length) out.push(chip('note', null, rest.join(', '), t('orion.notCountedHint')));
+    // Not the game's «note» class: the game makes .note position: fixed (#340).
+    if (rest.length) out.push(chip('fut-or-note', null, rest.join(', '), t('orion.notCountedHint')));
     return out;
   };
   /** The other rewards (ships…) valued from the type's learned budget: null when they cannot be (type not learned yet). */
@@ -574,18 +575,22 @@ export function watchOrion(o: OrionOptions): void {
           for (const k of ['metal', 'crystal', 'deuterium'] as const)
             if (m.rewards[k]) now.append(chip(`fut-or-${k[0]}`, svg(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
           if (m.rewards.lithium) now.append(chip('fut-or-li', lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t('orion.lithiumBack')));
+          // Artifacts and experience as on the row above; only what has no kind and is no ship goes in the note.
+          const kinds = REWARD_KINDS.filter((k) => m.rewards[k]?.max);
+          for (const k of kinds) now.append(chip(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(m.rewards[k]!), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
+          const loose = new Set(m.rewards.rest ?? (kinds.length ? [] : m.rewards.other));
           const rest: string[] = [];
           for (const text of m.rewards.other) {
             const ship = shipOf?.(text);
             if (!ship) {
-              rest.push(text);
+              if (loose.has(text)) rest.push(text);
               continue;
             }
             const name = splitCount(text)?.[0] ?? text;
             const x = chip('fut-or-ship', shipIcon(doc, ship.id, name, 'fut-or-pic'), groupInt(ship.n, locale), name);
             now.append(x);
           }
-          if (rest.length) now.append(chip('note', null, rest.join(', '), t('orion.notCountedHint')));
+          if (rest.length) now.append(chip('fut-or-note', null, rest.join(', '), t('orion.notCountedHint')));
         } else now.append(h(doc, 'span', 'fut-or-dim fut-or-wait', t('orion.waitingShort')));
         row(t('orion.rowNow'), now);
         box.append(grid);
