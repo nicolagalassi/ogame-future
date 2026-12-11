@@ -539,6 +539,8 @@ describe('card view', () => {
     const line = el.querySelector('.msgHead + .fut-msg.fut-msg-b')!;
     expect(line).not.toBeNull();
     expect(line.querySelector('.fut-pill')?.textContent).toBe('Nientenon è stato trovato niente');
+    // The outcome carries a drawn symbol (not the dot), first in the pill.
+    expect(line.querySelector('.fut-pill.fut-pill-ico > svg.fut-out-ico:first-child')).not.toBeNull();
     expect(el.classList.contains('fut-msg-folded')).toBe(true);
     // A find that speaks for itself (resources): a tile, no outcome word, no size word.
     const res = msg('52', { ...deut, size: '0', timestamp: '1793891490' });
