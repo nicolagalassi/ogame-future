@@ -101,6 +101,36 @@ l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo us
 4. Firefox per Android: dichiarato nel manifest (`gecko_android`), **mai provato**.
 5. Aggiornamenti: dagli store (nuova versione caricata a mano), non da `@updateURL`.
 
+## Firefox in automatico (AMO)
+
+Dal 2026-12-12 (decisione di Nicola: «non dover pubblicare manualmente su Firefox ogni volta»): ogni versione nuova
+su main va su AMO da sola, con `.github/workflows/firefox.yml`. Finché main è congelato non parte niente.
+
+- **Su ogni PR verso `fixes` o main** il workflow fa il controllo completo, gli zip (`npm run build:extension`,
+  `npm run package:extension`), le note per AMO e `web-ext lint`. Non invia niente: gli zip restano scaricabili dalla
+  pagina del run per 30 giorni.
+- **Su un push su main che cambia `version`** carica la versione su AMO, canale pubblico (`web-ext sign --channel
+  listed`), con il sorgente per il revisore. Non aspetta l'approvazione: la revisione di AMO continua da sola.
+- **Cosa arriva ad AMO:**
+  - le note di rilascio: la sezione «Note di rilascio» di `docs/RELEASE.md`, in italiano (la lingua principale della
+    scheda AMO) e in inglese (il blocco «English (stores)»), lette da `scripts/amo-metadata.mjs`. Prima del merge su
+    main vanno aggiornate: sono quelle che vedono i giocatori;
+  - le note per il revisore: il blocco di `docs/STORE-LISTING.md`, con la versione di Node e npm della build
+    (Node è fissato in `.node-version`, che va anche nel sorgente).
+  Non si toccano la descrizione né le altre parti della scheda.
+- **Interruttore.** Il caricamento parte solo se la variabile del repository `AMO_PUBLISH` vale `true`. Spenta, il
+  run si ferma dopo gli zip, senza errori.
+- **Chiave AMO.** In un ambiente GitHub `amo`, limitato al branch main, così una PR non la vede mai. Si crea su
+  https://addons.mozilla.org/developers/addon/api/key/ (JWT issuer e JWT secret) e si salva con
+  `gh secret set AMO_API_KEY --env amo` e `gh secret set AMO_API_SECRET --env amo`: il comando chiede il valore
+  senza mostrarlo e senza lasciarlo nella cronologia.
+- **Se il caricamento fallisce dopo l'invio:** AMO non accetta mai due volte lo stesso numero di versione. Non si
+  rilancia il run: si corregge e si esce con una versione nuova.
+- **A mano, se serve:** «Run workflow» sulla pagina Actions, sul branch main, carica la versione di main anche
+  senza un cambio di numero (sempre con l'interruttore acceso).
+- **Chrome Web Store:** per ora a mano. Lo zip è lo stesso del workflow. L'API del Chrome Web Store si aggiunge
+  dopo la prima approvazione.
+
 ## Aree grigie da far approvare
 
 L'eccezione «se OGLight lo fa, è permesso» è una regola interna di Nicola: i ToolDev giudicano da soli. Va detto

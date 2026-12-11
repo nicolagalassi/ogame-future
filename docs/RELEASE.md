@@ -77,7 +77,9 @@ la console non ha righe `[Future]`.
       unite su `fixes` le issue si chiudono a mano, con il link alla PR.
 - [ ] Modelli delle issue e CLAUDE.md: GitHub legge `.github/ISSUE_TEMPLATE/` solo da main. Fino a questo merge il
       modello «Bug» non compare quando si apre un'issue.
-- [ ] Store (Chrome Web Store, AMO): versione nuova da main, con le note in inglese qui sotto.
+- [ ] Prima del merge: le note qui sotto aggiornate. AMO le riceve da sole con la versione nuova (`.github/workflows/firefox.yml`,
+      se `AMO_PUBLISH` è acceso); si controlla il run nella pagina Actions.
+- [ ] Chrome Web Store: versione nuova a mano, con lo zip del run e le note in inglese qui sotto.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
