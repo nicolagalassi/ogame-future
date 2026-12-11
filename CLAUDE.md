@@ -5,6 +5,7 @@
 - Ogni chiamata di rete passa da `src/core/guard.ts`. Mai `fetch` diretto altrove.
 - Il codice pubblicato non si minifica (`scripts/build.mjs`).
 - Prima di ogni push: `npm run check` (typecheck, regole, test con copertura, build). Leggi [CONSTRAINTS.md](CONSTRAINTS.md) prima di scrivere codice e non indebolirlo per far passare una modifica.
+- Ogni bug segue tre passi: un'issue su GitHub (modello «Bug», etichetta `blocca`, `fastidio` o `estetica`), poi un test che lo riproduce e fallisce, poi la correzione, con la PR che chiude l'issue (`Closes #N`). Quello che non si può provare senza un caso vero in gioco va in un'issue `da verificare`. Il test si salta solo se il bug è puramente visivo, e allora la prova sono gli screenshot di telefono e PC.
 - Ogni push su main alza `version` in `package.json` (Tampermonkey aggiorna solo se la versione cresce; `@updateURL` punta a `dist/future.user.js` su main).
 - Versioni SemVer `X.Y.Z`, solo numeri (Nicola, 2026-12-04; dalla 1.0.0, pubblicazione finale). Z: correzioni e ritocchi. Y: funzione o scheda nuova, Z riparte da 0. X: i dati salvati vanno migrati o il comportamento cambia in modo incompatibile, Y e Z ripartono da 0. Niente suffissi tipo `-beta`: Chrome e Firefox non li accettano nelle estensioni.
 - **Main congelato dal 2026-12-08 (1.19.5)**, durante la revisione della toleration: niente merge né push su main. Il lavoro parte dal branch `fixes` e le PR vanno verso `fixes` (versione alzata lì). Su main solo quando Nicola lo dice. Dettagli: `docs/PUBLISHING.md`, «Main congelato».
