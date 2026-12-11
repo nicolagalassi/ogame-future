@@ -133,8 +133,11 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 16px; line-height: 20px; }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
-.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; color: var(--mute); }
-.fut-or-facts > span + span::before { content: "·"; margin: 0 7px; color: var(--dim); }
+/* Every fact whole, after a dot of a fixed width; the facts start one dot further left and that strip is cut off,
+   so no line, the first or a wrapped one, starts with a dot (issue 344). */
+.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
+.fut-or-facts > span { white-space: nowrap; }
+.fut-or-facts > span::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
@@ -146,6 +149,13 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 ${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(' ')}
+/* A card's value line in three columns (issue 344): the facts wrap fact by fact between the value and the rarity,
+   which stays on the value's line however long they are. Narrow: the facts go under the value. */
+.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "val facts rar"; }
+.fut-or-compact > .fut-or-top > .fut-or-val { grid-area: val; }
+.fut-or-compact > .fut-or-top > .fut-or-facts { grid-area: facts; }
+.fut-or-compact > .fut-or-top > .fut-or-rar { grid-area: rar; justify-self: end; }
+@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "val rar" "facts facts"; } }
 /* A mission: under the value, two rows with their label in a narrow column (the whole mission, then now). */
 .fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
