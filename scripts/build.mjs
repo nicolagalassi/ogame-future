@@ -4,6 +4,7 @@
 // --watch rebuilds on every change in src/ (used by `npm run dev`; the dev browser picks it up on the next page load).
 import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { stripCssComments } from './css-comments.mjs';
 
 // Read on every build: the watcher must not write an older version over a newer one.
 const readPkg = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -65,6 +66,16 @@ const ctx = await context({
   write: false,
   logLevel: 'info',
   plugins: [{
+    // The CSS design notes stay in src/, not in the published script (./css-comments.mjs).
+    name: 'css-comments',
+    setup(build) {
+      build.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, (args) => {
+        const source = readFileSync(args.path, 'utf8');
+        const contents = stripCssComments(source, args.path);
+        return contents === source ? undefined : { contents, loader: 'ts' };
+      });
+    },
+  }, {
     name: 'userscript-header',
     setup(build) {
       build.onEnd((result) => {
