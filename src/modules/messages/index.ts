@@ -61,15 +61,18 @@ export function foreignTool(msg: Element): boolean {
 }
 
 /**
- * The Espionage tab's page as `dropDeleted` needs it: null outside the tab, while it loads, or when the game sorts
- * it by another column than the age (its default; a page is then not a span of time).
+ * The Espionage tab's page (or the alliance's shared reports', `shared`) as `dropDeleted` needs it: null outside the
+ * tab, while it loads, or when the game sorts it by another column than the age (its default; a page is then not a
+ * span of time).
  */
 export function espionageSlice(doc: Document): InboxSlice | null {
-  if (!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]')) return null;
+  const tab = (id: string) => !!doc.querySelector(`[data-subtab-id="${id}"].active, [data-subtab-id="${id}"][aria-selected="true"]`);
+  const shared = tab('11');
+  if (!shared && !tab('20')) return null;
   if (doc.querySelector('#messagesTrashcanBtns button[disabled]')) return null;
   const holder = doc.querySelector('#messages .messagesHolder');
   if (!holder) return null;
-  if (holder.querySelector(':scope > .noEntry')) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
+  if (holder.querySelector(':scope > .noEntry')) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
   if (!doc.querySelector('#filteredHeaderCell_reportAge.sortBy')) return null;
   // Ascending age = newest first, the game's default and the only order seen in game (2026-12-08): pages split
   // the list by time there. The other order is not known to do the same.
@@ -86,7 +89,8 @@ export function espionageSlice(doc: Document): InboxSlice | null {
     if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
   }
   if (!ids.size || max < 0) return null;
-  return { ids, min, max, newestEnd: current === 1, oldestEnd: current === total };
+  // A page before the last is full: the pages after it hold at most as many messages each.
+  return { ids, min, max, newestEnd: current === 1, oldestEnd: current === total, olderSlots: (total - current) * ids.size, shared };
 }
 
 /**

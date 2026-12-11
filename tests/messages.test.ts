@@ -460,7 +460,8 @@ describe('reports shared by the alliance', () => {
     holder.querySelectorAll('.msg').forEach((m) => m.removeAttribute('data-fut-done'));
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '3']);
-    expect(espionageSlice(document)).toMatchObject({ min: 1_000_000, max: 3_000_000, newestEnd: true, oldestEnd: false });
+    // Page 1 of 2 with two messages: the page after holds two at most.
+    expect(espionageSlice(document)).toMatchObject({ min: 1_000_000, max: 3_000_000, newestEnd: true, oldestEnd: false, olderSlots: 2, shared: false });
     // Sorted by another column, or a page still loading: nothing can be told.
     page(1, 2, 'ascending', 'coordinates').append(msg('3', spyAt('1:1:3', 3000)));
     expect(espionageSlice(document)).toBeNull();
@@ -473,6 +474,10 @@ describe('reports shared by the alliance', () => {
     page(3, 3).append(msg('1', spyAt('1:1:1', 1000)));
     expect(espionageSlice(document)).toMatchObject({ oldestEnd: true, newestEnd: false });
     // The tab emptied ("delete all"): every own report goes.
+    // The alliance's shared reports: a slice of their own.
+    page(1, 1).append(msg('9', spyAt('1:1:9', 1000)));
+    document.querySelector('[data-subtab-id="20"]')!.setAttribute('data-subtab-id', '11');
+    expect(espionageSlice(document)).toMatchObject({ shared: true, oldestEnd: true, olderSlots: 0 });
     page(1, 1).innerHTML = '<div class="noEntry">Al momento questo tab non contiene messaggi</div>';
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
