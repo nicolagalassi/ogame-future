@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.21.2
+// @version      1.21.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -9259,7 +9259,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     empty: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>',
     rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
     helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
-    gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>'
+    gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
+    // The other reports (inbox, beside the report's word).
+    blade: '<path d="M19.5 4.5l-.8 4.2-8.2 8.2-3.4-3.4 8.2-8.2z"/><path d="M5.5 13l5.5 5.5M8.2 15.8l-3.7 3.7"/>',
+    deliver: '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4.5 15v4.5h15V15"/>',
+    recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
+    orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
   };
   function icon(doc, name, size = 14, cls = "fut-ico") {
     const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -14946,8 +14951,10 @@ td.spark-cell { width: 90px; }
       box,
       body,
       /** The outcome pill; `size` 0 huge, 1 big, 2 normal (brighter = bigger find). */
-      pill(text, tone, title, size = -1) {
-        const p = h3(doc, "span", `fut-pill fut-out-${tone}${size >= 0 ? ` fut-size-${size}` : ""}`, text);
+      /** The report's word in its colour; with `ico`, a drawn symbol (core/icons) in place of the dot. */
+      pill(text, tone, title, ico) {
+        const p = h3(doc, "span", `fut-pill fut-out-${tone}${ico ? " fut-pill-ico" : ""}`, text);
+        if (ico) p.prepend(icon(doc, ico, 14, "fut-out-ico"));
         if (title) p.title = title;
         pillCell.append(p);
         return p;
@@ -15062,6 +15069,7 @@ ${key}`;
     return b;
   }
   var CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 };
+  var CARGO_ICON = { transport: "deliver", deploy: "flag", return: "home", recycle: "recycle" };
   function summaryFor(doc, m, o) {
     const { t, locale } = o;
     const fmt = (n) => formatUnits(n, locale);
@@ -15075,9 +15083,7 @@ ${key}`;
         const name = short === `msg.pill.${m.result}` ? full : short;
         const label = m.kind === "discovery" ? `${t("msg.discovery")} · ${name}` : name;
         if (m.kind === "discovery" || !SELF_EVIDENT.has(m.result)) {
-          const p = line.pill(label, m.result, [m.kind === "discovery" ? t("msg.discovery") : "", full, sizeName].filter(Boolean).join(" · "));
-          p.classList.add("fut-pill-ico");
-          p.prepend(icon(doc, OUTCOME_ICON[m.result] ?? "help", 14, "fut-out-ico"));
+          const p = line.pill(label, m.result, [m.kind === "discovery" ? t("msg.discovery") : "", full, sizeName].filter(Boolean).join(" · "), OUTCOME_ICON[m.result] ?? "help");
           const sayKey = `msg.say.${m.result}`;
           const say = m.item ?? (t(sayKey) === sayKey ? "" : t(sayKey));
           if (say) p.append(h3(doc, "span", "fut-say", say));
@@ -15097,7 +15103,7 @@ ${key}`;
         return line.box;
       }
       case "anomaly": {
-        line.pill(t("msg.anomaly"), "mission-14", m.coords ? `[${m.coords}]` : void 0);
+        line.pill(t("msg.anomaly"), "mission-14", m.coords ? `[${m.coords}]` : void 0, "orbit");
         line.res(m.res, 1, "+");
         line.ships(m.ships, "found");
         if (m.res.lithium) line.note(`${t("msg.lithium")} ${m.res.lithium.toLocaleString(locale)}`, "muted");
@@ -15115,7 +15121,7 @@ ${key}`;
             a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
             who.append(a);
           }
-          line.pill(t("msg.spy.counterPill"), "alien").append(who);
+          line.pill(t("msg.spy.counterPill"), "alien", void 0, "eye").append(who);
           line.box.classList.add("fut-msg-one");
           return line.box;
         }
@@ -15125,7 +15131,7 @@ ${key}`;
       case "deploy":
       case "return":
       case "recycle": {
-        line.pill(t(`msg.${m.kind}`), m.kind === "return" ? "return" : `mission-${CARGO_MISSION[m.kind]}`);
+        line.pill(t(`msg.${m.kind}`), m.kind === "return" ? "return" : `mission-${CARGO_MISSION[m.kind]}`, void 0, CARGO_ICON[m.kind]);
         if (m.from && m.to) {
           const place3 = (p) => {
             const s = h3(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
@@ -15147,7 +15153,7 @@ ${key}`;
         return line.box;
       }
       case "combat": {
-        const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing");
+        const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing", void 0, "blade");
         const role = t(m.attacker ? "msg.combat.asAttacker" : "msg.combat.asDefender");
         p.append(h3(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
         const unitList = (u) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", ");

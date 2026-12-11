@@ -77,6 +77,20 @@ describe('inbox reports', () => {
     expect(rec).toMatchObject({ kind: 'recycle', res: { crystal: 3000 }, left: { crystal: 9000 } });
   });
 
+  it('cargo reports: each pill in its mission colour with its own symbol', () => {
+    document.body.innerHTML = '<div class="messagesHolder"></div>';
+    const holder = document.querySelector('.messagesHolder')!;
+    holder.append(
+      msg('20', { messagetype: '33', sourceplanetcoordinates: '6:109:7', targetplanetcoordinates: '5:185:2', cargo: '{"metal":1000,"crystal":0,"deuterium":0}' }),
+      msg('21', { messagetype: '32', coords: '6:109:7', debrisresources: '{"metal":0,"crystal":12000,"deuterium":0}', recycledresources: '{"metal":0,"crystal":3000,"deuterium":0}' }),
+    );
+    processMessages({ doc: document, store: new Store(new MemoryStore(), 'cargo-ico'), playerId: OWN, locale: 'it', t, now: () => 1793891482000 });
+    const pill = (id: string) => document.querySelector(`[data-msg-id="${id}"] .fut-pill`)!;
+    expect(pill('20').classList.contains('fut-out-mission-3')).toBe(true);
+    expect(pill('21').classList.contains('fut-out-mission-8')).toBe(true);
+    for (const id of ['20', '21']) expect(pill(id).querySelector(':scope > svg.fut-out-ico:first-child')).not.toBeNull();
+  });
+
   it('reads spy reports and counter-espionage', () => {
     const spy = readMessage(
       msg('20', { coordinates: '1:2:3', playername: 'Bob', targetplayerid: '5', resources: '3000000', loot: '50', metal: '1000000', crystal: '1000000', deuterium: '1000000', fleetvalue: '0', defensevalue: '200000', active: '1', activity: '30' }),

@@ -47,6 +47,11 @@ const PATHS = {
   rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
   helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
   gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
+  // The other reports (inbox, beside the report's word).
+  blade: '<path d="M19.5 4.5l-.8 4.2-8.2 8.2-3.4-3.4 8.2-8.2z"/><path d="M5.5 13l5.5 5.5M8.2 15.8l-3.7 3.7"/>',
+  deliver: '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4.5 15v4.5h15V15"/>',
+  recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
+  orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;
