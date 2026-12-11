@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.21.4
+// @version      1.21.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -17480,35 +17480,12 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     followViewport(doc, bar, "bottom");
   }
 
-  // src/modules/fleet/index.ts
-  var STYLE_ID4 = "fut-fleet-style";
-  var pageState = /* @__PURE__ */ new WeakMap();
-  var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
-  var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
+  // src/modules/fleet/common.ts
   function el5(doc, tag, className = "", text) {
     const node = doc.createElement(tag);
     if (className) node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
-  }
-  function typeInto(input, value) {
-    input.value = String(value);
-    input.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  function enableOriginAutofill(doc) {
-    const p = doc.querySelector("#fleet2 #position");
-    if (!p || p.dataset.futAutofill) return;
-    p.dataset.futAutofill = "1";
-    p.addEventListener("keyup", () => {
-      if (!p.value.trim()) return;
-      const origin = originCoords(doc);
-      const g = doc.querySelector("#fleet2 #galaxy");
-      const s = doc.querySelector("#fleet2 #system");
-      if (!origin || !g || !s) return;
-      if (!g.value.trim()) g.value = String(origin.galaxy);
-      if (!s.value.trim()) s.value = String(origin.system);
-    });
   }
   function loadProfiles(store) {
     return store.get(PROFILES_KEY, {});
@@ -17532,6 +17509,24 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     input.addEventListener("keyup", (e) => e.stopPropagation());
     input.addEventListener("keypress", (e) => e.stopPropagation());
   }
+  function isMoon(bodies, id) {
+    return bodies.some((b) => b.moonId === id);
+  }
+  function saveTarget(o, save, id) {
+    const c = parseCoords(o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "");
+    if (!c) return `${save.galaxy ?? "·"}:${save.system ?? (systemText(save) || "·")}:${save.position}`;
+    const u = universeOf(o.doc, o.store.get(SERVER_DATA_KEY, null));
+    const r = resolveTarget(save, { galaxy: c[0], system: c[1] }, { systems: u.systems, donut: u.donutSystem });
+    return `${r.galaxy}:${r.system}:${r.position}`;
+  }
+  function shortLabel(o, id) {
+    if (!id) return o.t("fleet.pickDest");
+    const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
+    if (!b) return o.t("fleet.pickDest");
+    return `${b.name}${b.moonId === id ? " ☾" : ""}`;
+  }
+
+  // src/modules/fleet/rules.ts
   function numberField(doc, label, value, placeholder = "", locale) {
     const wrap = el5(doc, "label", "fut-ffield");
     wrap.append(el5(doc, "span", "", label));
@@ -17558,24 +17553,6 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     isolate(sel);
     wrap.append(sel);
     return [wrap, sel];
-  }
-  function bodyTarget(bodies, id) {
-    for (const b of bodies) {
-      const c = parseCoords(b.coords);
-      if (!c) continue;
-      if (b.planetId === id) return { galaxy: c[0], system: c[1], position: c[2], type: 1, name: b.name };
-      if (b.moonId === id) return { galaxy: c[0], system: c[1], position: c[2], type: 3, name: b.name };
-    }
-    return null;
-  }
-  function twinTarget(bodies, id) {
-    const b = bodies.find((x) => x.planetId === id || x.moonId === id);
-    const twin = b ? b.moonId === id ? b.planetId : b.moonId : null;
-    const t = twin ? bodyTarget(bodies, twin) : null;
-    return t ? { galaxy: t.galaxy, system: t.system, position: t.position, type: b?.moonId === twin ? 3 : 1 } : null;
-  }
-  function isMoon(bodies, id) {
-    return bodies.some((b) => b.moonId === id);
   }
   function bodyLabel(o, id) {
     const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
@@ -17622,13 +17599,6 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   function shortName(o, id) {
     const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
     return b ? `${b.name}${b.moonId === id ? " ☾" : ""}` : String(id);
-  }
-  function saveTarget(o, save, id) {
-    const c = parseCoords(o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? "");
-    if (!c) return `${save.galaxy ?? "·"}:${save.system ?? (systemText(save) || "·")}:${save.position}`;
-    const u = universeOf(o.doc, o.store.get(SERVER_DATA_KEY, null));
-    const r = resolveTarget(save, { galaxy: c[0], system: c[1] }, { systems: u.systems, donut: u.donutSystem });
-    return `${r.galaxy}:${r.system}:${r.position}`;
   }
   var SWITCH = { ships: "shipsOn", resources: "resourcesOn", gate: "gateOn" };
   function ruleName(t, section3) {
@@ -17936,15 +17906,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     count2();
     return box;
   }
-  function topScore(store) {
-    const ranks = store.get(UNIVERSE_RANKS_KEY, null);
-    const best = ranks ? Math.max(0, ...Object.values(ranks.ranks).map(([, points]) => points)) : 0;
-    return best > 0 ? best : void 0;
-  }
-  function universeSpeed(doc) {
-    const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
-    return Number.isFinite(n) && n > 0 ? n : 1;
-  }
   function saveCells(o, p, id) {
     const { t, locale } = o;
     const save = p.save;
@@ -18158,11 +18119,54 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     else showList();
     return root;
   }
-  function shortLabel(o, id) {
-    if (!id) return o.t("fleet.pickDest");
-    const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
-    if (!b) return o.t("fleet.pickDest");
-    return `${b.name}${b.moonId === id ? " ☾" : ""}`;
+
+  // src/modules/fleet/index.ts
+  var STYLE_ID4 = "fut-fleet-style";
+  var pageState = /* @__PURE__ */ new WeakMap();
+  var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
+  var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
+  function typeInto(input, value) {
+    input.value = String(value);
+    input.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function enableOriginAutofill(doc) {
+    const p = doc.querySelector("#fleet2 #position");
+    if (!p || p.dataset.futAutofill) return;
+    p.dataset.futAutofill = "1";
+    p.addEventListener("keyup", () => {
+      if (!p.value.trim()) return;
+      const origin = originCoords(doc);
+      const g = doc.querySelector("#fleet2 #galaxy");
+      const s = doc.querySelector("#fleet2 #system");
+      if (!origin || !g || !s) return;
+      if (!g.value.trim()) g.value = String(origin.galaxy);
+      if (!s.value.trim()) s.value = String(origin.system);
+    });
+  }
+  function bodyTarget(bodies, id) {
+    for (const b of bodies) {
+      const c = parseCoords(b.coords);
+      if (!c) continue;
+      if (b.planetId === id) return { galaxy: c[0], system: c[1], position: c[2], type: 1, name: b.name };
+      if (b.moonId === id) return { galaxy: c[0], system: c[1], position: c[2], type: 3, name: b.name };
+    }
+    return null;
+  }
+  function twinTarget(bodies, id) {
+    const b = bodies.find((x) => x.planetId === id || x.moonId === id);
+    const twin = b ? b.moonId === id ? b.planetId : b.moonId : null;
+    const t = twin ? bodyTarget(bodies, twin) : null;
+    return t ? { galaxy: t.galaxy, system: t.system, position: t.position, type: b?.moonId === twin ? 3 : 1 } : null;
+  }
+  function topScore(store) {
+    const ranks = store.get(UNIVERSE_RANKS_KEY, null);
+    const best = ranks ? Math.max(0, ...Object.values(ranks.ranks).map(([, points]) => points)) : 0;
+    return best > 0 ? best : void 0;
+  }
+  function universeSpeed(doc) {
+    const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
+    return Number.isFinite(n) && n > 0 ? n : 1;
   }
   function readout(doc, text) {
     const box = el5(doc, "span", "fut-fread");
