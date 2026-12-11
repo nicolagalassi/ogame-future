@@ -28,7 +28,7 @@ import {
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { OFFERS, RARITY_SOURCE, rarityOf, SCANS } from '../../data/orion-rarity';
+import { OFFERS, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityOf, SCANS } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -144,11 +144,15 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-credit { margin: 6px 0 0; font-size: 10px; line-height: 14px; color: var(--dim); }
 .fut-or-credit a { color: var(--mute); text-decoration: underline; }
 .fut-or-credit a:hover { color: var(--hi); }
-/* The rarity closes the value's line, on the right; its colour is the game's own rarity. */
+/* The rarity closes the value's line, on the right: four pips, as many filled as the type is rare, in the colour
+   of its level (grey, blue, purple as the game's rarities, gold above them); the odds in the tooltip. */
 .fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
-${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(' ')}
+.fut-or-top > .fut-or-pips { display: inline-flex; align-items: center; gap: 5px; align-self: center; height: 20px; padding: 0 2px; }
+.fut-or-pips i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.4; }
+.fut-or-pips i.on { background: currentColor; opacity: 1; }
+${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
 /* A card's value line in three columns (issue 344): the facts wrap fact by fact between the value and the rarity,
    which stays on the value's line however long they are. Narrow: the facts go under the value. */
 .fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "val facts rar"; }
@@ -521,8 +525,20 @@ export function watchOrion(o: OrionOptions): void {
       // end of the line; in bold when it is the order picked.
       const rank = by === 'rarity' ? ' fut-or-rank' : '';
       if (rar) {
-        const x = h(doc, 'span', `fut-or-rar fut-or-rar-${rar.tier}${rank}`, t('orion.rarity', { tier: t(`orion.rarity.${rar.tier}`), n: groupInt(rar.oneIn, locale) }));
-        x.title = `${t('orion.rarityHint', { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS })}\n${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`;
+        // Pips, not the odds: how rare it is reads at a glance; the level's word and the odds in the tooltip,
+        // with a caution where few were counted (Nicola, 2026-12-11).
+        const x = h(doc, 'span', `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
+        const on = pipsOf(rar.tier);
+        for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(h(doc, 'i', i <= on ? 'on' : ''));
+        const label = t('orion.rarity', { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
+        x.setAttribute('role', 'img');
+        x.setAttribute('aria-label', label);
+        x.title = [
+          label,
+          t('orion.rarityHint', { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS }),
+          on >= 3 ? t('orion.rarityFew') : '',
+          `${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`,
+        ].filter(Boolean).join('\n');
         top.append(x);
       } else if (rank) top.append(Object.assign(h(doc, 'span', 'fut-or-rar fut-or-rank none', t('orion.rarityUnknown')), { title: t('orion.rarityUnknownHint') }));
       box.append(top);

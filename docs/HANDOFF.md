@@ -345,6 +345,9 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.24.4** (Nicola, 2026-12-11): rarità in quattro livelli (`RARITY_TIERS`: common ≥5%, uncommon ≥2%, rare ≥0,5%,
+    veryRare; 7/11/4/2 tipi) mostrati come rombi `.fut-or-pips` (`pipsOf`: 1–4 pieni), grigio/blu/viola come le
+    rarità del gioco e oro sopra; «1 su N» solo nel suggerimento, con `orion.rarityFew` per rara e rarissima.
     **1.24.3** (Nicola, 2026-12-11): il riquadro del litio senza tessere (`.fut-or-kpis` via): una riga `.fut-or-kline`
     di `.fut-or-k`, cifra principale in grassetto ({v} nei testi `orion.ln*`), il litio libero più grande, rosso se
     negativo; scansioni possibili in testa sullo Scanner. Testi delle tessere nel suggerimento di ogni voce.
