@@ -138,6 +138,16 @@ describe('orion page: total and order', () => {
     expect([...document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
   });
 
+  it('says «1 anomalia», not «1 anomalie», with one mission under way', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const held = [...document.querySelectorAll('.fut-or-kline .fut-or-k')].find((x) => x.textContent!.includes('da tenere'))!;
+    expect(held.textContent).toBe('14,7M da tenere per 1 anomalia');
+    expect(held.getAttribute('title')).toBe('Da tenere: per 1 anomalia in corso');
+  });
+
   it('shows each type\'s rarity on its card and orders the cards rarest first; a renamed mission has none', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
       ${mission('1', 'Incontro alieno', '3:259:7', METAL('15.000.000'), '6.300.000')}
