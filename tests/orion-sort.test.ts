@@ -88,8 +88,11 @@ describe('orion page: total and order', () => {
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     const sum = document.querySelector('.fut-or-sum')!;
-    expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (2) · tutte le ondate');
-    expect([...sum.querySelectorAll('.fut-or-t > span')].map((x) => x.textContent)).toEqual(['197M', '28,0M', '2,3k–5,8k', '−21,0M']);
+    expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (2)');
+    // As the mission cards (#342): title and total on one line, the rewards and the cost as chips under them.
+    expect(sum.querySelector('.fut-or-top .fut-or-val')!.textContent).toBe('≈239MMSU in tutto');
+    expect([...sum.querySelectorAll('.fut-or-chips > .fut-or-chip')].map((x) => x.textContent)).toEqual(['197M', '28,0M', '2,3k–5,8kNavi casuali', '−21,0M']);
+    expect(sum.querySelector('.fut-or-t, .fut-or-tiles')).toBeNull();
     // The ships of a type Future has not learned yet stay out of the MSU, and it says so.
     expect(sum.querySelector('.fut-or-risk')!.textContent).toBe('1 con navi non stimate');
     const names = () => [...document.querySelectorAll('.anomalyMission .missionNameText')].map((x) => x.textContent);
@@ -209,6 +212,8 @@ describe('orion page: total and order', () => {
     // The missions' total values it too: no mission left unvalued.
     expect(document.querySelector('.fut-or-sum .fut-or-risk')).toBeNull();
     expect(document.querySelector('.fut-or-sum .fut-or-val b')!.textContent).toBe('≈594M');
+    // Its lithium cost with the production hours it takes, as on the card.
+    expect(document.querySelector('.fut-or-sum .fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M1d 23h di produzione');
   });
 
   it('reads a completed mission: its rewards and the cost written under them, valued at the ships\' build cost', () => {

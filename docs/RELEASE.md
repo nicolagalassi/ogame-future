@@ -81,7 +81,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.24.0
+## Note di rilascio: dalla 1.19.5 alla 1.24.1
 
 ### Italiano
 
@@ -123,6 +123,8 @@ la console non ha righe `[Future]`.
 - Orion, missioni in corso: il riquadro di Future sta in tre righe. In alto valore, totale e rarità; sotto «Intera»
   (ricompense previste, costo in litio e le ore di produzione che vale) e «Ora» (MSU e litio di quello che si riscatta
   adesso, con le navi come immagini del gioco e il loro numero).
+- Orion, riepilogo delle missioni in corso nello stesso stile: titolo e MSU totali su una riga, sotto le ricompense e il
+  costo in litio con le ore di produzione; le note nel suggerimento del totale.
 
 **Impostazioni**
 - Nuova sezione Dati › Diagnostica: gli ultimi errori di Future restano su questo dispositivo, e «Copia» li mette negli

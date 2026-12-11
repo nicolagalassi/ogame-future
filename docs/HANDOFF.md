@@ -345,6 +345,9 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.24.1** (#342): riepilogo «Missioni in corso» (`missionsBox`) come le schede: `.fut-or-top` con titolo, ≈MSU e
+    l'avviso delle navi non stimate (resta visibile: il totale è incompleto), poi `.fut-or-chips` con il costo e le ore
+    di produzione al netto del litio reso. Via `tile`/`rewardTiles` e gli stili `.fut-or-t`, non più usati.
     **1.24.0** (Nicola, 2026-12-11), flotta: la missione 16 «Viaggio» / Travel (s808: «Fly your fleet to the coordinates
     and back again without any events», solo verso posizione 16, pianeta) prende il posto dello spionaggio nel fleetsave.
     `FLEETSAVE_MISSIONS` senza 6; `travelOffered` legge `fleetDispatcher.orderNames` sulla pagina flotta e lo ricorda in

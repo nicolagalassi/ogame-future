@@ -47,7 +47,7 @@ const STYLE_ID = 'fut-orion-style';
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
 const CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint('tile', 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint('tile', 14)};
@@ -55,16 +55,9 @@ const CSS = `
   box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left;
 }
 .fut-or { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; margin: 8px 0 4px; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('veil', 72)}; }
-.fut-or-tiles { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; min-width: 0; }
-.fut-or-t { display: inline-flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 64px; padding: 6px 9px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); font-size: 12px; line-height: 15px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
-.fut-or-t > span { display: inline-flex; align-items: center; gap: 5px; }
-.fut-or-t small { font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-t.neg { color: var(--neg); }
-.fut-or-t.fut-or-note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
 /* The other kinds, in the inbox summaries' colours (messages/style.ts): artifacts gold, lifeform pink. */
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
-.fut-or-t svg { flex: none; }
 .fut-or-val { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 96px; padding-left: 10px; border-left: 1px solid var(--line); white-space: nowrap; }
 .fut-or-val b { font-size: 15px; line-height: 18px; color: var(--accent); }
 .fut-or-val small { font-size: 11px; color: var(--mute); }
@@ -178,8 +171,12 @@ ${(['veryRare', 'rare', 'common'] as const).map((k, i) => `.fut-or-top > .fut-or
 .fut-or-chips .fut-or-wait { margin-left: auto; }
 .fut-or-compact .fut-or-line { padding-top: 5px; }
 /* The missions under way, whole: their sum under the lithium box. */
-.fut-or-sum { margin: -4px 0 10px; padding: 10px 14px; background: var(--bg); }
-.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; font-size: 11px; }
+.fut-or.fut-or-sum { display: flex; flex-direction: column; gap: 5px; margin: -4px 0 10px; padding: 8px 14px; background: var(--bg); }
+.fut-or-sum .fut-or-cap { flex-basis: auto; color: var(--hi); font-weight: 700; font-size: 11px; }
+.fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
+.fut-or-sum .fut-or-top > .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 /* The game's figures of a card (level, target, duration, waves, distance, type, cost) as Future's tiles:
    label on top, value under it, one tile per column. CSS only: the game's nodes, links and handlers stay. */
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
@@ -391,35 +388,6 @@ export function watchOrion(o: OrionOptions): void {
       }, 140);
     });
     return b;
-  };
-  /** A tile: symbol and amount, a small label under it. */
-  const tile = (cls: string, icon: Element | null, amount: string, label?: string) => {
-    const x = h(doc, 'span', `fut-or-t ${cls}`);
-    const top = h(doc, 'span');
-    if (icon) top.append(icon);
-    top.append(amount);
-    x.append(top);
-    if (label) x.append(h(doc, 'small', '', label));
-    return x;
-  };
-  const rewardTiles = (r: Rewards) => {
-    const out: HTMLElement[] = [];
-    for (const [k, cls] of [['metal', 'fut-or-m'], ['crystal', 'fut-or-c'], ['deuterium', 'fut-or-d']] as const)
-      if (r[k]) out.push(tile(cls, svg(resIconSvg(k, 16)), fmt(r[k]), t(`msg.res.${k}`)));
-    // Ships, artifacts and lifeform experience: how many the page says (a range for ships).
-    for (const k of REWARD_KINDS) {
-      const x = r[k];
-      if (x && x.max) out.push(tile(`fut-or-k fut-or-${k}`, icon(doc, KIND_ICON[k], 14), spanText(x), t(`orion.kind.${k}`)));
-    }
-    if (r.lithium) out.push(tile('fut-or-li', lithiumIcon(), `+${fmt(r.lithium)}`, t('orion.lithiumBack')));
-    // Lines of a kind not known yet: their text, as the page gives it.
-    const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
-    if (rest.length) {
-      const n = tile('fut-or-note', null, rest.join(', '));
-      n.title = t('orion.notCountedHint');
-      out.push(n);
-    }
-    return out;
   };
   /** A small chip: symbol and amount on one line, the label in its tooltip. */
   const chip = (cls: string, icon: Element | null, amount: string, label: string, name?: string) => {
@@ -665,7 +633,7 @@ export function watchOrion(o: OrionOptions): void {
   };
 
   // ---------- the missions under way, whole: what they are worth together ----------
-  const missionsBox = (): HTMLElement | null => {
+  const missionsBox = (perHour: number): HTMLElement | null => {
     const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
     if (!read.length) return null;
     const mults = store.get<Mults>(MULT_KEY, {});
@@ -676,22 +644,39 @@ export function watchOrion(o: OrionOptions): void {
       const seen = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
       return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : seen ? Math.max(0, seen.whole - msu(m.possible)) : null) : 0 };
     }));
+    // As the mission cards (#342): the title and the estimated total on one line, then the rewards as small chips
+    // with the lithium cost and its production hours; the notes in the total's tooltip.
     const box = h(doc, 'div', 'fut-or fut-or-sum');
-    const tiles = h(doc, 'div', 'fut-or-tiles');
-    tiles.append(h(doc, 'span', 'fut-or-cap', t('orion.sumTitle', { n: sum.count })));
-    tiles.append(...rewardTiles({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
-    if (sum.cost) tiles.append(tile('fut-or-li neg', lithiumIcon(), `−${fmt(sum.cost)}`, t('orion.redeemCost')));
+    const top = h(doc, 'div', 'fut-or-top');
+    top.append(h(doc, 'span', 'fut-or-cap', t('orion.sumTitle', { n: sum.count })));
     const val = h(doc, 'div', 'fut-or-val');
     val.append(h(doc, 'b', '', `≈${fmt(sum.msu + sum.extraMsu)}`), h(doc, 'small', '', t('orion.sumMsu')));
-    if (sum.extraMsu) val.append(h(doc, 'small', '', t('orion.sumExtra', { v: fmt(sum.extraMsu) })));
+    val.title = [
+      t('orion.sumHint'),
+      sum.extraMsu ? t('orion.sumExtra', { v: fmt(sum.extraMsu) }) : '',
+      sum.artifacts.max || sum.experience.max ? t('orion.sumApart') : '',
+    ].filter(Boolean).join('\n');
+    top.append(val);
+    // Left visible: without it the total reads as whole when it is not.
     if (sum.unvalued) {
-      const x = h(doc, 'small', 'fut-or-risk', t('orion.sumUnvalued', { n: sum.unvalued }));
+      const x = h(doc, 'span', 'fut-or-risk', t('orion.sumUnvalued', { n: sum.unvalued }));
       x.title = t('orion.sumUnvaluedHint');
-      val.append(x);
+      top.append(x);
     }
-    if (sum.artifacts.max || sum.experience.max) val.append(h(doc, 'small', '', t('orion.sumApart')));
-    val.title = t('orion.sumHint');
-    box.append(tiles, val);
+    box.append(top);
+    const chips = h(doc, 'div', 'fut-or-chips');
+    chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
+    if (sum.cost) {
+      const cost = chip('fut-or-li neg', lithiumIcon(), `−${fmt(sum.cost)}`, t('orion.redeemCost'));
+      // Net of the lithium the missions give back, as on each card.
+      const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+      if (!p.free && perHour > 0) {
+        cost.append(h(doc, 'small', '', t('orion.prodHours', { h: hoursText(p.hours) })));
+        cost.title = `${t('orion.redeemCost')}\n${t('orion.redeemHours', { h: hoursText(p.hours) })}`;
+      }
+      chips.append(cost);
+    }
+    if (chips.childNodes.length) box.append(chips);
     return box;
   };
 
@@ -795,7 +780,7 @@ export function watchOrion(o: OrionOptions): void {
     holder.before(box);
     // The missions tab: what all the missions under way are worth, whole.
     if (!scanner && missions) {
-      const sum = missionsBox();
+      const sum = missionsBox(l.perHour);
       if (sum) box.after(sum);
     }
   };
