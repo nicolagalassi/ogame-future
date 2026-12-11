@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.0
+// @version      1.24.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3451,8 +3451,8 @@
     "orion.sort.ships": "Navi per litio",
     "orion.sort.artifacts": "Manufatti per litio",
     "orion.sort.experience": "Esperienza FdV per litio",
-    "orion.sumTitle": "Missioni in corso ({n}) · tutte le ondate",
-    "orion.sumMsu": "MSU stimati in tutto",
+    "orion.sumTitle": "Missioni in corso ({n})",
+    "orion.sumMsu": "MSU in tutto",
     "orion.sumExtra": "di cui navi ≈{v} (stima)",
     "orion.sumUnvalued": "{n} con navi non stimate",
     "orion.sumUnvaluedHint": "Il tipo di anomalia non è ancora noto a Future: le sue navi restano fuori dal totale finché lo scanner non mostra una scheda dello stesso tipo con sole risorse.",
@@ -4906,8 +4906,8 @@
     "orion.sort.ships": "Ships per lithium",
     "orion.sort.artifacts": "Artefacts per lithium",
     "orion.sort.experience": "Lifeform XP per lithium",
-    "orion.sumTitle": "Missions under way ({n}) · every wave",
-    "orion.sumMsu": "estimated MSU in all",
+    "orion.sumTitle": "Missions under way ({n})",
+    "orion.sumMsu": "MSU in all",
     "orion.sumExtra": "ships ≈{v} of it (estimate)",
     "orion.sumUnvalued": "{n} with ships not valued",
     "orion.sumUnvaluedHint": "Future does not know this anomaly type yet: its ships stay out of the total until the scanner shows a card of the same type with resources only.",
@@ -6361,8 +6361,8 @@
     "orion.sort.ships": "Vaisseaux par lithium",
     "orion.sort.artifacts": "Artefacts par lithium",
     "orion.sort.experience": "XP formes de vie par lithium",
-    "orion.sumTitle": "Missions en cours ({n}) · toutes les vagues",
-    "orion.sumMsu": "MSU estimés au total",
+    "orion.sumTitle": "Missions en cours ({n})",
+    "orion.sumMsu": "MSU au total",
     "orion.sumExtra": "dont vaisseaux ≈{v} (estimation)",
     "orion.sumUnvalued": "{n} avec vaisseaux non estimés",
     "orion.sumUnvaluedHint": "Future ne connaît pas encore ce type d'anomalie : ses vaisseaux restent hors du total jusqu'à ce que le scanner montre une carte du même type avec seulement des ressources.",
@@ -7816,8 +7816,8 @@
     "orion.sort.ships": "Schiffe pro Lithium",
     "orion.sort.artifacts": "Artefakte pro Lithium",
     "orion.sort.experience": "Lebensform-XP pro Lithium",
-    "orion.sumTitle": "Laufende Missionen ({n}) · alle Wellen",
-    "orion.sumMsu": "geschätzte MSU insgesamt",
+    "orion.sumTitle": "Laufende Missionen ({n})",
+    "orion.sumMsu": "MSU insgesamt",
     "orion.sumExtra": "davon Schiffe ≈{v} (Schätzung)",
     "orion.sumUnvalued": "{n} mit nicht geschätzten Schiffen",
     "orion.sumUnvaluedHint": "Future kennt diesen Anomalietyp noch nicht: seine Schiffe bleiben aus der Summe, bis der Scanner eine Karte desselben Typs nur mit Rohstoffen zeigt.",
@@ -27284,7 +27284,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
   var CSS11 = `
-.fut-or, .fut-or-box, .fut-or-tiles, .fut-or-t, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kpis, .fut-or-kpi, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint("tile", 14)};
@@ -27292,15 +27292,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left;
 }
 .fut-or { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; margin: 8px 0 4px; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("veil", 72)}; }
-.fut-or-tiles { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; min-width: 0; }
-.fut-or-t { display: inline-flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 64px; padding: 6px 9px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); font-size: 12px; line-height: 15px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
-.fut-or-t > span { display: inline-flex; align-items: center; gap: 5px; }
-.fut-or-t small { font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-t.neg { color: var(--neg); }
-.fut-or-t.fut-or-note { flex-direction: row; align-items: center; font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
-.fut-or-t svg { flex: none; }
 .fut-or-val { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 96px; padding-left: 10px; border-left: 1px solid var(--line); white-space: nowrap; }
 .fut-or-val b { font-size: 15px; line-height: 18px; color: var(--accent); }
 .fut-or-val small { font-size: 11px; color: var(--mute); }
@@ -27405,8 +27398,12 @@ ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} {
 .fut-or-chips .fut-or-dim { color: var(--mute); font-weight: 400; }
 .fut-or-chips .fut-or-wait { margin-left: auto; }
 .fut-or-compact .fut-or-line { padding-top: 5px; }
-.fut-or-sum { margin: -4px 0 10px; padding: 10px 14px; background: var(--bg); }
-.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; font-size: 11px; }
+.fut-or.fut-or-sum { display: flex; flex-direction: column; gap: 5px; margin: -4px 0 10px; padding: 8px 14px; background: var(--bg); }
+.fut-or-sum .fut-or-cap { flex-basis: auto; color: var(--hi); font-weight: 700; font-size: 11px; }
+.fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
+.fut-or-sum .fut-or-top > .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
 .scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
 .scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
@@ -27585,32 +27582,6 @@ ${["veryRare", "rare", "common"].map((k, i) => `.fut-or-top > .fut-or-rar-${k} {
         }, 140);
       });
       return b;
-    };
-    const tile2 = (cls, icon2, amount, label) => {
-      const x = h7(doc, "span", `fut-or-t ${cls}`);
-      const top = h7(doc, "span");
-      if (icon2) top.append(icon2);
-      top.append(amount);
-      x.append(top);
-      if (label) x.append(h7(doc, "small", "", label));
-      return x;
-    };
-    const rewardTiles = (r) => {
-      const out = [];
-      for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
-        if (r[k]) out.push(tile2(cls, svg2(resIconSvg(k, 16)), fmt(r[k]), t(`msg.res.${k}`)));
-      for (const k of REWARD_KINDS) {
-        const x = r[k];
-        if (x && x.max) out.push(tile2(`fut-or-k fut-or-${k}`, icon(doc, KIND_ICON[k], 14), spanText(x), t(`orion.kind.${k}`)));
-      }
-      if (r.lithium) out.push(tile2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
-      const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
-      if (rest.length) {
-        const n = tile2("fut-or-note", null, rest.join(", "));
-        n.title = t("orion.notCountedHint");
-        out.push(n);
-      }
-      return out;
     };
     const chip2 = (cls, icon2, amount, label, name) => {
       const x = h7(doc, "span", `fut-or-chip ${cls}`);
@@ -27816,7 +27787,7 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       label.append(select);
       return label;
     };
-    const missionsBox = () => {
+    const missionsBox = (perHour) => {
       const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
       if (!read.length) return null;
       const mults = store.get(MULT_KEY, {});
@@ -27827,21 +27798,35 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
         return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : seen2 ? Math.max(0, seen2.whole - msu(m.possible)) : null : 0 };
       }));
       const box = h7(doc, "div", "fut-or fut-or-sum");
-      const tiles = h7(doc, "div", "fut-or-tiles");
-      tiles.append(h7(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
-      tiles.append(...rewardTiles({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
-      if (sum.cost) tiles.append(tile2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost")));
+      const top = h7(doc, "div", "fut-or-top");
+      top.append(h7(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
       const val = h7(doc, "div", "fut-or-val");
       val.append(h7(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), h7(doc, "small", "", t("orion.sumMsu")));
-      if (sum.extraMsu) val.append(h7(doc, "small", "", t("orion.sumExtra", { v: fmt(sum.extraMsu) })));
+      val.title = [
+        t("orion.sumHint"),
+        sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
+        sum.artifacts.max || sum.experience.max ? t("orion.sumApart") : ""
+      ].filter(Boolean).join("\n");
+      top.append(val);
       if (sum.unvalued) {
-        const x = h7(doc, "small", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
+        const x = h7(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
         x.title = t("orion.sumUnvaluedHint");
-        val.append(x);
+        top.append(x);
       }
-      if (sum.artifacts.max || sum.experience.max) val.append(h7(doc, "small", "", t("orion.sumApart")));
-      val.title = t("orion.sumHint");
-      box.append(tiles, val);
+      box.append(top);
+      const chips = h7(doc, "div", "fut-or-chips");
+      chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
+      if (sum.cost) {
+        const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
+        const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+        if (!p.free && perHour > 0) {
+          cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+          cost.title = `${t("orion.redeemCost")}
+${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
+        }
+        chips.append(cost);
+      }
+      if (chips.childNodes.length) box.append(chips);
       return box;
     };
     let lastScanCost = null;
@@ -27930,7 +27915,7 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       box.append(credit);
       holder.before(box);
       if (!scanner && missions) {
-        const sum = missionsBox();
+        const sum = missionsBox(l.perHour);
         if (sum) box.after(sum);
       }
     };
