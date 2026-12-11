@@ -55,6 +55,8 @@ describe('combat report as a card', () => {
     expect(el.querySelector('.msgContent + .fut-msg')).not.toBeNull();
     expect(el.querySelector('.fut-msg-more')).toBeNull();
     expect(el.querySelector('.fut-pill')!.textContent).toBe('Vintain difesa contro Black Angel [SPM]');
+    // A drawn symbol (a sword) in place of the dot, as on the expedition outcomes.
+    expect(el.querySelector('.fut-pill.fut-pill-ico > svg.fut-out-ico:first-child')).not.toBeNull();
     // A row per thing, resource by resource: nothing lost here, only the debris.
     expect([...el.querySelectorAll('.fut-cr-row')].map((x) => x.textContent)).toEqual(['Detriti75,0k']);
     expect(el.querySelector('.fut-cr-foe')!.textContent).toBe('Perdite nemiche 300k MSU');
@@ -103,6 +105,7 @@ describe('combat report as a card', () => {
     processMessages({ doc: document, store: new Store(new MemoryStore(), 't'), playerId: OWN, locale: 'it', t });
     const line = el.querySelector('.fut-msg.fut-msg-one')!;
     expect(line.querySelector('.fut-pill')!.textContent).toBe('SpiatoBOZZY [6:109:8]');
+    expect(line.querySelector('.fut-pill.fut-pill-ico > svg.fut-out-ico')).not.toBeNull();
     expect(line.querySelector<HTMLAnchorElement>('a.fut-coords')!.getAttribute('href')).toContain('galaxy=6&system=109');
     expect(line.querySelector('.fut-msg-body')!.childElementCount).toBe(0);
     expect(el.querySelector('.fut-msg-more')).toBeNull();

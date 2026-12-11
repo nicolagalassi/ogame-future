@@ -4,7 +4,7 @@
  * Expedition reports also go into the expedition journal. Reads the page only: no network,
  * no game action (the game's own buttons, probe included, stay as they are).
  */
-import { icon } from '../../core/icons';
+import { icon, type IconName } from '../../core/icons';
 import { OUTCOME_ICON, SELF_EVIDENT } from './outcomes';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
@@ -202,8 +202,10 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
     box,
     body,
     /** The outcome pill; `size` 0 huge, 1 big, 2 normal (brighter = bigger find). */
-    pill(text: string, tone: string, title?: string, size = -1) {
-      const p = h(doc, 'span', `fut-pill fut-out-${tone}${size >= 0 ? ` fut-size-${size}` : ''}`, text);
+    /** The report's word in its colour; with `ico`, a drawn symbol (core/icons) in place of the dot. */
+    pill(text: string, tone: string, title?: string, ico?: IconName) {
+      const p = h(doc, 'span', `fut-pill fut-out-${tone}${ico ? ' fut-pill-ico' : ''}`, text);
+      if (ico) p.prepend(icon(doc, ico, 14, 'fut-out-ico'));
       if (title) p.title = title;
       pillCell.append(p);
       return p;
@@ -328,6 +330,8 @@ export function apiButton(doc: Document, key: string, t: T): HTMLButtonElement {
 
 /** The game's mission behind each cargo report, for its colour. */
 const CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 } as const;
+/** …and its symbol: a delivery, a station's flag, home, the recycling arrows. */
+const CARGO_ICON = { transport: 'deliver', deploy: 'flag', return: 'home', recycle: 'recycle' } as const satisfies Record<string, IconName>;
 
 /** Summary line for one report, or null when there is nothing worth showing. */
 export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): HTMLElement | null {
@@ -347,10 +351,8 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       // The pill only where the line does not already say it: resources, ships, dark matter, artefacts
       // and lifeform XP show themselves; delay, early return, nothing, item, trader, pirates… need the word.
       if (m.kind === 'discovery' || !SELF_EVIDENT.has(m.result)) {
-        const p = line.pill(label, m.result, [m.kind === 'discovery' ? t('msg.discovery') : '', full, sizeName].filter(Boolean).join(' · '));
         // A drawn symbol per outcome instead of the dot: aliens, pirates, an item… told apart by shape, not only by colour.
-        p.classList.add('fut-pill-ico');
-        p.prepend(icon(doc, OUTCOME_ICON[m.result] ?? 'help', 14, 'fut-out-ico'));
+        const p = line.pill(label, m.result, [m.kind === 'discovery' ? t('msg.discovery') : '', full, sizeName].filter(Boolean).join(' · '), OUTCOME_ICON[m.result] ?? 'help');
         // What happened, in a few words, beside the outcome (the item's own name for an item).
         const sayKey = `msg.say.${m.result}`;
         const say = m.item ?? (t(sayKey) === sayKey ? '' : t(sayKey));
@@ -374,7 +376,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     }
     case 'anomaly': {
       // Project Orion: what the anomaly paid out (the journal's Orion tab counts it).
-      line.pill(t('msg.anomaly'), 'mission-14', m.coords ? `[${m.coords}]` : undefined);
+      line.pill(t('msg.anomaly'), 'mission-14', m.coords ? `[${m.coords}]` : undefined, 'orbit');
       line.res(m.res, 1, '+');
       line.ships(m.ships, 'found');
       if (m.res.lithium) line.note(`${t('msg.lithium')} ${m.res.lithium.toLocaleString(locale)}`, 'muted');
@@ -393,7 +395,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
           a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           who.append(a);
         }
-        line.pill(t('msg.spy.counterPill'), 'alien').append(who);
+        line.pill(t('msg.spy.counterPill'), 'alien', undefined, 'eye').append(who);
         line.box.classList.add('fut-msg-one');
         return line.box;
       }
@@ -405,7 +407,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     case 'return':
     case 'recycle': {
       // The mission's own colour, as in the fleet movements (core/sheet GAME_MISSION_TONES); a return is grey.
-      line.pill(t(`msg.${m.kind}`), m.kind === 'return' ? 'return' : `mission-${CARGO_MISSION[m.kind]}`);
+      line.pill(t(`msg.${m.kind}`), m.kind === 'return' ? 'return' : `mission-${CARGO_MISSION[m.kind]}`, undefined, CARGO_ICON[m.kind]);
       if (m.from && m.to) {
         const place = (p: { name: string; coords: string; moon: boolean }) => {
           const s = h(doc, 'span', 'fut-place', p.name ? `${p.name} ` : '');
@@ -429,7 +431,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     case 'combat': {
       // Under the game's own report (it stays first, as OGLight leaves it): one row per thing, resource by
       // resource: what the player lost (the cost of the units), what was plundered, the debris field.
-      const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing');
+      const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing', undefined, 'blade');
       const role = t(m.attacker ? 'msg.combat.asAttacker' : 'msg.combat.asDefender');
       p.append(h(doc, 'span', 'fut-say', m.foe ? t('msg.combat.against', { role, foe: m.foe }) : role));
       const unitList = (u: Record<number, number>) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(', ');
