@@ -116,6 +116,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | 7 | Scheda giocatore al posto del tooltip del gioco sul nome in galassia (azioni del gioco copiate) | `player-card`, `galaxy` | OGLight (sostituisce il contenuto) |
 | 8 | PTRE con team key: invii su clic, «Invii mentre giochi» spento di default | `data/ptre.ts`, `docs/PTRE.md` | tabella di compatibilità PTRE di OGLight |
 | 9 | OStats Sync (solo userscript), dopo che il giocatore collega il suo account OStats: rapporti su clic, pianeti di un giocatore all'apertura della scheda (non prima di 2 minuti), note e ore su clic | `data/ostats-sync.ts`, `core/guard.ts` | OGLight si collega allo stesso servizio (dal commento in `guard.ts`), **non verificato** |
+| 10 | Galassia: un clic sul valore del campo detriti preme il «Ricicla» del gioco nella sua scheda, senza aprirla; un clic, un invio delle riciclatrici del gioco. **Nata dopo la richiesta (1.19.20, su `fixes`)**: va presentata ai ToolDev prima di unire su main (`docs/RELEASE.md`) | `galaxy/index.ts` (`value` in `decorate`) | OGLight 5.4.2 (`updateDebris`, verificato; regola 18 in `docs/OGLIGHT-RULES.md`) |
 
 ## Autoverifica §7
 
@@ -127,7 +128,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | `accountInfo` una volta per sessione, niente `cp=` in background | sì | `data/account-info.ts`; regola `cp=` in `constraints.mjs` |
 | Niente allarmi automatici | sì | `Notification` solo nei promemoria manuali (regola in `constraints.mjs`) |
 | Niente probe fuori da galassia/posta | sì | AGENTS.md §1.5.1, nessuna chiamata `miniFleet` |
-| Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7 |
+| Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7, 10 |
 | Niente imitazione premium | sì | nessuna coda di costruzione |
 | Monetizzazione intatta | da approvare | aree grigie 1, 2 |
 | Niente costi né pubblicità | sì | solo il link facoltativo a Ko-fi (§1.8: «an optional donation button» è permesso), nel benvenuto e in Impostazioni › Guida |
