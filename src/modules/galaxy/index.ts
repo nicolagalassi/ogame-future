@@ -221,10 +221,11 @@ function decorate(o: GalaxyOptions, content: Element): void {
     const recycle = recycleLink(box);
     const v = el(doc, 'span', `fut-g-dval${total >= big ? ' big' : ''}${cls}`, formatUnits(total, locale));
     v.title = total.toLocaleString(locale);
+    // GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (the tooltip's link is reached
+    // without opening the tooltip; docs/OGLIGHT-RULES.md, 18). Not in the 1.19.5 toleration request.
     // A click on the figure is a click on the game's own «Ricicla» in the field's tooltip (OGLight 5.4.2,
     // updateDebris, calls sendShips with that link's figures): the game sends its recyclers, one click, one
-    // send, in the galaxy view, where the game itself sends from (§1.5.1). Gray area: the tooltip's link is
-    // reached without opening the tooltip (docs/OGLIGHT-RULES.md, 18). Future sends nothing of its own.
+    // send, in the galaxy view, where the game itself sends from (§1.5.1). Future sends nothing of its own.
     if (recycle) {
       const action = (recycle.textContent ?? '').replace(/\s+/g, ' ').trim();
       v.classList.add('go');

@@ -1,0 +1,130 @@
+# Rilascio: da `fixes` a main
+
+Da usare quando Nicola decide di portare `fixes` su main. È una lista da spuntare, non da ricordare a memoria. Le prove a
+mano coprono quello che i test non vedono: l'aspetto, il telefono, le pagine vere con i dati del proprio account.
+Per un bug che blocca il gioco si può saltare la parte delle prove a mano, ma non i controlli automatici né le decisioni.
+
+## 1. Decisioni prima del merge (Nicola)
+
+- [ ] **Il via libera.** Main è congelato dalla 1.19.5 (`docs/PUBLISHING.md`, «Main congelato»): si unisce dopo la
+      risposta dei ToolDev, oppure prima, per un bug grave, avvisando nel thread.
+- [ ] **Cosa vedono di nuovo i ToolDev.** Nella richiesta sul forum c'è scritto «Any bug fixes will be made on a separate
+      branch». Su `fixes` però ci sono anche funzioni nuove (vedi le note di rilascio sotto). Prima di unire, nel thread va
+      scritto l'elenco delle novità. Va chiesta l'approvazione per l'**area grigia nata dopo la 1.19.5**: in galassia, il
+      clic sul valore del campo detriti preme il «Ricicla» del gioco senza aprire la sua scheda (`src/modules/galaxy/index.ts`,
+      regola 18 in `docs/OGLIGHT-RULES.md`). Per trovare altre aree grigie: `git grep -n "GRAY AREA" origin/main origin/fixes -- src`.
+- [ ] **Il tetto di `dist`** (1 700 000 byte). `fixes` alla 1.21.6 ne usa 1 696 337. La Diagnostica (#323) è pronta ma
+      parcheggiata, perché lo supera di circa 3 KB. Due strade, nella #323: alzare il tetto (commit di Nicola con
+      `Constraints-Approved`) oppure togliere dallo script i commenti di design del CSS.
+
+## 2. Controlli automatici
+
+- [ ] `git fetch origin` e branch `fixes` aggiornato; `npm run check` verde.
+- [ ] La versione di `fixes` è più alta di quella di main: Tampermonkey aggiorna solo se cresce.
+- [ ] `gh issue list --label blocca` non ha issue aperte; quelle `fastidio` aperte sono una scelta e non una dimenticanza.
+- [ ] `gh issue list --label "da verificare"`: ogni issue è chiusa, oppure è scritto perché resta aperta.
+
+## 3. Prove a mano
+
+Con il browser di prova (`npm run dev`, s808) e con `dist/future.user.js` di `fixes`. Ogni pagina va vista due volte:
+PC (finestra larga) e telefono (390 px, tocco). Per ognuna: Future compare, i numeri sono quelli del gioco, niente si
+sovrappone o esce dal riquadro. In Impostazioni › Dati › Diagnostica (quando c'è) non compare niente; senza Diagnostica,
+la console non ha righe `[Future]`.
+
+- [ ] **Panoramica**: menu pianeti (età dei dati, coordinate, lune), cruscotto, promemoria, fine delle code.
+- [ ] **Approvvigionamento, impianti, ricerca, forme di vita**: costi e tempi accanto al gioco; nella ricerca il numero dei
+      laboratori non si ripete e i pacchetti restano in vista.
+- [ ] **Flotta, pagina 1**
+  - [ ] Barra delle azioni.
+  - [ ] Navi su due righe: da combattimento cinque per riga, civili tre per riga.
+  - [ ] Metallo, cristallo e deuterio in colonna, «Tutto» e la gomma accanto al deuterio.
+  - [ ] Cargo che mancano in rosso, con il numero breve sopra 100 000.
+  - [ ] Un pianeta senza navi: la barra c'è comunque, e c'è Salta.
+  - [ ] Spedizione con poca stiva: anello rosso e targhetta «mancano N».
+- [ ] **Flotta, pagina 2**: l'etichetta della riserva risorse sta sull'immagine e non manda a capo i pulsanti del gioco;
+      con poca stiva c'è la riga rossa sopra «Invia flotta».
+- [ ] **Impostazioni › Riserve e Fleetsave**: interruttori, lista per corpo (pianeti e lune), editor di un corpo, copia
+      su altri corpi.
+- [ ] **Galassia**
+  - [ ] Righe, schede del giocatore, segni.
+  - [ ] Campo detriti: al passaggio del mouse il riquadro con le risorse e «Clic: Ricicla»; il clic solo con delle
+        riciclatrici sul pianeta.
+  - [ ] Sul telefono, nella barra touch: Flotta, Bersagli e le frecce, tutto su una riga con l'ingranaggio.
+- [ ] **Posta**
+  - [ ] Schede nella forma «Bilancio».
+  - [ ] «Appena lette».
+  - [ ] Icone dei messaggi.
+  - [ ] «Tua quota» nei raid e ricicli fatti con altri.
+  - [ ] Tabella spie con più pagine.
+  - [ ] Tasto API del gioco ancora presente nei rapporti di raccolta detriti.
+- [ ] **Movimento flotte e lista eventi**: colori delle missioni, ora di rientro accanto al richiamo, campanelle (#322).
+- [ ] **Orion**
+  - [ ] L'occhio mostra e nasconde i dati di Future.
+  - [ ] MSU delle missioni in corso e di quelle completate.
+  - [ ] Riquadro del litio.
+- [ ] **Diario**: raid subiti e unità perse, anomalie ricavate dai messaggi, esperienza delle forme di vita delle anomalie.
+- [ ] **Mercante, classifica, profilo giocatore, impero**: Future compare e non copre i controlli del gioco.
+- [ ] **Aggiornamento**: con la versione di main installata in Tampermonkey, si installa quella nuova sopra. Le impostazioni
+      e il diario restano.
+- [ ] **Estensione**: `npm run build:extension`, poi l'estensione caricata senza pacchetto in Chrome e in Firefox. Una
+      pagina con Future, le Impostazioni, nessun errore nella console dell'estensione.
+
+## 4. Merge e dopo
+
+- [ ] PR da `fixes` verso main, con le note di rilascio qui sotto nel testo; merge.
+- [ ] Issue chiuse a mano: `Closes #N` chiude un'issue solo quando la PR va sul branch predefinito (main). Per le PR
+      unite su `fixes` le issue si chiudono a mano, con il link alla PR.
+- [ ] Modelli delle issue e CLAUDE.md: GitHub legge `.github/ISSUE_TEMPLATE/` solo da main. Fino a questo merge il
+      modello «Bug» non compare quando si apre un'issue.
+- [ ] Store (Chrome Web Store, AMO): versione nuova da main, con le note in inglese qui sotto.
+- [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
+- [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
+
+## Note di rilascio: dalla 1.19.5 alla 1.21.6
+
+### Italiano
+
+**Invio flotta**
+- Metallo, cristallo e deuterio stanno in colonna; «Tutto» è un'icona, accanto al deuterio con la gomma. I campi hanno
+  i colori del gioco e, sul telefono, l'altezza giusta per il dito.
+- Le navi occupano due righe: da combattimento cinque per riga, civili tre per riga. La pagina è più corta.
+- Una nave da carico che qui manca o non basta mostra in rosso quante ne servirebbero; sopra 100 000 il numero è in
+  forma breve (829,8k).
+- Su un pianeta senza navi c'è comunque tutta la barra, con Salta per passare al corpo dopo.
+- Spedizione con poca stiva: la casella Stiva, i cargo e la nave della spedizione si colorano di rosso, con quanti cargo
+  mancano. A pagina 2 una riga lo ripete sopra «Invia flotta». È solo un avviso: l'invio resta libero.
+- A pagina 2 l'etichetta della riserva risorse non manda più a capo i pulsanti del gioco.
+
+**Posta**
+- Schede dei messaggi nuove: il valore in grande a sinistra, accanto il contenuto con i simboli, schede più basse, colori
+  delle missioni e un'icona per ogni tipo di messaggio.
+- «Appena lette» nella stessa forma, con i manufatti raccolti.
+- Raid e ricicli fatti con altri giocatori: con «Tua quota» il diario conta solo la tua parte.
+- Tabella spie: i report che il gioco non ha più escono anche quando la posta è aperta a pagina 1.
+- Il tasto API del gioco nei rapporti di raccolta detriti non sparisce più.
+
+**Galassia**
+- Il valore del campo detriti mostra le risorse, le riciclatrici necessarie e, con un clic, preme il «Ricicla» del gioco.
+- Sul telefono il tasto Flotta è tornato nella barra touch.
+
+**Diario e Orion**
+- Il diario conta anche i raid subiti e le unità perse in difesa.
+- Le anomalie mai aperte nella pagina Orion si ricavano dai messaggi.
+- Nei rapporti delle anomalie si legge l'esperienza delle forme di vita (per specie).
+- Orion: un occhio mostra o nasconde i dati di Future; l'MSU c'è anche per le missioni in corso con navi casuali e per
+  quelle completate.
+
+**Altro**
+- Mercante: l'offerta di import/export si rilegge durante gli eventi, invece di restare spenta fino alla sessione dopo.
+- Ricerca: il numero dei laboratori non si ripete più.
+- Canale di prova per chi vuole le correzioni prima degli altri: `dist/future-test.user.js` sul branch `fixes`.
+
+### English (stores)
+
+```text
+Fleet: metal, crystal and deuterium in one column; ships on two rows; missing cargo ships shown in red, short numbers above 100,000; the full bar also on a body without ships; a red warning when an expedition's cargo space is short (the send stays free); the resource reserve label no longer pushes the game's buttons onto a new line.
+Messages: new message cards (value first, mission colours, an icon per message type), "Just read" in the same style, your share of raids and recycling done with others, spy table cleanup from page 1, the game's API button kept on debris reports.
+Galaxy: the debris field shows its resources and recyclers; a click presses the game's own "Recycle". The Fleet button is back on the touch bar.
+Journal and Orion: raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed.
+Other: the merchant's import/export offer is read again during events; research no longer repeats the lab count.
+```
