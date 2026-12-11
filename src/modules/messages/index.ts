@@ -14,7 +14,7 @@ import { readMessage, type ExpeditionMessage, type ParsedMessage, type Res, type
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
-import { dedupe, JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, recordSuffered, setRaidShare, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
+import { JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, recordSuffered, setRaidShare, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
 import { byReport, dropDeleted, rememberSpies, SPY_BOARD_KEY, SPY_DISMISSED_KEY, type InboxSlice, type SpyBoard, type SpyDismissed, type Universe } from '../../engines/raids';
 import { MESSAGES_CSS } from './style';
 import { mountSpyPanel, universeOf, type SpyContext } from './spy-table';
@@ -733,12 +733,6 @@ export function processMessages(o: MessagesOptions): number {
   }
   if (expeditions.length) {
     journal ??= store.get<Journal>(JOURNAL_KEY, {});
-    // Reports recorded twice under different ids by older versions: once is enough.
-    const clean = dedupe(journal);
-    if (clean.removed) {
-      journal = clean.journal;
-      store.set(JOURNAL_KEY, journal);
-    }
     const before = journal;
     const r = record(journal, expeditions);
     journal = r.journal;

@@ -345,6 +345,10 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.24.6** (#351): il diario riconosce un rapporto solo dal numero del messaggio. Via `signature`/`dedupe`
+    (0.3.64): due «nessun risultato» di s808 (6183185, 6183187) avevano gli stessi sette dati grezzi e uno spariva,
+    anche a ogni apertura del diario e nell'unione dei backup. I doppioni di allora erano i rapporti condivisi, esclusi
+    dalla 0.3.67. Il ritardo viola mancante dell'amico di Nicola ha dimensione diversa: altra causa, da verificare.
     **1.24.5** (#349, revisione con impeccable, unslop, Emil): `orion.lnHeldOne`/`kHeldSubOne` per una sola
     anomalia; `.fut-or-kline` e `.fut-or-chips` con il separatore nel margine tagliato a inizio riga (come
     `.fut-or-facts`), il divisore del costo come `::before` nel margine; spaziature sulla griglia di 4/6 px, nella

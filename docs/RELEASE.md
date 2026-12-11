@@ -81,7 +81,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.24.5
+## Note di rilascio: dalla 1.19.5 alla 1.24.6
 
 ### Italiano
 
@@ -131,6 +131,9 @@ la console non ha righe `[Future]`.
   rarissima); la probabilità esatta resta nel suggerimento, con un avviso dove i casi contati sono pochi.
 - Orion, ritocchi: «per 1 anomalia» al singolare; sul telefono nessuna riga comincia più con «·» o con la lineetta
   del costo; spaziature uniformi e il credito della rarità più leggibile.
+- Diario spedizioni: due spedizioni dello stesso giro che non portano niente (nessun risultato, ritardo, anticipo),
+  arrivate nello stesso secondo nello stesso punto, ora contano due volte e non una. Quelle perse rientrano
+  riaprendo la scheda Spedizioni, se i rapporti sono ancora nella posta.
 
 **Impostazioni**
 - Nuova sezione Dati › Diagnostica: gli ultimi errori di Future restano su questo dispositivo, e «Copia» li mette negli

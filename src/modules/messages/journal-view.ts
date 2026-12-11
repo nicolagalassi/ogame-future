@@ -9,7 +9,7 @@ import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
-import { byDay, dayTotals, dedupe, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
+import { byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
 import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 import { FOLD_KEY } from './index';
@@ -591,10 +591,7 @@ export function openJournal(o: JournalOptions): void {
   };
 
   const draw = () => {
-    // Reports recorded twice under different ids by older versions: counted once, and cleaned up.
-    const clean = dedupe(store.get<Journal>(JOURNAL_KEY, {}));
-    if (clean.removed) store.set(JOURNAL_KEY, clean.journal);
-    const journal = clean.journal;
+    const journal = store.get<Journal>(JOURNAL_KEY, {});
     const inPeriod = entriesIn(journal, periodRange(period, o.now));
     const hasRaids = Object.values(journal).some((e) => e.kind === 'raid');
     if (kind === 'raid' && !hasRaids) kind = 'expedition';

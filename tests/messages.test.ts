@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
-import { addSources, byDay, dayTotals, sourceTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
+import { addSources, byDay, dayTotals, sourceTotals, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
 import { espionageSlice, processMessages, sharedByMe, watchMessages } from '../src/modules/messages';
 import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -177,15 +177,14 @@ describe('expedition journal', () => {
     expect(s.netMsu).toBe(1000 + 50000 - 18000);
   });
 
-  it('the same report under two ids counts once; debris at 16 adds resources, not expeditions', () => {
+  it('a report counts once by its message id, two expeditions alike in every figure twice; debris at 16 adds resources, not expeditions', () => {
     let j: Journal = {};
+    // Issue 351: two expeditions of one wave that brought nothing are alike in every figure, only their ids differ.
     j = record(j, [entry('a', day(5)), entry('b', day(5))]).journal;
-    expect(Object.keys(j)).toEqual(['a']);
-    // Old journals with doubles: cleaned, the oldest id stays.
-    const dirty: Journal = { '20': { ...entry('x', day(6)) }, '10': { ...entry('y', day(6)) }, '30': { ...entry('z', day(6), { at: day(6) + 1000 }) } };
-    const clean = dedupe(dirty);
-    expect(clean.removed).toBe(1);
-    expect(Object.keys(clean.journal).sort()).toEqual(['10', '30']);
+    expect(Object.keys(j)).toEqual(['a', 'b']);
+    // The same message read again (another pass, the page drawn twice): once.
+    expect(record(j, [entry('a', day(5))]).added).toBe(0);
+    j = { a: j.a! };
     j = recordDebris(j, 'd', day(5), { metal: 500, crystal: 2000, deuterium: 0 }, '1:1:16').journal;
     const s = periodStats(Object.values(j));
     expect(s.count).toBe(1);
@@ -481,6 +480,22 @@ describe('reports shared by the alliance', () => {
     page(1, 1).innerHTML = '<div class="noEntry">Al momento questo tab non contiene messaggi</div>';
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
+  });
+
+  it('records two expeditions of one wave with nothing found, same second and spot, as two (issue 351)', () => {
+    // As on s808 (2026-12-11): reports 6183185 and 6183187, every raw attribute alike but the message id.
+    const same = { messagetype: '41', timestamp: '1796887787', date: '1796887787', coords: '9:245:16', depletion: '0', size: '0', expeditionresult: 'nothing' };
+    const store = new Store(new MemoryStore(), 'samesecond');
+    // The journal already holds the one read before: it stays, and the other one joins it.
+    store.set(JOURNAL_KEY, record({}, [readMessage(msg('6183187', same), OWN) as never]).journal);
+    document.body.innerHTML = '<div class="innerTabItem active" data-subtab-id="22"></div>';
+    document.body.append(msg('6183187', same), msg('6183185', same));
+    watchMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(Object.keys(store.get<Journal>(JOURNAL_KEY, {})).sort()).toEqual(['6183185', '6183187']);
+    // The journal window does not take one of them out when it draws.
+    openJournal({ doc: document, store, now: 1796887787000 + 3600_000, locale: 'it', t });
+    expect(Object.keys(store.get<Journal>(JOURNAL_KEY, {})).sort()).toEqual(['6183185', '6183187']);
+    closeJournal(document);
   });
 
   it('leave the spy table when deleted with the game delete button', async () => {

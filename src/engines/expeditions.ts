@@ -34,49 +34,21 @@ export type Journal = Record<string, JournalEntry>;
 export type Res4 = { metal: number; crystal: number; deuterium: number; darkMatter: number };
 const ZERO = (): Res4 => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0 });
 
-/** Adds new reports; a report already in the journal is not counted twice. */
+/**
+ * Adds new reports; a report already in the journal is not counted twice. A report is its message id, the game's
+ * own and unique: two expeditions of one wave that brought nothing arrive in the same second at the same spot
+ * with every figure alike, so their content does not tell them apart (issue 351).
+ */
 export function record(journal: Journal, messages: ExpeditionMessage[]): { journal: Journal; added: number } {
   let added = 0;
   let next = journal;
-  const seen = new Set(Object.values(journal).map(signature).filter(Boolean));
   for (const { id, ...entry } of messages) {
     if (next[id]) continue;
-    // The same report under another id (e.g. a copy in another inbox tab) is the same expedition.
-    const sig = signature(entry);
-    if (sig && seen.has(sig)) continue;
-    if (sig) seen.add(sig);
     if (next === journal) next = { ...journal };
     next[id] = entry;
     added++;
   }
   return { journal: next, added };
-}
-
-/**
- * What makes a report one expedition: arrival second, spot, outcome and everything it brought.
- * Two different expeditions match on all of it practically never. Summaries, combat and debris: none.
- */
-export function signature(e: JournalEntry): string {
-  if (e.summary || e.combat || e.debris || e.kind !== 'expedition') return '';
-  const units = (u: Record<number, number>) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(',');
-  return [e.at, e.coords ?? '', e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units(e.ships), units(e.lost), e.item ?? ''].join('|');
-}
-
-/** Drops reports recorded twice under different ids (the oldest id stays). */
-export function dedupe(journal: Journal): { journal: Journal; removed: number } {
-  const seen = new Set<string>();
-  let removed = 0;
-  const next: Journal = {};
-  for (const [id, e] of Object.entries(journal).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))) {
-    const sig = signature(e);
-    if (sig && seen.has(sig)) {
-      removed++;
-      continue;
-    }
-    if (sig) seen.add(sig);
-    next[id] = e;
-  }
-  return { journal: removed ? next : journal, removed };
 }
 
 /** Debris the expedition's pathfinders harvested at position 16: their resources count with the expeditions. */

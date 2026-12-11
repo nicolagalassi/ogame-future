@@ -30,9 +30,9 @@ describe('journal merge', () => {
     expect(mergeJournal(pc, phone)).toEqual(mergeJournal(phone, pc));
   });
 
-  it('drops the same report seen under another id', () => {
+  it('keeps two expeditions alike in every figure under their own ids (issue 351)', () => {
     const merged = mergeJournal({ '101': exp(T0, 10) }, { '900': exp(T0, 10) });
-    expect(Object.keys(merged)).toEqual(['101']);
+    expect(Object.keys(merged).sort()).toEqual(['101', '900']);
   });
 
   it("drops an OGLight day summary once the other device logged that day's reports itself", () => {
@@ -44,11 +44,11 @@ describe('journal merge', () => {
     expect(mergeJournal(phone, pc)).toEqual(merged);
   });
 
-  it('a report held under another id still counts as held: the summary stays', () => {
+  it('a report under another id is another expedition (issue 351): the other device logged the day, the summary goes', () => {
     const at = new Date(2026, 10, 20, 12).getTime();
     const pc: Journal = { 'ogl-expe-2026-11-20': summary(at, 40), '101': exp(T0, 10) };
     const phone: Journal = { '900': exp(T0, 10) };
-    expect(Object.keys(mergeJournal(pc, phone)).sort()).toEqual(['101', 'ogl-expe-2026-11-20']);
+    expect(Object.keys(mergeJournal(pc, phone)).sort()).toEqual(['101', '900']);
     expect(mergeJournal(phone, pc)).toEqual(mergeJournal(pc, phone));
   });
 
