@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.5
+// @version      1.24.6
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1077,37 +1077,13 @@
   function record(journal, messages) {
     let added = 0;
     let next = journal;
-    const seen2 = new Set(Object.values(journal).map(signature).filter(Boolean));
     for (const { id, ...entry } of messages) {
       if (next[id]) continue;
-      const sig = signature(entry);
-      if (sig && seen2.has(sig)) continue;
-      if (sig) seen2.add(sig);
       if (next === journal) next = { ...journal };
       next[id] = entry;
       added++;
     }
     return { journal: next, added };
-  }
-  function signature(e) {
-    if (e.summary || e.combat || e.debris || e.kind !== "expedition") return "";
-    const units3 = (u) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(",");
-    return [e.at, e.coords ?? "", e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units3(e.ships), units3(e.lost), e.item ?? ""].join("|");
-  }
-  function dedupe(journal) {
-    const seen2 = /* @__PURE__ */ new Set();
-    let removed = 0;
-    const next = {};
-    for (const [id, e] of Object.entries(journal).sort(([a], [b]) => a.localeCompare(b, void 0, { numeric: true }))) {
-      const sig = signature(e);
-      if (sig && seen2.has(sig)) {
-        removed++;
-        continue;
-      }
-      if (sig) seen2.add(sig);
-      next[id] = e;
-    }
-    return { journal: removed ? next : journal, removed };
   }
   function recordDebris(journal, id, at, res, coords) {
     if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
@@ -1953,12 +1929,9 @@
     return out;
   };
   function mergeJournal(mine, theirs) {
-    const all2 = dedupe({ ...theirs, ...mine }).journal;
+    const all2 = { ...theirs, ...mine };
     const own = ownByDay(all2);
-    const holds = (side) => {
-      const sigs = new Set(Object.values(side).filter(isMap).map(signature).filter(Boolean));
-      return (id) => !!side[id] || sigs.has(signature(all2[id]));
-    };
+    const holds = (side) => (id) => !!side[id];
     const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
     const next = { ...all2 };
     for (const [id, e] of Object.entries(all2)) {
@@ -15464,11 +15437,6 @@ ${key2}`;
     }
     if (expeditions.length) {
       journal ?? (journal = store.get(JOURNAL_KEY, {}));
-      const clean2 = dedupe(journal);
-      if (clean2.removed) {
-        journal = clean2.journal;
-        store.set(JOURNAL_KEY, journal);
-      }
       const before = journal;
       const r = record(journal, expeditions);
       journal = r.journal;
@@ -26496,9 +26464,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return [hero, card];
     };
     const draw = () => {
-      const clean2 = dedupe(store.get(JOURNAL_KEY, {}));
-      if (clean2.removed) store.set(JOURNAL_KEY, clean2.journal);
-      const journal = clean2.journal;
+      const journal = store.get(JOURNAL_KEY, {});
       const inPeriod = entriesIn(journal, periodRange(period, o.now));
       const hasRaids = Object.values(journal).some((e) => e.kind === "raid");
       if (kind === "raid" && !hasRaids) kind = "expedition";
