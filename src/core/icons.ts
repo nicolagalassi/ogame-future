@@ -37,6 +37,16 @@ const PATHS = {
   heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
   link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>',
+  // Expedition outcomes (inbox, beside the outcome word).
+  alien: '<path d="M12 3.5c4.4 0 7.5 2.9 7.5 7 0 4.8-4.3 10-7.5 10s-7.5-5.2-7.5-10c0-4.1 3.1-7 7.5-7z"/><path d="M7.6 11.2l3 1.6M16.4 11.2l-3 1.6"/>',
+  pirate: '<path d="M5.5 11a6.5 6.5 0 0 1 13 0v3.2l-2 1.3V19h-9v-3.5l-2-1.3z"/><path d="M9.5 11.5h.01M14.5 11.5h.01" stroke-width="3"/><path d="M10.5 19v-2M13.5 19v-2"/>',
+  crate: '<path d="M4 7.8L12 4l8 3.8v8.4L12 20l-8-3.8z"/><path d="M4 7.8l8 3.8 8-3.8M12 11.6V20"/>',
+  trader: '<path d="M5 8.5h14l-1.3 11.5H6.3z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
+  vortex: '<path d="M12 12a1.8 1.8 0 0 1 3.6 0 3.6 3.6 0 0 1-7.2 0 5.4 5.4 0 0 1 10.8 0 7.2 7.2 0 0 1-14.4 0"/>',
+  empty: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>',
+  rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
+  helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
+  gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

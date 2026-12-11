@@ -4,7 +4,7 @@
  * Expedition reports also go into the expedition journal. Reads the page only: no network,
  * no game action (the game's own buttons, probe included, stay as they are).
  */
-import { icon } from '../../core/icons';
+import { icon, type IconName } from '../../core/icons';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
@@ -325,6 +325,12 @@ export function apiButton(doc: Document, key: string, t: T): HTMLButtonElement {
   return b;
 }
 
+/** The symbol beside each expedition outcome (core/icons). */
+const OUTCOME_ICON: Partial<Record<string, IconName>> = {
+  nothing: 'empty', trader: 'trader', item: 'crate', blackhole: 'vortex', early: 'rewind', late: 'clock', pirate: 'pirate', alien: 'alien',
+  lifeform: 'helix', artefact: 'gem', resource: 'planet', darkmatter: 'planet', ship: 'fleet', unknown: 'help',
+};
+
 /** Expedition outcomes the found things already make plain: no pill for these. */
 const SELF_EVIDENT = new Set(['resource', 'darkmatter', 'ship', 'artefact', 'lifeform']);
 
@@ -347,6 +353,9 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       // and lifeform XP show themselves; delay, early return, nothing, item, trader, pirates… need the word.
       if (m.kind === 'discovery' || !SELF_EVIDENT.has(m.result)) {
         const p = line.pill(label, m.result, [m.kind === 'discovery' ? t('msg.discovery') : '', full, sizeName].filter(Boolean).join(' · '));
+        // A drawn symbol per outcome instead of the dot: aliens, pirates, an item… told apart by shape, not only by colour.
+        p.classList.add('fut-pill-ico');
+        p.prepend(icon(doc, OUTCOME_ICON[m.result] ?? 'help', 14, 'fut-out-ico'));
         // What happened, in a few words, beside the outcome (the item's own name for an item).
         const sayKey = `msg.say.${m.result}`;
         const say = m.item ?? (t(sayKey) === sayKey ? '' : t(sayKey));
