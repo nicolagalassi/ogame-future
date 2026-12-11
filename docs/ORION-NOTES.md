@@ -44,9 +44,16 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
 
 ## Casualità
 
-- **Combattimento**: al riscatto si prende il 100% oppure il 37,5% delle ricompense ("low roll"). Le
-  consegne danno sempre il 100% (**community**). Future confronta ogni riscatto di combattimento con le
-  ricompense possibili della missione e lo segna alto o basso (`roll` nell'archivio, «esiti bassi» nel Diario).
+- **Combattimento**: secondo la community al riscatto si prende il 100% oppure il 37,5% delle ricompense ("low roll").
+  Nicola non l'ha mai visto succedere: dalla 1.23.0 (2026-12-11) Future non mostra più «se esce basso» e non segna
+  più gli esiti nel Diario. Un campo `roll` rimasto nei dati salvati non viene letto.
+- **Rarità** (dalla 1.23.0): quante offerte dello scanner sono di ogni tipo, da ogameutilities.it, Ogame-Orion,
+  «Simulazione scansioni» (`scan-data.mjs`, 2026-12-09): 358 scansioni vere al livello massimo di 3 account su un
+  server di prova, 2.327 offerte. Le stelle escono quasi alla pari (531 / 479 / 452 / 427 / 438), quindi conta solo il
+  tipo. Livelli: comune da 5% (7 tipi), rara da 2% (11), rarissima sotto (6). Le carte non hanno un id del tipo, solo il
+  nome nella lingua del server: tutti i nomi italiani; in inglese solo quelli letti su s808-en (Small Alien Encounter,
+  Alien Encounter, Rescue, Mysterious Cloud Nebula); tedesco e francese nessuno. Una missione rinominata non ha rarità.
+  Codice: `src/data/orion-rarity.ts`.
 - Le cifre dello scanner hanno "≈": sono i valori pieni.
 
 ## Riscatti dai rapporti (0.3.220)
@@ -120,5 +127,5 @@ del litio per livello, Catalytic Converter −0,05% sul costo di conversione per
 ## Come sceglie Future
 
 Indice principale: MSU per ora di produzione di litio (o per 1M di litio). Accanto: MSU per ora di
-missione (quando il litio abbonda), rischio del low roll sui combattimenti, valore stimato delle altre
-ricompense. Codice: `src/engines/orion.ts` (sezione «reward model»), `src/modules/orion`.
+missione sulle schede dello scanner, valore stimato delle altre ricompense, rarità del tipo. Il menu «Ordina»
+non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarità», le più rare prima. Codice: `src/engines/orion.ts` (sezione «reward model»), `src/modules/orion`.

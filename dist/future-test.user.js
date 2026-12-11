@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.22.0
+// @version      1.23.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -258,16 +258,16 @@
   var KEYS = ["metal", "crystal", "deuterium", "energy"];
   function main(cost) {
     let best = null;
-    for (const key of KEYS) if (cost[key] > 0 && (best === null || cost[key] > cost[best])) best = key;
+    for (const key2 of KEYS) if (cost[key2] > 0 && (best === null || cost[key2] > cost[best])) best = key2;
     return best;
   }
   function discountFrom(id, level2, shown3) {
     const raw = rawCost(id, level2);
-    const key = main(raw);
-    if (!key) return null;
-    const value = shown3[key];
+    const key2 = main(raw);
+    if (!key2) return null;
+    const value = shown3[key2];
     if (value === void 0 || !(value > 0)) return null;
-    const ratio = value / raw[key];
+    const ratio = value / raw[key2];
     if (ratio > 1.001 || ratio < 0.2) return null;
     return Math.max(0, 1 - ratio);
   }
@@ -688,9 +688,9 @@
       for (const s of Array.isArray(body?.samples) ? body.samples : []) {
         const minute = Number(s?.minute);
         if (!Number.isInteger(minute) || minute < 0 || minute >= 1440) continue;
-        const key = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute}|${String(s.activityMinutes)}`;
-        if (seen2.has(key)) continue;
-        seen2.add(key);
+        const key2 = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute}|${String(s.activityMinutes)}`;
+        if (seen2.has(key2)) continue;
+        seen2.add(key2);
         const hour = Math.floor(minute / 60);
         hours[hour].seen++;
         const ago = s.activityMinutes === null || s.activityMinutes === void 0 ? NaN : Number(s.activityMinutes);
@@ -814,17 +814,17 @@
 
   // src/core/storage.ts
   var GMStore = class {
-    get(key, fallback) {
-      return GM_getValue(key, fallback);
+    get(key2, fallback) {
+      return GM_getValue(key2, fallback);
     }
-    set(key, value) {
-      GM_setValue(key, value);
+    set(key2, value) {
+      GM_setValue(key2, value);
     }
     keys() {
       return GM_listValues();
     }
-    delete(key) {
-      GM_deleteValue(key);
+    delete(key2) {
+      GM_deleteValue(key2);
     }
   };
   var Store = class {
@@ -832,14 +832,14 @@
       this.kv = kv;
       this.namespace = namespace;
     }
-    get(key, fallback) {
-      return this.kv.get(`${this.namespace}:${key}`, fallback);
+    get(key2, fallback) {
+      return this.kv.get(`${this.namespace}:${key2}`, fallback);
     }
-    set(key, value) {
-      this.kv.set(`${this.namespace}:${key}`, value);
+    set(key2, value) {
+      this.kv.set(`${this.namespace}:${key2}`, value);
     }
-    delete(key) {
-      this.kv.delete(`${this.namespace}:${key}`);
+    delete(key2) {
+      this.kv.delete(`${this.namespace}:${key2}`);
     }
   };
   function serverNamespace(doc) {
@@ -875,8 +875,8 @@
       this.doc = doc;
       this.data = new Map(Object.entries(values));
     }
-    get(key, fallback) {
-      const text = this.data.get(key);
+    get(key2, fallback) {
+      const text = this.data.get(key2);
       if (text === void 0) return fallback;
       try {
         return JSON.parse(text);
@@ -884,24 +884,24 @@
         return fallback;
       }
     }
-    set(key, value) {
+    set(key2, value) {
       const text = JSON.stringify(value);
-      if (text === void 0) return this.delete(key);
-      this.data.set(key, text);
-      send(this.doc, TO_BRIDGE, { type: "set", key, value: text });
+      if (text === void 0) return this.delete(key2);
+      this.data.set(key2, text);
+      send(this.doc, TO_BRIDGE, { type: "set", key: key2, value: text });
     }
     keys() {
       return [...this.data.keys()];
     }
-    delete(key) {
-      this.data.delete(key);
-      send(this.doc, TO_BRIDGE, { type: "delete", key });
+    delete(key2) {
+      this.data.delete(key2);
+      send(this.doc, TO_BRIDGE, { type: "delete", key: key2 });
     }
     /** Another tab's writes, as the bridge saw them. */
     apply(changes) {
-      for (const [key, text] of Object.entries(changes)) {
-        if (text === null) this.data.delete(key);
-        else this.data.set(key, text);
+      for (const [key2, text] of Object.entries(changes)) {
+        if (text === null) this.data.delete(key2);
+        else this.data.set(key2, text);
       }
     }
   };
@@ -1030,11 +1030,11 @@
   var PREFIX = "future:";
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token"];
-  var secret = (key) => SECRETS.some((s) => key.endsWith(`:${s}`));
-  var deviceOnly = (key) => key === `${PREFIX}${ERRORS_KEY}`;
+  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`));
+  var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
     const data = {};
-    for (const key of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k) && !deviceOnly(k)).sort()) data[key] = kv.get(key, null);
+    for (const key2 of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k) && !deviceOnly(k)).sort()) data[key2] = kv.get(key2, null);
     return { app: "future", version: VERSION, at: now, data };
   }
   function dataOf(file) {
@@ -1050,8 +1050,8 @@
     }
     const data = dataOf(file);
     if (!data) throw new Error("backup: not a Future backup");
-    const entries = Object.entries(data).filter(([key]) => !only || only(key));
-    for (const [key, value] of entries) kv.set(key, merge(key, kv.get(key, void 0), value));
+    const entries = Object.entries(data).filter(([key2]) => !only || only(key2));
+    for (const [key2, value] of entries) kv.set(key2, merge(key2, kv.get(key2, void 0), value));
     return entries.length;
   }
   var backupFileName = (now) => `future-backup-${new Date(now).toISOString().slice(0, 10)}.json`;
@@ -1275,10 +1275,10 @@
     const days2 = /* @__PURE__ */ new Map();
     for (const e of entries) {
       if (e.kind === "raid") continue;
-      const key = dayStart(e.at);
-      const list = days2.get(key) ?? [];
+      const key2 = dayStart(e.at);
+      const list = days2.get(key2) ?? [];
       list.push(e);
-      days2.set(key, list);
+      days2.set(key2, list);
     }
     return [...days2.entries()].sort((a, b) => b[0] - a[0]).slice(0, limit).map(([day, list]) => ({ day, stats: periodStats(list) }));
   }
@@ -1367,9 +1367,9 @@
     const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
     const byDay2 = /* @__PURE__ */ new Map();
     const at = (t) => {
-      const key = dayStart(t);
-      let d = byDay2.get(key);
-      if (!d) byDay2.set(key, d = { list: [], orion: [] });
+      const key2 = dayStart(t);
+      let d = byDay2.get(key2);
+      if (!d) byDay2.set(key2, d = { list: [], orion: [] });
       return d;
     };
     for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
@@ -1637,8 +1637,7 @@
       const entry = entries[id];
       if (entry) {
         const r = collectedOnly(p.rewards, p.before, card ? card.rewards : null);
-        const roll = entry.combat ? rollOf(msu(r), entry.possibleMsu ?? 0, p.waves, entry.waves) : void 0;
-        entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, note: true, ...roll ? { roll } : {} }] };
+        entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, note: true }] };
       }
       changed = true;
     }
@@ -1729,8 +1728,7 @@
       const note = notes2.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
       if (note) used.add(note);
       const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
-      const roll = e.combat && note ? rollOf(msu(got), e.possibleMsu ?? 0, note.waves, e.waves) : void 0;
-      out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships, ...roll ? { roll } : {} });
+      out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships });
     }
     return out;
   }
@@ -1756,7 +1754,7 @@
   function shownStatus(e, events) {
     return e.status === "expired" && events.some((ev) => ev.kind === "collect" && ev.entry === e.id) ? "collected" : e.status;
   }
-  var noTotals = () => ({ rolled: 0, lowRolls: 0, collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
+  var noTotals = () => ({ collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
   var unitsMsu = (units3) => msu(unitsValue(Object.fromEntries(Object.entries(units3).map(([k, n]) => [Number(k), n]))));
   function orionTotals(events, shipOf) {
     const t = noTotals();
@@ -1771,10 +1769,6 @@
         t.res.crystal += c.crystal || 0;
         t.res.deuterium += c.deuterium || 0;
         t.gain += msu(c);
-        if (c.roll) {
-          t.rolled++;
-          if (c.roll === "low") t.lowRolls++;
-        }
         for (const [id, n] of Object.entries(c.ships ?? {})) {
           t.got[id] = (t.got[id] ?? 0) + n;
           t.gotN += n;
@@ -1829,11 +1823,11 @@
     const sums = /* @__PURE__ */ new Map();
     for (const text of list) {
       const x = splitCount(text);
-      const key = x ? x[0] : text.replace(/\s+/g, " ").trim();
-      const cur = sums.get(key) ?? { n: 0, times: 0, counted: !!x };
+      const key2 = x ? x[0] : text.replace(/\s+/g, " ").trim();
+      const cur = sums.get(key2) ?? { n: 0, times: 0, counted: !!x };
       if (x) cur.n += x[1];
       cur.times++;
-      sums.set(key, cur);
+      sums.set(key2, cur);
     }
     return [...sums].map(([name, v]) => v.counted ? `${name} ${v.n.toLocaleString(locale)}` : name + (v.times > 1 ? ` ×${v.times}` : "")).join(", ");
   }
@@ -1885,9 +1879,9 @@
     const value = msu(r);
     if (!name || !cost || !waves || !value || r.other.length) return false;
     const k = value / (cost * waveBonus(waves));
-    const key = multKey(name, mode);
-    if (mults[key] !== void 0 && Math.abs(mults[key] - k) / k < 1e-6) return false;
-    mults[key] = k;
+    const key2 = multKey(name, mode);
+    if (mults[key2] !== void 0 && Math.abs(mults[key2] - k) / k < 1e-6) return false;
+    mults[key2] = k;
     return true;
   }
   var SHIP_RATE = 0.75;
@@ -1907,12 +1901,6 @@
     if (!value) return null;
     return { now: value, whole: wholeCost > nowCost ? value * wholeCost / nowCost : value };
   }
-  var LOW_ROLL = 0.375;
-  function rollOf(collectedMsu, possibleMsu, waves, totalWaves) {
-    if (!possibleMsu || !waves || !totalWaves || !collectedMsu) return void 0;
-    const ratio = collectedMsu / (possibleMsu * waves / totalWaves);
-    return ratio < 0.6 ? "low" : ratio > 0.8 ? "high" : void 0;
-  }
   var iasProduction = (level2, economy) => level2 > 0 ? Math.floor(15.36 * level2 * 1.1 ** level2 * economy) : 0;
   var BASE_CARGO = { 202: 5e3, 203: 25e3, 204: 50, 205: 100, 206: 800, 207: 1500, 208: 7500, 209: 2e4, 210: 5, 211: 500, 213: 2e3, 214: 1e6, 215: 750, 217: 0, 218: 1e4, 219: 1e4 };
   function fleetCapacity(ships) {
@@ -1923,12 +1911,12 @@
   var shipsFor = (capacity, perShip) => perShip > 0 ? Math.ceil(capacity / perShip) : 0;
   var SORT_KEY = "orion.sort";
   var FOLD_KEY = "orion.folded";
-  var SORTS = ["lithium", "mission", "metal", "crystal", "deuterium", "ships", "artifacts", "experience"];
+  var SORTS = ["lithium", "rarity", "metal", "crystal", "deuterium", "ships", "artifacts", "experience"];
   var sortOf = (v) => SORTS.includes(v) ? v : "lithium";
   var amountOf = (r, k) => k === "metal" || k === "crystal" || k === "deuterium" ? r[k] : spanMid(r[k]);
-  function rankMetric(by, p, r, perHour, missionHours) {
+  function rankMetric(by, p, r, perHour, oneIn) {
     if (by === "lithium") return p.index >= 0 ? p.index : null;
-    if (by === "mission") return missionHours > 0 && p.msu > 0 ? p.msu / missionHours : null;
+    if (by === "rarity") return oneIn;
     const amount = amountOf(r, by);
     if (!amount || p.index < 0) return null;
     if (p.free) return 1e18 + amount;
@@ -2053,9 +2041,9 @@
     [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m }))
   };
   var STORED = /^future:[^:]+:\d+:(.+)$/;
-  var isStatsKey = (key) => !!MERGERS[STORED.exec(key)?.[1] ?? ""];
-  function mergeStored(key, mine, theirs) {
-    const merge = MERGERS[STORED.exec(key)?.[1] ?? ""];
+  var isStatsKey = (key2) => !!MERGERS[STORED.exec(key2)?.[1] ?? ""];
+  function mergeStored(key2, mine, theirs) {
+    const merge = MERGERS[STORED.exec(key2)?.[1] ?? ""];
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
   }
 
@@ -3113,9 +3101,6 @@
     "orion.extraHint": "Budget della scheda ≈{budget} MSU (dal moltiplicatore imparato per questo tipo e modalità); le risorse ne prendono una parte, il resto ≈{extra} va alle altre ricompense, contate al {rate}%.",
     "orion.withExtra": "di cui ≈{v} stimati per le altre ricompense",
     "orion.perMissionHour": "≈{v} MSU/h di missione",
-    "orion.lowRoll": "se esce basso ≈{v}",
-    "orion.lowRollHint": "Combattimento: al riscatto si prende tutto oppure il 37,5% delle ricompense (le consegne danno sempre tutto). Dato della community, verificato dal diario Orion.",
-    "orion.lowRolls": "esiti bassi",
     "tech.phalanxShort": "Raggio {from} → {to} sistemi",
     "tech.phalanx": "Sistemi che la falange vede da {coords}, a sinistra e a destra:",
     "tech.phalanxBonus": "Esploratore: raggio +{pct}%",
@@ -3441,7 +3426,6 @@
     "orion.rankPerH": "{kind}: {v} per h di litio",
     "orion.rankPerM": "{kind}: {v} per 1M di litio",
     "orion.rankNone": "{kind}: 0",
-    "orion.rankNoLength": "durata sconosciuta",
     "orion.excluded": "esclusa",
     "orion.sortLabel": "Ordina",
     "orion.dataToggle": "Dati di Future sulle anomalie",
@@ -3449,7 +3433,14 @@
     "orion.showData": "Mostra i dati di Future",
     "orion.sortHint": "L'ordine delle anomalie e quale ha la cornice dorata. Le quantità contano per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo. Navi: il centro dell'intervallo.",
     "orion.sort.lithium": "MSU per h di litio",
-    "orion.sort.mission": "MSU per h di missione",
+    "orion.sort.rarity": "Rarità (le più rare prima)",
+    "orion.rarity": "{tier} · 1 su {n}",
+    "orion.rarity.common": "comune",
+    "orion.rarity.rare": "rara",
+    "orion.rarity.veryRare": "rarissima",
+    "orion.rarityHint": "Circa 1 offerta dello scanner su {n} è di questo tipo: {count} su {offers} offerte, contate in {scans} scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.",
+    "orion.rarityUnknown": "rarità sconosciuta",
+    "orion.rarityUnknownHint": "Il nome sulla carta non è un tipo di missione conosciuto: la missione è stata rinominata, oppure il tipo non è ancora noto in questa lingua.",
     "orion.sort.metal": "Metallo per litio",
     "orion.sort.crystal": "Cristallo per litio",
     "orion.sort.deuterium": "Deuterio per litio",
@@ -4562,9 +4553,6 @@
     "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",
     "orion.withExtra": "≈{v} of it estimated for the other rewards",
     "orion.perMissionHour": "≈{v} MSU per mission hour",
-    "orion.lowRoll": "low roll ≈{v}",
-    "orion.lowRollHint": "Combat: a collection pays everything or 37.5% of the rewards (deliveries always pay everything). Community figure, checked by the Orion journal.",
-    "orion.lowRolls": "low rolls",
     "tech.phalanxShort": "Range {from} → {to} systems",
     "tech.phalanx": "Systems the phalanx sees from {coords}, left and right:",
     "tech.phalanxBonus": "Discoverer: range +{pct}%",
@@ -4890,7 +4878,6 @@
     "orion.rankPerH": "{kind}: {v} per h of lithium",
     "orion.rankPerM": "{kind}: {v} per 1M lithium",
     "orion.rankNone": "{kind}: 0",
-    "orion.rankNoLength": "length unknown",
     "orion.excluded": "left out",
     "orion.sortLabel": "Sort",
     "orion.dataToggle": "Future's figures on the anomalies",
@@ -4898,7 +4885,14 @@
     "orion.showData": "Show Future's figures",
     "orion.sortHint": "The order of the anomalies and which one gets the gold frame. Amounts count per hour of lithium production spent; those without that reward go last. Ships: the middle of the range.",
     "orion.sort.lithium": "MSU per h of lithium",
-    "orion.sort.mission": "MSU per h of mission",
+    "orion.sort.rarity": "Rarity (rarest first)",
+    "orion.rarity": "{tier} · 1 in {n}",
+    "orion.rarity.common": "common",
+    "orion.rarity.rare": "rare",
+    "orion.rarity.veryRare": "very rare",
+    "orion.rarityHint": "About 1 scanner offer in {n} is of this type: {count} of {offers} offers, counted in {scans} scans at the maximum scanner level. At lower levels the rarest missions may never come out.",
+    "orion.rarityUnknown": "rarity unknown",
+    "orion.rarityUnknownHint": "The name on the card is not a known mission type: the mission was renamed, or the type is not known yet in this language.",
     "orion.sort.metal": "Metal per lithium",
     "orion.sort.crystal": "Crystal per lithium",
     "orion.sort.deuterium": "Deuterium per lithium",
@@ -6011,9 +6005,6 @@
     "orion.extraHint": "Budget de la carte ≈{budget} MSU (multiplicateur appris pour ce type et ce mode) ; les ressources en prennent une partie, le reste ≈{extra} va aux autres récompenses, comptées à {rate} %.",
     "orion.withExtra": "dont ≈{v} estimés pour les autres récompenses",
     "orion.perMissionHour": "≈{v} MSU/h de mission",
-    "orion.lowRoll": "si tirage bas ≈{v}",
-    "orion.lowRollHint": "Combat : un rachat paie tout ou 37,5 % des récompenses (les livraisons paient toujours tout). Donnée de la communauté, vérifiée par le journal Orion.",
-    "orion.lowRolls": "tirages bas",
     "tech.phalanxShort": "Portée {from} → {to} systèmes",
     "tech.phalanx": "Systèmes que la phalange voit depuis {coords}, à gauche et à droite :",
     "tech.phalanxBonus": "Explorateur : portée +{pct} %",
@@ -6339,7 +6330,6 @@
     "orion.rankPerH": "{kind} : {v} par h de lithium",
     "orion.rankPerM": "{kind} : {v} par 1M de lithium",
     "orion.rankNone": "{kind} : 0",
-    "orion.rankNoLength": "durée inconnue",
     "orion.excluded": "exclue",
     "orion.sortLabel": "Trier",
     "orion.dataToggle": "Données de Future sur les anomalies",
@@ -6347,7 +6337,14 @@
     "orion.showData": "Afficher les données de Future",
     "orion.sortHint": "L'ordre des anomalies et celle qui a le cadre doré. Les quantités comptent par heure de production de lithium dépensée ; celles sans cette récompense passent en dernier. Vaisseaux : le milieu de la fourchette.",
     "orion.sort.lithium": "MSU par h de lithium",
-    "orion.sort.mission": "MSU par h de mission",
+    "orion.sort.rarity": "Rareté (les plus rares d’abord)",
+    "orion.rarity": "{tier} · 1 sur {n}",
+    "orion.rarity.common": "commune",
+    "orion.rarity.rare": "rare",
+    "orion.rarity.veryRare": "très rare",
+    "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type : {count} sur {offers} offres, comptées sur {scans} scans au niveau maximal du scanner. À des niveaux plus bas, les missions les plus rares peuvent ne jamais sortir.",
+    "orion.rarityUnknown": "rareté inconnue",
+    "orion.rarityUnknownHint": "Le nom sur la carte n’est pas un type de mission connu : la mission a été renommée, ou le type n’est pas encore connu dans cette langue.",
     "orion.sort.metal": "Métal par lithium",
     "orion.sort.crystal": "Cristal par lithium",
     "orion.sort.deuterium": "Deutérium par lithium",
@@ -7460,9 +7457,6 @@
     "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",
     "orion.withExtra": "davon ≈{v} geschätzt für andere Belohnungen",
     "orion.perMissionHour": "≈{v} MSU/h Mission",
-    "orion.lowRoll": "bei niedrigem Wurf ≈{v}",
-    "orion.lowRollHint": "Kampf: eine Einlösung zahlt alles oder 37,5 % der Belohnungen (Lieferungen zahlen immer alles). Community-Wert, vom Orion-Tagebuch geprüft.",
-    "orion.lowRolls": "niedrige Würfe",
     "tech.phalanxShort": "Reichweite {from} → {to} Systeme",
     "tech.phalanx": "Systeme, die die Phalanx von {coords} aus sieht, links und rechts:",
     "tech.phalanxBonus": "Entdecker: Reichweite +{pct}%",
@@ -7788,7 +7782,6 @@
     "orion.rankPerH": "{kind}: {v} pro h Lithium",
     "orion.rankPerM": "{kind}: {v} pro 1M Lithium",
     "orion.rankNone": "{kind}: 0",
-    "orion.rankNoLength": "Dauer unbekannt",
     "orion.excluded": "ausgenommen",
     "orion.sortLabel": "Sortieren",
     "orion.dataToggle": "Future-Daten zu den Anomalien",
@@ -7796,7 +7789,14 @@
     "orion.showData": "Future-Daten einblenden",
     "orion.sortHint": "Die Reihenfolge der Anomalien und welche den goldenen Rahmen bekommt. Mengen zählen pro Stunde Lithiumproduktion; ohne diese Belohnung ans Ende. Schiffe: die Mitte der Spanne.",
     "orion.sort.lithium": "MSU pro h Lithium",
-    "orion.sort.mission": "MSU pro h Mission",
+    "orion.sort.rarity": "Seltenheit (seltenste zuerst)",
+    "orion.rarity": "{tier} · 1 von {n}",
+    "orion.rarity.common": "häufig",
+    "orion.rarity.rare": "selten",
+    "orion.rarity.veryRare": "sehr selten",
+    "orion.rarityHint": "Etwa 1 von {n} Scanner-Angeboten ist von diesem Typ: {count} von {offers} Angeboten, gezählt in {scans} Scans auf der höchsten Scannerstufe. Auf niedrigeren Stufen kommen die seltensten Missionen eventuell nie vor.",
+    "orion.rarityUnknown": "Seltenheit unbekannt",
+    "orion.rarityUnknownHint": "Der Name auf der Karte ist kein bekannter Missionstyp: Die Mission wurde umbenannt, oder der Typ ist in dieser Sprache noch nicht bekannt.",
     "orion.sort.metal": "Metall pro Lithium",
     "orion.sort.crystal": "Kristall pro Lithium",
     "orion.sort.deuterium": "Deuterium pro Lithium",
@@ -7903,8 +7903,8 @@
   }
   function translator(locale) {
     const dict = dictionaries[locale];
-    return (key, vars = {}) => {
-      const text = dict[key] ?? dictionaries.en[key] ?? key;
+    return (key2, vars = {}) => {
+      const text = dict[key2] ?? dictionaries.en[key2] ?? key2;
       return text.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? `{${name}}`));
     };
   }
@@ -8072,11 +8072,11 @@
   function estimateResources(body, now) {
     const seconds = Math.max(0, (now - body.resourcesAt) / 1e3);
     const out = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const key of KEYS2) {
-      const start2 = body.resources[key];
-      const grown = body.type === "planet" ? start2 + body.production[key] * seconds / 3600 : start2;
-      const cap = effectiveStorage(body)[key];
-      out[key] = cap > 0 ? Math.max(start2, Math.min(grown, cap)) : grown;
+    for (const key2 of KEYS2) {
+      const start2 = body.resources[key2];
+      const grown = body.type === "planet" ? start2 + body.production[key2] * seconds / 3600 : start2;
+      const cap = effectiveStorage(body)[key2];
+      out[key2] = cap > 0 ? Math.max(start2, Math.min(grown, cap)) : grown;
     }
     return out;
   }
@@ -8161,8 +8161,8 @@
   // src/data/visits.ts
   var VISITED_KEY = "bodies.visitedAt";
   function markVisited(visits, bodyId, now) {
-    const key = String(bodyId);
-    return (visits[key] ?? 0) >= now ? visits : { ...visits, [key]: now };
+    const key2 = String(bodyId);
+    return (visits[key2] ?? 0) >= now ? visits : { ...visits, [key2]: now };
   }
 
   // src/data/flights.ts
@@ -8205,15 +8205,15 @@
       const html = tip?.getAttribute("data-tooltip-title") ?? tip?.getAttribute("title") ?? "";
       const { ships, cargo } = parseFleetTooltip(html, doc);
       const coords = [row2.querySelector("td.coordsOrigin")?.textContent, row2.querySelector("td.destCoords")?.textContent].map((c) => (c ?? "").replace(/\s+/g, ""));
-      const key = `${mission}|${coords.sort().join(">")}|${ships}`;
-      const g = groups.get(key) ?? { mission, cargo: { ...ZERO2 }, outbound: 0, latest: 0 };
+      const key2 = `${mission}|${coords.sort().join(">")}|${ships}`;
+      const g = groups.get(key2) ?? { mission, cargo: { ...ZERO2 }, outbound: 0, latest: 0 };
       g.cargo = { metal: Math.max(g.cargo.metal, cargo.metal), crystal: Math.max(g.cargo.crystal, cargo.crystal), deuterium: Math.max(g.cargo.deuterium, cargo.deuterium) };
       if (!back) g.outbound = Math.max(g.outbound, arrival);
       g.latest = Math.max(g.latest, arrival);
-      groups.set(key, g);
+      groups.set(key2, g);
     }
-    return [...groups].map(([key, g]) => ({
-      key,
+    return [...groups].map(([key2, g]) => ({
+      key: key2,
       cargo: g.cargo,
       // Transport and deploy leave the cargo at the destination; the others bring it back home.
       until: (g.mission === 3 || g.mission === 4) && g.outbound ? g.outbound : g.latest
@@ -8742,11 +8742,11 @@
   var AUTO_KEY = "ptre.auto";
   var ptreAutoOn = (store) => !!teamKeyOf(store) && store.get(AUTO_KEY, false);
   async function ptreCall(deps, script, params, init = {}, reason = "user-sync") {
-    const key = teamKeyOf(deps.store);
+    const key2 = teamKeyOf(deps.store);
     if (reason === "user-browse" && !ptreAutoOn(deps.store)) return { ok: false, message: "off", data: null };
     const server = ptreUniverse(deps.host, deps.lang);
-    if (!key || !server) return { ok: false, message: key ? "server" : "no-key", data: null };
-    const query = new URLSearchParams({ ...params, tool: "future", team_key: key, country: server.country, univers: server.univers, version: deps.version });
+    if (!key2 || !server) return { ok: false, message: key2 ? "server" : "no-key", data: null };
+    const query = new URLSearchParams({ ...params, tool: "future", team_key: key2, country: server.country, univers: server.univers, version: deps.version });
     let data = null;
     try {
       const res = await deps.guard.request(`${PTRE_BASE}${script}?${query}`, reason, init);
@@ -8923,8 +8923,8 @@
     let differ = 0;
     for (const { id, name, note } of targets) {
       if (!(id > 0)) continue;
-      const key = String(id);
-      const mine = players[key];
+      const key2 = String(id);
+      const mine = players[key2];
       const next = mine ? { ...mine, ...name && mine.name !== name ? { name } : {} } : { flag: "ostats", name, at: now };
       if (!mine) added++;
       const text = note.trim().slice(0, NOTE_MAX);
@@ -8934,7 +8934,7 @@
           notes2++;
         } else if (next.note !== text) differ++;
       }
-      players[key] = next;
+      players[key2] = next;
     }
     return { marks: { ...m, players }, added, notes: notes2, differ };
   }
@@ -9645,11 +9645,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const id = Number(root?.getAttribute("id"));
     if (!root || !id) return null;
     const scores = {};
-    for (const [key, type] of Object.entries(SCORE_TYPES)) {
+    for (const [key2, type] of Object.entries(SCORE_TYPES)) {
       const pos = root.querySelector(`positions position[type="${type}"]`);
       const points = Number(pos?.getAttribute("score"));
       const rank = Number(pos?.textContent?.trim());
-      if (pos && Number.isFinite(points) && Number.isFinite(rank)) scores[key] = { points: Math.floor(points), rank };
+      if (pos && Number.isFinite(points) && Number.isFinite(rank)) scores[key2] = { points: Math.floor(points), rank };
     }
     const ships = Number(root.querySelector('positions position[type="3"]')?.getAttribute("ships"));
     const planets = [...root.querySelectorAll("planets planet")].map((p) => {
@@ -9672,9 +9672,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!res.ok) return hit ?? null;
     const fresh = parsePlayerData(await res.text(), now);
     if (!fresh) return hit ?? null;
-    const key = (p) => (p?.planets ?? []).map((x) => x.coords).sort().join(",");
+    const key2 = (p) => (p?.planets ?? []).map((x) => x.coords).sort().join(",");
     const weekBefore = (fresh.updated ?? now) - 7 * 24 * 36e5;
-    fresh.planetsSince = !hit?.planets ? weekBefore : key(hit) === key(fresh) ? hit.planetsSince ?? weekBefore : fresh.updated ?? now;
+    fresh.planetsSince = !hit?.planets ? weekBefore : key2(hit) === key2(fresh) ? hit.planetsSince ?? weekBefore : fresh.updated ?? now;
     cache[String(id)] = fresh;
     const ids = Object.keys(cache).sort((a, b) => (cache[b]?.at ?? 0) - (cache[a]?.at ?? 0));
     for (const old of ids.slice(KEEP)) delete cache[old];
@@ -9816,10 +9816,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const apiAt = api.updated ?? api.at;
     const scores = { ...api.scores };
     const fromPage = {};
-    for (const [key, s] of Object.entries(seen2 ?? {})) {
+    for (const [key2, s] of Object.entries(seen2 ?? {})) {
       if (!s || s.at <= apiAt) continue;
-      scores[key] = { points: s.points, rank: s.rank };
-      fromPage[key] = s.at;
+      scores[key2] = { points: s.points, rank: s.rank };
+      fromPage[key2] = s.at;
     }
     return { scores, fromPage };
   }
@@ -9968,13 +9968,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       table.append(tr);
       return tr;
     };
-    for (const [key, ico, color] of LOOK) {
-      const v = pts[key];
+    for (const [key2, ico, color] of LOOK) {
+      const v = pts[key2];
       if (!v) continue;
       const g = icon(doc, ico, 12);
       g.style.color = color;
-      line("", g, t(`galaxy.score.${key}`), formatUnits(v.points, locale), `#${v.rank.toLocaleString(locale)}`);
-      if (key === "military") {
+      line("", g, t(`galaxy.score.${key2}`), formatUnits(v.points, locale), `#${v.rank.toLocaleString(locale)}`);
+      if (key2 === "military") {
         const split = splitMilitary(pts);
         if (split) for (const [part, points] of [["fleet", split.fleet], ["defence", split.defence]]) {
           line("sub", null, t(`galaxy.score.${part}`), formatUnits(points, locale), "").title = t("galaxy.splitHint");
@@ -10004,14 +10004,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var statusTag = (statuses) => STATUS_TAGS.find(([s]) => statuses.includes(s))?.[1] ?? "n";
   var acti = (a) => a === "*" ? "*" : a ?? 60;
   function galaxyPayloads(s, memory, c) {
-    const key = `${s.galaxy}:${s.system}`;
-    const before = memory[key] ?? {};
+    const key2 = `${s.galaxy}:${s.system}`;
+    const before = memory[key2] ?? {};
     const seen2 = {};
     const positions = {};
     const activities = {};
     const byPos = new Map(s.rows.map((r) => [r.position, r]));
     for (let p = 1; p <= 15; p++) {
-      const coords = `${key}:${p}`;
+      const coords = `${key2}:${p}`;
       const r = byPos.get(p);
       const old = before[String(p)] ?? [-1, -1, -1];
       if (r?.statuses.includes("admin")) {
@@ -10057,10 +10057,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         };
       }
     }
-    const changed = JSON.stringify(seen2) !== JSON.stringify(memory[key] ?? null);
+    const changed = JSON.stringify(seen2) !== JSON.stringify(memory[key2] ?? null);
     const ids = { ...memory };
-    delete ids[key];
-    ids[key] = seen2;
+    delete ids[key2];
+    ids[key2] = seen2;
     const keys = Object.keys(ids);
     for (const k of keys.slice(0, Math.max(0, keys.length - IDS_MAX))) delete ids[k];
     return { positions, activities, ids, changed };
@@ -10292,8 +10292,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var asked = /* @__PURE__ */ new Map();
   async function universeRanks(deps, type = "total") {
     const now = deps.now ?? Date.now();
-    const key = ranksKey(type);
-    const cached = deps.store.get(key, null);
+    const key2 = ranksKey(type);
+    const cached = deps.store.get(key2, null);
     if (cached && now - cached.at < TTL5) return cached;
     const ask = `${deps.origin} ${type}`;
     if (now - (asked.get(ask) ?? -Infinity) < TTL5) return cached;
@@ -10301,7 +10301,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const res = await deps.guard.request(`${deps.origin}/api/highscore.xml?category=1&type=${SCORE_TYPES[type]}`, "user-view");
     const fresh = res.ok ? parseHighscoreXml(await res.text(), now, type === "lifeform") : null;
     if (!fresh) return cached;
-    deps.store.set(key, fresh);
+    deps.store.set(key2, fresh);
     return fresh;
   }
 
@@ -10343,9 +10343,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function shipName(id, ships, t) {
     const name = ships[String(id)]?.name;
     if (name) return name;
-    const key = `ship.${id}`;
-    const fallback = t(key);
-    return fallback === key ? `#${id}` : fallback;
+    const key2 = `ship.${id}`;
+    const fallback = t(key2);
+    return fallback === key2 ? `#${id}` : fallback;
   }
 
   // src/modules/marks/side.ts
@@ -10668,9 +10668,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     side.append(scroll);
     const foot = h(doc, "div", "foot");
-    const key = h(doc, "span", "");
-    key.append(h(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
-    foot.append(key, h(doc, "span", "", t("marks.footData")));
+    const key2 = h(doc, "span", "");
+    key2.append(h(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
+    foot.append(key2, h(doc, "span", "", t("marks.footData")));
     side.append(foot);
     root.replaceChildren(style, side);
     scroll.scrollTop = keepScroll;
@@ -10905,17 +10905,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       scores.append(cell);
       return cell;
     };
-    for (const [key, ico, color] of SCORE_LOOK) {
-      const v = pts[key];
-      const cell = score(ico, color, t(`galaxy.score.${key}`), v ? formatUnits(v.points, locale) : "—", v ? `#${v.rank.toLocaleString(locale)}` : "");
-      const seenAt2 = live?.fromPage[key];
+    for (const [key2, ico, color] of SCORE_LOOK) {
+      const v = pts[key2];
+      const cell = score(ico, color, t(`galaxy.score.${key2}`), v ? formatUnits(v.points, locale) : "—", v ? `#${v.rank.toLocaleString(locale)}` : "");
+      const seenAt2 = live?.fromPage[key2];
       if (seenAt2) cell.title = t("marks.fromHighscore", { time: new Date(seenAt2).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
     }
     score("fleet", SCORE_COLORS.ships, t("marks.ships"), data?.ships ? data.ships.toLocaleString(locale) : "—", "");
     const split = data ? splitMilitary(pts) : null;
     if (split) {
-      for (const [key, ico, value] of [["fleet", "fleet", split.fleet], ["defence", "shield", split.defence]]) {
-        score(ico, SCORE_COLORS.military, t(`galaxy.score.${key}`), formatUnits(value, locale), t("marks.estimate"), "half").title = t("galaxy.splitHint");
+      for (const [key2, ico, value] of [["fleet", "fleet", split.fleet], ["defence", "shield", split.defence]]) {
+        score(ico, SCORE_COLORS.military, t(`galaxy.score.${key2}`), formatUnits(value, locale), t("marks.estimate"), "half").title = t("galaxy.splitHint");
       }
     }
     side.append(scores);
@@ -11084,11 +11084,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return [bars, axis];
   }
   function askHours(o, id) {
-    const key = `${id}|${hoursScope}`;
-    if (hoursAnswers.has(key)) return;
-    hoursAnswers.set(key, "loading");
+    const key2 = `${id}|${hoursScope}`;
+    if (hoursAnswers.has(key2)) return;
+    hoursAnswers.set(key2, "loading");
     void osyncHours({ guard: o.guard, store: o.store, host: o.doc.location.host }, id, hoursScope).catch(() => ({ hours: null, message: "net" })).then((r) => {
-      hoursAnswers.set(key, r);
+      hoursAnswers.set(key2, r);
       refreshSide();
     });
   }
@@ -11132,11 +11132,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return box;
   }
   function askPtre(ptre, id, name) {
-    const key = `${id}|${ptreFrame}`;
-    if (ptreAnswers.has(key)) return;
-    ptreAnswers.set(key, "loading");
+    const key2 = `${id}|${ptreFrame}`;
+    if (ptreAnswers.has(key2)) return;
+    ptreAnswers.set(key2, "loading");
     void ptrePlayerInfo(ptre, { id, name }, ptreFrame).catch(() => ({ info: null, message: "" })).then((r) => {
-      ptreAnswers.set(key, r);
+      ptreAnswers.set(key2, r);
       refreshSide();
     });
   }
@@ -11486,9 +11486,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     tip.id = DEBRIS_TIP;
     tip.setAttribute("role", "tooltip");
     const list = el2(doc, "dl");
-    for (const key of ["metal", "crystal", "deuterium"]) {
-      const row2 = el2(doc, "div", key);
-      row2.append(el2(doc, "dt", "", t(`res.${key}`)), el2(doc, "dd", "", groupInt(d[key], locale)));
+    for (const key2 of ["metal", "crystal", "deuterium"]) {
+      const row2 = el2(doc, "div", key2);
+      row2.append(el2(doc, "dt", "", t(`res.${key2}`)), el2(doc, "dd", "", groupInt(d[key2], locale)));
       list.append(row2);
     }
     tip.append(list);
@@ -11999,7 +11999,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       h2("b", "", fmt(tot.paid - tot.back)),
       ` (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`
     );
-    if (tot.rolled) strip.append(` · ${t("orion.lowRolls")} `, h2("b", "", `${tot.lowRolls}/${tot.rolled}`));
     hero.append(top, strip);
     out.push(hero);
     const cols = starts.map((s, i) => {
@@ -12023,15 +12022,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       head.append(all3);
     }
     const legend = h2("div", "olegend");
-    const key = (color, text) => {
+    const key2 = (color, text) => {
       const s = h2("span");
       const sw = h2("i");
       sw.style.background = color;
       s.append(sw, text);
       legend.append(s);
     };
-    key(CHART_COLORS.up, t("orion.legendUp"));
-    key(CHART_COLORS.down, t("orion.legendDown"));
+    key2(CHART_COLORS.up, t("orion.legendUp"));
+    key2(CHART_COLORS.down, t("orion.legendDown"));
     card.append(head, legend);
     const chart = h2("div", `och${cols.length > 14 ? " dense" : ""}`);
     chart.style.setProperty("--n", String(cols.length));
@@ -12487,8 +12486,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     let days2 = 0;
     let expeditions = 0;
     let raids = 0;
-    for (const [key, day] of Object.entries(stats)) {
-      const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(key);
+    for (const [key2, day] of Object.entries(stats)) {
+      const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(key2);
       if (!m) continue;
       const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12).getTime();
       const tag = `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
@@ -12647,9 +12646,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var placeKey = (p) => `${p.coords}|${p.type === "moon" ? "m" : "p"}`;
   function eventsByBody(list, now, own) {
     const out = /* @__PURE__ */ new Map();
-    const at = (key) => {
-      let b = out.get(key);
-      if (!b) out.set(key, b = { attack: null, spy: null, own: [] });
+    const at = (key2) => {
+      let b = out.get(key2);
+      if (!b) out.set(key2, b = { attack: null, spy: null, own: [] });
       return b;
     };
     const earliest = (a, b) => a === null || b < a ? b : a;
@@ -12658,9 +12657,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (e.arrival <= now) continue;
       if (e.side === "hostile") {
         if (e.back || e.to.type === "debris") continue;
-        const key2 = placeKey(e.to);
-        if (!own.has(key2)) continue;
-        const b = at(key2);
+        const key3 = placeKey(e.to);
+        if (!own.has(key3)) continue;
+        const b = at(key3);
         if (e.mission === 6) b.spy = earliest(b.spy, e.arrival);
         else if (HOSTILE_MISSIONS.includes(e.mission)) b.attack = earliest(b.attack, e.arrival);
         continue;
@@ -12668,14 +12667,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (e.side !== "own") continue;
       const from = placeKey(e.from);
       const to = e.to.type === "debris" ? `${e.to.coords}|d` : placeKey(e.to);
-      const key = `${e.mission}|${from}|${to}|${e.ships}`;
-      const g = groups.get(key) ?? { mission: e.mission, from, to, out: [], back: [] };
+      const key2 = `${e.mission}|${from}|${to}|${e.ships}`;
+      const g = groups.get(key2) ?? { mission: e.mission, from, to, out: [], back: [] };
       (e.back ? g.back : g.out).push(e);
-      groups.set(key, g);
+      groups.set(key2, g);
     }
-    const add = (key, mission, way, count2, first) => {
-      if (!count2 || !own.has(key)) return;
-      const entries = at(key).own;
+    const add = (key2, mission, way, count2, first) => {
+      if (!count2 || !own.has(key2)) return;
+      const entries = at(key2).own;
       const same = entries.find((x) => x.mission === mission && x.way === way);
       if (same) {
         same.count += count2;
@@ -12702,11 +12701,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     for (const e of list) {
       if (e.side !== "own" || e.arrival <= now || e.to.type === "debris" || !RAID_MISSIONS.includes(e.mission)) continue;
       const to = placeKey(e.to);
-      const key = `${e.mission}|${placeKey(e.from)}|${to}|${e.ships}`;
-      const g = groups.get(key) ?? { to, out: [], back: 0 };
+      const key2 = `${e.mission}|${placeKey(e.from)}|${to}|${e.ships}`;
+      const g = groups.get(key2) ?? { to, out: [], back: 0 };
       if (e.back) g.back += 1;
       else g.out.push(e.arrival);
-      groups.set(key, g);
+      groups.set(key2, g);
     }
     const out = /* @__PURE__ */ new Map();
     for (const g of groups.values()) {
@@ -13290,14 +13289,14 @@ ${face("Future Nunito", nunito_700_default)}`;
     // Dark matter: a dark core inside a faint halo.
     darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>'
   };
-  function resIconSvg(key, size = 14) {
-    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key]}</svg>`;
+  function resIconSvg(key2, size = 14) {
+    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
   }
   var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
-  function resToken(doc, key, size = 12) {
+  function resToken(doc, key2, size = 12) {
     const i = doc.createElement("i");
-    i.className = `tok ${key}`;
-    i.innerHTML = resIconSvg(TOKEN_KEY[key], size);
+    i.className = `tok ${key2}`;
+    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
     return i;
   }
 
@@ -13514,8 +13513,8 @@ ${face("Future Nunito", nunito_700_default)}`;
   }
   function readUnits(raw) {
     const out = {};
-    for (const [key, value] of Object.entries(raw)) {
-      const id = Math.abs(Number(key));
+    for (const [key2, value] of Object.entries(raw)) {
+      const id = Math.abs(Number(key2));
       const amount = typeof value === "object" && value ? num3(value.amount) : num3(value);
       if (id > 0 && amount) out[id] = (out[id] ?? 0) + amount;
     }
@@ -13696,8 +13695,8 @@ ${face("Future Nunito", nunito_700_default)}`;
     const sides = new Set(mine.map((f) => f.side));
     const attacker = sides.has("attacker");
     const winner = result.winner === "none" ? "draw" : result.winner && sides.has(result.winner) ? "won" : result.winner ? "lost" : "unknown";
-    const pick = (list, key) => {
-      const of = (r) => num3(list?.find((x) => x.resource === r)?.[key]);
+    const pick = (list, key2) => {
+      const of = (r) => num3(list?.find((x) => x.resource === r)?.[key2]);
       return { metal: of("metal"), crystal: of("crystal"), deuterium: of("deuterium") };
     };
     let loot = { metal: 0, crystal: 0, deuterium: 0 };
@@ -13752,10 +13751,10 @@ ${face("Future Nunito", nunito_700_default)}`;
   var SPY_MAX_AGE = 72 * 36e5;
   var spyKey = (coords, moon) => `${coords}${moon ? ":m" : ""}`;
   var SPY_DISMISSED_KEY = "spy.dismissed";
-  function dismissSpy(dismissed, key, at, now) {
+  function dismissSpy(dismissed, key2, at, now) {
     const out = {};
     for (const [k, t] of Object.entries(dismissed)) if (now - t <= SPY_MAX_AGE) out[k] = t;
-    out[key] = Math.max(out[key] ?? 0, at);
+    out[key2] = Math.max(out[key2] ?? 0, at);
     return out;
   }
   function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
@@ -13764,8 +13763,8 @@ ${face("Future Nunito", nunito_700_default)}`;
     let changed = before - Object.keys(board).length;
     for (const r of reports) {
       if (r.counter || !r.playerId || !r.id) continue;
-      const key = spyKey(r.coords, r.moon);
-      if (dismissed[r.id] !== void 0 || (dismissed[key] ?? -1) >= r.at) continue;
+      const key2 = spyKey(r.coords, r.moon);
+      if (dismissed[r.id] !== void 0 || (dismissed[key2] ?? -1) >= r.at) continue;
       const known = board[r.id];
       if (known && shared && !known.shared) {
         known.shared = true;
@@ -13779,7 +13778,7 @@ ${face("Future Nunito", nunito_700_default)}`;
         changed++;
       }
       board[r.id] = {
-        key,
+        key: key2,
         id: r.id,
         at: r.at,
         coords: r.coords,
@@ -13800,8 +13799,8 @@ ${face("Future Nunito", nunito_700_default)}`;
       };
       changed++;
     }
-    for (const [key, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) {
-      delete board[key];
+    for (const [key2, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) {
+      delete board[key2];
       changed++;
     }
     return changed;
@@ -14376,11 +14375,11 @@ td.spark-cell { width: 90px; }
   function columnOrder(saved) {
     return Array.isArray(saved) && saved.length === COLS.length && COLS.every((c) => saved.includes(c)) ? saved : COLS;
   }
-  function moveColumn(cols, key, to) {
-    if (key === to) return cols;
-    const rest = cols.filter((c) => c !== key);
-    const at = rest.indexOf(to) + (cols.indexOf(key) < cols.indexOf(to) ? 1 : 0);
-    return [...rest.slice(0, at), key, ...rest.slice(at)];
+  function moveColumn(cols, key2, to) {
+    if (key2 === to) return cols;
+    const rest = cols.filter((c) => c !== key2);
+    const at = rest.indexOf(to) + (cols.indexOf(key2) < cols.indexOf(to) ? 1 : 0);
+    return [...rest.slice(0, at), key2, ...rest.slice(at)];
   }
   var isSpyTab = (doc) => !!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]');
   function deleteReportInGame(doc, id) {
@@ -14525,25 +14524,25 @@ td.spark-cell { width: 90px; }
       return c;
     };
     cols.append(fixedHead("#", t("spy.col.n")));
-    for (const key of view2.cols) {
-      const cell = el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`);
+    for (const key2 of view2.cols) {
+      const cell = el9("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
       cell.setAttribute("role", "columnheader");
-      cell.setAttribute("aria-sort", view2.sort === key ? view2.desc ? "descending" : "ascending" : "none");
-      const b = el9("button", `fut-sp-h${view2.sort === key ? " sortBy" : ""}`, t(`spy.col.${key}`));
+      cell.setAttribute("aria-sort", view2.sort === key2 ? view2.desc ? "descending" : "ascending" : "none");
+      const b = el9("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
       b.type = "button";
-      b.dataset.focus = `col-${key}`;
+      b.dataset.focus = `col-${key2}`;
       b.title = t("spy.colHint");
-      if (view2.sort === key) b.append(icon(doc, "chevron", 10, "fut-sp-sort"));
-      b.addEventListener("click", () => redraw(view2.sort === key ? { desc: !view2.desc } : { sort: key, desc: !["target", "age", "act", "coords"].includes(key) }));
+      if (view2.sort === key2) b.append(icon(doc, "chevron", 10, "fut-sp-sort"));
+      b.addEventListener("click", () => redraw(view2.sort === key2 ? { desc: !view2.desc } : { sort: key2, desc: !["target", "age", "act", "coords"].includes(key2) }));
       b.addEventListener("keydown", (ev) => {
         if (!ev.altKey || ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
         ev.preventDefault();
-        const i = view2.cols.indexOf(key) + (ev.key === "ArrowLeft" ? -1 : 1);
-        if (i >= 0 && i < view2.cols.length) redraw({ cols: moveColumn(view2.cols, key, view2.cols[i]) });
+        const i = view2.cols.indexOf(key2) + (ev.key === "ArrowLeft" ? -1 : 1);
+        if (i >= 0 && i < view2.cols.length) redraw({ cols: moveColumn(view2.cols, key2, view2.cols[i]) });
       });
       cell.draggable = true;
       cell.addEventListener("dragstart", (ev) => {
-        ev.dataTransfer?.setData("text/x-fut-col", key);
+        ev.dataTransfer?.setData("text/x-fut-col", key2);
         cell.classList.add("drag");
       });
       cell.addEventListener("dragend", () => cell.classList.remove("drag"));
@@ -14556,7 +14555,7 @@ td.spark-cell { width: 90px; }
       cell.addEventListener("drop", (ev) => {
         ev.preventDefault();
         const from = ev.dataTransfer?.getData("text/x-fut-col");
-        if (from && COLS.includes(from)) redraw({ cols: moveColumn(view2.cols, from, key) });
+        if (from && COLS.includes(from)) redraw({ cols: moveColumn(view2.cols, from, key2) });
       });
       cell.append(b);
       cols.append(cell);
@@ -14663,10 +14662,10 @@ td.spark-cell { width: 90px; }
         acts.append(mark2);
       }
       if (e.apiKey) {
-        const key = e.apiKey;
+        const key2 = e.apiKey;
         acts.append(iconButton3("fut-sp-sim", "play", t("spy.simulateHint", { tool: SIM_TOOLS[tool].name }), () => {
           const prefill = simPrefill(spy.server, from ? { coords: from.coords, researches: spy.researches, classId: spy.classId, allianceClass: spy.allianceClass, lf: spy.lf ?? void 0 } : null, e.coords);
-          doc.defaultView?.open(simLink(tool, key, spy.lang, prefill), "_blank", "noopener");
+          doc.defaultView?.open(simLink(tool, key2, spy.lang, prefill), "_blank", "noopener");
         }));
       }
       const send2 = sendTo === "ptre" && e.apiKey && spy.ptre ? { id: e.apiKey, sentKey: PTRE_SENT_KEY, go: () => spy.ptre(e.apiKey), p: "ptre" } : sendTo === "ostats" && e.id && spy.ostats ? { id: e.id, sentKey: OSYNC_SENT_KEY, go: () => spy.ostats(e), p: "osync" } : null;
@@ -14750,7 +14749,7 @@ td.spark-cell { width: 90px; }
     table.append(list);
     const foot = line("fut-sp-foot");
     foot.append(el9("div", "fut-sp-c"));
-    for (const key of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key) ? " fut-sp-r" : ""}`, key === "loot" ? fmt(lootOf(rows)) : key === "target" ? t("spy.total") : ""));
+    for (const key2 of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
     foot.append(el9("div", "fut-sp-c"));
     table.append(foot);
     panel.append(table);
@@ -14817,12 +14816,12 @@ td.spark-cell { width: 90px; }
     body.append(value, main2);
     panel.append(body);
     const figs = el9("div", "fut-fresh-figs");
-    for (const [key, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
-      const v = s.res[key];
+    for (const [key2, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
+      const v = s.res[key2];
       if (!v) continue;
       const fig = el9("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
-      fig.insertAdjacentHTML("afterbegin", resIconSvg(key, 15));
-      fig.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
+      fig.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
+      fig.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
       figs.append(fig);
     }
     if (s.artefacts) {
@@ -14976,14 +14975,14 @@ td.spark-cell { width: 90px; }
       res(r, sign = 1, prefix = "", into = body) {
         const keys = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["food", "f"], ["darkMatter", "dm"]];
         let any = false;
-        for (const [key, c] of keys) {
-          const v = (r[key] ?? 0) * sign;
+        for (const [key2, c] of keys) {
+          const v = (r[key2] ?? 0) * sign;
           if (!v) continue;
           any = true;
           const s = h3(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
-          s.insertAdjacentHTML("afterbegin", resIconSvg(key, 15));
-          s.title = `${t(`msg.res.${key}`)}: ${exact(v)}`;
-          s.dataset.l = t(`msg.res.${key}`);
+          s.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
+          s.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
+          s.dataset.l = t(`msg.res.${key2}`);
           s.setAttribute("aria-label", s.title);
           into.append(s);
         }
@@ -15029,8 +15028,8 @@ td.spark-cell { width: 90px; }
         acts.append(toolLink(doc, text, href, title));
       },
       /** The report's API key, copied with one click. */
-      api(key) {
-        acts.append(apiButton(doc, key, t));
+      api(key2) {
+        acts.append(apiButton(doc, key2, t));
       },
       acts,
       /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
@@ -15053,11 +15052,11 @@ td.spark-cell { width: 90px; }
     a.prepend(icon(doc, "next", 11));
     return a;
   }
-  function apiButton(doc, key, t) {
+  function apiButton(doc, key2, t) {
     const b = h3(doc, "button", "fut-msg-link fut-api");
     b.type = "button";
     b.title = `${t("msg.apiHint")}
-${key}`;
+${key2}`;
     const label = (sym) => b.replaceChildren(icon(doc, sym, 11), "API");
     label("copy");
     let timer2 = 0;
@@ -15076,7 +15075,7 @@ ${key}`;
         }, 1600);
       };
       const clip = doc.defaultView?.navigator?.clipboard;
-      if (clip?.writeText) clip.writeText(key).then(() => done(true), () => done(false));
+      if (clip?.writeText) clip.writeText(key2).then(() => done(true), () => done(false));
       else done(false);
     });
     return b;
@@ -15248,8 +15247,8 @@ ${key}`;
       "click",
       (e) => {
         const b = e.target?.closest?.(".msgApiKeyBtn, .icon_apikey");
-        const key = b ? apiKeyOf(b) : null;
-        if (!b || !key) return;
+        const key2 = b ? apiKeyOf(b) : null;
+        if (!b || !key2) return;
         e.preventDefault();
         e.stopPropagation();
         const done = (ok) => {
@@ -15258,7 +15257,7 @@ ${key}`;
           (doc.defaultView ?? globalThis).setTimeout(() => b.classList.remove("fut-api-copied"), 1500);
         };
         const clip = doc.defaultView?.navigator?.clipboard;
-        if (clip?.writeText) clip.writeText(key).then(() => done(true), () => done(false));
+        if (clip?.writeText) clip.writeText(key2).then(() => done(true), () => done(false));
         else done(false);
       },
       true
@@ -15268,10 +15267,10 @@ ${key}`;
     for (const d of Array.from(doc.querySelectorAll(".detail_msg[data-msg-id]:not([data-fut-done])"))) {
       d.setAttribute("data-fut-done", "");
       const b = d.querySelector(".msgApiKeyBtn, .icon_apikey");
-      const key = b ? apiKeyOf(b) : null;
-      if (!key?.startsWith("cr-")) continue;
+      const key2 = b ? apiKeyOf(b) : null;
+      if (!key2?.startsWith("cr-")) continue;
       const acts = h3(doc, "div", "fut-msg-acts fut-detail-acts");
-      acts.append(apiButton(doc, key, t), toolLink(doc, t("msg.combat.converter"), converterLink(key, lang), t("msg.combat.converterHint")));
+      acts.append(apiButton(doc, key2, t), toolLink(doc, t("msg.combat.converter"), converterLink(key2, lang), t("msg.combat.converterHint")));
       const at = d.querySelector(".footerHolder message-footer-actions");
       if (at) at.after(acts);
       else d.prepend(acts);
@@ -15570,15 +15569,15 @@ ${key}`;
   var PLAN_KEY = "planner";
   var isResearch = (id) => id > 100 && id < 200;
   function addToPlan(plan, bodyId, items) {
-    const key = String(bodyId);
-    const list = [...plan[key] ?? []];
+    const key2 = String(bodyId);
+    const list = [...plan[key2] ?? []];
     for (const item of items) {
       const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
       if (same >= 0) list[same] = item;
       else list.push(item);
     }
     list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
-    return { ...plan, [key]: list };
+    return { ...plan, [key2]: list };
   }
   function copyPlan(plan, from, to, o) {
     if (from === to) return { plan, added: 0 };
@@ -15595,11 +15594,11 @@ ${key}`;
     return { plan: addToPlan(plan, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
   }
   function removeFromPlan(plan, bodyId, index) {
-    const key = String(bodyId);
-    const list = (plan[key] ?? []).filter((_, i) => i !== index);
+    const key2 = String(bodyId);
+    const list = (plan[key2] ?? []).filter((_, i) => i !== index);
     const next = { ...plan };
-    if (list.length) next[key] = list;
-    else delete next[key];
+    if (list.length) next[key2] = list;
+    else delete next[key2];
     return next;
   }
   function clearBody(plan, bodyId) {
@@ -15610,10 +15609,10 @@ ${key}`;
   function prune(plan, bodyId, levels2) {
     let changed = false;
     const next = {};
-    for (const [key, list] of Object.entries(plan)) {
+    for (const [key2, list] of Object.entries(plan)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
-        const here = key === String(bodyId) || isResearch(item.id);
+        const here = key2 === String(bodyId) || isResearch(item.id);
         const reached = levels2[item.id];
         if (here && reached !== void 0 && reached >= item.level) {
           changed = true;
@@ -15621,7 +15620,7 @@ ${key}`;
         }
         return true;
       });
-      if (kept.length) next[key] = kept;
+      if (kept.length) next[key2] = kept;
     }
     return { plan: changed ? next : plan, changed };
   }
@@ -15691,19 +15690,19 @@ ${key}`;
     const started = [];
     for (const [body, items] of Object.entries(queues)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
     const next = {};
-    for (const [key, list] of Object.entries(plan)) {
+    for (const [key2, list] of Object.entries(plan)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
-        const hit = started.some((s) => (s.body === key || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
+        const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
         if (hit) changed = true;
         return !hit;
       });
-      if (kept.length) next[key] = kept;
+      if (kept.length) next[key2] = kept;
     }
     return { plan: changed ? next : plan, changed };
   }
   function startBuild(plan, bodyId, id, o) {
-    const key = String(bodyId);
+    const key2 = String(bodyId);
     let changed = false;
     const removed = [];
     const next = {};
@@ -15711,7 +15710,7 @@ ${key}`;
       let left = o.amount ?? 0;
       const kept = [];
       for (const item of list) {
-        if (item.id !== id || k !== key && !isResearch(id)) {
+        if (item.id !== id || k !== key2 && !isResearch(id)) {
           kept.push(item);
           continue;
         }
@@ -15720,7 +15719,7 @@ ${key}`;
           if (item.level === o.level) removed.push(item);
           continue;
         }
-        if (item.amount !== void 0 && left > 0 && k === key) {
+        if (item.amount !== void 0 && left > 0 && k === key2) {
           changed = true;
           if (item.amount <= left) {
             left -= item.amount;
@@ -15740,8 +15739,8 @@ ${key}`;
   }
   function groupByTech(plan, haveOf) {
     const groups = /* @__PURE__ */ new Map();
-    for (const [key, items] of Object.entries(plan)) {
-      const bodyId = Number(key);
+    for (const [key2, items] of Object.entries(plan)) {
+      const bodyId = Number(key2);
       const have = haveOf(bodyId);
       let spent = { ...ZERO_COST };
       let before = have ? missing(spent, have) : null;
@@ -15793,42 +15792,42 @@ ${key}`;
     return list.reduce((top, q2) => q2.id === id ? Math.max(top, q2.level) : top, 0);
   }
   function holdQueued(queued2, bodyId, item) {
-    const key = String(bodyId);
-    const list = (queued2[key] ?? []).filter((q2) => !(q2.id === item.id && q2.level === item.level));
-    return { ...queued2, [key]: [...list, item].sort((a, b) => a.queuedAt - b.queuedAt) };
+    const key2 = String(bodyId);
+    const list = (queued2[key2] ?? []).filter((q2) => !(q2.id === item.id && q2.level === item.level));
+    return { ...queued2, [key2]: [...list, item].sort((a, b) => a.queuedAt - b.queuedAt) };
   }
   function dropQueued(queued2, bodyId, index) {
-    const key = String(bodyId);
-    const list = (queued2[key] ?? []).filter((_, i) => i !== index);
+    const key2 = String(bodyId);
+    const list = (queued2[key2] ?? []).filter((_, i) => i !== index);
     const next = { ...queued2 };
-    if (list.length) next[key] = list;
-    else delete next[key];
+    if (list.length) next[key2] = list;
+    else delete next[key2];
     return next;
   }
   function releaseQueued(queued2, o) {
     let changed = false;
     const next = {};
-    const running = (key, kind, at) => {
-      const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key] ?? []];
+    const running = (key2, kind, at) => {
+      const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
       return lists.flat().filter((r) => r.kind === kind && r.end > at);
     };
-    for (const [key, list] of Object.entries(queued2)) {
+    for (const [key2, list] of Object.entries(queued2)) {
       const kept = list.filter((q2) => {
-        const built = o.built && (o.built.bodyId === Number(key) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
+        const built = o.built && (o.built.bodyId === Number(key2) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
         if (built !== void 0 && built >= q2.level) return changed = true, false;
         const snap = o.queues;
         if (!snap || snap.at <= q2.queuedAt) return true;
-        const now = running(key, q2.kind, snap.at);
+        const now = running(key2, q2.kind, snap.at);
         if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
         return true;
       });
-      if (kept.length) next[key] = kept;
+      if (kept.length) next[key2] = kept;
     }
     return { queued: changed ? next : queued2, changed };
   }
   function withQueued(plan, queued2) {
     const out = { ...plan };
-    for (const [key, list] of Object.entries(queued2)) if (list.length) out[key] = [...out[key] ?? [], ...list];
+    for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
     return out;
   }
 
@@ -15949,8 +15948,8 @@ ${key}`;
     const average = producing.length ? producing.reduce((a, b) => a + b, 0) / producing.length : 0;
     const stock2 = rows.filter((r) => !full.includes(r)).map((r) => ({ r, value: msu2(r.amount), perHour: msu2(r.perHour) || average })).filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS).sort((a, b) => b.value - a.value);
     const out = [];
-    const push = (level2, key, list, extra = {}) => {
-      if (list.length) out.push({ level: level2, key, count: list.length, names: list.map(label), moons: list.map((r) => r.type === "moon"), ...extra });
+    const push = (level2, key2, list, extra = {}) => {
+      if (list.length) out.push({ level: level2, key: key2, count: list.length, names: list.map(label), moons: list.map((r) => r.type === "moon"), ...extra });
     };
     push("go", "alert.ready", ready, { details: ready.map((r) => ctx.ready.get(r.id)) });
     push("warn", "alert.missing", missing2);
@@ -16034,8 +16033,8 @@ ${key}`;
   }
   var handPicked = /* @__PURE__ */ new WeakMap();
   function clearOurSelection(fd) {
-    const key = selectionKey(fd);
-    if (!key || key !== ourSelection.get(fd)) return false;
+    const key2 = selectionKey(fd);
+    if (!key2 || key2 !== ourSelection.get(fd)) return false;
     fd.resetShips();
     fd.resetCargo();
     ourSelection.delete(fd);
@@ -16182,8 +16181,8 @@ ${key}`;
     return (fd.shipsToSend ?? []).filter((s) => s.number > 0).map((s) => `${s.id}:${s.number}`).sort().join(",");
   }
   function playerSelection(fd) {
-    const key = selectionKey(fd);
-    if (!key || key === ourSelection.get(fd)) return null;
+    const key2 = selectionKey(fd);
+    if (!key2 || key2 === ourSelection.get(fd)) return null;
     return Object.fromEntries((fd.shipsToSend ?? []).filter((s) => s.number > 0).map((s) => [s.id, s.number]));
   }
   function prepareSend(fd, doc, settings, target, pick, mission, cargoShips, keep = {}, keepRes = { metal: 0, crystal: 0, deuterium: 0 }) {
@@ -17107,11 +17106,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     const saved = store.get(KEYMAP_KEY, {});
     return new Map(ACTIONS.map((a) => [a.id, a.fixed ? a.key : a.id in saved ? saved[a.id] ?? null : a.key]));
   }
-  function usableKey(key) {
-    return /^[a-z0-9]$/i.test(key);
+  function usableKey(key2) {
+    return /^[a-z0-9]$/i.test(key2);
   }
-  function assignKey(store, id, key) {
-    const k = key?.toLowerCase() ?? null;
+  function assignKey(store, id, key2) {
+    const k = key2?.toLowerCase() ?? null;
     const map = keymap(store);
     const saved = { ...store.get(KEYMAP_KEY, {}) };
     let taken = null;
@@ -17158,9 +17157,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
           if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current) return;
           if (typing(doc, e) || WINDOWS.some((w) => doc.getElementById(w))) return;
           const k = e.key.toLowerCase();
-          for (const [id, key] of keymap(current.store)) {
+          for (const [id, key2] of keymap(current.store)) {
             const def = ACTIONS.find((a) => a.id === id);
-            if (def.touchOnly || key !== k) continue;
+            if (def.touchOnly || key2 !== k) continue;
             const run = runs.get(id);
             if (!run) continue;
             e.preventDefault();
@@ -17186,9 +17185,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     u.hash = "";
     return u.toString();
   }
-  function keyLabel(key) {
-    if (!key) return "";
-    return { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", enter: "↵" }[key.toLowerCase()] ?? key.toUpperCase();
+  function keyLabel(key2) {
+    if (!key2) return "";
+    return { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", enter: "↵" }[key2.toLowerCase()] ?? key2.toUpperCase();
   }
   function glyph(doc, def, size = 18) {
     if ("fleet" in def.glyph) {
@@ -17316,8 +17315,8 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       const b = doc.createElement("button");
       b.type = "button";
       b.className = def.group;
-      const key = keyLabel(map.get(def.id) ?? null);
-      b.title = key && !def.touchOnly ? `${t(def.label)} [${key}]` : t(def.label);
+      const key2 = keyLabel(map.get(def.id) ?? null);
+      b.title = key2 && !def.touchOnly ? `${t(def.label)} [${key2}]` : t(def.label);
       b.setAttribute("aria-label", t(def.label));
       b.append(glyph(doc, def, 22));
       if (def.touchName) {
@@ -17334,11 +17333,11 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
         }
       }
       if (def.tone) b.dataset.tone = def.tone;
-      if (key && !def.touchOnly) {
+      if (key2 && !def.touchOnly) {
         const k = doc.createElement("span");
         k.className = "k";
         k.setAttribute("aria-hidden", "true");
-        k.textContent = key;
+        k.textContent = key2;
         b.append(k);
       }
       b.addEventListener("click", (e) => {
@@ -17554,14 +17553,14 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const { doc, t } = o;
     const profiles = loadProfiles(o.store);
     const settings = loadSettings(o.store);
-    const key = SWITCH[section3];
+    const key2 = SWITCH[section3];
     const badge = el5(doc, "span", "fut-fbadge");
     if (sectionEmpty(profileFor(profiles, o.bodyId), section3)) {
       badge.classList.add("empty");
       badge.textContent = t("fleet.rule.empty");
       return badge;
     }
-    const on = key ? settings[key] : true;
+    const on = key2 ? settings[key2] : true;
     badge.classList.add(on ? "on" : "off");
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
     const same = sameSection(profiles, o.bodyId, ids, section3);
@@ -17863,11 +17862,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     masters.setAttribute("aria-label", t("fleet.rules.masters"));
     for (const section3 of ["ships", "resources", "gate"]) {
       if (section3 === "gate" && !moons) continue;
-      const key = SWITCH[section3];
+      const key2 = SWITCH[section3];
       const item = el5(doc, "span", "fut-fmaster");
       const ico = el5(doc, "span", "fut-fruleico");
       ico.innerHTML = iconSvg(section3, 16);
-      item.append(ico, el5(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key], () => set2({ [key]: !settings[key] }), t("fleet.rules.mastersHint")));
+      item.append(ico, el5(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
       masters.append(item);
     }
     const table = el5(doc, "div", "fut-fuses");
@@ -17900,10 +17899,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         cell.setAttribute("role", "cell");
         const master = settings[SWITCH[rule]];
         if (!master) cell.classList.add("off");
-        const key = ignoreKey(cells[rule]);
-        if (key) {
-          const holds = !settings[key];
-          cell.append(switchButton(doc, `${t(`fleet.use.${use}`)}: ${ruleName(t, rule)}`, holds, () => set2({ [key]: holds }), t(holds ? "fleet.use.holds" : "fleet.use.free")));
+        const key2 = ignoreKey(cells[rule]);
+        if (key2) {
+          const holds = !settings[key2];
+          cell.append(switchButton(doc, `${t(`fleet.use.${use}`)}: ${ruleName(t, rule)}`, holds, () => set2({ [key2]: holds }), t(holds ? "fleet.use.holds" : "fleet.use.free")));
         } else {
           cell.classList.add("fixed");
           cell.textContent = cells[rule] === "always" ? t("fleet.use.always") : "—";
@@ -17965,15 +17964,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const shown3 = ids.filter((id) => moonIds.includes(id) === (scope === "moon"));
       const switcher = el5(doc, "span", "control fut-fscope");
       switcher.setAttribute("role", "group");
-      for (const [key, label, count2] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
+      for (const [key2, label, count2] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
         const b = el5(doc, "button", "seg");
         b.type = "button";
         b.disabled = !count2;
-        b.setAttribute("aria-pressed", String(scope === key));
-        b.append(icon(doc, key, 14), el5(doc, "span", "", label), el5(doc, "i", "", String(count2)));
+        b.setAttribute("aria-pressed", String(scope === key2));
+        b.append(icon(doc, key2, 14), el5(doc, "span", "", label), el5(doc, "i", "", String(count2)));
         b.addEventListener("click", () => {
-          if (scope === key) return;
-          scope = key;
+          if (scope === key2) return;
+          scope = key2;
           showList();
         });
         switcher.append(b);
@@ -18107,10 +18106,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
     };
   }
-  function tile(doc, icon2, label, onClick, cls = "", key = "", name = "") {
+  function tile(doc, icon2, label, onClick, cls = "", key2 = "", name = "") {
     const b = el5(doc, "button", `fut-fact ${cls}`.trim());
     b.type = "button";
-    b.title = key ? `${label} [${keyLabel(key)}]` : label;
+    b.title = key2 ? `${label} [${keyLabel(key2)}]` : label;
     b.setAttribute("aria-label", label);
     const ico = el5(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 20);
@@ -18120,8 +18119,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       n.setAttribute("aria-hidden", "true");
       b.append(n);
     }
-    if (key) {
-      const cap = el5(doc, "kbd", "", keyLabel(key));
+    if (key2) {
+      const cap = el5(doc, "kbd", "", keyLabel(key2));
       cap.setAttribute("aria-hidden", "true");
       b.append(cap);
     }
@@ -18419,7 +18418,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const menu = el5(doc, "div", "fut-fmenu fut-fcollect");
     menu.setAttribute("role", "menu");
     menu.append(el5(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
-    const main2 = (mode, ico, label, fav, key) => {
+    const main2 = (mode, ico, label, fav, key2) => {
       const b = button(doc, "", () => {
         menu.remove();
         run(mode, fav);
@@ -18430,7 +18429,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const text = el5(doc, "span", "txt");
       text.append(el5(doc, "b", "", label), el5(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
       b.append(i, text);
-      if (key) b.append(el5(doc, "kbd", "", keyLabel(key)));
+      if (key2) b.append(el5(doc, "kbd", "", keyLabel(key2)));
       if (!fav) b.classList.add("dim");
       return b;
     };
@@ -18898,8 +18897,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     let skipTile = null;
     const markUsed = (mode) => {
-      const key = mode === "collectDeploy" ? "collect" : mode;
-      for (const b of Array.from(doc.querySelectorAll(".fut-fbar .fut-fact[data-mode]"))) b.classList.toggle("used", b.dataset.mode === key);
+      const key2 = mode === "collectDeploy" ? "collect" : mode;
+      for (const b of Array.from(doc.querySelectorAll(".fut-fbar .fut-fact[data-mode]"))) b.classList.toggle("used", b.dataset.mode === key2);
     };
     const begin = (mode, dest = null) => {
       const prev = state.active;
@@ -19095,21 +19094,21 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       collect.dataset.mode = "collect";
       collect.append(el5(doc, "i", "more-mark"));
       out.peek(collect, t("fleet.btn.collect"), t("fleet.tip.collect"));
-      const zone = (text, key) => {
+      const zone = (text, key2) => {
         const z = el5(doc, "span", "fut-fzone");
         const name = el5(doc, "span", "", text);
         name.setAttribute("aria-hidden", "true");
         z.append(name);
-        if (key && o.onHelp) {
+        if (key2 && o.onHelp) {
           const help = o.onHelp;
-          z.append(helpButton(doc, `${t("tour.zoneHelp")}: ${text}`, () => help(key), "fut-fhelp"));
+          z.append(helpButton(doc, `${t("tour.zoneHelp")}: ${text}`, () => help(key2), "fut-fhelp"));
         }
         return z;
       };
-      const zoneBox = (text, key, cls = "") => {
+      const zoneBox = (text, key2, cls = "") => {
         const box = el5(doc, "span", `fut-fzonebox ${cls}`.trim());
         const row2 = el5(doc, "span", "fut-ftiles");
-        box.append(zone(text, key), row2);
+        box.append(zone(text, key2), row2);
         return { box, row: row2 };
       };
       const mission = zoneBox(t("fleet.zone.mission"), "mission");
@@ -19151,13 +19150,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       rules.setAttribute("role", "group");
       rules.setAttribute("aria-label", t("fleet.rulesLabel"));
       const rulesOut = readout(doc, t(empty ? "fleet.emptyHint" : "fleet.reservesHint"));
-      const sw = (ico, label, hint, key, after, value) => {
-        const b = ruleSwitch(doc, ico, label, settings[key], () => {
-          o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: !loadSettings(o.store)[key] });
+      const sw = (ico, label, hint, key2, after, value) => {
+        const b = ruleSwitch(doc, ico, label, settings[key2], () => {
+          o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key2]: !loadSettings(o.store)[key2] });
           after?.();
           redraw();
         }, value);
-        rulesOut.peek(b, `${label}: ${settings[key] ? t("fleet.on") : t("fleet.off")}.`, hint);
+        rulesOut.peek(b, `${label}: ${settings[key2] ? t("fleet.on") : t("fleet.off")}.`, hint);
         return b;
       };
       const fmtN = (n) => formatUnits(n, o.locale);
@@ -19204,10 +19203,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           const ico = el5(doc, "span", "ico");
           ico.innerHTML = iconSvg("skip", 14);
           b.append(ico, el5(doc, "b", "", t("fleet.btn.skip")), el5(doc, "span", "val", to(next)));
-          const key = k("fleet.skip");
-          if (key) {
-            b.title = `${label} [${keyLabel(key)}]`;
-            const cap2 = el5(doc, "kbd", "", keyLabel(key));
+          const key2 = k("fleet.skip");
+          if (key2) {
+            b.title = `${label} [${keyLabel(key2)}]`;
+            const cap2 = el5(doc, "kbd", "", keyLabel(key2));
             cap2.setAttribute("aria-hidden", "true");
             b.append(cap2);
           }
@@ -20038,8 +20037,8 @@ input.field { width: 190px; }
       return rows;
     };
     const ptreRows = () => {
-      const key = normalTeamKey(store.get(TEAM_KEY, ""));
-      const intro = key ? fold2(t("ptre.sentTitle")) : el9("div", "notes fut-ptre-intro");
+      const key2 = normalTeamKey(store.get(TEAM_KEY, ""));
+      const intro = key2 ? fold2(t("ptre.sentTitle")) : el9("div", "notes fut-ptre-intro");
       for (const line of t("ptre.consent").split("\n")) intro.append(el9("p", "", line));
       const link = el9("a", "", t("ptre.open"));
       link.href = "https://ptre.chez.gg/";
@@ -20047,8 +20046,8 @@ input.field { width: 190px; }
       link.rel = "noopener noreferrer";
       intro.append(link);
       const box = el9("span", "control");
-      if (key) {
-        const shown3 = el9("span", "fut-ptre-key", `TM-••••-••••-••••-${key.replace(/-/g, "").slice(-4)}`);
+      if (key2) {
+        const shown3 = el9("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
         const drop = el9("button", "seg", t("ptre.remove"));
         drop.type = "button";
         drop.addEventListener("click", () => {
@@ -20077,8 +20076,8 @@ input.field { width: 190px; }
         });
         box.append(input, save);
       }
-      const rows = [intro, row2(t("ptre.key"), t(key ? "ptre.keyOnHint" : "ptre.keyHint"), box)];
-      if (key) {
+      const rows = [intro, row2(t("ptre.key"), t(key2 ? "ptre.keyOnHint" : "ptre.keyHint"), box)];
+      if (key2) {
         const auto = store.get(AUTO_KEY, false);
         rows.push(row2(t("ptre.auto"), t("ptre.autoHint"), yesNo(auto, (v) => {
           store.set(AUTO_KEY, v);
@@ -20131,11 +20130,11 @@ input.field { width: 190px; }
         const r = el9("div", "keyrow");
         const g = el9("span", "g");
         g.append(glyph(doc, a, 16));
-        const key = map.get(a.id) ?? null;
-        const cap = el9("button", `keycap${key ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key ? keyLabel(key) : t("settings.keyNone"));
+        const key2 = map.get(a.id) ?? null;
+        const cap = el9("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
         cap.type = "button";
         cap.dataset.id = a.id;
-        cap.setAttribute("aria-label", `${t(a.label)}: ${key ? keyLabel(key) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
+        cap.setAttribute("aria-label", `${t(a.label)}: ${key2 ? keyLabel(key2) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
         const reset = el9("button", "mini", t("settings.keyReset"));
         reset.type = "button";
         if (a.fixed) {
@@ -20148,7 +20147,7 @@ input.field { width: 190px; }
             draw();
             root.querySelector(`.keycap[data-id="${a.id}"]`)?.focus();
           });
-          reset.hidden = key === a.key;
+          reset.hidden = key2 === a.key;
           reset.title = t("settings.keyResetHint", { key: keyLabel(a.key) });
           reset.addEventListener("click", () => {
             const taken = assignKey(store, a.id, a.key);
@@ -20285,8 +20284,8 @@ input.field { width: 190px; }
           )
         );
       } else if (s === "mail") {
-        const set2 = (key, v) => {
-          store.set(key, v);
+        const set2 = (key2, v) => {
+          store.set(key2, v);
           o.onMailChange?.();
         };
         const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k, v.name]);
@@ -20696,8 +20695,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     titles.append(h8, el9("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
     head.append(img, titles);
     const list = el9("ul");
-    for (const [key, glyph2] of FEATURES) {
-      const [name = "", text = ""] = t(`welcome.f.${key}`).split("|");
+    for (const [key2, glyph2] of FEATURES) {
+      const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
       const li = el9("li");
       const words = el9("span");
       words.append(el9("b", "", name), doc.createTextNode(` · ${text}`));
@@ -21620,11 +21619,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     }
     const amount = estimateResources(body, now);
     const fill = withStorage ? storageFill(body, amount) : null;
-    const cell = (key, cls) => {
-      const full = fill !== null && fill[key] >= 0.9;
-      const node = el7(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key], locale));
+    const cell = (key2, cls) => {
+      const full = fill !== null && fill[key2] >= 0.9;
+      const node = el7(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
       if (fill !== null) {
-        const pct = Math.round(fill[key] * 100);
+        const pct = Math.round(fill[key2] * 100);
         node.style.setProperty("--fut-fill", `${pct}%`);
         node.classList.add("fut-has-fill");
         node.title = `${pct}%`;
@@ -22319,9 +22318,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return ids.length ? ids.sort((a, b) => slotOf(a) - slotOf(b)) : null;
   }
   function rememberLfSlots(slots, bodyId, ids) {
-    const key = String(bodyId);
-    if (slots[key]?.join() === ids.join()) return false;
-    slots[key] = ids;
+    const key2 = String(bodyId);
+    if (slots[key2]?.join() === ids.join()) return false;
+    slots[key2] = ids;
     return true;
   }
   var lvl = (b, id) => b.levels[String(id)] ?? 0;
@@ -22468,8 +22467,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function equipment(levels2, moon) {
     let total2 = { ...ZERO_COST };
-    for (const [key, value] of Object.entries(levels2)) {
-      const id = Number(key);
+    for (const [key2, value] of Object.entries(levels2)) {
+      const id = Number(key2);
       const kind = techKind(id);
       if (!value || !kind) continue;
       if (kind === "unit") {
@@ -23560,11 +23559,11 @@ td.pos { color: var(--ok); }
       p.append(h4("span", "", `${t("dash.needLevels")} `), link(t("dash.openLfSettings"), `${base3}lfsettings&cp=${firstPlanet.id}`));
       box.append(p);
     }
-    const list = (ids, key, component) => {
+    const list = (ids, key2, component) => {
       if (!ids.length) return;
       const p = h4("p", "");
-      p.append(h4("span", "", `${t(key, { count: ids.length })} `));
-      const all2 = investOpen.has(`needs:${key}`);
+      p.append(h4("span", "", `${t(key2, { count: ids.length })} `));
+      const all2 = investOpen.has(`needs:${key2}`);
       for (const id of all2 ? ids : ids.slice(0, NEEDS_SHOWN)) {
         const name = o.entries.find((e) => e.planetId === id)?.name || ctx.bodies.find((x) => x.id === id)?.name || String(id);
         p.append(link(name, `${base3}${component}&cp=${id}`));
@@ -23574,7 +23573,7 @@ td.pos { color: var(--ok); }
         more.type = "button";
         more.title = t("dash.showAll");
         more.addEventListener("click", () => {
-          investOpen.add(`needs:${key}`);
+          investOpen.add(`needs:${key2}`);
           ctx.redraw();
         });
         p.append(more);
@@ -23712,13 +23711,13 @@ td.pos { color: var(--ok); }
     row2.append(what);
     const where = h4("div", "inv-where");
     if (m.planetId) {
-      const key = `${m.id}:${m.from}:${m.planetId}`;
-      const open2 = investOpen.has(key);
+      const key2 = `${m.id}:${m.from}:${m.planetId}`;
+      const open2 = investOpen.has(key2);
       const more = h4("button", "pl more");
       more.type = "button";
       more.title = t("dash.showAll");
       more.addEventListener("click", () => {
-        investOpen.add(key);
+        investOpen.add(key2);
         ctx.redraw();
       });
       const { box, done, count: n } = planetChips(ctx, g, open2 ? Infinity : CHIPS_SHOWN, more);
@@ -24912,21 +24911,21 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
     g.append(el8(doc, "span", "fut-tp-h"));
     view2.heads.forEach((h8, i) => g.append(el8(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
-    const rows = RES.filter(([key]) => view2.cols.some((c) => !c.short && c.cost[key] > 0));
+    const rows = RES.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
     const cell = (value, cls) => {
       const c = el8(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
       c.title = Math.round(value).toLocaleString(locale);
       return c;
     };
-    for (const [key, cls] of rows) {
+    for (const [key2, cls] of rows) {
       const k = el8(doc, "span", `fut-tp-k fut-${cls}`);
-      k.innerHTML = ROW_ICON[key];
-      k.append(el8(doc, "span", "", t(`tech.res.${key}`)));
+      k.innerHTML = ROW_ICON[key2];
+      k.append(el8(doc, "span", "", t(`tech.res.${key2}`)));
       g.append(k);
       for (const col of view2.cols) {
-        if (!col.short) g.append(cell(col.cost[key], col.cls ?? ""));
-        else if (key === "energy") g.append(el8(doc, "span", `fut-tp-v${band(col)}`));
-        else if (col.cost[key] > 0) g.append(cell(-col.cost[key], `fut-tp-short${band(col)}`));
+        if (!col.short) g.append(cell(col.cost[key2], col.cls ?? ""));
+        else if (key2 === "energy") g.append(el8(doc, "span", `fut-tp-v${band(col)}`));
+        else if (col.cost[key2] > 0) g.append(cell(-col.cost[key2], `fut-tp-short${band(col)}`));
         else g.append(okCell(doc, have, `fut-tp-v fut-tp-ok${band(col)}`));
       }
     }
@@ -25446,10 +25445,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const refs = o.entries.map((e) => ({ planetId: e.planetId, moonId: e.moonId }));
     const triple = (cost, short) => {
       const out = [];
-      for (const [key, c] of RES2) {
-        const lack = short ? short[key] : 0;
-        const v = h5("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key] ? fmt(cost[key]) : "—");
-        v.title = `${t(`tech.res.${key}`)}: ${Math.round(cost[key]).toLocaleString(locale)}${lack > 0 ? ` · ${t("plan.lacksHere", { n: fmt(lack) })}` : ""}`;
+      for (const [key2, c] of RES2) {
+        const lack = short ? short[key2] : 0;
+        const v = h5("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key2] ? fmt(cost[key2]) : "—");
+        v.title = `${t(`tech.res.${key2}`)}: ${Math.round(cost[key2]).toLocaleString(locale)}${lack > 0 ? ` · ${t("plan.lacksHere", { n: fmt(lack) })}` : ""}`;
         out.push(v);
       }
       return out;
@@ -25518,9 +25517,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const box = h5("div", `kpi ${cls}`);
         box.append(h5("span", "label", label));
         const line = h5("div", "kpi-line");
-        if (cost) for (const [key, c] of RES2) {
-          const v = h5("span", `num ${c}`, fmt(cost[key]));
-          v.title = Math.round(cost[key]).toLocaleString(locale);
+        if (cost) for (const [key2, c] of RES2) {
+          const v = h5("span", `num ${c}`, fmt(cost[key2]));
+          v.title = Math.round(cost[key2]).toLocaleString(locale);
           line.append(v);
         }
         else line.append(h5("span", "num", "?"));
@@ -26024,16 +26023,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         bar.append(seg);
       }
       const keys = h6("div", "mix-keys");
-      const key = (glyph2, label2, value, cls) => {
+      const key2 = (glyph2, label2, value, cls) => {
         const k = h6("span", `mix-key ${cls}`);
         k.append(glyph2, h6("span", "mk-l", label2), h6("b", "", value));
         keys.append(k);
       };
-      key(svg2(resIconSvg("metal", 15)), t("msg.res.metal"), fmt(s.res.metal), "m");
-      key(svg2(resIconSvg("crystal", 15)), t("msg.res.crystal"), fmt(s.res.crystal), "c");
-      key(svg2(resIconSvg("deuterium", 15)), t("msg.res.deuterium"), fmt(s.res.deuterium), "d");
-      key(svg2(iconSvg("fleetValue", 15)), t("exp.shipsFound"), `${fmt(msu(s.shipsValue))} MSU`, "sh");
-      if (s.res.darkMatter) key(svg2(resIconSvg("darkMatter", 15)), t("msg.res.darkMatter"), fmt(s.res.darkMatter), "dm");
+      key2(svg2(resIconSvg("metal", 15)), t("msg.res.metal"), fmt(s.res.metal), "m");
+      key2(svg2(resIconSvg("crystal", 15)), t("msg.res.crystal"), fmt(s.res.crystal), "c");
+      key2(svg2(resIconSvg("deuterium", 15)), t("msg.res.deuterium"), fmt(s.res.deuterium), "d");
+      key2(svg2(iconSvg("fleetValue", 15)), t("exp.shipsFound"), `${fmt(msu(s.shipsValue))} MSU`, "sh");
+      if (s.res.darkMatter) key2(svg2(resIconSvg("darkMatter", 15)), t("msg.res.darkMatter"), fmt(s.res.darkMatter), "dm");
       hero.append(top);
       if (mixTotal) hero.append(bar);
       hero.append(keys);
@@ -26226,9 +26225,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       }
       const keys = h6("div", "mix-keys");
       for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const key = h6("span", `mix-key ${cls}`);
-        key.append(svg2(resIconSvg(k, 15)), h6("span", "mk-l", t(`msg.res.${k}`)), h6("b", "", fmt(r.res[k])));
-        keys.append(key);
+        const key2 = h6("span", `mix-key ${cls}`);
+        key2.append(svg2(resIconSvg(k, 15)), h6("span", "mk-l", t(`msg.res.${k}`)), h6("b", "", fmt(r.res[k])));
+        keys.append(key2);
       }
       hero.append(top);
       if (mixTotal) hero.append(bar);
@@ -26517,18 +26516,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const total2 = Object.values(s.outcomes).reduce((a, b) => a + (b ?? 0), 0) || 1;
         const bar = h6("div", "bar");
         const legend = h6("div", "legend");
-        for (const key of ORDER) {
-          const n = s.outcomes[key];
+        for (const key2 of ORDER) {
+          const n = s.outcomes[key2];
           if (!n) continue;
           const seg = h6("span");
           seg.style.width = `${n / total2 * 100}%`;
-          seg.style.background = OUTCOME_COLORS[key] ?? OUTCOME_COLORS.unknown;
-          seg.title = `${t(`msg.out.${key}`)}: ${n}`;
+          seg.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
+          seg.title = `${t(`msg.out.${key2}`)}: ${n}`;
           bar.append(seg);
           const row2 = h6("div");
           const dot = h6("span", "dot");
-          dot.style.background = OUTCOME_COLORS[key] ?? OUTCOME_COLORS.unknown;
-          row2.append(dot, h6("span", "", t(`msg.out.${key}`)), h6("span", "n", n.toLocaleString(locale)), h6("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+          dot.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
+          row2.append(dot, h6("span", "", t(`msg.out.${key2}`)), h6("span", "n", n.toLocaleString(locale)), h6("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
           legend.append(row2);
         }
         outs.append(bar, legend);
@@ -27204,6 +27203,46 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
   }
 
+  // src/data/orion-rarity.ts
+  var OFFERS = 2327;
+  var SCANS = 358;
+  var TYPES = [
+    [279, ["Incontro alieno piccolo", "Small Alien Encounter"]],
+    [226, ["Incontro alieno medio"]],
+    [204, ["Consegna: Metallo"]],
+    [189, ["Incontro alieno", "Alien Encounter"]],
+    [182, ["Consegna: Cristallo"]],
+    [147, ["Incontro pirata medio"]],
+    [143, ["Soccorso", "Rescue"]],
+    [97, ["Salvataggio Forme di vita"]],
+    [92, ["Risorsa: Deuterio"]],
+    [88, ["Risorsa: Cristallo"]],
+    [87, ["Risorsa: Metallo"]],
+    [79, ["Spedizione di valore"]],
+    [76, ["Consegna: Deuterio"]],
+    [73, ["Difendere"]],
+    [70, ["Squadrone di caccia"]],
+    [62, ["Armada di caccia"]],
+    [61, ["Pattuglia di caccia"]],
+    [54, ["Missione Caos"]],
+    [37, ["Covo dei pirati"]],
+    [24, ["Relitto perduto"]],
+    [23, ["Misteriosa nebulosa stellare", "Mysterious Cloud Nebula"]],
+    [21, ["Nave ammiraglia aliena"]],
+    [9, ["Mercante specializzato"]],
+    [4, ["Nave madre aliena"]]
+  ];
+  var key = (name) => name.replace(/\s+/g, " ").trim().toLowerCase();
+  var COUNTS = new Map(TYPES.flatMap(([count2, names]) => names.map((n) => [key(n), count2])));
+  function tierOf(count2) {
+    const share = count2 / OFFERS;
+    return share >= 0.05 ? "common" : share >= 0.02 ? "rare" : "veryRare";
+  }
+  function rarityOf(name) {
+    const count2 = COUNTS.get(key(name));
+    return count2 ? { count: count2, oneIn: Math.round(OFFERS / count2), tier: tierOf(count2) } : null;
+  }
+
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
   var CSS11 = `
@@ -27299,6 +27338,7 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
+${["veryRare", "rare", "common"].map((k, i) => `.fut-or-facts .fut-or-rar-${k} { color: ${RARITY_COLORS[i]}; }`).join(" ")}
 .fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
@@ -27347,9 +27387,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
     const sortBy = () => sortOf(store.get(SORT_KEY, "lithium"));
     const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
     const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
-    const rich = (key, vars) => {
+    const rich = (key2, vars) => {
       const span = h7(doc, "span");
-      const text = t(key, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
+      const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
       text.split("\0").forEach((part, i) => {
         if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : h7(doc, "b", "", String(vars[part] ?? "")));
         else if (part) span.append(part);
@@ -27401,7 +27441,7 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
       store.set(LEDGER_KEY, ledger);
       const ignored = loadIgnored();
       if (Object.keys(ignored).some((c) => !ledger[c])) store.set(IGNORED_KEY, Object.fromEntries(Object.keys(ignored).filter((c) => ledger[c]).map((c) => [c, true])));
-      let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total, possibleMsu: msu(m.possible), combat: isCombat(m.kind, win2) })), now);
+      let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total })), now);
       const states = new Map(read.filter((m) => m.id).map((m) => [m.id, { cost: m.cost, value: cardValue(m.rewards), rewards: m.rewards }]));
       const s = settle(pending3, archive, states, (id) => !!doc.querySelector(`${COLLECT_DIALOG}[data-space-object-id="${CSS_ESCAPE(id)}"]`), now);
       archive = s.archive;
@@ -27584,8 +27624,8 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
           val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
         } else val.append(h7(doc, "b", "", fmt(p.index)), h7(doc, "small", "", t(perHour > 0 ? "orion.unitH" : "orion.unitM")));
         const by = sortBy();
-        const missionHours = s ? s.hours : (m?.seconds ?? 0) / 3600;
-        const metric = rankMetric(by, p, whole.rewards, perHour, missionHours);
+        const rar = rarityOf(data.name);
+        const metric = rankMetric(by, p, whole.rewards, perHour, rar?.oneIn ?? null);
         const fact = (text, cls = "") => facts.append(h7(doc, "span", cls, text));
         if (whole.cost && p.msu) {
           const projected = !!seen2 && !!m && whole.cost > m.cost;
@@ -27593,22 +27633,27 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
           if (projected) x.title = t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) });
           facts.append(x);
         }
-        if (by !== "lithium" && !p.free) {
-          const kindName = by === "mission" ? "" : t(`orion.kind.${by}`);
-          fact(metric === null ? by === "mission" ? t("orion.rankNoLength") : t("orion.rankNone", { kind: kindName }) : by === "mission" ? t("orion.perMissionHour", { v: fmt(metric) }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? " none" : ""}`);
+        const rarity = (cls = "") => {
+          if (!rar) return;
+          const x = h7(doc, "span", `fut-or-rar fut-or-rar-${rar.tier}${cls}`, t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: groupInt(rar.oneIn, locale) }));
+          x.title = t("orion.rarityHint", { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS });
+          facts.append(x);
+        };
+        if (by === "rarity") {
+          if (rar) rarity(" fut-or-rank");
+          else facts.append(Object.assign(h7(doc, "span", "fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
+        } else if (by !== "lithium" && !p.free) {
+          const kindName = t(`orion.kind.${by}`);
+          fact(metric === null ? t("orion.rankNone", { kind: kindName }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? " none" : ""}`);
         }
-        if (s && s.hours > 0 && p.msu && by !== "mission") fact(t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }));
+        if (s && s.hours > 0 && p.msu) fact(t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }));
         if (whole.cost && !p.free && perHour > 0) fact(t("orion.redeemHours", { h: hoursText(p.hours) }));
         if (est) {
           const x = h7(doc, "span", "", t("orion.extraShort", { v: fmt(extraMsu) }));
           x.title = t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 });
           facts.append(x);
         }
-        if (combat && p.msu && !seen2) {
-          const low = h7(doc, "span", "fut-or-risk", t("orion.lowRoll", { v: fmt(p.msu * LOW_ROLL) }));
-          low.title = t("orion.lowRollHint");
-          facts.append(low);
-        }
+        if (by !== "rarity") rarity();
         val.title = `${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`;
         top.append(val, facts);
         box.append(top);
@@ -28034,15 +28079,15 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       const here = currentBodyId(document);
       const onScreen = readCurrentResources(document);
       const out = {};
-      for (const [key, items2] of Object.entries(plan)) {
+      for (const [key2, items2] of Object.entries(plan)) {
         if (!items2.length) continue;
-        const id = Number(key);
+        const id = Number(key2);
         const body = snapshot?.bodies.find((b) => b.id === id);
         const stock2 = here === id && onScreen ? onScreen : body ? estimateResources(body, now) : null;
         const have = stock2 ? lessReserved(stock2, reservedFor(queued2, id)) : null;
         const pending3 = pendingFor(sent, id, here === id ? now : body?.resourcesAt ?? 0);
         const { state, lack } = planStatus(items2, have, pending3, now);
-        out[key] = { state, lack, pending: pending3, items: planLines(items2).map((l) => planLineText(l, t, locale)) };
+        out[key2] = { state, lack, pending: pending3, items: planLines(items2).map((l) => planLineText(l, t, locale)) };
       }
       return out;
     };
@@ -28057,8 +28102,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         return here === id && onScreen ? onScreen : body ? estimateResources(body, now) : null;
       };
       const inFlight = { metal: 0, crystal: 0, deuterium: 0 };
-      for (const key of Object.keys(plan)) {
-        const id = Number(key);
+      for (const key2 of Object.keys(plan)) {
+        const id = Number(key2);
         const p = pendingFor(sent, id, here === id ? now : snapshot?.bodies.find((b) => b.id === id)?.resourcesAt ?? 0);
         inFlight.metal += p.metal;
         inFlight.crystal += p.crystal;
@@ -28113,7 +28158,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         reset: (kind) => {
-          for (const key of resetKeys(gm.keys(), namespace, kind)) gm.delete(key);
+          for (const key2 of resetKeys(gm.keys(), namespace, kind)) gm.delete(key2);
           return t(`settings.resetDone.${kind}`);
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
@@ -28421,8 +28466,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     );
     if (!store.get(IMPORTED_KEY, false)) {
       try {
-        const read = (key) => {
-          const raw = window.localStorage.getItem(key);
+        const read = (key2) => {
+          const raw = window.localStorage.getItem(key2);
           return raw ? JSON.parse(raw) : void 0;
         };
         const old = { archive: read("orionArchive.v1"), ledger: read("orionAddons.anomalies"), ignored: read("orionAddons.ignored") };
@@ -28535,7 +28580,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     if (isGalaxyPage(document)) safely("galaxy", () => {
       const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => e.planetId ? [e.planetId] : []));
       watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
-      const arrow = (key) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key}'"]`)?.click();
+      const arrow = (key2) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key2}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });
     safely("guides", () => {

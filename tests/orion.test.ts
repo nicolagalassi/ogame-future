@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
-  budgetOf, iasProduction, learnMult, rollOf, waveBonus, type Mults,
+  budgetOf, iasProduction, learnMult, waveBonus, type Mults,
   balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
@@ -115,6 +115,20 @@ describe('orion archive', () => {
     expect(settle({ A: { ...pending.A!, via: 'card' } }, archive, new Map(), () => true, NOW).pending).toEqual({});
   });
 
+  it('writes a combat collection as it came, with no roll; a roll saved by an older version is not counted', () => {
+    const archive: Archive = syncArchive(emptyArchive(), [seen('A')], NOW);
+    const pending: PendingMap = { A: { at: NOW, via: 'dialog', cost: 500, rewards: rw({ metal: 375 }), before: rw({ metal: 375 }), cardCost: 500, cardValue: 375, wave: 2, waves: 2 } };
+    const c = settle(pending, archive, new Map([['A', { cost: 0, value: 0, rewards: rw({}) }]]), () => false, NOW + 1_000).archive.entries.A!.collections[0]!;
+    expect(c).toMatchObject({ cost: 500, metal: 375 });
+    expect(c).not.toHaveProperty('roll');
+    const old = { at: NOW, wave: 1, waves: 1, cost: 10, lithium: 0, metal: 375, crystal: 0, deuterium: 0, other: [], roll: 'low' };
+    const a: Archive = { ...archive, entries: { A: { ...archive.entries.A!, collections: [old] } } };
+    const t = orionTotals(orionEvents(a, new Set(), NOW), shipMatcher([]));
+    expect(t.collections).toBe(1);
+    expect(t).not.toHaveProperty('lowRolls');
+    expect(t).not.toHaveProperty('rolled');
+  });
+
   it('notes fuel to anomalies and battles at them, sums a period', () => {
     let a: Archive = syncArchive(emptyArchive(), [seen('A', '5:100:8')], NOW);
     expect(noteFuel(a, { at: NOW, coords: '1:1:1', type: 1, mission: 3, deut: 100 })).toBeNull();
@@ -167,10 +181,7 @@ describe('orion reward model (s808, General)', () => {
     expect(b.extra).toBeCloseTo(b.budget - 2_627_910, 0);
   });
 
-  it('tells a low roll from a whole one, and the scanner production', () => {
-    expect(rollOf(375, 1_000, 2, 2)).toBe('low');
-    expect(rollOf(500, 1_000, 1, 2)).toBe('high');
-    expect(rollOf(700, 1_000, 2, 2)).toBeUndefined();
+  it('gives the scanner production', () => {
     // Community table "new" (economy 10, shifted by one row): level 1 → 168, 9 → 3.259, 50 → 901.561 at row 51.
     expect(iasProduction(1, 10)).toBe(168);
     expect(iasProduction(9, 10)).toBe(3_259);

@@ -48,13 +48,17 @@ describe('orion sort orders', () => {
     expect(rankMetric('ships', profit(1_000_000, ships, H), ships, H, 0)).toBe(20);
     const free = rw({ crystal: 1, lithium: 2_000_000 });
     expect(rankMetric('crystal', profit(1_000_000, free, H), free, H, 0)).toBeGreaterThan(1e17);
-    // Per hour of mission; per 1M lithium without production; the main index unchanged.
-    expect(rankMetric('mission', pa, a, H, 2)).toBe(5_250_000);
-    expect(rankMetric('mission', pa, a, H, 0)).toBeNull();
+    // Rarity: the rarer (one offer in more), the higher; a type of unknown rarity has none.
+    expect(rankMetric('rarity', pa, a, H, 63)).toBe(63);
+    expect(rankMetric('rarity', pa, a, H, null)).toBeNull();
+    // Per 1M lithium without production; the main index unchanged.
     expect(rankMetric('crystal', profit(1_000_000, b, 0), b, 0, 0)).toBe(3_000_000);
     expect(rankMetric('lithium', pa, a, H, 0)).toBe(pa.index);
     expect(sortOf('nonsense')).toBe('lithium');
     expect(sortOf('artifacts')).toBe('artifacts');
+    // MSU per hour of mission is gone (2026-12-11): a saved pick falls back to the main order.
+    expect(sortOf('mission')).toBe('lithium');
+    expect(sortOf('rarity')).toBe('rarity');
   });
 
   it('adds the missions under way up; the ships of an unknown type are counted as not valued', () => {
@@ -119,6 +123,36 @@ describe('orion page: total and order', () => {
     expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(false);
     // Compact: the possible rewards as chips, the redemption cost with them.
     expect([...document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
+  });
+
+  it('shows each type\'s rarity on its card and orders the cards rarest first; a renamed mission has none', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Incontro alieno', '3:259:7', METAL('15.000.000'), '6.300.000')}
+      ${mission('2', 'La mia missione', '3:259:8', METAL('99.000.000'), '1.000.000')}
+      ${mission('3', 'Covo dei pirati', '3:256:10', METAL('1.000.000'), '6.300.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't');
+    store.set(SORT_KEY, 'mission');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const names = () => [...document.querySelectorAll('.anomalyMission .missionNameText')].map((x) => x.textContent);
+    const rar = (n: number) => document.querySelectorAll('.anomalyMission')[n]!.querySelector('.fut-or-rar');
+    // The old pick is gone from the menu: the main order, and the rarity at the end of each card's line.
+    const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    expect(select.value).toBe('lithium');
+    expect([...select.options].map((o) => o.value)).not.toContain('mission');
+    expect(names()).toEqual(['La mia missione', 'Incontro alieno', 'Covo dei pirati']);
+    expect(rar(0)).toBeNull();
+    expect(rar(1)!.textContent).toBe('comune · 1 su 12');
+    expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
+    expect(rar(2)!.textContent).toBe('rarissima · 1 su 63');
+    expect(rar(2)!.getAttribute('title')).toBe('Circa 1 offerta dello scanner su 63 è di questo tipo: 37 su 2.327 offerte, contate in 358 scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.');
+    // Rarest first; the renamed mission last, saying why.
+    select.value = 'rarity';
+    select.dispatchEvent(new Event('change'));
+    expect(names()).toEqual(['Covo dei pirati', 'Incontro alieno', 'La mia missione']);
+    expect(rar(0)!.classList.contains('fut-or-rank')).toBe(true);
+    expect(document.querySelectorAll('.anomalyMission')[2]!.querySelector('.fut-or-rank')!.textContent).toBe('rarità sconosciuta');
+    // No more "if it comes out low" line on a combat card.
+    expect(document.body.textContent).not.toContain('se esce basso');
   });
 
   it('does not redraw under the open sort menu: it waits for the menu to close', async () => {
