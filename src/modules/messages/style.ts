@@ -1,5 +1,5 @@
 /** Inbox summaries (global classes, all prefixed) and expedition journal (Shadow DOM). */
-import { HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 
 /**
  * Pills: tinted outline by default; a bigger find fills the pill (size 1 tinted, size 0 solid),
@@ -9,9 +9,12 @@ import { HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLOR
 /** Figures in the board's display face (DESIGN.md, Printed Once Rule). */
 const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;
 
-const outcomeCss = Object.entries(OUTCOME_COLORS)
-  .map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`)
-  .join('\n');
+const outcomeCss = [
+  ...Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`),
+  // Transport, deploy, recycling, Orion: the mission's colour, the same as in the fleet movements.
+  ...Object.entries(GAME_MISSION_TONES).map(([k, c]) => `.fut-out-mission-${k} { --tone: ${c}; }`),
+  '.fut-out-return { --tone: var(--mute); }',
+].join('\n');
 
 /*
  * One grammar for every report and for today's recap, in the game's own type (Verdana) with
@@ -78,12 +81,15 @@ export const MESSAGES_CSS = `
    a recycling report has none of its own, and the game's stayed hidden (Nicola, 2026-12-09). There a click on the
    game's button copies the key all the same (copyApiOnClick). */
 .msg:is(.fut-carded, .fut-cr):has(.fut-api) gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+/* The game's footer with nothing in it (transport, return, recycling without a key): no empty row. */
+.msg:is(.fut-carded, .fut-cr) message-footer:not(:has(message-footer-actions > *)):not(:has(> :not(message-footer-actions))) { display: none !important; }
 .msg:is(.fut-carded, .fut-cr) message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
-.fut-msg.fut-msg-b { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: start; gap: 6px 16px; margin: 4px 0 2px; padding: 0 12px; background: none; cursor: default; }
+.fut-msg.fut-msg-b { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: start; gap: 4px 14px; margin: 2px 0 8px; padding: 0 12px; background: none; cursor: default; }
 /* The balance first (Nicola, alternative C): the value in a column on the left, what the report holds beside it. */
 .fut-msg-b > .fut-msg-val { grid-row: 1 / span 2; grid-column: 1; }
 .fut-msg-b > .fut-msg-pillcell, .fut-msg-b > .fut-msg-body { grid-column: 2; }
-.fut-msg-b > .fut-msg-acts { grid-column: 1 / -1; }
+/* Future's buttons, when the report has no footer row of the game's to join: beside the content, not on a row of their own. */
+.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 1 / span 2; align-self: end; }
 .fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
 /* Outcome: a coloured word, what happened beside it in grey. */
 .fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, ${themed('glare')}); font-size: 12px; font-weight: 700; }
@@ -104,7 +110,7 @@ export const MESSAGES_CSS = `
 .fut-msg-b .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-msg-b .fut-route { flex-basis: 100%; }
 /* One line (counter-espionage): no value, the line takes the whole card. */
-.fut-msg-b.fut-msg-one { grid-template-columns: minmax(0, 1fr); }
+.fut-msg-b.fut-msg-one { grid-template-columns: minmax(0, 1fr) auto; }
 .fut-msg-b.fut-msg-one > .fut-msg-val { display: none; }
 .fut-msg-b.fut-msg-one > .fut-msg-pillcell { grid-column: 1; }
 /* A combat, under the game's report: a row per thing (losses, loot, debris), resource by resource. */
@@ -126,12 +132,12 @@ export const MESSAGES_CSS = `
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }
 .fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
-.fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint('tile', 14)}; white-space: normal; }
-.fut-msg-b .fut-msg-val .fut-depl { order: 9; margin: 6px 0 0; padding: 0; }
-.fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(24, 28)}; }
+.fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-flow: row wrap; align-items: baseline; align-content: flex-start; justify-content: flex-start; gap: 0 4px; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint('tile', 14)}; white-space: normal; }
+.fut-msg-b .fut-msg-val .fut-depl { order: 9; flex-basis: 100%; margin: 4px 0 0; padding: 0; }
+.fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(22, 26)}; }
 .fut-msg-b .fut-dash { color: var(--mute); }
 .fut-msg-b .fut-msg-val small { font-size: 11px; line-height: 14px; }
-.fut-msg-b .fut-msg-val .fut-cr-with { margin-top: 2px; }
+.fut-msg-b .fut-msg-val .fut-cr-with { flex-basis: 100%; margin-top: 2px; }
 /* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
 ${RARITY_COLORS.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(' ')}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
@@ -186,9 +192,10 @@ ${outcomeCss}
 /* A narrow report (phone, zoomed page): a narrower value column, each combat row's name on its own line. */
 .msg.fut-carded, .msg.fut-cr { container-type: inline-size; }
 @container (max-width: 460px) {
-  .fut-msg.fut-msg-b { grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; padding: 0 8px; }
-  .fut-msg-b .fut-msg-val { padding-right: 12px; }
-  .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 20px; line-height: 24px; }
+  .fut-msg.fut-msg-b { grid-template-columns: 80px minmax(0, 1fr); gap: 4px 10px; padding: 0 8px; }
+  .fut-msg-b > .fut-msg-acts { grid-column: 1 / -1; grid-row: auto; }
+  .fut-msg-b .fut-msg-val { padding-right: 10px; }
+  .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 19px; line-height: 24px; }
   .fut-cr-name { flex-basis: 100%; }
 }
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
