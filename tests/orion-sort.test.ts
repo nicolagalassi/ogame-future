@@ -179,7 +179,7 @@ describe('orion page: total and order', () => {
   it('values a mission with ships of an unknown type from what its done waves left: ships at build cost, carried to the whole mission', () => {
     // As on Nicola's card (2026-12-09): wave 4 of 9, random ships possible, light fighters and small cargos ready.
     const ready = `${line('<technology-icon class="fighterLight tooltip"></technology-icon>', 'Caccia Leggero', '39.797')}${line('<technology-icon class="transporterSmall tooltip"></technology-icon>', 'Cargo Leggero', '3.716')}`;
-    document.body.innerHTML = `<span id="lithiumAmount">1.000.000</span><div class="orionTabContentWrapper anomalyMissions">${mission('9', 'Squadrone di caccia', '7:337:15', SHIPS, '47.800.000')
+    document.body.innerHTML = `<div id="orioncomponent"><script>var lithiumProduction = 1000000;</script></div><span id="lithiumAmount">1.000.000</span><div class="orionTabContentWrapper anomalyMissions">${mission('9', 'Squadrone di caccia', '7:337:15', SHIPS, '47.800.000')
       .replace('<div class="missionActionBar"></div>', '<div class="missionActionBar"><div class="collectRewards"><span class="btnSub">Costi in Litio: 15.900.000</span></div></div>')
       .replace('<span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span>', ready)}</div>`;
     const store = new Store(new MemoryStore(), 't');
@@ -191,6 +191,15 @@ describe('orion page: total and order', () => {
     expect(document.querySelector('.anomalyMission .fut-or-val b')!.textContent).not.toBe('0');
     // Ready now: its MSU next to its lithium. The rolls are done: no low-roll figure.
     expect(document.querySelector('.anomalyMission .fut-or-line')!.textContent).toContain('≈198M MSU');
+    // Two labelled rows under the value: the whole mission, then now; the ships ready as the game's pictures with their count.
+    const card = document.querySelector('.anomalyMission')!;
+    expect([...card.querySelectorAll('.fut-or-grid > .fut-or-lbl')].map((x) => x.textContent)).toEqual(['Intera', 'Ora']);
+    const now = card.querySelector('.fut-or-now')!;
+    expect(now.firstElementChild!.textContent).toBe('≈198M MSU');
+    expect([...now.querySelectorAll('.fut-or-ship')].map((x) => [x.querySelector('img')!.getAttribute('alt'), x.textContent])).toEqual([['Caccia Leggero', '39.797'], ['Cargo Leggero', '3.716']]);
+    // The redemption's production hours with its lithium cost, not in the line above.
+    expect(card.querySelector('.fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M1d 23h di produzione');
+    expect(card.querySelector('.fut-or-facts')!.textContent).not.toContain('riscatto');
     expect(document.querySelector('.anomalyMission .fut-or-risk')).toBeNull();
     // The missions' total values it too: no mission left unvalued.
     expect(document.querySelector('.fut-or-sum .fut-or-risk')).toBeNull();

@@ -1,6 +1,6 @@
 {
   "name": "ogame-future",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "private": true,
   "description": "Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.",
   "license": "MIT",

@@ -345,6 +345,9 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.23.1** (Nicola, 2026-12-11): riquadro delle missioni compatto in tre righe (`.fut-or-top`, poi `.fut-or-grid` con le
+    etichette «Intera» / «Ora»): rarità a destra della prima riga, ore di riscatto accanto al costo in litio, stima delle
+    altre ricompense nel suggerimento del totale, navi pronte come immagini (`shipIcon`) con il numero.
     **1.23.0** (Nicola, 2026-12-11): via «MSU per h di missione» dal menu «Ordina» (una scelta salvata torna a «MSU per h
     di litio») e via «se esce basso» da schede e Diario («non è mai successo»). Nuova rarità del tipo su ogni scheda
     (comune / rara / rarissima, «1 su N» offerte) e scelta «Rarità» nel menu: dati e limiti in `docs/ORION-NOTES.md`.
