@@ -8,6 +8,7 @@ import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
 import { detectLocale } from '../../core/i18n';
 import type { Store } from '../../core/storage';
+import { clearErrors, errorsReport, loggedErrors, loggedVersion } from '../../core/errors';
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
@@ -234,6 +235,7 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-intro p, .fut-ptre-errors p { margin: 0 0 6px; }
 .fut-ptre-intro a { color: var(--accent); }
 .fut-ptre-errors { margin-top: 4px; }
+.fut-diag pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.4 ui-monospace, monospace; }
 .fut-ptre-errors .bad { color: var(--warn); }
 .fut-ptre-errors b { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
 /* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
@@ -325,6 +327,8 @@ export function openSettings(o: SettingsOptions): void {
   let savePanel: HTMLElement | null = null;
   let menu = { ...o.menu.settings };
   let status = '';
+  /** The clipboard refused «Copy» in Diagnostics: the text is shown open, to select by hand. */
+  let diagOpen = false;
   /** OStats' own status line: the «Team» tab shows PTRE's and OStats' each under its own part. */
   let osyncStatus = '';
   /** A folded block (`<details>`): a summary line, the rest after a click. */
@@ -1127,6 +1131,27 @@ export function openSettings(o: SettingsOptions): void {
           row(t('settings.oglight'), t('settings.backupImportHint'), buttons([[t('settings.oglightImport'), pick(false)]])),
         );
         if (o.reset) body.append(group(t('settings.dataReset'), icon(doc, 'trash', 14)), ...resetRows(o.reset));
+        // Future's errors on this device (core/errors), to paste into a bug report. COMPLIANCE (AGENTS.md §1.9):
+        // nothing is sent, «Copy» only puts the text on the player's clipboard.
+        const errors = loggedErrors();
+        const report = errorsReport(navigator.userAgent, uiLang);
+        const diag = buttons([[t('settings.diagCopy'), () => {
+          // Built at the click: an error logged while the window is open goes in too. No clipboard, or a refusal:
+          // the text opens below, to select by hand.
+          const copy = navigator.clipboard?.writeText(errorsReport(navigator.userAgent, uiLang)) ?? Promise.reject(new Error('no clipboard'));
+          void copy.then(() => { status = t('settings.diagCopied'); }, () => { status = ''; diagOpen = true; }).finally(draw);
+        }], [t('exp.clear'), () => {
+          clearErrors();
+          status = '';
+          draw();
+        }]]);
+        // «Copy» always works: with no error it still gives the version and browser a bug report asks for.
+        diag.querySelectorAll('button')[1]!.disabled = !errors.length;
+        body.append(group(t('settings.diag'), icon(doc, 'warn', 14)), row(`Future ${loggedVersion()}`, errors.length ? t('settings.diagHint') : t('ptre.noErrors'), diag));
+        // The very text «Copy» gives: the player sees what would go into the report.
+        const list = fold(t('settings.diagCount', { n: errors.length }), diagOpen, 'fut-ptre-errors fut-diag');
+        list.append(el('pre', '', report));
+        body.append(list);
         const st = el('div', 'status', status);
         st.setAttribute('role', 'status');
         // The hidden file field last: between the rows it would split their box without a gap.

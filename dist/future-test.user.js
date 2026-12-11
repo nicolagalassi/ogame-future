@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.21.7
+// @version      1.22.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -923,19 +923,123 @@
     });
   }
 
+  // src/core/errors.ts
+  var ERRORS_KEY = "errors";
+  var ERRORS_MAX = 20;
+  var WRITE_GAP = 1e4;
+  var errMine = [];
+  var errStore = null;
+  var errContext = { page: "", version: "" };
+  var errWritten = 0;
+  var errDirty = false;
+  var errDropped = 0;
+  var NEW_GAP = 1e3;
+  function cutAddresses(text, max = 300) {
+    return text.replace(/(?:[a-z][\w+.-]*:)?\/\/[^\s)'"]+/gi, (url) => {
+      const m = /([^/?#]*)(?:[?#].*?)?(:\d+:\d+)?$/.exec(url);
+      return `${m?.[1] ?? ""}${m?.[2] ?? ""}`;
+    }).replace(/\b(cp|id|token|key|sid|session\w*|hash\w*)=[^\s&)'"]*/gi, "$1=…").slice(0, max);
+  }
+  var sameError = (a, b) => a.where === b.where && a.message === b.message;
+  function errJoin(kept, mine) {
+    const out = Array.isArray(kept) ? [...kept] : [];
+    for (const e of mine) {
+      const i = out.findIndex((k) => sameError(k, e));
+      if (i < 0) out.push(e);
+      else out[i] = { ...e, at: Math.max(e.at, out[i].at), count: Math.max(e.count, out[i].count) };
+    }
+    return out.sort((a, b) => a.at - b.at).slice(-ERRORS_MAX);
+  }
+  function errSave(now, gap) {
+    if (!errStore || !errDirty || now - errWritten < gap) return;
+    errWritten = now;
+    errDirty = false;
+    errStore.set(ERRORS_KEY, errJoin(errStore.get(ERRORS_KEY, []), errMine));
+  }
+  function recordError(where, error, now = Date.now()) {
+    try {
+      console.warn("[Future]", where, error);
+      const message = cutAddresses(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+      errDirty = true;
+      const same = errMine.find((e) => e.where === where && e.message === message);
+      if (same) {
+        same.count++;
+        same.at = now;
+        errSave(now, WRITE_GAP);
+        return;
+      }
+      const frames = error instanceof Error && error.stack ? error.stack.split("\n").map((l) => cutAddresses(l.trim(), 200)) : [];
+      if (frames[0] === message) frames.shift();
+      errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join("\n"), page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
+      errSave(now, NEW_GAP);
+    } catch (failed) {
+      errDropped++;
+    }
+  }
+  function attachErrors(shared, ctx, now = Date.now()) {
+    errContext = ctx;
+    for (const e of errMine) {
+      e.page || (e.page = ctx.page);
+      e.version || (e.version = ctx.version);
+    }
+    errStore = shared;
+    errSave(now, 0);
+  }
+  function flushErrors(now = Date.now()) {
+    errSave(now, 0);
+  }
+  function loggedVersion() {
+    return errContext.version;
+  }
+  function loggedErrors() {
+    return errJoin(errStore?.get(ERRORS_KEY, []) ?? [], errMine);
+  }
+  function clearErrors() {
+    errMine = [];
+    errDirty = false;
+    errStore?.set(ERRORS_KEY, []);
+  }
+  function errorsReport(userAgent, locale) {
+    const lines = [`Future ${errContext.version || "?"} · ${userAgent}${errDropped ? ` · ${errDropped} not logged` : ""}`];
+    for (const e of [...loggedErrors()].reverse()) {
+      lines.push("", `${new Date(e.at).toLocaleString(locale)} · ${e.where} · ${e.page || "?"} · ${e.version || "?"}${e.count > 1 ? ` · ×${e.count}` : ""}`, e.message);
+      if (e.stack) lines.push(e.stack);
+    }
+    return lines.join("\n");
+  }
+  var frameFile = (line) => /(?:\(|@|at )([^\s()@]+?):\d+:\d+\)?$/.exec(line.trim())?.[1] ?? null;
+  function scriptFile(stack) {
+    for (const line of (stack ?? "").split("\n")) {
+      const file = frameFile(line);
+      if (file) return file.includes("://") || file.endsWith(".js") ? file : null;
+    }
+    return null;
+  }
+  function listenForErrors(win2, self) {
+    if (!self || self.startsWith(win2.location.origin)) return;
+    const ours = (error, file = "") => file === self || error instanceof Error && !!error.stack?.split("\n").some((l) => frameFile(l) === self);
+    win2.addEventListener("error", (e) => {
+      if (ours(e.error, e.filename)) recordError("page", e.error ?? e.message);
+    });
+    win2.addEventListener("unhandledrejection", (e) => {
+      if (ours(e.reason)) recordError("page", e.reason);
+    });
+  }
+
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token"];
   var secret = (key) => SECRETS.some((s) => key.endsWith(`:${s}`));
+  var deviceOnly = (key) => key === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
     const data = {};
-    for (const key of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k)).sort()) data[key] = kv.get(key, null);
+    for (const key of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k) && !deviceOnly(k)).sort()) data[key] = kv.get(key, null);
     return { app: "future", version: VERSION, at: now, data };
   }
   function dataOf(file) {
     if (!file || file.app !== "future" || file.version !== VERSION || !file.data || typeof file.data !== "object" || Array.isArray(file.data)) return null;
-    return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX)));
+    return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX) && !deviceOnly(k)));
   }
   function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs, only) {
     let file;
@@ -1990,13 +2094,12 @@
     try {
       mount();
     } catch (error) {
-      console.warn("[Future]", name, error);
+      recordError(name, error);
     }
   }
 
   // src/i18n/it.json
   var it_default = {
-    "app.name": "Future",
     "sync.button": "Sincronizza dati account",
     "sync.failed": "Aggiornamento non riuscito: il gioco non ha risposto con i dati. Riprova",
     "planetMenu.moon": "Luna",
@@ -2419,6 +2522,11 @@
     "galaxy.apiAge": "API pubblica, ore {time}",
     "settings.dataBackup": "Backup e import",
     "settings.dataReset": "Ripartire da zero",
+    "settings.diag": "Diagnostica",
+    "settings.diagHint": "Errori di Future su questo dispositivo, da incollare in una segnalazione. Non partono da soli.",
+    "settings.diagCopy": "Copia",
+    "settings.diagCopied": "Copiato: incollalo nella segnalazione",
+    "settings.diagCount": "Ultimi errori ({n})",
     "settings.backup": "Backup dati",
     "settings.backupExport": "Esporta",
     "settings.backupImport": "Importa",
@@ -3441,7 +3549,6 @@
 
   // src/i18n/en.json
   var en_default = {
-    "app.name": "Future",
     "sync.button": "Sync account data",
     "sync.failed": "Sync failed: the game did not send the data. Try again",
     "planetMenu.moon": "Moon",
@@ -3864,6 +3971,11 @@
     "galaxy.apiAge": "Public API, {time}",
     "settings.dataBackup": "Backup and import",
     "settings.dataReset": "Start over",
+    "settings.diag": "Diagnostics",
+    "settings.diagHint": "Future's errors on this device, to paste into a report. Never sent on their own.",
+    "settings.diagCopy": "Copy",
+    "settings.diagCopied": "Copied: paste it into the report",
+    "settings.diagCount": "Latest errors ({n})",
     "settings.backup": "Data backup",
     "settings.backupExport": "Export",
     "settings.backupImport": "Import",
@@ -4886,7 +4998,6 @@
 
   // src/i18n/fr.json
   var fr_default = {
-    "app.name": "Future",
     "sync.button": "Synchroniser le compte",
     "sync.failed": "Échec de la synchronisation : le jeu n’a pas envoyé les données. Réessayez",
     "planetMenu.moon": "Lune",
@@ -5309,6 +5420,11 @@
     "galaxy.apiAge": "API publique, {time}",
     "settings.dataBackup": "Sauvegarde et import",
     "settings.dataReset": "Repartir de zéro",
+    "settings.diag": "Diagnostic",
+    "settings.diagHint": "Erreurs de Future sur cet appareil, à coller dans un signalement. Jamais envoyées seules.",
+    "settings.diagCopy": "Copier",
+    "settings.diagCopied": "Copié : collez-le dans le signalement",
+    "settings.diagCount": "Dernières erreurs ({n})",
     "settings.backup": "Sauvegarde des données",
     "settings.backupExport": "Exporter",
     "settings.backupImport": "Importer",
@@ -6331,7 +6447,6 @@
 
   // src/i18n/de.json
   var de_default = {
-    "app.name": "Future",
     "sync.button": "Kontodaten synchronisieren",
     "sync.failed": "Synchronisierung fehlgeschlagen: Das Spiel hat keine Daten geschickt. Erneut versuchen",
     "planetMenu.moon": "Mond",
@@ -6754,6 +6869,11 @@
     "galaxy.apiAge": "Öffentliche API, {time}",
     "settings.dataBackup": "Sicherung und Import",
     "settings.dataReset": "Neu anfangen",
+    "settings.diag": "Diagnose",
+    "settings.diagHint": "Fehler von Future auf diesem Gerät, zum Einfügen in eine Meldung. Nie von selbst gesendet.",
+    "settings.diagCopy": "Kopieren",
+    "settings.diagCopied": "Kopiert: in die Meldung einfügen",
+    "settings.diagCount": "Letzte Fehler ({n})",
     "settings.backup": "Datensicherung",
     "settings.backupExport": "Exportieren",
     "settings.backupImport": "Importieren",
@@ -8612,8 +8732,8 @@
   }
   var TEAM_KEY = "ptre.teamKey";
   var LAST_KEY = "ptre.last";
-  var ERRORS_KEY = "ptre.errors";
-  var ERRORS_MAX = 10;
+  var ERRORS_KEY2 = "ptre.errors";
+  var ERRORS_MAX2 = 10;
   function normalTeamKey(text) {
     const tk = text.trim().toUpperCase();
     return /^TM[A-Z0-9]{16}$/.test(tk.replace(/-/g, "")) ? tk : null;
@@ -8639,8 +8759,8 @@
     const ok = code === "1";
     deps.store.set(LAST_KEY, { at: deps.now?.() ?? Date.now(), script, ok, code, message });
     if (!ok) {
-      const errors = deps.store.get(ERRORS_KEY, []);
-      deps.store.set(ERRORS_KEY, [...errors, { at: deps.now?.() ?? Date.now(), code, message }].slice(-ERRORS_MAX));
+      const errors = deps.store.get(ERRORS_KEY2, []);
+      deps.store.set(ERRORS_KEY2, [...errors, { at: deps.now?.() ?? Date.now(), code, message }].slice(-ERRORS_MAX2));
     }
     return { ok, message, data };
   }
@@ -19515,6 +19635,7 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-intro p, .fut-ptre-errors p { margin: 0 0 6px; }
 .fut-ptre-intro a { color: var(--accent); }
 .fut-ptre-errors { margin-top: 4px; }
+.fut-diag pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.4 ui-monospace, monospace; }
 .fut-ptre-errors .bad { color: var(--warn); }
 .fut-ptre-errors b { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
 .fut-fold { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -19596,6 +19717,7 @@ input.field { width: 190px; }
     let savePanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
+    let diagOpen = false;
     let osyncStatus = "";
     const fold2 = (summary, open2 = false, cls = "") => {
       const d = el9("details", `fut-fold${cls ? ` ${cls}` : ""}`);
@@ -19980,7 +20102,7 @@ input.field { width: 190px; }
         lastBox.append(el9("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
       }
       rows.push(lastBox);
-      const errors = store.get(ERRORS_KEY, []);
+      const errors = store.get(ERRORS_KEY2, []);
       const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el9("div", "notes fut-ptre-errors");
       if (!errors.length) list.append(el9("b", "", t("ptre.errors")), el9("p", "", t("ptre.noErrors")));
       for (const e of [...errors].reverse()) {
@@ -20310,9 +20432,9 @@ input.field { width: 190px; }
             joining = stats;
             picker.click();
           };
-          const buttons = (list) => {
+          const buttons = (list2) => {
             const box = el9("span", "control");
-            for (const [label, fn] of list) {
+            for (const [label, fn] of list2) {
               const b = el9("button", "seg", label);
               b.type = "button";
               b.addEventListener("click", fn);
@@ -20330,6 +20452,26 @@ input.field { width: 190px; }
             row2(t("settings.oglight"), t("settings.backupImportHint"), buttons([[t("settings.oglightImport"), pick(false)]]))
           );
           if (o.reset) body.append(group(t("settings.dataReset"), icon(doc, "trash", 14)), ...resetRows(o.reset));
+          const errors = loggedErrors();
+          const report = errorsReport(navigator.userAgent, uiLang);
+          const diag = buttons([[t("settings.diagCopy"), () => {
+            const copy = navigator.clipboard?.writeText(errorsReport(navigator.userAgent, uiLang)) ?? Promise.reject(new Error("no clipboard"));
+            void copy.then(() => {
+              status = t("settings.diagCopied");
+            }, () => {
+              status = "";
+              diagOpen = true;
+            }).finally(draw);
+          }], [t("exp.clear"), () => {
+            clearErrors();
+            status = "";
+            draw();
+          }]]);
+          diag.querySelectorAll("button")[1].disabled = !errors.length;
+          body.append(group(t("settings.diag"), icon(doc, "warn", 14)), row2(`Future ${loggedVersion()}`, errors.length ? t("settings.diagHint") : t("ptre.noErrors"), diag));
+          const list = fold2(t("settings.diagCount", { n: errors.length }), diagOpen, "fut-ptre-errors fut-diag");
+          list.append(el9("pre", "", report));
+          body.append(list);
           const st = el9("div", "status", status);
           st.setAttribute("role", "status");
           body.append(st, picker);
@@ -27757,6 +27899,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
 
   // src/main.ts
   var SEEN_LEVELS_KEY = "tech.seen";
+  var SELF = scriptFile(new Error().stack);
   async function openStorage() {
     if (typeof GM_getValue === "function") return { kv: new GMStore(), version: typeof GM_info === "undefined" ? "" : GM_info?.script.version ?? "" };
     const extension = await connectExtension(document);
@@ -27766,11 +27909,15 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
   async function bootstrap() {
     const namespace = serverNamespace(document);
     if (!namespace) return;
+    listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
     const shared = new Store(opened2.kv, "future");
+    const query = new URLSearchParams(location.search);
+    attachErrors(shared, { page: query.get("component") ?? query.get("page") ?? "", version: opened2.version });
+    window.addEventListener("pagehide", () => flushErrors());
     const saved = shared.get(THEME_KEY, "plancia");
     let theme = isThemeId(saved) ? saved : "plancia";
     applyTheme(document, theme);
@@ -27822,16 +27969,16 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         // Today's import/export offer, for the Merchant's colour in the menu: once per session.
         importExportOncePerSession({ guard, store, session: window.sessionStorage })
       ]);
-      eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => console.warn(`[${t("app.name")}]`, e));
+      eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => recordError("load.events", e));
       const [account, queue, lf, , , importExport] = await boot;
       if (importExport.status === "fulfilled") markMerchant(document, importExport.value);
-      else console.warn(`[${t("app.name")}]`, importExport.reason);
+      else recordError("load.merchant", importExport.reason);
       if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
-      if (lf.status === "rejected") console.warn(`[${t("app.name")}]`, lf.reason);
+      if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
       if (account.status === "fulfilled") snapshot = account.value;
-      else console.warn(`[${t("app.name")}]`, account.reason);
+      else recordError("load.account", account.reason);
       if (queue.status === "fulfilled") queues = queue.value;
-      else console.warn(`[${t("app.name")}]`, queue.reason);
+      else recordError("load.queues", queue.reason);
     } finally {
       guard.closePageLoadWindow();
     }
@@ -28136,14 +28283,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
             ]);
             if (queue.status === "fulfilled") queues = queue.value;
             if (account.status === "rejected") {
-              console.warn(`[${t("app.name")}]`, account.reason);
+              recordError("sync.account", account.reason);
               return false;
             }
             snapshot = account.value;
             draw();
             return true;
           } catch (error) {
-            console.warn(`[${t("app.name")}]`, error);
+            recordError("sync", error);
             return false;
           }
         }
@@ -28287,7 +28434,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         }
         store.set(IMPORTED_KEY, true);
       } catch (error) {
-        console.warn(`[${t("app.name")}]`, error);
+        recordError("orion.import", error);
       }
     }
     if (isOrionPage(document)) safely("orion", () => watchOrion({
@@ -28408,7 +28555,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const root = document.documentElement;
     if (root.hasAttribute("data-future")) return;
     root.setAttribute("data-future", "");
-    void bootstrap().catch((error) => console.warn("[Future]", error));
+    void bootstrap().catch((error) => recordError("boot", error));
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start, { once: true });

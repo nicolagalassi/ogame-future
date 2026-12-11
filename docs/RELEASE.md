@@ -13,9 +13,9 @@ Per un bug che blocca il gioco si può saltare la parte delle prove a mano, ma n
       scritto l'elenco delle novità. Va chiesta l'approvazione per l'**area grigia nata dopo la 1.19.5**: in galassia, il
       clic sul valore del campo detriti preme il «Ricicla» del gioco senza aprire la sua scheda (`src/modules/galaxy/index.ts`,
       regola 18 in `docs/OGLIGHT-RULES.md`). Per trovare altre aree grigie: `git grep -n "GRAY AREA" origin/main origin/fixes -- src`.
-- [ ] **Il tetto di `dist`** (1 700 000 byte). `fixes` alla 1.21.6 ne usa 1 696 337. La Diagnostica (#323) è pronta ma
-      parcheggiata, perché lo supera di circa 3 KB. Due strade, nella #323: alzare il tetto (commit di Nicola con
-      `Constraints-Approved`) oppure togliere dallo script i commenti di design del CSS.
+- [ ] **Il tetto di `dist`** (1 700 000 byte; `npm run check` lo misura). Il limite esterno vero è Greasy Fork: 2 MB, e lì
+      non si può minificare per starci. Dalla 1.21.7 i commenti di design del CSS escono dallo script (Nicola, 2026-12-11):
+      alla 1.22.0 lo script pesa 1 667 109 byte.
 
 ## 2. Controlli automatici
 
@@ -80,7 +80,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.21.6
+## Note di rilascio: dalla 1.19.5 alla 1.22.0
 
 ### Italiano
 
@@ -114,7 +114,12 @@ la console non ha righe `[Future]`.
 - Orion: un occhio mostra o nasconde i dati di Future; l'MSU c'è anche per le missioni in corso con navi casuali e per
   quelle completate.
 
+**Impostazioni**
+- Nuova sezione Dati › Diagnostica: gli ultimi errori di Future restano su questo dispositivo, e «Copia» li mette negli
+  appunti per una segnalazione. Niente parte da solo; gli indirizzi sono ridotti al nome del file.
+
 **Altro**
+- Lo script è più leggero di 36 KB: le note di design dentro gli stili restano nel sorgente.
 - Mercante: l'offerta di import/export si rilegge durante gli eventi, invece di restare spenta fino alla sessione dopo.
 - Ricerca: il numero dei laboratori non si ripete più.
 - Canale di prova per chi vuole le correzioni prima degli altri: `dist/future-test.user.js` sul branch `fixes`.
@@ -126,5 +131,6 @@ Fleet: metal, crystal and deuterium in one column; ships on two rows; missing ca
 Messages: new message cards (value first, mission colours, an icon per message type), "Just read" in the same style, your share of raids and recycling done with others, spy table cleanup from page 1, the game's API button kept on debris reports.
 Galaxy: the debris field shows its resources and recyclers; a click presses the game's own "Recycle". The Fleet button is back on the touch bar.
 Journal and Orion: raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed.
-Other: the merchant's import/export offer is read again during events; research no longer repeats the lab count.
+Settings: a new Data › Diagnostics section keeps Future's latest errors on this device; "Copy" puts them on the clipboard for a bug report. Nothing is sent.
+Other: the script is 36 KB lighter; the merchant's import/export offer is read again during events; research no longer repeats the lab count.
 ```
