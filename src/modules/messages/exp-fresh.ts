@@ -75,8 +75,9 @@ export function showFreshExpeditions(o: FreshOptions, entries: JournalEntry[]): 
 
   const head = el('div', 'fut-fresh-head');
   head.append(el('b', '', t('fresh.title')), el('span', 'fut-fresh-count', t('recap.count', { n: (s.count + s.discoveries).toLocaleString(locale) })));
-  // How many normal / big / huge finds, in the rarity colours.
-  for (const i of [0, 1, 2] as const) if (s.sizes[i]) head.append(el('span', `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
+  // How many epic / rare / common finds (huge, big, normal in the report), in the rarity colours. The name first:
+  // «Rara 9» reads in every language, «9 rara» does not.
+  for (const i of [0, 1, 2] as const) if (s.sizes[i]) head.append(el('span', `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
   const close = el('button', 'fut-fresh-close');
   close.type = 'button';
   close.title = t('fresh.close');

@@ -88,6 +88,24 @@ export function openJournal(o: JournalOptions): void {
     return span;
   };
 
+  const pct = (share: number) => share.toLocaleString(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  /**
+   * The size the report gives, as the game's rarity (normal common, big rare, huge epic) in the inbox colours: how many,
+   * and their share of the reports that have a size («Niente» and imported days have none).
+   */
+  const sizeLine = (sizes: PeriodStats['sizes']): HTMLElement | null => {
+    const sized = sizes[0] + sizes[1] + sizes[2];
+    if (!sized) return null;
+    const line = h('div', 'sizes');
+    for (const i of [2, 1, 0] as const) {
+      const sz = h('span', `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
+      sz.append(h('b', '', sizes[i].toLocaleString(locale)), h('span', 'sz-p', pct(sizes[i] / sized)));
+      line.append(sz);
+    }
+    return line;
+  };
+
   /** Ship tiles, found or lost: picture, how many, name. */
   const shipGrid = (units: [string, number][], lost: boolean) => {
     const list = h('div', `ships${lost ? ' lost' : ''}`);
@@ -245,19 +263,11 @@ export function openJournal(o: JournalOptions): void {
       fill.style.width = `${(n / top1) * 100}%`;
       fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
       track.append(fill);
-      list.append(h('span', 'o-l', t(`msg.out.${k}`)), track, h('span', 'o-n', n.toLocaleString(locale)), h('span', 'o-p', (n / total).toLocaleString(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+      list.append(h('span', 'o-l', t(`msg.out.${k}`)), track, h('span', 'o-n', n.toLocaleString(locale)), h('span', 'o-p', pct(n / total)));
     }
     if (rows.length) outs.append(list);
-    const sized = fs.sizes[0] + fs.sizes[1] + fs.sizes[2];
-    if (sized) {
-      const sizes = h('div', 'sizes');
-      for (const i of [2, 1, 0] as const) {
-        const sz = h('span', `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
-        sz.append(h('b', '', fs.sizes[i].toLocaleString(locale)));
-        sizes.append(sz);
-      }
-      outs.append(sizes);
-    }
+    const sizes = sizeLine(fs.sizes);
+    if (sizes) outs.append(sizes);
     const shipsCard = h('div', 'card');
     shipsCard.append(h('h3', '', `${t('exp.shipsFound')}${suffix}`));
     const found = Object.entries(fs.shipsFound);
@@ -696,14 +706,8 @@ export function openJournal(o: JournalOptions): void {
         legend.append(row);
       }
       outs.append(bar, legend);
-      const sized = s.sizes[0] + s.sizes[1] + s.sizes[2];
-      if (sized) {
-        const sizes = h('div', 'detail');
-        sizes.className = 'sizes';
-        // Sizes in the rarity colours used in the inbox: normal common, big rare, huge epic.
-        for (const i of [2, 1, 0] as const) sizes.append(h('span', `rar rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i].toLocaleString(locale)} (${(s.sizes[i] / sized).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 })})`));
-        outs.append(sizes);
-      }
+      const sizes = sizeLine(s.sizes);
+      if (sizes) outs.append(sizes);
       parts.push(outs);
 
       // Day by day.

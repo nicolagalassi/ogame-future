@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.25.2
+// @version      1.25.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2332,9 +2332,9 @@
     "msg.out.artefact": "Artefatti",
     "msg.out.lifeform": "Esperienza forme di vita",
     "msg.out.unknown": "Altro",
-    "msg.size.0": "Enorme",
-    "msg.size.1": "Grande",
-    "msg.size.2": "Normale",
+    "msg.size.0": "Epica",
+    "msg.size.1": "Rara",
+    "msg.size.2": "Comune",
     "msg.depletion": "Esaurimento {n}",
     "msg.discovery": "Scoperta",
     "msg.lfXp": "+{n} XP",
@@ -3791,9 +3791,9 @@
     "msg.out.artefact": "Artefacts",
     "msg.out.lifeform": "Lifeform experience",
     "msg.out.unknown": "Other",
-    "msg.size.0": "Huge",
-    "msg.size.1": "Large",
-    "msg.size.2": "Normal",
+    "msg.size.0": "Epic",
+    "msg.size.1": "Rare",
+    "msg.size.2": "Common",
     "msg.depletion": "Depletion {n}",
     "msg.discovery": "Discovery",
     "msg.lfXp": "+{n} XP",
@@ -5250,9 +5250,9 @@
     "msg.out.artefact": "Artefacts",
     "msg.out.lifeform": "Expérience forme de vie",
     "msg.out.unknown": "Autre",
-    "msg.size.0": "Énorme",
-    "msg.size.1": "Grand",
-    "msg.size.2": "Normal",
+    "msg.size.0": "Épique",
+    "msg.size.1": "Rare",
+    "msg.size.2": "Commune",
     "msg.depletion": "Épuisement {n}",
     "msg.discovery": "Découverte",
     "msg.lfXp": "+{n} XP",
@@ -6709,9 +6709,9 @@
     "msg.out.artefact": "Artefakte",
     "msg.out.lifeform": "Lebensform-Erfahrung",
     "msg.out.unknown": "Sonstiges",
-    "msg.size.0": "Riesig",
-    "msg.size.1": "Groß",
-    "msg.size.2": "Normal",
+    "msg.size.0": "Episch",
+    "msg.size.1": "Selten",
+    "msg.size.2": "Gewöhnlich",
     "msg.depletion": "Erschöpfung {n}",
     "msg.discovery": "Entdeckung",
     "msg.lfXp": "+{n} EP",
@@ -14200,8 +14200,6 @@ td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line-so
 td:first-child { font-family: var(--body); color: var(--text-2); }
 .scroll { overflow-x: auto; }
 .sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.rar { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); font-size: 12px; font-weight: 700; color: var(--rar);
-  border: 1px solid color-mix(in srgb, var(--rar) 60%, transparent); background: color-mix(in srgb, var(--rar) 14%, transparent); }
 ${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(" ")}
 .ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px 10px; }
 .ship { display: flex; align-items: center; gap: 6px; padding: 1px 0; min-width: 0; }
@@ -14268,6 +14266,7 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .outs .o-n { text-align: right; font-family: var(--mono); color: var(--text); }
 .outs .o-p { text-align: right; font-family: var(--mono); color: var(--muted); font-size: 11px; }
 .sizes .sz { color: var(--rar); font-size: 12px; } .sizes .sz b { font-family: var(--mono); }
+.sizes .sz-p { margin-left: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .sizes { gap: 16px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
@@ -14818,7 +14817,7 @@ td.spark-cell { width: 90px; }
     timer2.append(bar);
     const head = el9("div", "fut-fresh-head");
     head.append(el9("b", "", t("fresh.title")), el9("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${s.sizes[i]} ${t(`msg.size.${i}`).toLowerCase()}`));
+    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
     const close = el9("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
@@ -25995,6 +25994,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       span.innerHTML = html;
       return span;
     };
+    const pct = (share) => share.toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const sizeLine = (sizes) => {
+      const sized = sizes[0] + sizes[1] + sizes[2];
+      if (!sized) return null;
+      const line = h6("div", "sizes");
+      for (const i of [2, 1, 0]) {
+        const sz = h6("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
+        sz.append(h6("b", "", sizes[i].toLocaleString(locale)), h6("span", "sz-p", pct(sizes[i] / sized)));
+        line.append(sz);
+      }
+      return line;
+    };
     const shipGrid = (units3, lost) => {
       const list = h6("div", `ships${lost ? " lost" : ""}`);
       for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
@@ -26141,19 +26152,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         fill.style.width = `${n / top1 * 100}%`;
         fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
         track.append(fill);
-        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", pct(n / total2)));
       }
       if (rows.length) outs.append(list);
-      const sized = fs.sizes[0] + fs.sizes[1] + fs.sizes[2];
-      if (sized) {
-        const sizes = h6("div", "sizes");
-        for (const i of [2, 1, 0]) {
-          const sz = h6("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
-          sz.append(h6("b", "", fs.sizes[i].toLocaleString(locale)));
-          sizes.append(sz);
-        }
-        outs.append(sizes);
-      }
+      const sizes = sizeLine(fs.sizes);
+      if (sizes) outs.append(sizes);
       const shipsCard = h6("div", "card");
       shipsCard.append(h6("h3", "", `${t("exp.shipsFound")}${suffix}`));
       const found = Object.entries(fs.shipsFound);
@@ -26559,13 +26562,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           legend.append(row2);
         }
         outs.append(bar, legend);
-        const sized = s.sizes[0] + s.sizes[1] + s.sizes[2];
-        if (sized) {
-          const sizes = h6("div", "detail");
-          sizes.className = "sizes";
-          for (const i of [2, 1, 0]) sizes.append(h6("span", `rar rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i].toLocaleString(locale)} (${(s.sizes[i] / sized).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 })})`));
-          outs.append(sizes);
-        }
+        const sizes = sizeLine(s.sizes);
+        if (sizes) outs.append(sizes);
         parts.push(outs);
         const days2 = byDay(entries, 31);
         if (days2.length > 1 || period !== "today") {
