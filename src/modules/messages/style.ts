@@ -420,6 +420,18 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
+/* Expeditions in depth: the rarity columns in their colours, each count with its share of the row under it. */
+.deep th[class*="rar-"] { color: var(--rar); }
+.deep td b { font-weight: 500; color: var(--text); }
+.deep td small { display: block; font-size: 10px; color: var(--muted); }
+.deep td.nil { color: var(--faint); }
+/* The same columns in every table of the page: the name, then common, rare, epic and the total. */
+.deep table { table-layout: fixed; }
+.deep th:first-child { width: 36%; }
+.deep td .gi { vertical-align: -2px; }
+.deep tr.sub td:first-child { padding-left: 16px; color: var(--muted); }
+.deep tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; }
+.deep-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
 /* Totale tab: the net, then its sources in equal columns, each figure on the same baseline. */
 .total-top { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(var(--n) * 130px)); align-items: end; gap: 12px 28px; }
 .total-parts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }

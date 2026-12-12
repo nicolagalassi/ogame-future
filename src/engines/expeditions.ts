@@ -242,6 +242,65 @@ export function periodStats(entries: JournalEntry[]): PeriodStats {
   return s;
 }
 
+/** Common, rare, epic: indexed by the report's size (2 normal, 1 big, 0 huge). */
+export type BySize = [number, number, number];
+/** One row of the breakdown: finds by rarity, what they brought in total (to average), and those with no size. */
+export interface RarityRow {
+  n: BySize;
+  /** Resources: that resource's amount; dark matter: its amount; ships: their value in MSU; 0 for the rest. */
+  value: BySize;
+  unsized: number;
+}
+export interface Breakdown {
+  /** Only outcomes the game gives a size to (not «Niente», trader, black hole). */
+  outcomes: Partial<Record<Outcome, RarityRow>>;
+  /** Resource finds by the resource found: an expedition brings one kind. */
+  res: Record<'metal' | 'crystal' | 'deuterium', RarityRow>;
+  /** Items by name, most found first. */
+  items: [string, number][];
+  /** Expeditions left out of the rarities: a report of a sized outcome with no size, a day imported as one figure. */
+  unsized: number;
+}
+
+const UNSIZED: ReadonlySet<Outcome> = new Set(['nothing', 'trader', 'blackhole', 'lifeform', 'unknown']);
+const row = (): RarityRow => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
+
+/**
+ * Expeditions by rarity, for the journal's «In depth» page: each outcome split into common, rare and epic, resources by
+ * kind, with what a find brought on average. From the reports already kept: nothing new is stored.
+ */
+export function breakdown(entries: JournalEntry[]): Breakdown {
+  const b: Breakdown = { outcomes: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
+  const items = new Map<string, number>();
+  for (const e of entries) {
+    if (e.kind !== 'expedition' || e.combat || e.debris) continue;
+    if (e.summary) {
+      b.unsized += e.summary.count;
+      continue;
+    }
+    if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
+    if (UNSIZED.has(e.result)) continue;
+    const r = (b.outcomes[e.result] ??= row());
+    const kind = e.result === 'resource' ? (['metal', 'crystal', 'deuterium'] as const).reduce((a, k) => (e.res[k] > e.res[a] ? k : a)) : null;
+    const value = kind ? e.res[kind] : e.result === 'darkmatter' ? e.res.darkMatter : e.result === 'ship' ? msu(unitsValue(e.ships)) : 0;
+    const size = e.size;
+    if (size !== 0 && size !== 1 && size !== 2) {
+      r.unsized++;
+      if (kind) b.res[kind].unsized++;
+      b.unsized++;
+      continue;
+    }
+    r.n[size]++;
+    if (!kind) r.value[size] += value;
+    else {
+      b.res[kind].n[size]++;
+      b.res[kind].value[size] += value;
+    }
+  }
+  b.items = [...items.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  return b;
+}
+
 /** Local midnight of the day `at` falls in. */
 export function dayStart(at: number): number {
   const d = new Date(at);

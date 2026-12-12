@@ -9,7 +9,7 @@ import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
-import { byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
+import { breakdown, byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
 import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 import { FOLD_KEY } from './index';
@@ -81,6 +81,8 @@ export function openJournal(o: JournalOptions): void {
   const orion = orionState();
   /** The chart column picked (its start), whose outcomes and ships are shown; null = the whole period. */
   let focus: number | null = null;
+  /** Expeditions: the «In depth» page (rarity by outcome) in place of the statement. */
+  let deep = false;
   const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
   const svg = (html: string) => {
     const span = h('span', 'gi');
@@ -119,6 +121,111 @@ export function openJournal(o: JournalOptions): void {
       list.append(tile);
     }
     return list;
+  };
+
+  /**
+   * Expeditions in depth: each outcome split into common, rare and epic (with its share of the row), resources by kind,
+   * what a find brings on average at each rarity, and the items found. The period's, from the reports kept.
+   */
+  const deepView = (entries: Parameters<typeof breakdown>[0]): HTMLElement[] => {
+    const b = breakdown(entries);
+    const card = h('div', 'card deep');
+    const head = h('div', 'card-head deep-head');
+    head.append(h('h3', '', `${t('exp.deep')} · ${t(`exp.period.${period}`)}`));
+    const back = h('button', 'act ghost deep-back', t('exp.deepBack'));
+    back.type = 'button';
+    back.addEventListener('click', () => {
+      deep = false;
+      draw();
+      root.querySelector<HTMLElement>('.deep-open')?.focus();
+    });
+    head.append(back);
+    card.append(head);
+    const SIZES = [2, 1, 0] as const;
+    const sum = (n: readonly number[]) => n[0]! + n[1]! + n[2]!;
+    const rarityHead = (first: string) => {
+      const tr = h('tr');
+      tr.append(h('th', '', first));
+      for (const i of SIZES) tr.append(h('th', `rar-${i}`, t(`msg.size.${i}`)));
+      tr.append(h('th', '', t('exp.kind.total')));
+      return tr;
+    };
+    const named = (label: string, res?: 'metal' | 'crystal' | 'deuterium' | 'darkMatter') => {
+      const c = h('td');
+      if (res) c.append(svg(resIconSvg(res, 13)), ' ');
+      c.append(label);
+      return c;
+    };
+    // How many of each rarity, and their share of the row.
+    const countRow = (cell: HTMLTableCellElement, n: readonly number[], cls = '') => {
+      const tr = h('tr', cls);
+      tr.append(cell);
+      const all = sum(n);
+      for (const i of SIZES) {
+        const td = h('td', n[i] ? '' : 'nil');
+        if (n[i]) td.append(h('b', '', n[i]!.toLocaleString(locale)), h('small', '', pct(n[i]! / all)));
+        else td.textContent = '—';
+        tr.append(td);
+      }
+      tr.append(h('td', 'hi', all.toLocaleString(locale)));
+      return tr;
+    };
+    const rows = ORDER.filter((k) => b.outcomes[k] && sum(b.outcomes[k]!.n));
+    if (!rows.length) card.append(h('p', 'empty', t('exp.deepEmpty')));
+    else {
+      card.append(h('h4', '', t('exp.deepByOutcome')));
+      const table = h('table');
+      table.append(rarityHead(t('exp.deepOutcome')));
+      const totals = [0, 0, 0];
+      for (const k of rows) {
+        const n = b.outcomes[k]!.n;
+        for (const i of SIZES) totals[i]! += n[i];
+        table.append(countRow(named(t(`msg.out.${k}`)), n));
+        if (k === 'resource') for (const r of ['metal', 'crystal', 'deuterium'] as const) if (sum(b.res[r].n)) table.append(countRow(named(t(`msg.res.${r}`), r), b.res[r].n, 'sub'));
+      }
+      table.append(countRow(named(t('exp.kind.total')), totals, 'sum'));
+      const scroll = h('div', 'scroll');
+      scroll.append(table);
+      card.append(scroll);
+
+      // What one find brings, by rarity: resources in their own unit, dark matter in DM, ships in MSU.
+      const avgRows: [string, 'metal' | 'crystal' | 'deuterium' | 'darkMatter' | undefined, { n: readonly number[]; value: readonly number[] } | undefined][] = [
+        [t('msg.res.metal'), 'metal', b.res.metal],
+        [t('msg.res.crystal'), 'crystal', b.res.crystal],
+        [t('msg.res.deuterium'), 'deuterium', b.res.deuterium],
+        [t('msg.res.darkMatter'), 'darkMatter', b.outcomes.darkmatter],
+        [`${t('msg.out.ship')} · MSU`, undefined, b.outcomes.ship],
+      ];
+      const shown = avgRows.filter(([, , r]) => r && sum(r.n));
+      if (shown.length) {
+        card.append(h('h4', '', t('exp.deepAvg')));
+        const avg = h('table');
+        avg.append(rarityHead(''));
+        for (const [label, res, r] of shown) {
+          const tr = h('tr');
+          tr.append(named(label, res));
+          for (const i of SIZES) tr.append(h('td', r!.n[i] ? '' : 'nil', r!.n[i] ? fmt(r!.value[i]! / r!.n[i]!) : '—'));
+          // Every find of the kind, whatever its rarity.
+          tr.append(h('td', 'hi', fmt(sum(r!.value) / sum(r!.n))));
+          avg.append(tr);
+        }
+        const wrap = h('div', 'scroll');
+        wrap.append(avg);
+        card.append(wrap);
+      }
+    }
+    if (b.items.length) {
+      card.append(h('h4', '', t('exp.deepItems')));
+      const list = h('table');
+      for (const [name, n] of b.items) {
+        const tr = h('tr');
+        tr.append(h('td', '', name), h('td', 'hi', n.toLocaleString(locale)));
+        list.append(tr);
+      }
+      card.append(list);
+    }
+    if (b.unsized) card.append(h('p', 'deep-note', t('exp.deepUnsized', { n: b.unsized.toLocaleString(locale) })));
+    return [card];
   };
 
   /**
@@ -250,7 +357,22 @@ export function openJournal(o: JournalOptions): void {
     const suffix = picked ? ` · ${label(picked, false)}` : '';
     const two = h('div', 'two');
     const outs = h('div', 'card');
-    outs.append(h('h3', '', `${t('exp.outcomes')}${suffix}`));
+    const outsHead = h('div', 'card-head');
+    outsHead.append(h('h3', '', `${t('exp.outcomes')}${suffix}`));
+    // Rarity by outcome, resources by kind, items: one click away, for whoever wants it.
+    if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
+      const more = h('button', 'act ghost deep-open', t('exp.deep'));
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        deep = true;
+        focus = null;
+        draw();
+        // The button is gone with the redraw: the keyboard goes on from the way back.
+        root.querySelector<HTMLElement>('.deep-back')?.focus();
+      });
+      outsHead.append(more);
+    }
+    outs.append(outsHead);
     const rows = ORDER.filter((k) => fs.outcomes[k]).sort((a, b) => (fs.outcomes[b] ?? 0) - (fs.outcomes[a] ?? 0));
     const total = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
     const top1 = Math.max(1, ...rows.map((k) => fs.outcomes[k] ?? 0));
@@ -646,6 +768,7 @@ export function openJournal(o: JournalOptions): void {
       b.addEventListener('click', () => {
         kind = k;
         focus = null;
+        deep = false;
         orion.focus = null;
         store.set(KIND_KEY, k);
         draw();
@@ -661,7 +784,7 @@ export function openJournal(o: JournalOptions): void {
     } else if (!entries.length) {
       parts.push(h('p', 'empty', Object.keys(journal).length ? t('exp.emptyPeriod') : t('exp.empty')));
     } else if (kind === 'expedition') {
-      parts.push(...expeditionView(entries, s));
+      parts.push(...(deep ? deepView(entries) : expeditionView(entries, s)));
     } else if (kind === 'raid') {
       parts.push(...raidView(entries));
     } else {

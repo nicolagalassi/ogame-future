@@ -641,6 +641,38 @@ describe('journal as a statement', () => {
     expect(sizes).toEqual(['Comune 375,0%', 'Rara 125,0%', 'Epica 00,0%']);
     closeJournal(document);
   });
+
+  it('opens the in-depth page: rarity by outcome, resources by kind, the average find, and back', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'jr-deep');
+    const now = at(11, 22);
+    const sized = (when: number, size: number, r: Record<string, number>, result = 'resource') => ({ ...(entry(when, r, result) as object), size }) as never;
+    store.set(JOURNAL_KEY, { a: sized(at(11, 9), 2, { metal: 100 }), b: sized(at(11, 10), 1, { metal: 900 }), c: sized(at(11, 11), 2, { crystal: 50 }), d: sized(at(11, 12), 2, {}, 'late') });
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now, locale: 'it', t });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const button = (label: string) => [...root.querySelectorAll<HTMLButtonElement>('.act')].find((b) => b.textContent === label)!;
+    button('Approfondimenti').click();
+    expect(root.querySelector('.hero')).toBeNull();
+    // The keyboard goes on from the way back, then from the button again.
+    expect(root.activeElement?.textContent).toBe('Torna al diario');
+    const rows = [...root.querySelectorAll('.deep table')[0]!.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
+    expect(rows).toEqual([
+      ['Esito', 'Comune', 'Rara', 'Epica', 'Totale'],
+      ['Risorse', '266,7%', '133,3%', '—', '3'],
+      ['Metallo', '150,0%', '150,0%', '—', '2'],
+      ['Cristallo', '1100,0%', '—', '—', '1'],
+      ['Ritardo', '1100,0%', '—', '—', '1'],
+      ['Totale', '375,0%', '125,0%', '—', '4'],
+    ]);
+    // What a metal find brings: 100 when common, 900 when rare.
+    const avg = [...root.querySelectorAll('.deep table')[1]!.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
+    expect(avg[1]).toEqual(['Metallo', '100', '900', '—', '500']);
+    button('Torna al diario').click();
+    expect(root.querySelector('.hero')).not.toBeNull();
+    expect(root.activeElement?.textContent).toBe('Approfondimenti');
+    closeJournal(document);
+  });
 });
 
 describe('journal: the day\'s total of every source', () => {

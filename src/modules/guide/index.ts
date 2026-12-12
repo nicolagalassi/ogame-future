@@ -72,7 +72,7 @@ const POINTS: Record<GuideId, (Find | null)[]> = {
   ],
   dashboard: [win(D, '.tabs'), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]')],
   planner: [win(P, '.kpis'), win(P, '.seg'), win(P, '.bring-all'), win(P, '.empty')],
-  journal: [win(J, '.tabs'), win(J, '.tabs', 1), win(J, '.card.hero'), win(J, '.card-head')],
+  journal: [win(J, '.tabs'), win(J, '.tabs', 1), win(J, '.card.hero'), win(J, '.card-head:not(.deep-head)'), win(J, '.deep-open')],
   galaxy: [
     q('#fut-galaxy-bar'),
     // The flag shows on the row under the pointer: a set one, else the name cell where it appears.
