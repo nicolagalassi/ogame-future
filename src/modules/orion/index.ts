@@ -288,7 +288,7 @@ export function watchOrion(o: OrionOptions): void {
   const CSS_ESCAPE = (s: string) => s.replace(/["\\]/g, '');
 
   // ---------- the missions tab: ledger and archive ----------
-  let lastPrint = '';
+  let lastPrint: string | null = null;
   const syncMissions = () => {
     const tab = doc.querySelector('#orionMission, .orionTabContentWrapper.anomalyMissions');
     if (!tab) return;
@@ -297,7 +297,11 @@ export function watchOrion(o: OrionOptions): void {
     const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c));
     const pending = store.get<PendingMap>(PENDING_KEY, {});
     const print = read.map((m) => `${m.id}:${m.cost}:${cardValue(m.rewards)}:${m.incoming}/${m.total}`).join('#');
-    if (print === lastPrint && !Object.keys(pending).length) return;
+    // Skipped only when nothing moved: the same list, nothing pending, and the ledger holds exactly the missions
+    // listed. An empty overview prints '' too, and a backup merged or another tab can bring a mission back (issue 363).
+    const listed = read.map((m) => m.coords).filter(Boolean).sort().join('|');
+    const heldNow = Object.values(loadLedger()).filter((r) => r.source === 'mission').map((r) => r.coords).sort().join('|');
+    if (print === lastPrint && listed === heldNow && !Object.keys(pending).length) return;
     lastPrint = print;
     const now = Date.now();
     // The ledger: each mission projected onto its last wave; the ones no longer listed are dropped.
