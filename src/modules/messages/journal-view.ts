@@ -562,7 +562,7 @@ export function openJournal(o: JournalOptions): void {
       tile.append(name, h('b', sum.res[k] < 0 ? 'neg' : '', sign(sum.res[k])));
       tiles.append(tile);
     }
-    hero.append(tiles, h('p', 'hero-foot', t('exp.totalSub')));
+    hero.append(tiles);
 
     const card = h('div', 'card');
     card.append(h('h3', '', t('exp.byDay')));
@@ -603,7 +603,7 @@ export function openJournal(o: JournalOptions): void {
 
     const head = h('div', 'head');
     const titles = h('div', 'titles');
-    titles.append(h('h2', '', t(kind === 'orion' ? 'orion.title' : 'exp.title')), h('span', 'sub', t(kind === 'orion' ? 'orion.sub' : 'exp.sub')));
+    titles.append(h('h2', '', t(kind === 'orion' ? 'orion.title' : 'exp.title')));
     const close = h('button', 'close');
     close.append(icon(doc, 'close', 16));
     close.title = t('fleet.close');

@@ -434,7 +434,6 @@ td.hi { color: var(--text); }
 .rt-k .gi { color: var(--rc); }
 .res-tile b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 22px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
 .res-tile b.neg { color: var(--bad); }
-.hero-foot { margin: 0; color: var(--muted); font-size: 12px; }
 table.totals td { font: var(--fut-t-display-stretch, condensed) 13px var(--display); font-variant-numeric: tabular-nums; }
 table.totals td:first-child { font: 12px var(--body); }
 table.totals td.art { color: var(--text-2); }

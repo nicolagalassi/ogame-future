@@ -682,11 +682,11 @@ describe('journal: the day\'s total of every source', () => {
     // The total by resource under the net, one tile each: metal in the red (the fighter lost), crystal and deuterium.
     expect([...root.querySelectorAll('.hero .res-tile b')].map((b) => b.textContent)).toEqual(['−2,0k', '1,0k', '100']);
     expect(root.querySelector('.hero .res-tile b')!.classList.contains('neg')).toBe(true);
-    // The net and its parts on one grid row; artefacts set apart (no MSU); the note under the tiles.
+    // The net and its parts on one grid row; artefacts set apart (no MSU); no note under the tiles (the columns say it).
     expect(root.querySelector<HTMLElement>('.total-top')!.style.getPropertyValue('--n')).toBe('3');
     expect([...root.querySelectorAll('.total-parts .hero-k')].map((x) => x.textContent)).toEqual(['Spedizioni', 'Raid', 'Artefatti']);
     expect(root.querySelector('.total-parts .hero-part:last-child')!.classList.contains('apart')).toBe(true);
-    expect(root.querySelector('.hero > :last-child')!.className).toBe('hero-foot');
+    expect(root.querySelector('.hero-foot')).toBeNull();
     // Artefacts in the table: neutral ink, a dash on a day without any.
     const rowsArt = () => [...root.querySelectorAll('table.totals tr')].slice(1).map((r) => r.children[3]!.textContent);
     expect(rowsArt()).toEqual(['3', '—', '3']);

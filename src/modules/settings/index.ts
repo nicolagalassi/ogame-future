@@ -1175,7 +1175,7 @@ export function openSettings(o: SettingsOptions): void {
   // page only, so the search keeps its focus while typing and the page its scroll after a choice.
   const head = el('div', 'head');
   const titles = el('div', 'titles');
-  titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
+  titles.append(el('h2', '', t('toolbar.settings')));
   const close = el('button', 'close');
   close.type = 'button';
   close.title = t('fleet.close');
