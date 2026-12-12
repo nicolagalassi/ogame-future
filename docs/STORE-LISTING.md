@@ -105,8 +105,10 @@ Developer Hub: https://addons.mozilla.org/developers/ (gratis, account Mozilla).
 - Niente pubblicazione differita come su Chrome: approvata la versione, va online.
 
 **Lingue della scheda** (2026-12-12): la scheda è nata con lingua principale italiano ma con i testi inglesi. Va
-divisa in due: English (US) con riassunto e descrizione inglesi, Italiano con quelli italiani; poi la lingua principale
-può passare all'inglese. Le note di rilascio le manda il workflow in tutte e due (`it` e `en-US`).
+divisa in due (fatto da Nicola il 2026-12-12): English (UK) con riassunto e descrizione inglesi, Italiano con quelli
+italiani. La lingua principale va messa su English (UK): AMO mostra la lingua principale a chi ha il browser in una
+lingua senza traduzione (inglese USA, tedesco, francese…), e finché resta italiano vedono la scheda italiana. Le note di
+rilascio le manda il workflow nelle stesse due lingue (`it` e `en-GB`, `scripts/amo-metadata.mjs`).
 
 **Riassunto** (max 250 caratteri; inglese, poi italiano):
 
