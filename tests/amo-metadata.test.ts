@@ -24,7 +24,7 @@ describe('AMO metadata for a new Firefox version', () => {
   it('sends only the version: release notes in Italian and English, reviewer notes with this build\'s Node and npm', () => {
     const meta = amoMetadata({ release, listing, node: 'v26.15.0', npm: '12.2.3' });
     expect(Object.keys(meta)).toEqual(['version']);
-    expect(meta.version.release_notes).toEqual({ it: 'Flotta\n- Una riga che va a capo.\n- Il canale fixes.', 'en-US': 'Fleet: one line.' });
+    expect(meta.version.release_notes).toEqual({ it: 'Flotta\n- Una riga che va a capo.\n- Il canale fixes.', 'en-GB': 'Fleet: one line.' });
     expect(meta.version.approval_notes).toBe('Build: Linux, Node.js 26.15.0 and npm 12.2.3. From the root:\n  npm ci');
   });
 
@@ -36,7 +36,7 @@ describe('AMO metadata for a new Firefox version', () => {
   it('reads the real docs: both notes present, the reviewer gets the build commands', () => {
     const meta = amoMetadata({ ...readDocs(), node: 'v26.15.0', npm: '12.2.3' });
     expect(meta.version.release_notes.it.length).toBeGreaterThan(100);
-    expect(meta.version.release_notes['en-US'].length).toBeGreaterThan(100);
+    expect(meta.version.release_notes['en-GB'].length).toBeGreaterThan(100);
     expect(meta.version.release_notes.it).not.toMatch(/\*\*/);
     expect(meta.version.approval_notes).toContain('npm run build:extension');
   });

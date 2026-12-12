@@ -53,7 +53,7 @@ export function amoMetadata({ release, listing, node, npm }) {
   if (!build.test(reviewer)) throw new Error('reviewer notes: the "Node.js <v> and npm <v>." line is missing');
   return {
     version: {
-      release_notes: { it, 'en-US': en },
+      release_notes: { it, 'en-GB': en },
       approval_notes: reviewer.replace(build, `Node.js ${node.replace(/^v/, '')} and npm ${npm}.`),
     },
   };
