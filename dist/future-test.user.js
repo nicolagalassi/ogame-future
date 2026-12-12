@@ -3257,6 +3257,7 @@
     "tour.journal.1": "Periodo|Oggi, ieri, 7 o 30 giorni, o tutto.",
     "tour.journal.2": "Risultato|Quanto hanno reso le spedizioni nel periodo, in MSU.",
     "tour.journal.3": "Andamento|Come è andato il periodo, giorno per giorno.",
+    "tour.journal.4": "Approfondimenti|Ogni esito diviso in comuni, rare ed epiche, le risorse per tipo e quanto porta in media un ritrovamento.",
     "tour.galaxy.0": "Il sistema in breve|Giocatori, inattivi e detriti del sistema, in una riga.",
     "tour.galaxy.1": "Bandierine|Passa sopra un giocatore: accanto al nome compare la bandierina per segnarlo. Lo ritrovi in Bersagli, sotto il menu.",
     "tour.galaxy.2": "Scheda del giocatore|Clic sul nome: i suoi pianeti e le tue note nella barra laterale.",
@@ -4724,6 +4725,7 @@
     "tour.journal.1": "Period|Today, yesterday, 7 or 30 days, or all.",
     "tour.journal.2": "Result|What the expeditions brought in the period, in MSU.",
     "tour.journal.3": "Trend|How the period went, day by day.",
+    "tour.journal.4": "In depth|Each outcome split into common, rare and epic, resources by kind and what a find brings on average.",
     "tour.galaxy.0": "The system at a glance|Players, inactives and debris of the system, on one line.",
     "tour.galaxy.1": "Flags|Point at a player: a flag shows next to the name to mark them. You find them in Targets, under the menu.",
     "tour.galaxy.2": "Player sheet|Click the name: their planets and your notes in the side bar.",
@@ -6191,6 +6193,7 @@
     "tour.journal.1": "Période|Aujourd'hui, hier, 7 ou 30 jours, ou tout.",
     "tour.journal.2": "Résultat|Ce qu'ont rapporté les expéditions sur la période, en MSU.",
     "tour.journal.3": "Évolution|Comment s'est passée la période, jour après jour.",
+    "tour.journal.4": "En détail|Chaque résultat divisé en communes, rares et épiques, les ressources par type et ce que rapporte en moyenne une découverte.",
     "tour.galaxy.0": "Le système en bref|Joueurs, inactifs et débris du système, sur une ligne.",
     "tour.galaxy.1": "Drapeaux|Survole un joueur : un drapeau apparaît à côté du nom pour le marquer. Tu le retrouves dans Cibles, sous le menu.",
     "tour.galaxy.2": "Fiche du joueur|Clic sur le nom : ses planètes et tes notes dans la barre latérale.",
@@ -7658,6 +7661,7 @@
     "tour.journal.1": "Zeitraum|Heute, gestern, 7 oder 30 Tage, oder alles.",
     "tour.journal.2": "Ergebnis|Was die Expeditionen im Zeitraum eingebracht haben, in MSU.",
     "tour.journal.3": "Verlauf|Wie der Zeitraum lief, Tag für Tag.",
+    "tour.journal.4": "Im Detail|Jedes Ergebnis nach gewöhnlich, selten und episch, Rohstoffe nach Art und was ein Fund im Schnitt bringt.",
     "tour.galaxy.0": "Das System auf einen Blick|Spieler, Inaktive und Trümmer des Systems in einer Zeile.",
     "tour.galaxy.1": "Fähnchen|Zeige auf einen Spieler: neben dem Namen erscheint das Fähnchen zum Markieren. Du findest ihn unter Ziele.",
     "tour.galaxy.2": "Spielerblatt|Klick auf den Namen: seine Planeten und deine Notizen in der Seitenleiste.",
@@ -20889,7 +20893,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     ],
     dashboard: [win(D, ".tabs"), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]')],
     planner: [win(P, ".kpis"), win(P, ".seg"), win(P, ".bring-all"), win(P, ".empty")],
-    journal: [win(J, ".tabs"), win(J, ".tabs", 1), win(J, ".card.hero"), win(J, ".card-head")],
+    journal: [win(J, ".tabs"), win(J, ".tabs", 1), win(J, ".card.hero"), win(J, ".card-head:not(.deep-head)"), win(J, ".deep-open")],
     galaxy: [
       q("#fut-galaxy-bar"),
       // The flag shows on the row under the pointer: a set one, else the name cell where it appears.
@@ -26098,13 +26102,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const deepView = (entries) => {
       const b = breakdown(entries);
       const card = h6("div", "card deep");
-      const head = h6("div", "card-head");
+      const head = h6("div", "card-head deep-head");
       head.append(h6("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
-      const back = h6("button", "act ghost", t("exp.deepBack"));
+      const back = h6("button", "act ghost deep-back", t("exp.deepBack"));
       back.type = "button";
       back.addEventListener("click", () => {
         deep = false;
         draw();
+        root.querySelector(".deep-open")?.focus();
       });
       head.append(back);
       card.append(head);
@@ -26316,12 +26321,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const outsHead = h6("div", "card-head");
       outsHead.append(h6("h3", "", `${t("exp.outcomes")}${suffix}`));
       if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
-        const more = h6("button", "act ghost", t("exp.deep"));
+        const more = h6("button", "act ghost deep-open", t("exp.deep"));
         more.type = "button";
         more.addEventListener("click", () => {
           deep = true;
           focus = null;
           draw();
+          root.querySelector(".deep-back")?.focus();
         });
         outsHead.append(more);
       }

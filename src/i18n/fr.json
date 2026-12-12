@@ -1161,6 +1161,7 @@
   "tour.journal.1": "Période|Aujourd'hui, hier, 7 ou 30 jours, ou tout.",
   "tour.journal.2": "Résultat|Ce qu'ont rapporté les expéditions sur la période, en MSU.",
   "tour.journal.3": "Évolution|Comment s'est passée la période, jour après jour.",
+  "tour.journal.4": "En détail|Chaque résultat divisé en communes, rares et épiques, les ressources par type et ce que rapporte en moyenne une découverte.",
   "tour.galaxy.0": "Le système en bref|Joueurs, inactifs et débris du système, sur une ligne.",
   "tour.galaxy.1": "Drapeaux|Survole un joueur : un drapeau apparaît à côté du nom pour le marquer. Tu le retrouves dans Cibles, sous le menu.",
   "tour.galaxy.2": "Fiche du joueur|Clic sur le nom : ses planètes et tes notes dans la barre latérale.",

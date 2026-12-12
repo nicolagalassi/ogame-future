@@ -1161,6 +1161,7 @@
   "tour.journal.1": "Period|Today, yesterday, 7 or 30 days, or all.",
   "tour.journal.2": "Result|What the expeditions brought in the period, in MSU.",
   "tour.journal.3": "Trend|How the period went, day by day.",
+  "tour.journal.4": "In depth|Each outcome split into common, rare and epic, resources by kind and what a find brings on average.",
   "tour.galaxy.0": "The system at a glance|Players, inactives and debris of the system, on one line.",
   "tour.galaxy.1": "Flags|Point at a player: a flag shows next to the name to mark them. You find them in Targets, under the menu.",
   "tour.galaxy.2": "Player sheet|Click the name: their planets and your notes in the side bar.",

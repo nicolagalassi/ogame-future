@@ -130,13 +130,14 @@ export function openJournal(o: JournalOptions): void {
   const deepView = (entries: Parameters<typeof breakdown>[0]): HTMLElement[] => {
     const b = breakdown(entries);
     const card = h('div', 'card deep');
-    const head = h('div', 'card-head');
+    const head = h('div', 'card-head deep-head');
     head.append(h('h3', '', `${t('exp.deep')} · ${t(`exp.period.${period}`)}`));
-    const back = h('button', 'act ghost', t('exp.deepBack'));
+    const back = h('button', 'act ghost deep-back', t('exp.deepBack'));
     back.type = 'button';
     back.addEventListener('click', () => {
       deep = false;
       draw();
+      root.querySelector<HTMLElement>('.deep-open')?.focus();
     });
     head.append(back);
     card.append(head);
@@ -360,12 +361,14 @@ export function openJournal(o: JournalOptions): void {
     outsHead.append(h('h3', '', `${t('exp.outcomes')}${suffix}`));
     // Rarity by outcome, resources by kind, items: one click away, for whoever wants it.
     if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
-      const more = h('button', 'act ghost', t('exp.deep'));
+      const more = h('button', 'act ghost deep-open', t('exp.deep'));
       more.type = 'button';
       more.addEventListener('click', () => {
         deep = true;
         focus = null;
         draw();
+        // The button is gone with the redraw: the keyboard goes on from the way back.
+        root.querySelector<HTMLElement>('.deep-back')?.focus();
       });
       outsHead.append(more);
     }

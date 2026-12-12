@@ -654,6 +654,8 @@ describe('journal as a statement', () => {
     const button = (label: string) => [...root.querySelectorAll<HTMLButtonElement>('.act')].find((b) => b.textContent === label)!;
     button('Approfondimenti').click();
     expect(root.querySelector('.hero')).toBeNull();
+    // The keyboard goes on from the way back, then from the button again.
+    expect(root.activeElement?.textContent).toBe('Torna al diario');
     const rows = [...root.querySelectorAll('.deep table')[0]!.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
     expect(rows).toEqual([
       ['Esito', 'Comune', 'Rara', 'Epica', 'Totale'],
@@ -668,6 +670,7 @@ describe('journal as a statement', () => {
     expect(avg[1]).toEqual(['Metallo', '100', '900', '—', '500']);
     button('Torna al diario').click();
     expect(root.querySelector('.hero')).not.toBeNull();
+    expect(root.activeElement?.textContent).toBe('Approfondimenti');
     closeJournal(document);
   });
 });
