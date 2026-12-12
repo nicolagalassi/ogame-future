@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.7
+// @version      1.24.8
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -27493,7 +27493,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       return now === null ? null : { now, perHour: lithiumPerHour(doc, win2), stopsIn: depletionHours(doc), cap: storageCap(doc) };
     };
     const CSS_ESCAPE = (s) => s.replace(/["\\]/g, "");
-    let lastPrint = "";
+    let lastPrint = null;
     const syncMissions = () => {
       const tab2 = doc.querySelector("#orionMission, .orionTabContentWrapper.anomalyMissions");
       if (!tab2) return;
@@ -27501,7 +27501,9 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c));
       const pending3 = store.get(PENDING_KEY, {});
       const print = read.map((m) => `${m.id}:${m.cost}:${cardValue(m.rewards)}:${m.incoming}/${m.total}`).join("#");
-      if (print === lastPrint && !Object.keys(pending3).length) return;
+      const listed = read.map((m) => m.coords).filter(Boolean).sort().join("|");
+      const heldNow = Object.values(loadLedger()).filter((r) => r.source === "mission").map((r) => r.coords).sort().join("|");
+      if (print === lastPrint && listed === heldNow && !Object.keys(pending3).length) return;
       lastPrint = print;
       const now = Date.now();
       const ledger = syncLedger(loadLedger(), read.map((m) => ({ ...m, lithium: m.rewards.lithium })), now);
