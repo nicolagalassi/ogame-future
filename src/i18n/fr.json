@@ -836,6 +836,7 @@
   "fleet.send.large": "GT",
   "fleet.send.pathfinder": "Écl",
   "fleet.send.recycler": "Rec",
+  "fleet.send.probe": "Sonde",
   "fleet.send.cargoWith": "Préparer avec",
   "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
   "fleet.send.cargoNone": "Aucun ici : il en faudrait {n}",

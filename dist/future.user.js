@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.8
+// @version      1.25.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2898,6 +2898,7 @@
     "fleet.send.large": "CP",
     "fleet.send.pathfinder": "Path",
     "fleet.send.recycler": "Rici",
+    "fleet.send.probe": "Sonda",
     "fleet.send.cargoWith": "Prepara con",
     "fleet.send.cargoHint": "accendi una o più navi: la prima si usa per prima, le altre coprono il resto; ogni clic riprepara la flotta (destinazione, missione, carico)",
     "fleet.send.cargoNone": "Nessuna qui: ne servirebbero {n}",
@@ -4360,6 +4361,7 @@
     "fleet.send.large": "LC",
     "fleet.send.pathfinder": "PF",
     "fleet.send.recycler": "Rec",
+    "fleet.send.probe": "Probe",
     "fleet.send.cargoWith": "Prepare with",
     "fleet.send.cargoHint": "light one or more ships: the first is used first, the others cover the rest; each click prepares the fleet again (destination, mission, cargo)",
     "fleet.send.cargoNone": "None here: it would take {n}",
@@ -5822,6 +5824,7 @@
     "fleet.send.large": "GT",
     "fleet.send.pathfinder": "Écl",
     "fleet.send.recycler": "Rec",
+    "fleet.send.probe": "Sonde",
     "fleet.send.cargoWith": "Préparer avec",
     "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
     "fleet.send.cargoNone": "Aucun ici : il en faudrait {n}",
@@ -7284,6 +7287,7 @@
     "fleet.send.large": "GT",
     "fleet.send.pathfinder": "PF",
     "fleet.send.recycler": "Rec",
+    "fleet.send.probe": "Spio",
     "fleet.send.cargoWith": "Vorbereiten mit",
     "fleet.send.cargoHint": "ein oder mehrere Schiffe einschalten: das erste wird zuerst genutzt, die anderen decken den Rest; jeder Klick bereitet die Flotte neu vor (Ziel, Auftrag, Ladung)",
     "fleet.send.cargoNone": "Keines hier: es bräuchte {n}",
@@ -16530,6 +16534,7 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fcl b { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: calc(3px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.8); font-size: 10px; line-height: 14px; }
 .fut-fcl .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(8, 13, 20, 0.82); color: var(--hi); font-size: 10px; line-height: 13px; text-align: center; }
 .fut-fcl .n:empty { display: none; }
+.fut-fcl[hidden] { display: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fcl:hover { border-color: var(--accent); } }
 .fut-fcl:hover .pic { opacity: 1; }
 .fut-fcl.short .n { color: var(--neg); }
@@ -18477,8 +18482,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const b = o.bodies.find((x) => x.coords === `${r.galaxy}:${r.system}:${r.position}`);
     return { ...r, name: b?.name };
   }
-  var SEND_CARGO = [202, 203, 219, 209];
-  var SEND_SHORT = { 202: "fleet.send.small", 203: "fleet.send.large", 219: "fleet.send.pathfinder", 209: "fleet.send.recycler" };
+  var SEND_CARGO = [202, 203, 219, 209, 210];
+  var SEND_SHORT = { 202: "fleet.send.small", 203: "fleet.send.large", 219: "fleet.send.pathfinder", 209: "fleet.send.recycler", 210: "fleet.send.probe" };
+  var SEND_IF_HOLD = /* @__PURE__ */ new Set([210]);
   function sendPanel(o, peek, onCargo, onTarget) {
     const { doc, t } = o;
     const settings = loadSettings(o.store);
@@ -18629,6 +18635,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       b.append(pic, el5(doc, "b", "", short), n);
       if (place3 >= 0) b.append(el5(doc, "i", "ord", String(place3 + 1)));
       counts2.set(id, n);
+      if (SEND_IF_HOLD.has(id)) b.hidden = true;
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
       b.addEventListener("click", (e) => {
         e.preventDefault();
@@ -18648,6 +18655,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const stock2 = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacity(fd, id) }));
       const mix = cargoMix(amount, lit, stock2);
       for (const [id, n] of counts2) {
+        if (SEND_IF_HOLD.has(id) && n.parentElement) n.parentElement.hidden = !(stock2.find((x) => x.id === id)?.capacity ?? 0);
         const here = have[String(id)] ?? 0;
         const alone = cargoMix(amount, [id], stock2);
         const going = lit.includes(id) ? mix.ships[id] ?? 0 : alone.ships[id] ?? 0;

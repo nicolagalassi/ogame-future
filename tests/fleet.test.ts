@@ -994,7 +994,7 @@ describe('plain Trasporto / Schiera', () => {
     [...doc.querySelectorAll<HTMLButtonElement>('.fut-fmenu .fut-fbtn')].find((b) => b.getAttribute('aria-label')?.startsWith('Colonia ('))!.click();
     expect(saved().sendTarget).toEqual({ galaxy: 5, system: 186, position: 8, type: 3 });
     // Small and large cargo, pathfinder, recycler.
-    expect([...doc.querySelectorAll<HTMLElement>('.fut-fcl')].map((b) => b.dataset.ship)).toEqual(['202', '203', '219', '209']);
+    expect([...doc.querySelectorAll<HTMLElement>('.fut-fcl')].filter((b) => !b.hidden).map((b) => b.dataset.ship)).toEqual(['202', '203', '219', '209']);
     // Pressed again: off, panel gone, what was typed is kept.
     tTile().click();
     expect(doc.querySelector('.fut-fsend')).toBeNull();
@@ -1863,6 +1863,44 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     await tick();
     expect(fd.selected).toEqual({});
     expect(doc.querySelectorAll('.fut-fcl .ord')).toHaveLength(0);
+    delete win.fleetDispatcher;
+  });
+
+  it('the espionage probe is a cargo tile only where probes have a hold (issue 360)', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const shown = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('.fut-fcl')].filter((b) => !b.hidden).map((b) => b.dataset.ship);
+    // Probes that carry nothing (the default dispatcher: capacity 0): no tile.
+    const plain = page();
+    win.fleetDispatcher = fakeDispatcher();
+    renderFleetTools({ doc: plain, store: new Store(new MemoryStore(), 'noprobe'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    plain.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    await tick();
+    expect(shown(plain)).toEqual(['202', '203', '219', '209']);
+    // Probes with a hold: the fifth tile, last, and lit it prepares the fleet with as many probes as it takes.
+    const doc = page();
+    const fd = fakeDispatcher({
+      metalOnPlanet: 1_000,
+      crystalOnPlanet: 0,
+      deuteriumOnPlanet: 0,
+      fleetHelper: { shipsData: { 203: { cargoCapacity: 2_000 }, 202: { cargoCapacity: 500 }, 210: { cargoCapacity: 250 } } },
+      shipsOnPlanet: [{ id: 210, number: 10 }],
+    } as Partial<FleetDispatcher>);
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'probe');
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    await tick();
+    expect(shown(doc)).toEqual(['202', '203', '219', '209', '210']);
+    const probe = doc.querySelector<HTMLButtonElement>('.fut-fcl[data-ship="210"]')!;
+    expect(probe.querySelector('b')?.textContent).toBe('fleet.send.probe');
+    // 1.000 metal at 250 a probe.
+    expect(probe.querySelector('.n')?.textContent).toBe('×4');
+    probe.click();
+    await tick();
+    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendShips).toEqual([210]);
+    expect(fd.selected).toEqual({ 210: 4 });
+    expect(fd.mission).toBe(3);
     delete win.fleetDispatcher;
   });
 
