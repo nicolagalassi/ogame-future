@@ -251,6 +251,7 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
+.secret { -webkit-text-security: disc; }
 @media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
@@ -301,6 +302,21 @@ export function openSettings(o: SettingsOptions): void {
     if (cls) n.className = cls;
     if (text !== undefined) n.textContent = text;
     return n;
+  };
+  /**
+   * A key typed by the player (PTRE team key, OStats code): a text field masked by CSS, never type="password",
+   * which password managers take for a login and answer by filling the search with an email (issue 361).
+   * No capital, correction or spelling on phones: they would change the key.
+   */
+  const secretField = (label: string) => {
+    const input = el('input', 'field secret');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.spellcheck = false;
+    input.setAttribute('aria-label', label);
+    return input;
   };
   const style = el('style');
   style.textContent = WINDOW_SHEET + CSS + (o.rules ? RULES_CSS : '');
@@ -648,10 +664,7 @@ export function openSettings(o: SettingsOptions): void {
       box.append(open);
       rows.push(row(t('osync.account'), t('osync.offHint'), box));
       const pasteBox = el('span', 'control');
-      const input = el('input', 'field');
-      input.type = 'password';
-      input.autocomplete = 'off';
-      input.setAttribute('aria-label', t('osync.code'));
+      const input = secretField(t('osync.code'));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Enter') go.click();
@@ -717,11 +730,8 @@ export function openSettings(o: SettingsOptions): void {
       });
       box.append(shown, drop);
     } else {
-      const input = el('input', 'field');
-      input.type = 'password';
-      input.autocomplete = 'off';
+      const input = secretField(t('ptre.key'));
       input.placeholder = 'TM-XXXX-XXXX-XXXX-XXXX';
-      input.setAttribute('aria-label', t('ptre.key'));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Enter') save.click();
@@ -1174,6 +1184,7 @@ export function openSettings(o: SettingsOptions): void {
   close.addEventListener('click', () => closeSettings(doc));
   const search = el('input', 'search');
   search.type = 'search';
+  search.autocomplete = 'off';
   search.placeholder = t('settings.search');
   search.setAttribute('aria-label', t('settings.search'));
   search.addEventListener('keydown', (e) => e.stopPropagation());

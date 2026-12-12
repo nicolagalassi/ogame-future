@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.24.6
+// @version      1.24.7
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -19682,6 +19682,7 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
+.secret { -webkit-text-security: disc; }
 @media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
@@ -19726,6 +19727,16 @@ input.field { width: 190px; }
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
+    };
+    const secretField = (label) => {
+      const input = el9("input", "field secret");
+      input.type = "text";
+      input.autocomplete = "off";
+      input.setAttribute("autocapitalize", "off");
+      input.setAttribute("autocorrect", "off");
+      input.spellcheck = false;
+      input.setAttribute("aria-label", label);
+      return input;
     };
     const style = el9("style");
     style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
@@ -20027,10 +20038,7 @@ input.field { width: 190px; }
         box.append(open2);
         rows.push(row2(t("osync.account"), t("osync.offHint"), box));
         const pasteBox = el9("span", "control");
-        const input = el9("input", "field");
-        input.type = "password";
-        input.autocomplete = "off";
-        input.setAttribute("aria-label", t("osync.code"));
+        const input = secretField(t("osync.code"));
         input.addEventListener("keydown", (e) => {
           e.stopPropagation();
           if (e.key === "Enter") go2.click();
@@ -20090,11 +20098,8 @@ input.field { width: 190px; }
         });
         box.append(shown3, drop);
       } else {
-        const input = el9("input", "field");
-        input.type = "password";
-        input.autocomplete = "off";
+        const input = secretField(t("ptre.key"));
         input.placeholder = "TM-XXXX-XXXX-XXXX-XXXX";
-        input.setAttribute("aria-label", t("ptre.key"));
         input.addEventListener("keydown", (e) => {
           e.stopPropagation();
           if (e.key === "Enter") save.click();
@@ -20522,6 +20527,7 @@ input.field { width: 190px; }
     close.addEventListener("click", () => closeSettings(doc));
     const search = el9("input", "search");
     search.type = "search";
+    search.autocomplete = "off";
     search.placeholder = t("settings.search");
     search.setAttribute("aria-label", t("settings.search"));
     search.addEventListener("keydown", (e) => e.stopPropagation());
