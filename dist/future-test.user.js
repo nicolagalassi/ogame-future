@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.25.1
+// @version      1.25.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2440,7 +2440,7 @@
     "dash.orionNote": "Scanner e Centro controllo: i livelli si leggono dalla pagina Orion (scheda «Centro controllo»), aprila una volta su ogni pianeta.",
     "dash.moon": "Luna",
     "dash.minesHint": "In azzurro il livello più alto dell'account. Produzione dall'ultima lettura di accountInfo.",
-    "dash.lfHint": "Ogni pianeta mostra le proprie tecnologie attive: edifici della sua specie e, per ogni slot, la ricerca in uso. Le ricerche in corsivo sono stimate: apri la pagina Ricerca forme di vita del pianeta per leggerle esatte.",
+    "dash.lfHint": "In corsivo le ricerche stimate: apri Ricerca forme di vita del pianeta per leggerle esatte.",
     "dash.lfGuess": "Stimata: apri la pagina Ricerca forme di vita di questo pianeta per il dato esatto.",
     "dash.lfNone": "Nessun livello di questa specie nei dati del gioco.",
     "dash.lfBuildings": "Edifici",
@@ -3899,7 +3899,7 @@
     "dash.orionNote": "Scanner and Control centre: levels are read from the Orion page («Control centre» tab); open it once on each planet.",
     "dash.moon": "Moon",
     "dash.minesHint": "Highest level in the account in blue. Production from the last accountInfo reading.",
-    "dash.lfHint": "Each planet shows its own active technologies: buildings of its species and, per slot, the research in use. Italic research is a guess: open the planet's Lifeform Research page to read it exactly.",
+    "dash.lfHint": "Italic research is a guess: open the planet's Lifeform Research page to read it exactly.",
     "dash.lfGuess": "Guess: open this planet's Lifeform Research page for the exact data.",
     "dash.lfNone": "No level of this species in the game data.",
     "dash.lfBuildings": "Buildings",
@@ -5358,7 +5358,7 @@
     "dash.orionNote": "Scanner et Centre de contrôle : les niveaux sont lus sur la page Orion (onglet « Centre de contrôle »), ouvrez-la une fois sur chaque planète.",
     "dash.moon": "Lune",
     "dash.minesHint": "En bleu, le niveau le plus haut du compte. Production depuis la dernière lecture d'accountInfo.",
-    "dash.lfHint": "Chaque planète montre ses propres technologies actives : bâtiments de son espèce et, par emplacement, la recherche utilisée. Les recherches en italique sont estimées : ouvrez la page Recherche formes de vie de la planète pour les lire exactement.",
+    "dash.lfHint": "Les recherches en italique sont estimées : ouvrez la page Recherche formes de vie de la planète pour les lire exactement.",
     "dash.lfGuess": "Estimation : ouvrez la page Recherche formes de vie de cette planète pour la donnée exacte.",
     "dash.lfNone": "Aucun niveau de cette espèce dans les données du jeu.",
     "dash.lfBuildings": "Bâtiments",
@@ -6817,7 +6817,7 @@
     "dash.orionNote": "Scanner und Kontrollzentrum: Die Stufen werden auf der Orion-Seite gelesen (Reiter „Kontrollzentrum“); einmal auf jedem Planeten öffnen.",
     "dash.moon": "Mond",
     "dash.minesHint": "Blau: höchste Stufe im Account. Produktion aus der letzten accountInfo-Abfrage.",
-    "dash.lfHint": "Jeder Planet zeigt seine eigenen aktiven Technologien: Gebäude seiner Spezies und je Slot die genutzte Forschung. Kursive Forschung ist geschätzt: öffne die Lebensform-Forschungsseite des Planeten für den genauen Wert.",
+    "dash.lfHint": "Kursive Forschung ist geschätzt: öffne die Lebensform-Forschungsseite des Planeten für den genauen Wert.",
     "dash.lfGuess": "Schätzung: öffne die Lebensform-Forschungsseite dieses Planeten für den genauen Wert.",
     "dash.lfNone": "Keine Stufe dieser Spezies in den Spieldaten.",
     "dash.lfBuildings": "Gebäude",
