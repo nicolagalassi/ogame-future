@@ -84,13 +84,14 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.25.1
+## Note di rilascio: dalla 1.19.5 alla 1.25.2
 
 ### Italiano
 
 **Interfaccia**
 - Meno scritte inutili per giocare: via i sottotitoli del diario, di Orion e delle Impostazioni, la nota sotto il Totale
-  e le frasi «l'invio resta un tuo clic», «le modifiche valgono subito», «solo calcolo».
+  e le frasi «l'invio resta un tuo clic», «le modifiche valgono subito», «solo calcolo». Nella plancia, sopra le
+  forme di vita resta solo la nota sulle ricerche in corsivo.
 
 **Invio flotta**
 - Metallo, cristallo e deuterio stanno in colonna; «Tutto» è un'icona, accanto al deuterio con la gomma. I campi hanno
