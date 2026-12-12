@@ -104,17 +104,21 @@ Developer Hub: https://addons.mozilla.org/developers/ (gratis, account Mozilla).
   `authenticationInfo` (la team key PTRE). Firefox li mostra all'installazione; la scheda AMO li riprende da lì.
 - Niente pubblicazione differita come su Chrome: approvata la versione, va online.
 
-**Riassunto** (max 250 caratteri):
+**Lingue della scheda** (2026-12-12): la scheda è nata con lingua principale italiano ma con i testi inglesi. Va
+divisa in due: English (US) con riassunto e descrizione inglesi, Italiano con quelli italiani; poi la lingua principale
+può passare all'inglese. Le note di rilascio le manda il workflow in tutte e due (`it` e `en-US`).
+
+**Riassunto** (max 250 caratteri; inglese, poi italiano):
 
 ```text
 Plan and grow your OGame account inside the game's pages: plan, ROI, board, planet menu, fleet, journal, Orion. No automation: you always press Send yourself.
 ```
 
-**Note di versione** (prima pubblicazione; dalle successive, il changelog della versione):
-
 ```text
-First release on Firefox Add-ons (same code as the Future for OGame userscript 1.19.2).
+Pianifica e fai crescere il tuo account OGame dentro le pagine del gioco: piano, ROI, plancia, menu pianeti, flotta, diario, Orion. Niente automazione: l'invio lo premi sempre tu.
 ```
+
+**Note di versione:** dalla prima versione dopo la 1.19.2 le manda il workflow, da `docs/RELEASE.md`.
 
 **Informativa privacy** (AMO la vuole come testo; versione dell'estensione di `docs/PRIVACY.md`, da tenere allineata):
 
