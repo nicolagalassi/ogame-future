@@ -587,7 +587,7 @@ describe('card view', () => {
     expect(res.querySelector('.fut-pill')).toBeNull();
     expect(res.querySelector('.fut-msg-b .fut-r svg')).not.toBeNull();
     expect(res.querySelector('.fut-msg-val')?.textContent).toContain('MSU');
-    expect(res.querySelector('.fut-msg')?.textContent).not.toMatch(/enorme/);
+    expect(res.querySelector('.fut-msg')?.textContent).not.toMatch(/epica/i);
   });
 });
 
@@ -624,6 +624,21 @@ describe('journal as a statement', () => {
     expect(root.querySelector('.col.on')).not.toBeNull();
     root.querySelector<HTMLButtonElement>('.card-head .act')!.click();
     expect(outs()).toEqual(['Risorse', 'Ritardo', 'Niente']);
+    closeJournal(document);
+  });
+
+  it('names the sizes as rarities, each with its share of the expeditions that have one', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'jr-rar');
+    const now = at(11, 22);
+    const sized = (when: number, size: number, result = 'resource') => ({ ...(entry(when, { metal: 1 }, result) as object), size }) as never;
+    // Three common, one rare; «Niente» has no size and stays out of the shares.
+    store.set(JOURNAL_KEY, { a: sized(at(11, 9), 2), b: sized(at(11, 10), 2), c: sized(at(11, 11), 2), d: sized(at(11, 12), 1), e: sized(at(11, 13), -1, 'nothing') });
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now, locale: 'it', t });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const sizes = [...root.querySelectorAll('.sizes .sz')].map((n) => n.textContent);
+    expect(sizes).toEqual(['Comune 375,0%', 'Rara 125,0%', 'Epica 00,0%']);
     closeJournal(document);
   });
 });
