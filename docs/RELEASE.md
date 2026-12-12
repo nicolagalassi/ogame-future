@@ -40,6 +40,7 @@ la console non ha righe `[Future]`.
   - [ ] Metallo, cristallo e deuterio in colonna, «Tutto» e la gomma accanto al deuterio.
   - [ ] Cargo che mancano in rosso, con il numero breve sopra 100 000.
   - [ ] Un pianeta senza navi: la barra c'è comunque, e c'è Salta.
+  - [ ] Trasporto: la casella Sonda c'è solo in un universo con le sonde da carico.
   - [ ] Spedizione con poca stiva: anello rosso e targhetta «mancano N».
 - [ ] **Flotta, pagina 2**: l'etichetta della riserva risorse sta sull'immagine e non manda a capo i pulsanti del gioco;
       con poca stiva c'è la riga rossa sopra «Invia flotta».
@@ -83,7 +84,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.24.8
+## Note di rilascio: dalla 1.19.5 alla 1.25.0
 
 ### Italiano
 
@@ -94,6 +95,7 @@ la console non ha righe `[Future]`.
 - Una nave da carico che qui manca o non basta mostra in rosso quante ne servirebbero; sopra 100 000 il numero è in
   forma breve (829,8k).
 - Su un pianeta senza navi c'è comunque tutta la barra, con Salta per passare al corpo dopo.
+- Trasporto e Schiera: negli universi dove le sonde spia hanno la stiva, tra le navi da carico c'è anche la Sonda.
 - Spedizione con poca stiva: la casella Stiva, i cargo e la nave della spedizione si colorano di rosso, con quanti cargo
   mancano. A pagina 2 una riga lo ripete sopra «Invia flotta». È solo un avviso: l'invio resta libero.
 - A pagina 2 l'etichetta della riserva risorse non manda più a capo i pulsanti del gioco.
@@ -152,7 +154,7 @@ la console non ha righe `[Future]`.
 ### English (stores)
 
 ```text
-Fleet: metal, crystal and deuterium in one column; ships on two rows; missing cargo ships shown in red, short numbers above 100,000; the full bar also on a body without ships; a red warning when an expedition's cargo space is short (the send stays free); the resource reserve label no longer pushes the game's buttons onto a new line.
+Fleet: metal, crystal and deuterium in one column; ships on two rows; missing cargo ships shown in red, short numbers above 100,000; the full bar also on a body without ships; in universes where espionage probes have a hold, the probe is one of the cargo ships for Transport and Deploy; a red warning when an expedition's cargo space is short (the send stays free); the resource reserve label no longer pushes the game's buttons onto a new line.
 Messages: new message cards (value first, mission colours, an icon per message type), "Just read" in the same style, your share of raids and recycling done with others, spy table cleanup from page 1, the game's API button kept on debris reports.
 Galaxy: the debris field shows its resources and recyclers; a click presses the game's own "Recycle". The Fleet button is back on the touch bar.
 Journal and Orion: raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed, how rare each anomaly type is (with a "rarity" sort), a compact three-row box on missions in progress; anomalies already collected no longer stay in the lithium planning when the missions overview is empty.

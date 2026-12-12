@@ -235,6 +235,7 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 .fut-fcl b { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: calc(3px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.8); font-size: 10px; line-height: 14px; }
 .fut-fcl .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(8, 13, 20, 0.82); color: var(--hi); font-size: 10px; line-height: 13px; text-align: center; }
 .fut-fcl .n:empty { display: none; }
+.fut-fcl[hidden] { display: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fcl:hover { border-color: var(--accent); } }
 .fut-fcl:hover .pic { opacity: 1; }
 .fut-fcl.short .n { color: var(--neg); }

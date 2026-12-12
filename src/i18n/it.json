@@ -836,6 +836,7 @@
   "fleet.send.large": "CP",
   "fleet.send.pathfinder": "Path",
   "fleet.send.recycler": "Rici",
+  "fleet.send.probe": "Sonda",
   "fleet.send.cargoWith": "Prepara con",
   "fleet.send.cargoHint": "accendi una o più navi: la prima si usa per prima, le altre coprono il resto; ogni clic riprepara la flotta (destinazione, missione, carico)",
   "fleet.send.cargoNone": "Nessuna qui: ne servirebbero {n}",

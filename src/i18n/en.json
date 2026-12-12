@@ -836,6 +836,7 @@
   "fleet.send.large": "LC",
   "fleet.send.pathfinder": "PF",
   "fleet.send.recycler": "Rec",
+  "fleet.send.probe": "Probe",
   "fleet.send.cargoWith": "Prepare with",
   "fleet.send.cargoHint": "light one or more ships: the first is used first, the others cover the rest; each click prepares the fleet again (destination, mission, cargo)",
   "fleet.send.cargoNone": "None here: it would take {n}",

@@ -635,9 +635,14 @@ function sendTargetOf(o: FleetOptions, t: SendTarget | null, origin: { galaxy: n
   return { ...r, name: b?.name };
 }
 
-/** Cargo tiles of Trasporto / Schiera: small and large cargo, pathfinder, recycler (Nicola, 2026-11-29). */
-const SEND_CARGO = [202, 203, 219, 209] as const;
-const SEND_SHORT: Record<number, string> = { 202: 'fleet.send.small', 203: 'fleet.send.large', 219: 'fleet.send.pathfinder', 209: 'fleet.send.recycler' };
+/**
+ * Cargo tiles of Trasporto / Schiera: small and large cargo, pathfinder, recycler (Nicola, 2026-11-29), and the
+ * espionage probe, shown only in the universes where probes have a hold (issue 360).
+ */
+const SEND_CARGO = [202, 203, 219, 209, 210] as const;
+const SEND_SHORT: Record<number, string> = { 202: 'fleet.send.small', 203: 'fleet.send.large', 219: 'fleet.send.pathfinder', 209: 'fleet.send.recycler', 210: 'fleet.send.probe' };
+/** Tiles that only show when the ship carries something here (the game's ship data, read when the page is ready). */
+const SEND_IF_HOLD = new Set<number>([210]);
 
 /**
  * Page 1 panel of the plain Trasporto / Schiera, shown while one of the two is on: where to
@@ -814,6 +819,8 @@ function sendPanel(
     // Its place in the mix, when lit.
     if (place >= 0) b.append(el(doc, 'i', 'ord', String(place + 1)));
     counts.set(id, n);
+    // Hidden until the game's data says this ship has a hold.
+    if (SEND_IF_HOLD.has(id)) b.hidden = true;
     peek(b, `${short} · ${full}`, t('fleet.send.cargoHint'));
     b.addEventListener('click', (e) => {
       e.preventDefault();
@@ -833,6 +840,7 @@ function sendPanel(
     const stock = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacityOf(fd, id) }));
     const mix = cargoMix(amount, lit, stock);
     for (const [id, n] of counts) {
+      if (SEND_IF_HOLD.has(id) && n.parentElement) n.parentElement.hidden = !(stock.find((x) => x.id === id)?.capacity ?? 0);
       const here = have[String(id)] ?? 0;
       const alone = cargoMix(amount, [id], stock);
       const going = lit.includes(id) ? (mix.ships[id] ?? 0) : (alone.ships[id] ?? 0);
