@@ -331,6 +331,8 @@
   "exp.deepBack": "Retour au journal",
   "exp.deepByOutcome": "Rareté par résultat",
   "exp.deepOutcome": "Résultat",
+  "exp.deepReturn": "Avances et retards",
+  "exp.deepFight": "Pirates et aliens",
   "exp.deepAvg": "Moyenne par découverte",
   "exp.deepItems": "Objets trouvés",
   "exp.deepEmpty": "Aucune expédition avec une rareté sur cette période.",

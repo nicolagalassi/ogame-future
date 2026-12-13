@@ -331,6 +331,8 @@
   "exp.deepBack": "Zurück zum Tagebuch",
   "exp.deepByOutcome": "Seltenheit nach Ergebnis",
   "exp.deepOutcome": "Ergebnis",
+  "exp.deepReturn": "Früher und später zurück",
+  "exp.deepFight": "Piraten und Aliens",
   "exp.deepAvg": "Durchschnitt pro Fund",
   "exp.deepItems": "Gefundene Gegenstände",
   "exp.deepEmpty": "Keine Expedition mit Seltenheit in diesem Zeitraum.",

@@ -421,16 +421,45 @@ th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
 /* Expeditions in depth: the rarity columns in their colours, each count with its share of the row under it. */
-.deep th[class*="rar-"] { color: var(--rar); }
-.deep td b { font-weight: 500; color: var(--text); }
-.deep td small { display: block; font-size: 10px; color: var(--muted); }
-.deep td.nil { color: var(--faint); }
-/* The same columns in every table of the page: the name, then common, rare, epic and the total. */
-.deep table { table-layout: fixed; }
-.deep th:first-child { width: 36%; }
-.deep td .gi { vertical-align: -2px; }
-.deep tr.sub td:first-child { padding-left: 16px; color: var(--muted); }
-.deep tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; }
+/* In depth: two tables with the same columns (the name, then common, rare, epic and the total). Each outcome is a
+   block with a line above it; what it splits into hangs from it on a tree line, smaller; the total closes the table. */
+.deep table.rt { table-layout: fixed; }
+.deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
+.deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
+.deep .rt th:first-child { width: 34%; }
+.deep .rt td { padding: 7px 6px; font-size: 13px; color: var(--text); }
+.deep .rt td:first-child { font-weight: 500; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+.deep .rt td b { font-weight: 500; }
+.deep .rt td small { display: inline-block; min-width: 48px; text-align: right; font-size: 11px; color: var(--label); }
+.deep .rt td.nil, .deep .rt tr.sub td.nil { color: var(--faint); }
+/* A missing count: the dash stands where the count would, left of the share. */
+.deep .rt td.nil.pc { padding-right: 54px; }
+.deep .rt td .gi { vertical-align: -2px; }
+.deep .gi.r-metal { color: var(--m); } .deep .gi.r-crystal { color: var(--c); } .deep .gi.r-deuterium { color: var(--d); } .deep .gi.r-darkMatter { color: var(--dm); }
+.deep .rt td.hi { font-weight: 500; }
+.deep .rt tbody { border-top: 1px solid var(--line-strong); }
+.deep .rt tbody td { border-bottom: 0; }
+.deep .rt tr.sub td { padding-top: 3px; padding-bottom: 3px; font-size: 12px; color: var(--text-2); }
+.deep .rt tr.sub td:first-child { position: relative; padding-left: 30px; font-weight: 400; color: var(--text-2); }
+.deep .rt tr.sub td:first-child::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; border-left: 1px solid var(--line-hover); }
+.deep .rt tr.sub td:first-child::after { content: ""; position: absolute; left: 12px; top: 50%; width: 10px; border-top: 1px solid var(--line-hover); }
+.deep .rt tr.sub:last-child td { padding-bottom: 8px; }
+/* The last one has 5px more below it, so its middle sits 2.5px above the cell's. */
+.deep .rt tr.sub:last-child td:first-child::before { bottom: calc(50% + 2.5px); }
+.deep .rt tr.sub:last-child td:first-child::after { top: calc(50% - 2.5px); }
+.deep .rt tbody.sum { border-top: 2px solid var(--line-hover); }
+.deep .rt tr.sum td { padding: 9px 6px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.deep .rt tr.sum td b { font-weight: 600; }
+.deep .rt > tr td { border-bottom: 1px solid var(--line-soft); }
+/* Narrow: the share goes under its count, the name column a little narrower. */
+@container (max-width: 640px) {
+  .deep .rt th:first-child { width: 30%; }
+  .deep .rt td small { display: block; min-width: 0; }
+  .deep .rt td.nil.pc { padding-right: 6px; }
+  .deep .rt tr.sub td:first-child { padding-left: 20px; }
+  .deep .rt tr.sub td:first-child::before, .deep .rt tr.sub td:first-child::after { left: 6px; }
+  .deep .rt tr.sub td:first-child::after { width: 8px; }
+}
 .deep-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
 /* Totale tab: the net, then its sources in equal columns, each figure on the same baseline. */
 .total-top { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(var(--n) * 130px)); align-items: end; gap: 12px 28px; }

@@ -331,6 +331,8 @@
   "exp.deepBack": "Back to journal",
   "exp.deepByOutcome": "Rarity by outcome",
   "exp.deepOutcome": "Outcome",
+  "exp.deepReturn": "Early and late returns",
+  "exp.deepFight": "Pirates and aliens",
   "exp.deepAvg": "Average per find",
   "exp.deepItems": "Items found",
   "exp.deepEmpty": "No expedition with a rarity in this period.",

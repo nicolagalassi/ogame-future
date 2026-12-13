@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.26.0
+// @version      1.26.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2357,7 +2357,7 @@
     "msg.out.ship": "Navi",
     "msg.out.nothing": "Niente",
     "msg.out.trader": "Mercante",
-    "msg.out.item": "Oggetto",
+    "msg.out.item": "Item",
     "msg.out.blackhole": "Buco nero",
     "msg.out.early": "Rientro anticipato",
     "msg.out.late": "Ritardo",
@@ -2427,8 +2427,10 @@
     "exp.deepBack": "Torna al diario",
     "exp.deepByOutcome": "Rarità per esito",
     "exp.deepOutcome": "Esito",
+    "exp.deepReturn": "Anticipi e ritardi",
+    "exp.deepFight": "Pirati e alieni",
     "exp.deepAvg": "Media per ritrovamento",
-    "exp.deepItems": "Oggetti trovati",
+    "exp.deepItems": "Item trovati",
     "exp.deepEmpty": "Nessuna spedizione con rarità in questo periodo.",
     "exp.deepUnsized": "{n} spedizioni senza rarità restano fuori: giorni importati o rapporti senza taglia.",
     "exp.byDay": "Giorno per giorno",
@@ -3895,6 +3897,8 @@
     "exp.deepBack": "Back to journal",
     "exp.deepByOutcome": "Rarity by outcome",
     "exp.deepOutcome": "Outcome",
+    "exp.deepReturn": "Early and late returns",
+    "exp.deepFight": "Pirates and aliens",
     "exp.deepAvg": "Average per find",
     "exp.deepItems": "Items found",
     "exp.deepEmpty": "No expedition with a rarity in this period.",
@@ -5363,6 +5367,8 @@
     "exp.deepBack": "Retour au journal",
     "exp.deepByOutcome": "Rareté par résultat",
     "exp.deepOutcome": "Résultat",
+    "exp.deepReturn": "Avances et retards",
+    "exp.deepFight": "Pirates et aliens",
     "exp.deepAvg": "Moyenne par découverte",
     "exp.deepItems": "Objets trouvés",
     "exp.deepEmpty": "Aucune expédition avec une rareté sur cette période.",
@@ -6831,6 +6837,8 @@
     "exp.deepBack": "Zurück zum Tagebuch",
     "exp.deepByOutcome": "Seltenheit nach Ergebnis",
     "exp.deepOutcome": "Ergebnis",
+    "exp.deepReturn": "Früher und später zurück",
+    "exp.deepFight": "Piraten und Aliens",
     "exp.deepAvg": "Durchschnitt pro Fund",
     "exp.deepItems": "Gefundene Gegenstände",
     "exp.deepEmpty": "Keine Expedition mit Seltenheit in diesem Zeitraum.",
@@ -14341,15 +14349,40 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
-.deep th[class*="rar-"] { color: var(--rar); }
-.deep td b { font-weight: 500; color: var(--text); }
-.deep td small { display: block; font-size: 10px; color: var(--muted); }
-.deep td.nil { color: var(--faint); }
-.deep table { table-layout: fixed; }
-.deep th:first-child { width: 36%; }
-.deep td .gi { vertical-align: -2px; }
-.deep tr.sub td:first-child { padding-left: 16px; color: var(--muted); }
-.deep tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; }
+.deep table.rt { table-layout: fixed; }
+.deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
+.deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
+.deep .rt th:first-child { width: 34%; }
+.deep .rt td { padding: 7px 6px; font-size: 13px; color: var(--text); }
+.deep .rt td:first-child { font-weight: 500; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+.deep .rt td b { font-weight: 500; }
+.deep .rt td small { display: inline-block; min-width: 48px; text-align: right; font-size: 11px; color: var(--label); }
+.deep .rt td.nil, .deep .rt tr.sub td.nil { color: var(--faint); }
+.deep .rt td.nil.pc { padding-right: 54px; }
+.deep .rt td .gi { vertical-align: -2px; }
+.deep .gi.r-metal { color: var(--m); } .deep .gi.r-crystal { color: var(--c); } .deep .gi.r-deuterium { color: var(--d); } .deep .gi.r-darkMatter { color: var(--dm); }
+.deep .rt td.hi { font-weight: 500; }
+.deep .rt tbody { border-top: 1px solid var(--line-strong); }
+.deep .rt tbody td { border-bottom: 0; }
+.deep .rt tr.sub td { padding-top: 3px; padding-bottom: 3px; font-size: 12px; color: var(--text-2); }
+.deep .rt tr.sub td:first-child { position: relative; padding-left: 30px; font-weight: 400; color: var(--text-2); }
+.deep .rt tr.sub td:first-child::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; border-left: 1px solid var(--line-hover); }
+.deep .rt tr.sub td:first-child::after { content: ""; position: absolute; left: 12px; top: 50%; width: 10px; border-top: 1px solid var(--line-hover); }
+.deep .rt tr.sub:last-child td { padding-bottom: 8px; }
+.deep .rt tr.sub:last-child td:first-child::before { bottom: calc(50% + 2.5px); }
+.deep .rt tr.sub:last-child td:first-child::after { top: calc(50% - 2.5px); }
+.deep .rt tbody.sum { border-top: 2px solid var(--line-hover); }
+.deep .rt tr.sum td { padding: 9px 6px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.deep .rt tr.sum td b { font-weight: 600; }
+.deep .rt > tr td { border-bottom: 1px solid var(--line-soft); }
+@container (max-width: 640px) {
+  .deep .rt th:first-child { width: 30%; }
+  .deep .rt td small { display: block; min-width: 0; }
+  .deep .rt td.nil.pc { padding-right: 6px; }
+  .deep .rt tr.sub td:first-child { padding-left: 20px; }
+  .deep .rt tr.sub td:first-child::before, .deep .rt tr.sub td:first-child::after { left: 6px; }
+  .deep .rt tr.sub td:first-child::after { width: 8px; }
+}
 .deep-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
 .total-top { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(var(--n) * 130px)); align-items: end; gap: 12px 28px; }
 .total-parts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
@@ -26124,7 +26157,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       };
       const named = (label, res) => {
         const c = h6("td");
-        if (res) c.append(svg2(resIconSvg(res, 13)), " ");
+        if (res) {
+          const ic = svg2(resIconSvg(res, 13));
+          ic.classList.add(`r-${res}`);
+          c.append(ic, " ");
+        }
         c.append(label);
         return c;
       };
@@ -26133,7 +26170,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         tr.append(cell);
         const all2 = sum(n);
         for (const i of SIZES2) {
-          const td = h6("td", n[i] ? "" : "nil");
+          const td = h6("td", n[i] ? "" : "nil pc");
           if (n[i]) td.append(h6("b", "", n[i].toLocaleString(locale)), h6("small", "", pct(n[i] / all2)));
           else td.textContent = "—";
           tr.append(td);
@@ -26141,22 +26178,40 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         tr.append(h6("td", "hi", all2.toLocaleString(locale)));
         return tr;
       };
-      const rows = ORDER.filter((k) => b.outcomes[k] && sum(b.outcomes[k].n));
-      if (!rows.length) card.append(h6("p", "empty", t("exp.deepEmpty")));
+      const has = (k) => !!b.outcomes[k] && sum(b.outcomes[k].n) > 0;
+      const GROUPS = { early: ["exp.deepReturn", ["early", "late"]], pirate: ["exp.deepFight", ["pirate", "alien"]] };
+      const inGroup = new Set(Object.values(GROUPS).flatMap(([, ks]) => ks));
+      const blocks = [];
+      for (const k of ORDER) {
+        const group = GROUPS[k];
+        if (group) {
+          const ks = group[1].filter(has);
+          if (!ks.length) continue;
+          const n = [0, 1, 2].map((i) => ks.reduce((a, x) => a + b.outcomes[x].n[i], 0));
+          blocks.push({ label: t(group[0]), n, subs: ks.map((x) => [t(`msg.out.${x}`), b.outcomes[x].n]) });
+        } else if (!inGroup.has(k) && has(k)) {
+          const subs = k !== "resource" ? [] : ["metal", "crystal", "deuterium"].filter((r) => sum(b.res[r].n)).map((r) => [t(`msg.res.${r}`), b.res[r].n, r]);
+          blocks.push({ label: t(`msg.out.${k}`), n: [...b.outcomes[k].n], subs });
+        }
+      }
+      if (!blocks.length) card.append(h6("p", "empty", t("exp.deepEmpty")));
       else {
         card.append(h6("h4", "", t("exp.deepByOutcome")));
-        const table = h6("table");
-        table.append(rarityHead(t("exp.deepOutcome")));
+        const table = h6("table", "rt");
+        const thead = h6("thead");
+        thead.append(rarityHead(t("exp.deepOutcome")));
+        table.append(thead);
         const totals2 = [0, 0, 0];
-        for (const k of rows) {
-          const n = b.outcomes[k].n;
+        for (const { label, n, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
-          table.append(countRow(named(t(`msg.out.${k}`)), n));
-          if (k === "resource") {
-            for (const r of ["metal", "crystal", "deuterium"]) if (sum(b.res[r].n)) table.append(countRow(named(t(`msg.res.${r}`), r), b.res[r].n, "sub"));
-          }
+          const body = h6("tbody");
+          body.append(countRow(named(label), n));
+          for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub"));
+          table.append(body);
         }
-        table.append(countRow(named(t("exp.kind.total")), totals2, "sum"));
+        const foot = h6("tbody", "sum");
+        foot.append(countRow(named(t("exp.kind.total")), totals2, "sum"));
+        table.append(foot);
         const scroll = h6("div", "scroll");
         scroll.append(table);
         card.append(scroll);
@@ -26170,8 +26225,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const shown3 = avgRows.filter(([, , r]) => r && sum(r.n));
         if (shown3.length) {
           card.append(h6("h4", "", t("exp.deepAvg")));
-          const avg = h6("table");
-          avg.append(rarityHead(""));
+          const avg = h6("table", "rt");
+          const avgHead = h6("thead");
+          avgHead.append(rarityHead(""));
+          avg.append(avgHead);
           for (const [label, res, r] of shown3) {
             const tr = h6("tr");
             tr.append(named(label, res));

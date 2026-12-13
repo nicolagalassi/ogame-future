@@ -152,7 +152,12 @@ export function openJournal(o: JournalOptions): void {
     };
     const named = (label: string, res?: 'metal' | 'crystal' | 'deuterium' | 'darkMatter') => {
       const c = h('td');
-      if (res) c.append(svg(resIconSvg(res, 13)), ' ');
+      if (res) {
+        // In the resource's own colour, as the game shows it.
+        const ic = svg(resIconSvg(res, 13));
+        ic.classList.add(`r-${res}`);
+        c.append(ic, ' ');
+      }
       c.append(label);
       return c;
     };
@@ -162,7 +167,7 @@ export function openJournal(o: JournalOptions): void {
       tr.append(cell);
       const all = sum(n);
       for (const i of SIZES) {
-        const td = h('td', n[i] ? '' : 'nil');
+        const td = h('td', n[i] ? '' : 'nil pc');
         if (n[i]) td.append(h('b', '', n[i]!.toLocaleString(locale)), h('small', '', pct(n[i]! / all)));
         else td.textContent = '—';
         tr.append(td);
@@ -170,20 +175,43 @@ export function openJournal(o: JournalOptions): void {
       tr.append(h('td', 'hi', all.toLocaleString(locale)));
       return tr;
     };
-    const rows = ORDER.filter((k) => b.outcomes[k] && sum(b.outcomes[k]!.n));
-    if (!rows.length) card.append(h('p', 'empty', t('exp.deepEmpty')));
+    const has = (k: Outcome) => !!b.outcomes[k] && sum(b.outcomes[k]!.n) > 0;
+    // Outcomes that are one thing to the player go in one row, each kept below it: early and late returns, pirates and aliens.
+    const GROUPS: Partial<Record<Outcome, [string, Outcome[]]>> = { early: ['exp.deepReturn', ['early', 'late']], pirate: ['exp.deepFight', ['pirate', 'alien']] };
+    const inGroup = new Set(Object.values(GROUPS).flatMap(([, ks]) => ks));
+    type Res3 = 'metal' | 'crystal' | 'deuterium';
+    // One block per row of the table: the row, then what it splits into.
+    const blocks: { label: string; n: number[]; subs: [string, readonly number[], Res3?][] }[] = [];
+    for (const k of ORDER) {
+      const group = GROUPS[k];
+      if (group) {
+        const ks = group[1].filter(has);
+        if (!ks.length) continue;
+        const n = [0, 1, 2].map((i) => ks.reduce((a, x) => a + b.outcomes[x]!.n[i]!, 0));
+        blocks.push({ label: t(group[0]), n, subs: ks.map((x): [string, readonly number[]] => [t(`msg.out.${x}`), b.outcomes[x]!.n]) });
+      } else if (!inGroup.has(k) && has(k)) {
+        const subs = k !== 'resource' ? [] : (['metal', 'crystal', 'deuterium'] as const).filter((r) => sum(b.res[r].n)).map((r): [string, readonly number[], Res3] => [t(`msg.res.${r}`), b.res[r].n, r]);
+        blocks.push({ label: t(`msg.out.${k}`), n: [...b.outcomes[k]!.n], subs });
+      }
+    }
+    if (!blocks.length) card.append(h('p', 'empty', t('exp.deepEmpty')));
     else {
       card.append(h('h4', '', t('exp.deepByOutcome')));
-      const table = h('table');
-      table.append(rarityHead(t('exp.deepOutcome')));
+      const table = h('table', 'rt');
+      const thead = h('thead');
+      thead.append(rarityHead(t('exp.deepOutcome')));
+      table.append(thead);
       const totals = [0, 0, 0];
-      for (const k of rows) {
-        const n = b.outcomes[k]!.n;
-        for (const i of SIZES) totals[i]! += n[i];
-        table.append(countRow(named(t(`msg.out.${k}`)), n));
-        if (k === 'resource') for (const r of ['metal', 'crystal', 'deuterium'] as const) if (sum(b.res[r].n)) table.append(countRow(named(t(`msg.res.${r}`), r), b.res[r].n, 'sub'));
+      for (const { label, n, subs } of blocks) {
+        for (const i of SIZES) totals[i]! += n[i]!;
+        const body = h('tbody');
+        body.append(countRow(named(label), n));
+        for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, 'sub'));
+        table.append(body);
       }
-      table.append(countRow(named(t('exp.kind.total')), totals, 'sum'));
+      const foot = h('tbody', 'sum');
+      foot.append(countRow(named(t('exp.kind.total')), totals, 'sum'));
+      table.append(foot);
       const scroll = h('div', 'scroll');
       scroll.append(table);
       card.append(scroll);
@@ -199,8 +227,10 @@ export function openJournal(o: JournalOptions): void {
       const shown = avgRows.filter(([, , r]) => r && sum(r.n));
       if (shown.length) {
         card.append(h('h4', '', t('exp.deepAvg')));
-        const avg = h('table');
-        avg.append(rarityHead(''));
+        const avg = h('table', 'rt');
+        const avgHead = h('thead');
+        avgHead.append(rarityHead(''));
+        avg.append(avgHead);
         for (const [label, res, r] of shown) {
           const tr = h('tr');
           tr.append(named(label, res));
