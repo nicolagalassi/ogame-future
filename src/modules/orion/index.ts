@@ -199,6 +199,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
 .fut-or-sum .fut-or-top > .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum .fut-or-top > .fut-or-off { color: var(--mute); }
+.fut-or-sum .fut-or-top > .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 /* The game's figures of a card (level, target, duration, waves, distance, type, cost) as Future's tiles:
    label on top, value under it, one tile per column. CSS only: the game's nodes, links and handlers stay. */
@@ -673,7 +675,11 @@ export function watchOrion(o: OrionOptions): void {
 
   // ---------- the missions under way, whole: what they are worth together ----------
   const missionsBox = (perHour: number): HTMLElement | null => {
-    const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+    const all = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+    // The missions switched off in the scanner's lithium list stay out of the gain and of the lithium spent too (issue 371).
+    const ignored = loadIgnored();
+    const read = all.filter((m) => !ignored[m.coords]);
+    const off = all.length - read.length;
     if (!read.length) return null;
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
@@ -700,6 +706,12 @@ export function watchOrion(o: OrionOptions): void {
     if (sum.unvalued) {
       const x = h(doc, 'span', 'fut-or-risk', t('orion.sumUnvalued', { n: sum.unvalued }));
       x.title = t('orion.sumUnvaluedHint');
+      top.append(x);
+    }
+    // Left out with the switch: said, so the count matches the cards below.
+    if (off) {
+      const x = h(doc, 'span', 'fut-or-off', t(off === 1 ? 'orion.sumOffOne' : 'orion.sumOff', { n: off }));
+      x.title = t('orion.sumOffHint');
       top.append(x);
     }
     box.append(top);

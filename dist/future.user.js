@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.26.1
+// @version      1.26.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3478,6 +3478,9 @@
     "orion.sumExtra": "di cui navi ≈{v} (stima)",
     "orion.sumUnvalued": "{n} con navi non stimate",
     "orion.sumUnvaluedHint": "Il tipo di anomalia non è ancora noto a Future: le sue navi restano fuori dal totale finché lo scanner non mostra una scheda dello stesso tipo con sole risorse.",
+    "orion.sumOffOne": "1 esclusa",
+    "orion.sumOff": "{n} escluse",
+    "orion.sumOffHint": "Tolte con l'interruttore nella lista del litio dello scanner: qui non contano.",
     "orion.sumApart": "manufatti ed esperienza a parte",
     "orion.sumHint": "Le ricompense possibili di tutte le missioni in corso, se riscatti ogni ondata. Navi stimate dal budget del tipo (75%); manufatti ed esperienza non hanno un valore MSU e restano a parte.",
     "orion.extraShort": "altre ricompense ≈{v}",
@@ -4948,6 +4951,9 @@
     "orion.sumExtra": "ships ≈{v} of it (estimate)",
     "orion.sumUnvalued": "{n} with ships not valued",
     "orion.sumUnvaluedHint": "Future does not know this anomaly type yet: its ships stay out of the total until the scanner shows a card of the same type with resources only.",
+    "orion.sumOffOne": "1 left out",
+    "orion.sumOff": "{n} left out",
+    "orion.sumOffHint": "Switched off in the scanner's lithium list: not counted here.",
     "orion.sumApart": "artefacts and XP apart",
     "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart.",
     "orion.extraShort": "other rewards ≈{v}",
@@ -6418,6 +6424,9 @@
     "orion.sumExtra": "dont vaisseaux ≈{v} (estimation)",
     "orion.sumUnvalued": "{n} avec vaisseaux non estimés",
     "orion.sumUnvaluedHint": "Future ne connaît pas encore ce type d'anomalie : ses vaisseaux restent hors du total jusqu'à ce que le scanner montre une carte du même type avec seulement des ressources.",
+    "orion.sumOffOne": "1 exclue",
+    "orion.sumOff": "{n} exclues",
+    "orion.sumOffHint": "Désactivées dans la liste du lithium du scanner : pas comptées ici.",
     "orion.sumApart": "artefacts et XP à part",
     "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part.",
     "orion.extraShort": "autres récompenses ≈{v}",
@@ -7888,6 +7897,9 @@
     "orion.sumExtra": "davon Schiffe ≈{v} (Schätzung)",
     "orion.sumUnvalued": "{n} mit nicht geschätzten Schiffen",
     "orion.sumUnvaluedHint": "Future kennt diesen Anomalietyp noch nicht: seine Schiffe bleiben aus der Summe, bis der Scanner eine Karte desselben Typs nur mit Rohstoffen zeigt.",
+    "orion.sumOffOne": "1 ausgenommen",
+    "orion.sumOff": "{n} ausgenommen",
+    "orion.sumOffHint": "In der Lithiumliste des Scanners ausgeschaltet: hier nicht gezählt.",
     "orion.sumApart": "Artefakte und XP extra",
     "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra.",
     "orion.extraShort": "andere Belohnungen ≈{v}",
@@ -27657,6 +27669,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
 .fut-or-sum .fut-or-top > .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum .fut-or-top > .fut-or-off { color: var(--mute); }
+.fut-or-sum .fut-or-top > .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
 .scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
@@ -28053,7 +28067,10 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       return label;
     };
     const missionsBox = (perHour) => {
-      const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+      const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+      const ignored = loadIgnored();
+      const read = all2.filter((m) => !ignored[m.coords]);
+      const off = all2.length - read.length;
       if (!read.length) return null;
       const mults = store.get(MULT_KEY, {});
       const shipOf = matcher(store, locale, t);
@@ -28076,6 +28093,11 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       if (sum.unvalued) {
         const x = h7(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
         x.title = t("orion.sumUnvaluedHint");
+        top.append(x);
+      }
+      if (off) {
+        const x = h7(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
+        x.title = t("orion.sumOffHint");
         top.append(x);
       }
       box.append(top);
