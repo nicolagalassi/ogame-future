@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, FOLD_KEY, type Rewards } from '../src/engines/orion';
+import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, FOLD_KEY, IGNORED_KEY, type Rewards } from '../src/engines/orion';
 import { parseSpan, readMissionCard, readRewards, rewardWords } from '../src/data/orion';
 import { watchOrion } from '../src/modules/orion';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -80,6 +80,20 @@ describe('orion page: total and order', () => {
     <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell"><span class="cellLabel">Costi della ricompensa</span><span class="rewardCostsValue" data-tooltip-title="${cost}">x<lithium-icon></lithium-icon></span></span></div>
     <div class="missionDetailsRow"><span class="cell possibleRewardsCell"><span class="possibleRewardsList">${rewards}</span></span></div></div>
     <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell rewardsCell"><span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span></span></div></div></div>`;
+
+  it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}
+      ${mission('2', 'Incontro alieno', '3:259:7', `${METAL('15.000.000')}${CRYSTAL('18.000.000')}`, '6.300.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't-ign');
+    store.set(IGNORED_KEY, { '3:256:10': true });
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const sum = document.querySelector('.fut-or-sum')!;
+    expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (1)');
+    expect([...sum.querySelectorAll('.fut-or-chips > .fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
+    // It says how many are left out, so the count matches the cards below.
+    expect(sum.querySelector('.fut-or-off')!.textContent).toBe('1 esclusa');
+  });
 
   it('sums the missions on the missions tab and orders the cards by the pick', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
