@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.26.2
+// @version      1.26.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2335,7 +2335,6 @@
     "fleetSim.scanAge": "Tempo dall'ultima scansione",
     "tech.packsShort": "{n} pacchetti",
     "tech.packs": "Vale {msu} MSU (3:2:1) = {n} Pacchetti Metallo. Un pacchetto vale un giorno di produzione di metallo dell'account: {day}.",
-    "tech.packsGapShort": "{n} pacchetti · ne mancano {m}",
     "tech.packsGap": "Mancano {msu} MSU sul pianeta = {m} pacchetti.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignora cibo",
@@ -3808,7 +3807,6 @@
     "fleetSim.scanAge": "Time since the last scan",
     "tech.packsShort": "{n} packages",
     "tech.packs": "Worth {msu} MSU (3:2:1) = {n} Metal Packages. One package is one day of the account's metal production: {day}.",
-    "tech.packsGapShort": "{n} packages · {m} missing",
     "tech.packsGap": "Missing on the planet: {msu} MSU = {m} packages.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignore food",
@@ -5281,7 +5279,6 @@
     "fleetSim.scanAge": "Temps depuis le dernier scan",
     "tech.packsShort": "{n} paquets",
     "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
-    "tech.packsGapShort": "{n} paquets · {m} manquants",
     "tech.packsGap": "Il manque {msu} MSU sur la planète = {m} paquets.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignorer la nourriture",
@@ -6754,7 +6751,6 @@
     "fleetSim.scanAge": "Zeit seit dem letzten Scan",
     "tech.packsShort": "{n} Pakete",
     "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
-    "tech.packsGapShort": "{n} Pakete · {m} fehlen",
     "tech.packsGap": "Auf dem Planeten fehlen {msu} MSU = {m} Pakete.",
     "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Nahrung ignorieren",
@@ -24798,7 +24794,7 @@ td.pos { color: var(--ok); }
 
   // src/modules/tech/style.ts
   var TECH_CSS = `
-#technologydetails, .fut-tp, .fut-tp-tools, .fut-tp-grid, .fut-tp-h, .fut-tp-k, .fut-tp-v, .fut-tp-sum, .fut-tp-short, .fut-tp-ok, .fut-tp-miss, .fut-tp-chips, .fut-tp-chip, .fut-tp-energy, .fut-tp-start, .fut-tp-disc, .fut-tp-pop, .fut-tp-lack, .fut-tp-sat, .fut-tp-lab, .fut-tp-sat-link { ${WINDOW_TOKENS} }
+#technologydetails, .fut-tp, .fut-tp-tools, .fut-tp-grid, .fut-tp-h, .fut-tp-k, .fut-tp-v, .fut-tp-sum, .fut-tp-short, .fut-tp-ok, .fut-tp-miss, .fut-tp-chips, .fut-tp-chip, .fut-tp-pack-gap, .fut-tp-energy, .fut-tp-start, .fut-tp-disc, .fut-tp-pop, .fut-tp-lack, .fut-tp-sat, .fut-tp-lab, .fut-tp-sat-link { ${WINDOW_TOKENS} }
 #technologydetails.fut-tp-on .content .costs,
 #technologydetails.fut-tp-on .content .information > ul { display: none !important; }
 #technologydetails.fut-tp-on .build-it_wrap .build-it_premium { transform: scale(0.72); transform-origin: right bottom; }
@@ -24852,6 +24848,11 @@ td.pos { color: var(--ok); }
 .fut-tp-miss.fut-tp-none { background: ${tint("ok", 7)}; }
 .fut-tp-h.fut-tp-miss { color: var(--warn); } .fut-tp-h.fut-tp-none { color: var(--ok); }
 .fut-tp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.fut-tp-pack-gap { color: var(--warn); }
+.fut-tp.fut-tp-tight { gap: 4px; bottom: 2px; }
+.fut-tp-tight .fut-tp-grid > span { padding-top: 1px; padding-bottom: 1px; }
+#technologydetails.fut-tp-spill .content { padding-bottom: var(--fut-tp-spill); z-index: 2; }
+#technologydetails.fut-tp-spill .description .txt_box { margin-top: var(--fut-tp-spill); }
 .fut-tp-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; box-sizing: border-box; padding: 0 8px; border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1));
   background: ${tint("raised", 92)}; color: var(--text-2); font: 12px/20px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fut-tp-chip svg { flex: none; color: var(--muted); }
@@ -25104,16 +25105,32 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     if (n === null || day === null) return null;
     const fmt = (x) => x < 0.05 ? `<${0.1.toLocaleString(o.locale)}` : x.toLocaleString(o.locale, { maximumFractionDigits: x < 10 ? 1 : 0, minimumFractionDigits: x < 10 ? 1 : 0 });
     const v = fmt(n);
-    let text = o.t("tech.packsShort", { n: v });
     let title = o.t("tech.packs", { msu: groupInt(Math.round(msu2(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
+    const c = chip(o.doc, ICON.pack, o.t("tech.packsShort", { n: v }), title, "fut-tp-pack");
     const short = gap ? msu2(gap) : 0;
     if (short > 0) {
       const m = fmt(short / day);
-      text = o.t("tech.packsGapShort", { n: v, m });
+      c.lastElementChild?.append(" · ", el8(o.doc, "span", "fut-tp-pack-gap", `-${m}`));
       title += `
 ${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
+      c.title = title;
     }
-    return chip(o.doc, ICON.pack, text, title, "fut-tp-pack");
+    return c;
+  }
+  function makeRoom(root, box) {
+    box.classList.remove("fut-tp-tight");
+    root.style.removeProperty("--fut-tp-spill");
+    root.classList.remove("fut-tp-spill");
+    const row3 = box.querySelector(".fut-tp-chips");
+    if (!row3) return;
+    const foot = box.parentElement ?? box;
+    const spill = () => Math.ceil(row3.getBoundingClientRect().bottom - foot.getBoundingClientRect().bottom);
+    if (spill() <= 0) return;
+    box.classList.add("fut-tp-tight");
+    const left = spill();
+    if (left <= 0) return;
+    root.style.setProperty("--fut-tp-spill", `${left}px`);
+    root.classList.add("fut-tp-spill");
   }
   function timeChip(o, text, totalMs, title) {
     const now = Date.now();
@@ -25348,6 +25365,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         if (pack) row3.append(pack);
         if (start2.discount > 5e-4) row3.append(chip(doc, "", t("tech.discountShort", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
         box.replaceChildren(grid(o, view2, have !== null), row3);
+        makeRoom(details.root, box);
       };
       draw();
     } else {
@@ -25395,6 +25413,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const pack = packChip(o, total2, have === null ? null : gap);
         if (pack) row3.append(pack);
         box.replaceChildren(grid(o, view2, have !== null), row3);
+        makeRoom(details.root, box);
       };
       const input = details.amountInput;
       const fit = () => {
@@ -25448,6 +25467,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     (sprite ?? details.root).append(tools);
     const content = details.root.querySelector(".content") ?? details.root;
     content.append(box);
+    makeRoom(details.root, box);
     if (levelLabel && !levelLabel.dataset.futText) levelLabel.dataset.futText = levelText.trim();
     return box;
   }
