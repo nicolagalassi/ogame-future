@@ -235,7 +235,7 @@ function packChip(o: TechOptions, cost: Cost, gap: Cost | null): HTMLElement | n
   const short = gap ? msu(gap) : 0;
   if (short > 0) {
     const m = fmt(short / day);
-    c.lastElementChild?.append(' · ', el(o.doc, 'span', 'fut-tp-pack-gap', `-${m}`));
+    c.lastElementChild?.append(' · ', el(o.doc, 'span', 'fut-tp-pack-gap', m.startsWith('<') ? m : `-${m}`));
     title += `\n${o.t('tech.packsGap', { msu: groupInt(Math.round(short), o.locale), m })}`;
     c.title = title;
   }
@@ -272,6 +272,25 @@ function timeChip(o: { doc: Document; t: TechOptions['t']; locale: string }, tex
   const c = chip(o.doc, ICON.time, `${text} → ${formatEnd(end, now, o.locale)}`, title);
   c.title = `${title}\n${o.t('tech.endIfNow', { time: new Date(end).toLocaleString(o.locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}`;
   return c;
+}
+
+/**
+ * The build time beside the costs, in the room the game leaves free over its button (Nicola, 2026-12-14):
+ * the time of the level shown, the sum of the levels picked, the day it would end if started now. On
+ * its own lines, so a long time never pushes the chips onto a row the panel has no room for.
+ */
+function timeBlock(o: { doc: Document; t: TechOptions['t']; locale: string }, one: string, sum: string | null, totalMs: number, title: string): HTMLElement {
+  const now = Date.now();
+  const end = now + totalMs;
+  const b = el(o.doc, 'div', 'fut-tp-when');
+  const head = el(o.doc, 'span', 'fut-tp-when-t');
+  head.innerHTML = ICON.time;
+  head.append(el(o.doc, 'span', '', one));
+  b.append(head);
+  if (sum) b.append(el(o.doc, 'span', 'fut-tp-when-sum', `Σ ${sum}`));
+  b.append(el(o.doc, 'span', 'fut-tp-when-end', `→ ${formatEnd(end, now, o.locale)}`));
+  b.title = `${title}\n${o.t('tech.endIfNow', { time: new Date(end).toLocaleString(o.locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) })}`;
+  return b;
 }
 
 /**
@@ -439,6 +458,8 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
   if (isLevelled(details.id)) {
     const start = startLevel(details, entry?.level, entry?.built);
     let to = start.level;
+    /** The room beside the costs, over the game's button: free unless the game puts its demolish button there. */
+    const free = !details.root.querySelector('.information .downgrade');
     const draw = () => {
       const one = levelCost(details.id, to, start.discount);
       const total = rangeCost(details.id, start.level, to, start.discount);
@@ -509,17 +530,12 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
         cols: [{ cost: one }, { cost: total, cls: 'fut-tp-sum' }, { cost: gap, short: true }],
       };
       const row = el(doc, 'div', 'fut-tp-chips');
-      if (details.durationMs) {
-        const range = to > start.level;
-        row.append(
-          timeChip(
-            o,
-            range ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
-            range ? sumMs : ms(to),
-            range ? t('tech.timeHint', { level: to, from: start.level, to }) : t('tech.time'),
-          ),
-        );
-      }
+      const many = to > start.level;
+      const timeTitle = many ? t('tech.timeHint', { level: to, from: start.level, to }) : t('tech.time');
+      // Beside the costs where the game leaves that room free (research); buildings keep their demolish
+      // button there, so the time stays a chip, and their fewer chips fit on two rows.
+      const when = details.durationMs && free ? timeBlock(o, formatDuration(ms(to)), many ? formatDuration(sumMs) : null, many ? sumMs : ms(to), timeTitle) : null;
+      if (details.durationMs && !free) row.append(timeChip(o, many ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)), many ? sumMs : ms(to), timeTitle));
       // The game's cost list is replaced by the grid above, which has no row for the population some
       // lifeform buildings need: shown here, red when the planet does not have it. The game gives it
       // for the level on its panel only, so the chip names that level once the range goes past it.
@@ -553,7 +569,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
       const pack = packChip(o, total, have === null ? null : gap);
       if (pack) row.append(pack);
       if (start.discount > 0.0005) row.append(chip(doc, '', t('tech.discountShort', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t('tech.discount', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), 'fut-tp-disc'));
-      box.replaceChildren(grid(o, view, have !== null), row);
+      box.replaceChildren(grid(o, view, have !== null), row, ...(when ? [when] : []));
       makeRoom(details.root, box);
     };
     draw();

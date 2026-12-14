@@ -245,6 +245,9 @@ describe('tech panel', () => {
     expect(pack().textContent).toBe('4,0 pacchetti · -2,0');
     expect(pack().querySelector('.fut-tp-pack-gap')!.textContent).toBe('-2,0');
     expect(pack().getAttribute('title')).toContain('Mancano ');
+    // A tiny gap: «<0,1», no minus in front of it.
+    renderTechPanel({ ...o, metalPerDay: () => value * 100, have: () => ({ metal: raw.metal / 2, crystal: raw.crystal, deuterium: 0 }) }, readTechDetails(document)!);
+    expect(pack().querySelector('.fut-tp-pack-gap')!.textContent).toBe('<0,1');
     renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => null }, readTechDetails(document)!);
     expect(pack().textContent).toBe('4,0 pacchetti');
   });
@@ -314,11 +317,23 @@ describe('tech panel', () => {
       const { o } = setup(html);
       document.getElementById('technologydetails_content')!.innerHTML = html;
       renderTechPanel(o, readTechDetails(document)!);
-      const time = () => document.querySelector('.fut-tp-chips .fut-tp-chip')!;
-      expect(time().textContent).toBe('2h → 14:00');
+      // Beside the costs, in the free room over the game's button: no longer among the chips.
+      const time = () => document.querySelector('.fut-tp .fut-tp-when')!;
+      const lines = () => [...time().children].map((c) => c.textContent);
+      expect(document.querySelector('.fut-tp-chips .fut-tp-when')).toBeNull();
+      expect(lines()).toEqual(['2h', '→ 14:00']);
       expect(time().getAttribute('title')).toContain('Fine se avviata adesso');
       btn(2).click();
-      expect(time().textContent).toMatch(/^\S.* · Σ .* → \d\d:\d\d$/);
+      expect(lines()).toHaveLength(3);
+      expect(lines()[1]).toMatch(/^Σ \S/);
+      expect(lines()[2]).toMatch(/^→ \d\d:\d\d$/);
+      // A building: the game's demolish button holds that room, the time stays the first chip.
+      document.querySelector('.information')!.insertAdjacentHTML('beforeend', '<button class="downgrade"></button>');
+      renderTechPanel(o, readTechDetails(document)!);
+      expect(document.querySelector('.fut-tp-when')).toBeNull();
+      const chip = document.querySelector('.fut-tp-chips .fut-tp-chip')!;
+      expect(chip.textContent).toBe('2h → 14:00');
+      expect(chip.getAttribute('title')).toContain('Fine se avviata adesso');
     } finally {
       vi.useRealTimers();
     }

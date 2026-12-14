@@ -69,6 +69,14 @@ export const TECH_CSS = `
 .fut-tp-h.fut-tp-miss { color: var(--warn); } .fut-tp-h.fut-tp-none { color: var(--ok); }
 .fut-tp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
 .fut-tp-pack-gap { color: var(--warn); }
+/* The build time beside the costs, in the room the game leaves over its button (the panel stops 138px short of the edge). */
+.fut-tp-when { position: absolute; top: 0; left: calc(100% + 6px); width: 126px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  padding: 6px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('raised', 92)}; color: var(--text-2); font: 12px/16px var(--body); font-variant-numeric: tabular-nums; }
+.fut-tp-when > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fut-tp-when-t { display: flex; align-items: center; gap: 5px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/18px var(--display); }
+.fut-tp-when-t svg { flex: none; color: var(--muted); }
+.fut-tp-when-t > span { overflow: hidden; text-overflow: ellipsis; }
+.fut-tp-when-sum { color: var(--label); }
 /* Chips past the panel's foot (issue 373, makeRoom in index.ts): first tighter ledger rows… */
 .fut-tp.fut-tp-tight { gap: 4px; bottom: 2px; }
 .fut-tp-tight .fut-tp-grid > span { padding-top: 1px; padding-bottom: 1px; }
