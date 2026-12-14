@@ -3,7 +3,7 @@ import { RES_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
 /** Cost panel (inside the game's details panel, prefixed classes) and planner window (Shadow DOM). */
 export const TECH_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-#technologydetails, .fut-tp, .fut-tp-tools, .fut-tp-grid, .fut-tp-h, .fut-tp-k, .fut-tp-v, .fut-tp-sum, .fut-tp-short, .fut-tp-ok, .fut-tp-miss, .fut-tp-chips, .fut-tp-chip, .fut-tp-energy, .fut-tp-start, .fut-tp-disc, .fut-tp-pop, .fut-tp-lack, .fut-tp-sat, .fut-tp-lab, .fut-tp-sat-link { ${WINDOW_TOKENS} }
+#technologydetails, .fut-tp, .fut-tp-tools, .fut-tp-grid, .fut-tp-h, .fut-tp-k, .fut-tp-v, .fut-tp-sum, .fut-tp-short, .fut-tp-ok, .fut-tp-miss, .fut-tp-chips, .fut-tp-chip, .fut-tp-pack-gap, .fut-tp-energy, .fut-tp-start, .fut-tp-disc, .fut-tp-pop, .fut-tp-lack, .fut-tp-sat, .fut-tp-lab, .fut-tp-sat-link { ${WINDOW_TOKENS} }
 /* The game's own cost list and detail lines give way to the panel (their data is in it). */
 #technologydetails.fut-tp-on .content .costs,
 #technologydetails.fut-tp-on .content .information > ul { display: none !important; }
@@ -68,6 +68,13 @@ export const TECH_CSS = `
 .fut-tp-miss.fut-tp-none { background: ${tint('ok', 7)}; }
 .fut-tp-h.fut-tp-miss { color: var(--warn); } .fut-tp-h.fut-tp-none { color: var(--ok); }
 .fut-tp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+.fut-tp-pack-gap { color: var(--warn); }
+/* Chips past the panel's foot (issue 373, makeRoom in index.ts): first tighter ledger rows… */
+.fut-tp.fut-tp-tight { gap: 4px; bottom: 2px; }
+.fut-tp-tight .fut-tp-grid > span { padding-top: 1px; padding-bottom: 1px; }
+/* …then a taller panel, the game's description text moved down as much. */
+#technologydetails.fut-tp-spill .content { padding-bottom: var(--fut-tp-spill); z-index: 2; }
+#technologydetails.fut-tp-spill .description .txt_box { margin-top: var(--fut-tp-spill); }
 .fut-tp-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; box-sizing: border-box; padding: 0 8px; border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1));
   background: ${tint('raised', 92)}; color: var(--text-2); font: 12px/20px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fut-tp-chip svg { flex: none; color: var(--muted); }

@@ -228,16 +228,41 @@ function packChip(o: TechOptions, cost: Cost, gap: Cost | null): HTMLElement | n
   if (n === null || day === null) return null;
   const fmt = (x: number) => (x < 0.05 ? `<${(0.1).toLocaleString(o.locale)}` : x.toLocaleString(o.locale, { maximumFractionDigits: x < 10 ? 1 : 0, minimumFractionDigits: x < 10 ? 1 : 0 }));
   const v = fmt(n);
-  let text = o.t('tech.packsShort', { n: v });
   let title = o.t('tech.packs', { msu: groupInt(Math.round(msu(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
-  // Beside the total (asked by Nicola, 2026-12-06): the part still missing on this planet, when there is one.
+  const c = chip(o.doc, ICON.pack, o.t('tech.packsShort', { n: v }), title, 'fut-tp-pack');
+  // Beside the total (asked by Nicola, 2026-12-06): the part still missing on this planet, when there is one,
+  // short and in the colour of the ledger's «Mancano» column (issue 373); the sentence stays in the tooltip.
   const short = gap ? msu(gap) : 0;
   if (short > 0) {
     const m = fmt(short / day);
-    text = o.t('tech.packsGapShort', { n: v, m });
+    c.lastElementChild?.append(' · ', el(o.doc, 'span', 'fut-tp-pack-gap', `-${m}`));
     title += `\n${o.t('tech.packsGap', { msu: groupInt(Math.round(short), o.locale), m })}`;
+    c.title = title;
   }
-  return chip(o.doc, ICON.pack, text, title, 'fut-tp-pack');
+  return c;
+}
+
+/**
+ * The panel has the height the game gives it: chips that wrap past its foot would hide under the game's
+ * description (issue 373). First the ledger's rows tighten; if the chips still spill, the panel grows by
+ * what is left and the description moves down as much (style.ts, --fut-tp-spill). Without layout
+ * (panel not on the page yet) nothing changes: the panel calls this again once placed.
+ */
+function makeRoom(root: HTMLElement, box: HTMLElement): void {
+  box.classList.remove('fut-tp-tight');
+  root.style.removeProperty('--fut-tp-spill');
+  root.classList.remove('fut-tp-spill');
+  const row = box.querySelector<HTMLElement>('.fut-tp-chips');
+  if (!row) return;
+  // Measured against the game's box, which is what cuts them off (overflow: hidden).
+  const foot = box.parentElement ?? box;
+  const spill = () => Math.ceil(row.getBoundingClientRect().bottom - foot.getBoundingClientRect().bottom);
+  if (spill() <= 0) return;
+  box.classList.add('fut-tp-tight');
+  const left = spill();
+  if (left <= 0) return;
+  root.style.setProperty('--fut-tp-spill', `${left}px`);
+  root.classList.add('fut-tp-spill');
 }
 
 /** The build time, followed by the hour it would end if started now (read when the panel is drawn). */
@@ -529,6 +554,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
       if (pack) row.append(pack);
       if (start.discount > 0.0005) row.append(chip(doc, '', t('tech.discountShort', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t('tech.discount', { pct: (start.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), 'fut-tp-disc'));
       box.replaceChildren(grid(o, view, have !== null), row);
+      makeRoom(details.root, box);
     };
     draw();
   } else {
@@ -583,6 +609,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
       const pack = packChip(o, total, have === null ? null : gap);
       if (pack) row.append(pack);
       box.replaceChildren(grid(o, view, have !== null), row);
+      makeRoom(details.root, box);
     };
     const input = details.amountInput;
     /** Ours → the game's field, capped: the queue never gets more than 99,999 nor more than the game allows. */
@@ -650,6 +677,7 @@ export function renderTechPanel(o: TechOptions, details: TechDetails): HTMLEleme
   (sprite ?? details.root).append(tools);
   const content = details.root.querySelector('.content') ?? details.root;
   content.append(box);
+  makeRoom(details.root, box);
   if (levelLabel && !levelLabel.dataset.futText) levelLabel.dataset.futText = levelText.trim();
   return box;
 }

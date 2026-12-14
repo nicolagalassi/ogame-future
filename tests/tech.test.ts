@@ -241,10 +241,47 @@ describe('tech panel', () => {
     expect(document.querySelector('.fut-tp-pack')).toBeNull();
     // Beside the total, the part still missing on the planet: half of it here; none with nothing read.
     renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => ({ metal: raw.metal / 2, crystal: raw.crystal / 2, deuterium: 0 }) }, readTechDetails(document)!);
-    expect(pack().textContent).toBe('4,0 pacchetti · ne mancano 2,0');
+    // Short, as the ledger's «Mancano» column: the missing part after a minus, in its colour (issue 373).
+    expect(pack().textContent).toBe('4,0 pacchetti · -2,0');
+    expect(pack().querySelector('.fut-tp-pack-gap')!.textContent).toBe('-2,0');
     expect(pack().getAttribute('title')).toContain('Mancano ');
     renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => null }, readTechDetails(document)!);
     expect(pack().textContent).toBe('4,0 pacchetti');
+  });
+
+  it('chips that wrap past the panel stay in sight: the ledger tightens, then the panel grows (issue 373)', () => {
+    const raw = rawCost(1, 31);
+    const html = techPage({ id: 1, built: 30, shown: { metal: raw.metal, crystal: raw.crystal } });
+    const { o } = setup(html);
+    document.getElementById('technologydetails_content')!.innerHTML = html;
+    const root = () => document.getElementById('technologydetails')!;
+    // jsdom has no layout: the game's box ends at 348, the chips' foot as the case needs.
+    let loose = 375;
+    let tight = 346;
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const bottom = this.classList.contains('content') ? 348 : this.classList.contains('fut-tp-chips') ? (this.parentElement!.classList.contains('fut-tp-tight') ? tight : loose) : 0;
+      return { bottom, top: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      const box = renderTechPanel(o, readTechDetails(document)!)!;
+      // A third row of chips: the tighter ledger makes room, the panel keeps its size.
+      expect(box.classList.contains('fut-tp-tight')).toBe(true);
+      expect(root().style.getPropertyValue('--fut-tp-spill')).toBe('');
+      // Still too many: the panel grows by what is left, the game's description moves down as much.
+      tight = 380;
+      btn(2).click();
+      expect(box.classList.contains('fut-tp-tight')).toBe(true);
+      expect(root().style.getPropertyValue('--fut-tp-spill')).toBe('32px');
+      expect(root().classList.contains('fut-tp-spill')).toBe(true);
+      // Back to two rows: everything as it was.
+      loose = 340;
+      btn(0).click();
+      expect(box.classList.contains('fut-tp-tight')).toBe(false);
+      expect(root().style.getPropertyValue('--fut-tp-spill')).toBe('');
+      expect(root().classList.contains('fut-tp-spill')).toBe(false);
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it('shows the Sensor Phalanx range now and at the level picked, the planned levels in the tooltip', () => {
