@@ -79,5 +79,7 @@ export function formatEnd(at: number, now: number, locale = 'it'): string {
   if (end.toDateString() === today.toDateString()) return time;
   if (at > now && at - now < 6 * 86_400_000) return `${end.toLocaleDateString(locale, { weekday: 'short' })} ${time}`;
   const year = end.getFullYear() !== today.getFullYear() ? { year: 'numeric' as const } : {};
-  return `${end.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...year })} ${time}`;
+  const day = end.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...year });
+  // More than a month ahead the hour says nothing: the day alone (Nicola, 2026-12-14).
+  return at - now > 31 * 86_400_000 ? day : `${day} ${time}`;
 }

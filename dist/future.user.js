@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.26.3
+// @version      1.26.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -9666,7 +9666,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (end.toDateString() === today.toDateString()) return time;
     if (at > now && at - now < 6 * 864e5) return `${end.toLocaleDateString(locale, { weekday: "short" })} ${time}`;
     const year = end.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {};
-    return `${end.toLocaleDateString(locale, { day: "numeric", month: "short", ...year })} ${time}`;
+    const day = end.toLocaleDateString(locale, { day: "numeric", month: "short", ...year });
+    return at - now > 31 * 864e5 ? day : `${day} ${time}`;
   }
 
   // src/data/galaxy.ts
@@ -24849,6 +24850,13 @@ td.pos { color: var(--ok); }
 .fut-tp-h.fut-tp-miss { color: var(--warn); } .fut-tp-h.fut-tp-none { color: var(--ok); }
 .fut-tp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
 .fut-tp-pack-gap { color: var(--warn); }
+.fut-tp-when { position: absolute; top: 0; left: calc(100% + 6px); width: 126px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  padding: 6px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("raised", 92)}; color: var(--text-2); font: 12px/16px var(--body); font-variant-numeric: tabular-nums; }
+.fut-tp-when > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fut-tp-when-t { display: flex; align-items: center; gap: 5px; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/18px var(--display); }
+.fut-tp-when-t svg { flex: none; color: var(--muted); }
+.fut-tp-when-t > span { overflow: hidden; text-overflow: ellipsis; }
+.fut-tp-when-sum { color: var(--label); }
 .fut-tp.fut-tp-tight { gap: 4px; bottom: 2px; }
 .fut-tp-tight .fut-tp-grid > span { padding-top: 1px; padding-bottom: 1px; }
 #technologydetails.fut-tp-spill .content { padding-bottom: var(--fut-tp-spill); z-index: 2; }
@@ -25110,7 +25118,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const short = gap ? msu2(gap) : 0;
     if (short > 0) {
       const m = fmt(short / day);
-      c.lastElementChild?.append(" · ", el8(o.doc, "span", "fut-tp-pack-gap", `-${m}`));
+      c.lastElementChild?.append(" · ", el8(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
       title += `
 ${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
       c.title = title;
@@ -25139,6 +25147,20 @@ ${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
     c.title = `${title}
 ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}`;
     return c;
+  }
+  function timeBlock(o, one, sum, totalMs, title) {
+    const now = Date.now();
+    const end = now + totalMs;
+    const b = el8(o.doc, "div", "fut-tp-when");
+    const head = el8(o.doc, "span", "fut-tp-when-t");
+    head.innerHTML = ICON.time;
+    head.append(el8(o.doc, "span", "", one));
+    b.append(head);
+    if (sum) b.append(el8(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
+    b.append(el8(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
+    b.title = `${title}
+${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}`;
+    return b;
   }
   function gameChips(doc, details) {
     const out = [];
@@ -25266,6 +25288,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (isLevelled(details.id)) {
       const start2 = startLevel(details, entry?.level, entry?.built);
       let to = start2.level;
+      const free = !details.root.querySelector(".information .downgrade");
       const draw = () => {
         const one = levelCost(details.id, to, start2.discount);
         const total2 = rangeCost(details.id, start2.level, to, start2.discount);
@@ -25327,17 +25350,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
         const row3 = el8(doc, "div", "fut-tp-chips");
-        if (details.durationMs) {
-          const range2 = to > start2.level;
-          row3.append(
-            timeChip(
-              o,
-              range2 ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)),
-              range2 ? sumMs : ms(to),
-              range2 ? t("tech.timeHint", { level: to, from: start2.level, to }) : t("tech.time")
-            )
-          );
-        }
+        const many = to > start2.level;
+        const timeTitle = many ? t("tech.timeHint", { level: to, from: start2.level, to }) : t("tech.time");
+        const when = details.durationMs && free ? timeBlock(o, formatDuration(ms(to)), many ? formatDuration(sumMs) : null, many ? sumMs : ms(to), timeTitle) : null;
+        if (details.durationMs && !free) row3.append(timeChip(o, many ? `${formatDuration(ms(to))} · Σ ${formatDuration(sumMs)}` : formatDuration(ms(to)), many ? sumMs : ms(to), timeTitle));
         if (details.population) {
           const p = details.population;
           const text = `${to > start2.level ? `${t("plan.level", { level: start2.level })}: ` : ""}${formatUnits(p.value, locale)}`;
@@ -25364,7 +25380,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const pack = packChip(o, total2, have === null ? null : gap);
         if (pack) row3.append(pack);
         if (start2.discount > 5e-4) row3.append(chip(doc, "", t("tech.discountShort", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), t("tech.discount", { pct: (start2.discount * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), "fut-tp-disc"));
-        box.replaceChildren(grid(o, view2, have !== null), row3);
+        box.replaceChildren(grid(o, view2, have !== null), row3, ...when ? [when] : []);
         makeRoom(details.root, box);
       };
       draw();
