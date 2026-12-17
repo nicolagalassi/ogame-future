@@ -161,8 +161,8 @@ export function openJournal(o: JournalOptions): void {
       c.append(label);
       return c;
     };
-    // How many of each rarity, and their share of the row.
-    const countRow = (cell: HTMLTableCellElement, n: readonly number[], cls = '') => {
+    // How many of each rarity, and their share of the row; `count`, when given, is the row's total with what has no rarity.
+    const countRow = (cell: HTMLTableCellElement, n: readonly number[], cls = '', count = sum(n)) => {
       const tr = h('tr', cls);
       tr.append(cell);
       const all = sum(n);
@@ -172,7 +172,7 @@ export function openJournal(o: JournalOptions): void {
         else td.textContent = '—';
         tr.append(td);
       }
-      tr.append(h('td', 'hi', all.toLocaleString(locale)));
+      tr.append(h('td', 'hi', count.toLocaleString(locale)));
       return tr;
     };
     const has = (k: Outcome) => !!b.outcomes[k] && sum(b.outcomes[k]!.n) > 0;
@@ -181,7 +181,7 @@ export function openJournal(o: JournalOptions): void {
     const inGroup = new Set(Object.values(GROUPS).flatMap(([, ks]) => ks));
     type Res3 = 'metal' | 'crystal' | 'deuterium';
     // One block per row of the table: the row, then what it splits into.
-    const blocks: { label: string; n: number[]; subs: [string, readonly number[], Res3?][] }[] = [];
+    const blocks: { label: string; n: number[]; count?: number; subs: [string, readonly number[], Res3?][] }[] = [];
     for (const k of ORDER) {
       const group = GROUPS[k];
       if (group) {
@@ -192,6 +192,9 @@ export function openJournal(o: JournalOptions): void {
       } else if (!inGroup.has(k) && has(k)) {
         const subs = k !== 'resource' ? [] : (['metal', 'crystal', 'deuterium'] as const).filter((r) => sum(b.res[r].n)).map((r): [string, readonly number[], Res3] => [t(`msg.res.${r}`), b.res[r].n, r]);
         blocks.push({ label: t(`msg.out.${k}`), n: [...b.outcomes[k]!.n], subs });
+      } else if (b.plain[k]) {
+        // The trader, a black hole, «Niente»: the game gives them no rarity, only how many (issue 376).
+        blocks.push({ label: t(`msg.out.${k}`), n: [0, 0, 0], count: b.plain[k], subs: [] });
       }
     }
     if (!blocks.length) card.append(h('p', 'empty', t('exp.deepEmpty')));
@@ -202,15 +205,18 @@ export function openJournal(o: JournalOptions): void {
       thead.append(rarityHead(t('exp.deepOutcome')));
       table.append(thead);
       const totals = [0, 0, 0];
-      for (const { label, n, subs } of blocks) {
+      let all = 0;
+      for (const { label, n, count, subs } of blocks) {
         for (const i of SIZES) totals[i]! += n[i]!;
+        all += count ?? sum(n);
         const body = h('tbody');
-        body.append(countRow(named(label), n));
+        body.append(countRow(named(label), n, '', count));
         for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, 'sub'));
         table.append(body);
       }
       const foot = h('tbody', 'sum');
-      foot.append(countRow(named(t('exp.kind.total')), totals, 'sum'));
+      // The shares stay those of the expeditions with a rarity; the count is every expedition.
+      foot.append(countRow(named(t('exp.kind.total')), totals, 'sum', all));
       table.append(foot);
       const scroll = h('div', 'scroll');
       scroll.append(table);

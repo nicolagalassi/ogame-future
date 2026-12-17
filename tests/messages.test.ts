@@ -647,7 +647,7 @@ describe('journal as a statement', () => {
     const store = new Store(new MemoryStore(), 'jr-deep');
     const now = at(11, 22);
     const sized = (when: number, size: number, r: Record<string, number>, result = 'resource') => ({ ...(entry(when, r, result) as object), size }) as never;
-    store.set(JOURNAL_KEY, { a: sized(at(11, 9), 2, { metal: 100 }), b: sized(at(11, 10), 1, { metal: 900 }), c: sized(at(11, 11), 2, { crystal: 50 }), d: sized(at(11, 12), 2, {}, 'late'), e: sized(at(11, 13), 1, {}, 'alien') });
+    store.set(JOURNAL_KEY, { a: sized(at(11, 9), 2, { metal: 100 }), b: sized(at(11, 10), 1, { metal: 900 }), c: sized(at(11, 11), 2, { crystal: 50 }), d: sized(at(11, 12), 2, {}, 'late'), e: sized(at(11, 13), 1, {}, 'alien'), f: sized(at(11, 14), -1, {}, 'trader'), g: sized(at(11, 15), -1, {}, 'blackhole'), h: sized(at(11, 16), -1, {}, 'nothing') });
     store.set('exp.period', 'week');
     openJournal({ doc: document, store, now, locale: 'it', t });
     const root = document.getElementById('fut-journal')!.shadowRoot!;
@@ -663,15 +663,20 @@ describe('journal as a statement', () => {
       ['Metallo', '150,0%', '150,0%', '—', '2'],
       ['Cristallo', '1100,0%', '—', '—', '1'],
       // Early and late returns in one row, pirates and aliens in another, each kept below it.
+      // The trader, a black hole and «Niente» have no rarity: only how many (issue 376).
+      ['Mercante', '—', '—', '—', '1'],
       ['Anticipi e ritardi', '1100,0%', '—', '—', '1'],
       ['Ritardo', '1100,0%', '—', '—', '1'],
       ['Pirati e alieni', '—', '1100,0%', '—', '1'],
       ['Alieni', '—', '1100,0%', '—', '1'],
-      ['Totale', '360,0%', '240,0%', '—', '5'],
+      ['Buco nero', '—', '—', '—', '1'],
+      ['Niente', '—', '—', '—', '1'],
+      // The shares stay those of the expeditions with a rarity; the count is every expedition.
+      ['Totale', '360,0%', '240,0%', '—', '8'],
     ]);
     // Each outcome is a block of its own, what it splits into marked as such, the total apart.
     const table = root.querySelector('.deep table')!;
-    expect(table.querySelectorAll('tbody').length).toBe(4);
+    expect(table.querySelectorAll('tbody').length).toBe(7);
     expect([...table.querySelectorAll('tr.sub')].map((tr) => tr.firstElementChild!.textContent!.trim())).toEqual(['Metallo', 'Cristallo', 'Ritardo', 'Alieni']);
     expect(table.querySelector('tbody.sum tr.sum')?.firstElementChild?.textContent).toBe('Totale');
     // What a metal find brings: 100 when common, 900 when rare.
