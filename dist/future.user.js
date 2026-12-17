@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.26.4
+// @version      1.26.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1228,7 +1228,7 @@
   var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
   function breakdown(entries) {
     var _a, _b;
-    const b = { outcomes: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
+    const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
     const items = /* @__PURE__ */ new Map();
     for (const e of entries) {
       if (e.kind !== "expedition" || e.combat || e.debris) continue;
@@ -1237,7 +1237,10 @@
         continue;
       }
       if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
-      if (UNSIZED.has(e.result)) continue;
+      if (UNSIZED.has(e.result)) {
+        b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
+        continue;
+      }
       const r = (_a = b.outcomes)[_b = e.result] ?? (_a[_b] = row());
       const kind = e.result === "resource" ? ["metal", "crystal", "deuterium"].reduce((a, k) => e.res[k] > e.res[a] ? k : a) : null;
       const value = kind ? e.res[kind] : e.result === "darkmatter" ? e.res.darkMatter : e.result === "ship" ? msu(unitsValue(e.ships)) : 0;
@@ -26213,7 +26216,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         c.append(label);
         return c;
       };
-      const countRow = (cell, n, cls = "") => {
+      const countRow = (cell, n, cls = "", count2 = sum(n)) => {
         const tr = h6("tr", cls);
         tr.append(cell);
         const all2 = sum(n);
@@ -26223,7 +26226,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           else td.textContent = "—";
           tr.append(td);
         }
-        tr.append(h6("td", "hi", all2.toLocaleString(locale)));
+        tr.append(h6("td", "hi", count2.toLocaleString(locale)));
         return tr;
       };
       const has = (k) => !!b.outcomes[k] && sum(b.outcomes[k].n) > 0;
@@ -26240,6 +26243,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         } else if (!inGroup.has(k) && has(k)) {
           const subs = k !== "resource" ? [] : ["metal", "crystal", "deuterium"].filter((r) => sum(b.res[r].n)).map((r) => [t(`msg.res.${r}`), b.res[r].n, r]);
           blocks.push({ label: t(`msg.out.${k}`), n: [...b.outcomes[k].n], subs });
+        } else if (b.plain[k]) {
+          blocks.push({ label: t(`msg.out.${k}`), n: [0, 0, 0], count: b.plain[k], subs: [] });
         }
       }
       if (!blocks.length) card.append(h6("p", "empty", t("exp.deepEmpty")));
@@ -26250,15 +26255,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         thead.append(rarityHead(t("exp.deepOutcome")));
         table.append(thead);
         const totals2 = [0, 0, 0];
-        for (const { label, n, subs } of blocks) {
+        let all2 = 0;
+        for (const { label, n, count: count2, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
+          all2 += count2 ?? sum(n);
           const body = h6("tbody");
-          body.append(countRow(named(label), n));
+          body.append(countRow(named(label), n, "", count2));
           for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub"));
           table.append(body);
         }
         const foot = h6("tbody", "sum");
-        foot.append(countRow(named(t("exp.kind.total")), totals2, "sum"));
+        foot.append(countRow(named(t("exp.kind.total")), totals2, "sum", all2));
         table.append(foot);
         const scroll = h6("div", "scroll");
         scroll.append(table);

@@ -20,6 +20,9 @@ describe('expedition breakdown by rarity', () => {
       e('item', 2, { item: 'Booster' }),
       e('item', 1, { item: 'Booster' }),
       e('nothing', -1),
+      e('trader', -1),
+      e('blackhole', -1, { lost: { 202: 1 } }),
+      e('nothing', -1),
     ]);
     expect(b.outcomes.resource).toEqual({ n: [1, 1, 2], value: [0, 0, 0], unsized: 0 });
     expect(b.res.metal).toEqual({ n: [0, 1, 2], value: [0, 1000, 400], unsized: 0 });
@@ -29,8 +32,9 @@ describe('expedition breakdown by rarity', () => {
     expect(b.outcomes.ship).toEqual({ n: [0, 1, 0], value: [0, 5000, 0], unsized: 0 });
     expect(b.outcomes.late?.n).toEqual([0, 0, 1]);
     expect(b.outcomes.item?.n).toEqual([0, 1, 1]);
-    // «Niente» has no size: not a rarity row.
+    // «Niente», the trader and a black hole have no size: not a rarity row, only counted (issue 376).
     expect(b.outcomes.nothing).toBeUndefined();
+    expect(b.plain).toEqual({ nothing: 2, trader: 1, blackhole: 1 });
     expect(b.items).toEqual([['Booster', 2]]);
     expect(b.unsized).toBe(0);
   });

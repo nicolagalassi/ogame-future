@@ -254,6 +254,8 @@ export interface RarityRow {
 export interface Breakdown {
   /** Only outcomes the game gives a size to (not «Niente», trader, black hole). */
   outcomes: Partial<Record<Outcome, RarityRow>>;
+  /** The outcomes with no size («Niente», trader, black hole): how many, no rarity to split them by. */
+  plain: Partial<Record<Outcome, number>>;
   /** Resource finds by the resource found: an expedition brings one kind. */
   res: Record<'metal' | 'crystal' | 'deuterium', RarityRow>;
   /** Items by name, most found first. */
@@ -270,7 +272,7 @@ const row = (): RarityRow => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
  * kind, with what a find brought on average. From the reports already kept: nothing new is stored.
  */
 export function breakdown(entries: JournalEntry[]): Breakdown {
-  const b: Breakdown = { outcomes: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
+  const b: Breakdown = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
   const items = new Map<string, number>();
   for (const e of entries) {
     if (e.kind !== 'expedition' || e.combat || e.debris) continue;
@@ -279,7 +281,10 @@ export function breakdown(entries: JournalEntry[]): Breakdown {
       continue;
     }
     if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
-    if (UNSIZED.has(e.result)) continue;
+    if (UNSIZED.has(e.result)) {
+      b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
+      continue;
+    }
     const r = (b.outcomes[e.result] ??= row());
     const kind = e.result === 'resource' ? (['metal', 'crystal', 'deuterium'] as const).reduce((a, k) => (e.res[k] > e.res[a] ? k : a)) : null;
     const value = kind ? e.res[kind] : e.result === 'darkmatter' ? e.res.darkMatter : e.result === 'ship' ? msu(unitsValue(e.ships)) : 0;

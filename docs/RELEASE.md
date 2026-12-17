@@ -84,7 +84,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.26.4
+## Note di rilascio: dalla 1.19.5 alla 1.26.5
 
 ### Italiano
 
@@ -127,7 +127,8 @@ la console non ha righe `[Future]`.
   risorse per tipo (metallo, cristallo, deuterio), quanto porta in media un ritrovamento per rarità e gli item
   trovati. Dai rapporti già salvati: niente di nuovo da raccogliere. Anticipi e ritardi stanno in una riga, pirati e
   alieni in un'altra, ognuno diviso sotto; ogni esito è un blocco separato, il totale chiude la tabella in evidenza.
-  In italiano «Oggetto» diventa «Item».
+  Mercante, buco nero e «Niente», che il gioco non classifica per rarità, hanno la loro riga con il solo numero, e il
+  totale conta tutte le spedizioni (#376). In italiano «Oggetto» diventa «Item».
 - Il diario conta anche i raid subiti e le unità perse in difesa.
 - Le anomalie mai aperte nella pagina Orion si ricavano dai messaggi.
 - Orion, «Missioni in corso»: le anomalie spente con l'interruttore nella lista del litio non contano più nel guadagno
@@ -177,7 +178,7 @@ Interface: fewer texts that add nothing to playing (subtitles of the journal, Or
 Fleet: metal, crystal and deuterium in one column; ships on two rows; missing cargo ships shown in red, short numbers above 100,000; the full bar also on a body without ships; in universes where espionage probes have a hold, the probe is one of the cargo ships for Transport and Deploy; a red warning when an expedition's cargo space is short (the send stays free); the resource reserve label no longer pushes the game's buttons onto a new line.
 Messages: new message cards (value first, mission colours, an icon per message type), "Just read" in the same style, your share of raids and recycling done with others, spy table cleanup from page 1, the game's API button kept on debris reports.
 Galaxy: the debris field shows its resources and recyclers; a click presses the game's own "Recycle". The Fleet button is back on the touch bar.
-Journal and Orion: expedition sizes named as rarities (Common, Rare, Epic) with their share in the journal, an "In depth" page (each outcome by rarity, resources by kind, early and late returns together, pirates and aliens together, the average find, items found), raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed, how rare each anomaly type is (with a "rarity" sort), a compact three-row box on missions in progress; anomalies already collected no longer stay in the lithium planning when the missions overview is empty. Missions switched off in the lithium list stay out of the missions-in-progress total and lithium spent.
+Journal and Orion: expedition sizes named as rarities (Common, Rare, Epic) with their share in the journal, an "In depth" page (each outcome by rarity, resources by kind, early and late returns together, pirates and aliens together, trader, black hole and nothing counted without a rarity, the average find, items found), raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed, how rare each anomaly type is (with a "rarity" sort), a compact three-row box on missions in progress; anomalies already collected no longer stay in the lithium planning when the missions overview is empty. Missions switched off in the lithium list stay out of the missions-in-progress total and lithium spent.
 Settings: a new Data › Diagnostics section keeps Future's latest errors on this device; "Copy" puts them on the clipboard for a bug report. Nothing is sent. Opening the Team tab no longer makes a password manager type an email into the settings search.
 Other: the script is 36 KB lighter; the merchant's import/export offer is read again during events; research no longer repeats the lab count; the Metal Packages on research, building and shipyard panels are always in sight (the cost table tightens when the chips need room), the missing part written short; on research the build time sits beside the costs, and ends more than a month away show the day only.
 Fleetsave: espionage is no longer offered; where the game has the new Travel mission, the fleetsave uses it (position 16), also for one saved with espionage.
