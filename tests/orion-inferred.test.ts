@@ -53,3 +53,26 @@ describe('Orion: anomalies known only from the inbox', () => {
     closeJournal(document);
   });
 });
+
+describe('Orion journal: by type', () => {
+  it('ranks the types of anomaly by what they returned per lithium, with the realised × in the summary', () => {
+    const store = new Store(new MemoryStore(), 'bytype');
+    const wave = (at: number, cost: number, metal: number) => ({ at, wave: 1, waves: 1, cost, lithium: 0, metal, crystal: 0, deuterium: 0, other: [], ships: {} });
+    const entry = (id: string, name: string, at: number, cost: number, metal: number) => ({ id, name, coords: `1:2:${id.length}`, level: 600, stars: 3, mode: 'PvE', kind: 'Battaglia', spawnedAt: at, wave: 1, waves: 1, firstSeen: at, lastSeen: at, status: 'collected', endedAt: at, collections: [wave(at, cost, metal)] });
+    store.set(ARCHIVE_KEY, { ...emptyArchive(), entries: {
+      a: entry('a', 'Incontro alieno', NOW - 3 * H, 1_000_000, 10_000_000),
+      bb: entry('bb', 'Covo dei pirati', NOW - 2 * H, 1_000_000, 40_000_000),
+    } });
+    openJournal({ doc: document, store, now: NOW, locale: 'it', t: translator('it'), kind: 'orion' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const names = [...root.querySelectorAll('.otypes .on')].map((x) => x.textContent);
+    // The best first, its bar full; the other scaled to it.
+    expect(names).toEqual(['Covo dei pirati', 'Incontro alieno']);
+    const bars = [...root.querySelectorAll<HTMLElement>('.otypes .obar i')].map((x) => x.style.width);
+    expect(bars).toEqual(['100%', '25%']);
+    expect([...root.querySelectorAll('.otypes .obar b')].map((x) => x.textContent)).toEqual(['×40', '×10']);
+    // The summary says what the lithium returned in all, as the scanner's ×.
+    expect(root.querySelector('.hero-sub')!.textContent).toContain('×25 MSU per litio');
+    closeJournal(document);
+  });
+});

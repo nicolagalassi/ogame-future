@@ -107,24 +107,33 @@ describe('orion page: total and order', () => {
     expect(keys()).toHaveLength(2);
     // No note under the lithium box (Nicola, 2026-12-21).
     expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('Nessuna anomalia in corso in memoria');
-    // Each card: its grade (still learning: how many offers seen), ×MSU per lithium big, the rest as badges.
+    // Each card: ×MSU per lithium big, the rest as badges. The grades still learning: no badge on the cards,
+    // how many offers were seen said once, in the lithium box.
     const card = (n: number) => document.querySelectorAll('.scannerResultCard')[n]!;
-    const g = card(0).querySelector('.fut-or-g')!;
-    expect(g.className).toBe('fut-or-g learn');
-    expect(g.textContent).toBe('2/100');
+    expect(card(0).querySelector('.fut-or-g')).toBeNull();
+    expect(document.querySelector('.fut-or-box')!.textContent).toContain('2/100 offerte viste: poi le classi S–C');
+    // No anomaly under way: nothing held, no «0 da tenere per 0».
+    expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('da tenere');
     // The theoretical best beside it: the best type learned from these cards (all resources), at 10 waves.
     expect(card(0).querySelector('.fut-or-val')!.textContent).toBe('×6/ 6,8 maxMSU per litio');
     expect(card(0).querySelector('.fut-or-max')!.getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
-    expect([...card(0).querySelectorAll('.fut-or-facts > span')].map((x) => x.textContent)).toEqual(['≈943k MSU in tutto', '≈472k MSU/h di missione']);
-    expect(card(0).querySelector('.fut-or-hour b')!.textContent).toBe('472k');
+    // The same share as a bar: how far from the best this offer is, at a glance.
+    expect(card(0).querySelector<HTMLElement>('.fut-or-meter i')!.style.width).toBe('88%');
+    // MSU per hour of the mission: in the value's tooltip, a badge only when it is the order picked.
+    expect([...card(0).querySelectorAll('.fut-or-facts > span')].map((x) => x.textContent)).toEqual(['≈943k MSU in tutto']);
+    expect(card(0).querySelector('.fut-or-val')!.getAttribute('title')).toContain('≈472k MSU/h di missione');
     // Enough offers seen, all worth less: the best grade, the share in its tooltip.
     store.set('orion.offers', Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, ['A', i, 1]])));
     select.value = 'hour';
     select.dispatchEvent(new Event('change'));
     expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-S');
     expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio almeno quanto 100%');
-    // Ordered by MSU per hour of the mission: that badge framed.
+    // Ordered by MSU per hour of the mission: that badge, framed.
     expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
+    expect(card(0).querySelector('.fut-or-hour b')!.textContent).toBe('472k');
+    // Learned: the grade colours the bar too, and the box no longer counts.
+    expect(card(0).querySelector('.fut-or-meter')!.classList.contains('fut-or-g-S')).toBe(true);
+    expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('offerte viste');
   });
 
   it('values a card with ships only from what its type paid in your collected waves; «×?» and no grade before any', () => {
@@ -152,7 +161,8 @@ describe('orion page: total and order', () => {
     watchOrion(opts);
     expect(val().textContent).toMatch(/^×4,5/);
     expect(val().getAttribute('title')).toMatch(/^Stima dai tuoi riscatti di questo tipo: 2 ondate/);
-    expect(document.querySelector('.fut-or-g')).not.toBeNull();
+    // Valued now, it counts for the grades (still learning: said in the box, no badge on the card).
+    expect(document.querySelector('.fut-or-box')!.textContent).toMatch(/\d+\/100 offerte viste: poi le classi/);
   });
 
   it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {

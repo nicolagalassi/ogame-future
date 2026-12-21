@@ -59,7 +59,7 @@ const CSS = `
 /* The other kinds, in the inbox summaries' colours (messages/style.ts): artifacts gold, lifeform pink. */
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
 .fut-or-val { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 96px; padding-left: 10px; border-left: 1px solid var(--line); white-space: nowrap; }
-.fut-or-val b { font-size: 15px; line-height: 18px; color: var(--accent); }
+.fut-or-val b { font-size: 15px; line-height: 18px; color: var(--hi); }
 .fut-or-val small { font-size: 11px; color: var(--mute); }
 .fut-or-val.free b { color: var(--ok); }
 .fut-or-val small.fut-or-risk { color: var(--warn); }
@@ -140,6 +140,11 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
 /* The theoretical best beside the ×, quieter: what it is read against. */
 .fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
+.fut-or-meter { --g: var(--mute); display: inline-flex; align-self: center; width: 72px; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
+.fut-or-meter i { display: block; height: 100%; background: var(--g); }
+.fut-or-capbar { display: flex; height: 6px; margin-top: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
+.fut-or-capbar i { display: block; height: 100%; }
+.fut-or-capbar .held { background: var(--mute); } .fut-or-capbar .free { background: var(--ok); } .fut-or-capbar .neg { background: var(--neg); }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
 /* The other figures as badges (Nicola, 2026-12-21): each whole, its value in bold, so a wrapped line reads as well
    as the first. The hour of mission in blue; the figure the cards are ordered by framed in gold. */
@@ -549,18 +554,28 @@ export function watchOrion(o: OrionOptions): void {
         val.append(h(doc, 'b', '', `×${ratio(p.index)}`));
         // Not past it: ships counted at their build cost or lithium given back can take a card above the resources' best.
         if (best && p.index <= best.x) {
-          const x = h(doc, 'span', 'fut-or-max', t('orion.maxShort', { v: ratio(best.x) }));
           const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2]!.toUpperCase()}` : '';
-          x.title = t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
-          val.append(x);
-        }
-        val.append(h(doc, 'small', '', t('orion.unitX')));
+          const hint = t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
+          // How far from the best an anomaly can give, at a glance: a bar in the colour of its grade.
+          const g = grades.of(p.index);
+          const meter = h(doc, 'span', `fut-or-meter${g ? ` fut-or-g-${g.grade}` : ''}`);
+          const fill = h(doc, 'i');
+          fill.style.width = `${Math.max(2, Math.min(100, Math.round((p.index / best.x) * 100)))}%`;
+          meter.append(fill);
+          meter.setAttribute('role', 'img');
+          meter.setAttribute('aria-label', hint);
+          meter.title = hint;
+          const x = h(doc, 'span', 'fut-or-max', t('orion.maxShort', { v: ratio(best.x) }));
+          x.title = hint;
+          val.append(x, h(doc, 'small', '', t('orion.unitX')), meter);
+        } else val.append(h(doc, 'small', '', t('orion.unitX')));
       }
       // The grade first: how this offer ranks among the latest seen on the scanner, by MSU per lithium; free is the best.
-      if (whole.cost && !blind) {
-        const g = p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index);
-        const badge = h(doc, 'span', `fut-or-g ${g ? `fut-or-g-${g.grade}` : 'learn'}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
-        badge.title = g ? t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t('orion.gradeLearning', { n: grades.n, of: LEARN_GRADE });
+      // Still learning, no badge on each card: the lithium box says how far it is, once.
+      const g = whole.cost && !blind ? (p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index)) : null;
+      if (g) {
+        const badge = h(doc, 'span', `fut-or-g fut-or-g-${g.grade}`, g.grade);
+        badge.title = t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
         top.append(badge);
       }
       // The other figures as badges, their value in bold: whole MSU, per hour of the mission, hours of production.
@@ -578,7 +593,9 @@ export function watchOrion(o: OrionOptions): void {
           [projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
       } else if (est) fact('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
       // Per hour of the mission itself (the scanner card gives its length): the other way to choose, with the same weight.
-      if (s && s.hours > 0 && p.msu) fact('orion.perMissionHour', { v: fmt(p.msu / s.hours) }, `fut-or-hour${by === 'hour' ? ' fut-or-rank' : ''}`);
+      // A chip when it is the order picked; otherwise in the value's tooltip, one figure less to read.
+      const perMission = s && s.hours > 0 && p.msu ? t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }) : '';
+      if (perMission && by === 'hour') fact('orion.perMissionHour', { v: fmt(p.msu / s!.hours) }, 'fut-or-hour fut-or-rank');
       // The figure the cards are ordered by, when it is not one already shown: what put this card here.
       if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
         const kindName = t(`orion.kind.${by}`);
@@ -589,7 +606,7 @@ export function watchOrion(o: OrionOptions): void {
       // On a mission the redemption's hours go with its lithium cost, in the row of the whole mission.
       const hoursWithCost = !!m && !!m.totalCost;
       if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact('orion.redeemHours', { h: hoursText(p.hours) });
-      if (!blind) val.title = `${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`;
+      if (!blind) val.title = `${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}${perMission && by !== 'hour' ? `\n${perMission}` : ''}`;
       top.append(val, facts);
       // How often the scanner offers this type (data/orion-rarity.ts), in the game's rarity colours, at the
       // end of the line; in bold when it is the order picked.
@@ -681,9 +698,9 @@ export function watchOrion(o: OrionOptions): void {
         line.title = `${t('orion.planTitle', { h: hoursText(s.hours) })}${plan.due.length ? `\n  ${plan.due.map(recordText).join('\n  ')}` : ` ${t('orion.planNone')}`}${s.rewards.lithium ? `\n${t('orion.planOwnBack', { v: fmt(s.rewards.lithium) })}` : ''}`;
         const held = plan.reserved > 0 ? t('orion.held', { v: fmt(plan.reserved), n: plan.due.length }) : '';
         line.append(h(doc, 'i', 'fut-or-dot'));
-        if (plan.covered >= plan.waves) line.append(rich('orion.planAll', { free: fmt(plan.free), held, waves: plan.waves, msu: blind ? '?' : fmt(plan.msu) }));
+        if (plan.covered >= plan.waves) line.append(rich('orion.planAll', { free: fmt(plan.free), held }));
         else {
-          line.append(rich('orion.planSome', { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: blind ? '?' : fmt(plan.msu) }));
+          line.append(rich('orion.planSome', { held, covered: plan.covered, waves: plan.waves }));
           line.append(plan.wait === null ? h(doc, 'span', 'fut-or-dim', t(perHour > 0 ? 'orion.planNever' : 'orion.planNoProd', { waves: plan.waves })) : rich('orion.planWait', { waves: plan.waves, h: hoursText(plan.wait) }));
         }
         box.append(line);
@@ -862,11 +879,30 @@ export function watchOrion(o: OrionOptions): void {
       kline.append(x);
     };
     if (scans) k(scans.count ? 'ok' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
-    k(`main${free < 0 ? ' neg' : ''}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
+    k(`main ${free < 0 ? 'neg' : 'ok'}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
     const one = sorted.length === 1 ? 'One' : '';
-    k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
+    if (sorted.length) k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
     k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
+    // The grades are still learning: said here once, not on every card.
+    const learnt = gradeModel(store.get<Offers>(OFFERS_KEY, {})).n;
+    if (scanner && learnt < LEARN_GRADE) k('', 'orion.lnLearn', { v: `${learnt}/${LEARN_GRADE}` }, t('orion.gradeLearning', { n: learnt, of: LEARN_GRADE }));
     box.append(kline);
+    // The storage at a glance: held for the anomalies under way, free, empty.
+    if (Number.isFinite(l.cap) && l.cap > 0) {
+      const bar = h(doc, 'div', 'fut-or-capbar');
+      const seg = (cls: string, v: number) => {
+        if (v <= 0) return;
+        const i = h(doc, 'i', cls);
+        i.style.width = `${Math.min(100, (v / l.cap) * 100)}%`;
+        bar.append(i);
+      };
+      seg('held', Math.min(toPay, l.now));
+      seg(free < 0 ? 'neg' : 'free', free < 0 ? Math.min(-free, l.cap) : free);
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`);
+      bar.title = [`${t('orion.kFree')}: ${fmt(free)}`, sorted.length ? `${t('orion.kHeld')}: ${fmt(toPay)}` : '', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join('\n');
+      box.append(bar);
+    }
     // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the
     // scanner only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself.
     const all = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];

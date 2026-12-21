@@ -24,6 +24,19 @@ export const ORION_CSS = `
 .och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
 .och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
+.otypes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(90px, 200px) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
+.otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.otypes .oc { color: var(--muted); white-space: nowrap; }
+.otypes .obar { display: flex; align-items: center; gap: 8px; }
+.otypes .obar span { flex: 1; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
+.otypes .obar i { display: block; height: 100%; background: ${CHART_COLORS.up}; }
+.otypes .obar b { min-width: 36px; text-align: right; font: 700 12px var(--mono); color: var(--text); }
+.otypes .ov { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.otypes .ov.neg { color: var(--bad); }
+@container (max-width: 640px) {
+  .otypes { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; }
+  .otypes .on { grid-column: 1 / -1; margin-top: 6px; }
+}
 .olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
 .olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
@@ -134,6 +147,8 @@ export function orionCount(store: Store, period: Period, now: number): number {
 }
 
 const inRange = (events: OrionEvent[], from: number, to: number) => events.filter((e) => e.at >= from && e.at < to);
+/** Rewards and ships received per lithium spent (net of what came back), one decimal. */
+const times = (x: OrionTotals, locale: string) => ((x.gain + x.gotMsu) / (x.paid - x.back)).toLocaleString(locale, { maximumFractionDigits: 1 });
 
 export function orionView(c: OrionViewContext): HTMLElement[] {
   const { t, locale, now, period, state } = c;
@@ -197,6 +212,9 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     h('b', '', String(tot.waves)), ` ${t('orion.wavesN')} · ${t('orion.lithiumNet')} `,
     h('b', '', fmt(tot.paid - tot.back)), ` (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`,
   );
+  // What the lithium spent returned, as the scanner reckons its offers: rewards and ships received per lithium.
+  const spent = tot.paid - tot.back;
+  if (spent > 0) strip.append(' · ', h('b', '', `×${times(tot, locale)}`), ` ${t('orion.unitX')}`);
   hero.append(top, strip);
   out.push(hero);
 
@@ -262,6 +280,42 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   }
   card.append(chart);
   out.push(card);
+
+  // Which types pay: per type of anomaly, what the period's redemptions returned per lithium (the scanner's
+  // estimate, checked), how many, and the balance; the best first.
+  const names = new Map(anomalies(archive, now).map((e) => [e.id, e.name]));
+  const byName = new Map<string, OrionEvent[]>();
+  for (const ev of inRange(events, from, to)) {
+    const name = ev.entry ? names.get(ev.entry) : undefined;
+    if (!name) continue;
+    byName.set(name, [...(byName.get(name) ?? []), ev]);
+  }
+  const types = [...byName].map(([name, evs]) => ({ name, x: orionTotals(evs, shipOf) })).filter((r) => r.x.paid - r.x.back > 0);
+  if (types.length) {
+    const rate = (x: OrionTotals) => (x.gain + x.gotMsu) / (x.paid - x.back);
+    types.sort((a, b) => rate(b.x) - rate(a.x));
+    const top = rate(types[0]!.x) || 1;
+    const card = h('div', 'card');
+    const head = h('div', 'card-head');
+    const title = h('h3', '', t('orion.byType'));
+    title.title = t('orion.byTypeHint');
+    head.append(title);
+    card.append(head);
+    const list = h('div', 'otypes');
+    for (const r of types) {
+      const n = balance(r.x);
+      const bar = h('span', 'obar');
+      const track = h('span');
+      const fill = h('i');
+      fill.style.width = `${Math.max(2, Math.round((rate(r.x) / top) * 100))}%`;
+      track.append(fill);
+      bar.append(track, h('b', '', `×${times(r.x, locale)}`));
+      bar.title = `${t('orion.unitX')}: ×${times(r.x, locale)}`;
+      list.append(h('span', 'on', r.name), h('span', 'oc', `${r.x.collections} ${t('orion.collectionsN')}`), bar, h('span', `ov${n < 0 ? ' neg' : ''}`, `${sign(n)} MSU`));
+    }
+    card.append(list);
+    out.push(card);
+  }
 
   // Ships received and lost, other rewards.
   const got = Object.entries(tot.got);

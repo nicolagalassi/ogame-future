@@ -15,6 +15,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.33.0',
+    date: '2026-12-22',
+    items: [
+      ['new', {
+        it: 'Diario Orion: la sezione «Per tipo» mostra quanto ha reso ogni tipo di anomalia per litio speso, il migliore in cima.',
+        en: 'Orion journal: the «By type» section shows what each type of anomaly returned per lithium spent, the best on top.',
+        fr: 'Journal Orion : la section « Par type » montre ce que chaque type d\'anomalie a rapporté par lithium dépensé, le meilleur en haut.',
+        de: 'Orion-Tagebuch: der Abschnitt «Nach Typ» zeigt, was jeder Anomalietyp pro ausgegebenem Lithium eingebracht hat, der beste oben.',
+      }],
+      ['better', {
+        it: 'Scanner Orion più chiaro: una barra mostra quanto rende ogni offerta rispetto al massimo, una riga sola dice se puoi lanciarla, il litio ha la sua barra.',
+        en: 'Clearer Orion scanner: a bar shows how each offer compares with the best, one line says whether you can launch it, the lithium has its own bar.',
+        fr: 'Scanner Orion plus clair : une barre montre ce que rapporte chaque offre par rapport au maximum, une seule ligne dit si tu peux la lancer, le lithium a sa barre.',
+        de: 'Klarerer Orion-Scanner: ein Balken zeigt, wie jedes Angebot zum Besten steht, eine Zeile sagt, ob du es starten kannst, das Lithium hat seinen Balken.',
+      }],
+      ['fix', {
+        it: 'Diario: nel grafico giorno per giorno le navi perse compaiono sotto la linea, e un giorno in perdita ha il totale in rosso.',
+        en: 'Journal: in the day-by-day chart the ships lost show below the line, and a day at a loss has its total in red.',
+        fr: 'Journal : dans le graphique jour par jour, les vaisseaux perdus apparaissent sous la ligne, et un jour en perte a son total en rouge.',
+        de: 'Tagebuch: im Tag-für-Tag-Diagramm erscheinen verlorene Schiffe unter der Linie, und ein Verlusttag hat seine Summe in Rot.',
+      }],
+    ],
+  },
+  {
     version: '1.32.6',
     date: '2026-12-22',
     items: [['better', {
