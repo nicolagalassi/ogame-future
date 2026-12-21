@@ -893,16 +893,17 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
  * their build cost of the waves whose ships were read from a reward report. It values the cards no budget can,
  * those that give only ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21).
  */
-export function paidRates(archive: Archive): Record<string, { k: number; n: number }> {
+export function paidRates(archive: Archive, now: number): Record<string, { k: number; n: number }> {
   const sum: Record<string, { v: number; c: number; n: number }> = {};
-  for (const e of Object.values(archive.entries))
-    for (const c of e.collections) {
-      if (!c.ships || !c.cost || !e.name) continue;
-      const x = (sum[multKey(e.name, e.mode)] ??= { v: 0, c: 0, n: 0 });
-      x.v += msu(c) + unitsMsu(c.ships);
-      x.c += c.cost * waveBonus(e.waves);
-      x.n++;
-    }
+  // The claims joined to their reward reports, as the journal counts them: the ships are in the reports (issue 384).
+  for (const ev of orionEvents(archive, new Set(), now)) {
+    const e = archive.entries[ev.entry];
+    if (ev.kind !== 'collect' || !e?.name || !ev.c.ships || !ev.c.cost) continue;
+    const x = (sum[multKey(e.name, e.mode)] ??= { v: 0, c: 0, n: 0 });
+    x.v += msu(ev.c) + unitsMsu(ev.c.ships);
+    x.c += ev.c.cost * waveBonus(e.waves);
+    x.n++;
+  }
   return Object.fromEntries(Object.entries(sum).map(([key, x]) => [key, { k: x.v / x.c, n: x.n }]));
 }
 

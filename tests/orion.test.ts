@@ -198,7 +198,17 @@ describe('orion reward model (s808, General)', () => {
       b: e('b', '', [{ ...c, ships: { 204: 1 } }]),
     }, fuel: [], battles: {}, rewards: {} } as unknown as Archive;
     // 1M of metal and 1.000 light fighters (4.500 MSU each); the wave without its ships read is left out, and the one with no name.
-    expect(paidRates(archive)).toEqual({ 'Squadrone di caccia|pvp': { k: 5_500_000 / (2_000_000 * waveBonus(10)), n: 1 } });
+    expect(paidRates(archive, 0)).toEqual({ 'Squadrone di caccia|pvp': { k: 5_500_000 / (2_000_000 * waveBonus(10)), n: 1 } });
+  });
+
+  it('learns what a type paid from the claims joined to their reward reports, as the journal counts them (#384)', () => {
+    // The claim noted at its button (lithium paid, no ships) and the game's reward report (the ships) a minute later.
+    const at = 1_000_000_000;
+    const note = { at, wave: 1, waves: 2, cost: 1_000_000, lithium: 0, metal: 0, crystal: 0, deuterium: 0, other: [], note: true };
+    const entry = { id: 'h', name: 'Squadrone di caccia', coords: '1:2:3', level: 700, stars: 5, mode: 'PvP', kind: '', spawnedAt: at - 3_600_000, wave: 1, waves: 2, located: true, firstSeen: at - 3_600_000, lastSeen: at, status: 'running', endedAt: 0, collections: [note] };
+    const report = { at: at + 60_000, coords: '1:2:3', lithium: 0, metal: 0, crystal: 0, deuterium: 0, ships: { 204: 1_000 }, other: [] };
+    const archive = { entries: { h: entry }, fuel: [], battles: {}, rewards: { m1: report } } as unknown as Archive;
+    expect(paidRates(archive, at + 120_000)).toEqual({ 'Squadrone di caccia|pvp': { k: 4_500_000 / (1_000_000 * waveBonus(2)), n: 1 } });
   });
 
   it('gives the scanner production', () => {
