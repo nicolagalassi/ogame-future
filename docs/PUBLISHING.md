@@ -132,8 +132,25 @@ su main va su AMO da sola, con `.github/workflows/firefox.yml`. Finché main è 
   rilancia il run: si corregge e si esce con una versione nuova.
 - **A mano, se serve:** «Run workflow» sulla pagina Actions, sul branch main, carica la versione di main anche
   senza un cambio di numero (sempre con l'interruttore acceso).
-- **Chrome Web Store:** per ora a mano. Lo zip è lo stesso del workflow. L'API del Chrome Web Store si aggiunge
-  dopo la prima approvazione.
+
+## Chrome in automatico (Chrome Web Store)
+
+Dal 2026-12-21 (Nicola: «automatizzare la pubblicazione su firefox e chrome quando aggiorno»): stesso workflow, job
+`chrome`, stesse condizioni di AMO (push su main che cambia `version`, oppure «Run workflow»).
+
+- **Cosa fa** (`scripts/cws-publish.mjs`, API v2 del Chrome Web Store): carica lo stesso zip di Firefox nella scheda
+  che esiste già e chiede la pubblicazione. Google lo rivede e lo pubblica da solo appena lo approva, con la
+  visibilità di sempre. Il Chrome Web Store rifiuta una versione che non cresce.
+- **Interruttore.** Variabile del repository `CWS_PUBLISH`: parte solo se vale `true`.
+- **Accesso.** Un service account di Google Cloud (progetto con la «Chrome Web Store API» attiva, nessun ruolo),
+  aggiunto nella sezione **Account** della dashboard sviluppatore (uno solo per publisher). La sua chiave JSON sta
+  nell'ambiente GitHub `chrome`, limitato a main:
+  `gh secret set CWS_SERVICE_ACCOUNT --env chrome < chiave.json`. Il file non va nel repository né in chat.
+- **ID** (non segreti, scritti nel workflow): publisher `7d1dfcee-be3a-49c7-9e4e-15ad1e125140`, estensione
+  `lmaadejcnechlnfbbbdfckbgbagcijdn`.
+- **Requisiti di Google:** verifica in due passaggi sull'account sviluppatore. Se la visibilità della scheda si cambia
+  a mano nella dashboard, l'API non pubblica finché non si pubblica una volta a mano con la visibilità nuova.
+- **Un solo store:** «Run workflow» ha la scelta `both`, `firefox` o `chrome`.
 
 ## Aree grigie da far approvare
 
