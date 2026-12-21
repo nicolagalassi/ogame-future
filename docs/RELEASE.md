@@ -84,7 +84,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.28.0
+## Note di rilascio: dalla 1.19.5 alla 1.28.1
 
 ### Italiano
 
@@ -157,7 +157,9 @@ la console non ha righe `[Future]`.
   lo stesso ordine di prima ma senza dipendere dalla produzione). Davanti una classe colorata, S, A, B o C, imparata
   dalle offerte viste nello scanner (S il 10% migliore, A fino al 30%, B fino al 70%; servono 100 offerte, prima
   mostra a che punto è). MSU in tutto, MSU/h di missione e ore di produzione del riscatto sono badge, e si può
-  ordinare anche per MSU/h di missione. Sul telefono il pallino della riga «lancio ora» non resta più da solo.
+  ordinare anche per MSU/h di missione (solo nello Scanner, l'unica pagina che dà la durata). Ordinando per navi,
+  manufatti o esperienza la cifra è per 1M di litio («276 per 1M di litio»). Sul telefono il pallino della riga
+  «lancio ora» non resta più da solo.
 - Orion, ritocchi: «per 1 anomalia» al singolare; sul telefono nessuna riga comincia più con «·» o con la lineetta
   del costo; spaziature uniformi e il credito della rarità più leggibile.
 - Diario spedizioni: due spedizioni dello stesso giro che non portano niente (nessun risultato, ritardo, anticipo),

@@ -1,6 +1,6 @@
 /**
- * Project Orion pages: what each scanned anomaly and each active mission pays per hour of lithium
- * production, best first; a launch plan per anomaly that keeps the lithium for the anomalies already
+ * Project Orion pages: what each scanned anomaly and each active mission pays per unit of lithium
+ * («×28,9», graded S–C among the offers seen), best first; a launch plan per anomaly that keeps the lithium for the anomalies already
  * under way; how many scans the bar can pay without starving them; and the archive of every anomaly
  * taken on (shown in the journal's Orion tab). Ported from Nicola's Orion Calculator 1.3.7, drawn
  * like Future's inbox summaries (tiles with the resource symbols, the value on the right).
@@ -559,7 +559,9 @@ export function watchOrion(o: OrionOptions): void {
       // The figure the cards are ordered by, when it is not one already shown: what put this card here.
       if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
         const kindName = t(`orion.kind.${by}`);
-        fact(metric === null ? 'orion.rankNone' : 'orion.rankPer', { v: metric === null ? '' : `×${ratio(metric)}`, kind: kindName }, `fut-or-rank${metric === null ? ' none' : ''}`);
+        // Ships, artifacts, experience come by the piece, not by the million: per 1M lithium, or they read «×0».
+        const big = metric !== null && metric >= 1;
+        fact(metric === null ? 'orion.rankNone' : big ? 'orion.rankPer' : 'orion.rankPerM', { v: metric === null ? '' : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? ' none' : ''}`);
       }
       // On a mission the redemption's hours go with its lithium cost, in the row of the whole mission.
       const hoursWithCost = !!m && !!m.totalCost;
@@ -671,7 +673,7 @@ export function watchOrion(o: OrionOptions): void {
     if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
-    // The order the player picked (MSU per hour of lithium unless changed); the gold frame follows it.
+    // The order the player picked (MSU per lithium unless changed); the gold frame follows it.
     scored.sort(byRank);
     for (const { card } of scored) card.parentElement?.append(card);
     const shown = scored.filter((x) => isShown(x.card));
@@ -680,12 +682,14 @@ export function watchOrion(o: OrionOptions): void {
   };
 
   // ---------- the order of the cards: the player's pick ----------
-  const sortControl = () => {
+  /** The sort menu; MSU per hour of mission only on the scanner, the one page that gives a mission's length. */
+  const sortControl = (scanner: boolean) => {
     const label = h(doc, 'label', 'fut-or-sort');
     label.append(h(doc, 'span', '', t('orion.sortLabel')));
     const select = h(doc, 'select');
     const current = sortBy();
     for (const by of SORTS) {
+      if (by === 'hour' && !scanner) continue;
       const opt = h(doc, 'option', '', t(`orion.sort.${by}`));
       opt.value = by;
       opt.selected = by === current;
@@ -801,7 +805,7 @@ export function watchOrion(o: OrionOptions): void {
       redraw();
       doc.querySelector<HTMLButtonElement>('.fut-or-fold')?.focus();
     });
-    tools.append(sortControl(), fold);
+    tools.append(sortControl(!!scanner), fold);
     head.append(tools);
     box.append(head);
     // The case that costs something: anomalies under way and one more scan would leave one of them

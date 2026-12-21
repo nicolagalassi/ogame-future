@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.28.0
+// @version      1.28.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3543,6 +3543,7 @@
     "orion.kind.artifacts": "Manufatti",
     "orion.kind.experience": "Esperienza FdV",
     "orion.rankPer": "{kind}: {v} per litio",
+    "orion.rankPerM": "{kind}: {v} per 1M di litio",
     "orion.rankNone": "{kind}: 0",
     "orion.excluded": "esclusa",
     "orion.sortLabel": "Ordina",
@@ -3561,7 +3562,7 @@
     "orion.rarityHint": "Circa 1 offerta dello scanner su {n} è di questo tipo.",
     "orion.rarityLearning": "Imparata dalle tue scansioni: {n} offerte su {of}; fino ad allora completano i dati della community.",
     "orion.rarityLearned": "Imparata dalle tue ultime {n} offerte dello scanner.",
-    "orion.gradeHint": "Classe {g}: rende per litio più di {p} delle ultime {n} offerte viste nello scanner. S il 10% migliore, A fino al 30%, B fino al 70%, C il resto.",
+    "orion.gradeHint": "Classe {g}: rende per litio almeno quanto {p} delle ultime {n} offerte viste nello scanner. S il 10% migliore, A fino al 30%, B fino al 70%, C il resto.",
     "orion.gradeLearning": "Classe in apprendimento: {n} offerte su {of} viste nello scanner.",
     "orion.rarityFew": "Visto poche volte: la stima è incerta.",
     "orion.rarityUnknown": "rarità sconosciuta",
@@ -5017,6 +5018,7 @@
     "orion.kind.artifacts": "Artefacts",
     "orion.kind.experience": "Lifeform XP",
     "orion.rankPer": "{kind}: {v} per lithium",
+    "orion.rankPerM": "{kind}: {v} per 1M lithium",
     "orion.rankNone": "{kind}: 0",
     "orion.excluded": "left out",
     "orion.sortLabel": "Sort",
@@ -5035,7 +5037,7 @@
     "orion.rarityHint": "About 1 scanner offer in {n} is of this type.",
     "orion.rarityLearning": "Learning from your scans: {n} offers of {of}; until then community data fills in.",
     "orion.rarityLearned": "Learned from your latest {n} scanner offers.",
-    "orion.gradeHint": "Grade {g}: worth more per lithium than {p} of the latest {n} offers seen on the scanner. S the best 10%, A up to 30%, B up to 70%, C the rest.",
+    "orion.gradeHint": "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S the best 10%, A up to 30%, B up to 70%, C the rest.",
     "orion.gradeLearning": "Grade still learning: {n} of {of} offers seen on the scanner.",
     "orion.rarityFew": "Seen only a few times: the estimate is uncertain.",
     "orion.rarityUnknown": "rarity unknown",
@@ -6491,6 +6493,7 @@
     "orion.kind.artifacts": "Artefacts",
     "orion.kind.experience": "XP formes de vie",
     "orion.rankPer": "{kind} : {v} par lithium",
+    "orion.rankPerM": "{kind} : {v} par 1M de lithium",
     "orion.rankNone": "{kind} : 0",
     "orion.excluded": "exclue",
     "orion.sortLabel": "Trier",
@@ -6509,7 +6512,7 @@
     "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type.",
     "orion.rarityLearning": "Apprentissage à partir de vos scans : {n} offres sur {of} ; d'ici là, les données de la communauté complètent.",
     "orion.rarityLearned": "Appris de vos {n} dernières offres du scanner.",
-    "orion.gradeHint": "Classe {g} : rapporte plus par lithium que {p} des {n} dernières offres vues au scanner. S les 10 % meilleures, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
+    "orion.gradeHint": "Classe {g} : rapporte par lithium au moins autant que {p} des {n} dernières offres vues au scanner. S les 10 % meilleures, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
     "orion.gradeLearning": "Classe en apprentissage : {n} offres sur {of} vues au scanner.",
     "orion.rarityFew": "Vu peu de fois : l'estimation est incertaine.",
     "orion.rarityUnknown": "rareté inconnue",
@@ -7965,6 +7968,7 @@
     "orion.kind.artifacts": "Artefakte",
     "orion.kind.experience": "Lebensform-XP",
     "orion.rankPer": "{kind}: {v} pro Lithium",
+    "orion.rankPerM": "{kind}: {v} pro 1 Mio. Lithium",
     "orion.rankNone": "{kind}: 0",
     "orion.excluded": "ausgenommen",
     "orion.sortLabel": "Sortieren",
@@ -7983,7 +7987,7 @@
     "orion.rarityHint": "Etwa 1 Scanner-Angebot von {n} ist von diesem Typ.",
     "orion.rarityLearning": "Lernt aus deinen Scans: {n} von {of} Angeboten; bis dahin ergänzen Community-Daten.",
     "orion.rarityLearned": "Gelernt aus deinen letzten {n} Scanner-Angeboten.",
-    "orion.gradeHint": "Klasse {g}: bringt pro Lithium mehr als {p} der letzten {n} Angebote im Scanner. S die besten 10 %, A bis 30 %, B bis 70 %, C der Rest.",
+    "orion.gradeHint": "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S die besten 10 %, A bis 30 %, B bis 70 %, C der Rest.",
     "orion.gradeLearning": "Klasse lernt noch: {n} von {of} Angeboten im Scanner gesehen.",
     "orion.rarityFew": "Nur selten gesehen: die Schätzung ist unsicher.",
     "orion.rarityUnknown": "Seltenheit unbekannt",
@@ -28071,7 +28075,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         if (s && s.hours > 0 && p.msu) fact("orion.perMissionHour", { v: fmt(p.msu / s.hours) }, `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`);
         if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
           const kindName = t(`orion.kind.${by}`);
-          fact(metric === null ? "orion.rankNone" : "orion.rankPer", { v: metric === null ? "" : `×${ratio(metric)}`, kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
+          const big = metric !== null && metric >= 1;
+          fact(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
         }
         const hoursWithCost = !!m && !!m.totalCost;
         if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact("orion.redeemHours", { h: hoursText(p.hours) });
@@ -28177,12 +28182,13 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       if (shown3.length > 1 && shown3[0].metric !== null) shown3[0].card.querySelector(".fut-or")?.classList.add("fut-or-best");
       return shown3.map((x) => x.card);
     };
-    const sortControl = () => {
+    const sortControl = (scanner) => {
       const label = h7(doc, "label", "fut-or-sort");
       label.append(h7(doc, "span", "", t("orion.sortLabel")));
       const select = h7(doc, "select");
       const current3 = sortBy();
       for (const by of SORTS) {
+        if (by === "hour" && !scanner) continue;
         const opt = h7(doc, "option", "", t(`orion.sort.${by}`));
         opt.value = by;
         opt.selected = by === current3;
@@ -28284,7 +28290,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         redraw();
         doc.querySelector(".fut-or-fold")?.focus();
       });
-      tools.append(sortControl(), fold2);
+      tools.append(sortControl(!!scanner), fold2);
       head.append(tools);
       box.append(head);
       const panel = doc.querySelector("#scannerPanelGroup");

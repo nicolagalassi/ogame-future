@@ -1,6 +1,6 @@
 /**
  * Project Orion (anomalies), pure maths. Ported from Nicola's "OGame Orion Calculator" 1.3.7:
- * - how much a scanned anomaly or an active mission pays per hour of lithium production;
+ * - how much a scanned anomaly or an active mission pays per unit of lithium (and per hour of production);
  * - the lithium bar over time, with what the anomalies already under way will want when they end;
  * - the archive of the anomalies taken on (collections, fuel, battles), summed per period.
  * No DOM, no network: the readers are in data/orion.ts, the page work in modules/orion.
@@ -918,8 +918,8 @@ export const SORT_KEY = 'orion.sort';
  * (Nicola, 2026-12-09: they filled the page when he only wanted to see the missions). */
 export const FOLD_KEY = 'orion.folded';
 /**
- * lithium: MSU per hour of lithium production (the default); rarity: the rarest type first (data/orion-rarity.ts);
- * else that reward per hour of lithium. A saved 'mission' (MSU per hour of mission, gone 2026-12-11) falls back to lithium.
+ * lithium: MSU per lithium (the default); hour: MSU per hour of the mission (back 2026-12-21, scanner only); rarity: the
+ * rarest type first (data/orion-rarity.ts); else that reward per lithium. A saved 'mission' (its old name) falls back to lithium.
  */
 export type SortBy = 'lithium' | 'hour' | 'rarity' | 'metal' | 'crystal' | 'deuterium' | RewardKind;
 export const SORTS: readonly SortBy[] = ['lithium', 'hour', 'rarity', 'metal', 'crystal', 'deuterium', 'ships', 'artifacts', 'experience'];
