@@ -659,20 +659,21 @@ describe('journal as a statement', () => {
     const rows = [...root.querySelectorAll('.deep table')[0]!.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
     expect(rows).toEqual([
       ['Esito', 'Comune', 'Rara', 'Epica', 'Totale'],
-      ['Risorse', '266,7%', '133,3%', '—', '3'],
-      ['Metallo', '150,0%', '150,0%', '—', '2'],
-      ['Cristallo', '1100,0%', '—', '—', '1'],
+      // The total of each row with its share of every expedition of the period (Nicola, 2026-12-21).
+      ['Risorse', '266,7%', '133,3%', '—', '337,5%'],
+      ['Metallo', '150,0%', '150,0%', '—', '225,0%'],
+      ['Cristallo', '1100,0%', '—', '—', '112,5%'],
       // Early and late returns in one row, pirates and aliens in another, each kept below it.
       // The trader, a black hole and «Niente» have no rarity: only how many (issue 376).
-      ['Mercante', '—', '—', '—', '1'],
-      ['Anticipi e ritardi', '1100,0%', '—', '—', '1'],
-      ['Ritardo', '1100,0%', '—', '—', '1'],
-      ['Pirati e alieni', '—', '1100,0%', '—', '1'],
-      ['Alieni', '—', '1100,0%', '—', '1'],
-      ['Buco nero', '—', '—', '—', '1'],
-      ['Niente', '—', '—', '—', '1'],
+      ['Mercante', '—', '—', '—', '112,5%'],
+      ['Anticipi e ritardi', '1100,0%', '—', '—', '112,5%'],
+      ['Ritardo', '1100,0%', '—', '—', '112,5%'],
+      ['Pirati e alieni', '—', '1100,0%', '—', '112,5%'],
+      ['Alieni', '—', '1100,0%', '—', '112,5%'],
+      ['Buco nero', '—', '—', '—', '112,5%'],
+      ['Niente', '—', '—', '—', '112,5%'],
       // The shares stay those of the expeditions with a rarity; the count is every expedition.
-      ['Totale', '360,0%', '240,0%', '—', '8'],
+      ['Totale', '360,0%', '240,0%', '—', '8100,0%'],
     ]);
     // Each outcome is a block of its own, what it splits into marked as such, the total apart.
     const table = root.querySelector('.deep table')!;

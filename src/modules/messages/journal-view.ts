@@ -161,8 +161,9 @@ export function openJournal(o: JournalOptions): void {
       c.append(label);
       return c;
     };
-    // How many of each rarity, and their share of the row; `count`, when given, is the row's total with what has no rarity.
-    const countRow = (cell: HTMLTableCellElement, n: readonly number[], cls = '', count = sum(n)) => {
+    // How many of each rarity, and their share of the row; `count`, when given, is the row's total with what has no rarity;
+    // `of`, the expeditions of the period: the total's share of them (how often a black hole comes, Nicola 2026-12-21).
+    const countRow = (cell: HTMLTableCellElement, n: readonly number[], cls = '', count = sum(n), of = 0) => {
       const tr = h('tr', cls);
       tr.append(cell);
       const all = sum(n);
@@ -172,7 +173,10 @@ export function openJournal(o: JournalOptions): void {
         else td.textContent = '—';
         tr.append(td);
       }
-      tr.append(h('td', 'hi', count.toLocaleString(locale)));
+      const total = h('td', 'hi');
+      total.append(h('b', '', count.toLocaleString(locale)));
+      if (of) total.append(h('small', '', pct(count / of)));
+      tr.append(total);
       return tr;
     };
     const has = (k: Outcome) => !!b.outcomes[k] && sum(b.outcomes[k]!.n) > 0;
@@ -205,18 +209,17 @@ export function openJournal(o: JournalOptions): void {
       thead.append(rarityHead(t('exp.deepOutcome')));
       table.append(thead);
       const totals = [0, 0, 0];
-      let all = 0;
+      const all = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
       for (const { label, n, count, subs } of blocks) {
         for (const i of SIZES) totals[i]! += n[i]!;
-        all += count ?? sum(n);
         const body = h('tbody');
-        body.append(countRow(named(label), n, '', count));
-        for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, 'sub'));
+        body.append(countRow(named(label), n, '', count, all));
+        for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, 'sub', sum(sn), all));
         table.append(body);
       }
       const foot = h('tbody', 'sum');
-      // The shares stay those of the expeditions with a rarity; the count is every expedition.
-      foot.append(countRow(named(t('exp.kind.total')), totals, 'sum', all));
+      // The shares stay those of the expeditions with a rarity; the count is every expedition (100%, aligned with the rows).
+      foot.append(countRow(named(t('exp.kind.total')), totals, 'sum', all, all));
       table.append(foot);
       const scroll = h('div', 'scroll');
       scroll.append(table);
