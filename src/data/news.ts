@@ -1,0 +1,109 @@
+/**
+ * What changed in each version, as the player reads it in the inbox's «Future» tab (modules/news).
+ * Newest first; a few versions back, short, in the four languages of the interface. Add the new version's lines
+ * here with every release that changes something the player sees.
+ */
+export type NewsKind = 'new' | 'better' | 'fix';
+type Text = { it: string; en: string; fr: string; de: string };
+
+export interface NewsEntry {
+  version: string;
+  /** Day of the release, YYYY-MM-DD. */
+  date: string;
+  items: [NewsKind, Text][];
+}
+
+export const NEWS: NewsEntry[] = [
+  {
+    version: '1.31.0',
+    date: '2026-12-21',
+    items: [
+      ['new', {
+        it: 'Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.',
+        en: 'Sync between your devices: expeditions, Orion, scanner, marks and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.',
+        fr: 'Synchro entre tes appareils : expéditions, Orion, scanner, marques et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.',
+        de: 'Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen.',
+      }],
+      ['new', {
+        it: 'Questa scheda nella posta: le novità di ogni versione di Future.',
+        en: 'This tab in the inbox: what is new in each version of Future.',
+        fr: 'Cet onglet dans la messagerie : les nouveautés de chaque version de Future.',
+        de: 'Dieser Tab im Postfach: was in jeder Version von Future neu ist.',
+      }],
+      ['fix', {
+        it: 'Telefono: la domanda sulla velocità del fleetsave torna sopra la barra in basso, con Sì e No a portata di pollice.',
+        en: 'Phone: the fleetsave speed question is back above the bottom bar, with Yes and No within thumb reach.',
+        fr: 'Téléphone : la question sur la vitesse du fleetsave revient au-dessus de la barre du bas, avec Oui et Non sous le pouce.',
+        de: 'Handy: Die Frage zur Fleetsave-Geschwindigkeit steht wieder über der unteren Leiste, Ja und Nein in Daumennähe.',
+      }],
+    ],
+  },
+  {
+    version: '1.30.1',
+    date: '2026-12-21',
+    items: [['fix', {
+      it: 'Orion: le carte con sole navi restano stimate anche dopo un riscatto.',
+      en: 'Orion: cards that give only ships keep their estimate after a redemption.',
+      fr: 'Orion : les cartes qui ne donnent que des vaisseaux gardent leur estimation après un rachat.',
+      de: 'Orion: Karten, die nur Schiffe geben, behalten ihre Schätzung nach einer Einlösung.',
+    }]],
+  },
+  {
+    version: '1.30.0',
+    date: '2026-12-21',
+    items: [['new', {
+      it: 'Orion: le carte che danno solo navi stimate da quanto hanno reso i tuoi riscatti.',
+      en: 'Orion: cards that give only ships are estimated from what your redemptions paid.',
+      fr: 'Orion : les cartes qui ne donnent que des vaisseaux sont estimées d\'après ce qu\'ont rapporté tes rachats.',
+      de: 'Orion: Karten, die nur Schiffe geben, werden nach dem geschätzt, was deine Einlösungen gebracht haben.',
+    }]],
+  },
+  {
+    version: '1.29.0',
+    date: '2026-12-21',
+    items: [['new', {
+      it: 'Orion: ogni carta dice anche il massimo teorico accanto al suo ×, per vedere quanto è vicina alla migliore.',
+      en: 'Orion: each card also shows the theoretical best next to its ×, to see how close it is to the top.',
+      fr: 'Orion : chaque carte affiche aussi le maximum théorique à côté de son ×, pour voir à quel point elle s\'en approche.',
+      de: 'Orion: Jede Karte zeigt neben ihrem × auch das theoretische Maximum, damit du siehst, wie nah sie am Besten ist.',
+    }]],
+  },
+  {
+    version: '1.28.2',
+    date: '2026-12-21',
+    items: [['better', {
+      it: 'Approfondimenti delle spedizioni: nella colonna Totale anche la quota di ogni esito.',
+      en: 'Expedition insights: the Total column also shows each outcome\'s share.',
+      fr: 'Analyses des expéditions : la colonne Total montre aussi la part de chaque résultat.',
+      de: 'Expeditions-Auswertung: Die Spalte Gesamt zeigt auch den Anteil jedes Ergebnisses.',
+    }]],
+  },
+  {
+    version: '1.28.0',
+    date: '2026-12-21',
+    items: [['new', {
+      it: 'Orion: il valore di ogni carta in MSU per litio, con una classe S, A, B o C imparata dalle offerte del tuo scanner.',
+      en: 'Orion: each card\'s value in MSU per lithium, with an S, A, B or C grade learned from your scanner\'s offers.',
+      fr: 'Orion : la valeur de chaque carte en MSU par lithium, avec une classe S, A, B ou C apprise des offres de ton scanner.',
+      de: 'Orion: der Wert jeder Karte in MSU pro Lithium, mit einer Klasse S, A, B oder C aus den Angeboten deines Scanners.',
+    }]],
+  },
+  {
+    version: '1.27.0',
+    date: '2026-12-21',
+    items: [['new', {
+      it: 'Orion: la rarità delle carte si impara dalle offerte che vede il tuo scanner.',
+      en: 'Orion: card rarity is learned from the offers your scanner sees.',
+      fr: 'Orion : la rareté des cartes s\'apprend des offres que voit ton scanner.',
+      de: 'Orion: Die Seltenheit der Karten wird aus den Angeboten deines Scanners gelernt.',
+    }]],
+  },
+];
+
+/** Whether `a` is a later version than `b` (X.Y.Z). */
+export function newerVersion(a: string, b: string): boolean {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  return false;
+}

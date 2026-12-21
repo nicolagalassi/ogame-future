@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.30.2
+// @version      1.31.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -383,6 +383,8 @@
     [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
   var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
+  var DEVICE_SYNC_BASE = "https://future-sync.ovalue.net/v1/";
+  var DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
   function redactUrl(url) {
     return url.replace(/([?&]team_?key=)[^&#]*/gi, "$1***");
   }
@@ -460,6 +462,7 @@
         return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
       }
       if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
+      if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
       if (this.isOutside(url) && !this.isPtre(url)) {
         return "Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).";
       }
@@ -489,6 +492,17 @@
       }
       if (!this.crossSite) return "Call refused: OStats Sync needs the userscript manager's cross-site request (not in the extension).";
       return null;
+    }
+    /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
+    checkDeviceSync(url, reason, method) {
+      const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+      if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === "page-load" || reason === "user-sync" ? null : "Call refused: the device sync goes while the page loads or on the player's click.";
+      if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === "user-sync" ? null : "Call refused: a vault is deleted only on the player's click.";
+      return `Call refused: ${call} is not a call of Future's sync server.`;
+    }
+    isDeviceSync(url) {
+      const u = new URL(url, this.gameOrigin);
+      return `${u.origin}${u.pathname}`.startsWith(DEVICE_SYNC_BASE);
     }
     isOstatsSync(url) {
       const u = new URL(url, this.gameOrigin);
@@ -1029,7 +1043,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token"];
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
@@ -1603,8 +1617,8 @@
     }
     return out;
   }
-  function dueList(records, now) {
-    return records.map((r) => ({ h: Math.max(0, (r.endAt - now) / HOUR), net: (r.cost || 0) - (r.lithium || 0), record: r })).sort((a, b) => a.h - b.h);
+  function dueList(records2, now) {
+    return records2.map((r) => ({ h: Math.max(0, (r.endAt - now) / HOUR), net: (r.cost || 0) - (r.lithium || 0), record: r })).sort((a, b) => a.h - b.h);
   }
   function poolAt(l, due, h8) {
     let pool = l.now;
@@ -1622,9 +1636,9 @@
     run(h8);
     return pool;
   }
-  function launchPlan(card, hours, waves, l, records, ownCoords, now) {
+  function launchPlan(card, hours, waves, l, records2, ownCoords, now) {
     if (!(hours > 0) || !(waves > 0) || !card.cost) return null;
-    const due = dueList(records.filter((r) => r.coords !== ownCoords), now);
+    const due = dueList(records2.filter((r) => r.coords !== ownCoords), now);
     const freeAt = (h8) => Math.min(poolAt(l, due, h8), ...due.filter((d) => d.h > h8).map((d) => poolAt(l, due, d.h) + card.lithium));
     const free = freeAt(hours);
     const covered = Math.max(0, Math.min(waves, Math.floor(free / (card.cost / waves))));
@@ -1650,13 +1664,13 @@
     }
     return { free, covered, waves, due: due.map((d) => d.record), reserved: Math.max(0, poolAt(l, [], hours) - free), msu: card.msu * covered / waves, wait };
   }
-  function scansPossible(l, records, scanCost2, now) {
+  function scansPossible(l, records2, scanCost2, now) {
     if (!scanCost2) return null;
-    const free = freeLithium(l, records, now);
+    const free = freeLithium(l, records2, now);
     return { cost: scanCost2, free, count: Math.max(0, Math.floor(free / scanCost2)) };
   }
-  function freeLithium(l, records, now) {
-    const due = dueList(records, now);
+  function freeLithium(l, records2, now) {
+    const due = dueList(records2, now);
     return Math.min(poolAt(l, due, 0), ...due.map((d) => poolAt(l, due, d.h)));
   }
   var emptyArchive = () => ({ entries: {}, fuel: [], battles: {}, rewards: {} });
@@ -2172,6 +2186,1294 @@
   function mergeStored(key2, mine, theirs) {
     const merge = MERGERS[STORED.exec(key2)?.[1] ?? ""];
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
+  }
+
+  // src/engines/sync-plan.ts
+  var DELETED = "-";
+  var DEVICE_ONLY = /* @__PURE__ */ new Set([
+    "errors",
+    "theme",
+    "keys.touch",
+    "remind.desktop",
+    "settings.tab",
+    "msg.foreignAt",
+    "account.snapshot",
+    "account.score",
+    "bodies.visitedAt",
+    "fleet.events",
+    "fleet.inFlight",
+    "fleet.travel",
+    "fleet.expeditionMax",
+    "galaxy.players",
+    "hs.ranks",
+    "importexport",
+    "items.active",
+    "jumpgate.ready",
+    "lf.bonuses",
+    "lf.levels",
+    "lf.slots",
+    "lf.locked",
+    "planetMoves",
+    "positions",
+    "queues",
+    "satEnergy",
+    "server.data",
+    "ships.info",
+    "tech.icons",
+    "tech.names",
+    "tech.seen",
+    "universe.players",
+    "universe.ranks",
+    "spy.board"
+  ]);
+  var DEVICE_PREFIXES = ["ptre.", "ostatsSync.", "ostats.", "sync."];
+  var STORED2 = /^future:[^:]+:\d+:(.+)$/;
+  var shortName = (name) => STORED2.exec(name)?.[1] ?? name.slice("future:".length);
+  function isSynced(name) {
+    if (!name.startsWith("future:")) return false;
+    const short = shortName(name);
+    return !DEVICE_ONLY.has(short) && !DEVICE_PREFIXES.some((p) => short.startsWith(p));
+  }
+  function hashOf(value) {
+    if (value === void 0 || value === null) return DELETED;
+    const s = JSON.stringify(value);
+    let h1 = 3735928559;
+    let h22 = 1103547991;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h22 = Math.imul(h22 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h22 ^ h22 >>> 13, 3266489909);
+    h22 = Math.imul(h22 ^ h22 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
+    return (4294967296 * (2097151 & h22) + (h1 >>> 0)).toString(36);
+  }
+  var isMap2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var isArchive2 = (name) => shortName(name) === ARCHIVE_KEY;
+  function records(name, value) {
+    if (!isStatsKey(name) || !isMap2(value)) return null;
+    if (isArchive2(name)) return isMap2(value.entries) ? value.entries : null;
+    return value;
+  }
+  function idsOf(name, value) {
+    const r = records(name, value);
+    return r ? Object.keys(r).sort() : void 0;
+  }
+  var baseOf = (name, value, rev) => {
+    const ids = idsOf(name, value);
+    return ids ? { h: hashOf(value), rev, ids } : { h: hashOf(value), rev };
+  };
+  var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
+  function plan(local, base3) {
+    const out = [];
+    const names = /* @__PURE__ */ new Set([...local.keys(), ...Object.keys(base3)]);
+    for (const name of [...names].sort()) {
+      if (!isSynced(name)) continue;
+      const value = local.has(name) ? local.get(name) : null;
+      if (changedHere(value, base3[name])) out.push({ name, value: value ?? null, ifRev: base3[name]?.rev ?? 0 });
+    }
+    return out;
+  }
+  function settle2(name, mine, theirs, rev, base3, joining) {
+    const next = baseOf(name, theirs, rev);
+    const local = mine ?? null;
+    const remote = theirs ?? null;
+    if (!changedHere(local, base3)) return { write: remote, base: next, pending: false };
+    if (hashOf(local) === hashOf(remote)) return { write: void 0, base: next, pending: false };
+    if (isStatsKey(name)) {
+      if (remote === null || local === null) return { write: local === null ? remote : void 0, base: next, pending: local !== null };
+      const joined = mergeStored(name, local, remote);
+      const gone = new Set((base3?.ids ?? []).filter((id) => !(id in (records(name, local) ?? {})) || !(id in (records(name, remote) ?? {}))));
+      const recs = records(name, joined);
+      if (recs && gone.size) {
+        const kept = Object.fromEntries(Object.entries(recs).filter(([id]) => !gone.has(id)));
+        const out = isArchive2(name) ? { ...joined, entries: kept } : kept;
+        return { write: out, base: next, pending: hashOf(out) !== next.h };
+      }
+      return { write: joined, base: next, pending: hashOf(joined) !== next.h };
+    }
+    if (joining) return { write: remote, base: next, pending: false };
+    return { write: void 0, base: next, pending: true };
+  }
+
+  // src/data/device-sync.ts
+  var SYNC_STATE_KEY = "future:sync.state";
+  var LOCK_KEY = "future:sync.lock";
+  var SYNC_EVERY = 5 * 6e4;
+  var LOCK_FOR = 6e4;
+  var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  var CODE_BYTES = 15;
+  var toBase32 = (bytes) => {
+    let bits = 0;
+    let acc = 0;
+    let out = "";
+    for (const b of bytes) {
+      acc = (acc << 8 | b) & 65535;
+      bits += 8;
+      while (bits >= 5) {
+        bits -= 5;
+        out += ALPHABET[acc >> bits & 31];
+      }
+    }
+    return out;
+  };
+  var checkChar = (body) => ALPHABET[[...body].reduce((s, c, i) => s + ALPHABET.indexOf(c) * (i + 1), 0) % 32];
+  var grouped = (raw) => raw.match(/.{5}/g).join("-");
+  function newCode(random = (n) => crypto.getRandomValues(new Uint8Array(n))) {
+    const body = toBase32(random(CODE_BYTES));
+    return grouped(`${body}${checkChar(body)}`);
+  }
+  function parseCode(text) {
+    const raw = text.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    if (raw.length !== 25 || raw.includes("U")) return null;
+    const body = raw.slice(0, 24);
+    return checkChar(body) === raw[24] ? grouped(raw) : null;
+  }
+  var codeBytes = (code) => {
+    const out = new Uint8Array(CODE_BYTES);
+    let acc = 0;
+    let bits = 0;
+    let i = 0;
+    for (const c of code.replace(/-/g, "").slice(0, 24)) {
+      acc = (acc << 5 | ALPHABET.indexOf(c)) & 65535;
+      bits += 5;
+      if (bits >= 8) {
+        bits -= 8;
+        out[i++] = acc >> bits & 255;
+      }
+    }
+    return out;
+  };
+  var utf8 = new TextEncoder();
+  var fromUtf8 = new TextDecoder();
+  var hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  function toBase64(bytes) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(s);
+  }
+  var fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function through(bytes, stream) {
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  async function vaultKeys(code) {
+    const secret2 = await crypto.subtle.importKey("raw", codeBytes(code), "HKDF", false, ["deriveBits", "deriveKey"]);
+    const hkdf = (info) => ({ name: "HKDF", hash: "SHA-256", salt: utf8.encode("future-sync-v1"), info: utf8.encode(info) });
+    const id = hex(await crypto.subtle.deriveBits(hkdf("vault"), secret2, 128));
+    const data = await crypto.subtle.deriveKey(hkdf("data"), secret2, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const names = await crypto.subtle.deriveKey(hkdf("names"), secret2, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+    return { id, data, names };
+  }
+  async function hiddenName(keys, name) {
+    const mac = new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, utf8.encode(name)));
+    return toBase64(mac).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
+  }
+  async function seal(keys, name, value) {
+    const plain2 = await through(utf8.encode(JSON.stringify({ n: name, v: value })), new CompressionStream("deflate-raw"));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.data, plain2));
+    const out = new Uint8Array(iv.length + ct.length);
+    out.set(iv);
+    out.set(ct, iv.length);
+    return `a${toBase64(out)}`;
+  }
+  async function unseal(keys, blob) {
+    try {
+      if (!blob.startsWith("a")) return null;
+      const raw = fromBase64(blob.slice(1));
+      const plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.subarray(0, 12) }, keys.data, raw.subarray(12));
+      const out = JSON.parse(fromUtf8.decode(await through(new Uint8Array(plain2), new DecompressionStream("deflate-raw"))));
+      return typeof out.n === "string" ? { n: out.n, v: out.v } : null;
+    } catch {
+      return null;
+    }
+  }
+  var loadSyncState = (kv) => {
+    const s = kv.get(SYNC_STATE_KEY, null);
+    return s && typeof s.code === "string" && parseCode(s.code) ? s : null;
+  };
+  function syncDue(kv, now) {
+    const s = loadSyncState(kv);
+    return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
+  }
+  async function runSync(d, reason) {
+    const now = d.now ?? Date.now;
+    const state = loadSyncState(d.kv);
+    if (!state) return { ok: false, sent: 0, got: 0, error: "off" };
+    const lock = d.kv.get(LOCK_KEY, null);
+    if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
+    d.kv.set(LOCK_KEY, now());
+    try {
+      const keys = await vaultKeys(state.code);
+      const local = /* @__PURE__ */ new Map();
+      for (const name of d.kv.keys()) if (isSynced(name)) local.set(name, d.kv.get(name, null));
+      const pushes = plan(local, state.base);
+      const names = /* @__PURE__ */ new Map();
+      const items = [];
+      for (const p of pushes) {
+        const k = await hiddenName(keys, p.name);
+        names.set(k, p.name);
+        items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+      }
+      const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ since: state.since, items })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const answer = await res.json();
+      if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
+      if (answer.rev < state.since) {
+        d.kv.set(SYNC_STATE_KEY, { ...state, since: 0, base: {}, joining: false, at: now(), pending: true, error: void 0 });
+        return { ok: true, sent: 0, got: 0 };
+      }
+      const base3 = { ...state.base };
+      for (const [k, rev] of Object.entries(answer.accepted)) {
+        const name = names.get(k);
+        if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
+      }
+      let pending3 = false;
+      let got = 0;
+      const answered = new Set(answer.items.map((it) => it.k));
+      for (const it of answer.items) {
+        const opened2 = it.v === null ? null : await unseal(keys, it.v);
+        const name = opened2?.n ?? names.get(it.k) ?? await findName(keys, it.k, base3);
+        if (name === void 0 || !isSynced(name) || opened2 && await hiddenName(keys, name) !== it.k) continue;
+        const settled = settle2(name, d.kv.get(name, null), opened2 ? opened2.v : null, it.rev, base3[name], state.joining);
+        if (settled.write === null) d.kv.delete(name);
+        else if (settled.write !== void 0) d.kv.set(name, settled.write);
+        if (settled.write !== void 0) got++;
+        base3[name] = settled.base;
+        pending3 || (pending3 = settled.pending);
+      }
+      for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending3 = true;
+      const sent = Object.keys(answer.accepted).length;
+      d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base: base3, joining: false, at: now(), ok: now(), pending: pending3, sent, got, error: void 0 });
+      return { ok: true, sent, got };
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      d.kv.set(SYNC_STATE_KEY, { ...state, at: now(), error });
+      return { ok: false, sent: 0, got: 0, error };
+    } finally {
+      d.kv.delete(LOCK_KEY);
+    }
+  }
+  async function findName(keys, k, base3) {
+    for (const name of Object.keys(base3)) if (await hiddenName(keys, name) === k) return name;
+    return void 0;
+  }
+  async function startSync(d, code = newCode()) {
+    d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
+    return runSync(d, "user-sync");
+  }
+  async function joinSync(d, text) {
+    const code = parseCode(text);
+    if (!code) return { ok: false, sent: 0, got: 0, error: "code" };
+    d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: true, at: 0 });
+    return runSync(d, "user-sync");
+  }
+  async function leaveSync(d, wipe) {
+    const state = loadSyncState(d.kv);
+    if (state && wipe) {
+      const keys = await vaultKeys(state.code);
+      const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}`, "user-sync", { method: "DELETE" });
+      if (!res.ok) return false;
+    }
+    d.kv.delete(SYNC_STATE_KEY);
+    return true;
+  }
+
+  // src/assets/logo-mark.png
+  var logo_mark_default = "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";
+
+  // src/core/sheet.ts
+  var THEME_COLORS = {
+    bg: "#0F141B",
+    surface: "#1A2230",
+    raised: "#151C26",
+    band: "#152036",
+    "band-2": "#1C2940",
+    "band-hover": "#29395A",
+    line: "#263142",
+    "line-soft": "#1D2531",
+    faint: "#4A5566",
+    "line-strong": "#33415A",
+    "line-hover": "#56657C",
+    "accent-line": "#8A7420",
+    hover: "#212B3A",
+    text: "#ECE6D6",
+    "text-2": "#D2CCBE",
+    label: "#A9B2BE",
+    muted: "#9AA3AE",
+    quiet: "#8A95A3",
+    "on-band": "#D3DAE4",
+    accent: "#F2D04A",
+    "accent-hi": "#F7DF7A",
+    "on-accent": "#1A1606",
+    "accent-soft": "#2A2614",
+    link: "#8FB4D8",
+    selection: "#5A4E1A",
+    ok: "#7BC47F",
+    warn: "#F08A3C",
+    bad: "#EF6A60",
+    shade: "#000000",
+    glare: "#FFFFFF",
+    signal: "#4FD1E8",
+    amber: "#F5B547",
+    tile: "#7896B4",
+    veil: "#0D1522",
+    "page-fill": "#0A0F14",
+    chip: "#1A2733"
+  };
+  var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
+  var THEME_KNOBS = {
+    scrim: "rgba(4,6,10,0.74)",
+    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6)",
+    round: "1",
+    "zone-radius": "0",
+    "zone-outline": "none",
+    "zone-shadow": "none",
+    "panel-outline": "none",
+    "tab-mark": "3px",
+    "act-fill": "var(--accent)",
+    "act-text": "var(--on-accent)",
+    "act-fill-hover": "var(--accent-hi)",
+    display: DISPLAY_FACE,
+    heading: DISPLAY_FACE,
+    "panel-fill": "var(--raised)",
+    "panel-blur": "none",
+    "scrim-blur": "none",
+    "band-fill": "var(--band)",
+    "zone-fill": "var(--surface)",
+    "heading-glow": "none",
+    "heading-mark": "none",
+    "act-shadow": "none",
+    "page-heading": "inherit",
+    "tabs-pad": "0 14px",
+    "tab-gap": "2px",
+    "tab-radius": "calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0",
+    "tab-fill": "var(--band-2)",
+    "tab-fill-on": "var(--raised)",
+    "tab-shadow-on": "0 0 transparent",
+    "row-fill": "var(--raised)",
+    "row-line": "var(--line)",
+    "row-shadow": "none",
+    // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
+    "body-fill-on": "color-mix(in srgb, var(--accent) 26%, transparent)",
+    "body-ring-on": "inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)",
+    body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    "display-weight": "600",
+    "display-stretch": "condensed",
+    "display-case": "revert",
+    "display-tracking": "revert"
+  };
+  var THEME_DEFAULTS = { ...THEME_COLORS, ...THEME_KNOBS };
+  var themed = (name) => `var(--fut-t-${name}, ${THEME_DEFAULTS[name]})`;
+  var tint = (name, pct) => `color-mix(in srgb, ${themed(name)} ${pct}%, transparent)`;
+  var tokens = (...names) => names.map((k) => `--${k}: ${themed(k)};`).join(" ");
+  var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
+  var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
+  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", danger: "#F5B547", friend: "#7FB8FF", ptre: "#3FC9A0", ostats: "#E5975C" };
+  var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
+  var OUTCOME_COLORS = {
+    resource: "#4FD1E8",
+    darkmatter: "#B58CDB",
+    ship: "#4FE0B0",
+    nothing: "#8A9BB0",
+    trader: "#F59E4B",
+    item: "#D08A5B",
+    blackhole: "#9AA3AD",
+    early: "#7FA7FF",
+    late: "#E06A6A",
+    pirate: "#F5D547",
+    alien: "#7EE05A",
+    artefact: "#D4A93A",
+    lifeform: "#E07BC8",
+    unknown: "#5B6B80"
+  };
+  var RARITY_COLORS = ["#B57BFF", "#4AA3FF", "#8A9BB0"];
+  var CHART_COLORS = { up: "#3987E5", down: "#E66767", ships: "#2E9E7E" };
+  var SCORE_COLORS = { total: "#F5B547", economy: "#7FB8FF", research: "#4FE0B0", lifeform: "#E58CDB", military: "#FF7A7A", ships: "#C9D4E2" };
+  var HIGHLIGHT_COLORS = { yellow: "#E8C547", orange: "#F0973F", red: "#EF6B5E", green: "#4FC77A", blue: "#4AA3FF", purple: "#B57BFF" };
+  var STATE_COLORS = { accent: themed("accent"), ok: themed("ok"), warn: themed("warn"), bad: themed("bad") };
+  var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF", transport: "#9DB85A", deploy: "#3CB38C", last: "#F0973F" };
+  var GAME_MISSION_TONES = {
+    1: "#EF5F5F",
+    2: "#EF5F5F",
+    3: MISSION_TONES.transport,
+    4: MISSION_TONES.deploy,
+    5: "#E08A4A",
+    6: "#C3A8F5",
+    7: "#5AE8EA",
+    8: "#3FCF6E",
+    9: "#FF6A4D",
+    10: "#97B0C3",
+    14: "#E86FC0",
+    15: MISSION_TONES.expedition,
+    16: MISSION_TONES.fleetsave,
+    17: "#7EACB5",
+    18: "#7EACB5"
+  };
+  var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
+  var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
+  --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
+  var SURFACE_TOKENS = tokens("bg", "surface", "raised", "band", "band-2");
+  var LINE_TOKENS = tokens("line", "line-soft", "faint");
+  var STRONG_LINE = tokens("line-strong", "line-hover", "accent-line", "hover");
+  var TEXT_TOKENS = `${tokens("text", "text-2", "label", "muted", "quiet", "on-band")}
+  ${tokens("accent-hi", "on-accent", "link")}
+  --q-building: #FF8200; --q-research: #32FB2F; --q-ship: #FFEB00; --q-lfbuilding: #FF79BD; --q-lfresearch: #42AFFF;
+  --m: ${RES_COLORS.metal}; --c: ${RES_COLORS.crystal}; --d: ${RES_COLORS.deuterium}; --dm: ${RES_COLORS.darkMatter};
+  --fresh: ${AGE_COLORS.fresh}; --warm: ${AGE_COLORS.warm}; --old: ${AGE_COLORS.old};
+  --accent: ${STATE_COLORS.accent}; ${tokens("accent-soft")} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  ${tokens("display", "heading", "body")}`;
+  var WINDOW_TOKENS = `${SURFACE_TOKENS} ${LINE_TOKENS} ${STRONG_LINE}
+  ${TEXT_TOKENS}`;
+  var WINDOW_TOKENS_NO_LINES = `${SURFACE_TOKENS} ${STRONG_LINE}
+  ${TEXT_TOKENS}`;
+  var WINDOW_SHEET = `
+:host {
+  all: initial;
+  ${WINDOW_TOKENS}
+  --mono: var(--display);
+  --panel-w: 860px;
+}
+* { box-sizing: border-box; }
+.backdrop {
+  position: fixed; inset: 0; z-index: 1000001; display: flex; justify-content: center; align-items: flex-start;
+  padding: 40px 16px; background: ${themed("scrim")}; backdrop-filter: ${themed("scrim-blur")}; overflow-y: auto;
+  font: 13px/1.4 var(--body); color: var(--text-2);
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -moz-text-size-adjust: none;
+}
+@media (pointer: coarse) {
+  .backdrop[style*="scale"] { padding: 0; align-items: flex-start; overscroll-behavior: contain; }
+  .backdrop[style*="scale"] .panel { width: 100%; min-height: 100%; border-radius: 0; overflow: visible; }
+  .backdrop[style*="scale"] .head { position: sticky; top: 0; z-index: 5; }
+  .backdrop[style*="scale"] .head { flex-wrap: wrap; row-gap: 2px; }
+  .backdrop[style*="scale"] .head .titles { display: contents; }
+  .backdrop[style*="scale"] .head h2 { flex: 1 1 0; min-width: 0; }
+  .backdrop[style*="scale"] .head .sub { order: 4; flex: 1 0 100%; margin: 0; }
+  .backdrop[style*="scale"] .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .backdrop[style*="scale"] .tab { flex: none; height: 40px; }
+  .backdrop[style*="scale"] .close { width: 44px; height: 44px; }
+}
+.panel {
+  width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
+  outline: ${themed("panel-outline")}; outline-offset: -1px;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; backdrop-filter: ${themed("panel-blur")}; box-shadow: ${themed("shadow-panel")}; overflow: hidden;
+  animation: fut-panel-in 200ms var(--ease-out);
+  container-type: inline-size;
+}
+.panel > :not(.head):not(.tabs) { margin-left: 14px; margin-right: 14px; }
+.backdrop { animation: fut-fade-in 160ms var(--ease-out); }
+@keyframes fut-panel-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
+@keyframes fut-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .panel { animation-name: fut-fade-in; } }
+.backdrop.again, .backdrop.again .panel { animation: none; }
+.head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: ${themed("band-fill")}; }
+.head + .tabs { margin-top: -10px; }
+.titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
+h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--heading); color: var(--text); }
+h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--heading); color: var(--text); }
+h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--heading); color: var(--text-2); }
+h2, h3, h4, .tab, .act { text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; }
+h2, h3, h4, .kpi .value { text-shadow: ${themed("heading-glow")}; }
+h3::before { content: ${themed("heading-mark")}; color: var(--accent); }
+.sub { color: var(--on-band); font-size: 12px; }
+.close {
+  flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: none; color: var(--on-band); line-height: 1; cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .close:hover { background: var(--band-2); color: var(--text); } }
+.head .help + .close { margin-left: -8px; }
+.mono { font-family: var(--mono); }
+.m { color: var(--m); } .c { color: var(--c); } .d { color: var(--d); } .dm { color: var(--dm); }
+.neg { color: var(--bad); } .pos { color: var(--ok); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: ${themed("tab-gap")}; padding: ${themed("tabs-pad")}; background: ${themed("band-fill")}; }
+.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: ${themed("tab-radius")}; background: ${themed("tab-fill")}; color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
+.tab:hover { color: var(--text); background: ${themed("band-hover")}; }
+.tab[aria-pressed="true"] { background: ${themed("tab-fill-on")}; color: var(--text); box-shadow: inset 0 ${themed("tab-mark")} 0 var(--accent), ${themed("tab-shadow-on")}; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed("zone-fill")}; }
+.kpi .label { color: var(--label); font-size: 12px; }
+.kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
+.kpi.accent .value { color: var(--text); }
+.kpi.warn .value { color: var(--warn); }
+
+.card { padding: 12px 14px; background: ${themed("zone-fill")}; min-width: 0; }
+.sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
+.sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
+input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(--accent); }
+input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
+.hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed("zone-fill")}; }
+.card, .kpi, .empty { border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
+
+.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("act-fill")}; color: ${themed("act-text")}; box-shadow: ${themed("act-shadow")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
+.act:hover { background: ${themed("act-fill-hover")}; border-color: var(--accent-hi); }
+.act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .act.ghost:hover { border-color: var(--line-hover); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); } }
+.act:disabled { border-color: var(--line); background: none; color: var(--quiet); text-decoration: line-through; cursor: default; }
+.act, .tab, .close, .seg button { transition: transform 140ms var(--ease-out); }
+.act:active, .tab:active, .close:active, .seg button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .act:active, .tab:active, .close:active, .seg button:active { transform: none; } }
+input.sw { position: absolute; opacity: 0; pointer-events: none; }
+input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bpick { position: relative; display: inline-block; }
+.bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
+.bpick-btn b { font-weight: 600; }
+.bpick-btn b.none { font-weight: 400; color: var(--muted); }
+.bpick-btn small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
+@media (hover: hover) and (pointer: fine) { .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); } }
+.bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+.bmenu[hidden] { display: none; }
+.bmenu.left { left: 0; right: auto; }
+.bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
+.bmenu button.clear { grid-column: 1 / -1; color: var(--muted); }
+.bmenu button small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
+.bmenu button.moon { justify-content: center; padding: 0; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .bmenu button:hover { background: var(--hover); color: var(--text); } }
+.bmenu button.on { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
+.bmenu button.moon.on { color: var(--accent); }
+.bmenu button:disabled { background: none; color: var(--faint); cursor: default; }
+
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.backdrop { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
+.scroll, .table-wrap { scrollbar-color: var(--muted) var(--raised); }
+::selection { background: ${themed("selection")}; color: var(--text); }
+.num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
+`;
+
+  // src/data/news.ts
+  var NEWS = [
+    {
+      version: "1.31.0",
+      date: "2026-12-21",
+      items: [
+        ["new", {
+          it: "Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.",
+          en: "Sync between your devices: expeditions, Orion, scanner, marks and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.",
+          fr: "Synchro entre tes appareils : expéditions, Orion, scanner, marques et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.",
+          de: "Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen."
+        }],
+        ["new", {
+          it: "Questa scheda nella posta: le novità di ogni versione di Future.",
+          en: "This tab in the inbox: what is new in each version of Future.",
+          fr: "Cet onglet dans la messagerie : les nouveautés de chaque version de Future.",
+          de: "Dieser Tab im Postfach: was in jeder Version von Future neu ist."
+        }],
+        ["fix", {
+          it: "Telefono: la domanda sulla velocità del fleetsave torna sopra la barra in basso, con Sì e No a portata di pollice.",
+          en: "Phone: the fleetsave speed question is back above the bottom bar, with Yes and No within thumb reach.",
+          fr: "Téléphone : la question sur la vitesse du fleetsave revient au-dessus de la barre du bas, avec Oui et Non sous le pouce.",
+          de: "Handy: Die Frage zur Fleetsave-Geschwindigkeit steht wieder über der unteren Leiste, Ja und Nein in Daumennähe."
+        }]
+      ]
+    },
+    {
+      version: "1.30.1",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Orion: le carte con sole navi restano stimate anche dopo un riscatto.",
+        en: "Orion: cards that give only ships keep their estimate after a redemption.",
+        fr: "Orion : les cartes qui ne donnent que des vaisseaux gardent leur estimation après un rachat.",
+        de: "Orion: Karten, die nur Schiffe geben, behalten ihre Schätzung nach einer Einlösung."
+      }]]
+    },
+    {
+      version: "1.30.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: le carte che danno solo navi stimate da quanto hanno reso i tuoi riscatti.",
+        en: "Orion: cards that give only ships are estimated from what your redemptions paid.",
+        fr: "Orion : les cartes qui ne donnent que des vaisseaux sont estimées d'après ce qu'ont rapporté tes rachats.",
+        de: "Orion: Karten, die nur Schiffe geben, werden nach dem geschätzt, was deine Einlösungen gebracht haben."
+      }]]
+    },
+    {
+      version: "1.29.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: ogni carta dice anche il massimo teorico accanto al suo ×, per vedere quanto è vicina alla migliore.",
+        en: "Orion: each card also shows the theoretical best next to its ×, to see how close it is to the top.",
+        fr: "Orion : chaque carte affiche aussi le maximum théorique à côté de son ×, pour voir à quel point elle s'en approche.",
+        de: "Orion: Jede Karte zeigt neben ihrem × auch das theoretische Maximum, damit du siehst, wie nah sie am Besten ist."
+      }]]
+    },
+    {
+      version: "1.28.2",
+      date: "2026-12-21",
+      items: [["better", {
+        it: "Approfondimenti delle spedizioni: nella colonna Totale anche la quota di ogni esito.",
+        en: "Expedition insights: the Total column also shows each outcome's share.",
+        fr: "Analyses des expéditions : la colonne Total montre aussi la part de chaque résultat.",
+        de: "Expeditions-Auswertung: Die Spalte Gesamt zeigt auch den Anteil jedes Ergebnisses."
+      }]]
+    },
+    {
+      version: "1.28.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: il valore di ogni carta in MSU per litio, con una classe S, A, B o C imparata dalle offerte del tuo scanner.",
+        en: "Orion: each card's value in MSU per lithium, with an S, A, B or C grade learned from your scanner's offers.",
+        fr: "Orion : la valeur de chaque carte en MSU par lithium, avec une classe S, A, B ou C apprise des offres de ton scanner.",
+        de: "Orion: der Wert jeder Karte in MSU pro Lithium, mit einer Klasse S, A, B oder C aus den Angeboten deines Scanners."
+      }]]
+    },
+    {
+      version: "1.27.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: la rarità delle carte si impara dalle offerte che vede il tuo scanner.",
+        en: "Orion: card rarity is learned from the offers your scanner sees.",
+        fr: "Orion : la rareté des cartes s'apprend des offres que voit ton scanner.",
+        de: "Orion: Die Seltenheit der Karten wird aus den Angeboten deines Scanners gelernt."
+      }]]
+    }
+  ];
+  function newerVersion(a, b) {
+    const pa = a.split(".").map(Number);
+    const pb = b.split(".").map(Number);
+    for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+    return false;
+  }
+
+  // src/core/icons.ts
+  var PATHS = {
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+    eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeOff: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/>',
+    warn: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+    farm: '<path d="M4 20.5V10l8-5.5 8 5.5v10.5z"/><path d="M9.5 20.5v-6h5v6"/>',
+    user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
+    swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
+    flag: '<path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
+    pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
+    chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
+    fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
+    home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
+    note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
+    chevron: '<path d="M6 9.5l6 6 6-6"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    next: '<path d="M4.5 12h14M13 5.5l6.5 6.5-6.5 6.5"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/>',
+    sword: '<path d="M19.5 4.5L9 15M19.5 4.5V9M19.5 4.5H15"/><path d="M6.5 12.5l5 5M8 16l-3.5 3.5"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+    upload: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
+    more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
+    link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>',
+    // Expedition outcomes (inbox, beside the outcome word).
+    alien: '<path d="M12 3.5c4.4 0 7.5 2.9 7.5 7 0 4.8-4.3 10-7.5 10s-7.5-5.2-7.5-10c0-4.1 3.1-7 7.5-7z"/><path d="M7.6 11.2l3 1.6M16.4 11.2l-3 1.6"/>',
+    pirate: '<path d="M5.5 11a6.5 6.5 0 0 1 13 0v3.2l-2 1.3V19h-9v-3.5l-2-1.3z"/><path d="M9.5 11.5h.01M14.5 11.5h.01" stroke-width="3"/><path d="M10.5 19v-2M13.5 19v-2"/>',
+    crate: '<path d="M4 7.8L12 4l8 3.8v8.4L12 20l-8-3.8z"/><path d="M4 7.8l8 3.8 8-3.8M12 11.6V20"/>',
+    trader: '<path d="M5 8.5h14l-1.3 11.5H6.3z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
+    vortex: '<path d="M12 12a1.8 1.8 0 0 1 3.6 0 3.6 3.6 0 0 1-7.2 0 5.4 5.4 0 0 1 10.8 0 7.2 7.2 0 0 1-14.4 0"/>',
+    empty: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>',
+    rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
+    helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
+    gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
+    // The other reports (inbox, beside the report's word).
+    blade: '<path d="M19.5 4.5l-.8 4.2-8.2 8.2-3.4-3.4 8.2-8.2z"/><path d="M5.5 13l5.5 5.5M8.2 15.8l-3.7 3.7"/>',
+    deliver: '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4.5 15v4.5h15V15"/>',
+    recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
+    orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
+  };
+  function icon(doc, name, size = 14, cls = "fut-ico") {
+    const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg2.setAttribute("viewBox", "0 0 24 24");
+    svg2.setAttribute("width", String(size));
+    svg2.setAttribute("height", String(size));
+    svg2.setAttribute("fill", "none");
+    svg2.setAttribute("stroke", "currentColor");
+    svg2.setAttribute("stroke-width", "2.2");
+    svg2.setAttribute("stroke-linecap", "round");
+    svg2.setAttribute("stroke-linejoin", "round");
+    svg2.setAttribute("aria-hidden", "true");
+    svg2.setAttribute("class", cls);
+    svg2.innerHTML = PATHS[name];
+    return svg2;
+  }
+
+  // src/core/viewport.ts
+  var ZOOMED_OUT = 0.95;
+  var PHONE_TEXT = 1.15;
+  function placeOnViewport(el10, vv, fit) {
+    const s = vv.scale || 1;
+    if (fit === "bottom") {
+      Object.assign(el10.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+      return;
+    }
+    if (fit === "top") {
+      Object.assign(el10.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+      return;
+    }
+    if (s >= ZOOMED_OUT) {
+      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el10.style[p] = "";
+      return;
+    }
+    Object.assign(el10.style, {
+      inset: "auto",
+      left: `${vv.offsetLeft}px`,
+      top: `${vv.offsetTop}px`,
+      width: `${vv.width * s / PHONE_TEXT}px`,
+      height: `${vv.height * s / PHONE_TEXT}px`,
+      transformOrigin: "0 0",
+      transform: `scale(${PHONE_TEXT / s})`
+    });
+  }
+  function followViewport(doc, el10, fit) {
+    const vv = doc.defaultView?.visualViewport;
+    if (!vv) {
+      if (fit === "bottom") Object.assign(el10.style, { top: "auto", bottom: "0", width: "100%" });
+      if (fit === "top") Object.assign(el10.style, { top: "0", bottom: "auto", width: "100%" });
+      return;
+    }
+    const place3 = () => {
+      if (!el10.isConnected) {
+        vv.removeEventListener("resize", place3);
+        vv.removeEventListener("scroll", place3);
+        return;
+      }
+      placeOnViewport(el10, vv, fit);
+    };
+    placeOnViewport(el10, vv, fit);
+    vv.addEventListener("resize", place3);
+    vv.addEventListener("scroll", place3);
+  }
+  function revealActiveTabs(root) {
+    for (const strip of root.querySelectorAll(".tabs")) {
+      if (strip.scrollWidth <= strip.clientWidth) continue;
+      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
+      if (!tab2) continue;
+      const s = strip.getBoundingClientRect();
+      const r = tab2.getBoundingClientRect();
+      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
+      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
+      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
+    }
+  }
+
+  // src/core/tour.ts
+  var TOUR_ID = "fut-tour";
+  var Z = 1000010;
+  var PAD = 6;
+  var GAP = 14;
+  var CARD_CSS = `
+:host { all: initial; ${WINDOW_TOKENS} }
+* { box-sizing: border-box; }
+.card {
+  position: fixed; padding: 14px 16px 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
+  box-shadow: 0 10px 30px ${tint("shade", 60)};
+  font: 13px/1.45 var(--body); color: var(--text-2); text-align: left;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -moz-text-size-adjust: none;
+  animation: fut-card-in 180ms var(--ease-out);
+}
+.card.docked { max-width: none; border-radius: 0; transform-origin: 0 0; animation: none; }
+@keyframes fut-card-in { from { opacity: 0; transform: translateY(4px); } }
+h3 { margin: 0; font: var(--fut-t-display-weight, 600) 16px/1.25 var(--display); color: var(--text); }
+p { margin: 6px 0 0; }
+.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) { .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); } }
+.quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
+@media (hover: hover) and (pointer: fine) { .quiet:hover { color: var(--text); } }
+.primary { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { .primary:hover { background: var(--accent-hi); } }
+.b:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .b { height: 40px; padding: 0 16px; } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } .b:active { transform: none; } }
+`;
+  var CSS = `${CARD_CSS}
+.veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.shield { position: fixed; z-index: ${Z}; }
+.ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
+.veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
+.card { z-index: ${Z + 2}; width: 340px; max-width: calc(100vw - 24px); }
+.card.docked.at-bottom { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.arrow { position: absolute; width: 12px; height: 12px; background: var(--accent); transform: rotate(45deg); }
+.card[data-side="below"] .arrow { top: -6px; }
+.card[data-side="above"] .arrow { bottom: -6px; }
+.card[data-side="right"] .arrow { left: -6px; }
+.card[data-side="left"] .arrow { right: -6px; }
+.card.docked .arrow, .card[data-side="center"] .arrow { display: none; }
+.top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 20px; }
+.track { display: flex; gap: 2px; flex: 1; }
+.track i { flex: 1; max-width: 22px; height: 6px; background: var(--line-strong); }
+.track i.done { background: var(--faint); }
+.track i.on { background: var(--accent); }
+.count { font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .x:hover { color: var(--text); background: var(--band-2); } }
+@media (pointer: coarse) { .x { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
+`;
+  var el = (doc, tag, cls = "", text = "") => {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+  function shown(node) {
+    if (!node || !node.isConnected || node.closest("[hidden]")) return false;
+    return typeof node.checkVisibility === "function" ? node.checkVisibility() : true;
+  }
+  var ending = null;
+  var tourOpen = (doc) => !!doc.getElementById(TOUR_ID);
+  function endTour() {
+    ending?.();
+  }
+  var liveSteps = (doc, steps) => steps.filter((s) => !s.at || shown(s.at(doc)));
+  function startTour(doc, steps, labels2, onEnd) {
+    endTour();
+    const live = liveSteps(doc, steps);
+    if (!live.length) {
+      onEnd?.(false);
+      return;
+    }
+    const win2 = doc.defaultView;
+    const host = el(doc, "div");
+    host.id = TOUR_ID;
+    const root = host.attachShadow({ mode: "open" });
+    const style = el(doc, "style");
+    style.textContent = CSS;
+    const [v0, v1, v2, v3] = [0, 1, 2, 3].map(() => el(doc, "div", "veil"));
+    const veils = [v0, v1, v2, v3];
+    const shield = el(doc, "div", "shield");
+    const ring2 = el(doc, "div", "ring");
+    const card = el(doc, "div", "card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+    card.setAttribute("aria-labelledby", "fut-tour-title");
+    root.append(style, ...veils, shield, ring2, card);
+    doc.body.append(host);
+    let i = 0;
+    let target = null;
+    let frame = 0;
+    const place3 = () => {
+      frame = 0;
+      if (!host.isConnected) return;
+      const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
+      const vh = win2?.innerHeight || 768;
+      const vv = win2?.visualViewport;
+      const zoomed = !!vv && vv.scale < ZOOMED_OUT;
+      if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
+      const r = target?.getBoundingClientRect();
+      const box = (v, l, t, w, h8) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h8)}px` });
+      if (!r) {
+        box(v0, 0, 0, vw, vh);
+        for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
+        ring2.style.display = shield.style.display = "none";
+      } else {
+        const x = r.left - PAD;
+        const y = r.top - PAD;
+        const w = r.width + PAD * 2;
+        const h8 = r.height + PAD * 2;
+        box(v0, 0, 0, vw, y);
+        box(v1, 0, y + h8, vw, vh - y - h8);
+        box(v2, 0, y, x, h8);
+        box(v3, x + w, y, vw - x - w, h8);
+        ring2.style.display = shield.style.display = "";
+        box(ring2, x, y, w, h8);
+        box(shield, x, y, w, h8);
+      }
+      card.removeAttribute("style");
+      if (zoomed && vv) {
+        const low = !!r && r.top + r.height / 2 > vv.offsetTop + vv.height / 2;
+        card.className = `card docked ${low ? "at-top" : "at-bottom"}`;
+        card.dataset.side = "docked";
+        placeOnViewport(card, vv, low ? "top" : "bottom");
+        return;
+      }
+      card.className = "card";
+      const cw = Math.min(340, vw - 24);
+      card.style.width = `${cw}px`;
+      const ch = card.offsetHeight || 180;
+      const arrow = card.querySelector(".arrow");
+      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+      if (!r) {
+        card.dataset.side = "center";
+        Object.assign(card.style, { left: `${(vw - cw) / 2}px`, top: `${Math.max(12, (vh - ch) / 2)}px` });
+        return;
+      }
+      const room = { below: vh - (r.bottom + PAD), above: r.top - PAD, right: vw - (r.right + PAD), left: r.left - PAD };
+      const side = room.below >= ch + GAP ? "below" : room.above >= ch + GAP ? "above" : room.right >= cw + GAP ? "right" : room.left >= cw + GAP ? "left" : room.below >= room.above ? "below" : "above";
+      card.dataset.side = side;
+      let left;
+      let top;
+      if (side === "below" || side === "above") {
+        left = clamp(r.left + r.width / 2 - cw / 2, 12, vw - cw - 12);
+        top = clamp(side === "below" ? r.bottom + PAD + GAP : r.top - PAD - GAP - ch, 8, vh - ch - 8);
+        if (arrow) arrow.style.left = `${clamp(r.left + r.width / 2 - left - 6, 12, cw - 24)}px`;
+      } else {
+        top = clamp(r.top + r.height / 2 - ch / 2, 12, vh - ch - 12);
+        left = side === "right" ? r.right + PAD + GAP : r.left - PAD - GAP - cw;
+        if (arrow) arrow.style.top = `${clamp(r.top + r.height / 2 - top - 6, 12, ch - 24)}px`;
+      }
+      Object.assign(card.style, { left: `${left}px`, top: `${top}px` });
+    };
+    const replace = () => {
+      if (frame) return;
+      if (win2?.requestAnimationFrame) frame = win2.requestAnimationFrame(place3);
+      else place3();
+    };
+    const finish2 = (done) => {
+      ending = null;
+      host.remove();
+      win2?.removeEventListener("keydown", onKey, true);
+      win2?.removeEventListener("scroll", replace, true);
+      win2?.removeEventListener("resize", replace);
+      win2?.visualViewport?.removeEventListener("resize", replace);
+      win2?.visualViewport?.removeEventListener("scroll", replace);
+      onEnd?.(done);
+    };
+    ending = () => finish2(false);
+    const button3 = (cls, text, onClick) => {
+      const b = el(doc, "button", cls, text);
+      b.type = "button";
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    const show3 = (n) => {
+      i = n;
+      const step = live[i];
+      target = step.at?.(doc) ?? null;
+      if (target && !shown(target)) target = null;
+      if (target) {
+        const r = target.getBoundingClientRect();
+        const vv = win2?.visualViewport;
+        const topEdge = vv ? vv.offsetTop : 0;
+        const bottomEdge = vv ? vv.offsetTop + vv.height : win2?.innerHeight ?? 768;
+        if (r.top < topEdge || r.bottom > bottomEdge) target.scrollIntoView?.({ block: "center", inline: "nearest" });
+      }
+      const last2 = i === live.length - 1;
+      const top = el(doc, "div", "top");
+      if (live.length > 1) {
+        const track = el(doc, "span", "track");
+        track.setAttribute("aria-hidden", "true");
+        live.forEach((_, k) => track.append(el(doc, "i", k < i ? "done" : k === i ? "on" : "")));
+        top.append(track, el(doc, "span", "count", labels2.count(i + 1, live.length)));
+      }
+      const x = button3("x", "", () => finish2(false));
+      x.setAttribute("aria-label", labels2.close);
+      x.title = labels2.close;
+      x.append(icon(doc, "close", 16));
+      top.append(x);
+      const title = el(doc, "h3", "", step.title);
+      title.id = "fut-tour-title";
+      if (live.length === 1) top.prepend(title);
+      const acts = el(doc, "div", "acts");
+      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show3(i - 1)));
+      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
+      acts.append(next);
+      card.replaceChildren(el(doc, "i", "arrow"), top, ...live.length === 1 ? [] : [title], ...step.text.split("\n").map((p) => el(doc, "p", "", p)), acts);
+      place3();
+      replace();
+      next.focus({ preventScroll: true });
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") finish2(false);
+      else if (e.key === "ArrowRight") {
+        if (i < live.length - 1) show3(i + 1);
+      } else if (e.key === "ArrowLeft") {
+        if (i > 0) show3(i - 1);
+      } else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    win2?.addEventListener("keydown", onKey, true);
+    win2?.addEventListener("scroll", replace, true);
+    win2?.addEventListener("resize", replace);
+    win2?.visualViewport?.addEventListener("resize", replace);
+    win2?.visualViewport?.addEventListener("scroll", replace);
+    show3(0);
+  }
+  function helpButton(doc, label, onClick, cls = "close help") {
+    const b = el(doc, "button", cls);
+    b.type = "button";
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    b.append(icon(doc, "help", 16));
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick();
+    });
+    return b;
+  }
+
+  // src/modules/welcome/index.ts
+  var WELCOME_KEY = "welcome";
+  var DONATE_URL = "https://ko-fi.com/galax95";
+  var HOST_ID = "fut-welcome";
+  function markFirstRun(store, firstRun) {
+    if (firstRun) store.set(WELCOME_KEY, "pending");
+  }
+  var welcomeDue = (store) => store.get(WELCOME_KEY, null) === "pending";
+  var FEATURES = [
+    ["menu", "planet"],
+    ["plan", "target"],
+    ["board", "chart"],
+    ["fleet", "fleet"],
+    ["mail", "note"],
+    ["galaxy", "eye"]
+  ];
+  var CSS2 = `${CARD_CSS}
+.center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
+.card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px ${tint("shade", 60)}; }
+.card:focus { outline: none; }
+.card.docked { position: fixed; overflow: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
+.head { display: flex; align-items: center; gap: 14px; }
+.logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
+.head h3 { font-size: 19px; }
+.sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
+.intro { margin: 14px 0 0; }
+ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+li svg { margin-top: 1px; color: var(--label); }
+li b { font: var(--fut-t-display-weight, 600) 14px var(--display); color: var(--text); }
+.support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
+a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
+@media (pointer: coarse) { a.b { line-height: 40px; } }
+@media (max-width: 440px) { .acts .primary { flex: 1 0 100%; } }
+`;
+  function closeWelcome(doc) {
+    doc.getElementById(HOST_ID)?.remove();
+  }
+  function showWelcome(d) {
+    const { doc, t } = d;
+    if (doc.getElementById(HOST_ID) || !doc.body) return;
+    const el10 = (tag, cls = "", text = "") => {
+      const n = doc.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    };
+    const host = el10("div");
+    host.id = HOST_ID;
+    const root = host.attachShadow({ mode: "open" });
+    const style = el10("style");
+    style.textContent = CSS2;
+    const center = el10("div", "center");
+    const card = el10("div", "card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-labelledby", "fut-welcome-title");
+    card.tabIndex = -1;
+    let unfit = () => {
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") answer(d.onClose);
+    };
+    const answer = (then) => {
+      d.store.set(WELCOME_KEY, Date.now());
+      doc.removeEventListener("keydown", onKey, true);
+      unfit();
+      closeWelcome(doc);
+      then();
+    };
+    const head = el10("div", "head");
+    const img = el10("img", "logo");
+    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.alt = "";
+    const titles = el10("div");
+    const h8 = el10("h3", "", t("welcome.title"));
+    h8.id = "fut-welcome-title";
+    titles.append(h8, el10("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+    head.append(img, titles);
+    const list = el10("ul");
+    for (const [key2, glyph2] of FEATURES) {
+      const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
+      const li = el10("li");
+      const words = el10("span");
+      words.append(el10("b", "", name), doc.createTextNode(` · ${text}`));
+      li.append(icon(doc, glyph2, 18), words);
+      list.append(li);
+    }
+    const acts = el10("div", "acts");
+    const close = el10("button", "b quiet", t("welcome.close"));
+    close.type = "button";
+    close.addEventListener("click", () => answer(d.onClose));
+    const donate = el10("a", "b ghost");
+    donate.href = DONATE_URL;
+    donate.target = "_blank";
+    donate.rel = "noopener noreferrer";
+    donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
+    const guide = el10("button", "b primary", t("welcome.guide"));
+    guide.type = "button";
+    guide.addEventListener("click", () => answer(d.onGuide));
+    acts.append(close, donate, guide);
+    card.append(head, el10("p", "intro", t("welcome.intro")), list, el10("p", "support", t("welcome.support")), acts);
+    center.append(card);
+    root.append(style, center);
+    doc.body.append(host);
+    doc.addEventListener("keydown", onKey, true);
+    const vv = doc.defaultView?.visualViewport;
+    if (vv && vv.scale < ZOOMED_OUT) {
+      card.classList.add("docked");
+      followViewport(doc, card, "bottom");
+      const cap = () => {
+        card.style.maxHeight = `${Math.round(vv.height * vv.scale * 0.6)}px`;
+      };
+      cap();
+      vv.addEventListener("resize", cap);
+      unfit = () => vv.removeEventListener("resize", cap);
+    }
+    card.focus({ preventScroll: true });
+  }
+
+  // src/modules/news/index.ts
+  var NEWS_SEEN_KEY = "news.seen";
+  var TAB = "fut-newstab";
+  var PANEL = "fut-news";
+  var SITE_URL = "https://future.ovalue.net/";
+  var CSS3 = `
+.${TAB} { cursor: pointer; }
+.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; margin: 7px 0 0; }
+.${TAB} .fut-newsimg img { width: 40px; height: 40px; border-radius: calc(6px * var(--fut-t-round, 1)); opacity: 0.8; transition: opacity 150ms ease-out; }
+.${TAB}:hover .fut-newsimg img, .${TAB}.marker .fut-newsimg img { opacity: 1; }
+.${TAB}:focus-visible { outline: 1px solid var(--accent, currentColor); outline-offset: -2px; }
+#${PANEL} { ${WINDOW_TOKENS} margin: 8px 6px 6px; color: var(--text-2); font: 12px/1.5 var(--body); }
+#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+#${PANEL} .head img { width: 36px; height: 36px; border-radius: calc(6px * var(--fut-t-round, 1)); }
+#${PANEL} .head .who { flex: 1 1 200px; }
+#${PANEL} .head b { display: block; color: var(--text); font: var(--fut-t-display-weight, 600) 15px/1.3 var(--display); }
+#${PANEL} .head .links { display: flex; gap: 8px; }
+#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+#${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
+#${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#${PANEL} section { padding: 12px 12px 4px; }
+#${PANEL} section + section { border-top: 1px solid var(--line); }
+#${PANEL} h4 { margin: 0 0 6px; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
+#${PANEL} h4 span { margin-left: 8px; color: var(--muted); font: 12px var(--body); }
+#${PANEL} ul { margin: 0; padding: 0; list-style: none; }
+#${PANEL} li { margin: 0 0 8px; }
+#${PANEL} .kind { display: inline-block; margin-right: 6px; font-weight: 700; }
+#${PANEL} .kind.new { color: var(--accent); }
+#${PANEL} .kind.better { color: var(--ok); }
+#${PANEL} .kind.fix { color: var(--warn); }
+`;
+  function el2(doc, tag, cls = "", text) {
+    const e = doc.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== void 0) e.textContent = text;
+    return e;
+  }
+  function panel(d) {
+    const { doc, t, locale } = d;
+    const box = el2(doc, "div");
+    box.id = PANEL;
+    const head = el2(doc, "div", "head");
+    const img = el2(doc, "img");
+    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.alt = "";
+    const who = el2(doc, "div", "who");
+    who.append(el2(doc, "b", "", t("news.title")), el2(doc, "span", "", t("news.running", { version: d.version })));
+    const links = el2(doc, "div", "links");
+    for (const [href, label, cls] of [[DONATE_URL, t("news.donate"), "give"], [SITE_URL, t("news.site"), ""]]) {
+      const a = el2(doc, "a", cls, label);
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      links.append(a);
+    }
+    head.append(img, who, links);
+    box.append(head);
+    for (const entry of NEWS) {
+      const sec = el2(doc, "section");
+      const h8 = el2(doc, "h4", "", t("news.version", { version: entry.version }));
+      h8.append(el2(doc, "span", "", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      const list = el2(doc, "ul");
+      for (const [kind, text] of entry.items) {
+        const li = el2(doc, "li");
+        li.append(el2(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), doc.createTextNode(text[locale]));
+        list.append(li);
+      }
+      sec.append(h8, list);
+      box.append(sec);
+    }
+    return box;
+  }
+  function mountNewsTab(d) {
+    const { doc, t } = d;
+    const tabs = doc.querySelector("#messagescomponent .mainTabs");
+    if (!tabs || tabs.querySelector(`.${TAB}`)) return;
+    if (!doc.getElementById(`${PANEL}-style`)) {
+      const style = el2(doc, "style", "", CSS3);
+      style.id = `${PANEL}-style`;
+      doc.head.append(style);
+    }
+    const latest = NEWS[0]?.version ?? "";
+    const seen2 = d.shared.get(NEWS_SEEN_KEY, "");
+    const tab2 = el2(doc, "div", `singleTab ${TAB}`);
+    tab2.setAttribute("role", "button");
+    tab2.tabIndex = 0;
+    tab2.title = t("news.title");
+    const pic = el2(doc, "div", "fut-newsimg");
+    const img = el2(doc, "img");
+    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.alt = "";
+    pic.append(img);
+    const badge = el2(doc, "div", "newMessagesCount", "1");
+    badge.style.display = !seen2 || newerVersion(latest, seen2) ? "" : "none";
+    badge.setAttribute("aria-label", t("news.unseen"));
+    tab2.append(pic, el2(doc, "div", "tabLabel", "Future"), badge);
+    const content = () => doc.querySelector("#messagescomponent .messageContent");
+    const close = () => {
+      doc.getElementById(PANEL)?.remove();
+      tab2.classList.remove("marker");
+      const c = content();
+      if (c) c.style.display = "";
+    };
+    const open2 = () => {
+      if (doc.getElementById(PANEL)) return;
+      for (const other of tabs.querySelectorAll(".singleTab.marker")) other.classList.remove("marker");
+      tab2.classList.add("marker");
+      const c = content();
+      if (c) c.style.display = "none";
+      tabs.after(panel(d));
+      d.shared.set(NEWS_SEEN_KEY, latest);
+      badge.style.display = "none";
+    };
+    const pick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      open2();
+    };
+    tab2.addEventListener("click", pick);
+    tab2.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") pick(e);
+    });
+    tabs.addEventListener("click", (e) => {
+      if (e.target?.closest(".singleTab") !== tab2) close();
+    }, true);
+    tabs.append(tab2);
   }
 
   // src/core/idle-saver.ts
@@ -3689,7 +4991,53 @@
     "shortcut.fleet": "Apri la flotta",
     "touch.fleet": "Flotta",
     "touch.targets": "Bersagli",
-    "movement.recallAt": "Rientro se la richiami adesso"
+    "movement.recallAt": "Rientro se la richiami adesso",
+    "settings.section.sync": "Sincronizza",
+    "dsync.consent": "Tiene uguali i dati di Future sui tuoi dispositivi: spedizioni, Orion, scanner, segni e impostazioni.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
+    "dsync.what": "Cosa viene sincronizzato",
+    "dsync.create": "Nuovo codice",
+    "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
+    "dsync.createBtn": "Crea codice",
+    "dsync.join": "Ho già un codice",
+    "dsync.joinHint": "Creato su un altro dispositivo: i suoi dati arrivano qui e si uniscono a questi.",
+    "dsync.joinBtn": "Collega",
+    "dsync.code": "Il tuo codice",
+    "dsync.codeHint": "Inseriscilo sugli altri dispositivi. Chi ha il codice può leggere i tuoi dati: non darlo ad altri.",
+    "dsync.copy": "Copia",
+    "dsync.copied": "Codice copiato.",
+    "dsync.copyFail": "Copia non riuscita: seleziona il codice a mano.",
+    "dsync.share": "Condividi",
+    "dsync.shareText": "Codice di sincronizzazione di Future: {code}",
+    "dsync.last": "Ultima sincronizzazione",
+    "dsync.lastNever": "Non ancora.",
+    "dsync.lastAt": "{time}: {sent} inviati, {got} ricevuti.",
+    "dsync.lastError": "Non riuscita ({error}): riprova più tardi.",
+    "dsync.nowBtn": "Sincronizza ora",
+    "dsync.busy": "Sincronizzazione in corso…",
+    "dsync.done": "Fatto: {sent} inviati, {got} ricevuti.",
+    "dsync.doneReload": "Fatto: {sent} inviati, {got} ricevuti. Ricarica la pagina per vedere i dati arrivati.",
+    "dsync.badCode": "Codice non valido: controlla di averlo copiato tutto.",
+    "dsync.otherTab": "Un'altra scheda sta già sincronizzando.",
+    "dsync.failed": "Non riuscita: {error}.",
+    "dsync.leave": "Scollega questo dispositivo",
+    "dsync.leaveHint": "Qui i dati restano e smettono di sincronizzarsi. Gli altri dispositivi continuano.",
+    "dsync.leaveBtn": "Scollega",
+    "dsync.left": "Questo dispositivo non si sincronizza più.",
+    "dsync.wipe": "Cancella dal server",
+    "dsync.wipeHint": "Toglie dal server tutti i dati sincronizzati e scollega questo dispositivo. I dati sui dispositivi restano.",
+    "dsync.wipeBtn": "Cancella",
+    "dsync.wipeConfirm": "Sì, cancella",
+    "dsync.wiped": "Dati cancellati dal server.",
+    "dsync.wipeFail": "Cancellazione non riuscita: riprova.",
+    "news.title": "Novità di Future",
+    "news.running": "Stai usando la versione {version}.",
+    "news.version": "Versione {version}",
+    "news.donate": "Offrimi un caffè",
+    "news.site": "Sito",
+    "news.unseen": "Novità da leggere",
+    "news.kind.new": "Nuovo",
+    "news.kind.better": "Migliorato",
+    "news.kind.fix": "Corretto"
   };
 
   // src/i18n/en.json
@@ -5168,7 +6516,53 @@
     "shortcut.fleet": "Open the fleet",
     "touch.fleet": "Fleet",
     "touch.targets": "Targets",
-    "movement.recallAt": "Back home if recalled now"
+    "movement.recallAt": "Back home if recalled now",
+    "settings.section.sync": "Sync",
+    "dsync.consent": "Keeps Future's data the same on your devices: expeditions, Orion, scanner, marks and settings.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
+    "dsync.what": "What is synced",
+    "dsync.create": "New code",
+    "dsync.createHint": "Make it here, then enter it on your other devices.",
+    "dsync.createBtn": "Make code",
+    "dsync.join": "I have a code",
+    "dsync.joinHint": "Made on another device: its data comes here and joins this one's.",
+    "dsync.joinBtn": "Connect",
+    "dsync.code": "Your code",
+    "dsync.codeHint": "Enter it on your other devices. Whoever has the code can read your data: keep it to yourself.",
+    "dsync.copy": "Copy",
+    "dsync.copied": "Code copied.",
+    "dsync.copyFail": "Copy failed: select the code by hand.",
+    "dsync.share": "Share",
+    "dsync.shareText": "Future sync code: {code}",
+    "dsync.last": "Last sync",
+    "dsync.lastNever": "Not yet.",
+    "dsync.lastAt": "{time}: {sent} sent, {got} received.",
+    "dsync.lastError": "Failed ({error}): try again later.",
+    "dsync.nowBtn": "Sync now",
+    "dsync.busy": "Syncing…",
+    "dsync.done": "Done: {sent} sent, {got} received.",
+    "dsync.doneReload": "Done: {sent} sent, {got} received. Reload the page to see the data that came in.",
+    "dsync.badCode": "That code is not valid: check you copied all of it.",
+    "dsync.otherTab": "Another tab is already syncing.",
+    "dsync.failed": "Failed: {error}.",
+    "dsync.leave": "Disconnect this device",
+    "dsync.leaveHint": "The data stays here and stops syncing. Your other devices carry on.",
+    "dsync.leaveBtn": "Disconnect",
+    "dsync.left": "This device no longer syncs.",
+    "dsync.wipe": "Delete from the server",
+    "dsync.wipeHint": "Removes all synced data from the server and disconnects this device. The data on your devices stays.",
+    "dsync.wipeBtn": "Delete",
+    "dsync.wipeConfirm": "Yes, delete",
+    "dsync.wiped": "Data deleted from the server.",
+    "dsync.wipeFail": "Delete failed: try again.",
+    "news.title": "What's new in Future",
+    "news.running": "You are running version {version}.",
+    "news.version": "Version {version}",
+    "news.donate": "Buy me a coffee",
+    "news.site": "Website",
+    "news.unseen": "News to read",
+    "news.kind.new": "New",
+    "news.kind.better": "Improved",
+    "news.kind.fix": "Fixed"
   };
 
   // src/i18n/fr.json
@@ -6647,7 +8041,53 @@
     "shortcut.fleet": "Ouvrir la flotte",
     "touch.fleet": "Flotte",
     "touch.targets": "Cibles",
-    "movement.recallAt": "Retour si rappelée maintenant"
+    "movement.recallAt": "Retour si rappelée maintenant",
+    "settings.section.sync": "Synchro",
+    "dsync.consent": "Garde les données de Future identiques sur tes appareils : expéditions, Orion, scanner, marques et réglages.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
+    "dsync.what": "Ce qui est synchronisé",
+    "dsync.create": "Nouveau code",
+    "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
+    "dsync.createBtn": "Créer le code",
+    "dsync.join": "J'ai déjà un code",
+    "dsync.joinHint": "Créé sur un autre appareil : ses données arrivent ici et rejoignent celles-ci.",
+    "dsync.joinBtn": "Connecter",
+    "dsync.code": "Ton code",
+    "dsync.codeHint": "Saisis-le sur tes autres appareils. Qui a le code peut lire tes données : garde-le pour toi.",
+    "dsync.copy": "Copier",
+    "dsync.copied": "Code copié.",
+    "dsync.copyFail": "Copie impossible : sélectionne le code à la main.",
+    "dsync.share": "Partager",
+    "dsync.shareText": "Code de synchro Future : {code}",
+    "dsync.last": "Dernière synchro",
+    "dsync.lastNever": "Pas encore.",
+    "dsync.lastAt": "{time} : {sent} envoyés, {got} reçus.",
+    "dsync.lastError": "Échec ({error}) : réessaie plus tard.",
+    "dsync.nowBtn": "Synchroniser",
+    "dsync.busy": "Synchro en cours…",
+    "dsync.done": "Fait : {sent} envoyés, {got} reçus.",
+    "dsync.doneReload": "Fait : {sent} envoyés, {got} reçus. Recharge la page pour voir les données arrivées.",
+    "dsync.badCode": "Code non valide : vérifie que tu l'as copié en entier.",
+    "dsync.otherTab": "Un autre onglet synchronise déjà.",
+    "dsync.failed": "Échec : {error}.",
+    "dsync.leave": "Déconnecter cet appareil",
+    "dsync.leaveHint": "Les données restent ici et ne se synchronisent plus. Les autres appareils continuent.",
+    "dsync.leaveBtn": "Déconnecter",
+    "dsync.left": "Cet appareil ne se synchronise plus.",
+    "dsync.wipe": "Effacer du serveur",
+    "dsync.wipeHint": "Retire toutes les données synchronisées du serveur et déconnecte cet appareil. Les données sur tes appareils restent.",
+    "dsync.wipeBtn": "Effacer",
+    "dsync.wipeConfirm": "Oui, effacer",
+    "dsync.wiped": "Données effacées du serveur.",
+    "dsync.wipeFail": "Effacement impossible : réessaie.",
+    "news.title": "Nouveautés de Future",
+    "news.running": "Tu utilises la version {version}.",
+    "news.version": "Version {version}",
+    "news.donate": "Offre-moi un café",
+    "news.site": "Site",
+    "news.unseen": "Nouveautés à lire",
+    "news.kind.new": "Nouveau",
+    "news.kind.better": "Amélioré",
+    "news.kind.fix": "Corrigé"
   };
 
   // src/i18n/de.json
@@ -8126,7 +9566,53 @@
     "shortcut.fleet": "Flotte öffnen",
     "touch.fleet": "Flotte",
     "touch.targets": "Ziele",
-    "movement.recallAt": "Zurück, wenn jetzt zurückgerufen"
+    "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
+    "settings.section.sync": "Sync",
+    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich: Expeditionen, Orion, Scanner, Markierungen und Einstellungen.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+    "dsync.what": "Was synchronisiert wird",
+    "dsync.create": "Neuer Code",
+    "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
+    "dsync.createBtn": "Code erstellen",
+    "dsync.join": "Ich habe einen Code",
+    "dsync.joinHint": "Auf einem anderen Gerät erstellt: seine Daten kommen hierher und werden mit diesen zusammengeführt.",
+    "dsync.joinBtn": "Verbinden",
+    "dsync.code": "Dein Code",
+    "dsync.codeHint": "Gib ihn auf deinen anderen Geräten ein. Wer den Code hat, kann deine Daten lesen: Behalte ihn für dich.",
+    "dsync.copy": "Kopieren",
+    "dsync.copied": "Code kopiert.",
+    "dsync.copyFail": "Kopieren fehlgeschlagen: Markiere den Code von Hand.",
+    "dsync.share": "Teilen",
+    "dsync.shareText": "Future-Sync-Code: {code}",
+    "dsync.last": "Letzte Synchronisierung",
+    "dsync.lastNever": "Noch nicht.",
+    "dsync.lastAt": "{time}: {sent} gesendet, {got} empfangen.",
+    "dsync.lastError": "Fehlgeschlagen ({error}): Versuch es später noch einmal.",
+    "dsync.nowBtn": "Jetzt synchronisieren",
+    "dsync.busy": "Synchronisiere…",
+    "dsync.done": "Fertig: {sent} gesendet, {got} empfangen.",
+    "dsync.doneReload": "Fertig: {sent} gesendet, {got} empfangen. Lade die Seite neu, um die neuen Daten zu sehen.",
+    "dsync.badCode": "Ungültiger Code: Prüfe, ob du ihn ganz kopiert hast.",
+    "dsync.otherTab": "Ein anderer Tab synchronisiert bereits.",
+    "dsync.failed": "Fehlgeschlagen: {error}.",
+    "dsync.leave": "Dieses Gerät trennen",
+    "dsync.leaveHint": "Die Daten bleiben hier und werden nicht mehr synchronisiert. Die anderen Geräte machen weiter.",
+    "dsync.leaveBtn": "Trennen",
+    "dsync.left": "Dieses Gerät synchronisiert nicht mehr.",
+    "dsync.wipe": "Vom Server löschen",
+    "dsync.wipeHint": "Entfernt alle synchronisierten Daten vom Server und trennt dieses Gerät. Die Daten auf deinen Geräten bleiben.",
+    "dsync.wipeBtn": "Löschen",
+    "dsync.wipeConfirm": "Ja, löschen",
+    "dsync.wiped": "Daten vom Server gelöscht.",
+    "dsync.wipeFail": "Löschen fehlgeschlagen: Versuch es noch einmal.",
+    "news.title": "Neu in Future",
+    "news.running": "Du nutzt Version {version}.",
+    "news.version": "Version {version}",
+    "news.donate": "Spendier mir einen Kaffee",
+    "news.site": "Website",
+    "news.unseen": "Neues zu lesen",
+    "news.kind.new": "Neu",
+    "news.kind.better": "Verbessert",
+    "news.kind.fix": "Behoben"
   };
 
   // src/core/i18n.ts
@@ -8245,8 +9731,8 @@
   }
   function readCurrentResources(doc) {
     const raw = (id) => {
-      const el9 = doc.getElementById(id);
-      const value = el9?.getAttribute("data-raw") ?? el9?.textContent?.replace(/\D/g, "");
+      const el10 = doc.getElementById(id);
+      const value = el10?.getAttribute("data-raw") ?? el10?.textContent?.replace(/\D/g, "");
       const n = Number(value);
       return value != null && value !== "" && Number.isFinite(n) ? n : null;
     };
@@ -8256,8 +9742,8 @@
     return metal == null || crystal == null || deuterium == null ? null : { metal, crystal, deuterium };
   }
   function readCurrentEnergy(doc) {
-    const el9 = doc.getElementById("resources_energy");
-    const value = el9?.getAttribute("data-raw") ?? el9?.textContent?.replace(/[^\d-]/g, "");
+    const el10 = doc.getElementById("resources_energy");
+    const value = el10?.getAttribute("data-raw") ?? el10?.textContent?.replace(/[^\d-]/g, "");
     const n = Number(value);
     return value != null && value !== "" && Number.isFinite(n) ? n : null;
   }
@@ -9289,342 +10775,6 @@
     return { n: Math.floor(min / 1440), unit: "d" };
   }
 
-  // src/core/sheet.ts
-  var THEME_COLORS = {
-    bg: "#0F141B",
-    surface: "#1A2230",
-    raised: "#151C26",
-    band: "#152036",
-    "band-2": "#1C2940",
-    "band-hover": "#29395A",
-    line: "#263142",
-    "line-soft": "#1D2531",
-    faint: "#4A5566",
-    "line-strong": "#33415A",
-    "line-hover": "#56657C",
-    "accent-line": "#8A7420",
-    hover: "#212B3A",
-    text: "#ECE6D6",
-    "text-2": "#D2CCBE",
-    label: "#A9B2BE",
-    muted: "#9AA3AE",
-    quiet: "#8A95A3",
-    "on-band": "#D3DAE4",
-    accent: "#F2D04A",
-    "accent-hi": "#F7DF7A",
-    "on-accent": "#1A1606",
-    "accent-soft": "#2A2614",
-    link: "#8FB4D8",
-    selection: "#5A4E1A",
-    ok: "#7BC47F",
-    warn: "#F08A3C",
-    bad: "#EF6A60",
-    shade: "#000000",
-    glare: "#FFFFFF",
-    signal: "#4FD1E8",
-    amber: "#F5B547",
-    tile: "#7896B4",
-    veil: "#0D1522",
-    "page-fill": "#0A0F14",
-    chip: "#1A2733"
-  };
-  var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
-  var THEME_KNOBS = {
-    scrim: "rgba(4,6,10,0.74)",
-    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6)",
-    round: "1",
-    "zone-radius": "0",
-    "zone-outline": "none",
-    "zone-shadow": "none",
-    "panel-outline": "none",
-    "tab-mark": "3px",
-    "act-fill": "var(--accent)",
-    "act-text": "var(--on-accent)",
-    "act-fill-hover": "var(--accent-hi)",
-    display: DISPLAY_FACE,
-    heading: DISPLAY_FACE,
-    "panel-fill": "var(--raised)",
-    "panel-blur": "none",
-    "scrim-blur": "none",
-    "band-fill": "var(--band)",
-    "zone-fill": "var(--surface)",
-    "heading-glow": "none",
-    "heading-mark": "none",
-    "act-shadow": "none",
-    "page-heading": "inherit",
-    "tabs-pad": "0 14px",
-    "tab-gap": "2px",
-    "tab-radius": "calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0",
-    "tab-fill": "var(--band-2)",
-    "tab-fill-on": "var(--raised)",
-    "tab-shadow-on": "0 0 transparent",
-    "row-fill": "var(--raised)",
-    "row-line": "var(--line)",
-    "row-shadow": "none",
-    // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
-    "body-fill-on": "color-mix(in srgb, var(--accent) 26%, transparent)",
-    "body-ring-on": "inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)",
-    body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    "display-weight": "600",
-    "display-stretch": "condensed",
-    "display-case": "revert",
-    "display-tracking": "revert"
-  };
-  var THEME_DEFAULTS = { ...THEME_COLORS, ...THEME_KNOBS };
-  var themed = (name) => `var(--fut-t-${name}, ${THEME_DEFAULTS[name]})`;
-  var tint = (name, pct) => `color-mix(in srgb, ${themed(name)} ${pct}%, transparent)`;
-  var tokens = (...names) => names.map((k) => `--${k}: ${themed(k)};`).join(" ");
-  var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
-  var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
-  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", danger: "#F5B547", friend: "#7FB8FF", ptre: "#3FC9A0", ostats: "#E5975C" };
-  var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
-  var OUTCOME_COLORS = {
-    resource: "#4FD1E8",
-    darkmatter: "#B58CDB",
-    ship: "#4FE0B0",
-    nothing: "#8A9BB0",
-    trader: "#F59E4B",
-    item: "#D08A5B",
-    blackhole: "#9AA3AD",
-    early: "#7FA7FF",
-    late: "#E06A6A",
-    pirate: "#F5D547",
-    alien: "#7EE05A",
-    artefact: "#D4A93A",
-    lifeform: "#E07BC8",
-    unknown: "#5B6B80"
-  };
-  var RARITY_COLORS = ["#B57BFF", "#4AA3FF", "#8A9BB0"];
-  var CHART_COLORS = { up: "#3987E5", down: "#E66767", ships: "#2E9E7E" };
-  var SCORE_COLORS = { total: "#F5B547", economy: "#7FB8FF", research: "#4FE0B0", lifeform: "#E58CDB", military: "#FF7A7A", ships: "#C9D4E2" };
-  var HIGHLIGHT_COLORS = { yellow: "#E8C547", orange: "#F0973F", red: "#EF6B5E", green: "#4FC77A", blue: "#4AA3FF", purple: "#B57BFF" };
-  var STATE_COLORS = { accent: themed("accent"), ok: themed("ok"), warn: themed("warn"), bad: themed("bad") };
-  var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF", transport: "#9DB85A", deploy: "#3CB38C", last: "#F0973F" };
-  var GAME_MISSION_TONES = {
-    1: "#EF5F5F",
-    2: "#EF5F5F",
-    3: MISSION_TONES.transport,
-    4: MISSION_TONES.deploy,
-    5: "#E08A4A",
-    6: "#C3A8F5",
-    7: "#5AE8EA",
-    8: "#3FCF6E",
-    9: "#FF6A4D",
-    10: "#97B0C3",
-    14: "#E86FC0",
-    15: MISSION_TONES.expedition,
-    16: MISSION_TONES.fleetsave,
-    17: "#7EACB5",
-    18: "#7EACB5"
-  };
-  var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
-  var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
-  --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
-  var SURFACE_TOKENS = tokens("bg", "surface", "raised", "band", "band-2");
-  var LINE_TOKENS = tokens("line", "line-soft", "faint");
-  var STRONG_LINE = tokens("line-strong", "line-hover", "accent-line", "hover");
-  var TEXT_TOKENS = `${tokens("text", "text-2", "label", "muted", "quiet", "on-band")}
-  ${tokens("accent-hi", "on-accent", "link")}
-  --q-building: #FF8200; --q-research: #32FB2F; --q-ship: #FFEB00; --q-lfbuilding: #FF79BD; --q-lfresearch: #42AFFF;
-  --m: ${RES_COLORS.metal}; --c: ${RES_COLORS.crystal}; --d: ${RES_COLORS.deuterium}; --dm: ${RES_COLORS.darkMatter};
-  --fresh: ${AGE_COLORS.fresh}; --warm: ${AGE_COLORS.warm}; --old: ${AGE_COLORS.old};
-  --accent: ${STATE_COLORS.accent}; ${tokens("accent-soft")} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  ${tokens("display", "heading", "body")}`;
-  var WINDOW_TOKENS = `${SURFACE_TOKENS} ${LINE_TOKENS} ${STRONG_LINE}
-  ${TEXT_TOKENS}`;
-  var WINDOW_TOKENS_NO_LINES = `${SURFACE_TOKENS} ${STRONG_LINE}
-  ${TEXT_TOKENS}`;
-  var WINDOW_SHEET = `
-:host {
-  all: initial;
-  ${WINDOW_TOKENS}
-  --mono: var(--display);
-  --panel-w: 860px;
-}
-* { box-sizing: border-box; }
-.backdrop {
-  position: fixed; inset: 0; z-index: 1000001; display: flex; justify-content: center; align-items: flex-start;
-  padding: 40px 16px; background: ${themed("scrim")}; backdrop-filter: ${themed("scrim-blur")}; overflow-y: auto;
-  font: 13px/1.4 var(--body); color: var(--text-2);
-  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
-  -moz-text-size-adjust: none;
-}
-@media (pointer: coarse) {
-  .backdrop[style*="scale"] { padding: 0; align-items: flex-start; overscroll-behavior: contain; }
-  .backdrop[style*="scale"] .panel { width: 100%; min-height: 100%; border-radius: 0; overflow: visible; }
-  .backdrop[style*="scale"] .head { position: sticky; top: 0; z-index: 5; }
-  .backdrop[style*="scale"] .head { flex-wrap: wrap; row-gap: 2px; }
-  .backdrop[style*="scale"] .head .titles { display: contents; }
-  .backdrop[style*="scale"] .head h2 { flex: 1 1 0; min-width: 0; }
-  .backdrop[style*="scale"] .head .sub { order: 4; flex: 1 0 100%; margin: 0; }
-  .backdrop[style*="scale"] .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .backdrop[style*="scale"] .tab { flex: none; height: 40px; }
-  .backdrop[style*="scale"] .close { width: 44px; height: 44px; }
-}
-.panel {
-  width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
-  outline: ${themed("panel-outline")}; outline-offset: -1px;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; backdrop-filter: ${themed("panel-blur")}; box-shadow: ${themed("shadow-panel")}; overflow: hidden;
-  animation: fut-panel-in 200ms var(--ease-out);
-  container-type: inline-size;
-}
-.panel > :not(.head):not(.tabs) { margin-left: 14px; margin-right: 14px; }
-.backdrop { animation: fut-fade-in 160ms var(--ease-out); }
-@keyframes fut-panel-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
-@keyframes fut-fade-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .panel { animation-name: fut-fade-in; } }
-.backdrop.again, .backdrop.again .panel { animation: none; }
-.head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: ${themed("band-fill")}; }
-.head + .tabs { margin-top: -10px; }
-.titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
-h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--heading); color: var(--text); }
-h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--heading); color: var(--text); }
-h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--heading); color: var(--text-2); }
-h2, h3, h4, .tab, .act { text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; }
-h2, h3, h4, .kpi .value { text-shadow: ${themed("heading-glow")}; }
-h3::before { content: ${themed("heading-mark")}; color: var(--accent); }
-.sub { color: var(--on-band); font-size: 12px; }
-.close {
-  flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: none; color: var(--on-band); line-height: 1; cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) { .close:hover { background: var(--band-2); color: var(--text); } }
-.head .help + .close { margin-left: -8px; }
-.mono { font-family: var(--mono); }
-.m { color: var(--m); } .c { color: var(--c); } .d { color: var(--d); } .dm { color: var(--dm); }
-.neg { color: var(--bad); } .pos { color: var(--ok); }
-
-.tabs { display: flex; flex-wrap: wrap; gap: ${themed("tab-gap")}; padding: ${themed("tabs-pad")}; background: ${themed("band-fill")}; }
-.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: ${themed("tab-radius")}; background: ${themed("tab-fill")}; color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
-.tab:hover { color: var(--text); background: ${themed("band-hover")}; }
-.tab[aria-pressed="true"] { background: ${themed("tab-fill-on")}; color: var(--text); box-shadow: inset 0 ${themed("tab-mark")} 0 var(--accent), ${themed("tab-shadow-on")}; }
-
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
-.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed("zone-fill")}; }
-.kpi .label { color: var(--label); font-size: 12px; }
-.kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
-.kpi.accent .value { color: var(--text); }
-.kpi.warn .value { color: var(--warn); }
-
-.card { padding: 12px 14px; background: ${themed("zone-fill")}; min-width: 0; }
-.sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
-.sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
-input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(--accent); }
-input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
-@media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
-.hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
-.empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed("zone-fill")}; }
-.card, .kpi, .empty { border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
-
-.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("act-fill")}; color: ${themed("act-text")}; box-shadow: ${themed("act-shadow")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
-.act:hover { background: ${themed("act-fill-hover")}; border-color: var(--accent-hi); }
-.act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
-@media (hover: hover) and (pointer: fine) { .act.ghost:hover { border-color: var(--line-hover); color: var(--text); } }
-@media (hover: hover) and (pointer: fine) { .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); } }
-.act:disabled { border-color: var(--line); background: none; color: var(--quiet); text-decoration: line-through; cursor: default; }
-.act, .tab, .close, .seg button { transition: transform 140ms var(--ease-out); }
-.act:active, .tab:active, .close:active, .seg button:active { transform: scale(0.97); }
-@media (prefers-reduced-motion: reduce) { .act:active, .tab:active, .close:active, .seg button:active { transform: none; } }
-input.sw { position: absolute; opacity: 0; pointer-events: none; }
-input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.bpick { position: relative; display: inline-block; }
-.bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
-.bpick-btn b { font-weight: 600; }
-.bpick-btn b.none { font-weight: 400; color: var(--muted); }
-.bpick-btn small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
-@media (hover: hover) and (pointer: fine) { .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); } }
-.bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
-.bmenu[hidden] { display: none; }
-.bmenu.left { left: 0; right: auto; }
-.bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
-.bmenu button.clear { grid-column: 1 / -1; color: var(--muted); }
-.bmenu button small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.bmenu button.moon { justify-content: center; padding: 0; color: var(--muted); }
-@media (hover: hover) and (pointer: fine) { .bmenu button:hover { background: var(--hover); color: var(--text); } }
-.bmenu button.on { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
-.bmenu button.moon.on { color: var(--accent); }
-.bmenu button:disabled { background: none; color: var(--faint); cursor: default; }
-
-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.backdrop { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
-.scroll, .table-wrap { scrollbar-color: var(--muted) var(--raised); }
-::selection { background: ${themed("selection")}; color: var(--text); }
-.num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
-`;
-
-  // src/core/icons.ts
-  var PATHS = {
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
-    eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-    eyeOff: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/>',
-    warn: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
-    farm: '<path d="M4 20.5V10l8-5.5 8 5.5v10.5z"/><path d="M9.5 20.5v-6h5v6"/>',
-    user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
-    swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
-    flag: '<path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11"/>',
-    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
-    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-    target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
-    back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
-    pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
-    chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
-    fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
-    home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
-    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
-    note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
-    chevron: '<path d="M6 9.5l6 6 6-6"/>',
-    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-    next: '<path d="M4.5 12h14M13 5.5l6.5 6.5-6.5 6.5"/>',
-    shield: '<path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/>',
-    sword: '<path d="M19.5 4.5L9 15M19.5 4.5V9M19.5 4.5H15"/><path d="M6.5 12.5l5 5M8 16l-3.5 3.5"/>',
-    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
-    trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
-    upload: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
-    more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
-    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
-    link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/>',
-    help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>',
-    // Expedition outcomes (inbox, beside the outcome word).
-    alien: '<path d="M12 3.5c4.4 0 7.5 2.9 7.5 7 0 4.8-4.3 10-7.5 10s-7.5-5.2-7.5-10c0-4.1 3.1-7 7.5-7z"/><path d="M7.6 11.2l3 1.6M16.4 11.2l-3 1.6"/>',
-    pirate: '<path d="M5.5 11a6.5 6.5 0 0 1 13 0v3.2l-2 1.3V19h-9v-3.5l-2-1.3z"/><path d="M9.5 11.5h.01M14.5 11.5h.01" stroke-width="3"/><path d="M10.5 19v-2M13.5 19v-2"/>',
-    crate: '<path d="M4 7.8L12 4l8 3.8v8.4L12 20l-8-3.8z"/><path d="M4 7.8l8 3.8 8-3.8M12 11.6V20"/>',
-    trader: '<path d="M5 8.5h14l-1.3 11.5H6.3z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
-    vortex: '<path d="M12 12a1.8 1.8 0 0 1 3.6 0 3.6 3.6 0 0 1-7.2 0 5.4 5.4 0 0 1 10.8 0 7.2 7.2 0 0 1-14.4 0"/>',
-    empty: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>',
-    rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
-    helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
-    gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
-    // The other reports (inbox, beside the report's word).
-    blade: '<path d="M19.5 4.5l-.8 4.2-8.2 8.2-3.4-3.4 8.2-8.2z"/><path d="M5.5 13l5.5 5.5M8.2 15.8l-3.7 3.7"/>',
-    deliver: '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4.5 15v4.5h15V15"/>',
-    recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
-    orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
-  };
-  function icon(doc, name, size = 14, cls = "fut-ico") {
-    const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg2.setAttribute("viewBox", "0 0 24 24");
-    svg2.setAttribute("width", String(size));
-    svg2.setAttribute("height", String(size));
-    svg2.setAttribute("fill", "none");
-    svg2.setAttribute("stroke", "currentColor");
-    svg2.setAttribute("stroke-width", "2.2");
-    svg2.setAttribute("stroke-linecap", "round");
-    svg2.setAttribute("stroke-linejoin", "round");
-    svg2.setAttribute("aria-hidden", "true");
-    svg2.setAttribute("class", cls);
-    svg2.innerHTML = PATHS[name];
-    return svg2;
-  }
-
   // src/modules/marks/picker.ts
   var MARK_PATHS = {
     watch: '<path fill-rule="evenodd" d="M12 4.5C6 4.5 2 12 2 12s4 7.5 10 7.5S22 12 22 12s-4-7.5-10-7.5zm0 3.4a4.1 4.1 0 1 1 0 8.2 4.1 4.1 0 0 1 0-8.2z"/><circle cx="12" cy="12" r="2.1"/>',
@@ -10082,7 +11232,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     ["lifeform", "user", SCORE_COLORS.lifeform],
     ["military", "fleet", SCORE_COLORS.military]
   ];
-  var CSS = `
+  var CSS4 = `
 #${CARD_ID} { ${WINDOW_TOKENS} }
 #${CARD_ID} {
   position: fixed; z-index: 1000002; width: 260px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: calc(8px * var(--fut-t-round, 1));
@@ -10111,7 +11261,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var pending;
   var GRACE_MS = 200;
   var closing;
-  function el(doc, tag, cls = "", text = "") {
+  function el3(doc, tag, cls = "", text = "") {
     const n = doc.createElement(tag);
     if (cls) n.className = cls;
     if (text) n.textContent = text;
@@ -10146,24 +11296,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   async function openPlayerCard(o, anchor, id, name, actions) {
     const { doc, t, locale } = o;
     if (!doc.getElementById("fut-player-card-css")) {
-      const style = el(doc, "style");
+      const style = el3(doc, "style");
       style.id = "fut-player-card-css";
-      style.textContent = CSS;
+      style.textContent = CSS4;
       doc.head.append(style);
     }
     closePlayerCard(doc);
     cardFor = id;
-    const card = el(doc, "div");
+    const card = el3(doc, "div");
     card.id = CARD_ID;
     card.setAttribute("role", "tooltip");
-    const head = el(doc, "h4");
-    head.append(el(doc, "span", "name", name));
+    const head = el3(doc, "h4");
+    head.append(el3(doc, "span", "name", name));
     card.append(head);
-    const note = el(doc, "p", "", t("galaxy.loading"));
+    const note = el3(doc, "p", "", t("galaxy.loading"));
     card.append(note);
     const acts = actions?.() ?? [];
     if (acts.length) {
-      const list = el(doc, "ul", "acts");
+      const list = el3(doc, "ul", "acts");
       list.append(...acts);
       card.append(list);
       card.classList.add("live");
@@ -10203,16 +11353,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     const pts = latestScores(data, o.store.get(RANKS_KEY, {})[String(id)]).scores;
     const rank = pts.total?.rank;
-    if (rank) head.append(el(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
-    const table = el(doc, "table");
+    if (rank) head.append(el3(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
+    const table = el3(doc, "table");
     const line = (cls, glyph2, label, value, rankText) => {
-      const tr = el(doc, "tr", cls);
-      const k = el(doc, "span", "k");
+      const tr = el3(doc, "tr", cls);
+      const k = el3(doc, "span", "k");
       if (glyph2) k.append(glyph2);
       k.append(doc.createTextNode(label));
-      const first = el(doc, "td");
+      const first = el3(doc, "td");
       first.append(k);
-      tr.append(first, el(doc, "td", "", value), el(doc, "td", "r", rankText));
+      tr.append(first, el3(doc, "td", "", value), el3(doc, "td", "r", rankText));
       table.append(tr);
       return tr;
     };
@@ -10634,7 +11784,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     ["lifeform", "user", SCORE_COLORS.lifeform],
     ["military", "fleet", SCORE_COLORS.military]
   ];
-  var CSS2 = `
+  var CSS5 = `
 :host { ${WINDOW_TOKENS} }
 :host { all: initial; }
 * { box-sizing: border-box; }
@@ -10901,7 +12051,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     const root = host.shadowRoot;
     const style = h(doc, "style");
-    style.textContent = CSS2;
+    style.textContent = CSS5;
     const side = h(doc, "aside", "side");
     side.setAttribute("aria-label", t("marks.title"));
     const head = h(doc, "header", "head");
@@ -11060,9 +12210,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (!seen2) return h(doc, "span", "age none", "—");
     const ms = now - seen2.at;
     const { n, unit } = ageParts(ms);
-    const el9 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el9.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
-    return el9;
+    const el10 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+    el10.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
+    return el10;
   }
   function coordsButton(doc, t, coords, fresh = false) {
     const b = h(doc, "button", `coords${fresh ? " new" : ""}`, coords);
@@ -11559,7 +12709,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     return { players: players.size, inactive: inactive.size, longInactive: longInactive.size, vacation: vacation.size, moons, debris, fields, deep: s.deepDebris ? debrisTotal(s.deepDebris) : 0 };
   }
-  function el2(doc, tag, cls = "", text = "") {
+  function el4(doc, tag, cls = "", text = "") {
     const n = doc.createElement(tag);
     if (cls) n.className = cls;
     if (text) n.textContent = text;
@@ -11571,7 +12721,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const component = doc.getElementById("galaxycomponent") ?? doc.getElementById("galaxyContent")?.parentElement;
     if (!component || !doc.defaultView) return;
     if (!doc.getElementById("fut-galaxy-css")) {
-      const style = el2(doc, "style");
+      const style = el4(doc, "style");
       style.id = "fut-galaxy-css";
       style.textContent = GALAXY_CSS;
       doc.head.append(style);
@@ -11590,8 +12740,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       decorate(o, content);
       o.onSystem?.();
     };
-    new doc.defaultView.MutationObserver((records) => {
-      const theirs = records.some((r) => ![...r.addedNodes, ...r.removedNodes].every(isOurs));
+    new doc.defaultView.MutationObserver((records2) => {
+      const theirs = records2.some((r) => ![...r.addedNodes, ...r.removedNodes].every(isOurs));
       if (!theirs || queued2) return;
       queued2 = true;
       setTimeout(run, 30);
@@ -11664,7 +12814,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const value = (d, cls = "", box = null) => {
       const total2 = debrisTotal(d);
       const recycle = recycleLink(box);
-      const v = el2(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
+      const v = el4(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
       v.title = total2.toLocaleString(locale);
       if (recycle) {
         const action = (recycle.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -11715,7 +12865,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       if (playerCell && r.playerId && r.rank && !playerCell.querySelector(".fut-g-rank")) {
         const id = r.playerId;
-        const badge = el2(doc, "a", "fut-g-rank", `#${r.rank.toLocaleString(locale)}`);
+        const badge = el4(doc, "a", "fut-g-rank", `#${r.rank.toLocaleString(locale)}`);
         badge.href = highscoreHref(id, r.rank);
         badge.setAttribute("aria-label", `${t("galaxy.rankTitle", { name: r.playerName })} · ${t("galaxy.rankOpen")}`);
         attachPlayerCard(o, badge, id, r.playerName);
@@ -11738,18 +12888,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function debrisTip(o, anchor, d, recyclers, hint) {
     const { doc, t, locale } = o;
     hideDebrisTip(doc);
-    const tip = el2(doc, "div");
+    const tip = el4(doc, "div");
     tip.id = DEBRIS_TIP;
     tip.setAttribute("role", "tooltip");
-    const list = el2(doc, "dl");
+    const list = el4(doc, "dl");
     for (const key2 of ["metal", "crystal", "deuterium"]) {
-      const row3 = el2(doc, "div", key2);
-      row3.append(el2(doc, "dt", "", t(`res.${key2}`)), el2(doc, "dd", "", groupInt(d[key2], locale)));
+      const row3 = el4(doc, "div", key2);
+      row3.append(el4(doc, "dt", "", t(`res.${key2}`)), el4(doc, "dd", "", groupInt(d[key2], locale)));
       list.append(row3);
     }
     tip.append(list);
-    if (recyclers) tip.append(el2(doc, "p", "need", recyclers));
-    tip.append(el2(doc, "p", "hint", hint));
+    if (recyclers) tip.append(el4(doc, "p", "need", recyclers));
+    tip.append(el4(doc, "p", "hint", hint));
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
     const vw = doc.defaultView?.innerWidth ?? 1200;
@@ -11765,9 +12915,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const { doc, t, locale } = o;
     const BIG = o.store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     const sum = systemSummary(s, o.ownPlanetIds);
-    const bar = el2(doc, "div", "fut-g-bar");
+    const bar = el4(doc, "div", "fut-g-bar");
     bar.id = "fut-galaxy-bar";
-    const part = (cls, text) => bar.append(el2(doc, "span", cls, text));
+    const part = (cls, text) => bar.append(el4(doc, "span", cls, text));
     part("", t("galaxy.players", { count: sum.players }));
     part("fut-g-inact", t("galaxy.inactive", { count: sum.inactive }) + (sum.longInactive ? ` (${t("galaxy.longInactive", { count: sum.longInactive })})` : ""));
     part("fut-g-vac", t("galaxy.vacation", { count: sum.vacation }));
@@ -11792,7 +12942,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
   }
   var STYLE_ID = "fut-dock-style";
-  var CSS3 = `
+  var CSS6 = `
 #${DOCK_ID} { ${WINDOW_TOKENS} }
 #${DOCK_ID} {
   box-sizing: border-box; clear: both; display: flex; flex-direction: column; gap: 6px; width: 150px; margin: 10px 0 0 13px;
@@ -11839,7 +12989,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
-  function el3(doc, tag, cls = "", text) {
+  function el5(doc, tag, cls = "", text) {
     const n = doc.createElement(tag);
     if (cls) n.className = cls;
     if (text !== void 0) n.textContent = text;
@@ -11852,16 +13002,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const home = menu ?? doc.getElementById("myPlanets");
     if (!home) return;
     if (!doc.getElementById(STYLE_ID)) {
-      const style = el3(doc, "style");
+      const style = el5(doc, "style");
       style.id = STYLE_ID;
-      style.textContent = CSS3;
+      style.textContent = CSS6;
       doc.head.append(style);
     }
-    const dock = el3(doc, "div");
+    const dock = el5(doc, "div");
     dock.id = DOCK_ID;
     const fmt = (n) => formatUnits(n, o.locale);
     const button3 = (cls, title, onClick) => {
-      const b = el3(doc, "button", cls);
+      const b = el5(doc, "button", cls);
       b.type = "button";
       b.title = title;
       b.addEventListener("click", (e) => {
@@ -11872,18 +13022,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const head = (glyph2, name, title, onClick, count2 = "") => {
       const b = button3("head", title, onClick);
-      b.append(icon(doc, glyph2, 14), el3(doc, "b", "", name));
-      if (count2) b.append(el3(doc, "span", "n", count2));
+      b.append(icon(doc, glyph2, 14), el5(doc, "b", "", name));
+      if (count2) b.append(el5(doc, "span", "n", count2));
       return b;
     };
     const { today, yesterday, prefs } = o.journal;
-    const journal = el3(doc, "section", "card");
+    const journal = el5(doc, "section", "card");
     journal.append(head("chart", t("dock.journal"), t("exp.title"), o.onOpenJournal, today.count ? String(today.count) : ""));
     const signed = (n) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
     const seen2 = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
     const line = (label, value, any) => {
-      const row3 = el3(doc, "span", "row");
-      row3.append(el3(doc, "span", "k", label), el3(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
+      const row3 = el5(doc, "span", "row");
+      row3.append(el5(doc, "span", "k", label), el5(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
       return row3;
     };
     const day = (cls, label, d) => {
@@ -11895,18 +13045,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
     const todayDay = day("today", t("dock.today"), today);
     if (prefs.view === "sources" && prefs.sources.length > 1) {
-      const src = el3(doc, "span", "src");
+      const src = el5(doc, "span", "src");
       for (const k of prefs.sources) src.append(line(t(SOURCE_LABEL[k]), today[k].msu, seen2(today, k)));
       todayDay.b.append(src);
     }
     if (prefs.res !== "off" && prefs.sources.some((k) => seen2(today, k))) {
-      const res = el3(doc, "span", prefs.res === "rows" ? "res rows" : "res");
+      const res = el5(doc, "span", prefs.res === "rows" ? "res rows" : "res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         const v = todayDay.sum.res[k];
-        const cell = el3(doc, "span");
+        const cell = el5(doc, "span");
         cell.title = `${t(`res.${k}`)}: ${signed(v)}`;
         cell.style.setProperty("--rc", RES_COLORS[k]);
-        cell.append(el3(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el3(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
+        cell.append(el5(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el5(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
         res.append(cell);
       }
       todayDay.b.append(res);
@@ -11914,17 +13064,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     journal.append(todayDay.b);
     if (prefs.view === "standard") journal.append(day("yesterday", t("exp.period.yesterday"), yesterday).b);
     const players = Object.values(o.marks.players);
-    const targets = el3(doc, "section", "card");
+    const targets = el5(doc, "section", "card");
     targets.append(head("target", t("bar.targets"), t("bar.targetsHint"), () => o.onOpenTargets(), String(players.length || "")));
-    if (!players.length) targets.append(el3(doc, "p", "hint", t("dock.targetsEmpty")));
-    const flags = el3(doc, "div", "flags");
+    if (!players.length) targets.append(el5(doc, "p", "hint", t("dock.targetsEmpty")));
+    const flags = el5(doc, "div", "flags");
     for (const f of FLAGS) {
       const n = players.filter((p) => p.flag === f).length;
       if (!n) continue;
       const b = button3("flag", `${t(`mark.flag.${f}`)}: ${n}`, () => o.onOpenTargets({ flagTab: f }));
       b.style.color = FLAG_COLORS[f];
       b.setAttribute("aria-label", `${t(`mark.flag.${f}`)}: ${n}`);
-      b.append(markIcon(doc, f, 13), el3(doc, "i", "", String(n)));
+      b.append(markIcon(doc, f, 13), el5(doc, "i", "", String(n)));
       flags.append(b);
     }
     if (flags.childElementCount) targets.append(flags);
@@ -12177,7 +13327,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function orionData(doc, store, locale, now) {
     const archive = loadOrion(store);
-    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el9) => /\d+:\d+:\d+/.exec(el9.textContent ?? "")?.[0] ?? ""));
+    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el10) => /\d+:\d+:\d+/.exec(el10.textContent ?? "")?.[0] ?? ""));
     return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
   }
   function orionValues(doc, store, locale, now) {
@@ -12567,18 +13717,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     doc.getElementById(PING_ID)?.remove();
     if (!timing) return null;
     const clock2 = doc.querySelector(".OGameClock");
-    const el9 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
-    el9.id = PING_ID;
-    el9.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
-    el9.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
-    el9.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
-    if (clock2) clock2.after(el9);
+    const el10 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
+    el10.id = PING_ID;
+    el10.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
+    el10.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
+    el10.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
+    if (clock2) clock2.after(el10);
     else {
       const row3 = doc.querySelector("#siteFooter .content .fright");
       if (!row3) return null;
-      row3.append(doc.createTextNode("|"), el9);
+      row3.append(doc.createTextNode("|"), el10);
     }
-    return el9;
+    return el10;
   }
   function showPing(doc, t, locale) {
     const win2 = doc.defaultView;
@@ -12666,13 +13816,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var MERCHANT_CLASS = "fut-ie-open";
   var STYLE_ID2 = "fut-merchant-style";
   var MERCHANT = '.menubutton[data-ipi-hint="ipiToolbarTrader"]';
-  var CSS4 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
+  var CSS7 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
   var isTraderPage = (href) => /[?&]component=trader/i.test(href);
   function markMerchant(doc, state) {
     if (!doc.getElementById(STYLE_ID2)) {
       const style = doc.createElement("style");
       style.id = STYLE_ID2;
-      style.textContent = CSS4;
+      style.textContent = CSS7;
       doc.head.append(style);
     }
     doc.body.classList.toggle(MERCHANT_CLASS, state?.available === true);
@@ -13660,10 +14810,10 @@ ${face("Future Nunito", nunito_700_default)}`;
     for (const id of ids) {
       const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
       if (!cls) continue;
-      const el9 = doc.createElement("div");
-      el9.className = cls;
-      box.append(el9);
-      const cs = view2.getComputedStyle(el9);
+      const el10 = doc.createElement("div");
+      el10.className = cls;
+      box.append(el10);
+      const cs = view2.getComputedStyle(el10);
       const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
       const w = parseFloat(cs.width);
       const pos = cs.backgroundPosition;
@@ -14699,18 +15849,18 @@ td.spark-cell { width: 90px; }
     const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
     if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
     const focus = doc.activeElement?.closest(`#${SPY_PANEL_ID}`) ? doc.activeElement.dataset.focus : void 0;
-    const panel = renderPanel(o, board, view2);
-    panel.dataset.sig = sig;
+    const panel2 = renderPanel(o, board, view2);
+    panel2.dataset.sig = sig;
     if (old) old.remove();
-    anchor.before(panel);
-    if (focus) panel.querySelector(`[data-focus="${focus}"]`)?.focus();
+    anchor.before(panel2);
+    if (focus) panel2.querySelector(`[data-focus="${focus}"]`)?.focus();
   }
   function renderPanel(o, board, view2) {
     const { doc, store, t, locale, spy } = o;
     const now = o.now?.() ?? Date.now();
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
-    const el9 = (tag, cls = "", text) => {
+    const el10 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
@@ -14721,7 +15871,7 @@ td.spark-cell { width: 90px; }
       mountSpyPanel(o);
     };
     const iconButton3 = (cls, name, label, onClick) => {
-      const b = el9("button", `fut-sp-ib ${cls}`);
+      const b = el10("button", `fut-sp-ib ${cls}`);
       b.type = "button";
       b.title = label;
       b.setAttribute("aria-label", label);
@@ -14756,19 +15906,19 @@ td.spark-cell { width: 90px; }
     const grid2 = `22px ${view2.cols.map(width).join(" ")} ${sendTo ? 128 : 102}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-    const panel = el9("div", "fut-sp");
-    panel.id = SPY_PANEL_ID;
-    const head = el9("div", "fut-sp-head");
-    const toggle = el9("button", "fut-sp-title");
+    const panel2 = el10("div", "fut-sp");
+    panel2.id = SPY_PANEL_ID;
+    const head = el10("div", "fut-sp-head");
+    const toggle = el10("button", "fut-sp-title");
     toggle.type = "button";
     toggle.dataset.focus = "title";
     toggle.setAttribute("aria-expanded", String(view2.open));
     const lootOf = (list2) => list2.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
-    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el9("b", "", t("spy.title")), el9("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
+    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el10("b", "", t("spy.title")), el10("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
     head.append(toggle);
     if (view2.open) {
-      const help = el9("span", "fut-sp-help");
+      const help = el10("span", "fut-sp-help");
       help.tabIndex = 0;
       help.title = t("spy.hint");
       help.setAttribute("role", "img");
@@ -14776,7 +15926,7 @@ td.spark-cell { width: 90px; }
       help.append(icon(doc, "help", 14));
       head.append(help);
       const chip2 = (id, text, pressed, next) => {
-        const b = el9("button", "fut-sp-chip", text);
+        const b = el10("button", "fut-sp-chip", text);
         b.type = "button";
         b.dataset.focus = id;
         b.setAttribute("aria-pressed", String(pressed));
@@ -14788,36 +15938,36 @@ td.spark-cell { width: 90px; }
         chip2("ina", t("spy.inactiveOnly"), view2.inactiveOnly, { inactiveOnly: !view2.inactiveOnly })
       );
     }
-    panel.append(head);
-    if (!view2.open) return panel;
+    panel2.append(head);
+    if (!view2.open) return panel2;
     if (!rows.length) {
-      panel.append(el9("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
-      return panel;
+      panel2.append(el10("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
+      return panel2;
     }
-    const table = el9("div", "fut-sp-table");
+    const table = el10("div", "fut-sp-table");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("spy.title"));
     const line = (cls) => {
-      const r = el9("div", `fut-sp-row ${cls}`.trim());
+      const r = el10("div", `fut-sp-row ${cls}`.trim());
       r.setAttribute("role", "row");
       r.style.gridTemplateColumns = grid2;
       return r;
     };
     const cols = line("fut-sp-cols");
     const fixedHead = (text, label) => {
-      const c = el9("div", "fut-sp-c");
+      const c = el10("div", "fut-sp-c");
       c.setAttribute("role", "columnheader");
-      const s = el9("span", "fut-sp-h", text);
+      const s = el10("span", "fut-sp-h", text);
       s.setAttribute("aria-label", label);
       c.append(s);
       return c;
     };
     cols.append(fixedHead("#", t("spy.col.n")));
     for (const key2 of view2.cols) {
-      const cell = el9("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
+      const cell = el10("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
       cell.setAttribute("role", "columnheader");
       cell.setAttribute("aria-sort", view2.sort === key2 ? view2.desc ? "descending" : "ascending" : "none");
-      const b = el9("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
+      const b = el10("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
       b.type = "button";
       b.dataset.focus = `col-${key2}`;
       b.title = t("spy.colHint");
@@ -14851,7 +16001,7 @@ td.spark-cell { width: 90px; }
     }
     cols.append(fixedHead("", t("spy.col.actionsName")));
     table.append(cols);
-    const list = el9("div", "fut-sp-list");
+    const list = el10("div", "fut-sp-list");
     list.setAttribute("role", "rowgroup");
     rows.forEach((r, index) => {
       const e = r.entry;
@@ -14866,18 +16016,18 @@ td.spark-cell { width: 90px; }
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
       const cellOf = {
         age: () => {
-          const c = el9("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
+          const c = el10("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
           c.title = new Date(e.at).toLocaleString(locale);
           return c;
         },
         act: () => {
-          const c = el9("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
+          const c = el10("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
           c.title = e.activity === 0 ? t("msg.spy.active") : e.activity < 60 ? t("msg.spy.activity", { n: e.activity }) : t("msg.spy.inactive");
           return c;
         },
         coords: () => {
-          const c = el9("div", "fut-sp-c");
-          const gal = el9("a", "fut-sp-coords", e.coords);
+          const c = el10("div", "fut-sp-c");
+          const gal = el10("a", "fut-sp-coords", e.coords);
           gal.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           gal.title = t(e.moon ? "spy.moon" : "spy.planet");
           gal.prepend(icon(doc, e.moon ? "moon" : "planet", 11, "fut-sp-kind"));
@@ -14885,9 +16035,9 @@ td.spark-cell { width: 90px; }
           return c;
         },
         target: () => {
-          const c = el9("div", "fut-sp-c fut-sp-who");
-          const line1 = el9("span", "fut-sp-wholine");
-          const name = el9("a", "fut-sp-name overlay", e.playerName || "?");
+          const c = el10("div", "fut-sp-c fut-sp-who");
+          const line1 = el10("span", "fut-sp-wholine");
+          const name = el10("a", "fut-sp-name overlay", e.playerName || "?");
           name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
           name.dataset.overlayTitle = t("spy.report");
           const statuses = e.statuses.filter((x) => x !== "active").sort((a, b) => chipRank(a) - chipRank(b));
@@ -14895,9 +16045,9 @@ td.spark-cell { width: 90px; }
           if (e.shared) chips.push(t("spy.shared"));
           name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
           line1.append(name);
-          for (const st of statuses) line1.append(el9("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+          for (const st of statuses) line1.append(el10("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
           if (e.shared) {
-            const ally = el9("span", "fut-sp-st st-shared", t("spy.shared"));
+            const ally = el10("span", "fut-sp-st st-shared", t("spy.shared"));
             ally.title = t("spy.sharedHint");
             line1.append(ally);
           }
@@ -14905,7 +16055,7 @@ td.spark-cell { width: 90px; }
           return c;
         },
         loot: () => {
-          const c = el9("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
+          const c = el10("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
           c.title = t("spy.lootHint", {
             pct: Math.round(e.loot * 100),
             m: fmt(e.res.metal * e.loot),
@@ -14920,11 +16070,11 @@ td.spark-cell { width: 90px; }
         def: () => value(e.defValue, t("msg.spy.def"))
       };
       const value = (v, label) => {
-        const c = el9("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
+        const c = el10("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
         c.title = `${label}: ${v < 0 ? t("spy.hidden") : exact(v)}`;
         return c;
       };
-      const acts = el9("div", "fut-sp-c fut-sp-acts");
+      const acts = el10("div", "fut-sp-c fut-sp-acts");
       const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
         if (open2) expanded.delete(e.id);
         else expanded.add(e.id);
@@ -14940,10 +16090,10 @@ td.spark-cell { width: 90px; }
         const sword = iconButton3(`fut-sp-attack${raidState ? ` ${raidState}` : ""}`, "sword", raidText ? `${raidText} · ${hint}` : hint, () => {
           doc.location.assign(attackUrl(0, 203));
         });
-        if (raid?.going && raid.going > 1) sword.append(el9("span", "fut-sp-raidn", String(raid.going)));
+        if (raid?.going && raid.going > 1) sword.append(el10("span", "fut-sp-raidn", String(raid.going)));
         acts.append(sword);
       } else if (raidState) {
-        const mark2 = el9("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        const mark2 = el10("span", `fut-sp-ib fut-sp-attack ${raidState}`);
         mark2.title = raidText;
         mark2.setAttribute("role", "img");
         mark2.setAttribute("aria-label", raidText);
@@ -14991,45 +16141,45 @@ td.spark-cell { width: 90px; }
         expanded.delete(e.id);
         const near = rows[index + 1] ?? rows[index - 1];
         mountSpyPanel(o);
-        const panel2 = doc.getElementById(SPY_PANEL_ID);
-        (panel2?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel2?.querySelector('[data-focus="title"]'))?.focus();
+        const panel3 = doc.getElementById(SPY_PANEL_ID);
+        (panel3?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
       }));
       acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
-      const n = el9("div", "fut-sp-c fut-sp-n", String(index + 1));
+      const n = el10("div", "fut-sp-c fut-sp-n", String(index + 1));
       const cells = [n, ...view2.cols.map((c) => cellOf[c]()), acts];
       for (const c of cells) c.setAttribute("role", "cell");
       row3.append(...cells);
       list.append(row3);
       if (open2) {
-        const det = el9("div", "fut-sp-waves");
+        const det = el10("div", "fut-sp-waves");
         det.id = `fut-sp-w-${index}`;
         det.setAttribute("role", "row");
-        const cell = el9("div");
+        const cell = el10("div");
         cell.setAttribute("role", "cell");
         cell.setAttribute("aria-colspan", String(view2.cols.length + 2));
         const waves = raidWaves(e.res.metal + e.res.crystal + e.res.deuterium, e.loot, 6);
-        const wgrid = el9("div", "fut-sp-wgrid");
-        wgrid.append(el9("span", "k"), ...waves.map((_, i) => el9("span", "h", t("spy.wave", { n: i + 1 }))));
-        wgrid.append(el9("span", "k", t("spy.col.loot")), ...waves.map((w) => el9("b", "", fmt(w))));
+        const wgrid = el10("div", "fut-sp-wgrid");
+        wgrid.append(el10("span", "k"), ...waves.map((_, i) => el10("span", "h", t("spy.wave", { n: i + 1 }))));
+        wgrid.append(el10("span", "k", t("spy.col.loot")), ...waves.map((w) => el10("b", "", fmt(w))));
         for (const id of [203, 202]) {
-          const label = el9("span", "k");
+          const label = el10("span", "k");
           label.append(shipIcon(doc, id, shipName(id, ships, t), "fut-msg-icon"), shipName(id, ships, t));
           wgrid.append(label);
           for (const [i, w] of waves.entries()) {
             const n2 = Math.ceil(w / cap(id));
             if (!from || n2 === 0) {
-              wgrid.append(el9("span", "cnt", n2.toLocaleString(locale)));
+              wgrid.append(el10("span", "cnt", n2.toLocaleString(locale)));
               continue;
             }
-            const a = el9("a", "cnt", n2.toLocaleString(locale));
+            const a = el10("a", "cnt", n2.toLocaleString(locale));
             a.href = attackUrl(n2, id);
             a.title = t("spy.waveHint", { n: i + 1, count: n2.toLocaleString(locale), ship: shipName(id, ships, t), name: baseName(from) });
             wgrid.append(a);
           }
         }
-        const res = el9("div", "fut-sp-wres");
-        res.append(el9("span", "k", t("spy.onPlanet")), el9("span", "", `M ${fmt(e.res.metal)}`), el9("span", "", `C ${fmt(e.res.crystal)}`), el9("span", "", `D ${fmt(e.res.deuterium)}`));
-        if (from) res.append(el9("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
+        const res = el10("div", "fut-sp-wres");
+        res.append(el10("span", "k", t("spy.onPlanet")), el10("span", "", `M ${fmt(e.res.metal)}`), el10("span", "", `C ${fmt(e.res.crystal)}`), el10("span", "", `D ${fmt(e.res.deuterium)}`));
+        if (from) res.append(el10("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
         cell.append(wgrid, res);
         det.append(cell);
         list.append(det);
@@ -15037,12 +16187,12 @@ td.spark-cell { width: 90px; }
     });
     table.append(list);
     const foot = line("fut-sp-foot");
-    foot.append(el9("div", "fut-sp-c"));
-    for (const key2 of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
-    foot.append(el9("div", "fut-sp-c"));
+    foot.append(el10("div", "fut-sp-c"));
+    for (const key2 of view2.cols) foot.append(el10("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
+    foot.append(el10("div", "fut-sp-c"));
     table.append(foot);
-    panel.append(table);
-    return panel;
+    panel2.append(table);
+    return panel2;
   }
 
   // src/modules/messages/exp-fresh.ts
@@ -15055,7 +16205,7 @@ td.spark-cell { width: 90px; }
     if (!holder || !isExpeditionTab(doc)) return null;
     return sortRow && sortRow.parentElement === holder.parentElement ? sortRow : holder;
   }
-  var shown = /* @__PURE__ */ new WeakMap();
+  var shown2 = /* @__PURE__ */ new WeakMap();
   function showFreshExpeditions(o, entries) {
     const { doc, t, locale } = o;
     const old = doc.getElementById(FRESH_ID);
@@ -15064,71 +16214,71 @@ td.spark-cell { width: 90px; }
       old?.remove();
       return;
     }
-    const all2 = [...old ? shown.get(old) ?? [] : [], ...entries];
+    const all2 = [...old ? shown2.get(old) ?? [] : [], ...entries];
     const s = periodStats(all2);
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
     const ships = o.store.get(SHIPS_INFO_KEY, {});
-    const el9 = (tag, cls = "", text) => {
+    const el10 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const panel = el9("section", "fut-fresh");
-    panel.id = FRESH_ID;
-    panel.setAttribute("aria-live", "polite");
-    panel.setAttribute("aria-label", t("fresh.title"));
-    shown.set(panel, all2);
-    const timer2 = el9("div", "fut-fresh-timer");
-    const bar = el9("i");
+    const panel2 = el10("section", "fut-fresh");
+    panel2.id = FRESH_ID;
+    panel2.setAttribute("aria-live", "polite");
+    panel2.setAttribute("aria-label", t("fresh.title"));
+    shown2.set(panel2, all2);
+    const timer2 = el10("div", "fut-fresh-timer");
+    const bar = el10("i");
     bar.style.animationDuration = `${FRESH_MS}ms`;
-    bar.addEventListener("animationend", () => panel.remove());
+    bar.addEventListener("animationend", () => panel2.remove());
     timer2.append(bar);
-    const head = el9("div", "fut-fresh-head");
-    head.append(el9("b", "", t("fresh.title")), el9("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
-    const close = el9("button", "fut-fresh-close");
+    const head = el10("div", "fut-fresh-head");
+    head.append(el10("b", "", t("fresh.title")), el10("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
+    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el10("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
+    const close = el10("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
     close.append(icon(doc, "close", 12));
-    close.addEventListener("click", () => panel.remove());
+    close.addEventListener("click", () => panel2.remove());
     head.append(close);
-    panel.append(timer2, head);
-    const body = el9("div", "fut-fresh-body");
-    const value = el9("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
-    if (s.netMsu) value.append(el9("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el9("small", "", "MSU"));
-    else value.append(el9("b", "fut-dash", "—"));
+    panel2.append(timer2, head);
+    const body = el10("div", "fut-fresh-body");
+    const value = el10("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
+    if (s.netMsu) value.append(el10("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el10("small", "", "MSU"));
+    else value.append(el10("b", "fut-dash", "—"));
     value.title = `${exact(s.netMsu)} MSU`;
-    const main2 = el9("div", "fut-fresh-main");
+    const main2 = el10("div", "fut-fresh-main");
     body.append(value, main2);
-    panel.append(body);
-    const figs = el9("div", "fut-fresh-figs");
+    panel2.append(body);
+    const figs = el10("div", "fut-fresh-figs");
     for (const [key2, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
       const v = s.res[key2];
       if (!v) continue;
-      const fig = el9("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
+      const fig = el10("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
       fig.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
       fig.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
       figs.append(fig);
     }
     if (s.artefacts) {
-      const fig = el9("span", "fut-r fut-r-art", exact(s.artefacts));
+      const fig = el10("span", "fut-r fut-r-art", exact(s.artefacts));
       fig.prepend(icon(doc, "gem", 15));
       fig.title = `${t("exp.artefacts")}: ${exact(s.artefacts)}`;
       figs.append(fig);
     }
-    if (s.lfXp) figs.append(el9("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
+    if (s.lfXp) figs.append(el10("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
     if (figs.childElementCount) main2.append(figs);
     const found = Object.entries(s.shipsFound);
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
-      const list = el9("div", "fut-fresh-ships");
+      const list = el10("div", "fut-fresh-ships");
       for (const [units3, isLost] of [[found, false], [lost, true]]) {
         for (const [id, n] of [...units3].sort((a, b) => Number(a[0]) - Number(b[0]))) {
           const name = shipName(Number(id), ships, t);
-          const tile2 = el9("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
+          const tile2 = el10("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
           tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           tile2.title = name;
           list.append(tile2);
@@ -15136,18 +16286,18 @@ td.spark-cell { width: 90px; }
       }
       main2.append(list);
     }
-    const outs = el9("div", "fut-fresh-outs");
+    const outs = el10("div", "fut-fresh-outs");
     for (const [k, n] of Object.entries(s.outcomes)) {
       if (!n || SELF_EVIDENT.has(k)) continue;
-      const out = el9("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
+      const out = el10("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
       out.prepend(icon(doc, OUTCOME_ICON[k] ?? "help", 14, "fut-out-ico"));
       out.title = t(`msg.out.${k}`);
       out.setAttribute("aria-label", `${t(`msg.out.${k}`)}: ${n}`);
       outs.append(out);
     }
     if (outs.childElementCount) main2.append(outs);
-    if (old) old.replaceWith(panel);
-    else anchor.before(panel);
+    if (old) old.replaceWith(panel2);
+    else anchor.before(panel2);
   }
 
   // src/modules/messages/index.ts
@@ -15158,13 +16308,13 @@ td.spark-cell { width: 90px; }
   var FOREIGN_CHECK_MS = 4e3;
   var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
   function foreignTool(msg) {
-    for (const el9 of Array.from(msg.querySelectorAll("*"))) {
-      const ours = el9.closest('[class*="fut-"]');
+    for (const el10 of Array.from(msg.querySelectorAll("*"))) {
+      const ours = el10.closest('[class*="fut-"]');
       if (ours && ours !== msg && msg.contains(ours)) continue;
-      if (el9.shadowRoot) return true;
-      if (Array.from(el9.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
-      const cls = typeof el9.className === "string" ? el9.className : el9.getAttribute("class") ?? "";
-      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el9.id)) return true;
+      if (el10.shadowRoot) return true;
+      if (Array.from(el10.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
+      const cls = typeof el10.className === "string" ? el10.className : el10.getAttribute("class") ?? "";
+      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el10.id)) return true;
     }
     return false;
   }
@@ -15852,21 +17002,21 @@ ${key2}`;
   // src/engines/planner.ts
   var PLAN_KEY = "planner";
   var isResearch = (id) => id > 100 && id < 200;
-  function addToPlan(plan, bodyId, items) {
+  function addToPlan(plan2, bodyId, items) {
     const key2 = String(bodyId);
-    const list = [...plan[key2] ?? []];
+    const list = [...plan2[key2] ?? []];
     for (const item of items) {
       const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
       if (same >= 0) list[same] = item;
       else list.push(item);
     }
     list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
-    return { ...plan, [key2]: list };
+    return { ...plan2, [key2]: list };
   }
-  function copyPlan(plan, from, to, o) {
-    if (from === to) return { plan, added: 0 };
-    const there = plan[String(to)] ?? [];
-    const items = (plan[String(from)] ?? []).filter((item, index) => {
+  function copyPlan(plan2, from, to, o) {
+    if (from === to) return { plan: plan2, added: 0 };
+    const there = plan2[String(to)] ?? [];
+    const items = (plan2[String(from)] ?? []).filter((item, index) => {
       if (o.only?.size && !o.only.has(index)) return false;
       if (isResearch(item.id)) return false;
       if (item.id > 1e4 && !o.sameSpecies) return false;
@@ -15874,26 +17024,26 @@ ${key2}`;
       if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
       return !there.some((x) => x.id === item.id && x.level === item.level);
     });
-    if (!items.length) return { plan, added: 0 };
-    return { plan: addToPlan(plan, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
+    if (!items.length) return { plan: plan2, added: 0 };
+    return { plan: addToPlan(plan2, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
   }
-  function removeFromPlan(plan, bodyId, index) {
+  function removeFromPlan(plan2, bodyId, index) {
     const key2 = String(bodyId);
-    const list = (plan[key2] ?? []).filter((_, i) => i !== index);
-    const next = { ...plan };
+    const list = (plan2[key2] ?? []).filter((_, i) => i !== index);
+    const next = { ...plan2 };
     if (list.length) next[key2] = list;
     else delete next[key2];
     return next;
   }
-  function clearBody(plan, bodyId) {
-    const next = { ...plan };
+  function clearBody(plan2, bodyId) {
+    const next = { ...plan2 };
     delete next[String(bodyId)];
     return next;
   }
-  function prune(plan, bodyId, levels2) {
+  function prune(plan2, bodyId, levels2) {
     let changed = false;
     const next = {};
-    for (const [key2, list] of Object.entries(plan)) {
+    for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
         const here = key2 === String(bodyId) || isResearch(item.id);
@@ -15906,13 +17056,13 @@ ${key2}`;
       });
       if (kept.length) next[key2] = kept;
     }
-    return { plan: changed ? next : plan, changed };
+    return { plan: changed ? next : plan2, changed };
   }
   function planTotal(items) {
     return items.reduce((sum, item) => addCost(sum, item.cost), { ...ZERO_COST });
   }
-  function planCount(plan) {
-    return Object.values(plan).reduce((n, list) => n + list.length, 0);
+  function planCount(plan2) {
+    return Object.values(plan2).reduce((n, list) => n + list.length, 0);
   }
   function planMissing(items, have) {
     return missing(planTotal(items), have);
@@ -15941,8 +17091,8 @@ ${key2}`;
   function planLineText(l, t, locale) {
     return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
   }
-  function inPlan(plan, bodyId, id, level2) {
-    return (plan[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
+  function inPlan(plan2, bodyId, id, level2) {
+    return (plan2[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
   }
   var SENT_KEY = "plan.sent";
   function pendingFor(list, target, seenAt2) {
@@ -15965,16 +17115,16 @@ ${key2}`;
     if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
     return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
   }
-  function prunePending(list, plan, seenAtOf) {
-    return list.filter((s) => (plan[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
+  function prunePending(list, plan2, seenAtOf) {
+    return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
   }
   var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan, queues) {
+  function pruneByQueues(plan2, queues) {
     let changed = false;
     const started = [];
     for (const [body, items] of Object.entries(queues)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
     const next = {};
-    for (const [key2, list] of Object.entries(plan)) {
+    for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
         const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
@@ -15983,14 +17133,14 @@ ${key2}`;
       });
       if (kept.length) next[key2] = kept;
     }
-    return { plan: changed ? next : plan, changed };
+    return { plan: changed ? next : plan2, changed };
   }
-  function startBuild(plan, bodyId, id, o) {
+  function startBuild(plan2, bodyId, id, o) {
     const key2 = String(bodyId);
     let changed = false;
     const removed = [];
     const next = {};
-    for (const [k, list] of Object.entries(plan)) {
+    for (const [k, list] of Object.entries(plan2)) {
       let left = o.amount ?? 0;
       const kept = [];
       for (const item of list) {
@@ -16019,11 +17169,11 @@ ${key2}`;
       }
       if (kept.length) next[k] = kept;
     }
-    return { plan: changed ? next : plan, changed, removed };
+    return { plan: changed ? next : plan2, changed, removed };
   }
-  function groupByTech(plan, haveOf) {
+  function groupByTech(plan2, haveOf) {
     const groups = /* @__PURE__ */ new Map();
-    for (const [key2, items] of Object.entries(plan)) {
+    for (const [key2, items] of Object.entries(plan2)) {
       const bodyId = Number(key2);
       const have = haveOf(bodyId);
       let spent = { ...ZERO_COST };
@@ -16048,8 +17198,8 @@ ${key2}`;
     }
     return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
   }
-  function accountGap(plan, account) {
-    const total2 = Object.values(plan).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
+  function accountGap(plan2, account) {
+    const total2 = Object.values(plan2).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
     return { total: total2, missing: account ? missing(total2, account) : null };
   }
   var QUEUED_KEY = "plan.queued";
@@ -16109,8 +17259,8 @@ ${key2}`;
     }
     return { queued: changed ? next : queued2, changed };
   }
-  function withQueued(plan, queued2) {
-    const out = { ...plan };
+  function withQueued(plan2, queued2) {
+    const out = { ...plan2 };
     for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
     return out;
   }
@@ -17018,9 +18168,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
     else list.prepend(li);
     return value;
   }
-  function set(el9, text, color) {
-    if (el9.textContent !== text) el9.textContent = text;
-    el9.style.color = color;
+  function set(el10, text, color) {
+    if (el10.textContent !== text) el10.textContent = text;
+    el10.style.color = color;
   }
   function drawAcs(doc, t, locale, now) {
     const list = doc.querySelector("#fleet2 #fleetBriefingPart1");
@@ -17049,316 +18199,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
     for (const tick of doc.querySelectorAll(".OGameClock, #fleet2 #fleetBriefingPart1")) observer.observe(tick, { childList: true, characterData: true, subtree: true });
     for (const type of ["click", "change", "keyup"]) fleet2.addEventListener(type, () => win2.setTimeout(draw, 0));
     draw();
-  }
-
-  // src/core/viewport.ts
-  var ZOOMED_OUT = 0.95;
-  var PHONE_TEXT = 1.15;
-  function placeOnViewport(el9, vv, fit) {
-    const s = vv.scale || 1;
-    if (fit === "bottom") {
-      Object.assign(el9.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
-      return;
-    }
-    if (fit === "top") {
-      Object.assign(el9.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
-      return;
-    }
-    if (s >= ZOOMED_OUT) {
-      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el9.style[p] = "";
-      return;
-    }
-    Object.assign(el9.style, {
-      inset: "auto",
-      left: `${vv.offsetLeft}px`,
-      top: `${vv.offsetTop}px`,
-      width: `${vv.width * s / PHONE_TEXT}px`,
-      height: `${vv.height * s / PHONE_TEXT}px`,
-      transformOrigin: "0 0",
-      transform: `scale(${PHONE_TEXT / s})`
-    });
-  }
-  function followViewport(doc, el9, fit) {
-    const vv = doc.defaultView?.visualViewport;
-    if (!vv) {
-      if (fit === "bottom") Object.assign(el9.style, { top: "auto", bottom: "0", width: "100%" });
-      if (fit === "top") Object.assign(el9.style, { top: "0", bottom: "auto", width: "100%" });
-      return;
-    }
-    const place3 = () => {
-      if (!el9.isConnected) {
-        vv.removeEventListener("resize", place3);
-        vv.removeEventListener("scroll", place3);
-        return;
-      }
-      placeOnViewport(el9, vv, fit);
-    };
-    placeOnViewport(el9, vv, fit);
-    vv.addEventListener("resize", place3);
-    vv.addEventListener("scroll", place3);
-  }
-  function revealActiveTabs(root) {
-    for (const strip of root.querySelectorAll(".tabs")) {
-      if (strip.scrollWidth <= strip.clientWidth) continue;
-      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
-      if (!tab2) continue;
-      const s = strip.getBoundingClientRect();
-      const r = tab2.getBoundingClientRect();
-      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
-      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
-      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
-    }
-  }
-
-  // src/core/tour.ts
-  var TOUR_ID = "fut-tour";
-  var Z = 1000010;
-  var PAD = 6;
-  var GAP = 14;
-  var CARD_CSS = `
-:host { all: initial; ${WINDOW_TOKENS} }
-* { box-sizing: border-box; }
-.card {
-  position: fixed; padding: 14px 16px 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
-  box-shadow: 0 10px 30px ${tint("shade", 60)};
-  font: 13px/1.45 var(--body); color: var(--text-2); text-align: left;
-  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -moz-text-size-adjust: none;
-  animation: fut-card-in 180ms var(--ease-out);
-}
-.card.docked { max-width: none; border-radius: 0; transform-origin: 0 0; animation: none; }
-@keyframes fut-card-in { from { opacity: 0; transform: translateY(4px); } }
-h3 { margin: 0; font: var(--fut-t-display-weight, 600) 16px/1.25 var(--display); color: var(--text); }
-p { margin: 6px 0 0; }
-.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
-.ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
-@media (hover: hover) and (pointer: fine) { .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); } }
-.quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
-@media (hover: hover) and (pointer: fine) { .quiet:hover { color: var(--text); } }
-.primary { background: var(--accent); color: var(--on-accent); }
-@media (hover: hover) and (pointer: fine) { .primary:hover { background: var(--accent-hi); } }
-.b:active { transform: scale(0.97); }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (pointer: coarse) { .b { height: 40px; padding: 0 16px; } }
-@media (prefers-reduced-motion: reduce) { .card { animation: none; } .b:active { transform: none; } }
-`;
-  var CSS5 = `${CARD_CSS}
-.veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-.shield { position: fixed; z-index: ${Z}; }
-.ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
-.veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
-.card { z-index: ${Z + 2}; width: 340px; max-width: calc(100vw - 24px); }
-.card.docked.at-bottom { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-.arrow { position: absolute; width: 12px; height: 12px; background: var(--accent); transform: rotate(45deg); }
-.card[data-side="below"] .arrow { top: -6px; }
-.card[data-side="above"] .arrow { bottom: -6px; }
-.card[data-side="right"] .arrow { left: -6px; }
-.card[data-side="left"] .arrow { right: -6px; }
-.card.docked .arrow, .card[data-side="center"] .arrow { display: none; }
-.top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 20px; }
-.track { display: flex; gap: 2px; flex: 1; }
-.track i { flex: 1; max-width: 22px; height: 6px; background: var(--line-strong); }
-.track i.done { background: var(--faint); }
-.track i.on { background: var(--accent); }
-.count { font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
-  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .x:hover { color: var(--text); background: var(--band-2); } }
-@media (pointer: coarse) { .x { width: 40px; height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
-`;
-  var el4 = (doc, tag, cls = "", text = "") => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
-  function shown2(node) {
-    if (!node || !node.isConnected || node.closest("[hidden]")) return false;
-    return typeof node.checkVisibility === "function" ? node.checkVisibility() : true;
-  }
-  var ending = null;
-  var tourOpen = (doc) => !!doc.getElementById(TOUR_ID);
-  function endTour() {
-    ending?.();
-  }
-  var liveSteps = (doc, steps) => steps.filter((s) => !s.at || shown2(s.at(doc)));
-  function startTour(doc, steps, labels2, onEnd) {
-    endTour();
-    const live = liveSteps(doc, steps);
-    if (!live.length) {
-      onEnd?.(false);
-      return;
-    }
-    const win2 = doc.defaultView;
-    const host = el4(doc, "div");
-    host.id = TOUR_ID;
-    const root = host.attachShadow({ mode: "open" });
-    const style = el4(doc, "style");
-    style.textContent = CSS5;
-    const [v0, v1, v2, v3] = [0, 1, 2, 3].map(() => el4(doc, "div", "veil"));
-    const veils = [v0, v1, v2, v3];
-    const shield = el4(doc, "div", "shield");
-    const ring2 = el4(doc, "div", "ring");
-    const card = el4(doc, "div", "card");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    card.setAttribute("aria-labelledby", "fut-tour-title");
-    root.append(style, ...veils, shield, ring2, card);
-    doc.body.append(host);
-    let i = 0;
-    let target = null;
-    let frame = 0;
-    const place3 = () => {
-      frame = 0;
-      if (!host.isConnected) return;
-      const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
-      const vh = win2?.innerHeight || 768;
-      const vv = win2?.visualViewport;
-      const zoomed = !!vv && vv.scale < ZOOMED_OUT;
-      if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
-      const r = target?.getBoundingClientRect();
-      const box = (v, l, t, w, h8) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h8)}px` });
-      if (!r) {
-        box(v0, 0, 0, vw, vh);
-        for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
-        ring2.style.display = shield.style.display = "none";
-      } else {
-        const x = r.left - PAD;
-        const y = r.top - PAD;
-        const w = r.width + PAD * 2;
-        const h8 = r.height + PAD * 2;
-        box(v0, 0, 0, vw, y);
-        box(v1, 0, y + h8, vw, vh - y - h8);
-        box(v2, 0, y, x, h8);
-        box(v3, x + w, y, vw - x - w, h8);
-        ring2.style.display = shield.style.display = "";
-        box(ring2, x, y, w, h8);
-        box(shield, x, y, w, h8);
-      }
-      card.removeAttribute("style");
-      if (zoomed && vv) {
-        const low = !!r && r.top + r.height / 2 > vv.offsetTop + vv.height / 2;
-        card.className = `card docked ${low ? "at-top" : "at-bottom"}`;
-        card.dataset.side = "docked";
-        placeOnViewport(card, vv, low ? "top" : "bottom");
-        return;
-      }
-      card.className = "card";
-      const cw = Math.min(340, vw - 24);
-      card.style.width = `${cw}px`;
-      const ch = card.offsetHeight || 180;
-      const arrow = card.querySelector(".arrow");
-      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-      if (!r) {
-        card.dataset.side = "center";
-        Object.assign(card.style, { left: `${(vw - cw) / 2}px`, top: `${Math.max(12, (vh - ch) / 2)}px` });
-        return;
-      }
-      const room = { below: vh - (r.bottom + PAD), above: r.top - PAD, right: vw - (r.right + PAD), left: r.left - PAD };
-      const side = room.below >= ch + GAP ? "below" : room.above >= ch + GAP ? "above" : room.right >= cw + GAP ? "right" : room.left >= cw + GAP ? "left" : room.below >= room.above ? "below" : "above";
-      card.dataset.side = side;
-      let left;
-      let top;
-      if (side === "below" || side === "above") {
-        left = clamp(r.left + r.width / 2 - cw / 2, 12, vw - cw - 12);
-        top = clamp(side === "below" ? r.bottom + PAD + GAP : r.top - PAD - GAP - ch, 8, vh - ch - 8);
-        if (arrow) arrow.style.left = `${clamp(r.left + r.width / 2 - left - 6, 12, cw - 24)}px`;
-      } else {
-        top = clamp(r.top + r.height / 2 - ch / 2, 12, vh - ch - 12);
-        left = side === "right" ? r.right + PAD + GAP : r.left - PAD - GAP - cw;
-        if (arrow) arrow.style.top = `${clamp(r.top + r.height / 2 - top - 6, 12, ch - 24)}px`;
-      }
-      Object.assign(card.style, { left: `${left}px`, top: `${top}px` });
-    };
-    const replace = () => {
-      if (frame) return;
-      if (win2?.requestAnimationFrame) frame = win2.requestAnimationFrame(place3);
-      else place3();
-    };
-    const finish2 = (done) => {
-      ending = null;
-      host.remove();
-      win2?.removeEventListener("keydown", onKey, true);
-      win2?.removeEventListener("scroll", replace, true);
-      win2?.removeEventListener("resize", replace);
-      win2?.visualViewport?.removeEventListener("resize", replace);
-      win2?.visualViewport?.removeEventListener("scroll", replace);
-      onEnd?.(done);
-    };
-    ending = () => finish2(false);
-    const button3 = (cls, text, onClick) => {
-      const b = el4(doc, "button", cls, text);
-      b.type = "button";
-      b.addEventListener("click", onClick);
-      return b;
-    };
-    const show3 = (n) => {
-      i = n;
-      const step = live[i];
-      target = step.at?.(doc) ?? null;
-      if (target && !shown2(target)) target = null;
-      if (target) {
-        const r = target.getBoundingClientRect();
-        const vv = win2?.visualViewport;
-        const topEdge = vv ? vv.offsetTop : 0;
-        const bottomEdge = vv ? vv.offsetTop + vv.height : win2?.innerHeight ?? 768;
-        if (r.top < topEdge || r.bottom > bottomEdge) target.scrollIntoView?.({ block: "center", inline: "nearest" });
-      }
-      const last2 = i === live.length - 1;
-      const top = el4(doc, "div", "top");
-      if (live.length > 1) {
-        const track = el4(doc, "span", "track");
-        track.setAttribute("aria-hidden", "true");
-        live.forEach((_, k) => track.append(el4(doc, "i", k < i ? "done" : k === i ? "on" : "")));
-        top.append(track, el4(doc, "span", "count", labels2.count(i + 1, live.length)));
-      }
-      const x = button3("x", "", () => finish2(false));
-      x.setAttribute("aria-label", labels2.close);
-      x.title = labels2.close;
-      x.append(icon(doc, "close", 16));
-      top.append(x);
-      const title = el4(doc, "h3", "", step.title);
-      title.id = "fut-tour-title";
-      if (live.length === 1) top.prepend(title);
-      const acts = el4(doc, "div", "acts");
-      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show3(i - 1)));
-      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
-      acts.append(next);
-      card.replaceChildren(el4(doc, "i", "arrow"), top, ...live.length === 1 ? [] : [title], ...step.text.split("\n").map((p) => el4(doc, "p", "", p)), acts);
-      place3();
-      replace();
-      next.focus({ preventScroll: true });
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") finish2(false);
-      else if (e.key === "ArrowRight") {
-        if (i < live.length - 1) show3(i + 1);
-      } else if (e.key === "ArrowLeft") {
-        if (i > 0) show3(i - 1);
-      } else return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    win2?.addEventListener("keydown", onKey, true);
-    win2?.addEventListener("scroll", replace, true);
-    win2?.addEventListener("resize", replace);
-    win2?.visualViewport?.addEventListener("resize", replace);
-    win2?.visualViewport?.addEventListener("scroll", replace);
-    show3(0);
-  }
-  function helpButton(doc, label, onClick, cls = "close help") {
-    const b = el4(doc, "button", cls);
-    b.type = "button";
-    b.title = label;
-    b.setAttribute("aria-label", label);
-    b.append(icon(doc, "help", 16));
-    b.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onClick();
-    });
-    return b;
   }
 
   // src/modules/shortcuts/index.ts
@@ -17681,7 +18521,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
 
   // src/modules/fleet/common.ts
-  function el5(doc, tag, className = "", text) {
+  function el6(doc, tag, className = "", text) {
     const node = doc.createElement(tag);
     if (className) node.className = className;
     if (text !== void 0) node.textContent = text;
@@ -17694,7 +18534,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return settingsFrom(store.get(SETTINGS_KEY, {}));
   }
   function button(doc, text, onClick, cls = "", title = "") {
-    const b = el5(doc, "button", `fut-fbtn ${cls}`.trim(), text);
+    const b = el6(doc, "button", `fut-fbtn ${cls}`.trim(), text);
     b.type = "button";
     if (title) b.title = title;
     b.addEventListener("click", (e) => {
@@ -17728,9 +18568,9 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 
   // src/modules/fleet/rules.ts
   function numberField(doc, label, value, placeholder = "", locale) {
-    const wrap = el5(doc, "label", "fut-ffield");
-    wrap.append(el5(doc, "span", "", label));
-    const input = el5(doc, "input");
+    const wrap = el6(doc, "label", "fut-ffield");
+    wrap.append(el6(doc, "span", "", label));
+    const input = el6(doc, "input");
     input.type = "text";
     input.inputMode = "numeric";
     input.placeholder = placeholder;
@@ -17741,11 +18581,11 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return [wrap, input];
   }
   function selectField(doc, label, options, value) {
-    const wrap = el5(doc, "label", "fut-ffield");
-    wrap.append(el5(doc, "span", "", label));
-    const sel = el5(doc, "select");
+    const wrap = el6(doc, "label", "fut-ffield");
+    wrap.append(el6(doc, "span", "", label));
+    const sel = el6(doc, "select");
     for (const [v, text] of options) {
-      const opt = el5(doc, "option", "", text);
+      const opt = el6(doc, "option", "", text);
       opt.value = v;
       opt.selected = v === value;
       sel.append(opt);
@@ -17760,14 +18600,14 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return `${b.name} [${b.coords}]${b.moonId === id ? ` · ${o.t("fleet.typeMoon")}` : ""}`;
   }
   function shipFields(o, ships) {
-    const grid2 = el5(o.doc, "div", "fut-fgrid");
+    const grid2 = el6(o.doc, "div", "fut-fgrid");
     const inputs = [];
     for (const [id, name] of shipNames(o)) {
       const [wrap, input] = numberField(o.doc, name, ships[id] ?? null, "0", o.locale);
       grid2.append(wrap);
       inputs.push([id, input]);
     }
-    if (!inputs.length) grid2.append(el5(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
+    if (!inputs.length) grid2.append(el6(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
     return {
       el: grid2,
       read: () => {
@@ -17781,7 +18621,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     };
   }
   function resourceFields(o, res) {
-    const grid2 = el5(o.doc, "div", "fut-fgrid");
+    const grid2 = el6(o.doc, "div", "fut-fgrid");
     const inputs = ["metal", "crystal", "deuterium"].map((k) => {
       const [wrap, input] = numberField(o.doc, o.t(`res.${k}`), res[k] || null, "0", o.locale);
       grid2.append(wrap);
@@ -17796,7 +18636,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       }
     };
   }
-  function shortName(o, id) {
+  function shortName2(o, id) {
     const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
     return b ? `${b.name}${b.moonId === id ? " ☾" : ""}` : String(id);
   }
@@ -17841,7 +18681,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const profiles = loadProfiles(o.store);
     const settings = loadSettings(o.store);
     const key2 = SWITCH[section3];
-    const badge = el5(doc, "span", "fut-fbadge");
+    const badge = el6(doc, "span", "fut-fbadge");
     if (sectionEmpty(profileFor(profiles, o.bodyId), section3)) {
       badge.classList.add("empty");
       badge.textContent = t("fleet.rule.empty");
@@ -17851,7 +18691,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     badge.classList.add(on ? "on" : "off");
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
     const same = sameSection(profiles, o.bodyId, ids, section3);
-    const names = same.map((id) => shortName(o, id));
+    const names = same.map((id) => shortName2(o, id));
     const where = same.length ? t("fleet.rule.alsoOn", { list: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") }) : t("fleet.rule.onlyHere");
     badge.textContent = on ? where : `${t("fleet.rule.offAll")} · ${where}`;
     badge.title = same.length ? `${t("fleet.rule.sameTitle")}
@@ -17861,14 +18701,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function ruleBox(o, section3, hint, fields, picker) {
     const { doc, t } = o;
     const title = ruleName(t, section3);
-    const box = el5(doc, "details", "fut-freserve");
+    const box = el6(doc, "details", "fut-freserve");
     box.dataset.section = section3;
     box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
-    const head = el5(doc, "summary", "fut-frulehead");
-    const mark = el5(doc, "span", "fut-fruleico");
+    const head = el6(doc, "summary", "fut-frulehead");
+    const mark = el6(doc, "span", "fut-fruleico");
     mark.innerHTML = iconSvg(section3, 18);
-    const inner = el5(doc, "div", "fut-frulebody");
-    const copy = el5(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
+    const inner = el6(doc, "div", "fut-frulebody");
+    const copy = el6(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
     copy.type = "button";
     copy.setAttribute("aria-expanded", "false");
     copy.setAttribute("aria-label", `${t("fleet.copyTo")} ${title}`);
@@ -17891,35 +18731,35 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       p.scrollIntoView?.({ block: "nearest" });
       if (e.detail === 0) p.querySelector("button")?.focus();
     });
-    head.append(iconEl(doc), mark, el5(doc, "h5", "", title), ruleBadge(o, section3), copy);
-    inner.append(el5(doc, "p", "fut-fnote", hint), ...fields);
+    head.append(iconEl(doc), mark, el6(doc, "h5", "", title), ruleBadge(o, section3), copy);
+    inner.append(el6(doc, "p", "fut-fnote", hint), ...fields);
     box.append(head, inner);
     return box;
   }
   function iconEl(doc) {
-    const span = el5(doc, "span", "fold");
+    const span = el6(doc, "span", "fold");
     span.innerHTML = iconSvg("caret", 14);
     return span;
   }
-  function statusOf(panel) {
-    return panel.closest(".fut-frules-panel")?.querySelector(".fut-fsaved") ?? null;
+  function statusOf(panel2) {
+    return panel2.closest(".fut-frules-panel")?.querySelector(".fut-fsaved") ?? null;
   }
   function reserveEditor(o, onSaved, kind = "reserves") {
     const { doc, t } = o;
     const profile = profileFor(loadProfiles(o.store), o.bodyId);
     const moon = isMoon(o.bodies, o.bodyId);
-    const panel = el5(doc, "div", "fut-feditor");
+    const panel2 = el6(doc, "div", "fut-feditor");
     const keep = (read) => {
       function store2() {
         const all2 = loadProfiles(o.store);
         all2[String(o.bodyId)] = { ...profileFor(all2, o.bodyId), ...read() };
         o.store.set(PROFILES_KEY, all2);
       }
-      panel.addEventListener("change", (e) => {
+      panel2.addEventListener("change", (e) => {
         if (e.target.closest(".fut-fcopy")) return;
         store2();
         onSaved("");
-        statusOf(panel)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
+        statusOf(panel2)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
       });
       return store2;
     };
@@ -17933,12 +18773,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const res = resourceFields(o, profile.reserve.resources);
       const gate = moon ? shipFields(o, profile.gate) : null;
       const store2 = keep(() => ({ reserve: { ships: ships.read(), resources: res.read() }, ...gate ? { gate: gate.read() } : {} }));
-      panel.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships", store2)));
-      panel.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources", store2)));
-      if (gate) panel.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate", store2)));
-      return panel;
+      panel2.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships", store2)));
+      panel2.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources", store2)));
+      if (gate) panel2.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate", store2)));
+      return panel2;
     }
-    const saveGrid = el5(doc, "div", "fut-fgrid wide");
+    const saveGrid = el6(doc, "div", "fut-fgrid wide");
     const travel = travelOffered(o.store);
     const saved = profile.save && liveFleetsave(profile.save, travel);
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
@@ -17967,7 +18807,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       ...b.planetId !== null ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : [],
       ...b.moonId !== null ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []
     ]);
-    const pickWrap = el5(doc, "div", "fut-ffield fut-fpickto");
+    const pickWrap = el6(doc, "div", "fut-ffield fut-fpickto");
     const drawPicker = () => {
       const g = parseAmount(gIn.value), sys = parseSystem(sIn.value), pos = parseAmount(pIn.value), moonPicked = typeSel.value === "3";
       const current3 = mine.find((b) => {
@@ -17993,7 +18833,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           drawPicker();
         }
       });
-      pickWrap.replaceChildren(el5(doc, "span", "", t("fleet.save.pickOwn")), picker);
+      pickWrap.replaceChildren(el6(doc, "span", "", t("fleet.save.pickOwn")), picker);
     };
     const showFor = (mission) => {
       holdWrap.hidden = mission !== HOLD_MISSION;
@@ -18031,14 +18871,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     const box = ruleBox(o, "fleetsave", t("fleet.fleetsaveHint"), [
       saveGrid,
-      el5(doc, "h6", "", t("fleet.rule.saveShips")),
+      el6(doc, "h6", "", t("fleet.rule.saveShips")),
       saveShips.el,
-      el5(doc, "h6", "", t("fleet.rule.saveResources")),
+      el6(doc, "h6", "", t("fleet.rule.saveResources")),
       saveRes.el
     ], copyOf("fleetsave", store));
     box.open = true;
-    panel.append(box);
-    return panel;
+    panel2.append(box);
+    return panel2;
   }
   function copyPicker(o, section3, save, onCopy) {
     const { doc, t } = o;
@@ -18046,28 +18886,28 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const profiles = loadProfiles(o.store);
     const src = profileFor(profiles, o.bodyId);
     const empty = sectionEmpty(src, section3);
-    const box = el5(doc, "div", "fut-fcopy");
+    const box = el6(doc, "div", "fut-fcopy");
     box.setAttribute("role", "group");
     const rule = ruleName(t, section3);
-    box.setAttribute("aria-label", t("fleet.copy.title", { rule, body: shortName(o, o.bodyId) }));
-    box.append(el5(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName(o, o.bodyId) })));
-    box.append(el5(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
-    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el5(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
+    box.setAttribute("aria-label", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) }));
+    box.append(el6(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) })));
+    box.append(el6(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
+    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el6(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null && x !== o.bodyId);
     const same = new Set(sameSection(profiles, o.bodyId, ids, section3));
     const rows = [];
     const list = (moon) => {
-      const wrap = el5(doc, "div", "fut-fcopylist");
+      const wrap = el6(doc, "div", "fut-fcopylist");
       for (const id of ids.filter((x) => isMoon(o.bodies, x) === moon)) {
         if (section3 === "gate" && !moon) continue;
         const p = profileFor(profiles, id);
         const isEmpty = sectionEmpty(p, section3);
-        const label = el5(doc, "label", "fut-fcopyrow");
-        const input = el5(doc, "input");
+        const label = el6(doc, "label", "fut-fcopyrow");
+        const input = el6(doc, "input");
         input.type = "checkbox";
-        const name = el5(doc, "span", "nm");
-        name.append(el5(doc, "b", "", shortName(o, id)), el5(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
-        const now = el5(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
+        const name = el6(doc, "span", "nm");
+        name.append(el6(doc, "b", "", shortName2(o, id)), el6(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const now = el6(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
         now.title = ruleText(o, p, id, section3);
         label.append(input, name, now);
         wrap.append(label);
@@ -18077,7 +18917,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     const planets = list(false);
     const moons = list(true);
-    const go = el5(doc, "button", "fut-fbtn primary");
+    const go = el6(doc, "button", "fut-fbtn primary");
     go.type = "button";
     const count2 = () => {
       const n = rows.filter((r) => r.input.checked).length;
@@ -18088,14 +18928,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       for (const r of rows) r.input.checked = which(r);
       count2();
     };
-    const quick = el5(doc, "div", "fut-fcopyquick");
+    const quick = el6(doc, "div", "fut-fcopyquick");
     if (planets.childElementCount) quick.append(button(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
     if (moons.childElementCount) quick.append(button(doc, t("fleet.pickMoons"), () => pick((r) => r.moon)));
     if (!empty) quick.append(button(doc, t("fleet.copy.onlyEmpty"), () => pick((r) => r.empty)));
     quick.append(button(doc, t("fleet.pickNone"), () => pick(() => false)));
-    const scroll = el5(doc, "div", "fut-fcopyscroll");
-    if (planets.childElementCount) scroll.append(el5(doc, "h6", "", t("dash.planets")), planets);
-    if (moons.childElementCount) scroll.append(el5(doc, "h6", "", t("dash.moons")), moons);
+    const scroll = el6(doc, "div", "fut-fcopyscroll");
+    if (planets.childElementCount) scroll.append(el6(doc, "h6", "", t("dash.planets")), planets);
+    if (moons.childElementCount) scroll.append(el6(doc, "h6", "", t("dash.moons")), moons);
     box.append(quick, scroll);
     box.addEventListener("change", count2);
     go.addEventListener("click", (e) => {
@@ -18103,7 +18943,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const chosen = rows.filter((r) => r.input.checked).map((r) => r.id);
       if (chosen.length) onCopy(chosen);
     });
-    const actions = el5(doc, "div", "fut-factions");
+    const actions = el6(doc, "div", "fut-factions");
     actions.append(go);
     box.append(actions);
     count2();
@@ -18125,13 +18965,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     ];
   }
   function switchButton(doc, label, on, onFlip, title = "") {
-    const b = el5(doc, "button", "switch");
+    const b = el6(doc, "button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", label);
     if (title) b.title = title;
-    b.append(el5(doc, "i", "sw-track"));
+    b.append(el6(doc, "i", "sw-track"));
     b.addEventListener("click", (e) => {
       e.preventDefault();
       onFlip();
@@ -18146,25 +18986,25 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       r.onChange?.();
       redraw();
     };
-    const masters = el5(doc, "div", "fut-fmasters");
+    const masters = el6(doc, "div", "fut-fmasters");
     masters.setAttribute("role", "group");
     masters.setAttribute("aria-label", t("fleet.rules.masters"));
     for (const section3 of ["ships", "resources", "gate"]) {
       if (section3 === "gate" && !moons) continue;
       const key2 = SWITCH[section3];
-      const item = el5(doc, "span", "fut-fmaster");
-      const ico = el5(doc, "span", "fut-fruleico");
+      const item = el6(doc, "span", "fut-fmaster");
+      const ico = el6(doc, "span", "fut-fruleico");
       ico.innerHTML = iconSvg(section3, 16);
-      item.append(ico, el5(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
+      item.append(ico, el6(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
       masters.append(item);
     }
-    const table = el5(doc, "div", "fut-fuses");
+    const table = el6(doc, "div", "fut-fuses");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("fleet.reserveUseTitle"));
-    const head = el5(doc, "div", "fut-fuse head");
+    const head = el6(doc, "div", "fut-fuse head");
     head.setAttribute("role", "row");
     for (const text of ["", ruleName(t, "ships"), ruleName(t, "resources")]) {
-      const c = el5(doc, "span", "", text);
+      const c = el6(doc, "span", "", text);
       c.setAttribute("role", "columnheader");
       head.append(c);
     }
@@ -18173,18 +19013,18 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     for (const [use, cells] of Object.entries(RESERVE_USES)) {
       if (cells.group !== group) {
         group = cells.group;
-        const g = el5(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
+        const g = el6(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
         g.setAttribute("role", "row");
         table.append(g);
       }
-      const row3 = el5(doc, "div", "fut-fuse");
+      const row3 = el6(doc, "div", "fut-fuse");
       row3.setAttribute("role", "row");
-      const name = el5(doc, "span", "nm");
+      const name = el6(doc, "span", "nm");
       name.setAttribute("role", "rowheader");
-      name.append(el5(doc, "b", "", t(`fleet.use.${use}`)), el5(doc, "small", "", t(`settings.use.${use}`)));
+      name.append(el6(doc, "b", "", t(`fleet.use.${use}`)), el6(doc, "small", "", t(`settings.use.${use}`)));
       row3.append(name);
       for (const rule of ["ships", "resources"]) {
-        const cell = el5(doc, "span", "cell");
+        const cell = el6(doc, "span", "cell");
         cell.setAttribute("role", "cell");
         const master = settings[SWITCH[rule]];
         if (!master) cell.classList.add("off");
@@ -18201,16 +19041,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       table.append(row3);
     }
-    const skips = el5(doc, "div", "fut-fuses one");
+    const skips = el6(doc, "div", "fut-fuses one");
     skips.setAttribute("role", "table");
     skips.setAttribute("aria-label", t("fleet.skipUseTitle"));
     for (const use of SKIP_USES) {
-      const row3 = el5(doc, "div", "fut-fuse");
+      const row3 = el6(doc, "div", "fut-fuse");
       row3.setAttribute("role", "row");
-      const name = el5(doc, "span", "nm");
+      const name = el6(doc, "span", "nm");
       name.setAttribute("role", "rowheader");
-      name.append(el5(doc, "b", "", t(`fleet.skipUse.${use}`)), el5(doc, "small", "", t(`settings.skipUse.${use}`)));
-      const cell = el5(doc, "span", "cell");
+      name.append(el6(doc, "b", "", t(`fleet.skipUse.${use}`)), el6(doc, "small", "", t(`settings.skipUse.${use}`)));
+      const cell = el6(doc, "span", "cell");
       cell.setAttribute("role", "cell");
       const holds = settings.skipIn.includes(use);
       cell.append(
@@ -18224,15 +19064,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       masters,
       secTitle(doc, "reserve", t("fleet.reserveUseTitle")),
       table,
-      el5(doc, "p", "fut-fnote", t("fleet.use.foot")),
+      el6(doc, "p", "fut-fnote", t("fleet.use.foot")),
       secTitle(doc, "skip", t("fleet.skipUseTitle")),
       skips,
-      el5(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
+      el6(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
     ];
   }
   function secTitle(doc, glyph2, text) {
-    const h8 = el5(doc, "h5", "fut-fsec");
-    const gi = el5(doc, "span", "gi");
+    const h8 = el6(doc, "h5", "fut-fsec");
+    const gi = el6(doc, "span", "gi");
     gi.innerHTML = iconSvg(glyph2, 16);
     h8.append(gi, doc.createTextNode(text));
     return h8;
@@ -18240,10 +19080,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function bodyRulesPanel(r) {
     const { doc, t } = r;
     const kind = r.kind ?? "reserves";
-    const root = el5(doc, "div", "fut-frules-panel");
+    const root = el6(doc, "div", "fut-frules-panel");
     const opts = (id) => ({ doc, store: r.store, bodyId: id, bodies: r.bodies, t, locale: r.locale });
     const ids = r.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
-    const status = el5(doc, "span", "fut-fsaved");
+    const status = el6(doc, "span", "fut-fsaved");
     status.setAttribute("role", "status");
     const moonIds = ids.filter((id) => isMoon(r.bodies, id));
     let scope = r.bodyId && moonIds.includes(r.bodyId) ? "moon" : "planet";
@@ -18251,14 +19091,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const profiles = loadProfiles(r.store);
       if (!moonIds.length) scope = "planet";
       const shown3 = ids.filter((id) => moonIds.includes(id) === (scope === "moon"));
-      const switcher = el5(doc, "span", "control fut-fscope");
+      const switcher = el6(doc, "span", "control fut-fscope");
       switcher.setAttribute("role", "group");
       for (const [key2, label, count2] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
-        const b = el5(doc, "button", "seg");
+        const b = el6(doc, "button", "seg");
         b.type = "button";
         b.disabled = !count2;
         b.setAttribute("aria-pressed", String(scope === key2));
-        b.append(icon(doc, key2, 14), el5(doc, "span", "", label), el5(doc, "i", "", String(count2)));
+        b.append(icon(doc, key2, 14), el6(doc, "span", "", label), el6(doc, "i", "", String(count2)));
         b.addEventListener("click", () => {
           if (scope === key2) return;
           scope = key2;
@@ -18268,25 +19108,25 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       const sections = ["ships", "resources", "gate"].filter((sec) => sec !== "gate" || scope === "moon");
       const cellsOf = (o, p, id) => kind === "fleetsave" ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
-      const table = el5(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
+      const table = el6(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
       table.setAttribute("role", "list");
-      const head = el5(doc, "div", "fut-fbrow head");
+      const head = el6(doc, "div", "fut-fbrow head");
       head.setAttribute("aria-hidden", "true");
       table.append(head);
       for (const id of shown3) {
         const o = opts(id);
         const cells = cellsOf(o, profileFor(profiles, id), id);
-        if (head.childElementCount === 0) head.append(el5(doc, "span", "", ""), ...cells.map(([l]) => el5(doc, "span", "", l)));
-        const row3 = el5(doc, "button", "fut-fbrow");
+        if (head.childElementCount === 0) head.append(el6(doc, "span", "", ""), ...cells.map(([l]) => el6(doc, "span", "", l)));
+        const row3 = el6(doc, "button", "fut-fbrow");
         row3.type = "button";
         row3.setAttribute("role", "listitem");
-        const name = el5(doc, "span", "nm");
-        name.append(el5(doc, "b", "", shortLabel(o, id)), el5(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const name = el6(doc, "span", "nm");
+        name.append(el6(doc, "b", "", shortLabel(o, id)), el6(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
         row3.append(name);
-        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row3.append(el5(doc, "span", "unset all", t("fleet.rule.unset")));
+        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row3.append(el6(doc, "span", "unset all", t("fleet.rule.unset")));
         else
           cells.forEach(([label, value], i) => {
-            const c = el5(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
+            const c = el6(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
             c.dataset.l = label;
             row3.append(c);
           });
@@ -18294,14 +19134,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         row3.addEventListener("click", () => showBody(id));
         table.append(row3);
       }
-      const top = el5(doc, "div", "fut-fbtop");
+      const top = el6(doc, "div", "fut-fbtop");
       top.append(secTitle(doc, kind === "fleetsave" ? "fleetsave" : "planet", t(kind === "fleetsave" ? "fleet.save.listTitle" : "fleet.rules.values")), switcher);
-      if (kind === "fleetsave") root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
-      else root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
+      if (kind === "fleetsave") root.replaceChildren(el6(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
+      else root.replaceChildren(el6(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
     };
     const showBody = (id) => {
       const o = opts(id);
-      const back = el5(doc, "button", "fut-fbtn fut-fback");
+      const back = el6(doc, "button", "fut-fbtn fut-fback");
       back.append(icon(doc, "back", 14), doc.createTextNode(t("fleet.bodiesAll")));
       back.type = "button";
       back.addEventListener("click", () => {
@@ -18309,8 +19149,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         showList();
       });
       const which = kind === "fleetsave" ? "save" : "edit";
-      const title = el5(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
-      const top = el5(doc, "div", "fut-fbtop");
+      const title = el6(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
+      const top = el6(doc, "div", "fut-fbtop");
       top.append(back, status);
       const saved = (msg) => {
         r.onChange?.();
@@ -18372,10 +19212,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return Number.isFinite(n) && n > 0 ? n : 1;
   }
   function readout(doc, text) {
-    const box = el5(doc, "span", "fut-fread");
-    const tip = el5(doc, "span", "tip");
+    const box = el6(doc, "span", "fut-fread");
+    const tip = el6(doc, "span", "tip");
     tip.setAttribute("aria-hidden", "true");
-    const info = el5(doc, "span", "fut-finfo", text);
+    const info = el6(doc, "span", "fut-finfo", text);
     info.setAttribute("role", "status");
     box.append(tip, info);
     const clear = () => tip.replaceChildren();
@@ -18387,7 +19227,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         info.classList.toggle("err", err);
       },
       peek(node, name, detail) {
-        const show3 = () => tip.replaceChildren(el5(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
+        const show3 = () => tip.replaceChildren(el6(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
         node.addEventListener("mouseenter", show3);
         node.addEventListener("focus", show3);
         node.addEventListener("mouseleave", clear);
@@ -18396,20 +19236,20 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
   }
   function tile(doc, icon2, label, onClick, cls = "", key2 = "", name = "") {
-    const b = el5(doc, "button", `fut-fact ${cls}`.trim());
+    const b = el6(doc, "button", `fut-fact ${cls}`.trim());
     b.type = "button";
     b.title = key2 ? `${label} [${keyLabel(key2)}]` : label;
     b.setAttribute("aria-label", label);
-    const ico = el5(doc, "span", "ico");
+    const ico = el6(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 20);
     b.append(ico);
     if (name) {
-      const n = el5(doc, "span", "name", name);
+      const n = el6(doc, "span", "name", name);
       n.setAttribute("aria-hidden", "true");
       b.append(n);
     }
     if (key2) {
-      const cap = el5(doc, "kbd", "", keyLabel(key2));
+      const cap = el6(doc, "kbd", "", keyLabel(key2));
       cap.setAttribute("aria-hidden", "true");
       b.append(cap);
     }
@@ -18420,15 +19260,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return b;
   }
   function ruleSwitch(doc, icon2, label, on, onClick, value) {
-    const b = el5(doc, "button", "fut-fchip");
+    const b = el6(doc, "button", "fut-fchip");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
-    const ico = el5(doc, "span", "ico");
+    const ico = el6(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 14);
-    b.append(el5(doc, "i", "pip"), ico, el5(doc, "b", "", label));
+    b.append(el6(doc, "i", "pip"), ico, el6(doc, "b", "", label));
     if (value !== void 0) {
-      const v = el5(doc, "span", "val");
+      const v = el6(doc, "span", "val");
       v.append(value);
       b.append(v);
     }
@@ -18444,7 +19284,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     for (const slot of readShipSlots(doc)) {
       const tile2 = slot.input.closest("li");
       if (!tile2 || !slot.available || tile2.querySelector(".fut-finv")) continue;
-      const b = el5(doc, "button", "fut-finv");
+      const b = el6(doc, "button", "fut-finv");
       b.type = "button";
       b.title = t("fleet.invert");
       b.setAttribute("aria-label", `${t("fleet.invert")}: ${slot.name}`);
@@ -18488,7 +19328,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       tile2.querySelector(".fut-fkeep")?.remove();
       const n = keep[slot.id] ?? 0;
       if (n <= 0) continue;
-      const b = el5(doc, "span", "fut-fkeep", `−${formatUnits(n, o.locale)}`);
+      const b = el6(doc, "span", "fut-fkeep", `−${formatUnits(n, o.locale)}`);
       b.title = t("fleet.keepShips", { n: n.toLocaleString(o.locale) });
       tile2.append(b);
     }
@@ -18502,7 +19342,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       box.querySelector(".fut-fkeepres")?.remove();
       box.classList.toggle("fut-fkeephost", keep[k] > 0);
       if (keep[k] <= 0) continue;
-      const b = el5(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
+      const b = el6(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
       b.title = t("fleet.keepResHint", { n: keep[k].toLocaleString(o.locale) });
       box.append(b);
     }
@@ -18536,7 +19376,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         tile2.classList.toggle("fut-fshort", !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
         tile2.querySelector(".fut-fmissing")?.remove();
         if (short && short.missing > 0 && s.id === String(short.ship)) {
-          const b = el5(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
+          const b = el6(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
           b.title = warn;
           tile2.append(b);
         }
@@ -18544,7 +19384,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const buttons = doc.querySelector("#fleet2 #buttonz");
       let line = doc.querySelector(".fut-fexpwarn");
       if (short && buttons && !line) {
-        line = el5(doc, "div", "fut-fexpwarn");
+        line = el6(doc, "div", "fut-fexpwarn");
         line.setAttribute("role", "alert");
         buttons.before(line);
       }
@@ -18556,9 +19396,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       out.replaceChildren();
       out.classList.toggle("short", !!short);
       if (room > 0 || short) {
-        const ico = el5(doc, "span", "ico");
+        const ico = el6(doc, "span", "ico");
         ico.innerHTML = iconSvg("cargo", 14);
-        out.append(ico, el5(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
+        out.append(ico, el6(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
       }
       out.title = short ? warn : room > 0 ? t("fleet.cargoPickedHint", { n: room.toLocaleString(o.locale) }) : "";
     };
@@ -18682,13 +19522,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function bodyGrid(o, menu, current3, onPick, allowHere = false) {
     const { doc } = o;
     const cell = (id, moon, b) => {
-      if (id === null) return el5(doc, "span");
+      if (id === null) return el6(doc, "span");
       const item = button(doc, moon ? "" : b.name, () => {
         menu.remove();
         onPick(id);
       }, `${moon ? "moon" : "planet"}${id === current3 ? " on" : ""}`);
       if (moon) item.innerHTML = iconSvg("moon", 14);
-      else item.append(el5(doc, "small", "", b.coords));
+      else item.append(el6(doc, "small", "", b.coords));
       item.setAttribute("aria-label", `${b.name}${moon ? ` (${o.t("fleet.typeMoon")})` : ""} [${b.coords}]`);
       if (moon) item.title = `${b.name} (${o.t("fleet.typeMoon")})`;
       if (id === current3) item.setAttribute("aria-current", "true");
@@ -18698,27 +19538,27 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return o.bodies.flatMap((b) => [cell(b.planetId, false, b), cell(b.moonId, true, b)]);
   }
   function destinationMenu(o, anchor, current3, onPick) {
-    const menu = el5(o.doc, "div", "fut-fmenu");
+    const menu = el6(o.doc, "div", "fut-fmenu");
     menu.append(...bodyGrid(o, menu, current3, onPick));
     popup(o.doc, anchor, menu);
   }
   function collectMenu(o, anchor, settings, keys, run) {
     const { doc, t } = o;
-    const menu = el5(doc, "div", "fut-fmenu fut-fcollect");
+    const menu = el6(doc, "div", "fut-fmenu fut-fcollect");
     menu.setAttribute("role", "menu");
-    menu.append(el5(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
+    menu.append(el6(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
     const main2 = (mode, ico, label, fav, key2) => {
       const b = button(doc, "", () => {
         menu.remove();
         run(mode, fav);
       }, "fut-fmain");
       b.setAttribute("role", "menuitem");
-      const i = el5(doc, "span", "ico");
+      const i = el6(doc, "span", "ico");
       i.innerHTML = iconSvg(ico, 18);
-      const text = el5(doc, "span", "txt");
-      text.append(el5(doc, "b", "", label), el5(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
+      const text = el6(doc, "span", "txt");
+      text.append(el6(doc, "b", "", label), el6(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
       b.append(i, text);
-      if (key2) b.append(el5(doc, "kbd", "", keyLabel(key2)));
+      if (key2) b.append(el6(doc, "kbd", "", keyLabel(key2)));
       if (!fav) b.classList.add("dim");
       return b;
     };
@@ -18726,7 +19566,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       main2("collect", "transport", t("fleet.collect.transport"), settings.favTransport, keys.transport),
       main2("collectDeploy", "deploy", t("fleet.collect.deploy"), settings.favDeploy, keys.deploy)
     );
-    menu.append(el5(doc, "p", "fut-fmsub", t("fleet.collectPick")));
+    menu.append(el6(doc, "p", "fut-fmsub", t("fleet.collectPick")));
     popup(doc, anchor, menu);
   }
   function sendTargetOf(o, t, origin) {
@@ -18746,13 +19586,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if ("sendTarget" in part) onTarget();
     };
     const origin = originCoords(doc);
-    const panel = el5(doc, "div", "fut-fsend");
-    panel.setAttribute("role", "group");
-    panel.setAttribute("aria-label", t("fleet.send.label"));
+    const panel2 = el6(doc, "div", "fut-fsend");
+    panel2.setAttribute("role", "group");
+    panel2.setAttribute("aria-label", t("fleet.send.label"));
     const st = settings.sendTarget;
     let type = st?.type ?? 1;
     const coordIn = (label2, ph, v, cls) => {
-      const input = el5(doc, "input", `fut-fin ${cls}`);
+      const input = el6(doc, "input", `fut-fin ${cls}`);
       input.type = "text";
       input.inputMode = "numeric";
       input.placeholder = ph;
@@ -18765,7 +19605,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const gIn = coordIn(t("fleet.galaxy"), origin ? String(origin.galaxy) : "G", st?.galaxy, "g");
     const sIn = coordIn(t("fleet.system"), origin ? String(origin.system) : "S", st?.system, "s");
     const pIn = coordIn(t("fleet.position"), "P", st?.position, "p");
-    const typeSeg = el5(doc, "span", "fut-fseg");
+    const typeSeg = el6(doc, "span", "fut-fseg");
     typeSeg.setAttribute("role", "group");
     typeSeg.setAttribute("aria-label", t("fleet.type"));
     const showType = () => typeSeg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.type) === type)));
@@ -18789,7 +19629,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       });
     }
     const typeBtn = (v, ico, label2) => {
-      const b = el5(doc, "button", "fut-ftype");
+      const b = el6(doc, "button", "fut-ftype");
       b.type = "button";
       b.dataset.type = String(v);
       b.title = label2;
@@ -18805,8 +19645,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     typeSeg.append(typeBtn(1, "planet", t("fleet.typePlanet")), typeBtn(3, "moon", t("fleet.typeMoon")));
     showType();
-    const dest = el5(doc, "span", "fut-fdest");
-    const pick = el5(doc, "button", "fut-fpick");
+    const dest = el6(doc, "span", "fut-fdest");
+    const pick = el6(doc, "button", "fut-fpick");
     pick.type = "button";
     pick.setAttribute("aria-label", t("fleet.send.pick"));
     pick.setAttribute("aria-haspopup", "menu");
@@ -18823,18 +19663,18 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         store();
       });
     });
-    const sep = () => el5(doc, "span", "colon", ":");
+    const sep = () => el6(doc, "span", "colon", ":");
     dest.append(gIn, sep(), sIn, sep(), pIn, pick, typeSeg);
     for (const input of [gIn, sIn, pIn]) peek(input, t("fleet.send.dest"), t("fleet.send.destHint"));
-    const res = el5(doc, "span", "fut-fres");
+    const res = el6(doc, "span", "fut-fres");
     const inputs = ["metal", "crystal", "deuterium"].map((k) => {
-      const wrap = el5(doc, "span", `fut-fresin ${k}`);
-      const sym = el5(doc, "button", "sym");
+      const wrap = el6(doc, "span", `fut-fresin ${k}`);
+      const sym = el6(doc, "button", "sym");
       sym.type = "button";
       sym.innerHTML = iconSvg(k, 18);
       sym.setAttribute("aria-label", `${t(`res.${k}`)}: ${t("fleet.send.max")}`);
       peek(sym, t(`res.${k}`), t("fleet.send.maxHint"));
-      const input = el5(doc, "input", "fut-fin amount");
+      const input = el6(doc, "input", "fut-fin amount");
       input.type = "text";
       input.inputMode = "numeric";
       input.placeholder = "0";
@@ -18853,26 +19693,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       for (const [k, input] of inputs) out[k] = input.value.trim() ? parseAmount(input.value) : null;
       return out;
     };
-    const clear = el5(doc, "button", "fut-fclear");
+    const clear = el6(doc, "button", "fut-fclear");
     clear.type = "button";
     clear.innerHTML = iconSvg("erase", 15);
     clear.title = t("fleet.send.clearBtn");
     clear.setAttribute("aria-label", t("fleet.send.clearHint"));
     peek(clear, t("fleet.send.clearBtn"), t("fleet.send.clearHint"));
-    const all2 = el5(doc, "button", "fut-fall");
+    const all2 = el6(doc, "button", "fut-fall");
     all2.type = "button";
     all2.innerHTML = iconSvg("all", 17);
     all2.title = t("fleet.send.allBtn");
     all2.setAttribute("aria-label", t("fleet.send.allHint"));
     peek(all2, t("fleet.send.allBtn"), t("fleet.send.allHint"));
-    const acts = el5(doc, "span", "fut-fresact");
+    const acts = el6(doc, "span", "fut-fresact");
     acts.append(all2, clear);
     res.append(acts);
-    const cargoBox = el5(doc, "span", "fut-fcargo");
+    const cargoBox = el6(doc, "span", "fut-fcargo");
     const counts2 = /* @__PURE__ */ new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
-      const b = el5(doc, "button", "fut-fcl");
+      const b = el6(doc, "button", "fut-fcl");
       b.type = "button";
       b.dataset.ship = String(id);
       const short = t(SEND_SHORT[id]);
@@ -18880,13 +19720,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const place3 = lit.indexOf(id);
       b.setAttribute("aria-pressed", String(place3 >= 0));
       b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}${place3 >= 0 ? `, ${place3 + 1}` : ""}`);
-      const n = el5(doc, "small", "n");
-      const pic = el5(doc, "img", "pic");
+      const n = el6(doc, "small", "n");
+      const pic = el6(doc, "img", "pic");
       pic.src = SHIP_ICONS[id] ?? "";
       pic.alt = "";
       pic.addEventListener("error", () => pic.remove());
-      b.append(pic, el5(doc, "b", "", short), n);
-      if (place3 >= 0) b.append(el5(doc, "i", "ord", String(place3 + 1)));
+      b.append(pic, el6(doc, "b", "", short), n);
+      if (place3 >= 0) b.append(el6(doc, "i", "ord", String(place3 + 1)));
       counts2.set(id, n);
       if (SEND_IF_HOLD.has(id)) b.hidden = true;
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
@@ -18956,9 +19796,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     recount();
     void whenDispatcherReady().then(recount);
-    const label = (text) => el5(doc, "span", "lbl", text);
-    panel.append(label(t("fleet.send.dest")), dest, label(t("fleet.send.res")), res, cargoBox);
-    return panel;
+    const label = (text) => el6(doc, "span", "lbl", text);
+    panel2.append(label(t("fleet.send.dest")), dest, label(t("fleet.send.res")), res, cargoBox);
+    return panel2;
   }
   function readMissionLink(href) {
     let p;
@@ -19107,7 +19947,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function renderFleetTools(o) {
     const { doc, t } = o;
     if (!doc.getElementById(STYLE_ID4)) {
-      const style = el5(doc, "style");
+      const style = el6(doc, "style");
       style.id = STYLE_ID4;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
@@ -19343,7 +20183,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const id = Number(li.dataset.technology);
         if (!CARGO_SHIPS.includes(id)) continue;
         const main2 = settings.mainShip === id;
-        const pick = el5(doc, "button", `fut-mainship${main2 ? " on" : ""}`);
+        const pick = el6(doc, "button", `fut-mainship${main2 ? " on" : ""}`);
         pick.type = "button";
         pick.innerHTML = iconSvg("cargo", 12);
         pick.title = main2 ? t("fleet.mainShipIs") : t("fleet.mainShipPick");
@@ -19361,10 +20201,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         });
         li.append(pick);
       }
-      const bar = el5(doc, "div", "fut-fbar");
+      const bar = el6(doc, "div", "fut-fbar");
       const keys = keymap(o.store);
       const k = (id) => keys.get(id) ?? "";
-      const tiles = el5(doc, "div", "fut-facts");
+      const tiles = el6(doc, "div", "fut-facts");
       tiles.setAttribute("role", "group");
       tiles.setAttribute("aria-label", t("fleet.actionsLabel"));
       const here = o.bodies.find((b) => b.planetId === o.bodyId);
@@ -19385,11 +20225,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       ), "more", "", t("fleet.btn.collectShort"));
       collect.setAttribute("aria-haspopup", "menu");
       collect.dataset.mode = "collect";
-      collect.append(el5(doc, "i", "more-mark"));
+      collect.append(el6(doc, "i", "more-mark"));
       out.peek(collect, t("fleet.btn.collect"), t("fleet.tip.collect"));
       const zone = (text, key2) => {
-        const z = el5(doc, "span", "fut-fzone");
-        const name = el5(doc, "span", "", text);
+        const z = el6(doc, "span", "fut-fzone");
+        const name = el6(doc, "span", "", text);
         name.setAttribute("aria-hidden", "true");
         z.append(name);
         if (key2 && o.onHelp) {
@@ -19399,8 +20239,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         return z;
       };
       const zoneBox = (text, key2, cls = "") => {
-        const box = el5(doc, "span", `fut-fzonebox ${cls}`.trim());
-        const row3 = el5(doc, "span", "fut-ftiles");
+        const box = el6(doc, "span", `fut-fzonebox ${cls}`.trim());
+        const row3 = el6(doc, "span", "fut-ftiles");
         box.append(zone(text, key2), row3);
         return { box, row: row3 };
       };
@@ -19439,7 +20279,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         "fleet.fleetsave": () => run.fleetsave(),
         "fleet.last": () => run.last()
       });
-      const rules = el5(doc, "div", "fut-frules");
+      const rules = el6(doc, "div", "fut-frules");
       rules.setAttribute("role", "group");
       rules.setAttribute("aria-label", t("fleet.rulesLabel"));
       const rulesOut = readout(doc, t(empty ? "fleet.emptyHint" : "fleet.reservesHint"));
@@ -19456,19 +20296,19 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const sumOf = (r) => Object.values(r ?? {}).reduce((a, b) => a + b, 0);
       const shipsKept = sumOf(stored.reserve.ships);
       const res = stored.reserve.resources;
-      const resValue = el5(doc, "span", "toks");
+      const resValue = el6(doc, "span", "toks");
       for (const [cls, v] of [["m", res.metal], ["c", res.crystal], ["d", res.deuterium]]) {
         if (!v) continue;
-        const tk = el5(doc, "span", "");
+        const tk = el6(doc, "span", "");
         tk.append(resToken(doc, cls, 11), doc.createTextNode(fmtN(v)));
         resValue.append(tk);
       }
       const unset = t("fleet.rule.unset");
       const gateKept = sumOf(stored.gate);
-      const reserves = el5(doc, "span", "fut-fgroup");
+      const reserves = el6(doc, "span", "fut-fgroup");
       reserves.setAttribute("role", "group");
       reserves.setAttribute("aria-label", t("fleet.zone.reserves"));
-      const reserveChips = el5(doc, "span", "fut-fchips");
+      const reserveChips = el6(doc, "span", "fut-fchips");
       reserves.append(zone(t("fleet.zone.reserves"), "reserves"), reserveChips);
       reserveChips.append(
         sw("ships", t("fleet.rule.ships"), t("fleet.rule.shipsHint"), "shipsOn", void 0, shipsKept ? fmtN(shipsKept) : unset),
@@ -19476,30 +20316,30 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         ...isMoon(o.bodies, o.bodyId) ? [sw("gate", t("fleet.rule.gate"), t("fleet.rule.gateHint"), "gateOn", void 0, gateKept ? fmtN(gateKept) : unset)] : [],
         sw("food", t("fleet.foodShort"), t("fleet.foodHint"), "ignoreFood", () => applyFood(o.store))
       );
-      const round = el5(doc, "span", "fut-fgroup");
+      const round = el6(doc, "span", "fut-fgroup");
       round.setAttribute("role", "group");
       round.setAttribute("aria-label", t("fleet.zone.round"));
-      const roundChips = el5(doc, "span", "fut-fchips");
+      const roundChips = el6(doc, "span", "fut-fchips");
       round.append(zone(t("fleet.zone.round"), "round"), roundChips);
       roundChips.append(sw("repeat", t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
       rules.append(reserves, round);
       roundChips.append(skipSwitch(o, rulesOut, redraw));
-      const skipSlot = el5(doc, "span", "fut-fskip");
+      const skipSlot = el6(doc, "span", "fut-fskip");
       drawSkip = () => {
         const next = skipTarget();
         skipTile = null;
         if (next !== null) {
-          const b = el5(doc, "button", "fut-fchip fut-fgo");
+          const b = el6(doc, "button", "fut-fchip fut-fgo");
           b.type = "button";
           const label = `${t("fleet.btn.skip")} ${to(next)}`;
           b.setAttribute("aria-label", label);
-          const ico = el5(doc, "span", "ico");
+          const ico = el6(doc, "span", "ico");
           ico.innerHTML = iconSvg("skip", 14);
-          b.append(ico, el5(doc, "b", "", t("fleet.btn.skip")), el5(doc, "span", "val", to(next)));
+          b.append(ico, el6(doc, "b", "", t("fleet.btn.skip")), el6(doc, "span", "val", to(next)));
           const key2 = k("fleet.skip");
           if (key2) {
             b.title = `${label} [${keyLabel(key2)}]`;
-            const cap2 = el5(doc, "kbd", "", keyLabel(key2));
+            const cap2 = el6(doc, "kbd", "", keyLabel(key2));
             cap2.setAttribute("aria-hidden", "true");
             b.append(cap2);
           }
@@ -19516,14 +20356,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       };
       drawSkip();
       roundChips.append(skipSlot);
-      const edit = el5(doc, "span", "fut-fedit");
+      const edit = el6(doc, "span", "fut-fedit");
       const tool = (ico, label, hint, onClick, cls = "", short = "") => {
-        const b = el5(doc, "button", `fut-ftool ${cls}`.trim());
+        const b = el6(doc, "button", `fut-ftool ${cls}`.trim());
         b.type = "button";
         b.title = label;
         b.setAttribute("aria-label", label);
         b.innerHTML = iconSvg(ico, 18);
-        if (short) b.append(el5(doc, "span", "name", short));
+        if (short) b.append(el6(doc, "span", "name", short));
         b.addEventListener("click", (e) => {
           e.preventDefault();
           onClick();
@@ -19534,9 +20374,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const rulesTool = tool("rules", t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"), () => o.onOpenSettings?.("bodies"), "fut-frules-open", t("fleet.rulesShort"));
       rulesOut.peek(rulesTool, t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"));
       if (o.onOpenSettings) edit.append(tool("settings", t("fleet.general"), t("fleet.generalHint"), () => o.onOpenSettings?.("fleet"), "", t("fleet.general")));
-      const top = el5(doc, "div", "fut-frow");
+      const top = el6(doc, "div", "fut-frow");
       top.append(tiles, edit);
-      const bottom = el5(doc, "div", "fut-frow");
+      const bottom = el6(doc, "div", "fut-frow");
       bottom.append(out.box);
       bar.append(top);
       if (settings.sendMode) {
@@ -19550,12 +20390,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       else if (warning) warning.before(bar);
       else emptyHost?.prepend(bar);
       markUsed(state.active?.mode ?? null);
-      const strip = el5(doc, "div", "fut-fbar fut-freserves");
-      const stripRow = el5(doc, "div", "fut-frow");
-      const cap = el5(doc, "span", "fut-fcap");
+      const strip = el6(doc, "div", "fut-fbar fut-freserves");
+      const stripRow = el6(doc, "div", "fut-frow");
+      const cap = el6(doc, "span", "fut-fcap");
       cap.setAttribute("role", "status");
       stripRow.append(rules, rulesTool);
-      const foot = el5(doc, "div", "fut-frow fut-ffoot");
+      const foot = el6(doc, "div", "fut-frow fut-ffoot");
       foot.append(rulesOut.box, cap);
       strip.append(stripRow, foot);
       const below = anchor1 ? fleet1?.querySelector("#allornone") : null;
@@ -19574,11 +20414,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       markResourceReserve(o, profile.reserve.resources);
     }
     if (fleet2 && anchor2) {
-      const bar = el5(doc, "div", "fut-fbar fut-faskbar");
+      const bar = el6(doc, "div", "fut-fbar fut-faskbar");
       bar.hidden = true;
       const out2 = readout(doc, "");
-      const row3 = el5(doc, "div", "fut-frow");
-      const ask = el5(doc, "span", "fut-fask");
+      const row3 = el6(doc, "div", "fut-frow");
+      const ask = el6(doc, "span", "fut-fask");
       ask.hidden = true;
       row3.append(out2.box, ask);
       bar.append(row3);
@@ -19595,15 +20435,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           box.hidden = true;
           return;
         }
-        const note = el5(doc, "div", "");
-        const noteYes = el5(doc, "button", "yes", t("fleet.speedAsk.yes"));
-        const noteNo = el5(doc, "button", "", t("fleet.speedAsk.no"));
+        const note = el6(doc, "div", "");
+        const noteYes = el6(doc, "button", "yes", t("fleet.speedAsk.yes"));
+        const noteNo = el6(doc, "button", "", t("fleet.speedAsk.no"));
         noteYes.type = noteNo.type = "button";
-        note.append(el5(doc, "span", "q", t("fleet.speedAsk.q", { pct })), noteYes, noteNo);
+        note.append(el6(doc, "span", "q", t("fleet.speedAsk.q", { pct })), noteYes, noteNo);
         noteYes.addEventListener("click", (e) => {
           e.preventDefault();
           state.active = { ...a, speed: pct };
-          note.replaceChildren(el5(doc, "span", "q", t("fleet.speedAsk.done", { pct })));
+          note.replaceChildren(el6(doc, "span", "q", t("fleet.speedAsk.done", { pct })));
           (doc.defaultView ?? globalThis).setTimeout(() => setTouchNote(doc, null), 3e3);
         });
         noteNo.addEventListener("click", (e) => {
@@ -19616,8 +20456,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         }
         const host = box.closest(".fut-fbar");
         if (host) host.hidden = false;
-        const yes = el5(doc, "button", "fut-fask-b yes", t("fleet.speedAsk.yes"));
-        const no = el5(doc, "button", "fut-fask-b", t("fleet.speedAsk.no"));
+        const yes = el6(doc, "button", "fut-fask-b yes", t("fleet.speedAsk.yes"));
+        const no = el6(doc, "button", "fut-fask-b", t("fleet.speedAsk.no"));
         yes.type = no.type = "button";
         yes.addEventListener("click", (e) => {
           e.preventDefault();
@@ -19630,7 +20470,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           e.preventDefault();
           box.hidden = true;
         });
-        box.replaceChildren(el5(doc, "span", "fut-fask-q", t("fleet.speedAsk.q", { pct })), yes, no);
+        box.replaceChildren(el6(doc, "span", "fut-fask-q", t("fleet.speedAsk.q", { pct })), yes, no);
         box.title = t("fleet.speedAsk.hint", { pct: current3 });
         box.hidden = false;
       };
@@ -19757,8 +20597,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const body = o.bodies.find((b) => b.coords === coords);
     const target = body ? tp.type === 3 ? body.moonId : body.planetId : null;
     if (!target) return;
-    const plan = o.store.get(PLAN_KEY, {});
-    if (!plan[String(target)]?.length) return;
+    const plan2 = o.store.get(PLAN_KEY, {});
+    if (!plan2[String(target)]?.length) return;
     const seconds = Number(fd.getDuration?.()) || 0;
     const now = Date.now();
     const list = o.store.get(SENT_KEY, []);
@@ -19802,7 +20642,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     ["fleet", ["fleet", "expedition", "fleetsave", "bodies"]],
     ["mail", ["mail", "galaxy"]],
     ["commands", ["keys", "guide"]],
-    ["account", ["look", "team", "data"]]
+    ["account", ["look", "team", "sync", "data"]]
   ];
   var SECTIONS = AREAS.flatMap(([, list]) => list);
   var fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -19811,7 +20651,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
   var OLD_TABS = { ptre: "team", ostats: "team" };
-  var CSS6 = `
+  var CSS8 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -19941,6 +20781,8 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+.fut-sync-shown { user-select: all; -webkit-user-select: all; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
 .secret { -webkit-text-security: disc; }
@@ -19983,14 +20825,14 @@ input.field { width: 190px; }
     const host = doc.createElement("div");
     host.id = SETTINGS_ID;
     const root = host.attachShadow({ mode: "open" });
-    const el9 = (tag, cls = "", text) => {
+    const el10 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     const secretField = (label) => {
-      const input = el9("input", "field secret");
+      const input = el10("input", "field secret");
       input.type = "text";
       input.autocomplete = "off";
       input.setAttribute("autocapitalize", "off");
@@ -19999,21 +20841,21 @@ input.field { width: 190px; }
       input.setAttribute("aria-label", label);
       return input;
     };
-    const style = el9("style");
-    style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
-    const backdrop = el9("div", "backdrop");
-    const panel = el9("div", "panel");
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-modal", "true");
-    panel.setAttribute("aria-label", t("toolbar.settings"));
-    backdrop.append(panel);
+    const style = el10("style");
+    style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
+    const backdrop = el10("div", "backdrop");
+    const panel2 = el10("div", "panel");
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-modal", "true");
+    panel2.setAttribute("aria-label", t("toolbar.settings"));
+    backdrop.append(panel2);
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeSettings(doc);
     });
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const sections = SECTIONS.filter((s) => (s !== "bodies" && s !== "fleetsave" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme));
+    const sections = SECTIONS.filter((s) => (s !== "bodies" && s !== "fleetsave" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme) && (s !== "sync" || o.sync));
     const saved = store.get(TAB_KEY, "menu");
     let section3 = o.section ?? OLD_TABS[saved] ?? saved;
     if (!sections.includes(section3)) section3 = "menu";
@@ -20024,32 +20866,32 @@ input.field { width: 190px; }
     let diagOpen = false;
     let osyncStatus = "";
     const fold2 = (summary, open2 = false, cls = "") => {
-      const d = el9("details", `fut-fold${cls ? ` ${cls}` : ""}`);
+      const d = el10("details", `fut-fold${cls ? ` ${cls}` : ""}`);
       d.open = open2;
-      d.append(el9("summary", "", summary));
+      d.append(el10("summary", "", summary));
       return d;
     };
     let resetAsk = null;
     const themeCards = (theme) => {
-      const box = el9("div", "themes");
+      const box = el10("div", "themes");
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", t("settings.section.look"));
       for (const id of THEME_IDS) {
-        const b = el9("button", "theme");
+        const b = el10("button", "theme");
         b.type = "button";
         b.setAttribute("aria-pressed", String(id === theme.current));
         for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
-        const sample = el9("span", "tp");
+        const sample = el10("span", "tp");
         sample.setAttribute("aria-hidden", "true");
-        const head2 = el9("span", "tp-head", t(`theme.${id}`));
-        const tabs = el9("span", "tp-tabs");
-        tabs.append(el9("i", "on"), el9("i"));
-        const zone = el9("span", "tp-zone");
-        zone.append(el9("b", "", "12.345"), el9("span", "tp-act", "OK"));
-        const band = el9("span", "tp-band");
+        const head2 = el10("span", "tp-head", t(`theme.${id}`));
+        const tabs = el10("span", "tp-tabs");
+        tabs.append(el10("i", "on"), el10("i"));
+        const zone = el10("span", "tp-zone");
+        zone.append(el10("b", "", "12.345"), el10("span", "tp-act", "OK"));
+        const band = el10("span", "tp-band");
         band.append(head2, tabs);
         sample.append(band, zone);
-        b.append(sample, el9("span", "tn", t(`theme.${id}`)), el9("span", "td", t(`theme.${id}.desc`)));
+        b.append(sample, el10("span", "tn", t(`theme.${id}`)), el10("span", "td", t(`theme.${id}.desc`)));
         b.addEventListener("click", () => {
           if (id === theme.current) return;
           theme.onPick(id);
@@ -20058,15 +20900,15 @@ input.field { width: 190px; }
         });
         box.append(b);
       }
-      const wrap = el9("div", "look");
-      wrap.append(el9("p", "hint", t("settings.themeHint")), box);
+      const wrap = el10("div", "look");
+      wrap.append(el10("p", "hint", t("settings.themeHint")), box);
       return wrap;
     };
     const choice = (options, current3, onPick, disabled = false) => {
-      const box = el9("span", "control");
+      const box = el10("span", "control");
       box.setAttribute("role", "group");
       for (const [v, label] of options) {
-        const b = el9("button", "seg", label);
+        const b = el10("button", "seg", label);
         b.type = "button";
         b.disabled = disabled;
         b.setAttribute("aria-pressed", String(v === current3));
@@ -20080,19 +20922,19 @@ input.field { width: 190px; }
       return box;
     };
     const row3 = (name, desc, control) => {
-      const r = el9("div", "row");
-      r.append(el9("span", "name", name), el9("span", "desc", desc), control);
+      const r = el10("div", "row");
+      r.append(el10("span", "name", name), el10("span", "desc", desc), control);
       control.querySelector(".switch")?.setAttribute("aria-label", name);
       return r;
     };
     const yesNo = (v, onPick) => {
-      const box = el9("span", "control");
-      const b = el9("button", "switch");
+      const box = el10("span", "control");
+      const b = el10("button", "switch");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(v));
       b.title = t(v ? "settings.on" : "settings.off");
-      b.append(el9("i", "sw-track"));
+      b.append(el10("i", "sw-track"));
       b.addEventListener("click", () => {
         onPick(!v);
         draw();
@@ -20101,23 +20943,23 @@ input.field { width: 190px; }
       return box;
     };
     const group = (label, glyph2) => {
-      const g = el9("div", "group");
-      const gi = el9("span", "gi");
+      const g = el10("div", "group");
+      const gi = el10("span", "gi");
       gi.append(glyph2);
       g.append(gi, doc.createTextNode(label));
       return g;
     };
     const fleetGlyph = (name) => {
-      const span = el9("span");
+      const span = el10("span");
       span.style.display = "inline-flex";
       span.innerHTML = iconSvg(name, 16);
       return span;
     };
     const select = (options, current3, onPick) => {
-      const box = el9("span", "control");
-      const sel = el9("select", "field");
+      const box = el10("span", "control");
+      const sel = el10("select", "field");
       for (const [v, label] of options) {
-        const opt = el9("option", "", label);
+        const opt = el10("option", "", label);
         opt.value = v;
         opt.selected = v === current3;
         sel.append(opt);
@@ -20138,12 +20980,12 @@ input.field { width: 190px; }
       const half = halfSpeedSteps(o.doc);
       const speeds = speedSteps(half).map((v) => [String(v), `${v}%`]);
       const dest = (current3, onPick) => {
-        const box = el9("span", "control");
+        const box = el10("span", "control");
         box.append(bodyPicker(o.doc, { bodies: o.bodies ?? [], current: current3, moonWord: t("fleet.typeMoon"), none: t("fleet.none"), label: t("fleet.none"), onPick }));
         return box;
       };
-      const value = el9("span", "control");
-      const input = el9("input", "field");
+      const value = el10("span", "control");
+      const input = el10("input", "field");
       input.type = "text";
       input.value = f.expeditionValue;
       input.placeholder = t("fleet.auto");
@@ -20151,11 +20993,11 @@ input.field { width: 190px; }
       input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
       value.append(input);
       const seen2 = store.get(EXPEDITION_MAX_KEY, null);
-      const calc = el9("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
+      const calc = el10("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
       if (seen2) calc.title = new Date(seen2.at).toLocaleString(uiLang);
       value.append(calc);
-      const spread = el9("span", "control");
-      const spreadIn = el9("input", "field");
+      const spread = el10("span", "control");
+      const spreadIn = el10("input", "field");
       spreadIn.type = "text";
       spreadIn.inputMode = "numeric";
       spreadIn.value = f.expeditionSpread ? String(f.expeditionSpread) : "";
@@ -20165,8 +21007,8 @@ input.field { width: 190px; }
       spread.append(spreadIn);
       const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
       const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(uiLang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(uiLang) })) : [];
-      const splitCalc = el9("div", "calc wide");
-      if (shares.length) for (const line of shares) splitCalc.append(el9("div", "", line));
+      const splitCalc = el10("div", "calc wide");
+      if (shares.length) for (const line of shares) splitCalc.append(el10("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
       if (part === "expedition")
         return [
@@ -20211,9 +21053,9 @@ input.field { width: 190px; }
     };
     let listening = null;
     const resetRows = (reset) => ["stats", "settings"].map((kind) => {
-      const box = el9("span", "control");
+      const box = el10("span", "control");
       const button3 = (label, onClick, cls = "") => {
-        const b = el9("button", `seg ${cls}`.trim(), label);
+        const b = el10("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.addEventListener("click", onClick);
         box.append(b);
@@ -20237,11 +21079,119 @@ input.field { width: 190px; }
       }
       return row3(t(`settings.reset.${kind}`), t(`settings.reset.${kind}Hint`), box);
     });
+    let syncStatus = "";
+    let syncBusy = false;
+    let wipeAsk = false;
+    const syncRows = (sy) => {
+      const state = sy.state();
+      const intro = state ? fold2(t("dsync.what")) : el10("div", "notes fut-ptre-intro");
+      for (const line of t("dsync.consent").split("\n")) intro.append(el10("p", "", line));
+      const rows = [intro];
+      const said = (r) => {
+        if (r.error === "wiped") return t("dsync.wiped");
+        if (r.error === "wipe") return t("dsync.wipeFail");
+        if (r.ok) return t(r.got ? "dsync.doneReload" : "dsync.done", { sent: r.sent, got: r.got });
+        if (r.error === "code") return t("dsync.badCode");
+        if (r.error === "busy") return t("dsync.otherTab");
+        return t("dsync.failed", { error: r.error ?? "" });
+      };
+      const run = (job) => {
+        syncBusy = true;
+        syncStatus = t("dsync.busy");
+        draw();
+        void job().then((r) => {
+          syncStatus = said(r);
+        }, (e) => {
+          syncStatus = t("dsync.failed", { error: String(e) });
+        }).finally(() => {
+          syncBusy = false;
+          draw();
+        });
+      };
+      const button3 = (box, label, onClick, cls = "") => {
+        const b = el10("button", `seg ${cls}`.trim(), label);
+        b.type = "button";
+        b.disabled = syncBusy;
+        b.addEventListener("click", onClick);
+        box.append(b);
+        return b;
+      };
+      if (!state) {
+        const make = el10("span", "control");
+        button3(make, t("dsync.createBtn"), () => run(sy.start));
+        rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
+        const join = el10("span", "control");
+        const input = el10("input", "field fut-sync-code");
+        input.type = "text";
+        input.placeholder = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("aria-label", t("dsync.join"));
+        input.addEventListener("keydown", (e) => e.stopPropagation());
+        join.append(input);
+        button3(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
+        rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
+      } else {
+        const code = el10("span", "control");
+        code.append(el10("span", "fut-ptre-key fut-sync-shown", state.code));
+        button3(code, t("dsync.copy"), () => {
+          const copy = navigator.clipboard?.writeText(state.code) ?? Promise.reject(new Error("no clipboard"));
+          void copy.then(() => {
+            syncStatus = t("dsync.copied");
+          }, () => {
+            syncStatus = t("dsync.copyFail");
+          }).finally(draw);
+        });
+        if (typeof navigator.share === "function") {
+          button3(code, t("dsync.share"), () => {
+            void navigator.share({ title: "Future", text: t("dsync.shareText", { code: state.code }) }).catch(() => void 0);
+          });
+        }
+        rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
+        const last2 = el10("span", "control");
+        button3(last2, t("dsync.nowBtn"), () => run(sy.now));
+        const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+        const desc = state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) : t("dsync.lastNever");
+        rows.push(row3(t("dsync.last"), desc, last2));
+        const leave = el10("span", "control");
+        button3(leave, t("dsync.leaveBtn"), () => {
+          void sy.leave(false).then(() => {
+            syncStatus = t("dsync.left");
+          }).finally(draw);
+        });
+        rows.push(row3(t("dsync.leave"), t("dsync.leaveHint"), leave));
+        const wipe = el10("span", "control");
+        if (wipeAsk) {
+          button3(wipe, t("dsync.wipeConfirm"), () => {
+            wipeAsk = false;
+            run(async () => {
+              const done = await sy.leave(true);
+              return done ? { ok: true, sent: 0, got: 0, error: "wiped" } : { ok: false, sent: 0, got: 0, error: "wipe" };
+            });
+          }, "confirm");
+          button3(wipe, t("settings.resetNo"), () => {
+            wipeAsk = false;
+            draw();
+          });
+        } else {
+          button3(wipe, t("dsync.wipeBtn"), () => {
+            wipeAsk = true;
+            syncStatus = "";
+            draw();
+          });
+        }
+        rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
+      }
+      const st = el10("div", "status", syncStatus);
+      st.setAttribute("role", "status");
+      rows.push(st);
+      return rows;
+    };
     let osyncBusy2 = false;
     const ostatsRows = (os) => {
       const connected = os.available && os.connected();
-      const intro = connected ? fold2(t("osync.sentTitle")) : el9("div", "notes fut-ptre-intro");
-      for (const line of t("osync.consent").split("\n")) intro.append(el9("p", "", line));
+      const intro = connected ? fold2(t("osync.sentTitle")) : el10("div", "notes fut-ptre-intro");
+      for (const line of t("osync.consent").split("\n")) intro.append(el10("p", "", line));
       const rows = [intro];
       const useCode = (raw) => {
         const code = normalCode(raw);
@@ -20260,12 +21210,12 @@ input.field { width: 190px; }
           draw();
         });
       };
-      const box = el9("span", "control");
+      const box = el10("span", "control");
       if (!os.available) {
-        box.append(el9("span", "calc", t("osync.unavailable")));
+        box.append(el10("span", "calc", t("osync.unavailable")));
         rows.push(row3(t("osync.account"), t("osync.unavailableHint"), box));
       } else if (os.connected()) {
-        const drop = el9("button", "seg", t("osync.disconnect"));
+        const drop = el10("button", "seg", t("osync.disconnect"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           void os.disconnect().then(() => {
@@ -20274,14 +21224,14 @@ input.field { width: 190px; }
             draw();
           });
         });
-        box.append(el9("span", "fut-ptre-key", t("osync.on")), drop);
+        box.append(el10("span", "fut-ptre-key", t("osync.on")), drop);
         rows.push(row3(t("osync.account"), t("osync.onHint"), box));
         rows.push(row3(t("osync.sendTo"), t("osync.sendToHint"), choice([["ptre", "PTRE"], ["ostats", "OStats"]], store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre", (v) => {
           store.set(SPY_SEND_KEY, v);
           o.onMailChange?.();
         })));
       } else {
-        const open2 = el9("button", "seg", t("osync.open"));
+        const open2 = el10("button", "seg", t("osync.open"));
         open2.type = "button";
         open2.disabled = osyncBusy2;
         open2.addEventListener("click", () => {
@@ -20298,40 +21248,40 @@ input.field { width: 190px; }
         });
         box.append(open2);
         rows.push(row3(t("osync.account"), t("osync.offHint"), box));
-        const pasteBox = el9("span", "control");
+        const pasteBox = el10("span", "control");
         const input = secretField(t("osync.code"));
         input.addEventListener("keydown", (e) => {
           e.stopPropagation();
           if (e.key === "Enter") go2.click();
         });
-        const go2 = el9("button", "seg", t("osync.useCode"));
+        const go2 = el10("button", "seg", t("osync.useCode"));
         go2.type = "button";
         go2.disabled = osyncBusy2;
         go2.addEventListener("click", () => useCode(input.value));
         pasteBox.append(input, go2);
         rows.push(row3(t("osync.code"), t("osync.codeHint"), pasteBox));
       }
-      const st = el9("div", "status", osyncStatus);
+      const st = el10("div", "status", osyncStatus);
       st.setAttribute("role", "status");
       rows.push(st);
       if (connected) {
         const diag = fold2(t("osync.diag"));
         const lastPull = store.get(OSYNC_LAST_KEY, null);
-        const box2 = el9("div", "notes fut-ptre-errors");
-        box2.append(el9("b", "", t("osync.last")));
-        if (!lastPull) box2.append(el9("p", "", t("osync.lastNone")));
+        const box2 = el10("div", "notes fut-ptre-errors");
+        box2.append(el10("b", "", t("osync.last")));
+        if (!lastPull) box2.append(el10("p", "", t("osync.lastNone")));
         else {
           const when = new Date(lastPull.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          box2.append(el9("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
-          if (lastPull.fields.length) box2.append(el9("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
+          box2.append(el10("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
+          if (lastPull.fields.length) box2.append(el10("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
         }
         diag.append(box2);
         const lastTargets = store.get(OSYNC_TARGETS_LAST_KEY, null);
         if (lastTargets) {
-          const tbox = el9("div", "notes fut-ptre-errors");
+          const tbox = el10("div", "notes fut-ptre-errors");
           const when = new Date(lastTargets.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          tbox.append(el9("b", "", t("osync.targetsLast")), el9("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
-          if (lastTargets.fields.length) tbox.append(el9("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
+          tbox.append(el10("b", "", t("osync.targetsLast")), el10("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
+          if (lastTargets.fields.length) tbox.append(el10("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
           diag.append(tbox);
         }
         rows.push(diag);
@@ -20340,17 +21290,17 @@ input.field { width: 190px; }
     };
     const ptreRows = () => {
       const key2 = normalTeamKey(store.get(TEAM_KEY, ""));
-      const intro = key2 ? fold2(t("ptre.sentTitle")) : el9("div", "notes fut-ptre-intro");
-      for (const line of t("ptre.consent").split("\n")) intro.append(el9("p", "", line));
-      const link = el9("a", "", t("ptre.open"));
+      const intro = key2 ? fold2(t("ptre.sentTitle")) : el10("div", "notes fut-ptre-intro");
+      for (const line of t("ptre.consent").split("\n")) intro.append(el10("p", "", line));
+      const link = el10("a", "", t("ptre.open"));
       link.href = "https://ptre.chez.gg/";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       intro.append(link);
-      const box = el9("span", "control");
+      const box = el10("span", "control");
       if (key2) {
-        const shown3 = el9("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
-        const drop = el9("button", "seg", t("ptre.remove"));
+        const shown3 = el10("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
+        const drop = el10("button", "seg", t("ptre.remove"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           store.delete(TEAM_KEY);
@@ -20365,7 +21315,7 @@ input.field { width: 190px; }
           e.stopPropagation();
           if (e.key === "Enter") save.click();
         });
-        const save = el9("button", "seg", t("ptre.keySave"));
+        const save = el10("button", "seg", t("ptre.keySave"));
         save.type = "button";
         save.addEventListener("click", () => {
           const next = normalTeamKey(input.value);
@@ -20383,29 +21333,29 @@ input.field { width: 190px; }
           status = t(v ? "ptre.autoOn" : "ptre.autoOff");
         })));
         const what = fold2(t("ptre.autoWhatTitle"), !auto);
-        what.append(el9("p", "", t("ptre.autoWhat")));
+        what.append(el10("p", "", t("ptre.autoWhat")));
         rows.push(what);
       }
-      const st = el9("div", "status", status);
+      const st = el10("div", "status", status);
       st.setAttribute("role", "status");
       rows.push(st);
       const last2 = store.get(LAST_KEY, null);
-      const lastBox = el9("div", "notes fut-ptre-errors");
-      lastBox.append(el9("b", "", t("ptre.last")));
-      if (!last2) lastBox.append(el9("p", "", t("ptre.lastNone")));
+      const lastBox = el10("div", "notes fut-ptre-errors");
+      lastBox.append(el10("b", "", t("ptre.last")));
+      if (!last2) lastBox.append(el10("p", "", t("ptre.lastNone")));
       else {
         const when = new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         const whatKey = `ptre.what.${last2.script.replace(/\.php$/, "")}`;
         const what = t(whatKey) === whatKey ? last2.script : t(whatKey);
-        lastBox.append(el9("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
+        lastBox.append(el10("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
       }
       rows.push(lastBox);
       const errors = store.get(ERRORS_KEY2, []);
-      const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el9("div", "notes fut-ptre-errors");
-      if (!errors.length) list.append(el9("b", "", t("ptre.errors")), el9("p", "", t("ptre.noErrors")));
+      const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el10("div", "notes fut-ptre-errors");
+      if (!errors.length) list.append(el10("b", "", t("ptre.errors")), el10("p", "", t("ptre.noErrors")));
       for (const e of [...errors].reverse()) {
         const when = new Date(e.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-        list.append(el9("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
+        list.append(el10("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
       }
       rows.push(list);
       return rows;
@@ -20419,22 +21369,22 @@ input.field { width: 190px; }
         }))
       ];
       let section4 = "";
-      let grid2 = el9("div", "keygrid");
+      let grid2 = el10("div", "keygrid");
       for (const a of ACTIONS) {
         if (a.group !== section4) {
           section4 = a.group;
-          grid2 = el9("div", "keygrid");
+          grid2 = el10("div", "keygrid");
           out.push(group(t(`settings.keys.${section4}`), icon(doc, { planet: "planet", targets: "target", fleet: "fleet", galaxy: "star" }[section4] ?? "sliders", 16)), grid2);
         }
-        const r = el9("div", "keyrow");
-        const g = el9("span", "g");
+        const r = el10("div", "keyrow");
+        const g = el10("span", "g");
         g.append(glyph(doc, a, 16));
         const key2 = map.get(a.id) ?? null;
-        const cap = el9("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
+        const cap = el10("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
         cap.type = "button";
         cap.dataset.id = a.id;
         cap.setAttribute("aria-label", `${t(a.label)}: ${key2 ? keyLabel(key2) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
-        const reset = el9("button", "mini", t("settings.keyReset"));
+        const reset = el10("button", "mini", t("settings.keyReset"));
         reset.type = "button";
         if (a.fixed) {
           cap.disabled = true;
@@ -20455,13 +21405,13 @@ input.field { width: 190px; }
             draw();
           });
         }
-        const name = el9("span", "name", t(a.label));
-        if (a.touchOnly) name.append(el9("span", "fixed", t("settings.keyGame")));
+        const name = el10("span", "name", t(a.label));
+        if (a.touchOnly) name.append(el10("span", "fixed", t("settings.keyGame")));
         r.append(g, name, reset, cap);
         grid2.append(r);
       }
-      const all2 = el9("span", "control");
-      const b = el9("button", "seg", t("tour.resetDo"));
+      const all2 = el10("span", "control");
+      const b = el10("button", "seg", t("tour.resetDo"));
       b.type = "button";
       b.addEventListener("click", () => {
         resetKeys2(store);
@@ -20472,7 +21422,7 @@ input.field { width: 190px; }
       });
       all2.append(b);
       out.push(row3(t("settings.keysDefault"), t("settings.keysHint"), all2));
-      const st = el9("div", "status", status);
+      const st = el10("div", "status", status);
       st.setAttribute("role", "status");
       out.push(st);
       return out;
@@ -20510,11 +21460,11 @@ input.field { width: 190px; }
         };
         const mode = menu.card ?? "future";
         const parts = menu.cardParts ?? CARD_PARTS;
-        const partsBox = el9("span", "control chips");
+        const partsBox = el10("span", "control chips");
         partsBox.setAttribute("role", "group");
         for (const p of CARD_PARTS) {
           const on = parts.includes(p);
-          const b = el9("button", "seg", t(`settings.cardPart.${p}`));
+          const b = el10("button", "seg", t(`settings.cardPart.${p}`));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
@@ -20541,11 +21491,11 @@ input.field { width: 190px; }
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
-        const sources = el9("span", "control chips");
+        const sources = el10("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
           const on = dock.sources.includes(k);
-          const b = el9("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
+          const b = el10("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
@@ -20595,22 +21545,22 @@ input.field { width: 190px; }
             set2(SPY_HIGHLIGHT_KEY, { ...all2, [metric]: next });
             draw();
           };
-          const add = el9("button", "seg", t("settings.hl.add"));
+          const add = el10("button", "seg", t("settings.hl.add"));
           add.type = "button";
           add.disabled = tiers.length >= HL_MAX;
           add.addEventListener("click", () => {
             const top = tiers[tiers.length - 1];
             save([...tiers, { min: top ? top.min * 5 : 1e9, color: HL_COLORS.find((c) => !tiers.some((x) => x.color === c)) ?? "yellow" }]);
           });
-          const box = el9("span", "control");
+          const box = el10("span", "control");
           box.append(add);
           const r = row3(t(`settings.hl.${metric}`), t(`settings.hl.${metric}Hint`), box);
-          const list = el9("div", "tiers");
-          if (!tiers.length) list.append(el9("span", "calc", t("settings.hl.none")));
+          const list = el10("div", "tiers");
+          if (!tiers.length) list.append(el10("span", "calc", t("settings.hl.none")));
           tiers.forEach((tier, i) => {
-            const line = el9("div", "tier");
+            const line = el10("div", "tier");
             line.style.setProperty("--hl", HIGHLIGHT_COLORS[tier.color]);
-            const input = el9("input", "field num");
+            const input = el10("input", "field num");
             input.type = "text";
             input.value = formatUnits(tier.min, uiLang);
             input.setAttribute("aria-label", t("settings.hl.min", { name: t(`settings.hl.${metric}`), n: i + 1 }));
@@ -20625,11 +21575,11 @@ input.field { width: 190px; }
                 draw();
               }
             });
-            const sw = el9("span", "swatches");
+            const sw = el10("span", "swatches");
             sw.setAttribute("role", "group");
             sw.setAttribute("aria-label", t("settings.hl.color"));
             for (const c of HL_COLORS) {
-              const b = el9("button", "swatch");
+              const b = el10("button", "swatch");
               b.type = "button";
               b.style.setProperty("--hl", HIGHLIGHT_COLORS[c]);
               b.title = t(`settings.color.${c}`);
@@ -20638,19 +21588,19 @@ input.field { width: 190px; }
               b.addEventListener("click", () => save(tiers.map((x, j) => j === i ? { ...x, color: c } : x)));
               sw.append(b);
             }
-            const del = el9("button", "mini");
+            const del = el10("button", "mini");
             del.type = "button";
             del.title = t("settings.hl.remove");
             del.setAttribute("aria-label", t("settings.hl.remove"));
             del.append(icon(doc, "close", 14));
             del.addEventListener("click", () => save(tiers.filter((_, j) => j !== i)));
-            line.append(el9("span", "from", t("settings.hl.from")), input, sw, del);
+            line.append(el10("span", "from", t("settings.hl.from")), input, sw, del);
             list.append(line);
           });
           r.append(list);
           return r;
         };
-        const hlStatus = el9("div", "status", status);
+        const hlStatus = el10("div", "status", status);
         hlStatus.setAttribute("role", "status");
         body.append(
           group(t("settings.msgGroup"), icon(doc, "note", 16)),
@@ -20673,8 +21623,8 @@ input.field { width: 190px; }
         );
       } else if (s === "galaxy") {
         const current3 = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-        const box = el9("span", "control");
-        const input = el9("input", "field");
+        const box = el10("span", "control");
+        const input = el10("input", "field");
         input.type = "text";
         input.value = formatUnits(current3, uiLang);
         input.setAttribute("aria-label", t("settings.bigDebris"));
@@ -20686,7 +21636,7 @@ input.field { width: 190px; }
           draw();
         });
         box.append(input);
-        const st = el9("div", "status", status);
+        const st = el10("div", "status", status);
         st.setAttribute("role", "status");
         body.append(row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
       } else if (s === "fleet" || s === "expedition") {
@@ -20703,6 +21653,8 @@ input.field { width: 190px; }
         if (o.ostats) body.append(group("PTRE", icon(doc, "chart", 14)));
         body.append(...ptreRows());
         if (o.ostats) body.append(group("OStats Sync", icon(doc, "swap", 14)), ...ostatsRows(o.ostats));
+      } else if (s === "sync" && o.sync) {
+        body.append(...syncRows(o.sync));
       } else if (s === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else if (s === "look" && o.theme) {
@@ -20711,7 +21663,7 @@ input.field { width: 190px; }
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
           let joining = false;
-          const picker = el9("input");
+          const picker = el10("input");
           picker.type = "file";
           picker.hidden = true;
           picker.title = t("settings.backupImportHint");
@@ -20731,9 +21683,9 @@ input.field { width: 190px; }
             picker.click();
           };
           const buttons = (list2) => {
-            const box = el9("span", "control");
+            const box = el10("span", "control");
             for (const [label, fn] of list2) {
-              const b = el9("button", "seg", label);
+              const b = el10("button", "seg", label);
               b.type = "button";
               b.addEventListener("click", fn);
               box.append(b);
@@ -20768,25 +21720,25 @@ input.field { width: 190px; }
           diag.querySelectorAll("button")[1].disabled = !errors.length;
           body.append(group(t("settings.diag"), icon(doc, "warn", 14)), row3(`Future ${loggedVersion()}`, errors.length ? t("settings.diagHint") : t("ptre.noErrors"), diag));
           const list = fold2(t("settings.diagCount", { n: errors.length }), diagOpen, "fut-ptre-errors fut-diag");
-          list.append(el9("pre", "", report));
+          list.append(el10("pre", "", report));
           body.append(list);
-          const st = el9("div", "status", status);
+          const st = el10("div", "status", status);
           st.setAttribute("role", "status");
           body.append(st, picker);
         }
-        if (o.notes?.length) body.append(el9("div", "notes", o.notes.join(" · ")));
+        if (o.notes?.length) body.append(el10("div", "notes", o.notes.join(" · ")));
       }
     };
-    const head = el9("div", "head");
-    const titles = el9("div", "titles");
-    titles.append(el9("h2", "", t("toolbar.settings")));
-    const close = el9("button", "close");
+    const head = el10("div", "head");
+    const titles = el10("div", "titles");
+    titles.append(el10("h2", "", t("toolbar.settings")));
+    const close = el10("button", "close");
     close.type = "button";
     close.title = t("fleet.close");
     close.setAttribute("aria-label", t("fleet.close"));
     close.append(icon(doc, "close", 16));
     close.addEventListener("click", () => closeSettings(doc));
-    const search = el9("input", "search");
+    const search = el10("input", "search");
     search.type = "search";
     search.autocomplete = "off";
     search.placeholder = t("settings.search");
@@ -20799,12 +21751,12 @@ input.field { width: 190px; }
     head.append(titles, search);
     if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
     head.append(close);
-    const shell = el9("div", "shell");
-    const nav = el9("nav", "nav");
+    const shell = el10("div", "shell");
+    const nav = el10("nav", "nav");
     nav.setAttribute("aria-label", t("toolbar.settings"));
-    const page = el9("div", "page");
+    const page = el10("div", "page");
     shell.append(nav, page);
-    panel.replaceChildren(head, shell);
+    panel2.replaceChildren(head, shell);
     let atPage = !!o.section;
     const go = (s) => {
       section3 = s;
@@ -20836,7 +21788,7 @@ input.field { width: 190px; }
       for (const s of sections) {
         const name = t(`settings.section.${s}`);
         const found = matches([name, ...(PANEL_TITLES[s] ?? []).map((k) => t(k))].join(" "), query);
-        const box = el9("div");
+        const box = el10("div");
         if (!PANEL_TITLES[s]) fill(s, box);
         const hits = [];
         let inGroup = false;
@@ -20845,18 +21797,18 @@ input.field { width: 190px; }
           else if (inGroup || matches(Array.from(n.querySelectorAll(".name, .desc"), (x) => x.textContent ?? "").join(" "), query)) hits.push(n);
         }
         if (!hits.length && !found) continue;
-        const open2 = el9("button", "hit", name);
+        const open2 = el10("button", "hit", name);
         open2.type = "button";
         open2.append(icon(doc, "next", 14));
         open2.addEventListener("click", () => go(s));
         out.push(open2, ...hits);
       }
-      return out.length ? out : [el9("p", "empty", t("settings.searchNone"))];
+      return out.length ? out : [el10("p", "empty", t("settings.searchNone"))];
     };
     const draw = () => {
       const query = search.value.trim();
-      const title = el9("div", "pagehead");
-      const back = el9("button", "back");
+      const title = el10("div", "pagehead");
+      const back = el10("button", "back");
       back.type = "button";
       back.append(icon(doc, "back", 16), doc.createTextNode(t("tour.back")));
       back.addEventListener("click", () => {
@@ -20865,7 +21817,7 @@ input.field { width: 190px; }
         draw();
         nav.querySelector('.item[aria-current="page"]')?.focus();
       });
-      title.append(back, el9("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
+      title.append(back, el10("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
       page.replaceChildren(title);
       if (query) page.append(...results(query));
       else fill(section3, page);
@@ -20873,10 +21825,10 @@ input.field { width: 190px; }
       for (const [area, list] of AREAS) {
         const shown3 = list.filter((s) => sections.includes(s));
         if (!shown3.length) continue;
-        nav.append(el9("div", "area", t(`settings.area.${area}`)));
+        nav.append(el10("div", "area", t(`settings.area.${area}`)));
         for (const s of shown3) {
           const on = !query && s === section3;
-          const b = el9("button", "item", t(`settings.section.${s}`));
+          const b = el10("button", "item", t(`settings.section.${s}`));
           b.type = "button";
           b.dataset.section = s;
           if (on) b.setAttribute("aria-current", "page");
@@ -20884,9 +21836,9 @@ input.field { width: 190px; }
           nav.append(b);
           const heads = on ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
           if (heads.length < 2) continue;
-          const subs = el9("div", "subs");
+          const subs = el10("div", "subs");
           heads.forEach((h8, i) => {
-            const a = el9("button", "subitem", h8.textContent ?? "");
+            const a = el10("button", "subitem", h8.textContent ?? "");
             a.type = "button";
             a.addEventListener("click", () => {
               const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
@@ -20909,130 +21861,6 @@ input.field { width: 190px; }
       } else closeSettings(doc);
     };
     doc.addEventListener("keydown", keyHandler, true);
-  }
-
-  // src/assets/logo-mark.png
-  var logo_mark_default = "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";
-
-  // src/modules/welcome/index.ts
-  var WELCOME_KEY = "welcome";
-  var DONATE_URL = "https://ko-fi.com/galax95";
-  var HOST_ID = "fut-welcome";
-  function markFirstRun(store, firstRun) {
-    if (firstRun) store.set(WELCOME_KEY, "pending");
-  }
-  var welcomeDue = (store) => store.get(WELCOME_KEY, null) === "pending";
-  var FEATURES = [
-    ["menu", "planet"],
-    ["plan", "target"],
-    ["board", "chart"],
-    ["fleet", "fleet"],
-    ["mail", "note"],
-    ["galaxy", "eye"]
-  ];
-  var CSS7 = `${CARD_CSS}
-.center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
-.card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px ${tint("shade", 60)}; }
-.card:focus { outline: none; }
-.card.docked { position: fixed; overflow: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-.acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
-.head { display: flex; align-items: center; gap: 14px; }
-.logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
-.head h3 { font-size: 19px; }
-.sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
-.intro { margin: 14px 0 0; }
-ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
-li svg { margin-top: 1px; color: var(--label); }
-li b { font: var(--fut-t-display-weight, 600) 14px var(--display); color: var(--text); }
-.support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
-a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
-@media (pointer: coarse) { a.b { line-height: 40px; } }
-@media (max-width: 440px) { .acts .primary { flex: 1 0 100%; } }
-`;
-  function closeWelcome(doc) {
-    doc.getElementById(HOST_ID)?.remove();
-  }
-  function showWelcome(d) {
-    const { doc, t } = d;
-    if (doc.getElementById(HOST_ID) || !doc.body) return;
-    const el9 = (tag, cls = "", text = "") => {
-      const n = doc.createElement(tag);
-      if (cls) n.className = cls;
-      if (text) n.textContent = text;
-      return n;
-    };
-    const host = el9("div");
-    host.id = HOST_ID;
-    const root = host.attachShadow({ mode: "open" });
-    const style = el9("style");
-    style.textContent = CSS7;
-    const center = el9("div", "center");
-    const card = el9("div", "card");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-labelledby", "fut-welcome-title");
-    card.tabIndex = -1;
-    let unfit = () => {
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") answer(d.onClose);
-    };
-    const answer = (then) => {
-      d.store.set(WELCOME_KEY, Date.now());
-      doc.removeEventListener("keydown", onKey, true);
-      unfit();
-      closeWelcome(doc);
-      then();
-    };
-    const head = el9("div", "head");
-    const img = el9("img", "logo");
-    img.src = `data:image/png;base64,${logo_mark_default}`;
-    img.alt = "";
-    const titles = el9("div");
-    const h8 = el9("h3", "", t("welcome.title"));
-    h8.id = "fut-welcome-title";
-    titles.append(h8, el9("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
-    head.append(img, titles);
-    const list = el9("ul");
-    for (const [key2, glyph2] of FEATURES) {
-      const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
-      const li = el9("li");
-      const words = el9("span");
-      words.append(el9("b", "", name), doc.createTextNode(` · ${text}`));
-      li.append(icon(doc, glyph2, 18), words);
-      list.append(li);
-    }
-    const acts = el9("div", "acts");
-    const close = el9("button", "b quiet", t("welcome.close"));
-    close.type = "button";
-    close.addEventListener("click", () => answer(d.onClose));
-    const donate = el9("a", "b ghost");
-    donate.href = DONATE_URL;
-    donate.target = "_blank";
-    donate.rel = "noopener noreferrer";
-    donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
-    const guide = el9("button", "b primary", t("welcome.guide"));
-    guide.type = "button";
-    guide.addEventListener("click", () => answer(d.onGuide));
-    acts.append(close, donate, guide);
-    card.append(head, el9("p", "intro", t("welcome.intro")), list, el9("p", "support", t("welcome.support")), acts);
-    center.append(card);
-    root.append(style, center);
-    doc.body.append(host);
-    doc.addEventListener("keydown", onKey, true);
-    const vv = doc.defaultView?.visualViewport;
-    if (vv && vv.scale < ZOOMED_OUT) {
-      card.classList.add("docked");
-      followViewport(doc, card, "bottom");
-      const cap = () => {
-        card.style.maxHeight = `${Math.round(vv.height * vv.scale * 0.6)}px`;
-      };
-      cap();
-      vv.addEventListener("resize", cap);
-      unfit = () => vv.removeEventListener("resize", cap);
-    }
-    card.focus({ preventScroll: true });
   }
 
   // src/modules/guide/index.ts
@@ -21257,28 +22085,28 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function guidePanel(o) {
     const { doc, t } = o;
-    const el9 = (tag, cls = "", text = "") => {
+    const el10 = (tag, cls = "", text = "") => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text) n.textContent = text;
       return n;
     };
     const row3 = (name, desc, control) => {
-      const r = el9("div", "row");
-      r.append(el9("span", "name", name), el9("span", "desc", desc), control);
+      const r = el10("div", "row");
+      r.append(el10("span", "name", name), el10("span", "desc", desc), control);
       return r;
     };
     const action = (label, onClick) => {
-      const box2 = el9("span", "control");
-      const b2 = el9("button", "seg", label);
+      const box2 = el10("span", "control");
+      const b2 = el10("button", "seg", label);
       b2.type = "button";
       b2.addEventListener("click", onClick);
       box2.append(b2);
       return box2;
     };
     const group = (label, glyph2) => {
-      const g = el9("div", "group");
-      const gi = el9("span", "gi");
+      const g = el10("div", "group");
+      const gi = el10("span", "gi");
       gi.append(icon(doc, glyph2, 16));
       g.append(gi, doc.createTextNode(label));
       return g;
@@ -21287,8 +22115,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     o.steps.forEach((s, n) => {
       let control;
       if (s.done) {
-        control = el9("span", "control fut-done");
-        control.append(icon(doc, "check", 16), el9("span", "", t("tour.stepDone")));
+        control = el10("span", "control fut-done");
+        control.append(icon(doc, "check", 16), el10("span", "", t("tour.stepDone")));
       } else control = action(t("tour.show"), s.show);
       const r = row3(`${n + 1} · ${t(`tour.step.${s.key}`)}`, t(`tour.step.${s.key}Hint`), control);
       if (s.done) r.classList.add("fut-step-done");
@@ -21298,13 +22126,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     for (const id of GUIDES) out.push(row3(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
     if (o.onWelcome) out.push(row3(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
     const on = o.store.get(OFFER_KEY, true);
-    const sw = el9("span", "control");
-    const b = el9("button", "switch");
+    const sw = el10("span", "control");
+    const b = el10("button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", t("tour.offer"));
-    b.append(el9("i", "sw-track"));
+    b.append(el10("i", "sw-track"));
     b.addEventListener("click", () => {
       o.store.set(OFFER_KEY, !on);
       o.redraw();
@@ -21322,8 +22150,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
         })
       )
     );
-    const box = el9("span", "control");
-    const kofi = el9("a", "seg");
+    const box = el10("span", "control");
+    const kofi = el10("a", "seg");
     kofi.href = DONATE_URL;
     kofi.target = "_blank";
     kofi.rel = "noopener noreferrer";
@@ -21695,44 +22523,44 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 
   // src/modules/planet-menu/card.ts
   var CARD_ID2 = "fut-planet-card";
-  function el6(doc, tag, className, text) {
+  function el7(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function gameLink(doc, link, className, text = link.text) {
-    const a = el6(doc, "a", className, text);
+    const a = el7(doc, "a", className, text);
     a.href = link.href;
     return a;
   }
   function section(doc, title, link, body) {
-    const box = el6(doc, "div", "fut-pc-sec");
-    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el6(doc, "div", "fut-pc-h", title), body);
+    const box = el7(doc, "div", "fut-pc-sec");
+    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el7(doc, "div", "fut-pc-h", title), body);
     return box;
   }
   function levels(doc, ids, body, x) {
-    const grid2 = el6(doc, "div", "fut-pc-grid");
+    const grid2 = el7(doc, "div", "fut-pc-grid");
     for (const id of ids) {
       const level2 = body.levels[String(id)] ?? 0;
       if (!level2) continue;
       const name = x.techName(id);
-      const cell = el6(doc, "span", "fut-pc-lv");
+      const cell = el7(doc, "span", "fut-pc-lv");
       cell.title = `${name} ${level2}`;
-      cell.append(el6(doc, "span", "n", name), el6(doc, "b", "", String(level2)));
+      cell.append(el7(doc, "span", "n", name), el7(doc, "b", "", String(level2)));
       grid2.append(cell);
     }
     return grid2.childElementCount ? grid2 : null;
   }
   function buildCard(doc, d, x) {
-    const card = el6(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
+    const card = el7(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
     card.id = CARD_ID2;
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", `${d.name} [${d.coords}]`);
     const links = d.game?.links ?? [];
     const page = (p) => links.find((l) => l.page === p);
     const has = (p) => x.parts.includes(p);
-    const head = el6(doc, "div", "fut-pc-head");
+    const head = el7(doc, "div", "fut-pc-head");
     if (d.pic) {
       const pic = d.pic.cloneNode(false);
       pic.removeAttribute("id");
@@ -21740,28 +22568,28 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       pic.alt = "";
       head.append(pic);
     }
-    const who = el6(doc, "div", "fut-pc-who");
-    who.append(el6(doc, "b", "", d.name), el6(doc, "span", "fut-pc-co", `[${d.coords}]`));
+    const who = el7(doc, "div", "fut-pc-who");
+    who.append(el7(doc, "b", "", d.name), el7(doc, "span", "fut-pc-co", `[${d.coords}]`));
     for (const fact of d.game?.facts ?? []) {
-      if (!fact.includes(":")) who.append(el6(doc, "span", "fut-pc-fact", fact));
+      if (!fact.includes(":")) who.append(el7(doc, "span", "fut-pc-fact", fact));
       else if (has("lifeform")) {
         const lf = page("lfbuildings");
-        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el6(doc, "span", "fut-pc-fact fut-pc-lf", fact));
+        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el7(doc, "span", "fut-pc-fact fut-pc-lf", fact));
       }
     }
     head.append(who);
     card.append(head);
     if (has("activity") && d.activity.length) {
-      const list = el6(doc, "ul", "fut-pc-act");
-      for (const line of d.activity) list.append(el6(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
+      const list = el7(doc, "ul", "fut-pc-act");
+      for (const line of d.activity) list.append(el7(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
       card.append(section(doc, x.t("card.activity"), void 0, list));
     }
     const body = d.body;
     if (body && has("mines") && !d.moon) {
-      const row3 = el6(doc, "div", "fut-pc-mines");
+      const row3 = el7(doc, "div", "fut-pc-mines");
       ["metal", "crystal", "deuterium"].forEach((k, i) => {
         const id = MINES[i];
-        const cell = el6(doc, "span", `fut-pc-${k}`);
+        const cell = el7(doc, "span", `fut-pc-${k}`);
         cell.title = x.techName(id);
         cell.innerHTML = resIconSvg(k, 12);
         cell.append(doc.createTextNode(String(body.levels[String(id)] ?? 0)));
@@ -21769,7 +22597,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       });
       const supplies = page("supplies");
       const energy = levels(doc, [4, 12], body, x);
-      const box = el6(doc, "div", "");
+      const box = el7(doc, "div", "");
       box.append(row3);
       if (energy) box.append(energy);
       card.append(section(doc, supplies?.text || x.techName(1), supplies, box));
@@ -21780,7 +22608,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (grid2) card.append(section(doc, facilities?.text || x.techName(14), facilities, grid2));
     }
     if (has("links") && links.length) {
-      const nav = el6(doc, "nav", "fut-pc-links");
+      const nav = el7(doc, "nav", "fut-pc-links");
       for (const link of links) nav.append(gameLink(doc, link, "fut-pc-a"));
       card.append(nav);
     }
@@ -21893,14 +22721,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     sync: '<path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9" fill="none" stroke-width="2.2"/><path d="M19 3v5h-5M5 21v-5h5" fill="none" stroke-width="2.2"/>',
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke-width="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke-width="2.2"/>'
   };
-  function el7(doc, tag, className, text) {
+  function el8(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function iconButton2(doc, icon2, title, onClick) {
-    const button3 = el7(doc, "button", `fut-tool fut-tool-${icon2}`);
+    const button3 = el8(doc, "button", `fut-tool fut-tool-${icon2}`);
     button3.type = "button";
     button3.title = title;
     button3.setAttribute("aria-label", title);
@@ -21912,16 +22740,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return button3;
   }
   function resourceColumn(doc, body, now, locale, withStorage) {
-    const box = el7(doc, "span", "fut-res");
+    const box = el8(doc, "span", "fut-res");
     if (!body) {
-      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el7(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
+      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el8(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
       return box;
     }
     const amount = estimateResources(body, now);
     const fill = withStorage ? storageFill(body, amount) : null;
     const cell = (key2, cls) => {
       const full = fill !== null && fill[key2] >= 0.9;
-      const node = el7(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
+      const node = el8(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
       if (fill !== null) {
         const pct = Math.round(fill[key2] * 100);
         node.style.setProperty("--fut-fill", `${pct}%`);
@@ -21939,12 +22767,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const p = planet ? fleetValue(planet) : 0;
     const m = moon ? fleetValue(moon) : 0;
     if (!p && !m) return null;
-    const line = el7(doc, "span", "fut-fleet");
+    const line = el8(doc, "span", "fut-fleet");
     line.title = t("planetMenu.fleetHint");
     if (p || m) line.append(icon(doc, "fleet", 12));
-    if (p) line.append(el7(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
+    if (p) line.append(el8(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
     if (m) {
-      const moonPart = el7(doc, "span", "fut-fleet-m");
+      const moonPart = el8(doc, "span", "fut-fleet-m");
       moonPart.innerHTML = '<svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
       moonPart.append(formatUnits(m, locale));
       line.append(moonPart);
@@ -21953,12 +22781,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   var MOON_MARK = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
   function fleetPeek(doc, value, o, cls, moon = false) {
-    const peek = el7(doc, "span", `fut-fleet-peek ${cls}`);
+    const peek = el8(doc, "span", `fut-fleet-peek ${cls}`);
     peek.setAttribute("aria-hidden", "true");
-    const v = el7(doc, "span", "fut-peek-v");
+    const v = el8(doc, "span", "fut-peek-v");
     v.append(icon(doc, "fleet", 12));
     if (moon) {
-      const mark = el7(doc, "span", "fut-peek-moonmark");
+      const mark = el8(doc, "span", "fut-peek-moonmark");
       mark.innerHTML = MOON_MARK;
       v.append(mark);
     }
@@ -21991,7 +22819,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!id) return null;
     const at = visits?.[String(id)];
     const { text, cls } = at ? dataAge(at, now) : { text: "60", cls: "fut-age-old" };
-    const badge = el7(doc, "span", `fut-age ${cls}`, text);
+    const badge = el8(doc, "span", `fut-age ${cls}`, text);
     if (at) badge.dataset.at = String(at);
     badge.title = t("planetMenu.age");
     return badge;
@@ -22030,11 +22858,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (end <= o.now) return null;
     const clash = o.moveClash?.has(String(planetId)) ?? false;
     const warn = !!move.problem || clash;
-    const box = el7(doc, "span", "fut-moveline");
-    const chip2 = el7(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
+    const box = el8(doc, "span", "fut-moveline");
+    const chip2 = el8(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
     if (compact) chip2.dataset.short = "1";
-    chip2.append(icon(doc, "swap", 11), el7(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
+    chip2.append(icon(doc, "swap", 11), el8(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -22045,10 +22873,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return box;
   }
   function gateTab(doc, until, o) {
-    const tab2 = el7(doc, "span", "fut-gate");
+    const tab2 = el8(doc, "span", "fut-gate");
     tab2.dataset.end = String(until);
     tab2.innerHTML = iconSvg("gate", 14);
-    tab2.append(el7(doc, "span", "t", gateClock(until, o.now)));
+    tab2.append(el8(doc, "span", "t", gateClock(until, o.now)));
     const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
     tab2.title = text;
     tab2.setAttribute("aria-label", text);
@@ -22071,7 +22899,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!moon || !until || until <= o.now) return;
     moon.classList.add("fut-gate-wait");
     moon.dataset.futGate = String(until);
-    const sr = el7(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
+    const sr = el8(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
     moon.append(sr);
   }
   var gateTimer = null;
@@ -22102,13 +22930,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function queueDots(doc, items, building2, now, t, locale) {
     if (!items.length && !building2) return null;
-    const box = el7(doc, "span", "fut-queue");
+    const box = el8(doc, "span", "fut-queue");
     if (items.length) {
       box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
-      for (const kind of new Set(items.map((i) => i.kind))) box.append(el7(doc, "span", `fut-q fut-q-${kind}`));
+      for (const kind of new Set(items.map((i) => i.kind))) box.append(el8(doc, "span", `fut-q fut-q-${kind}`));
     } else {
       box.title = building2?.getAttribute("title") || t("planetMenu.building");
-      box.append(el7(doc, "span", "fut-q fut-q-unknown"));
+      box.append(el8(doc, "span", "fut-q fut-q-unknown"));
     }
     return box;
   }
@@ -22116,7 +22944,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   var TIP_ID = "fut-plan-tip";
   function planBadge(doc, mark, o, where) {
     if (!mark) return null;
-    const b = el7(doc, "span", `fut-plan fut-plan-${mark.state}`);
+    const b = el8(doc, "span", `fut-plan fut-plan-${mark.state}`);
     b.textContent = String(mark.items.length);
     b.tabIndex = 0;
     b.setAttribute("role", "button");
@@ -22142,30 +22970,30 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showPlanTip(doc, anchor, mark, o, where) {
     doc.getElementById(TIP_ID)?.remove();
-    const tip = el7(doc, "div", `fut-plan-tip fut-plan-${mark.state}`);
+    const tip = el8(doc, "div", `fut-plan-tip fut-plan-${mark.state}`);
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el7(doc, "div", "fut-pt-head");
-    head.append(el7(doc, "b", "", where.name), el7(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
-    const title = el7(doc, "div", "fut-pt-title");
+    const head = el8(doc, "div", "fut-pt-head");
+    head.append(el8(doc, "b", "", where.name), el8(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
+    const title = el8(doc, "div", "fut-pt-title");
     title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
     title.append(doc.createTextNode(o.t("plan.title")));
-    const list = el7(doc, "ul", "fut-pt-items");
-    for (const i of mark.items) list.append(el7(doc, "li", "", i));
+    const list = el8(doc, "ul", "fut-pt-items");
+    for (const i of mark.items) list.append(el8(doc, "li", "", i));
     const time = (ms) => new Date(ms).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" });
     const resRow = (r) => {
-      const row3 = el7(doc, "div", "fut-pt-res");
+      const row3 = el8(doc, "div", "fut-pt-res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         if (!r[k]) continue;
-        const c = el7(doc, "span", `fut-pt-${k}`);
+        const c = el8(doc, "span", `fut-pt-${k}`);
         c.innerHTML = resIconSvg(k, 12);
         c.append(doc.createTextNode(formatUnits(r[k], o.locale)));
         row3.append(c);
       }
       return row3;
     };
-    const status = el7(doc, "div", "fut-pt-status");
-    const say = (text) => status.append(el7(doc, "div", "fut-pt-say", text));
+    const status = el8(doc, "div", "fut-pt-status");
+    const say = (text) => status.append(el8(doc, "div", "fut-pt-say", text));
     const sent = mark.pending.metal + mark.pending.crystal + mark.pending.deuterium > 0;
     const sentText = mark.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark.pending.arriveAt) }) : o.t("plan.sentArrived");
     if (mark.state === "ready") say(o.t("plan.readyHere"));
@@ -22175,7 +23003,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       status.append(resRow(mark.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
     }
     if (mark.state !== "ready" && mark.state !== "unknown" && sent) {
-      const line = el7(doc, "div", "fut-pt-say fut-pt-sent", sentText);
+      const line = el8(doc, "div", "fut-pt-say fut-pt-sent", sentText);
       status.append(line, resRow(mark.pending));
     }
     tip.append(head, title, list, status);
@@ -22206,21 +23034,21 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function toolbar(o, colonies) {
     const { doc, t } = o;
-    const bar = el7(doc, "div", "fut-toolbar");
+    const bar = el8(doc, "div", "fut-toolbar");
     if (colonies) bar.title = colonies;
     const fmt = (n) => formatUnits(n, o.locale);
     const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
-      const b = el7(doc, "button", "fut-cell");
+      const b = el8(doc, "button", "fut-cell");
       b.type = "button";
       b.title = title;
-      const top = el7(doc, "span", "fut-cell-t");
-      const ico = el7(doc, "span", "fut-cell-i");
+      const top = el8(doc, "span", "fut-cell-t");
+      const ico = el8(doc, "span", "fut-cell-i");
       ico.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[glyph2]}</svg>`;
-      top.append(ico, el7(doc, "span", "fut-cell-k", label));
-      const v = el7(doc, "span", `fut-cell-v ${cls}`.trim());
+      top.append(ico, el8(doc, "span", "fut-cell-k", label));
+      const v = el8(doc, "span", `fut-cell-v ${cls}`.trim());
       v.append(value);
-      if (unit) v.append(" ", el7(doc, "small", "", unit));
+      if (unit) v.append(" ", el8(doc, "small", "", unit));
       b.append(top, v);
       if (onClick) b.addEventListener("click", onClick);
       else b.disabled = true;
@@ -22242,7 +23070,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       `${t("plan.title")}${count2 ? ` · ${t("bar.planItems", { n: count2 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
       () => o.onOpenPlanner?.()
     );
-    const side = el7(doc, "div", "fut-side");
+    const side = el8(doc, "div", "fut-side");
     const lastSync = o.snapshot ? t("toolbar.lastSync", { time: formatTime(o.snapshot.fetchedAt, o.locale) }) : "";
     const sync = iconButton2(doc, "sync", [t("sync.button"), lastSync].filter(Boolean).join(" · "), () => {
       if (sync.classList.contains("fut-busy")) return;
@@ -22294,8 +23122,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showInfoTip(doc, anchor, title, lines) {
     doc.getElementById(TIP_ID)?.remove();
-    const note = el7(doc, "div", "fut-info-note");
-    const shut = el7(doc, "button", "");
+    const note = el8(doc, "div", "fut-info-note");
+    const shut = el8(doc, "button", "");
     shut.append(icon(doc, "close", 16));
     shut.type = "button";
     shut.setAttribute("aria-label", title);
@@ -22303,18 +23131,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       e.preventDefault();
       setTouchNote(doc, null);
     });
-    const text = el7(doc, "span", "q");
-    text.append(el7(doc, "b", "", title));
-    for (const line of lines) text.append(el7(doc, "span", "l", line));
+    const text = el8(doc, "span", "q");
+    text.append(el8(doc, "b", "", title));
+    for (const line of lines) text.append(el8(doc, "span", "l", line));
     note.append(text, shut);
     if (setTouchNote(doc, note)) return;
-    const tip = el7(doc, "div", "fut-plan-tip fut-info-tip");
+    const tip = el8(doc, "div", "fut-plan-tip fut-info-tip");
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el7(doc, "div", "fut-pt-head");
-    head.append(el7(doc, "b", "", title));
-    const list = el7(doc, "ul", "fut-pt-items");
-    for (const line of lines) list.append(el7(doc, "li", "", line));
+    const head = el8(doc, "div", "fut-pt-head");
+    head.append(el8(doc, "b", "", title));
+    const list = el8(doc, "ul", "fut-pt-items");
+    for (const line of lines) list.append(el8(doc, "li", "", line));
     tip.append(head, list);
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
@@ -22348,32 +23176,32 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const lines = [];
     if (ev.attack !== null) lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
     if (ev.spy !== null) lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
-    link.append(el7(doc, "span", "fut-threat", lines.join(". ")));
+    link.append(el8(doc, "span", "fut-threat", lines.join(". ")));
   }
   function flightChips(doc, planet, moon, o) {
     const groups = [planet?.own ?? [], moon?.own ?? []];
     if (!groups[0].length && !groups[1].length) return null;
-    const line = el7(doc, "span", "fut-flights");
+    const line = el8(doc, "span", "fut-flights");
     const lines = [];
     const order = { out: 0, in: 1, back: 2 };
     groups.forEach((own, i) => {
       if (!own.length) return;
       if (i === 1) {
-        const mark = el7(doc, "span", "fut-fl-moon");
+        const mark = el8(doc, "span", "fut-fl-moon");
         mark.innerHTML = MOON_MARK;
         line.append(mark);
         lines.push(o.t("flights.moon"));
       }
       for (const f of [...own].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
         const look = MISSION_LOOK[f.mission] ?? { icon: "ships" };
-        const chip2 = el7(doc, "span", "fut-fl");
+        const chip2 = el8(doc, "span", "fut-fl");
         chip2.dataset.way = f.way;
         if (look.tone) chip2.style.setProperty("--tone", MISSION_TONES[look.tone]);
         chip2.innerHTML = iconSvg(look.icon, 11);
-        const way = el7(doc, "span", "w");
+        const way = el8(doc, "span", "w");
         way.append(icon(doc, WAY_MARK[f.way].icon, 10));
         chip2.append(way);
-        if (f.count > 1) chip2.append(el7(doc, "span", "n", String(f.count)));
+        if (f.count > 1) chip2.append(el8(doc, "span", "n", String(f.count)));
         const text = o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) });
         chip2.title = text;
         lines.push(`${i === 1 ? "  " : ""}${text}`);
@@ -22394,7 +23222,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!over()) return;
     line.classList.add("fut-fl-tight");
     if (!over()) return;
-    const more = el7(doc, "span", "fut-fl fut-fl-more");
+    const more = el8(doc, "span", "fut-fl fut-fl-more");
     line.append(more);
     const shown3 = [...line.querySelectorAll(".fut-fl:not(.fut-fl-more), .fut-fl-moon")];
     let left = 0;
@@ -22452,7 +23280,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const list = doc.getElementById("planetList");
     if (!list) return;
     if (!doc.getElementById(STYLE_ID5)) {
-      const style = el7(doc, "style", "");
+      const style = el8(doc, "style", "");
       style.id = STYLE_ID5;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
@@ -22481,10 +23309,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (entry.current) entry.element.classList.add("fut-current");
       const link = entry.planetLink;
       if (link) {
-        const wrap = el7(doc, "span", "fut-name");
+        const wrap = el8(doc, "span", "fut-name");
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
-        const third = el7(doc, "span", "fut-line3");
+        const third = el8(doc, "span", "fut-line3");
         const flights = !isOn(o.settings, "showFlights") ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
         const moving = !isOn(o.settings, "showMoves") ? null : moveChip(doc, entry.planetId, o, !!flights);
         if (moving) {
@@ -22530,22 +23358,22 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         const mq = !isOn(o.settings, "showQueues") ? null : queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
         if (mq) moon.append(mq);
       } else {
-        gap = el7(doc, "span", "fut-nomoon");
+        gap = el8(doc, "span", "fut-nomoon");
         link?.after(gap);
       }
       {
-        const col = el7(doc, "span", "fut-plancol");
+        const col = el8(doc, "span", "fut-plancol");
         const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : void 0, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
         const moonName = entry.moonLink?.querySelector("img")?.getAttribute("alt") || entry.name;
         const mb = planBadge(doc, entry.moonId ? o.planMarks?.[String(entry.moonId)] : void 0, o, { id: entry.moonId, name: moonName, coords: entry.coords, moon: true });
         if (pb) pb.classList.add("fut-plan-p");
         if (mb) mb.classList.add("fut-plan-m");
         const empty = () => {
-          const slot = el7(doc, "span", "fut-plan-empty");
+          const slot = el8(doc, "span", "fut-plan-empty");
           slot.setAttribute("aria-hidden", "true");
           return slot;
         };
-        col.append(pb ?? (entry.planetId ? empty() : el7(doc, "span", "")), mb ?? (moon ? empty() : el7(doc, "span", "")));
+        col.append(pb ?? (entry.planetId ? empty() : el8(doc, "span", "")), mb ?? (moon ? empty() : el8(doc, "span", "")));
         const after = moon ?? gap;
         if (after) after.after(col);
         else entry.element.append(col);
@@ -22567,24 +23395,24 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
       const stock2 = { metal: base3.stock.metal + fly.metal, crystal: base3.stock.crystal + fly.crystal, deuterium: base3.stock.deuterium + fly.deuterium };
       const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-      const box = el7(doc, "div", "fut-totals");
+      const box = el8(doc, "div", "fut-totals");
       box.setAttribute("role", "table");
       const row3 = (cls, cells, glyph2) => {
-        const r = el7(doc, "div", `fut-trow ${cls}`.trim());
+        const r = el8(doc, "div", `fut-trow ${cls}`.trim());
         r.setAttribute("role", "row");
         cells.forEach((text, i) => {
-          const c = el7(doc, "span", i ? "fut-tnum" : "fut-tname");
+          const c = el8(doc, "span", i ? "fut-tnum" : "fut-tname");
           c.setAttribute("role", "cell");
           if (i && text) {
             c.title = o.t(i === 1 ? "totals.stock" : "totals.day");
             c.setAttribute("aria-label", `${c.title}: ${text}`);
           }
           if (!i && glyph2) {
-            const ico = el7(doc, "span", "fut-tico");
+            const ico = el8(doc, "span", "fut-tico");
             ico.innerHTML = iconSvg(glyph2, 13);
             c.append(ico);
           }
-          c.append(el7(doc, "span", "fut-tlabel", text));
+          c.append(el8(doc, "span", "fut-tlabel", text));
           r.append(c);
         });
         box.append(r);
@@ -23378,10 +24206,10 @@ td.pos { color: var(--ok); }
     style.textContent = WINDOW_SHEET + DASHBOARD_CSS;
     root.append(style);
     const backdrop = h4("div", again ? "backdrop again" : "backdrop");
-    const panel = h4("section", "panel");
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", t("dash.title"));
-    backdrop.append(panel);
+    const panel2 = h4("section", "panel");
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-label", t("dash.title"));
+    backdrop.append(panel2);
     root.append(backdrop);
     const close = () => closeDashboard(doc);
     keyHandler2 = (e) => {
@@ -23407,7 +24235,7 @@ td.pos { color: var(--ok); }
     header.append(titles);
     if (o.onHelp) header.append(helpButton(doc, t("tour.help"), o.onHelp));
     header.append(x);
-    panel.append(header);
+    panel2.append(header);
     const tabs = h4("nav", "tabs");
     tabs.setAttribute("role", "tablist");
     for (const id of TABS) {
@@ -23421,7 +24249,7 @@ td.pos { color: var(--ok); }
       });
       tabs.append(b);
     }
-    panel.append(tabs);
+    panel2.append(tabs);
     const ctx = {
       o,
       bodies: orderedBodies(o.snapshot, o.entries),
@@ -23455,10 +24283,10 @@ td.pos { color: var(--ok); }
     else if (tab === "ships") unitsTab(body, ctx, SHIPS, true);
     else if (tab === "defence") unitsTab(body, ctx, DEFENCES, false);
     else scrapTab(body, ctx);
-    panel.append(body);
+    panel2.append(body);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    revealActiveTabs(panel);
+    revealActiveTabs(panel2);
     backdrop.scrollTop = keepScroll;
   }
   function section2(parent, title, hint) {
@@ -24042,13 +24870,13 @@ td.pos { color: var(--ok); }
   var MOVES_SHOWN = 5;
   function alertContext(ctx, order) {
     const { o } = ctx;
-    const plan = o.store?.get(PLAN_KEY, {}) ?? {};
+    const plan2 = o.store?.get(PLAN_KEY, {}) ?? {};
     const queued2 = o.store?.get(QUEUED_KEY, {}) ?? {};
     const text = (items) => planLines(items).map((l) => planLineText(l, o.t, o.locale)).join(", ");
     const ready = /* @__PURE__ */ new Map();
     const todo = /* @__PURE__ */ new Map();
     for (const b of ctx.bodies) {
-      const items = plan[String(b.id)] ?? [];
+      const items = plan2[String(b.id)] ?? [];
       if (!items.length) continue;
       const go = readyItems(items, lessReserved(estimateResources(b, o.now), reservedFor(queued2, b.id)));
       if (go.length) ready.set(b.id, text(go));
@@ -24562,7 +25390,7 @@ td.pos { color: var(--ok); }
 
   // src/modules/fleet-sim/index.ts
   var foldName = (s) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  var coordsIn = (el9) => /(\d+:\d+:\d+)/.exec(el9?.textContent ?? "")?.[1] ?? "";
+  var coordsIn = (el10) => /(\d+:\d+:\d+)/.exec(el10?.textContent ?? "")?.[1] ?? "";
   function readFleetRow(row3, names) {
     const origin = coordsIn(row3.querySelector(".coordsOrigin"));
     const destination = coordsIn(row3.querySelector(".destCoords"));
@@ -24641,7 +25469,7 @@ td.pos { color: var(--ok); }
       if (age.textContent !== text) age.textContent = text;
     };
   }
-  var CSS8 = `
+  var CSS9 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
@@ -24654,15 +25482,15 @@ td.pos { color: var(--ok); }
     if (!doc.getElementById("fut-fsim-style")) {
       const style = doc.createElement("style");
       style.id = "fut-fsim-style";
-      style.textContent = CSS8;
+      style.textContent = CSS9;
       doc.head.append(style);
     }
     const clock2 = phalanxClock(o);
     clock2();
     let queued2 = false;
-    new MutationObserver((records) => {
+    new MutationObserver((records2) => {
       let other = false;
-      for (const r of records) {
+      for (const r of records2) {
         const target = r.target instanceof Element ? r.target : r.target.parentElement;
         if (r.target === doc.body) {
           for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute("data-tippy-root")) decorateTooltip(o, n);
@@ -24690,21 +25518,21 @@ td.pos { color: var(--ok); }
     return Number.isFinite(n) && String(value).trim() !== "" ? n : null;
   };
   function readTechList(doc) {
-    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el9) => {
-      const id = Number(el9.getAttribute("data-technology"));
-      const built = num4(el9.querySelector(".level")?.getAttribute("data-value"));
+    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el10) => {
+      const id = Number(el10.getAttribute("data-technology"));
+      const built = num4(el10.querySelector(".level")?.getAttribute("data-value"));
       if (!id || built === null) return [];
-      const target = num4(el9.querySelector(".targetlevel")?.getAttribute("data-value"));
-      return [{ id, name: el9.getAttribute("aria-label") ?? el9.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
+      const target = num4(el10.querySelector(".targetlevel")?.getAttribute("data-value"));
+      return [{ id, name: el10.getAttribute("aria-label") ?? el10.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
     });
   }
   function levelsOf(list) {
     return Object.fromEntries(list.map((e) => [e.id, e.level]));
   }
   function costValue(root, cls) {
-    const el9 = root.querySelector(`.costs .${cls}`);
-    if (!el9) return void 0;
-    const v = num4(el9.getAttribute("data-value")) ?? num4(el9.getAttribute("data-tooltip-title") ?? el9.getAttribute("title")) ?? num4(el9.textContent);
+    const el10 = root.querySelector(`.costs .${cls}`);
+    if (!el10) return void 0;
+    const v = num4(el10.getAttribute("data-value")) ?? num4(el10.getAttribute("data-tooltip-title") ?? el10.getAttribute("title")) ?? num4(el10.textContent);
     return v ?? void 0;
   }
   function readEnergyProduction(root) {
@@ -25142,14 +25970,14 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     ["deuterium", "d"],
     ["energy", "e"]
   ];
-  function el8(doc, tag, cls = "", text) {
+  function el9(doc, tag, cls = "", text) {
     const node = doc.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function okCell(doc, have, cls) {
-    const c = el8(doc, "span", cls, have ? "" : "—");
+    const c = el9(doc, "span", cls, have ? "" : "—");
     if (have) c.append(icon(doc, "check", 12));
     return c;
   }
@@ -25185,7 +26013,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     return { level: running ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
   }
   function button2(doc, cls, html, title, onClick) {
-    const b = el8(doc, "button", cls);
+    const b = el9(doc, "button", cls);
     b.type = "button";
     b.innerHTML = html;
     b.title = title;
@@ -25218,30 +26046,30 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
   };
   function grid(o, view2, have) {
     const { doc, t, locale } = o;
-    const g = el8(doc, "div", "fut-tp-grid");
+    const g = el9(doc, "div", "fut-tp-grid");
     g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
     const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
-    g.append(el8(doc, "span", "fut-tp-h"));
-    view2.heads.forEach((h8, i) => g.append(el8(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
+    g.append(el9(doc, "span", "fut-tp-h"));
+    view2.heads.forEach((h8, i) => g.append(el9(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
     const rows = RES.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
     const cell = (value, cls) => {
-      const c = el8(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
+      const c = el9(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
       c.title = Math.round(value).toLocaleString(locale);
       return c;
     };
     for (const [key2, cls] of rows) {
-      const k = el8(doc, "span", `fut-tp-k fut-${cls}`);
+      const k = el9(doc, "span", `fut-tp-k fut-${cls}`);
       k.innerHTML = ROW_ICON[key2];
-      k.append(el8(doc, "span", "", t(`tech.res.${key2}`)));
+      k.append(el9(doc, "span", "", t(`tech.res.${key2}`)));
       g.append(k);
       for (const col of view2.cols) {
         if (!col.short) g.append(cell(col.cost[key2], col.cls ?? ""));
-        else if (key2 === "energy") g.append(el8(doc, "span", `fut-tp-v${band(col)}`));
+        else if (key2 === "energy") g.append(el9(doc, "span", `fut-tp-v${band(col)}`));
         else if (col.cost[key2] > 0) g.append(cell(-col.cost[key2], `fut-tp-short${band(col)}`));
         else g.append(okCell(doc, have, `fut-tp-v fut-tp-ok${band(col)}`));
       }
     }
-    g.append(el8(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
+    g.append(el9(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
     for (const col of view2.cols) {
       const v = msu2(col.cost);
       if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
@@ -25250,9 +26078,9 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     return g;
   }
   function chip(doc, icon2, text, title, cls = "") {
-    const c = el8(doc, "span", `fut-tp-chip ${cls}`.trim());
+    const c = el9(doc, "span", `fut-tp-chip ${cls}`.trim());
     c.innerHTML = icon2;
-    c.append(el8(doc, "span", "", text));
+    c.append(el9(doc, "span", "", text));
     c.title = title;
     return c;
   }
@@ -25267,7 +26095,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const short = gap ? msu2(gap) : 0;
     if (short > 0) {
       const m = fmt(short / day);
-      c.lastElementChild?.append(" · ", el8(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
+      c.lastElementChild?.append(" · ", el9(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
       title += `
 ${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
       c.title = title;
@@ -25300,13 +26128,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   function timeBlock(o, one, sum, totalMs, title) {
     const now = Date.now();
     const end = now + totalMs;
-    const b = el8(o.doc, "div", "fut-tp-when");
-    const head = el8(o.doc, "span", "fut-tp-when-t");
+    const b = el9(o.doc, "div", "fut-tp-when");
+    const head = el9(o.doc, "span", "fut-tp-when-t");
     head.innerHTML = ICON.time;
-    head.append(el8(o.doc, "span", "", one));
+    head.append(el9(o.doc, "span", "", one));
     b.append(head);
-    if (sum) b.append(el8(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
-    b.append(el8(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
+    if (sum) b.append(el9(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
+    b.append(el9(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
     b.title = `${title}
 ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}`;
     return b;
@@ -25409,7 +26237,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       c.addEventListener("click", () => fillAmount(amountInput, sat.count));
       return c;
     }
-    const a = el8(doc, "a", "fut-tp-sat-link");
+    const a = el9(doc, "a", "fut-tp-sat-link");
     a.href = `index.php?page=ingame&component=supplies&openTech=${SATELLITE}&${SAT_PARAM}=${sat.count}`;
     a.append(c);
     a.addEventListener("click", (e) => {
@@ -25428,8 +26256,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     details.root.querySelectorAll(".fut-tp, .fut-tp-tools").forEach((n) => n.remove());
     const list = readTechList(doc);
     const entry = list.find((e) => e.id === details.id);
-    const box = el8(doc, "div", "fut-tp");
-    const tools = el8(doc, "div", "fut-tp-tools");
+    const box = el9(doc, "div", "fut-tp");
+    const tools = el9(doc, "div", "fut-tp-tools");
     const levelLabel = details.root.querySelector(".information .level");
     const levelText = levelLabel?.textContent ?? "";
     const chips = gameChips(doc, details);
@@ -25443,9 +26271,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const total2 = rangeCost(details.id, start2.level, to, start2.discount);
         const have = o.have();
         const gap = missing(total2, have ?? { metal: 0, crystal: 0, deuterium: 0 });
-        const plan = loadPlan(o.store);
+        const plan2 = loadPlan(o.store);
         let planned = true;
-        for (let l = start2.level; l <= to; l++) planned && (planned = inPlan(plan, o.bodyId, details.id, l));
+        for (let l = start2.level; l <= to; l++) planned && (planned = inPlan(plan2, o.bodyId, details.id, l));
         const ms = (l) => details.durationMs ? scaleDuration(details.id, start2.shown, details.durationMs, l) : 0;
         let sumMs = 0;
         for (let l = start2.level; l <= to; l++) sumMs += ms(l);
@@ -25459,7 +26287,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           to = start2.level;
           draw();
         });
-        range.append(el8(doc, "b", "", String(start2.level - 1)), el8(doc, "span", "fut-tp-arrow", "→"), el8(doc, "b", "fut-tp-to", String(to)));
+        range.append(el9(doc, "b", "", String(start2.level - 1)), el9(doc, "span", "fut-tp-arrow", "→"), el9(doc, "b", "fut-tp-to", String(to)));
         range.disabled = to <= start2.level;
         range.setAttribute("aria-label", `${start2.level - 1} → ${to}${to > start2.level ? ` · ${t("tech.reset")}` : ""}`);
         const next = button2(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
@@ -25467,7 +26295,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           draw();
         });
         next.setAttribute("aria-label", t("tech.next"));
-        const stepper = el8(doc, "span", "fut-tp-stepper");
+        const stepper = el9(doc, "span", "fut-tp-stepper");
         stepper.append(prev, range, next);
         const add = button2(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
           let current3 = loadPlan(o.store);
@@ -25488,7 +26316,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           o.onPlanChange?.();
           draw();
         });
-        add.append(el8(doc, "span", "", t("tech.planBtn")));
+        add.append(el9(doc, "span", "", t("tech.planBtn")));
         add.title = planned ? `${t("tech.inPlan")} · ${t("tech.removeHint")}` : to > start2.level ? t("tech.addRange", { from: start2.level, to }) : t("tech.addOne", { level: to });
         add.setAttribute("aria-label", add.title);
         add.setAttribute("aria-pressed", String(planned));
@@ -25498,7 +26326,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start2.level - 1, to }), t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row3 = el8(doc, "div", "fut-tp-chips");
+        const row3 = el9(doc, "div", "fut-tp-chips");
         const many = to > start2.level;
         const timeTitle = many ? t("tech.timeHint", { level: to, from: start2.level, to }) : t("tech.time");
         const when = details.durationMs && free ? timeBlock(o, formatDuration(ms(to)), many ? formatDuration(sumMs) : null, many ? sumMs : ms(to), timeTitle) : null;
@@ -25536,7 +26364,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     } else {
       const unit = matchShownLevel(details.id, [1], details.shown);
       const discount2 = unit?.discount ?? 0;
-      const amount = el8(doc, "input", "fut-tp-amount");
+      const amount = el9(doc, "input", "fut-tp-amount");
       amount.type = "text";
       amount.inputMode = "numeric";
       amount.value = "";
@@ -25559,7 +26387,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           added = true;
           draw();
         });
-        add.append(el8(doc, "span", "", t("tech.planBtn")));
+        add.append(el9(doc, "span", "", t("tech.planBtn")));
         if (added) add.title = t("tech.added");
         add.setAttribute("aria-label", add.title);
         if (details.amountInput) tools.replaceChildren(add);
@@ -25568,7 +26396,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colOne"), `×${n < 1e4 ? n.toLocaleString(locale) : formatUnits(n, locale)}`, t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row3 = el8(doc, "div", "fut-tp-chips");
+        const row3 = el9(doc, "div", "fut-tp-chips");
         if (details.durationMs) row3.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t("tech.time")));
         row3.append(...chips);
         if (details.id === SATELLITE) {
@@ -25638,7 +26466,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function injectStyle(doc) {
     if (doc.getElementById("fut-tp-style")) return;
-    const style = el8(doc, "style");
+    const style = el9(doc, "style");
     style.id = "fut-tp-style";
     style.textContent = TECH_CSS;
     doc.head.append(style);
@@ -25752,8 +26580,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const style = h5("style");
     style.textContent = WINDOW_SHEET + PLANNER_CSS;
     const backdrop = h5("div", "backdrop");
-    const panel = h5("div", "panel");
-    backdrop.append(panel);
+    const panel2 = h5("div", "panel");
+    backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
@@ -25794,9 +26622,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const what = (r) => r.amount !== void 0 ? `×${r.amount.toLocaleString(locale)}` : r.from === r.to ? t("plan.level", { level: r.from ?? 0 }) : t("plan.levels", { from: r.from ?? 0, to: r.to ?? 0 });
     const draw = () => {
-      const plan = o.store.get(PLAN_KEY, {});
+      const plan2 = o.store.get(PLAN_KEY, {});
       const allSent = o.store.get(SENT_KEY, []);
-      const sent = prunePending(allSent, plan, seenAt2);
+      const sent = prunePending(allSent, plan2, seenAt2);
       if (sent.length !== allSent.length) o.store.set(SENT_KEY, sent);
       const save = (next) => {
         picked.clear();
@@ -25816,13 +26644,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const p = pendingOf(id);
         return { metal: r.metal + p.metal, crystal: r.crystal + p.crystal, deuterium: r.deuterium + p.deuterium };
       };
-      const inFlight = Object.keys(plan).reduce((s, k) => {
+      const inFlight = Object.keys(plan2).reduce((s, k) => {
         const p = pendingOf(Number(k));
         return { metal: s.metal + p.metal, crystal: s.crystal + p.crystal, deuterium: s.deuterium + p.deuterium };
       }, { metal: 0, crystal: 0, deuterium: 0 });
       const account = accountResources(o.snapshot?.bodies ?? [], stock2, inFlight);
-      const { total: total2, missing: missing2 } = accountGap(withQueued(plan, queued2), account);
-      const groups = groupByTech(plan, haveOf);
+      const { total: total2, missing: missing2 } = accountGap(withQueued(plan2, queued2), account);
+      const groups = groupByTech(plan2, haveOf);
       const head = h5("div", "head");
       const titles = h5("div", "titles");
       titles.append(h5("h2", "", t("plan.title")), h5("span", "sub", t("plan.sub")));
@@ -25848,7 +26676,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
       head.append(close);
       if (!groups.length) {
-        panel.replaceChildren(head, h5("p", "empty", t("plan.empty")));
+        panel2.replaceChildren(head, h5("p", "empty", t("plan.empty")));
         return;
       }
       const kpis = h5("div", "kpis");
@@ -25888,10 +26716,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         seg.append(b);
       }
       const list = h5("div", "groups");
-      if (view === "tech") for (const g of groups) list.append(groupTile(g, plan, haveOf, pendingOf, save));
+      if (view === "tech") for (const g of groups) list.append(groupTile(g, plan2, haveOf, pendingOf, save));
       else {
-        const ids = Object.keys(plan).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
-        const stateOf = (id) => planStatus(plan[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
+        const ids = Object.keys(plan2).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+        const stateOf = (id) => planStatus(plan2[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
         const sections = [
           { key: "missing", states: ["missing"], numbers: "gap" },
           { key: "arriving", states: ["arriving", "arrived"], numbers: "cost" },
@@ -25907,10 +26735,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const bar = h5("div", `sec sec-${sec.key}`);
           bar.append(h5("span", "sec-name", `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h5("span", "sec-col", t(sec.numbers === "gap" ? "plan.colMissing" : "plan.colCost")));
           list.append(bar);
-          for (const id of here) list.append(bodyTile(id, plan, haveOf, pendingOf, save, sec.numbers, queued2));
+          for (const id of here) list.append(bodyTile(id, plan2, haveOf, pendingOf, save, sec.numbers, queued2));
         }
       }
-      panel.replaceChildren(head, kpis, seg, list);
+      panel2.replaceChildren(head, kpis, seg, list);
       if (focusPending) {
         focusPending = false;
         const tile2 = list.querySelector(`.group.body[data-body="${o.focus}"]`);
@@ -25941,16 +26769,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       for (const [id, v] of Object.entries(o.seenLevels?.[String(bodyId)] ?? {})) out[id] = Math.max(out[id] ?? 0, v);
       return out;
     };
-    const copyTo = (plan, from, to, only) => {
+    const copyTo = (plan2, from, to, only) => {
       const a = byId.get(from)?.species ?? 0;
       const b = byId.get(to)?.species ?? 0;
-      return copyPlan(plan, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
+      return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
     };
-    const copyRow = (bodyId, plan, chosen, targets, save) => {
+    const copyRow = (bodyId, plan2, chosen, targets, save) => {
       const row3 = h5("div", "copyrow");
       row3.append(h5("span", "copy-label", t(chosen.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen.size })));
       const chips = h5("div", "pchips");
-      const gains2 = targets.map((id) => ({ id, added: copyTo(plan, bodyId, id, chosen).added }));
+      const gains2 = targets.map((id) => ({ id, added: copyTo(plan2, bodyId, id, chosen).added }));
       const done = (next) => {
         copyFrom = null;
         save(next);
@@ -25982,8 +26810,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       row3.append(chips);
       return row3;
     };
-    const bodyTile = (bodyId, plan, haveOf, pendingOf, save, numbers, queued2) => {
-      const items = plan[String(bodyId)] ?? [];
+    const bodyTile = (bodyId, plan2, haveOf, pendingOf, save, numbers, queued2) => {
+      const items = plan2[String(bodyId)] ?? [];
       const waiting = queued2[String(bodyId)] ?? [];
       const have = haveOf(bodyId);
       const chosen = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
@@ -26089,11 +26917,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.removeBody");
       remove.setAttribute("aria-label", `${remove.title}: ${labelOf(bodyId)}`);
-      remove.addEventListener("click", () => save(clearBody(plan, bodyId)));
+      remove.addEventListener("click", () => save(clearBody(plan2, bodyId)));
       acts.append(remove);
       top.append(acts);
       tile2.append(top);
-      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan, chosen, targets, save));
+      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan2, chosen, targets, save));
       if (open2) {
         const list = h5("div", "grows");
         for (const r of rows) {
@@ -26113,7 +26941,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           x.title = t("plan.remove");
           x.setAttribute("aria-label", `${t("plan.remove")}: ${r.name}`);
           x.addEventListener("click", () => {
-            let next = plan;
+            let next = plan2;
             for (const i of [...r.indexes].reverse()) next = removeFromPlan(next, bodyId, i);
             save(next);
           });
@@ -26152,7 +26980,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       chip2.append(techIconEl(doc, icons[String(q2.id)], 20), h5("span", "", String(q2.level)));
       return chip2;
     };
-    const groupTile = (g, plan, haveOf, pendingOf, save) => {
+    const groupTile = (g, plan2, haveOf, pendingOf, save) => {
       const tile2 = h5("div", "group");
       const one = g.rows.length === 1 ? g.rows[0] : null;
       const open2 = one ? false : toggled.has(g.id) ? g.rows.length > 3 : g.rows.length <= 3;
@@ -26163,7 +26991,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       name.append(titleLine, meta);
       top.append(techIconEl(doc, icons[String(g.id)], 28), name, ...triple(g.cost, one?.short));
       const acts = h5("div", "acts");
-      if (one) acts.append(...rowActions(one, plan, haveOf, pendingOf, save));
+      if (one) acts.append(...rowActions(one, plan2, haveOf, pendingOf, save));
       else {
         const caret = h5("button", "ib");
         caret.type = "button";
@@ -26183,7 +27011,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         remove.append(icon(doc, "close", 13));
         remove.title = t("plan.removeAll", { n: g.rows.length });
         remove.addEventListener("click", () => {
-          let next = plan;
+          let next = plan2;
           for (const r of g.rows) for (const i of [...r.indexes].reverse()) next = removeFromPlan(next, r.bodyId, i);
           save(next);
         });
@@ -26199,7 +27027,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           label.append(h5("span", "", labelOf(r.bodyId)), h5("span", "lv", what(r)));
           row3.append(label, ...triple(r.cost, r.short));
           const a = h5("div", "acts");
-          a.append(...rowActions(r, plan, haveOf, pendingOf, save));
+          a.append(...rowActions(r, plan2, haveOf, pendingOf, save));
           row3.append(a);
           rows.append(row3);
         }
@@ -26214,9 +27042,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const hi = Math.max(...levels2);
       return lo === hi ? t("plan.level", { level: lo }) : t("plan.levels", { from: lo, to: hi });
     };
-    const rowActions = (r, plan, haveOf, pendingOf, save) => {
+    const rowActions = (r, plan2, haveOf, pendingOf, save) => {
       const out = [];
-      const items = plan[String(r.bodyId)] ?? [];
+      const items = plan2[String(r.bodyId)] ?? [];
       const have = haveOf(r.bodyId);
       const gap = have ? planMissing(items, have) : null;
       const short = gap ? gap.metal + gap.crystal + gap.deuterium : 0;
@@ -26241,7 +27069,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.remove");
       remove.addEventListener("click", () => {
-        let next = plan;
+        let next = plan2;
         for (const i of [...r.indexes].reverse()) next = removeFromPlan(next, r.bodyId, i);
         save(next);
       });
@@ -26285,8 +27113,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const style = h6("style");
     style.textContent = WINDOW_SHEET + JOURNAL_CSS + ORION_CSS;
     const backdrop = h6("div", "backdrop");
-    const panel = h6("div", "panel");
-    backdrop.append(panel);
+    const panel2 = h6("div", "panel");
+    backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
@@ -27122,8 +27950,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       } else if (Object.keys(journal).length) acts.append(exp, clear);
       foot.append(opt, acts);
       parts.push(foot);
-      panel.replaceChildren(...parts);
-      if (panel.isConnected) revealActiveTabs(panel);
+      panel2.replaceChildren(...parts);
+      if (panel2.isConnected) revealActiveTabs(panel2);
     };
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeJournal(doc);
@@ -27167,7 +27995,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS9 = `
+  var CSS10 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -27249,7 +28077,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS9;
+      style.textContent = CSS10;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -27472,7 +28300,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     b.addEventListener("click", say);
     return b;
   }
-  var CSS10 = `
+  var CSS11 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -27486,7 +28314,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS10;
+      style.textContent = CSS11;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -27527,9 +28355,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
   }
   function lithiumNow(doc) {
-    const el9 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-    if (!el9) return null;
-    return parseNumber(el9.textContent) || Math.floor(Number(el9.getAttribute("data-value")) || 0);
+    const el10 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+    if (!el10) return null;
+    return parseNumber(el10.textContent) || Math.floor(Number(el10.getAttribute("data-value")) || 0);
   }
   function depletionHours(doc) {
     const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
@@ -27540,8 +28368,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return v > 0 ? v : Infinity;
   }
   function scanCost(doc) {
-    const el9 = doc.querySelector("#scanCostValue");
-    return el9 ? parseNumber(el9.getAttribute("data-tooltip-title")) || parseNumber(el9.textContent) : 0;
+    const el10 = doc.querySelector("#scanCostValue");
+    return el10 ? parseNumber(el10.getAttribute("data-tooltip-title")) || parseNumber(el10.textContent) : 0;
   }
   var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
   var KNOWN_WORDS = {
@@ -27598,9 +28426,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
   }
   function modeOf(card) {
-    for (const el9 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean(el9.textContent);
-      if ((t === "PvP" || t === "PvE") && !el9.children.length) return t;
+    for (const el10 of Array.from(card.querySelectorAll("span, div"))) {
+      const t = clean(el10.textContent);
+      if ((t === "PvP" || t === "PvE") && !el10.children.length) return t;
     }
     return "";
   }
@@ -27663,7 +28491,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       cost
     };
   }
-  var isDisabled = (el9) => !!(el9.disabled || el9.classList.contains("disabled") || el9.getAttribute("aria-disabled") === "true");
+  var isDisabled = (el10) => !!(el10.disabled || el10.classList.contains("disabled") || el10.getAttribute("aria-disabled") === "true");
   var WAVE_SIM = ".waveSimButton";
   var WAVE_API = ".waveApiButton";
   function readWaveFleet(apiButton2) {
@@ -27684,7 +28512,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
-  var CSS11 = `
+  var CSS12 = `
 .fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
 .fut-or, .fut-or-box {
@@ -27850,7 +28678,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
   };
-  var isShown = (el9) => el9.isConnected && el9.getClientRects().length > 0;
+  var isShown = (el10) => el10.isConnected && el10.getClientRects().length > 0;
   function watchOrion(o) {
     const { doc, store, t, locale } = o;
     const win2 = pageWindow();
@@ -27884,7 +28712,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     if (!doc.getElementById(STYLE_ID6)) {
       const style = h7(doc, "style");
       style.id = STYLE_ID6;
-      style.textContent = CSS11;
+      style.textContent = CSS12;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -27965,8 +28793,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         if (confirm && dialog && !isDisabled(confirm)) {
           const d = readCollectDialog(dialog);
           if (!d.id) return;
-          const el9 = cardOf(d.id);
-          const m2 = el9 ? readMissionCard(el9) : null;
+          const el10 = cardOf(d.id);
+          const m2 = el10 ? readMissionCard(el10) : null;
           addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
           return;
         }
@@ -28037,7 +28865,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
     ];
     let rendered = [];
-    const renderKind = (kind, l, records) => {
+    const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
       let learned = false;
@@ -28213,18 +29041,18 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
             }
           }
         }
-        const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
-        if (plan && s) {
-          const line = h7(doc, "div", `fut-or-line${plan.covered < plan.waves ? " short" : ""}`);
-          line.title = `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan.due.length ? `
-  ${plan.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}${s.rewards.lithium ? `
+        const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
+        if (plan2 && s) {
+          const line = h7(doc, "div", `fut-or-line${plan2.covered < plan2.waves ? " short" : ""}`);
+          line.title = `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
+  ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}${s.rewards.lithium ? `
 ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
-          const held = plan.reserved > 0 ? t("orion.held", { v: fmt(plan.reserved), n: plan.due.length }) : "";
+          const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
           line.append(h7(doc, "i", "fut-or-dot"));
-          if (plan.covered >= plan.waves) line.append(rich("orion.planAll", { free: fmt(plan.free), held, waves: plan.waves, msu: blind ? "?" : fmt(plan.msu) }));
+          if (plan2.covered >= plan2.waves) line.append(rich("orion.planAll", { free: fmt(plan2.free), held, waves: plan2.waves, msu: blind ? "?" : fmt(plan2.msu) }));
           else {
-            line.append(rich("orion.planSome", { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: blind ? "?" : fmt(plan.msu) }));
-            line.append(plan.wait === null ? h7(doc, "span", "fut-or-dim", t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan.waves })) : rich("orion.planWait", { waves: plan.waves, h: hoursText(plan.wait) }));
+            line.append(rich("orion.planSome", { free: fmt(Math.max(0, plan2.free)), held, covered: plan2.covered, waves: plan2.waves, msu: blind ? "?" : fmt(plan2.msu) }));
+            line.append(plan2.wait === null ? h7(doc, "span", "fut-or-dim", t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves })) : rich("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) }));
           }
           box.append(line);
         }
@@ -28320,13 +29148,13 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       return box;
     };
     let lastScanCost = null;
-    const renderBox = (l, records) => {
+    const renderBox = (l, records2) => {
       doc.querySelectorAll(".fut-or-box, .fut-or-warn, .fut-or-sum").forEach((n) => n.remove());
       const scanner = doc.querySelector("#scannerResultHolder") ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
       const missions = doc.querySelector(".orionTabContentWrapper.anomalyMissions");
       const holder = scanner ?? missions;
       if (!holder || !l) return;
-      const sorted = [...records].sort((a, b) => a.endAt - b.endAt);
+      const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
       const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
       const folded = store.get(FOLD_KEY, false);
       const box = h7(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
@@ -28354,11 +29182,11 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       tools.append(sortControl(!!scanner), fold2);
       head.append(tools);
       box.append(head);
-      const panel = doc.querySelector("#scannerPanelGroup");
-      if (scans && scans.count === 0 && sorted.length && panel) {
+      const panel2 = doc.querySelector("#scannerPanelGroup");
+      if (scans && scans.count === 0 && sorted.length && panel2) {
         const warn = h7(doc, "div", "fut-or-warn");
         warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
-        panel.after(warn);
+        panel2.after(warn);
       }
       lastScanCost = scanCost(doc);
       if (folded) {
@@ -28432,9 +29260,9 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       syncMissions();
       commitDiscovered();
       const l = lithium();
-      const records = live();
-      rendered = KINDS.flatMap((k) => renderKind(k, l, records));
-      renderBox(l, records);
+      const records2 = live();
+      rendered = KINDS.flatMap((k) => renderKind(k, l, records2));
+      renderBox(l, records2);
     };
     const outOfDate = () => {
       if (doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
@@ -28565,7 +29393,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         // only on the fleet page, public API, cached an hour.
         isFleetDispatch(document) ? universeRanks({ guard, store, origin: location.origin }) : Promise.resolve(null),
         // Today's import/export offer, for the Merchant's colour in the menu: once per session.
-        importExportOncePerSession({ guard, store, session: window.sessionStorage })
+        importExportOncePerSession({ guard, store, session: window.sessionStorage }),
+        // The player's other devices (Settings › Sync, after a code): at most every few minutes, before the page is drawn.
+        syncDue(gm, Date.now()) ? runSync({ guard, kv: gm }, "page-load") : Promise.resolve(null)
       ]);
       eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => recordError("load.events", e));
       const [account, queue, lf, , , importExport] = await boot;
@@ -28625,14 +29455,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const deps = { guard, store, session: window.sessionStorage };
     let settings = loadMenuSettings(store);
     const planMarks = () => {
-      const plan = store.get(PLAN_KEY, {});
+      const plan2 = store.get(PLAN_KEY, {});
       const sent = store.get(SENT_KEY, []);
       const queued2 = store.get(QUEUED_KEY, {});
       const now = Date.now();
       const here = currentBodyId(document);
       const onScreen = readCurrentResources(document);
       const out = {};
-      for (const [key2, items2] of Object.entries(plan)) {
+      for (const [key2, items2] of Object.entries(plan2)) {
         if (!items2.length) continue;
         const id = Number(key2);
         const body = snapshot?.bodies.find((b) => b.id === id);
@@ -28645,7 +29475,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       return out;
     };
     const planGap = () => {
-      const plan = store.get(PLAN_KEY, {});
+      const plan2 = store.get(PLAN_KEY, {});
       const sent = store.get(SENT_KEY, []);
       const now = Date.now();
       const here = currentBodyId(document);
@@ -28655,14 +29485,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         return here === id && onScreen ? onScreen : body ? estimateResources(body, now) : null;
       };
       const inFlight = { metal: 0, crystal: 0, deuterium: 0 };
-      for (const key2 of Object.keys(plan)) {
+      for (const key2 of Object.keys(plan2)) {
         const id = Number(key2);
         const p = pendingFor(sent, id, here === id ? now : snapshot?.bodies.find((b) => b.id === id)?.resourcesAt ?? 0);
         inFlight.metal += p.metal;
         inFlight.crystal += p.crystal;
         inFlight.deuterium += p.deuterium;
       }
-      const gap = accountGap(withQueued(plan, store.get(QUEUED_KEY, {})), accountResources(snapshot?.bodies ?? [], stock2, inFlight)).missing;
+      const gap = accountGap(withQueued(plan2, store.get(QUEUED_KEY, {})), accountResources(snapshot?.bodies ?? [], stock2, inFlight)).missing;
       return gap ? gap.metal + gap.crystal * 1.5 + gap.deuterium * 3 : null;
     };
     let refreshInbox = null;
@@ -28716,6 +29546,13 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
         onMailChange: () => refreshInbox?.(),
+        sync: {
+          state: () => loadSyncState(gm),
+          start: () => startSync({ guard, kv: gm }),
+          join: (code) => joinSync({ guard, kv: gm }, code),
+          now: () => runSync({ guard, kv: gm }, "user-sync"),
+          leave: (wipe) => leaveSync({ guard, kv: gm }, wipe)
+        },
         ostats: {
           available: guard.canReachOstatsSync,
           connected: () => osyncConnected(store),
@@ -29087,6 +29924,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       });
     });
     if (isHighscorePage(document)) safely("highscore", () => watchHighscore({ doc: document, store, locale, t, guard }));
+    if (isMessagesPage(document)) safely("news", () => mountNewsTab({ doc: document, shared, t, locale, version: opened2.version.split("+")[0] ?? "" }));
     if (isMessagesPage(document)) safely("messages", () => {
       const spy = {
         bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),

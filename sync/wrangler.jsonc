@@ -1,0 +1,12 @@
+// Future's sync server: one Durable Object (SQLite) per vault, joined by a sync code (sync/worker.ts).
+// Deploy with `npx wrangler deploy -c sync/wrangler.jsonc` after a change; the tests are in tests/sync-server.test.ts.
+{
+  "name": "future-sync",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "VAULTS", "class_name": "SyncVault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncVault"] }],
+  "routes": [{ "pattern": "future-sync.ovalue.net", "custom_domain": true }],
+  // Nothing of a request body is logged: only that a request came, for errors.
+  "observability": { "enabled": false }
+}

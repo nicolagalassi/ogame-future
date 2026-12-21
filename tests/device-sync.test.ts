@@ -1,0 +1,168 @@
+// @vitest-environment node
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import { NetworkGuard } from '../src/core/guard';
+import { exportBackup } from '../src/core/backup';
+import { MemoryStore } from '../src/core/storage';
+import { hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { parseRequest, Vault, type Sql } from '../sync/vault';
+
+const GAME = 'https://s1-it.ogame.gameforge.com';
+const NS = 'future:s1-it.ogame.gameforge.com:42:';
+
+/** The sync server as the Worker runs it (sync/worker.ts), one vault per id, on Node's SQLite. */
+function server() {
+  const vaults = new Map<string, Vault>();
+  const bodies: string[] = [];
+  const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
+    const m = /vault\/([0-9a-f]{32})(\/sync)?$/.exec(url)!;
+    if (init?.method === 'DELETE') {
+      vaults.delete(m[1]!);
+      return new Response('{"ok":true}');
+    }
+    if (!vaults.has(m[1]!)) {
+      const db = new DatabaseSync(':memory:');
+      const sql: Sql = { exec: (q, ...b) => { const rows = db.prepare(q).all(...b) as Record<string, unknown>[]; return { toArray: () => rows }; } };
+      vaults.set(m[1]!, new Vault(sql));
+    }
+    bodies.push(String(init?.body));
+    return new Response(JSON.stringify(vaults.get(m[1]!)!.sync(parseRequest(JSON.parse(String(init?.body))))));
+  };
+  return { fetchImpl, bodies, vaults };
+}
+
+function device(srv: ReturnType<typeof server>, t0 = 1_000_000) {
+  const kv = new MemoryStore();
+  const guard = new NetworkGuard(srv.fetchImpl, GAME);
+  let now = t0;
+  return { kv, guard, now: () => now, tick: (ms: number) => (now += ms) };
+}
+
+describe('sync code', () => {
+  it('five groups of five, read back however it is typed, a typo caught', () => {
+    const code = newCode(() => new Uint8Array(15).fill(7));
+    expect(code).toMatch(/^[0-9A-Z]{5}(-[0-9A-Z]{5}){4}$/);
+    expect(parseCode(code.toLowerCase().replace(/-/g, ' '))).toBe(code);
+    expect(parseCode(code.replace(/0/g, 'O'))).toBe(code);
+    const typo = code.slice(0, 3) + (code[3] === 'A' ? 'B' : 'A') + code.slice(4);
+    expect(parseCode(typo)).toBeNull();
+    expect(parseCode('too short')).toBeNull();
+    expect(newCode()).not.toBe(newCode());
+  });
+
+  it('the same code gives every device the same vault and keys; another code cannot read it', async () => {
+    const code = newCode();
+    const [a, b, other] = await Promise.all([vaultKeys(code), vaultKeys(code), vaultKeys(newCode())]);
+    expect(a.id).toMatch(/^[0-9a-f]{32}$/);
+    expect(b.id).toBe(a.id);
+    expect(await hiddenName(b, 'future:x')).toBe(await hiddenName(a, 'future:x'));
+    const blob = await seal(a, 'future:x', { secret: 'Orion' });
+    expect(blob).not.toContain('Orion');
+    expect(await unseal(b, blob)).toEqual({ n: 'future:x', v: { secret: 'Orion' } });
+    expect(await unseal(other, blob)).toBeNull();
+    expect(await unseal(a, 'garbage')).toBeNull();
+  });
+});
+
+describe('device sync', () => {
+  it('the phone joins with the PC\'s code: it gets the PC\'s data, both keep every expedition, secrets stay home', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    pc.kv.set(`${NS}fleet.settings`, { speed: 7 });
+    pc.kv.set(`${NS}ptre.teamKey`, 'TE-AM-KEY');
+    phone.kv.set(`${NS}exp.journal`, { r2: { at: 2, kind: 'exp' } });
+    phone.kv.set(`${NS}fleet.settings`, { speed: 3 });
+
+    expect((await startSync(pc)).ok).toBe(true);
+    const code = loadSyncState(pc.kv)!.code;
+    const joined = await joinSync(phone, code);
+    expect(joined.ok).toBe(true);
+    // The phone: both expeditions, the PC's settings (they were there first), never the PC's team key.
+    expect(phone.kv.get(`${NS}exp.journal`, {})).toEqual({ r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'exp' } });
+    expect(phone.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 7 });
+    expect(phone.kv.get(`${NS}ptre.teamKey`, null)).toBeNull();
+    // Nothing readable reached the server.
+    expect(srv.bodies.join('')).not.toMatch(/TE-AM-KEY|exp\.journal|speed|s1-it/);
+
+    // The joined journal goes up from the phone, then down to the PC.
+    expect(syncDue(phone.kv, phone.now())).toBe(true);
+    await runSync(phone, 'page-load');
+    pc.tick(SYNC_EVERY);
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    await runSync(pc, 'page-load');
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
+  });
+
+  it('a setting changed on one device reaches the other; nothing changed, nothing sent', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}fleet.settings`, { speed: 7 });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    phone.kv.set(`${NS}fleet.settings`, { speed: 9 });
+    expect((await runSync(phone, 'user-sync')).sent).toBe(1);
+    expect((await runSync(pc, 'user-sync')).got).toBe(1);
+    expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 9 });
+    expect(await runSync(pc, 'user-sync')).toEqual({ ok: true, sent: 0, got: 0 });
+    expect(syncDue(pc.kv, pc.now())).toBe(false);
+  });
+
+  it('a key deleted on one device is deleted on the other', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}marks`, { players: [1] });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    expect(phone.kv.get(`${NS}marks`, null)).toEqual({ players: [1] });
+    phone.kv.delete(`${NS}marks`);
+    await runSync(phone, 'user-sync');
+    await runSync(pc, 'user-sync');
+    expect(pc.kv.get(`${NS}marks`, null)).toBeNull();
+  });
+
+  it('the code never goes into a backup; leaving can delete the vault, and the other device starts over', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}marks`, { players: [1] });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    expect(JSON.stringify(exportBackup(pc.kv, 0))).not.toContain(loadSyncState(pc.kv)!.code);
+    expect(await leaveSync(phone, true)).toBe(true);
+    expect(loadSyncState(phone.kv)).toBeNull();
+    expect(srv.vaults.size).toBe(0);
+    // The PC sees the vault gone and sends everything again on its next sync.
+    await runSync(pc, 'user-sync');
+    expect(loadSyncState(pc.kv)!.pending).toBe(true);
+    await runSync(pc, 'user-sync');
+    expect(srv.vaults.size).toBe(1);
+  });
+
+  it('a wrong code, a server error and a sync already under way in another tab are said, not thrown', async () => {
+    const srv = server();
+    const pc = device(srv);
+    expect(await joinSync(pc, 'nope')).toEqual({ ok: false, sent: 0, got: 0, error: 'code' });
+    expect(await runSync(pc, 'user-sync')).toEqual({ ok: false, sent: 0, got: 0, error: 'off' });
+    const broken = { kv: new MemoryStore(), guard: new NetworkGuard(async () => new Response('', { status: 500 }), GAME), now: () => 5 };
+    expect((await startSync(broken)).error).toBe('HTTP 500');
+    expect(broken.kv.get<{ error?: string }>(SYNC_STATE_KEY, {}).error).toBe('HTTP 500');
+    broken.kv.set('future:sync.lock', 4);
+    expect((await runSync(broken, 'user-sync')).error).toBe('busy');
+  });
+
+  it('the guard lets the sync go while the page loads or on a click, the deletion only on a click', async () => {
+    const srv = server();
+    const g = new NetworkGuard(srv.fetchImpl, GAME);
+    const id = '0'.repeat(32);
+    await expect(g.request(`https://future-sync.ovalue.net/v1/vault/${id}`, 'page-load', { method: 'DELETE' })).rejects.toThrow('only on the player');
+    await expect(g.request(`https://future-sync.ovalue.net/v1/vault/${id}/sync`, 'user-view', { method: 'POST', body: '{"since":0,"items":[]}' })).rejects.toThrow('Call refused');
+    await expect(g.request('https://future-sync.ovalue.net/v1/other', 'user-sync')).rejects.toThrow('not a call');
+    g.closePageLoadWindow();
+    await expect(g.request(`https://future-sync.ovalue.net/v1/vault/${id}/sync`, 'page-load', { method: 'POST', body: '{"since":0,"items":[]}' })).rejects.toThrow('finished loading');
+    expect((await g.request(`https://future-sync.ovalue.net/v1/vault/${id}/sync`, 'user-sync', { method: 'POST', body: '{"since":0,"items":[]}' })).ok).toBe(true);
+  });
+});

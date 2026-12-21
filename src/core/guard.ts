@@ -27,6 +27,11 @@
  *   OStats list ('user-sync', read only); a player's hours of activity (with the ids of the player's teams on
  *   this universe) only from the click on the sheet's «Hours» ('user-sync', read only). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
+ * - The third outside address is Future's own sync server (DEVICE_SYNC_BASE), only once the player turned
+ *   sync on with a code (data/device-sync): one vault's sync while the page loads ('page-load', at most every
+ *   few minutes) or on the player's click ('user-sync'), and the vault's deletion only from a click. What goes
+ *   is encrypted on the device; no cookies.
+ *   GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a server of Future's own).
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
  * - Every attempt, allowed or refused, is written to an in-memory log so the
@@ -81,6 +86,11 @@ export const OSTATS_SYNC_CALLS: Record<string, string> = {
 };
 /** The OStats Sync calls made while the player plays ('user-browse'), never from a timer. */
 export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets']);
+
+/** Future's own sync server (sync/worker.ts): the vault of the player's devices, encrypted on the device. */
+export const DEVICE_SYNC_BASE = 'https://future-sync.ovalue.net/v1/';
+/** Its two calls, by method and path: a vault's sync, and its deletion. */
+const DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
 
 /** A URL as the log shows it: PTRE's team key masked. */
 export function redactUrl(url: string): string {
@@ -207,6 +217,7 @@ export class NetworkGuard {
       return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
     }
     if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
+    if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
     if (this.isOutside(url) && !this.isPtre(url)) {
       return 'Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).';
     }
@@ -241,6 +252,19 @@ export class NetworkGuard {
     }
     if (!this.crossSite) return 'Call refused: OStats Sync needs the userscript manager\'s cross-site request (not in the extension).';
     return null;
+  }
+
+  /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
+  private checkDeviceSync(url: string, reason: CallReason, method: string): string | null {
+    const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+    if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === 'page-load' || reason === 'user-sync' ? null : 'Call refused: the device sync goes while the page loads or on the player\'s click.';
+    if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === 'user-sync' ? null : 'Call refused: a vault is deleted only on the player\'s click.';
+    return `Call refused: ${call} is not a call of Future's sync server.`;
+  }
+
+  private isDeviceSync(url: string): boolean {
+    const u = new URL(url, this.gameOrigin);
+    return `${u.origin}${u.pathname}`.startsWith(DEVICE_SYNC_BASE);
   }
 
   private isOstatsSync(url: string): boolean {

@@ -33,7 +33,7 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'guide';
+export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'sync' | 'guide';
 /** PTRE and OStats Sync share the «Team» tab (Nicola, 2026-12-05: fewer tabs); a tab saved before still opens it. */
 /** The sidebar: five areas and their sections (Nicola, 2026-12-08: main sections and secondary ones). */
 const AREAS: [string, Section[]][] = [
@@ -41,7 +41,7 @@ const AREAS: [string, Section[]][] = [
   ['fleet', ['fleet', 'expedition', 'fleetsave', 'bodies']],
   ['mail', ['mail', 'galaxy']],
   ['commands', ['keys', 'guide']],
-  ['account', ['look', 'team', 'data']],
+  ['account', ['look', 'team', 'sync', 'data']],
 ];
 const SECTIONS = AREAS.flatMap(([, list]) => list);
 /** Lower case, accents off: «velocita» finds «Velocità». */
@@ -52,6 +52,14 @@ export function matches(text: string, query: string): boolean {
   return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 const OLD_TABS: Record<string, Section> = { ptre: 'team', ostats: 'team' };
+
+/** How a device sync went (data/device-sync SyncOutcome). */
+export interface SyncResult {
+  ok: boolean;
+  sent: number;
+  got: number;
+  error?: string;
+}
 
 export interface SettingsOptions {
   doc: Document;
@@ -97,6 +105,14 @@ export interface SettingsOptions {
     connectUrl: string;
     connect: (code: string) => Promise<{ ok: boolean; message: string }>;
     disconnect: () => Promise<void>;
+  };
+  /** Sync between the player's devices (data/device-sync); without it no section. */
+  sync?: {
+    state: () => { code: string; ok?: number; error?: string; sent?: number; got?: number } | null;
+    start: () => Promise<SyncResult>;
+    join: (code: string) => Promise<SyncResult>;
+    now: () => Promise<SyncResult>;
+    leave: (wipe: boolean) => Promise<boolean>;
   };
   /** The look of all of Future (src/themes): the one in use and what to do on a pick; without it the tab is not shown. */
   theme?: { current: ThemeId; onPick: (id: ThemeId) => void };
@@ -249,6 +265,9 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+/* Sync code: the whole code fits in the field, and a tap on the shown one selects all of it. */
+input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+.fut-sync-shown { user-select: all; -webkit-user-select: all; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
 .secret { -webkit-text-security: disc; }
@@ -334,7 +353,7 @@ export function openSettings(o: SettingsOptions): void {
   // On a phone showing the page zoomed out: the window over the whole screen, at the phone's own size.
   followViewport(doc, backdrop, 'cover');
 
-  const sections = SECTIONS.filter((s) => ((s !== 'bodies' && s !== 'fleetsave') || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme));
+  const sections = SECTIONS.filter((s) => ((s !== 'bodies' && s !== 'fleetsave') || o.rules) && (s !== 'guide' || o.guide) && (s !== 'look' || o.theme) && (s !== 'sync' || o.sync));
   const saved = store.get<string>(TAB_KEY, 'menu');
   let section = o.section ?? OLD_TABS[saved] ?? (saved as Section);
   if (!sections.includes(section)) section = 'menu';
@@ -595,6 +614,108 @@ export function openSettings(o: SettingsOptions): void {
    * COMPLIANCE (AGENTS.md §1.9): nothing goes to PTRE until the player types a key here, after reading
    * what is sent; the key stays in this browser (never in a backup file).
    */
+  // Sync between devices (data/device-sync). COMPLIANCE (AGENTS.md §1.9): what goes, where and how is said before
+  // the click that turns it on; once on it is folded under «What is synced». GRAY AREA: requires ToolDev approval
+  // before publishing — see AGENTS.md §3 (a server of Future's own).
+  let syncStatus = '';
+  let syncBusy = false;
+  let wipeAsk = false;
+  const syncRows = (sy: NonNullable<SettingsOptions['sync']>): HTMLElement[] => {
+    const state = sy.state();
+    const intro = state ? fold(t('dsync.what')) : el('div', 'notes fut-ptre-intro');
+    for (const line of t('dsync.consent').split('\n')) intro.append(el('p', '', line));
+    const rows: HTMLElement[] = [intro];
+    const said = (r: SyncResult) => {
+      if (r.error === 'wiped') return t('dsync.wiped');
+      if (r.error === 'wipe') return t('dsync.wipeFail');
+      if (r.ok) return t(r.got ? 'dsync.doneReload' : 'dsync.done', { sent: r.sent, got: r.got });
+      if (r.error === 'code') return t('dsync.badCode');
+      if (r.error === 'busy') return t('dsync.otherTab');
+      return t('dsync.failed', { error: r.error ?? '' });
+    };
+    const run = (job: () => Promise<SyncResult>) => {
+      syncBusy = true;
+      syncStatus = t('dsync.busy');
+      draw();
+      void job().then((r) => { syncStatus = said(r); }, (e: unknown) => { syncStatus = t('dsync.failed', { error: String(e) }); }).finally(() => {
+        syncBusy = false;
+        draw();
+      });
+    };
+    const button = (box: HTMLElement, label: string, onClick: () => void, cls = '') => {
+      const b = el('button', `seg ${cls}`.trim(), label);
+      b.type = 'button';
+      b.disabled = syncBusy;
+      b.addEventListener('click', onClick);
+      box.append(b);
+      return b;
+    };
+    if (!state) {
+      const make = el('span', 'control');
+      button(make, t('dsync.createBtn'), () => run(sy.start));
+      rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
+      const join = el('span', 'control');
+      const input = el('input', 'field fut-sync-code');
+      input.type = 'text';
+      input.placeholder = 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('aria-label', t('dsync.join'));
+      input.addEventListener('keydown', (e) => e.stopPropagation());
+      join.append(input);
+      button(join, t('dsync.joinBtn'), () => run(() => sy.join(input.value)));
+      rows.push(row(t('dsync.join'), t('dsync.joinHint'), join));
+    } else {
+      const code = el('span', 'control');
+      code.append(el('span', 'fut-ptre-key fut-sync-shown', state.code));
+      button(code, t('dsync.copy'), () => {
+        const copy = navigator.clipboard?.writeText(state.code) ?? Promise.reject(new Error('no clipboard'));
+        void copy.then(() => { syncStatus = t('dsync.copied'); }, () => { syncStatus = t('dsync.copyFail'); }).finally(draw);
+      });
+      // The phone's own share sheet (messages, mail…), where the browser has one.
+      if (typeof navigator.share === 'function') {
+        button(code, t('dsync.share'), () => {
+          void navigator.share({ title: 'Future', text: t('dsync.shareText', { code: state.code }) }).catch(() => undefined);
+        });
+      }
+      rows.push(row(t('dsync.code'), t('dsync.codeHint'), code));
+      const last = el('span', 'control');
+      button(last, t('dsync.nowBtn'), () => run(sy.now));
+      const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const desc = state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) : t('dsync.lastNever');
+      rows.push(row(t('dsync.last'), desc, last));
+      const leave = el('span', 'control');
+      button(leave, t('dsync.leaveBtn'), () => {
+        void sy.leave(false).then(() => { syncStatus = t('dsync.left'); }).finally(draw);
+      });
+      rows.push(row(t('dsync.leave'), t('dsync.leaveHint'), leave));
+      const wipe = el('span', 'control');
+      if (wipeAsk) {
+        button(wipe, t('dsync.wipeConfirm'), () => {
+          wipeAsk = false;
+          run(async () => {
+            const done = await sy.leave(true);
+            return done ? { ok: true, sent: 0, got: 0, error: 'wiped' } : { ok: false, sent: 0, got: 0, error: 'wipe' };
+          });
+        }, 'confirm');
+        button(wipe, t('settings.resetNo'), () => {
+          wipeAsk = false;
+          draw();
+        });
+      } else {
+        button(wipe, t('dsync.wipeBtn'), () => {
+          wipeAsk = true;
+          syncStatus = '';
+          draw();
+        });
+      }
+      rows.push(row(t('dsync.wipe'), t('dsync.wipeHint'), wipe));
+    }
+    const st = el('div', 'status', syncStatus);
+    st.setAttribute('role', 'status');
+    rows.push(st);
+    return rows;
+  };
   // OStats Sync: what goes is said before the click that sends it (AGENTS.md §1.9); the code comes back from
   // OStats' page in a message to this window, or the player pastes it.
   let osyncBusy = false;
@@ -1093,6 +1214,8 @@ export function openSettings(o: SettingsOptions): void {
       if (o.ostats) body.append(group('PTRE', icon(doc, 'chart', 14)));
       body.append(...ptreRows());
       if (o.ostats) body.append(group('OStats Sync', icon(doc, 'swap', 14)), ...ostatsRows(o.ostats));
+    } else if (s === 'sync' && o.sync) {
+      body.append(...syncRows(o.sync));
     } else if (s === 'guide' && o.guide) {
       body.append(...o.guide(draw));
     } else if (s === 'look' && o.theme) {

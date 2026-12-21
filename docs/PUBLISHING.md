@@ -262,6 +262,8 @@ Install Tampermonkey, open https://greasyfork.org/scripts/609808-future and clic
 DATA HANDLING / PRIVACY
 - Stores user data locally: yes, in the browser (Tampermonkey's or the extension's storage).
 - Sends data to external servers: only if the player turns on PTRE (team key) or OStats Sync. No server of our own.
+  (Da 1.31.0 su `fixes`: sincronizzazione tra dispositivi su un server di Future, future-sync.ovalue.net, dati cifrati sul
+  dispositivo. Da dichiarare nella richiesta di toleration e qui prima che arrivi su main: Nicola, 2026-12-21.)
 - Analytics / telemetry: none.
 Privacy policy: https://github.com/nicolagalassi/ogame-future/blob/main/docs/PRIVACY.md
 
