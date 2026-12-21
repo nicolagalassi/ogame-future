@@ -117,7 +117,8 @@ su main va su AMO da sola, con `.github/workflows/firefox.yml`. Finché main è 
 - **Cosa arriva ad AMO:**
   - le note di rilascio: la sezione «Note di rilascio» di `docs/RELEASE.md`, in italiano (la lingua principale della
     scheda AMO) e in inglese (il blocco «English (stores)»), lette da `scripts/amo-metadata.mjs`. Prima del merge su
-    main vanno aggiornate: sono quelle che vedono i giocatori;
+    main vanno aggiornate: sono quelle che vedono i giocatori. AMO ne accetta al massimo 3000 caratteri per lingua:
+    oltre, lo script le taglia a una riga intera e chiude con il link alle note complete su GitHub (issue 389);
   - le note per il revisore: il blocco di `docs/STORE-LISTING.md`, con la versione di Node e npm della build
     (Node è fissato in `.node-version`, che va anche nel sorgente).
   Non si toccano la descrizione né le altre parti della scheda.

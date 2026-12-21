@@ -40,13 +40,25 @@ function plain(md) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** AMO refuses release notes over 3000 characters per language (issue 389): a longer text is cut at a whole line,
+ *  and the end points to the full notes on GitHub. */
+export const AMO_NOTES_MAX = 3000;
+const FULL_NOTES = 'https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md';
+function fit(text, label) {
+  if (text.length <= AMO_NOTES_MAX) return text;
+  const tail = `\n…\n${label}: ${FULL_NOTES}`;
+  const lines = text.split('\n');
+  while (lines.length && lines.join('\n').length + tail.length > AMO_NOTES_MAX) lines.pop();
+  return lines.join('\n').trimEnd() + tail;
+}
+
 /** @param {{ release: string, listing: string, node: string, npm: string }} input */
 export function amoMetadata({ release, listing, node, npm }) {
   const heading = release.split('\n').find((l) => l.startsWith('## Note di rilascio'));
   if (!heading) throw new Error('docs/RELEASE.md: no "## Note di rilascio" section');
   const notes = section(release, heading);
-  const it = plain(section(notes, '### Italiano'));
-  const en = textBlock(section(notes, '### English (stores)'), '```text');
+  const it = fit(plain(section(notes, '### Italiano')), 'Note complete');
+  const en = fit(textBlock(section(notes, '### English (stores)'), '```text'), 'Full notes');
   if (!it || !en) throw new Error('docs/RELEASE.md: empty release notes');
   const reviewer = textBlock(listing, '**Note per il revisore**');
   const build = /Node\.js \S+ and npm \S+\./;

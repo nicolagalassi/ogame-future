@@ -33,10 +33,24 @@ describe('AMO metadata for a new Firefox version', () => {
     expect(() => amoMetadata({ release, listing: '**Note per il revisore**\n```text\nno build line\n```', node: 'v1', npm: '1' })).toThrow(/Node\.js/);
   });
 
+  it('cuts notes over AMO\'s 3000 characters at a whole line, with the link to the full notes (issue 389)', () => {
+    const long = (n: number, w: string) => Array.from({ length: n }, (_, i) => `- ${w} ${i} ${'x'.repeat(60)}`).join('\n');
+    const big = release.replace('- Una riga che va\n  a capo.', long(80, 'riga')).replace('Fleet: one line.', long(80, 'line'));
+    const meta = amoMetadata({ release: big, listing, node: 'v1', npm: '1' });
+    for (const text of Object.values(meta.version.release_notes)) {
+      expect(text.length).toBeLessThanOrEqual(3000);
+      expect(text).toMatch(/\n…\n.*https:\/\/github\.com\/nicolagalassi\/ogame-future\/blob\/main\/docs\/RELEASE\.md$/);
+      expect(text.split('\n').slice(0, -2).every((l) => /^- (riga|line) \d+ x{60}$|^Flotta$/.test(l))).toBe(true);
+    }
+    expect(meta.version.release_notes.it).toMatch(/Note complete/);
+    expect(meta.version.release_notes['en-US']).toMatch(/Full notes/);
+  });
+
   it('reads the real docs: both notes present, the reviewer gets the build commands', () => {
     const meta = amoMetadata({ ...readDocs(), node: 'v26.15.0', npm: '12.2.3' });
     expect(meta.version.release_notes.it.length).toBeGreaterThan(100);
     expect(meta.version.release_notes['en-US'].length).toBeGreaterThan(100);
+    for (const text of Object.values(meta.version.release_notes)) expect(text.length).toBeLessThanOrEqual(3000);
     expect(meta.version.release_notes.it).not.toMatch(/\*\*/);
     expect(meta.version.approval_notes).toContain('npm run build:extension');
   });
