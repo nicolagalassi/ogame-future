@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.33.1
+// @version      1.33.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -328,8 +328,8 @@
   function isoDurationMs(value) {
     const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value.trim());
     if (!m) return null;
-    const [w = 0, d = 0, h8 = 0, min = 0, s = 0] = m.slice(1).map((x) => Number(x ?? 0));
-    return ((((w * 7 + d) * 24 + h8) * 60 + min) * 60 + s) * 1e3;
+    const [w = 0, d = 0, h5 = 0, min = 0, s = 0] = m.slice(1).map((x) => Number(x ?? 0));
+    return ((((w * 7 + d) * 24 + h5) * 60 + min) * 60 + s) * 1e3;
   }
   var LAB = 31;
   var IRN = 123;
@@ -788,7 +788,7 @@
           failed = `HTTP ${r.status}`;
           continue;
         }
-        out = !out ? one : { hours: out.hours.map((h8, i) => ({ active: h8.active + one.hours[i].active, seen: h8.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
+        out = !out ? one : { hours: out.hours.map((h5, i) => ({ active: h5.active + one.hours[i].active, seen: h5.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
       }
       return { hours: out, message: out ? "" : failed };
     } catch {
@@ -1322,7 +1322,7 @@ h3::before { content: ${themed("heading-mark")}; color: var(--accent); }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed("zone-fill")}; }
 .kpi .label { color: var(--label); font-size: 12px; }
 .kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
+.kpi .note { color: var(--muted); font-size: 12px; }
 .kpi.accent .value { color: var(--text); }
 .kpi.warn .value { color: var(--warn); }
 
@@ -1667,7 +1667,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (e.kind === "raid" || dayStart(e.at) !== day) continue;
       lists[new Date(e.at).getHours()].push(e);
     }
-    return lists.map((list, h8) => ({ start: new Date(day).setHours(h8, 0, 0, 0), stats: periodStats(list) }));
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
   }
   function daySeries(entries, last2, n) {
     const starts = [];
@@ -1683,7 +1683,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function raidHours(entries, day) {
     const lists = Array.from({ length: 24 }, () => []);
     for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
-    return lists.map((list, h8) => ({ start: new Date(day).setHours(h8, 0, 0, 0), stats: raidStats(list) }));
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
   }
   function raidDays(entries, last2, n) {
     const starts = [];
@@ -1972,7 +1972,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function dueList(records2, now) {
     return records2.map((r) => ({ h: Math.max(0, (r.endAt - now) / HOUR), net: (r.cost || 0) - (r.lithium || 0), record: r })).sort((a, b) => a.h - b.h);
   }
-  function poolAt(l, due, h8) {
+  function poolAt(l, due, h5) {
     let pool = l.now;
     let t = 0;
     const run = (to) => {
@@ -1981,17 +1981,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       t = Math.max(t, to);
     };
     for (const d of due) {
-      if (d.h > h8) break;
+      if (d.h > h5) break;
       run(d.h);
       pool -= d.net;
     }
-    run(h8);
+    run(h5);
     return pool;
   }
   function launchPlan(card, hours, waves, l, records2, ownCoords, now) {
     if (!(hours > 0) || !(waves > 0) || !card.cost) return null;
     const due = dueList(records2.filter((r) => r.coords !== ownCoords), now);
-    const freeAt = (h8) => Math.min(poolAt(l, due, h8), ...due.filter((d) => d.h > h8).map((d) => poolAt(l, due, d.h) + card.lithium));
+    const freeAt = (h5) => Math.min(poolAt(l, due, h5), ...due.filter((d) => d.h > h5).map((d) => poolAt(l, due, d.h) + card.lithium));
     const free = freeAt(hours);
     const covered = Math.max(0, Math.min(waves, Math.floor(free / (card.cost / waves))));
     let wait = 0;
@@ -2611,9 +2611,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (value === void 0 || value === null) return DELETED;
     const known = memo && typeof value === "object" ? memo.get(value) : void 0;
     if (known) return known;
-    const h8 = hashText(JSON.stringify(value));
-    if (memo && typeof value === "object") memo.set(value, h8);
-    return h8;
+    const h5 = hashText(JSON.stringify(value));
+    if (memo && typeof value === "object") memo.set(value, h5);
+    return h5;
   }
   function hashText(s) {
     let h1 = 3735928559;
@@ -3223,6 +3223,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.33.2",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Sul telefono un tocco su una cifra o una barra di Future mostra la sua spiegazione, che prima si vedeva solo col mouse.",
+        en: "On a phone a tap on one of Future's figures or bars shows its explanation, which only a mouse could show before.",
+        fr: "Sur téléphone, toucher un chiffre ou une barre de Future affiche son explication, qu'on ne voyait avant qu'à la souris.",
+        de: "Auf dem Handy zeigt ein Tippen auf eine Zahl oder einen Balken von Future die Erklärung, die vorher nur mit der Maus zu sehen war."
+      }]]
+    },
+    {
       version: "1.33.1",
       date: "2026-12-22",
       items: [
@@ -3522,21 +3532,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/core/viewport.ts
   var ZOOMED_OUT = 0.95;
   var PHONE_TEXT = 1.15;
-  function placeOnViewport(el10, vv, fit) {
+  function placeOnViewport(el4, vv, fit) {
     const s = vv.scale || 1;
     if (fit === "bottom") {
-      Object.assign(el10.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
       return;
     }
     if (fit === "top") {
-      Object.assign(el10.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
       return;
     }
     if (s >= ZOOMED_OUT) {
-      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el10.style[p] = "";
+      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
       return;
     }
-    Object.assign(el10.style, {
+    Object.assign(el4.style, {
       inset: "auto",
       left: `${vv.offsetLeft}px`,
       top: `${vv.offsetTop}px`,
@@ -3546,22 +3556,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       transform: `scale(${PHONE_TEXT / s})`
     });
   }
-  function followViewport(doc, el10, fit) {
+  function followViewport(doc, el4, fit) {
     const vv = doc.defaultView?.visualViewport;
     if (!vv) {
-      if (fit === "bottom") Object.assign(el10.style, { top: "auto", bottom: "0", width: "100%" });
-      if (fit === "top") Object.assign(el10.style, { top: "0", bottom: "auto", width: "100%" });
+      if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
+      if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
       return;
     }
     const place3 = () => {
-      if (!el10.isConnected) {
+      if (!el4.isConnected) {
         vv.removeEventListener("resize", place3);
         vv.removeEventListener("scroll", place3);
         return;
       }
-      placeOnViewport(el10, vv, fit);
+      placeOnViewport(el4, vv, fit);
     };
-    placeOnViewport(el10, vv, fit);
+    placeOnViewport(el4, vv, fit);
     vv.addEventListener("resize", place3);
     vv.addEventListener("scroll", place3);
   }
@@ -3576,6 +3586,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
       else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
     }
+  }
+
+  // src/core/dom.ts
+  function el(doc, tag, cls = "", text) {
+    const node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== void 0) node.textContent = text;
+    return node;
   }
 
   // src/core/tour.ts
@@ -3635,12 +3653,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) { .x { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
 `;
-  var el = (doc, tag, cls = "", text = "") => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
   function shown(node) {
     if (!node || !node.isConnected || node.closest("[hidden]")) return false;
     return typeof node.checkVisibility === "function" ? node.checkVisibility() : true;
@@ -3686,7 +3698,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       const zoomed = !!vv && vv.scale < ZOOMED_OUT;
       if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
       const r = target?.getBoundingClientRect();
-      const box = (v, l, t, w, h8) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h8)}px` });
+      const box = (v, l, t, w, h5) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h5)}px` });
       if (!r) {
         box(v0, 0, 0, vw, vh);
         for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
@@ -3695,14 +3707,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         const x = r.left - PAD;
         const y = r.top - PAD;
         const w = r.width + PAD * 2;
-        const h8 = r.height + PAD * 2;
+        const h5 = r.height + PAD * 2;
         box(v0, 0, 0, vw, y);
-        box(v1, 0, y + h8, vw, vh - y - h8);
-        box(v2, 0, y, x, h8);
-        box(v3, x + w, y, vw - x - w, h8);
+        box(v1, 0, y + h5, vw, vh - y - h5);
+        box(v2, 0, y, x, h5);
+        box(v3, x + w, y, vw - x - w, h5);
         ring2.style.display = shield.style.display = "";
-        box(ring2, x, y, w, h8);
-        box(shield, x, y, w, h8);
+        box(ring2, x, y, w, h5);
+        box(shield, x, y, w, h5);
       }
       card.removeAttribute("style");
       if (zoomed && vv) {
@@ -3872,19 +3884,19 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   function showWelcome(d) {
     const { doc, t } = d;
     if (doc.getElementById(HOST_ID) || !doc.body) return;
-    const el10 = (tag, cls = "", text = "") => {
+    const el4 = (tag, cls = "", text = "") => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text) n.textContent = text;
       return n;
     };
-    const host = el10("div");
+    const host = el4("div");
     host.id = HOST_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = el10("style");
+    const style = el4("style");
     style.textContent = CSS2;
-    const center = el10("div", "center");
-    const card = el10("div", "card");
+    const center = el4("div", "center");
+    const card = el4("div", "card");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-labelledby", "fut-welcome-title");
     card.tabIndex = -1;
@@ -3900,38 +3912,38 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       closeWelcome(doc);
       then();
     };
-    const head = el10("div", "head");
-    const img = el10("img", "logo");
+    const head = el4("div", "head");
+    const img = el4("img", "logo");
     img.src = `data:image/png;base64,${logo_mark_default}`;
     img.alt = "";
-    const titles = el10("div");
-    const h8 = el10("h3", "", t("welcome.title"));
-    h8.id = "fut-welcome-title";
-    titles.append(h8, el10("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+    const titles = el4("div");
+    const h5 = el4("h3", "", t("welcome.title"));
+    h5.id = "fut-welcome-title";
+    titles.append(h5, el4("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
     head.append(img, titles);
-    const list = el10("ul");
+    const list = el4("ul");
     for (const [key2, glyph2] of FEATURES) {
       const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
-      const li = el10("li");
-      const words = el10("span");
-      words.append(el10("b", "", name), doc.createTextNode(` · ${text}`));
+      const li = el4("li");
+      const words = el4("span");
+      words.append(el4("b", "", name), doc.createTextNode(` · ${text}`));
       li.append(icon(doc, glyph2, 18), words);
       list.append(li);
     }
-    const acts = el10("div", "acts");
-    const close = el10("button", "b quiet", t("welcome.close"));
+    const acts = el4("div", "acts");
+    const close = el4("button", "b quiet", t("welcome.close"));
     close.type = "button";
     close.addEventListener("click", () => answer(d.onClose));
-    const donate = el10("a", "b ghost");
+    const donate = el4("a", "b ghost");
     donate.href = DONATE_URL;
     donate.target = "_blank";
     donate.rel = "noopener noreferrer";
     donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
-    const guide = el10("button", "b primary", t("welcome.guide"));
+    const guide = el4("button", "b primary", t("welcome.guide"));
     guide.type = "button";
     guide.addEventListener("click", () => answer(d.onGuide));
     acts.append(close, donate, guide);
-    card.append(head, el10("p", "intro", t("welcome.intro")), list, el10("p", "support", t("welcome.support")), acts);
+    card.append(head, el4("p", "intro", t("welcome.intro")), list, el4("p", "support", t("welcome.support")), acts);
     center.append(card);
     root.append(style, center);
     doc.body.append(host);
@@ -4000,50 +4012,44 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
 #${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
 `;
-  function el2(doc, tag, cls = "", text) {
-    const e = doc.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== void 0) e.textContent = text;
-    return e;
-  }
   function panel(d) {
     const { doc, t, locale } = d;
-    const box = el2(doc, "div");
+    const box = el(doc, "div");
     box.id = PANEL;
-    const head = el2(doc, "div", "head");
-    const img = el2(doc, "img");
+    const head = el(doc, "div", "head");
+    const img = el(doc, "img");
     img.src = `data:image/png;base64,${logo_mark_default}`;
     img.alt = "";
-    const who = el2(doc, "div", "who");
-    who.append(el2(doc, "b", "", t("news.title")), el2(doc, "span", "", t("news.running", { version: d.version })));
-    const links = el2(doc, "div", "links");
+    const who = el(doc, "div", "who");
+    who.append(el(doc, "b", "", t("news.title")), el(doc, "span", "", t("news.running", { version: d.version })));
+    const links = el(doc, "div", "links");
     for (const [href, label, cls] of [[DONATE_URL, t("news.donate"), "give"], [SITE_URL, t("news.site"), ""]]) {
-      const a = el2(doc, "a", cls, label);
+      const a = el(doc, "a", cls, label);
       a.href = href;
       a.target = "_blank";
       a.rel = "noopener";
       links.append(a);
     }
     head.append(img, who, links);
-    const legend = el2(doc, "div", "legend");
+    const legend = el(doc, "div", "legend");
     for (const k of KINDS) {
-      const item = el2(doc, "span");
-      item.append(el2(doc, "span", `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
+      const item = el(doc, "span");
+      item.append(el(doc, "span", `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
       legend.append(item);
     }
     box.append(head, legend);
     for (const entry of NEWS) {
-      const sec = el2(doc, "section");
-      const h8 = el2(doc, "h4", "", t("news.version", { version: entry.version }));
-      h8.append(el2(doc, "span", "date", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
-      if (entry.version === d.version) h8.append(el2(doc, "span", "now", t("news.current")));
-      const list = el2(doc, "ul");
+      const sec = el(doc, "section");
+      const h5 = el(doc, "h4", "", t("news.version", { version: entry.version }));
+      h5.append(el(doc, "span", "date", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      if (entry.version === d.version) h5.append(el(doc, "span", "now", t("news.current")));
+      const list = el(doc, "ul");
       for (const [kind, text] of entry.items) {
-        const li = el2(doc, "li");
-        li.append(el2(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), el2(doc, "span", "", text[locale]));
+        const li = el(doc, "li");
+        li.append(el(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), el(doc, "span", "", text[locale]));
         list.append(li);
       }
-      sec.append(h8, list);
+      sec.append(h5, list);
       box.append(sec);
     }
     return box;
@@ -4053,25 +4059,25 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     const tabs = doc.querySelector("#messagescomponent .mainTabs");
     if (!tabs || tabs.querySelector(`.${TAB}`)) return;
     if (!doc.getElementById(`${PANEL}-style`)) {
-      const style = el2(doc, "style", "", CSS3);
+      const style = el(doc, "style", "", CSS3);
       style.id = `${PANEL}-style`;
       doc.head.append(style);
     }
     const latest = NEWS[0]?.version ?? "";
     const seen2 = d.shared.get(NEWS_SEEN_KEY, "");
-    const tab2 = el2(doc, "div", `singleTab ${TAB}`);
+    const tab2 = el(doc, "div", `singleTab ${TAB}`);
     tab2.setAttribute("role", "button");
     tab2.tabIndex = 0;
     tab2.title = t("news.title");
-    const pic = el2(doc, "div", "fut-newsimg");
-    const mark2 = el2(doc, "img");
+    const pic = el(doc, "div", "fut-newsimg");
+    const mark2 = el(doc, "img");
     mark2.src = `data:image/png;base64,${logo_mark_default}`;
     mark2.alt = "";
     pic.append(mark2);
-    const badge = el2(doc, "div", "newMessagesCount", "1");
+    const badge = el(doc, "div", "newMessagesCount", "1");
     badge.style.display = !seen2 || newerVersion(latest, seen2) ? "" : "none";
     badge.setAttribute("aria-label", t("news.unseen"));
-    tab2.append(pic, el2(doc, "div", "tabLabel", "Future"), badge);
+    tab2.append(pic, el(doc, "div", "tabLabel", "Future"), badge);
     const content = () => doc.querySelector("#messagescomponent .messageContent");
     const close = () => {
       doc.getElementById(PANEL)?.remove();
@@ -4266,9 +4272,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.saved": "Salvato.",
     "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
     "fleet.reserve": "Riserva",
-    "fleet.noReserve": "Nessuna regola attiva",
-    "fleet.resMinusReserve": "Risorse − riserva",
-    "fleet.resLoaded": "Caricate {cargo} risorse: controlla e premi Invia flotta",
     "mission.1": "Attacco",
     "mission.3": "Trasporto",
     "mission.4": "Schieramento",
@@ -4281,7 +4284,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.editTitleMoon": "Riserve della luna {body}",
     "fleet.saveTitlePlanet": "Fleetsave di {body}",
     "fleet.saveTitleMoon": "Fleetsave della luna {body}",
-    "fleet.settingsTitle": "Regole di questo pianeta o luna",
     "fleet.transportTitle": "Trasporti e schieramenti",
     "fleet.mainShip": "Nave principale",
     "fleet.secondShip": "Nave secondaria (se la prima non basta)",
@@ -4296,7 +4298,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.expBigHint": "Una nave da battaglia in più; Automatica = la più grossa che hai.",
     "fleet.biggestShip": "Automatica: la più grossa",
     "fleet.expeditionBig": "Nave grande",
-    "fleet.expeditionHint": "Automatico = il massimo che una spedizione può riportare (classe, velocità universo, bonus classe). Puoi scrivere un valore fisso (es. 150M) o una percentuale (es. 50%).",
     "fleet.repeatTitle": "Ripeti",
     "fleet.repeat": "Dopo l'invio passa al pianeta o luna successivo, già pronto",
     "fleet.repeatHint": "Per Luna, Trasporto, Schiera, Spedizione e Fleetsave.",
@@ -4315,8 +4316,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.skipHint": "Ripeti e Salta passano oltre questo pianeta o luna, anche se è vuoto, nei giri scelti in Impostazioni → Riserve: {uses}.",
     "fleet.on": "sì",
     "fleet.off": "no",
-    "fleet.repeatNext": "Inviata. Passo a {body}…",
-    "fleet.repeatDone": "Giro completato.",
     "fleet.pickDest": "scegli destinazione",
     "fleet.btn.moon": "Su luna",
     "fleet.btn.transport": "Trasporto",
@@ -4335,7 +4334,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.err.noResources": "Nessuna risorsa da trasportare oltre la riserva",
     "fleet.err.noSkip": "Nessun giro in corso da far avanzare",
     "fleet.skipOffer": "premi Salta per passare a {body}",
-    "fleet.err.noExpSlots": "Nessuno slot spedizione libero",
     "fleet.err.noMoon": "Questo pianeta non ha una luna",
     "fleet.err.noDest": "Scegli prima la destinazione",
     "fleet.err.noFleetsave": "Nessun fleetsave impostato: tocca per impostarlo",
@@ -4438,15 +4436,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "msg.res.deuterium": "Deuterio",
     "msg.res.food": "Cibo",
     "msg.res.darkMatter": "Materia oscura",
-    "msg.spy.loot": "Bottino",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Flotta",
     "msg.spy.def": "Difesa",
     "msg.spy.active": "Attivo ora",
     "msg.spy.activity": "Attivo {n}m fa",
     "msg.spy.inactive": "Nessuna attività",
     "msg.spy.counter": "Spiato da {name} [{coords}]",
-    "msg.spy.attacked": "Già attaccato",
     "msg.transport": "Consegna",
     "msg.deploy": "Schieramento",
     "msg.recycle": "Riciclaggio",
@@ -4764,7 +4759,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.alsoOn": "uguale su {list}",
     "fleet.rule.sameTitle": "Stessa regola salvata anche su:",
     "fleet.rule.onlyHereTitle": "Nessun altro pianeta o luna ha questa stessa regola.",
-    "fleet.rule.offList": "spente: {list}",
     "fleet.copyTo": "Copia su…",
     "fleet.pickPlanets": "Tutti i pianeti",
     "fleet.pickMoons": "Tutte le lune",
@@ -4836,10 +4830,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.bar": "Scorciatoie",
     "touch.send": "Invia",
     "touch.next": "Avanti",
-    "fleet.cap.expedition": "posizione 16",
-    "fleet.cap.setUp": "da impostare",
-    "fleet.cap.last": "ripete l’ultima",
-    "fleet.cap.cargo": "meno riserva e volo",
     "fleet.rulesLabel": "Regole",
     "fleet.editRules": "Regole di {body}",
     "fleet.general": "Impostazioni",
@@ -5819,9 +5809,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.saved": "Saved.",
     "fleet.copied": "Copied. Bodies updated: {count}.",
     "fleet.reserve": "Reserve",
-    "fleet.noReserve": "No rule active",
-    "fleet.resMinusReserve": "Resources − reserve",
-    "fleet.resLoaded": "Loaded {cargo} resources: check and press Send fleet",
     "mission.1": "Attack",
     "mission.3": "Transport",
     "mission.4": "Deployment",
@@ -5834,7 +5821,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.editTitleMoon": "Reserves of moon {body}",
     "fleet.saveTitlePlanet": "Fleetsave of {body}",
     "fleet.saveTitleMoon": "Fleetsave of moon {body}",
-    "fleet.settingsTitle": "Rules of this planet or moon",
     "fleet.transportTitle": "Transports and deployments",
     "fleet.mainShip": "Main ship",
     "fleet.secondShip": "Second ship (if the first is not enough)",
@@ -5849,7 +5835,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.expBigHint": "One extra battleship; Automatic = the biggest you have.",
     "fleet.biggestShip": "Automatic: the biggest",
     "fleet.expeditionBig": "Big ship",
-    "fleet.expeditionHint": "Automatic = the most an expedition can bring back (class, universe speed, class bonus). You can type a fixed value (e.g. 150M) or a percentage (e.g. 50%).",
     "fleet.repeatTitle": "Repeat",
     "fleet.repeat": "After sending, open the next planet or moon already prepared",
     "fleet.repeatHint": "For Moon, Transport, Deploy, Expedition and Fleetsave.",
@@ -5868,8 +5853,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.skipHint": "Repeat and Skip pass over this planet or moon, empty or not, in the rounds chosen in Settings → Reserves: {uses}.",
     "fleet.on": "on",
     "fleet.off": "off",
-    "fleet.repeatNext": "Sent. Moving to {body}…",
-    "fleet.repeatDone": "Round complete.",
     "fleet.pickDest": "pick destination",
     "fleet.btn.moon": "To moon",
     "fleet.btn.transport": "Transport",
@@ -5888,7 +5871,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.err.noResources": "No resources to move beyond the reserve",
     "fleet.err.noSkip": "No collection round going on to move forward",
     "fleet.skipOffer": "press Skip to move on to {body}",
-    "fleet.err.noExpSlots": "No free expedition slot",
     "fleet.err.noMoon": "This planet has no moon",
     "fleet.err.noDest": "Pick a destination first",
     "fleet.err.noFleetsave": "No fleetsave set: tap to set it",
@@ -5991,15 +5973,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "msg.res.deuterium": "Deuterium",
     "msg.res.food": "Food",
     "msg.res.darkMatter": "Dark Matter",
-    "msg.spy.loot": "Loot",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Fleet",
     "msg.spy.def": "Defence",
     "msg.spy.active": "Active now",
     "msg.spy.activity": "Active {n}m ago",
     "msg.spy.inactive": "No activity",
     "msg.spy.counter": "Spied by {name} [{coords}]",
-    "msg.spy.attacked": "Already attacked",
     "msg.transport": "Delivery",
     "msg.deploy": "Fleet arrived",
     "msg.recycle": "Recycling",
@@ -6317,7 +6296,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.alsoOn": "same on {list}",
     "fleet.rule.sameTitle": "The same rule is saved on:",
     "fleet.rule.onlyHereTitle": "No other planet or moon has this same rule.",
-    "fleet.rule.offList": "off: {list}",
     "fleet.copyTo": "Copy to…",
     "fleet.pickPlanets": "All planets",
     "fleet.pickMoons": "All moons",
@@ -6389,10 +6367,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.bar": "Shortcuts",
     "touch.send": "Send",
     "touch.next": "Next",
-    "fleet.cap.expedition": "position 16",
-    "fleet.cap.setUp": "to set up",
-    "fleet.cap.last": "repeats the last",
-    "fleet.cap.cargo": "minus reserve and fuel",
     "fleet.rulesLabel": "Rules",
     "fleet.editRules": "Rules of {body}",
     "fleet.general": "Settings",
@@ -7372,9 +7346,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.saved": "Enregistré.",
     "fleet.copied": "Copié. Corps mis à jour : {count}.",
     "fleet.reserve": "Réserve",
-    "fleet.noReserve": "Aucune règle active",
-    "fleet.resMinusReserve": "Ressources − réserve",
-    "fleet.resLoaded": "{cargo} ressources chargées : vérifiez et envoyez",
     "mission.1": "Attaquer",
     "mission.3": "Transporter",
     "mission.4": "Stationner",
@@ -7387,7 +7358,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.editTitleMoon": "Réserves de la lune {body}",
     "fleet.saveTitlePlanet": "Fleetsave de {body}",
     "fleet.saveTitleMoon": "Fleetsave de la lune {body}",
-    "fleet.settingsTitle": "Règles de cette planète ou lune",
     "fleet.transportTitle": "Transports et stationnements",
     "fleet.mainShip": "Vaisseau principal",
     "fleet.secondShip": "Vaisseau secondaire (si le premier ne suffit pas)",
@@ -7402,7 +7372,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.expBigHint": "Un vaisseau de combat en plus ; Automatique = le plus gros que vous avez.",
     "fleet.biggestShip": "Automatique : le plus gros",
     "fleet.expeditionBig": "Gros vaisseau",
-    "fleet.expeditionHint": "Automatique = le maximum qu'une expédition peut rapporter (classe, vitesse de l'univers, bonus de classe). Vous pouvez saisir une valeur fixe (ex. 150M) ou un pourcentage (ex. 50%).",
     "fleet.repeatTitle": "Répéter",
     "fleet.repeat": "Après l'envoi, ouvrir la planète ou lune suivante déjà prête",
     "fleet.repeatHint": "Pour Lune, Transport, Stationner, Expédition et Fleetsave.",
@@ -7421,8 +7390,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.skipHint": "Répéter et Passer ignorent cette planète ou lune, même vide, dans les tours choisis dans Paramètres → Réserves : {uses}.",
     "fleet.on": "oui",
     "fleet.off": "non",
-    "fleet.repeatNext": "Envoyée. Passage à {body}…",
-    "fleet.repeatDone": "Tour terminé.",
     "fleet.pickDest": "choisir la destination",
     "fleet.btn.moon": "Vers lune",
     "fleet.btn.transport": "Transport",
@@ -7441,7 +7408,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.err.noResources": "Aucune ressource à transporter au-delà de la réserve",
     "fleet.err.noSkip": "Aucun tour de collecte en cours à faire avancer",
     "fleet.skipOffer": "appuyez sur Passer pour aller à {body}",
-    "fleet.err.noExpSlots": "Aucun emplacement d'expédition libre",
     "fleet.err.noMoon": "Cette planète n'a pas de lune",
     "fleet.err.noDest": "Choisissez d'abord la destination",
     "fleet.err.noFleetsave": "Aucun fleetsave défini : touchez pour le définir",
@@ -7544,15 +7510,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "msg.res.deuterium": "Deutérium",
     "msg.res.food": "Nourriture",
     "msg.res.darkMatter": "Antimatière",
-    "msg.spy.loot": "Butin",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Flotte",
     "msg.spy.def": "Défense",
     "msg.spy.active": "Actif",
     "msg.spy.activity": "Actif il y a {n}m",
     "msg.spy.inactive": "Inactif",
     "msg.spy.counter": "Espionné par {name} [{coords}]",
-    "msg.spy.attacked": "Déjà attaqué",
     "msg.transport": "Livraison",
     "msg.deploy": "Arrivée",
     "msg.recycle": "Recyclage",
@@ -7870,7 +7833,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.alsoOn": "identique sur {list}",
     "fleet.rule.sameTitle": "La même règle est enregistrée sur :",
     "fleet.rule.onlyHereTitle": "Aucune autre planète ou lune n'a cette règle.",
-    "fleet.rule.offList": "désactivées : {list}",
     "fleet.copyTo": "Copier sur…",
     "fleet.pickPlanets": "Toutes les planètes",
     "fleet.pickMoons": "Toutes les lunes",
@@ -7942,10 +7904,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.bar": "Raccourcis",
     "touch.send": "Envoyer",
     "touch.next": "Suivant",
-    "fleet.cap.expedition": "position 16",
-    "fleet.cap.setUp": "à configurer",
-    "fleet.cap.last": "répète la dernière",
-    "fleet.cap.cargo": "moins réserve et carburant",
     "fleet.rulesLabel": "Règles",
     "fleet.editRules": "Règles de {body}",
     "fleet.general": "Paramètres",
@@ -8925,9 +8883,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.saved": "Gespeichert.",
     "fleet.copied": "Kopiert. Aktualisierte Körper: {count}.",
     "fleet.reserve": "Reserve",
-    "fleet.noReserve": "Keine Regel aktiv",
-    "fleet.resMinusReserve": "Rohstoffe − Reserve",
-    "fleet.resLoaded": "{cargo} Rohstoffe geladen: prüfen und senden",
     "mission.1": "Angreifen",
     "mission.3": "Transport",
     "mission.4": "Stationieren",
@@ -8940,7 +8895,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.editTitleMoon": "Reserven des Mondes {body}",
     "fleet.saveTitlePlanet": "Fleetsave von {body}",
     "fleet.saveTitleMoon": "Fleetsave des Mondes {body}",
-    "fleet.settingsTitle": "Regeln dieses Planeten oder Mondes",
     "fleet.transportTitle": "Transporte und Stationierungen",
     "fleet.mainShip": "Hauptschiff",
     "fleet.secondShip": "Zweitschiff (wenn das erste nicht reicht)",
@@ -8955,7 +8909,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.expBigHint": "Ein Kampfschiff mehr; Automatisch = das größte, das du hast.",
     "fleet.biggestShip": "Automatisch: das größte",
     "fleet.expeditionBig": "Großes Schiff",
-    "fleet.expeditionHint": "Automatisch = das Maximum, das eine Expedition bringen kann (Klasse, Universumsgeschwindigkeit, Klassenbonus). Du kannst einen festen Wert (z. B. 150M) oder Prozent (z. B. 50%) eingeben.",
     "fleet.repeatTitle": "Wiederholen",
     "fleet.repeat": "Nach dem Senden den nächsten Planeten oder Mond vorbereitet öffnen",
     "fleet.repeatHint": "Für Mond, Transport, Stationieren, Expedition und Fleetsave.",
@@ -8974,8 +8927,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.skipHint": "Wiederholen und Überspringen lassen diesen Planeten oder Mond aus, auch wenn er leer ist, in den Runden aus Einstellungen → Reserven: {uses}.",
     "fleet.on": "an",
     "fleet.off": "aus",
-    "fleet.repeatNext": "Gesendet. Weiter zu {body}…",
-    "fleet.repeatDone": "Runde abgeschlossen.",
     "fleet.pickDest": "Ziel wählen",
     "fleet.btn.moon": "Zum Mond",
     "fleet.btn.transport": "Transport",
@@ -8994,7 +8945,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.err.noResources": "Keine Rohstoffe über die Reserve hinaus",
     "fleet.err.noSkip": "Keine laufende Sammelrunde zum Weiterschalten",
     "fleet.skipOffer": "Überspringen drücken, um zu {body} zu wechseln",
-    "fleet.err.noExpSlots": "Kein freier Expeditionsslot",
     "fleet.err.noMoon": "Dieser Planet hat keinen Mond",
     "fleet.err.noDest": "Zuerst ein Ziel wählen",
     "fleet.err.noFleetsave": "Kein Fleetsave gesetzt: tippen, um ihn festzulegen",
@@ -9097,15 +9047,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "msg.res.deuterium": "Deuterium",
     "msg.res.food": "Nahrung",
     "msg.res.darkMatter": "Dunkle Materie",
-    "msg.spy.loot": "Beute",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Flotte",
     "msg.spy.def": "Verteidigung",
     "msg.spy.active": "Jetzt aktiv",
     "msg.spy.activity": "Vor {n}m aktiv",
     "msg.spy.inactive": "Inaktiv",
     "msg.spy.counter": "Spioniert von {name} [{coords}]",
-    "msg.spy.attacked": "Schon angegriffen",
     "msg.transport": "Lieferung",
     "msg.deploy": "Angekommen",
     "msg.recycle": "Recycling",
@@ -9423,7 +9370,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "fleet.rule.alsoOn": "gleich auf {list}",
     "fleet.rule.sameTitle": "Dieselbe Regel ist auch gespeichert auf:",
     "fleet.rule.onlyHereTitle": "Kein anderer Planet oder Mond hat dieselbe Regel.",
-    "fleet.rule.offList": "aus: {list}",
     "fleet.copyTo": "Kopieren auf…",
     "fleet.pickPlanets": "Alle Planeten",
     "fleet.pickMoons": "Alle Monde",
@@ -9495,10 +9441,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.bar": "Kurzbefehle",
     "touch.send": "Senden",
     "touch.next": "Weiter",
-    "fleet.cap.expedition": "Position 16",
-    "fleet.cap.setUp": "einrichten",
-    "fleet.cap.last": "wiederholt die letzte",
-    "fleet.cap.cargo": "minus Reserve und Treibstoff",
     "fleet.rulesLabel": "Regeln",
     "fleet.editRules": "Regeln von {body}",
     "fleet.general": "Einstellungen",
@@ -10472,8 +10414,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function readCurrentResources(doc) {
     const raw = (id) => {
-      const el10 = doc.getElementById(id);
-      const value = el10?.getAttribute("data-raw") ?? el10?.textContent?.replace(/\D/g, "");
+      const el4 = doc.getElementById(id);
+      const value = el4?.getAttribute("data-raw") ?? el4?.textContent?.replace(/\D/g, "");
       const n = Number(value);
       return value != null && value !== "" && Number.isFinite(n) ? n : null;
     };
@@ -10483,8 +10425,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return metal == null || crystal == null || deuterium == null ? null : { metal, crystal, deuterium };
   }
   function readCurrentEnergy(doc) {
-    const el10 = doc.getElementById("resources_energy");
-    const value = el10?.getAttribute("data-raw") ?? el10?.textContent?.replace(/[^\d-]/g, "");
+    const el4 = doc.getElementById("resources_energy");
+    const value = el4?.getAttribute("data-raw") ?? el4?.textContent?.replace(/[^\d-]/g, "");
     const n = Number(value);
     return value != null && value !== "" && Number.isFinite(n) ? n : null;
   }
@@ -11601,7 +11543,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   var all = (root, sel) => [...root.querySelectorAll(sel)];
   function everyRoot(doc) {
-    return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h8) => h8.shadowRoot).filter((r) => !!r)];
+    return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h5) => h5.shadowRoot).filter((r) => !!r)];
   }
   function flagButton(o, id, name) {
     const { doc, store, t } = o;
@@ -12016,12 +11958,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var pending;
   var GRACE_MS = 200;
   var closing;
-  function el3(doc, tag, cls = "", text = "") {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  }
   function closePlayerCard(doc) {
     clearTimeout(pending);
     clearTimeout(closing);
@@ -12051,24 +11987,24 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   async function openPlayerCard(o, anchor, id, name, actions) {
     const { doc, t, locale } = o;
     if (!doc.getElementById("fut-player-card-css")) {
-      const style = el3(doc, "style");
+      const style = el(doc, "style");
       style.id = "fut-player-card-css";
       style.textContent = CSS4;
       doc.head.append(style);
     }
     closePlayerCard(doc);
     cardFor = id;
-    const card = el3(doc, "div");
+    const card = el(doc, "div");
     card.id = CARD_ID;
     card.setAttribute("role", "tooltip");
-    const head = el3(doc, "h4");
-    head.append(el3(doc, "span", "name", name));
+    const head = el(doc, "h4");
+    head.append(el(doc, "span", "name", name));
     card.append(head);
-    const note = el3(doc, "p", "", t("galaxy.loading"));
+    const note = el(doc, "p", "", t("galaxy.loading"));
     card.append(note);
     const acts = actions?.() ?? [];
     if (acts.length) {
-      const list = el3(doc, "ul", "acts");
+      const list = el(doc, "ul", "acts");
       list.append(...acts);
       card.append(list);
       card.classList.add("live");
@@ -12086,12 +12022,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       const box = anchor.getBoundingClientRect();
       const view2 = doc.defaultView;
       const w = card.offsetWidth;
-      const h8 = card.offsetHeight;
+      const h5 = card.offsetHeight;
       const vw = view2?.innerWidth ?? 1200;
       const vh = view2?.innerHeight ?? 800;
       const left = box.right + 10 + w <= vw - 8 ? box.right + 10 : Math.max(8, box.left - 10 - w);
       card.style.left = `${left}px`;
-      card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h8 - 8))}px`;
+      card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h5 - 8))}px`;
     };
     place3();
     let data = null;
@@ -12108,16 +12044,16 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     }
     const pts = latestScores(data, o.store.get(RANKS_KEY, {})[String(id)]).scores;
     const rank = pts.total?.rank;
-    if (rank) head.append(el3(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
-    const table = el3(doc, "table");
+    if (rank) head.append(el(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
+    const table = el(doc, "table");
     const line = (cls, glyph2, label, value, rankText) => {
-      const tr = el3(doc, "tr", cls);
-      const k = el3(doc, "span", "k");
+      const tr = el(doc, "tr", cls);
+      const k = el(doc, "span", "k");
       if (glyph2) k.append(glyph2);
       k.append(doc.createTextNode(label));
-      const first = el3(doc, "td");
+      const first = el(doc, "td");
       first.append(k);
-      tr.append(first, el3(doc, "td", "", value), el3(doc, "td", "r", rankText));
+      tr.append(first, el(doc, "td", "", value), el(doc, "td", "r", rankText));
       table.append(tr);
       return tr;
     };
@@ -12289,24 +12225,24 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     }
   ];
   function linksView(doc, t) {
-    const h8 = (tag, cls, text) => {
+    const h5 = (tag, cls, text) => {
       const n = doc.createElement(tag);
       n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const box = h8("div", "links-tab");
+    const box = h5("div", "links-tab");
     for (const g of LINK_GROUPS) {
-      box.append(h8("h3", "lk-h", t(g.title)));
-      const list = h8("ul", "lk");
+      box.append(h5("h3", "lk-h", t(g.title)));
+      const list = h5("ul", "lk");
       for (const l of g.links) {
-        const a = h8("a", "lk-a");
+        const a = h5("a", "lk-a");
         a.href = l.href;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         a.title = `${l.href} · ${t("links.newTab")}`;
-        a.append(h8("b", "", l.name), h8("span", "lk-d", l.desc ? t(l.desc) : t("links.lfGuide")), h8("span", "lk-u", new URL(l.href).hostname));
-        const li = h8("li", "");
+        a.append(h5("b", "", l.name), h5("span", "lk-d", l.desc ? t(l.desc) : t("links.lfGuide")), h5("span", "lk-u", new URL(l.href).hostname));
+        const li = h5("li", "");
         li.append(a);
         list.append(li);
       }
@@ -12696,12 +12632,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   .actions a span { display: none; }
 }
 ` + MARKS_CSS;
-  function h(doc, tag, cls = "", text) {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== void 0) n.textContent = text;
-    return n;
-  }
   var galaxyHref = (coords) => {
     const [g, s, p] = coords.split(":");
     return `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}&position=${p}`;
@@ -12798,40 +12728,40 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const here = shownSystem(doc);
     let host = doc.getElementById(SIDE_ID);
     if (!host) {
-      host = h(doc, "div");
+      host = el(doc, "div");
       host.id = SIDE_ID;
       host.lang = locale;
       host.attachShadow({ mode: "open" });
       doc.body.append(host);
     }
     const root = host.shadowRoot;
-    const style = h(doc, "style");
+    const style = el(doc, "style");
     style.textContent = CSS5;
-    const side = h(doc, "aside", "side");
+    const side = el(doc, "aside", "side");
     side.setAttribute("aria-label", t("marks.title"));
-    const head = h(doc, "header", "head");
-    const title = h(doc, "div", "title");
+    const head = el(doc, "header", "head");
+    const title = el(doc, "div", "title");
     if (view2.player !== null) {
       const back = iconButton(doc, "back", t("marks.back"));
       back.addEventListener("click", () => go({ player: null }));
       head.append(back);
-    } else head.append(h(doc, "span", "ib"));
+    } else head.append(el(doc, "span", "ib"));
     head.append(title);
     const x = iconButton(doc, "close", t("dash.close"));
     x.addEventListener("click", () => closeSide(doc, store));
     head.append(x);
     side.append(head);
-    const scroll = h(doc, "div", "scroll");
+    const scroll = el(doc, "div", "scroll");
     if (view2.player !== null) playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
     else {
-      title.append(h(doc, "span", "name", t("marks.title")));
+      title.append(el(doc, "span", "name", t("marks.title")));
       playersList(o, side, scroll, view2, marks, picker, go, positions);
     }
     side.append(scroll);
-    const foot = h(doc, "div", "foot");
-    const key2 = h(doc, "span", "");
-    key2.append(h(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
-    foot.append(key2, h(doc, "span", "", t("marks.footData")));
+    const foot = el(doc, "div", "foot");
+    const key2 = el(doc, "span", "");
+    key2.append(el(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
+    foot.append(key2, el(doc, "span", "", t("marks.footData")));
     side.append(foot);
     root.replaceChildren(style, side);
     scroll.scrollTop = keepScroll;
@@ -12842,7 +12772,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
   }
   function iconButton(doc, name, label) {
-    const b = h(doc, "button", "ib");
+    const b = el(doc, "button", "ib");
     b.type = "button";
     b.title = label;
     b.setAttribute("aria-label", label);
@@ -12851,14 +12781,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function playersList(o, side, scroll, view2, marks, picker, go, positions) {
     const { doc, t, locale } = o;
-    const chips = h(doc, "div", "chips");
+    const chips = el(doc, "div", "chips");
     const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
     const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
     const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
     for (const f of [...FLAGS, "recent", "links"]) {
       if (f === "ptre" && !ptre && !counts2.ptre) continue;
       if (f === "ostats" && !osync && !counts2.ostats) continue;
-      const b = h(doc, "button", "chip");
+      const b = el(doc, "button", "chip");
       b.type = "button";
       b.title = t(f === "recent" ? "marks.recent" : f === "links" ? "marks.links" : `mark.flag.${f}`);
       b.setAttribute("aria-label", b.title);
@@ -12866,7 +12796,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (f === "links") b.append(icon(doc, "link", 14));
       else {
         if (f !== "recent") b.style.color = FLAG_COLORS[f];
-        b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), h(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
+        b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), el(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
       }
       b.addEventListener("click", () => go({ flagTab: f }));
       chips.append(b);
@@ -12900,36 +12830,36 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (view2.flagTab === "ostats" && osync) side.append(osyncSyncBar(o));
     const list = view2.flagTab === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === view2.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank2);
     if (!list.length) {
-      scroll.append(h(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
+      scroll.append(el(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
       return;
     }
     const checked = /* @__PURE__ */ new Map();
     for (const seen2 of Object.values(positions)) if (seen2.player && seen2.at > (checked.get(seen2.player) ?? 0)) checked.set(seen2.player, seen2.at);
     const now = Date.now();
-    const wrap = h(doc, "div", "ps");
+    const wrap = el(doc, "div", "ps");
     list.forEach((p, i) => {
-      const row3 = h(doc, "div", "row");
-      const name = h(doc, "button", "pname", p.name || `#${p.id}`);
+      const row3 = el(doc, "div", "row");
+      const name = el(doc, "button", "pname", p.name || `#${p.id}`);
       name.type = "button";
       name.title = t("marks.openSheet");
       name.addEventListener("click", () => go({ player: p.id }));
       const rank = rankOf(p.id);
-      const who = h(doc, "span", "who2");
+      const who = el(doc, "span", "who2");
       const letters = uni?.players[String(p.id)]?.[1] ?? "";
       const names = statusNames(letters);
       const top = STATUS_ORDER.find((st) => names.includes(st));
-      const line1 = h(doc, "span", "pline");
+      const line1 = el(doc, "span", "pline");
       if (top) name.classList.add(`st-${top}`);
       line1.append(name);
       if (letters) {
-        const tag = h(doc, "span", `pst${top ? ` st-${top}` : ""}`, `(${letters})`);
+        const tag = el(doc, "span", `pst${top ? ` st-${top}` : ""}`, `(${letters})`);
         tag.title = names.map((st) => t(`marks.st.${st}`)).join(", ");
         line1.append(tag);
       }
       who.append(line1);
       const note = marks.players[String(p.id)]?.note;
       if (note) {
-        const line = h(doc, "span", "pnote", note);
+        const line = el(doc, "span", "pnote", note);
         line.title = note;
         who.append(line);
       }
@@ -12937,18 +12867,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const age = ageCell(doc, t, at ? { at } : null, now, locale);
       age.title = at ? t("marks.lastCheck", { time: new Date(at).toLocaleString(locale) }) : t("marks.neverChecked");
       const fleet = fleetOf(tables, p.id);
-      const badge = h(doc, "span", fleet === null ? "" : "fleet");
+      const badge = el(doc, "span", fleet === null ? "" : "fleet");
       if (fleet !== null) {
         badge.title = t("marks.fleetBadge", { n: fleet.toLocaleString(locale) });
         badge.append(icon(doc, "fleet", 11), doc.createTextNode(formatUnits(fleet, locale)));
       }
-      row3.append(h(doc, "span", "idx", String(i + 1)), who, badge, h(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
+      row3.append(el(doc, "span", "idx", String(i + 1)), who, badge, el(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
       wrap.append(row3);
     });
     scroll.append(wrap);
   }
   function activityCell(doc, t, coords, type, value, seen2, now) {
-    const a = h(doc, "a", "act");
+    const a = el(doc, "a", "act");
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
@@ -12962,15 +12892,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return a;
   }
   function ageCell(doc, t, seen2, now, locale) {
-    if (!seen2) return h(doc, "span", "age none", "—");
+    if (!seen2) return el(doc, "span", "age none", "—");
     const ms = now - seen2.at;
     const { n, unit } = ageParts(ms);
-    const el10 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el10.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
-    return el10;
+    const el4 = el(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+    el4.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
+    return el4;
   }
   function coordsButton(doc, t, coords, fresh = false) {
-    const b = h(doc, "button", `coords${fresh ? " new" : ""}`, coords);
+    const b = el(doc, "button", `coords${fresh ? " new" : ""}`, coords);
     b.type = "button";
     b.dataset.coords = coords;
     b.title = fresh ? t("marks.seenOnly") : t("marks.showSystem");
@@ -12997,19 +12927,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function osyncLine(o, id) {
     const { doc, store, t, locale } = o;
     if (!o.guard.canReachOstatsSync || !osyncConnected(store)) return null;
-    const line = h(doc, "p", "foot osync");
+    const line = el(doc, "p", "foot osync");
     const pull = store.get(OSYNC_PULLS_KEY, {})[String(id)];
     const time = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const added = osyncAdded.get(id) ?? 0;
     const text = osyncBusy.has(id) ? t("osync.sheetBusy") : !pull ? t("osync.sheetNever") : pull.status === 200 ? `${t("osync.sheet", { n: pull.planets, time: time(pull.at) })}${osyncAdded.has(id) ? ` · ${t(added ? "osync.sheetNew" : "osync.sheetSame", { n: added })}` : ""}` : t("osync.sheetErr", { status: pull.status || "—", time: time(pull.at) });
-    const label = h(doc, "span", "", text);
+    const label = el(doc, "span", "", text);
     if (pull && !osyncBusy.has(id)) label.title = t("osync.sheetHint", { next: time(osyncNextAsk(store, id)) });
-    const update = h(doc, "button", "mini", t("osync.update"));
+    const update = el(doc, "button", "mini", t("osync.update"));
     update.type = "button";
     update.disabled = osyncBusy.has(id);
     update.title = t("osync.updateHint");
     update.addEventListener("click", () => pullOstats(o, id, true));
-    const site = h(doc, "a", "mini", "sync.ostats.eu");
+    const site = el(doc, "a", "mini", "sync.ostats.eu");
     site.href = `${OSYNC_ORIGIN}/`;
     site.target = "_blank";
     site.rel = "noopener noreferrer";
@@ -13024,10 +12954,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const live = data ? latestScores(data, store.get(RANKS_KEY, {})[String(id)]) : null;
     const pts = live?.scores ?? {};
     const name = data?.name || known || `#${id}`;
-    title.append(h(doc, "span", "name", name));
+    title.append(el(doc, "span", "name", name));
     const rank = pts.total?.rank;
     if (rank) {
-      const a = h(doc, "a", "mono", `#${rank.toLocaleString(locale)}`);
+      const a = el(doc, "a", "mono", `#${rank.toLocaleString(locale)}`);
       a.href = highscoreHref(id, rank);
       a.title = t("marks.rank");
       title.append(a);
@@ -13043,7 +12973,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         });
       }
       pullOstats(o, id, false);
-      scroll.append(h(doc, "p", "empty", t("galaxy.loading")));
+      scroll.append(el(doc, "p", "empty", t("galaxy.loading")));
       void playerScores(o.guard, store, doc.location.origin, id, Date.now()).catch(() => null).then((fresh) => {
         sheetData.set(id, fresh);
         if (fresh) {
@@ -13054,15 +12984,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       });
       return;
     }
-    const scores = h(doc, "div", "scores");
+    const scores = el(doc, "div", "scores");
     const score = (ico, color, label, value, rankText, cls = "") => {
-      const cell = h(doc, "div", `score${cls ? ` ${cls}` : ""}`);
-      const k = h(doc, "span", "k");
+      const cell = el(doc, "div", `score${cls ? ` ${cls}` : ""}`);
+      const k = el(doc, "span", "k");
       const ic = icon(doc, ico, 12);
       ic.style.color = color;
       k.append(ic, doc.createTextNode(label));
-      const b = h(doc, "b", "", value);
-      cell.append(k, b, h(doc, "i", "", rankText));
+      const b = el(doc, "b", "", value);
+      cell.append(k, b, el(doc, "i", "", rankText));
       scores.append(cell);
       return cell;
     };
@@ -13080,16 +13010,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
     }
     side.append(scores);
-    const actions = h(doc, "div", "actions");
+    const actions = el(doc, "div", "actions");
     const link = (ico, label, href, newTab = false) => {
-      const a = h(doc, "a");
+      const a = el(doc, "a");
       a.href = href;
       a.title = label;
       if (newTab) {
         a.target = "_blank";
         a.rel = "noopener noreferrer";
       }
-      a.append(icon(doc, ico, 13), h(doc, "span", "", label));
+      a.append(icon(doc, ico, 13), el(doc, "span", "", label));
       actions.append(a);
     };
     link("pen", t("marks.writeShort"), `/game/index.php?page=ingame&component=chat&playerId=${id}`);
@@ -13098,11 +13028,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     link("eye", "ostats", ostatsUrl(doc.location?.host ?? "", id), true);
     const ptre = o.ptre && teamKeyOf(store) ? o.ptre : null;
     if (ptre) {
-      const b = h(doc, "button");
+      const b = el(doc, "button");
       b.type = "button";
       b.title = t("ptre.playerHint");
       b.setAttribute("aria-expanded", String(ptreOpen === id));
-      b.append(icon(doc, "chart", 13), h(doc, "span", "", "PTRE"));
+      b.append(icon(doc, "chart", 13), el(doc, "span", "", "PTRE"));
       b.addEventListener("click", () => {
         ptreOpen = ptreOpen === id ? null : id;
         if (ptreOpen === id) askPtre(ptre, id, name);
@@ -13112,11 +13042,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     const hoursOn = osyncConnected(store) && o.guard.canReachOstatsSync;
     if (hoursOn) {
-      const b = h(doc, "button");
+      const b = el(doc, "button");
       b.type = "button";
       b.title = t("osync.hoursHint");
       b.setAttribute("aria-expanded", String(hoursOpen === id));
-      b.append(icon(doc, "clock", 13), h(doc, "span", "", t("osync.hours")));
+      b.append(icon(doc, "clock", 13), el(doc, "span", "", t("osync.hours")));
       b.addEventListener("click", () => {
         hoursOpen = hoursOpen === id ? null : id;
         if (hoursOpen === id) askHours(o, id);
@@ -13126,10 +13056,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     side.append(actions);
     const flagged = marks.players[String(id)];
-    const noteBox = h(doc, "label", `note${flagged ? "" : " off"}`);
+    const noteBox = el(doc, "label", `note${flagged ? "" : " off"}`);
     noteBox.append(icon(doc, "note", 13));
     if (flagged) {
-      const area = h(doc, "textarea");
+      const area = el(doc, "textarea");
       area.rows = 1;
       area.maxLength = 500;
       area.placeholder = t("marks.notePlaceholder");
@@ -13138,30 +13068,30 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       for (const ev of ["keydown", "keyup", "keypress"]) area.addEventListener(ev, (e) => e.stopPropagation());
       area.addEventListener("change", () => store.set(MARKS_KEY, notePlayer(readMarks2(store), id, area.value)));
       noteBox.append(area);
-    } else noteBox.append(h(doc, "span", "", t("marks.noteNeedsFlag")));
+    } else noteBox.append(el(doc, "span", "", t("marks.noteNeedsFlag")));
     side.append(noteBox);
     if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
     if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
     if (!data) {
-      scroll.append(h(doc, "p", "empty err", t("galaxy.apiError")));
+      scroll.append(el(doc, "p", "empty err", t("galaxy.apiError")));
       return;
     }
     const lines = planetsOf(id, data, positions);
     const first = (data.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     const now = Date.now();
-    const wrap = h(doc, "div", "pl");
-    const cols = h(doc, "div", "cols");
-    cols.append(h(doc, "span", ""), h(doc, "span", "", t("marks.col.coords")), h(doc, "span", "", t("marks.col.name")), h(doc, "span", "cell-r", t("marks.col.debris")), h(doc, "span", "cell-r", t("marks.col.planet")), h(doc, "span", "cell-r", t("marks.col.moon")), h(doc, "span", "cell-r", t("marks.col.seen")));
+    const wrap = el(doc, "div", "pl");
+    const cols = el(doc, "div", "cols");
+    cols.append(el(doc, "span", ""), el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "", t("marks.col.name")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
     wrap.append(cols);
     let lastSystem = "";
     lines.forEach((p, i) => {
       const system = p.coords.split(":").slice(0, 2).join(":");
       const isHome = first?.coords === p.coords;
-      const row3 = h(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
+      const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
       lastSystem = system;
       const debris = p.seen?.debris ?? 0;
-      const where = h(doc, "span", "where");
+      const where = el(doc, "span", "where");
       where.append(coordsButton(doc, t, p.coords, p.fresh));
       if (isHome) {
         const mark2 = icon(doc, "home", 12, "home");
@@ -13172,29 +13102,29 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         mark2.append(tip);
         where.append(mark2);
       }
-      const pn = h(doc, "span", "pn", p.name);
+      const pn = el(doc, "span", "pn", p.name);
       pn.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
       row3.append(
-        h(doc, "span", "idx", String(i + 1)),
+        el(doc, "span", "idx", String(i + 1)),
         where,
         pn,
-        h(doc, "span", `cell-r${debris ? " has" : ""}${debris >= big ? " big" : ""}`, p.seen ? formatUnits(debris, locale) : "—"),
+        el(doc, "span", `cell-r${debris ? " has" : ""}${debris >= big ? " big" : ""}`, p.seen ? formatUnits(debris, locale) : "—"),
         activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
-        p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : h(doc, "span", ""),
+        p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : el(doc, "span", ""),
         ageCell(doc, t, p.seen, now, locale)
       );
       wrap.append(row3);
     });
     scroll.append(wrap);
-    const foot = h(doc, "p", "foot");
-    const count2 = h(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
+    const foot = el(doc, "p", "foot");
+    const count2 = el(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
     const astro = store.get(ASTRO_KEY, {})[String(id)];
     if (astro) {
-      const a = h(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
+      const a = el(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
       a.title = t(astro.spy ? "ptre.astroSpyHint" : "ptre.astroHint", { date: new Date(astro.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" }), n: coloniesFor(astro.level) + 1 });
       count2.append(a);
     }
-    foot.append(count2, h(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
+    foot.append(count2, el(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
     scroll.append(foot);
     const osync = osyncLine(o, id);
     if (osync) scroll.append(osync);
@@ -13203,11 +13133,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const pull = osyncConnected(store) ? store.get(OSYNC_PULLS_KEY, {})[String(id)] : void 0;
       const apiCount = (data.planets ?? []).length;
       const synced = pull?.status === 200 && apiCount > 0 && pull.planets >= apiCount;
-      const box = h(doc, synced ? "details" : "div", "pl gone");
-      const head = h(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
+      const box = el(doc, synced ? "details" : "div", "pl gone");
+      const head = el(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
       head.title = t("marks.goneHint");
       if (synced) {
-        head.append(h(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
+        head.append(el(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
         head.title = t("osync.goneAllHint");
         const details = box;
         details.open = goneOpen.has(id);
@@ -13215,13 +13145,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       box.append(head);
       for (const g of gone) {
-        const row3 = h(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);
-        const pn = h(doc, "span", "pn", g.name);
+        const row3 = el(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);
+        const pn = el(doc, "span", "pn", g.name);
         pn.title = g.name;
         const empty = g.seen.player === 0;
-        const state = h(doc, "span", "cell-r", t(empty ? "marks.goneEmpty" : "marks.goneTaken"));
+        const state = el(doc, "span", "cell-r", t(empty ? "marks.goneEmpty" : "marks.goneTaken"));
         state.title = t("marks.goneHint");
-        row3.append(h(doc, "span", "idx"), h(doc, "span", "where"), pn, state, ageCell(doc, t, g.seen, now, locale));
+        row3.append(el(doc, "span", "idx"), el(doc, "span", "where"), pn, state, ageCell(doc, t, g.seen, now, locale));
         row3.children[1].append(coordsButton(doc, t, g.coords));
         box.append(row3);
       }
@@ -13229,19 +13159,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
   }
   function activityBars(doc, slots, axisLabels) {
-    const bars = h(doc, "div", "bars");
+    const bars = el(doc, "div", "bars");
     bars.setAttribute("role", "img");
     for (const s of slots) {
       const ratio = Math.min(1, s.ratio);
-      const bar = h(doc, "span", `bar${!s.strength ? " none" : s.activity === 0 ? "" : ratio < 0.34 ? " mid" : " hot"}`);
+      const bar = el(doc, "span", `bar${!s.strength ? " none" : s.activity === 0 ? "" : ratio < 0.34 ? " mid" : " hot"}`);
       bar.style.setProperty("--h", String(s.activity ? Math.max(0.12, ratio) : 0.06));
       bar.style.opacity = String(0.3 + 0.7 * Math.min(1, s.strength));
       bar.title = s.tip;
       bars.append(bar);
     }
     bars.setAttribute("aria-label", slots.map((s) => s.tip).join("; "));
-    const axis = h(doc, "div", "axis");
-    for (const label of axisLabels) axis.append(h(doc, "span", "", label));
+    const axis = el(doc, "div", "axis");
+    for (const label of axisLabels) axis.append(el(doc, "span", "", label));
     return [bars, axis];
   }
   function askHours(o, id) {
@@ -13255,11 +13185,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function hoursPanel(o, id) {
     const { doc, t, locale } = o;
-    const box = h(doc, "div", "ptre");
-    const chips = h(doc, "div", "chips");
+    const box = el(doc, "div", "ptre");
+    const chips = el(doc, "div", "chips");
     const dayName = (d) => new Date(2024, 0, 1 + d).toLocaleDateString(locale, { weekday: "short" });
     for (const sc of OSYNC_SCOPES) {
-      const c = h(doc, "button", "chip", sc === "all" ? t("osync.hoursAll") : dayName(sc));
+      const c = el(doc, "button", "chip", sc === "all" ? t("osync.hoursAll") : dayName(sc));
       c.type = "button";
       c.setAttribute("aria-pressed", String(sc === hoursScope));
       c.addEventListener("click", () => {
@@ -13272,24 +13202,24 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     box.append(chips);
     const answer = hoursAnswers.get(`${id}|${hoursScope}`);
     if (!answer || answer === "loading") {
-      box.append(h(doc, "p", "msg", t("galaxy.loading")));
+      box.append(el(doc, "p", "msg", t("galaxy.loading")));
       return box;
     }
     const { hours } = answer;
     if (!hours) {
       const why = answer.message === "no-token" ? t("osync.noToken") : answer.message === "no-team" ? t("osync.noTeam") : answer.message === "net" ? t("osync.hoursNet") : answer.message;
-      box.append(h(doc, "p", "msg err", t("osync.hoursFailed", { message: why || "?" })));
+      box.append(el(doc, "p", "msg err", t("osync.hoursFailed", { message: why || "?" })));
       return box;
     }
-    box.append(h(doc, "span", "lbl", t("osync.hoursTitle")));
+    box.append(el(doc, "span", "lbl", t("osync.hoursTitle")));
     const busiest = Math.max(1, ...hours.hours.map((x) => x.active));
     const watched = Math.max(1, ...hours.hours.map((x) => x.seen));
     if (hours.hours.some((x) => x.seen)) {
       const label = (hr) => `${String(hr).padStart(2, "0")}:00`;
       box.append(...activityBars(doc, hours.hours.map((x, hr) => ({ activity: x.active, ratio: x.active / busiest, strength: x.seen / watched, tip: t("osync.hourSlot", { label: label(hr), n: x.active, seen: x.seen }) })), [label(0), label(12), label(23)]));
       const last2 = hours.lastAt ? new Date(hours.lastAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
-      box.append(h(doc, "p", "msg", t("osync.hoursFoot", { days: hours.days, last: last2 })));
-    } else box.append(h(doc, "p", "msg", t("osync.hoursNone")));
+      box.append(el(doc, "p", "msg", t("osync.hoursFoot", { days: hours.days, last: last2 })));
+    } else box.append(el(doc, "p", "msg", t("osync.hoursNone")));
     return box;
   }
   function askPtre(ptre, id, name) {
@@ -13303,10 +13233,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function ptrePanel(o, ptre, id, name) {
     const { doc, t, locale, store } = o;
-    const box = h(doc, "div", "ptre");
-    const frames = h(doc, "div", "chips");
+    const box = el(doc, "div", "ptre");
+    const frames = el(doc, "div", "chips");
     for (const f of PTRE_FRAMES) {
-      const c = h(doc, "button", "chip", t(`ptre.frame.${f}`));
+      const c = el(doc, "button", "chip", t(`ptre.frame.${f}`));
       c.type = "button";
       c.setAttribute("aria-pressed", String(f === ptreFrame));
       c.addEventListener("click", () => {
@@ -13319,13 +13249,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     box.append(frames);
     const answer = ptreAnswers.get(`${id}|${ptreFrame}`);
     if (!answer || answer === "loading") {
-      box.append(h(doc, "p", "msg", t("galaxy.loading")));
+      box.append(el(doc, "p", "msg", t("galaxy.loading")));
       return box;
     }
     const profile = ptreProfileUrl(ptre.host, ptre.lang, id);
-    const links = h(doc, "div", "links");
+    const links = el(doc, "div", "links");
     const link = (text, href) => {
-      const a = h(doc, "a", "", text);
+      const a = el(doc, "a", "", text);
       a.href = href;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
@@ -13333,31 +13263,31 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const { info } = answer;
     if (!info) {
-      box.append(h(doc, "p", "msg err", t("ptre.failed", { message: answer.message === "no-key" ? t("ptre.noKey") : answer.message === "server" ? t("ptre.noServer") : answer.message || "?" })));
+      box.append(el(doc, "p", "msg err", t("ptre.failed", { message: answer.message === "no-key" ? t("ptre.noKey") : answer.message === "server" ? t("ptre.noServer") : answer.message || "?" })));
       if (profile) link(t("ptre.profile"), profile);
       box.append(links);
       return box;
     }
-    box.append(h(doc, "span", "lbl", t("ptre.activity")));
+    box.append(el(doc, "span", "lbl", t("ptre.activity")));
     if (info.slots.length) {
       const busiest = info.max || Math.max(1, ...info.slots.map((s) => s.activity));
       const at = (i) => info.slots[Math.min(info.slots.length - 1, i)]?.label ?? "";
       box.append(...activityBars(doc, info.slots.map((s) => ({ activity: s.activity, ratio: s.activity / busiest, strength: s.checked / 100, tip: t("ptre.slot", { label: s.label, n: s.activity, pct: Math.round(s.checked) }) })), [at(0), at(Math.floor(info.slots.length / 2)), at(info.slots.length - 1)]));
-    } else box.append(h(doc, "p", "msg", t("ptre.noActivity")));
-    const best = h(doc, "div", "best");
+    } else box.append(el(doc, "p", "msg", t("ptre.noActivity")));
+    const best = el(doc, "div", "best");
     if (info.best) {
       const date = new Date(info.best.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" });
-      best.append(h(doc, "span", "lbl", t("ptre.best", { date })), h(doc, "b", "", t("ptre.bestFleet", { points: formatUnits(info.best.fleetPoints, locale) })));
-      const ships = h(doc, "div", "ships");
+      best.append(el(doc, "span", "lbl", t("ptre.best", { date })), el(doc, "b", "", t("ptre.bestFleet", { points: formatUnits(info.best.fleetPoints, locale) })));
+      const ships = el(doc, "div", "ships");
       const known = store.get(SHIPS_INFO_KEY, {});
       for (const [ship, n] of Object.entries(info.best.ships).sort((a, b) => Number(a[0]) - Number(b[0]))) {
-        const s = h(doc, "span", "", `${shipName(Number(ship), known, t)} `);
-        s.append(h(doc, "b", "mono", formatUnits(n, locale)));
+        const s = el(doc, "span", "", `${shipName(Number(ship), known, t)} `);
+        s.append(el(doc, "b", "mono", formatUnits(n, locale)));
         ships.append(s);
       }
       if (ships.childElementCount) best.append(ships);
       if (info.best.link) link(t("ptre.report"), info.best.link);
-    } else best.append(h(doc, "p", "msg", t("ptre.noBest")));
+    } else best.append(el(doc, "p", "msg", t("ptre.noBest")));
     box.append(best);
     if (profile) link(t("ptre.profile"), profile);
     if (links.childElementCount) box.append(links);
@@ -13365,10 +13295,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function osyncSyncBar(o) {
     const { doc, t, store } = o;
-    const bar = h(doc, "div", "psync");
-    const b = h(doc, "button");
+    const bar = el(doc, "div", "psync");
+    const b = el(doc, "button");
     b.type = "button";
-    b.append(icon(doc, "swap", 13), h(doc, "span", "", t("osync.targetsSync")));
+    b.append(icon(doc, "swap", 13), el(doc, "span", "", t("osync.targetsSync")));
     b.title = t("osync.targetsSyncHint");
     if (osyncSync?.busy) b.setAttribute("aria-busy", "true");
     b.addEventListener("click", () => {
@@ -13389,7 +13319,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     });
     bar.append(b);
     if (osyncSync && !osyncSync.busy) {
-      const m = h(doc, "span", `msg${osyncSync.ok ? "" : " err"}`, osyncSync.text);
+      const m = el(doc, "span", `msg${osyncSync.ok ? "" : " err"}`, osyncSync.text);
       m.setAttribute("role", "status");
       bar.append(m);
     }
@@ -13397,10 +13327,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function ptreSyncBar(o, ptre) {
     const { doc, t, store } = o;
-    const bar = h(doc, "div", "psync");
-    const b = h(doc, "button");
+    const bar = el(doc, "div", "psync");
+    const b = el(doc, "button");
     b.type = "button";
-    b.append(icon(doc, "swap", 13), h(doc, "span", "", t("ptre.sync")));
+    b.append(icon(doc, "swap", 13), el(doc, "span", "", t("ptre.sync")));
     b.title = t("ptre.syncHint");
     if (ptreSync?.busy) b.setAttribute("aria-busy", "true");
     b.addEventListener("click", () => {
@@ -13419,13 +13349,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         refreshSide();
       });
     });
-    const manage = h(doc, "a", "", t("ptre.manage"));
+    const manage = el(doc, "a", "", t("ptre.manage"));
     manage.href = PTRE_TARGETS_PAGE;
     manage.target = "_blank";
     manage.rel = "noopener noreferrer";
     bar.append(b, manage);
     if (ptreSync && !ptreSync.busy) {
-      const m = h(doc, "span", `msg${ptreSync.ok ? "" : " err"}`, ptreSync.text);
+      const m = el(doc, "span", `msg${ptreSync.ok ? "" : " err"}`, ptreSync.text);
       m.setAttribute("role", "status");
       bar.append(m);
     }
@@ -13464,19 +13394,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     return { players: players.size, inactive: inactive.size, longInactive: longInactive.size, vacation: vacation.size, moons, debris, fields, deep: s.deepDebris ? debrisTotal(s.deepDebris) : 0 };
   }
-  function el4(doc, tag, cls = "", text = "") {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  }
   var isOurs = (n) => n.nodeType === 1 && (/(^|\s)fut-/.test(n.getAttribute("class") ?? "") || !!n.closest('.fut-mk, [class*="fut-g-"]'));
   function watchGalaxy(o) {
     const { doc } = o;
     const component = doc.getElementById("galaxycomponent") ?? doc.getElementById("galaxyContent")?.parentElement;
     if (!component || !doc.defaultView) return;
     if (!doc.getElementById("fut-galaxy-css")) {
-      const style = el4(doc, "style");
+      const style = el(doc, "style");
       style.id = "fut-galaxy-css";
       style.textContent = GALAXY_CSS;
       doc.head.append(style);
@@ -13561,7 +13485,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const { doc, store, t, locale } = o;
     const s = readGalaxy(doc);
     if (!s) return;
-    const marks = loadMarks(store.get(MARKS_KEY, null));
     const redraw = () => decorate(o, content);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     hideDebrisTip(doc);
@@ -13569,7 +13492,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const value = (d, cls = "", box = null) => {
       const total2 = debrisTotal(d);
       const recycle = recycleLink(box);
-      const v = el4(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
+      const v = el(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
       v.title = total2.toLocaleString(locale);
       if (recycle) {
         const action = (recycle.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -13620,7 +13543,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       if (playerCell && r.playerId && r.rank && !playerCell.querySelector(".fut-g-rank")) {
         const id = r.playerId;
-        const badge = el4(doc, "a", "fut-g-rank", `#${r.rank.toLocaleString(locale)}`);
+        const badge = el(doc, "a", "fut-g-rank", `#${r.rank.toLocaleString(locale)}`);
         badge.href = highscoreHref(id, r.rank);
         badge.setAttribute("aria-label", `${t("galaxy.rankTitle", { name: r.playerName })} · ${t("galaxy.rankOpen")}`);
         attachPlayerCard(o, badge, id, r.playerName);
@@ -13643,18 +13566,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function debrisTip(o, anchor, d, recyclers, hint) {
     const { doc, t, locale } = o;
     hideDebrisTip(doc);
-    const tip = el4(doc, "div");
+    const tip = el(doc, "div");
     tip.id = DEBRIS_TIP;
     tip.setAttribute("role", "tooltip");
-    const list = el4(doc, "dl");
+    const list = el(doc, "dl");
     for (const key2 of ["metal", "crystal", "deuterium"]) {
-      const row3 = el4(doc, "div", key2);
-      row3.append(el4(doc, "dt", "", t(`res.${key2}`)), el4(doc, "dd", "", groupInt(d[key2], locale)));
+      const row3 = el(doc, "div", key2);
+      row3.append(el(doc, "dt", "", t(`res.${key2}`)), el(doc, "dd", "", groupInt(d[key2], locale)));
       list.append(row3);
     }
     tip.append(list);
-    if (recyclers) tip.append(el4(doc, "p", "need", recyclers));
-    tip.append(el4(doc, "p", "hint", hint));
+    if (recyclers) tip.append(el(doc, "p", "need", recyclers));
+    tip.append(el(doc, "p", "hint", hint));
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
     const vw = doc.defaultView?.innerWidth ?? 1200;
@@ -13670,9 +13593,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const { doc, t, locale } = o;
     const BIG = o.store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     const sum = systemSummary(s, o.ownPlanetIds);
-    const bar = el4(doc, "div", "fut-g-bar");
+    const bar = el(doc, "div", "fut-g-bar");
     bar.id = "fut-galaxy-bar";
-    const part = (cls, text) => bar.append(el4(doc, "span", cls, text));
+    const part = (cls, text) => bar.append(el(doc, "span", cls, text));
     part("", t("galaxy.players", { count: sum.players }));
     part("fut-g-inact", t("galaxy.inactive", { count: sum.inactive }) + (sum.longInactive ? ` (${t("galaxy.longInactive", { count: sum.longInactive })})` : ""));
     part("fut-g-vac", t("galaxy.vacation", { count: sum.vacation }));
@@ -13744,12 +13667,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
-  function el5(doc, tag, cls = "", text) {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== void 0) n.textContent = text;
-    return n;
-  }
   function renderDock(o) {
     const { doc, t } = o;
     doc.getElementById(DOCK_ID)?.remove();
@@ -13757,16 +13674,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const home = menu ?? doc.getElementById("myPlanets");
     if (!home) return;
     if (!doc.getElementById(STYLE_ID)) {
-      const style = el5(doc, "style");
+      const style = el(doc, "style");
       style.id = STYLE_ID;
       style.textContent = CSS6;
       doc.head.append(style);
     }
-    const dock = el5(doc, "div");
+    const dock = el(doc, "div");
     dock.id = DOCK_ID;
     const fmt = (n) => formatUnits(n, o.locale);
     const button3 = (cls, title, onClick) => {
-      const b = el5(doc, "button", cls);
+      const b = el(doc, "button", cls);
       b.type = "button";
       b.title = title;
       b.addEventListener("click", (e) => {
@@ -13777,18 +13694,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const head = (glyph2, name, title, onClick, count2 = "") => {
       const b = button3("head", title, onClick);
-      b.append(icon(doc, glyph2, 14), el5(doc, "b", "", name));
-      if (count2) b.append(el5(doc, "span", "n", count2));
+      b.append(icon(doc, glyph2, 14), el(doc, "b", "", name));
+      if (count2) b.append(el(doc, "span", "n", count2));
       return b;
     };
     const { today, yesterday, prefs } = o.journal;
-    const journal = el5(doc, "section", "card");
+    const journal = el(doc, "section", "card");
     journal.append(head("chart", t("dock.journal"), t("exp.title"), o.onOpenJournal, today.count ? String(today.count) : ""));
     const signed = (n) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
     const seen2 = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
     const line = (label, value, any) => {
-      const row3 = el5(doc, "span", "row");
-      row3.append(el5(doc, "span", "k", label), el5(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
+      const row3 = el(doc, "span", "row");
+      row3.append(el(doc, "span", "k", label), el(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
       return row3;
     };
     const day = (cls, label, d) => {
@@ -13800,18 +13717,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
     const todayDay = day("today", t("dock.today"), today);
     if (prefs.view === "sources" && prefs.sources.length > 1) {
-      const src = el5(doc, "span", "src");
+      const src = el(doc, "span", "src");
       for (const k of prefs.sources) src.append(line(t(SOURCE_LABEL[k]), today[k].msu, seen2(today, k)));
       todayDay.b.append(src);
     }
     if (prefs.res !== "off" && prefs.sources.some((k) => seen2(today, k))) {
-      const res = el5(doc, "span", prefs.res === "rows" ? "res rows" : "res");
+      const res = el(doc, "span", prefs.res === "rows" ? "res rows" : "res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         const v = todayDay.sum.res[k];
-        const cell = el5(doc, "span");
+        const cell = el(doc, "span");
         cell.title = `${t(`res.${k}`)}: ${signed(v)}`;
         cell.style.setProperty("--rc", RES_COLORS[k]);
-        cell.append(el5(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el5(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
+        cell.append(el(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
         res.append(cell);
       }
       todayDay.b.append(res);
@@ -13819,17 +13736,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     journal.append(todayDay.b);
     if (prefs.view === "standard") journal.append(day("yesterday", t("exp.period.yesterday"), yesterday).b);
     const players = Object.values(o.marks.players);
-    const targets = el5(doc, "section", "card");
+    const targets = el(doc, "section", "card");
     targets.append(head("target", t("bar.targets"), t("bar.targetsHint"), () => o.onOpenTargets(), String(players.length || "")));
-    if (!players.length) targets.append(el5(doc, "p", "hint", t("dock.targetsEmpty")));
-    const flags = el5(doc, "div", "flags");
+    if (!players.length) targets.append(el(doc, "p", "hint", t("dock.targetsEmpty")));
+    const flags = el(doc, "div", "flags");
     for (const f of FLAGS) {
       const n = players.filter((p) => p.flag === f).length;
       if (!n) continue;
       const b = button3("flag", `${t(`mark.flag.${f}`)}: ${n}`, () => o.onOpenTargets({ flagTab: f }));
       b.style.color = FLAG_COLORS[f];
       b.setAttribute("aria-label", `${t(`mark.flag.${f}`)}: ${n}`);
-      b.append(markIcon(doc, f, 13), el5(doc, "i", "", String(n)));
+      b.append(markIcon(doc, f, 13), el(doc, "i", "", String(n)));
       flags.append(b);
     }
     if (flags.childElementCount) targets.append(flags);
@@ -14066,7 +13983,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
   var orionState = () => ({ q: "", mode: "", kind: "", stars: "", status: "", sort: "date", desc: true, focus: null, armed: null });
-  function h2(tag, cls = "", text) {
+  function h(tag, cls = "", text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
@@ -14095,7 +14012,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function orionData(doc, store, locale, now) {
     const archive = loadOrion(store);
-    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el10) => /\d+:\d+:\d+/.exec(el10.textContent ?? "")?.[0] ?? ""));
+    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el4) => /\d+:\d+:\d+/.exec(el4.textContent ?? "")?.[0] ?? ""));
     return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
   }
   function orionValues(doc, store, locale, now) {
@@ -14120,7 +14037,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
     const { archive, events, shipOf } = orionData(c.doc, c.store, locale, now);
     const out = [];
-    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h2("p", "empty", t("orion.empty"))];
+    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h("p", "empty", t("orion.empty"))];
     const [pFrom, pTo] = periodRange(period, now);
     const single = period === "today" || period === "yesterday";
     const starts = [];
@@ -14144,19 +14061,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const tot = orionTotals(inRange(events, from, to), shipOf);
     const net = balance(tot);
-    const hero = h2("div", "card hero");
-    const top = h2("div", "hero-top");
-    const main2 = h2("div", "hero-net");
-    main2.append(h2("span", "hero-k", `${t("orion.balance")} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
-    const big = h2("b", `hero-v${net < 0 ? " neg" : ""}`, sign(net));
-    big.append(h2("small", "", "MSU"));
+    const hero = h("div", "card hero");
+    const top = h("div", "hero-top");
+    const main2 = h("div", "hero-net");
+    main2.append(h("span", "hero-k", `${t("orion.balance")} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
+    const big = h("b", `hero-v${net < 0 ? " neg" : ""}`, sign(net));
+    big.append(h("small", "", "MSU"));
     main2.title = t("orion.balanceHint");
     main2.append(big);
     const part = (k, value, note, neg = false) => {
-      const p = h2("div", "hero-part");
-      const v = h2("b", `hero-pv${neg && value ? " neg" : ""}`, `${neg && value ? "−" : ""}${fmt(value)}`);
-      v.append(h2("small", "", "MSU"));
-      p.append(h2("span", "hero-k", k), v, h2("span", "hero-note", note));
+      const p = h("div", "hero-part");
+      const v = h("b", `hero-pv${neg && value ? " neg" : ""}`, `${neg && value ? "−" : ""}${fmt(value)}`);
+      v.append(h("small", "", "MSU"));
+      p.append(h("span", "hero-k", k), v, h("span", "hero-note", note));
       return p;
     };
     top.append(
@@ -14165,17 +14082,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       part(t("orion.shipsGot"), tot.gotMsu, `${fmt(tot.gotN)} ${t("orion.shipsN")}`),
       part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, `${t("orion.lost")} ${fmt(tot.lostMsu)} (${fmt(tot.lostN)}, ${tot.battles} ${t("orion.battlesN")}) · ${t("orion.fuel")} ${fmt(tot.fuel)} D`, true)
     );
-    const strip = h2("p", "hero-sub");
+    const strip = h("p", "hero-sub");
     strip.append(
-      h2("b", "", String(tot.collections)),
+      h("b", "", String(tot.collections)),
       ` ${t("orion.collectionsN")} · `,
-      h2("b", "", String(tot.waves)),
+      h("b", "", String(tot.waves)),
       ` ${t("orion.wavesN")} · ${t("orion.lithiumNet")} `,
-      h2("b", "", fmt(tot.paid - tot.back)),
+      h("b", "", fmt(tot.paid - tot.back)),
       ` (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`
     );
     const spent = tot.paid - tot.back;
-    if (spent > 0) strip.append(" · ", h2("b", "", `×${times(tot, locale)}`), ` ${t("orion.unitX")}`);
+    if (spent > 0) strip.append(" · ", h("b", "", `×${times(tot, locale)}`), ` ${t("orion.unitX")}`);
     hero.append(top, strip);
     out.push(hero);
     const cols = starts.map((s, i) => {
@@ -14187,21 +14104,21 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const H = 165;
     const upH = maxUp + maxDown ? Math.max(30, Math.round(H * maxUp / (maxUp + maxDown))) : H;
     const downH = Math.max(0, H - upH);
-    const card = h2("div", "card");
-    const head = h2("div", "card-head");
-    head.append(h2("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+    const card = h("div", "card");
+    const head = h("div", "card-head");
+    head.append(h("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
     if (state.focus !== null) {
-      const all3 = h2("button", "act ghost", t("exp.focusAll"));
+      const all3 = h("button", "act ghost", t("exp.focusAll"));
       all3.addEventListener("click", () => {
         state.focus = null;
         c.redraw();
       });
       head.append(all3);
     }
-    const legend = h2("div", "olegend");
+    const legend = h("div", "olegend");
     const key2 = (color, text) => {
-      const s = h2("span");
-      const sw = h2("i");
+      const s = h("span");
+      const sw = h("i");
       sw.style.background = color;
       s.append(sw, text);
       legend.append(s);
@@ -14209,28 +14126,28 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     key2(CHART_COLORS.up, t("orion.legendUp"));
     key2(CHART_COLORS.down, t("orion.legendDown"));
     card.append(head, legend);
-    const chart = h2("div", `och${cols.length > 14 ? " dense" : ""}`);
+    const chart = h("div", `och${cols.length > 14 ? " dense" : ""}`);
     chart.style.setProperty("--n", String(cols.length));
     chart.style.setProperty("--up", `${upH}px`);
     chart.style.setProperty("--down", `${downH}px`);
     for (const col of cols) {
-      const b = h2("button", `col${state.focus === col.s ? " on" : ""}`);
+      const b = h("button", `col${state.focus === col.s ? " on" : ""}`);
       b.type = "button";
       b.setAttribute("aria-pressed", String(state.focus === col.s));
       b.title = [label(col.s, false), `${t("orion.rewardsK")}: ${fmt(col.x.gain)} MSU`, `${t("orion.shipsGot")}: ${fmt(col.x.gotMsu)} MSU`, `${t("orion.lost")}: ${fmt(col.x.lostMsu)} MSU`, `${t("orion.fuel")}: ${fmt(col.x.fuel)} D`, `${t("orion.balance")}: ${sign(balance(col.x))} MSU`].join("\n");
-      const up = h2("span", "up");
-      const down = h2("span", "down");
+      const up = h("span", "up");
+      const down = h("span", "down");
       if (col.up > 0) {
-        const i = h2("i");
+        const i = h("i");
         i.style.height = `${Math.max(2, Math.round(upH * col.up / (maxUp || 1)))}px`;
         up.append(i);
       }
       if (col.down > 0) {
-        const i = h2("i");
+        const i = h("i");
         i.style.height = `${Math.max(2, Math.round(downH * col.down / (maxDown || 1)))}px`;
         down.append(i);
       }
-      b.append(h2("span", "tot", cols.length <= 14 && (col.up || col.down) ? sign(balance(col.x)) : ""), up, down, h2("span", "lbl", label(col.s, true)));
+      b.append(h("span", "tot", cols.length <= 14 && (col.up || col.down) ? sign(balance(col.x)) : ""), up, down, h("span", "lbl", label(col.s, true)));
       b.addEventListener("click", () => {
         state.focus = state.focus === col.s ? null : col.s;
         c.redraw();
@@ -14251,23 +14168,23 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const rate = (x) => (x.gain + x.gotMsu) / (x.paid - x.back);
       types.sort((a, b) => rate(b.x) - rate(a.x));
       const top2 = rate(types[0].x) || 1;
-      const card2 = h2("div", "card");
-      const head2 = h2("div", "card-head");
-      const title = h2("h3", "", t("orion.byType"));
+      const card2 = h("div", "card");
+      const head2 = h("div", "card-head");
+      const title = h("h3", "", t("orion.byType"));
       title.title = t("orion.byTypeHint");
       head2.append(title);
       card2.append(head2);
-      const list = h2("div", "otypes");
+      const list = h("div", "otypes");
       for (const r of types) {
         const n = balance(r.x);
-        const bar = h2("span", "obar");
-        const track2 = h2("span");
-        const fill = h2("i");
+        const bar = h("span", "obar");
+        const track2 = h("span");
+        const fill = h("i");
         fill.style.width = `${Math.max(2, Math.round(rate(r.x) / top2 * 100))}%`;
         track2.append(fill);
-        bar.append(track2, h2("b", "", `×${times(r.x, locale)}`));
+        bar.append(track2, h("b", "", `×${times(r.x, locale)}`));
         bar.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
-        list.append(h2("span", "on", r.name), h2("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar, h2("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
+        list.append(h("span", "on", r.name), h("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar, h("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
       }
       card2.append(list);
       out.push(card2);
@@ -14275,14 +14192,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const got = Object.entries(tot.got);
     const lost = Object.entries(tot.lost);
     if (got.length || lost.length || tot.other.length) {
-      const two = h2("div", "two");
-      const a = h2("div", "card");
-      a.append(h2("h3", "", t("orion.shipsGot")));
-      a.append(got.length ? c.shipGrid(got, false) : h2("p", "empty", t("exp.noneHere")));
-      if (tot.other.length) a.append(h2("p", "oother", `${t("orion.other")}: ${otherSummary(tot.other, locale)}`));
-      const b = h2("div", "card");
-      b.append(h2("h3", "", t("orion.lost")));
-      b.append(lost.length ? c.shipGrid(lost, true) : h2("p", "empty", t("exp.noneHere")));
+      const two = h("div", "two");
+      const a = h("div", "card");
+      a.append(h("h3", "", t("orion.shipsGot")));
+      a.append(got.length ? c.shipGrid(got, false) : h("p", "empty", t("exp.noneHere")));
+      if (tot.other.length) a.append(h("p", "oother", `${t("orion.other")}: ${otherSummary(tot.other, locale)}`));
+      const b = h("div", "card");
+      b.append(h("h3", "", t("orion.lost")));
+      b.append(lost.length ? c.shipGrid(lost, true) : h("p", "empty", t("exp.noneHere")));
       two.append(a, b);
       out.push(two);
     }
@@ -14298,17 +14215,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       { k: "level", label: t("orion.col.level"), num: true, v: (r) => r.level, show: (r) => r.level ? String(r.level) : "" },
       { k: "stars", label: t("orion.col.stars"), num: true, v: (r) => r.stars, show: (r) => {
         if (!r.stars) return "";
-        const s = h2("span", "ostars", String(r.stars));
+        const s = h("span", "ostars", String(r.stars));
         s.append(icon(document, "star", 11));
         return s;
       } },
       // Mode and type in one cell, two badges: «PvP» and the type cut short (full in the tooltip).
       { k: "kind", label: t("orion.col.kind"), v: (r) => `${r.mode} ${r.kind}`, show: (r) => {
         if (!r.mode && !r.kind) return "";
-        const cell = h2("span", "otype");
-        if (r.mode) cell.append(h2("span", `otag ${r.mode.toLowerCase()}`, r.mode));
+        const cell = h("span", "otype");
+        if (r.mode) cell.append(h("span", `otag ${r.mode.toLowerCase()}`, r.mode));
         if (r.kind) {
-          const k = h2("span", "otag", kindShort(r.kind));
+          const k = h("span", "otag", kindShort(r.kind));
           k.title = r.kind;
           cell.append(k);
         }
@@ -14316,7 +14233,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       } },
       { k: "wave", label: t("orion.col.waves"), num: true, v: (r) => r.wave, show: (r) => r.waves ? `${r.wave}/${r.waves}` : "" },
       { k: "status", label: t("orion.col.status"), v: (r) => r.status, show: (r) => {
-        const s = h2("span", `ost ost-${r.status}`);
+        const s = h("span", `ost ost-${r.status}`);
         const word = t(`orion.status.${r.status}`);
         s.title = word;
         s.setAttribute("role", "img");
@@ -14333,7 +14250,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       { k: "lost", label: t("orion.lost"), num: true, v: (r) => r.x.lostMsu, show: (r) => r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : "" },
       { k: "net", label: t("orion.balance"), num: true, v: (r) => balance(r.x), show: (r) => {
         const n = balance(r.x);
-        return r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu ? h2("span", n < 0 ? "neg" : "", sign(n)) : "";
+        return r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu ? h("span", n < 0 ? "neg" : "", sign(n)) : "";
       } },
       { k: "other", label: t("orion.other"), v: (r) => otherSummary(r.x.other, locale), show: (r) => otherSummary(r.x.other, locale) }
     ];
@@ -14344,10 +14261,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
       return state.desc ? -d : d;
     });
-    const tcard = h2("div", "card");
-    tcard.append(h2("h3", "", `${t("orion.anomalies")} · ${rows.length}`));
-    const filters = h2("div", "ofilters");
-    const search = h2("input");
+    const tcard = h("div", "card");
+    tcard.append(h("h3", "", `${t("orion.anomalies")} · ${rows.length}`));
+    const filters = h("div", "ofilters");
+    const search = h("input");
     search.type = "search";
     search.placeholder = t("orion.search");
     search.value = state.q;
@@ -14357,10 +14274,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     });
     filters.append(search);
     const select = (k, values, text = (v) => v) => {
-      const l = h2("label", "", `${t(`orion.col.${k}`)} `);
-      const s = h2("select");
+      const l = h("label", "", `${t(`orion.col.${k}`)} `);
+      const s = h("select");
       for (const v of ["", ...[...new Set(values.filter(Boolean))].sort()]) {
-        const opt = h2("option", "", v ? text(v) : t("orion.all"));
+        const opt = h("option", "", v ? text(v) : t("orion.all"));
         opt.value = v;
         opt.selected = v === state[k];
         s.append(opt);
@@ -14376,16 +14293,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     select("kind", all2.map((e) => e.kind));
     select("stars", all2.map((e) => e.stars ? String(e.stars) : ""));
     select("status", ["running", "collected", "expired"], (v) => t(`orion.status.${v}`));
-    filters.append(h2("span", "", t("orion.rowsHint")));
+    filters.append(h("span", "", t("orion.rowsHint")));
     tcard.append(filters);
-    if (!rows.length) tcard.append(h2("p", "empty", t("orion.noneInPeriod")));
+    if (!rows.length) tcard.append(h("p", "empty", t("orion.noneInPeriod")));
     else {
-      const scroll = h2("div", "scroll");
-      const table = h2("table", "otable");
+      const scroll = h("div", "scroll");
+      const table = h("table", "otable");
       const cols2 = COLS2.filter((col) => rows.some((r) => col.show(r) !== ""));
-      const hr = h2("tr");
+      const hr = h("tr");
       for (const col of cols2) {
-        const th = h2("th", col.num ? "num" : "", `${col.label}${state.sort === col.k ? state.desc ? " ▾" : " ▴" : ""}`);
+        const th = h("th", col.num ? "num" : "", `${col.label}${state.sort === col.k ? state.desc ? " ▾" : " ▴" : ""}`);
         th.addEventListener("click", () => {
           state.desc = state.sort === col.k ? !state.desc : !!col.num;
           state.sort = col.k;
@@ -14393,23 +14310,23 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         });
         hr.append(th);
       }
-      hr.append(h2("th"));
+      hr.append(h("th"));
       table.append(hr);
       for (const r of rows) {
-        const tr = h2("tr");
+        const tr = h("tr");
         if (r.name) tr.title = r.name;
         else if (r.inferred) tr.title = t("orion.inferred");
         for (const col of cols2) {
-          const td2 = h2("td", col.num ? "num" : "");
+          const td2 = h("td", col.num ? "num" : "");
           td2.append(col.show(r));
           tr.append(td2);
         }
         if (r.inferred) {
-          tr.append(h2("td"));
+          tr.append(h("td"));
           table.append(tr);
           continue;
         }
-        const del = h2("button", `odel${state.armed === r.id ? " armed" : ""}`, state.armed === r.id ? t("orion.delConfirm") : void 0);
+        const del = h("button", `odel${state.armed === r.id ? " armed" : ""}`, state.armed === r.id ? t("orion.delConfirm") : void 0);
         if (state.armed !== r.id) del.append(icon(document, "close", 12));
         del.type = "button";
         del.title = t("orion.del");
@@ -14425,7 +14342,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
           c.store.set(ARCHIVE_KEY, { ...a, entries });
           c.redraw();
         });
-        const td = h2("td");
+        const td = h("td");
         td.append(del);
         tr.append(td);
         table.append(tr);
@@ -14521,18 +14438,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     doc.getElementById(PING_ID)?.remove();
     if (!timing) return null;
     const clock2 = doc.querySelector(".OGameClock");
-    const el10 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
-    el10.id = PING_ID;
-    el10.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
-    el10.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
-    el10.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
-    if (clock2) clock2.after(el10);
+    const el4 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
+    el4.id = PING_ID;
+    el4.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
+    el4.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
+    el4.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
+    if (clock2) clock2.after(el4);
     else {
       const row3 = doc.querySelector("#siteFooter .content .fright");
       if (!row3) return null;
-      row3.append(doc.createTextNode("|"), el10);
+      row3.append(doc.createTextNode("|"), el4);
     }
-    return el10;
+    return el4;
   }
   function showPing(doc, t, locale) {
     const win2 = doc.defaultView;
@@ -15051,19 +14968,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 
   // src/core/body-picker.ts
   function bodyPicker(doc, o) {
-    const h8 = (tag, cls = "", text) => {
+    const h5 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     const name = (b) => `${b.name}${b.moon ? ` (${o.moonWord})` : ""} [${b.coords}]`;
-    const wrap = h8("div", "bpick");
-    const button3 = h8("button", "bpick-btn");
+    const wrap = h5("div", "bpick");
+    const button3 = h5("button", "bpick-btn");
     button3.type = "button";
     button3.setAttribute("aria-haspopup", "listbox");
     button3.setAttribute("aria-expanded", "false");
-    const menu = h8("div", o.align === "left" ? "bmenu left" : "bmenu");
+    const menu = h5("div", o.align === "left" ? "bmenu left" : "bmenu");
     menu.setAttribute("role", "listbox");
     menu.hidden = true;
     let current3 = o.current;
@@ -15072,8 +14989,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       button3.replaceChildren();
       button3.setAttribute("aria-label", b ? name(b) : o.label);
       if (b?.moon) button3.append(icon(doc, "moon", 13));
-      if (b) button3.append(h8("b", "", b.name), h8("small", "mono", b.coords));
-      else button3.append(h8("b", "none", o.none ?? o.label));
+      if (b) button3.append(h5("b", "", b.name), h5("small", "mono", b.coords));
+      else button3.append(h5("b", "none", o.none ?? o.label));
       button3.append(icon(doc, "chevron", 14));
     };
     const set2 = (open2) => {
@@ -15090,8 +15007,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       o.onPick(id);
     };
     const cell = (b) => {
-      if (!b) return h8("span");
-      const item = h8("button", `${b.moon ? "moon" : "planet"}${b.id === current3 ? " on" : ""}`);
+      if (!b) return h5("span");
+      const item = h5("button", `${b.moon ? "moon" : "planet"}${b.id === current3 ? " on" : ""}`);
       item.type = "button";
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", String(b.id === current3));
@@ -15099,7 +15016,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (b.moon) {
         item.append(icon(doc, "moon", 14));
         item.title = name(b);
-      } else item.append(h8("span", "", b.name), h8("small", "mono", b.coords));
+      } else item.append(h5("span", "", b.name), h5("small", "mono", b.coords));
       item.disabled = o.enabled ? !o.enabled.has(b.id) : false;
       item.addEventListener("click", () => choose(b.id));
       return item;
@@ -15107,7 +15024,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const drawMenu = () => {
       menu.replaceChildren();
       if (o.none !== void 0) {
-        const clear = h8("button", `clear${current3 === null ? " on" : ""}`, o.none);
+        const clear = h5("button", `clear${current3 === null ? " on" : ""}`, o.none);
         clear.type = "button";
         clear.setAttribute("role", "option");
         clear.setAttribute("aria-selected", String(current3 === null));
@@ -15624,10 +15541,10 @@ ${face("Future Nunito", nunito_700_default)}`;
     for (const id of ids) {
       const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
       if (!cls) continue;
-      const el10 = doc.createElement("div");
-      el10.className = cls;
-      box.append(el10);
-      const cs = view2.getComputedStyle(el10);
+      const el4 = doc.createElement("div");
+      el4.className = cls;
+      box.append(el4);
+      const cs = view2.getComputedStyle(el4);
       const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
       const w = parseFloat(cs.width);
       const pos = cs.backgroundPosition;
@@ -16119,7 +16036,7 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-close, .fut-fresh-body, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
-  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: #0D1116;
+  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship};
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: ${themed("chip")};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
@@ -16384,7 +16301,6 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   var JOURNAL_CSS = `
 :host { --panel-w: 860px; }
 .kpi .value { font-size: 18px; font-family: var(--mono); }
-.kpi .detail { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar { display: flex; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); overflow: hidden; background: var(--surface); gap: 2px; }
 .bar span { display: block; height: 100%; min-width: 2px; }
 .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 12px; }
@@ -16681,7 +16597,7 @@ td.spark-cell { width: 90px; }
     const now = o.now?.() ?? Date.now();
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
-    const el10 = (tag, cls = "", text) => {
+    const el4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
@@ -16692,7 +16608,7 @@ td.spark-cell { width: 90px; }
       mountSpyPanel(o);
     };
     const iconButton3 = (cls, name, label, onClick) => {
-      const b = el10("button", `fut-sp-ib ${cls}`);
+      const b = el4("button", `fut-sp-ib ${cls}`);
       b.type = "button";
       b.title = label;
       b.setAttribute("aria-label", label);
@@ -16727,19 +16643,19 @@ td.spark-cell { width: 90px; }
     const grid2 = `22px ${view2.cols.map(width).join(" ")} ${sendTo ? 128 : 102}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-    const panel2 = el10("div", "fut-sp");
+    const panel2 = el4("div", "fut-sp");
     panel2.id = SPY_PANEL_ID;
-    const head = el10("div", "fut-sp-head");
-    const toggle = el10("button", "fut-sp-title");
+    const head = el4("div", "fut-sp-head");
+    const toggle = el4("button", "fut-sp-title");
     toggle.type = "button";
     toggle.dataset.focus = "title";
     toggle.setAttribute("aria-expanded", String(view2.open));
     const lootOf = (list2) => list2.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
-    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el10("b", "", t("spy.title")), el10("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
+    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el4("b", "", t("spy.title")), el4("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
     head.append(toggle);
     if (view2.open) {
-      const help = el10("span", "fut-sp-help");
+      const help = el4("span", "fut-sp-help");
       help.tabIndex = 0;
       help.title = t("spy.hint");
       help.setAttribute("role", "img");
@@ -16747,7 +16663,7 @@ td.spark-cell { width: 90px; }
       help.append(icon(doc, "help", 14));
       head.append(help);
       const chip2 = (id, text, pressed, next) => {
-        const b = el10("button", "fut-sp-chip", text);
+        const b = el4("button", "fut-sp-chip", text);
         b.type = "button";
         b.dataset.focus = id;
         b.setAttribute("aria-pressed", String(pressed));
@@ -16762,33 +16678,33 @@ td.spark-cell { width: 90px; }
     panel2.append(head);
     if (!view2.open) return panel2;
     if (!rows.length) {
-      panel2.append(el10("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
+      panel2.append(el4("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
       return panel2;
     }
-    const table = el10("div", "fut-sp-table");
+    const table = el4("div", "fut-sp-table");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("spy.title"));
     const line = (cls) => {
-      const r = el10("div", `fut-sp-row ${cls}`.trim());
+      const r = el4("div", `fut-sp-row ${cls}`.trim());
       r.setAttribute("role", "row");
       r.style.gridTemplateColumns = grid2;
       return r;
     };
     const cols = line("fut-sp-cols");
     const fixedHead = (text, label) => {
-      const c = el10("div", "fut-sp-c");
+      const c = el4("div", "fut-sp-c");
       c.setAttribute("role", "columnheader");
-      const s = el10("span", "fut-sp-h", text);
+      const s = el4("span", "fut-sp-h", text);
       s.setAttribute("aria-label", label);
       c.append(s);
       return c;
     };
     cols.append(fixedHead("#", t("spy.col.n")));
     for (const key2 of view2.cols) {
-      const cell = el10("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
+      const cell = el4("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
       cell.setAttribute("role", "columnheader");
       cell.setAttribute("aria-sort", view2.sort === key2 ? view2.desc ? "descending" : "ascending" : "none");
-      const b = el10("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
+      const b = el4("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
       b.type = "button";
       b.dataset.focus = `col-${key2}`;
       b.title = t("spy.colHint");
@@ -16822,7 +16738,7 @@ td.spark-cell { width: 90px; }
     }
     cols.append(fixedHead("", t("spy.col.actionsName")));
     table.append(cols);
-    const list = el10("div", "fut-sp-list");
+    const list = el4("div", "fut-sp-list");
     list.setAttribute("role", "rowgroup");
     rows.forEach((r, index) => {
       const e = r.entry;
@@ -16837,18 +16753,18 @@ td.spark-cell { width: 90px; }
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
       const cellOf = {
         age: () => {
-          const c = el10("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
+          const c = el4("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
           c.title = new Date(e.at).toLocaleString(locale);
           return c;
         },
         act: () => {
-          const c = el10("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
+          const c = el4("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
           c.title = e.activity === 0 ? t("msg.spy.active") : e.activity < 60 ? t("msg.spy.activity", { n: e.activity }) : t("msg.spy.inactive");
           return c;
         },
         coords: () => {
-          const c = el10("div", "fut-sp-c");
-          const gal = el10("a", "fut-sp-coords", e.coords);
+          const c = el4("div", "fut-sp-c");
+          const gal = el4("a", "fut-sp-coords", e.coords);
           gal.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           gal.title = t(e.moon ? "spy.moon" : "spy.planet");
           gal.prepend(icon(doc, e.moon ? "moon" : "planet", 11, "fut-sp-kind"));
@@ -16856,9 +16772,9 @@ td.spark-cell { width: 90px; }
           return c;
         },
         target: () => {
-          const c = el10("div", "fut-sp-c fut-sp-who");
-          const line1 = el10("span", "fut-sp-wholine");
-          const name = el10("a", "fut-sp-name overlay", e.playerName || "?");
+          const c = el4("div", "fut-sp-c fut-sp-who");
+          const line1 = el4("span", "fut-sp-wholine");
+          const name = el4("a", "fut-sp-name overlay", e.playerName || "?");
           name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
           name.dataset.overlayTitle = t("spy.report");
           const statuses = e.statuses.filter((x) => x !== "active").sort((a, b) => chipRank(a) - chipRank(b));
@@ -16866,9 +16782,9 @@ td.spark-cell { width: 90px; }
           if (e.shared) chips.push(t("spy.shared"));
           name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
           line1.append(name);
-          for (const st of statuses) line1.append(el10("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+          for (const st of statuses) line1.append(el4("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
           if (e.shared) {
-            const ally = el10("span", "fut-sp-st st-shared", t("spy.shared"));
+            const ally = el4("span", "fut-sp-st st-shared", t("spy.shared"));
             ally.title = t("spy.sharedHint");
             line1.append(ally);
           }
@@ -16876,7 +16792,7 @@ td.spark-cell { width: 90px; }
           return c;
         },
         loot: () => {
-          const c = el10("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
+          const c = el4("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
           c.title = t("spy.lootHint", {
             pct: Math.round(e.loot * 100),
             m: fmt(e.res.metal * e.loot),
@@ -16891,11 +16807,11 @@ td.spark-cell { width: 90px; }
         def: () => value(e.defValue, t("msg.spy.def"))
       };
       const value = (v, label) => {
-        const c = el10("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
+        const c = el4("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
         c.title = `${label}: ${v < 0 ? t("spy.hidden") : exact(v)}`;
         return c;
       };
-      const acts = el10("div", "fut-sp-c fut-sp-acts");
+      const acts = el4("div", "fut-sp-c fut-sp-acts");
       const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
         if (open2) expanded.delete(e.id);
         else expanded.add(e.id);
@@ -16911,10 +16827,10 @@ td.spark-cell { width: 90px; }
         const sword = iconButton3(`fut-sp-attack${raidState ? ` ${raidState}` : ""}`, "sword", raidText ? `${raidText} · ${hint}` : hint, () => {
           doc.location.assign(attackUrl(0, 203));
         });
-        if (raid?.going && raid.going > 1) sword.append(el10("span", "fut-sp-raidn", String(raid.going)));
+        if (raid?.going && raid.going > 1) sword.append(el4("span", "fut-sp-raidn", String(raid.going)));
         acts.append(sword);
       } else if (raidState) {
-        const mark3 = el10("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        const mark3 = el4("span", `fut-sp-ib fut-sp-attack ${raidState}`);
         mark3.title = raidText;
         mark3.setAttribute("role", "img");
         mark3.setAttribute("aria-label", raidText);
@@ -16966,41 +16882,41 @@ td.spark-cell { width: 90px; }
         (panel3?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
       }));
       acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
-      const n = el10("div", "fut-sp-c fut-sp-n", String(index + 1));
+      const n = el4("div", "fut-sp-c fut-sp-n", String(index + 1));
       const cells = [n, ...view2.cols.map((c) => cellOf[c]()), acts];
       for (const c of cells) c.setAttribute("role", "cell");
       row3.append(...cells);
       list.append(row3);
       if (open2) {
-        const det = el10("div", "fut-sp-waves");
+        const det = el4("div", "fut-sp-waves");
         det.id = `fut-sp-w-${index}`;
         det.setAttribute("role", "row");
-        const cell = el10("div");
+        const cell = el4("div");
         cell.setAttribute("role", "cell");
         cell.setAttribute("aria-colspan", String(view2.cols.length + 2));
         const waves = raidWaves(e.res.metal + e.res.crystal + e.res.deuterium, e.loot, 6);
-        const wgrid = el10("div", "fut-sp-wgrid");
-        wgrid.append(el10("span", "k"), ...waves.map((_, i) => el10("span", "h", t("spy.wave", { n: i + 1 }))));
-        wgrid.append(el10("span", "k", t("spy.col.loot")), ...waves.map((w) => el10("b", "", fmt(w))));
+        const wgrid = el4("div", "fut-sp-wgrid");
+        wgrid.append(el4("span", "k"), ...waves.map((_, i) => el4("span", "h", t("spy.wave", { n: i + 1 }))));
+        wgrid.append(el4("span", "k", t("spy.col.loot")), ...waves.map((w) => el4("b", "", fmt(w))));
         for (const id of [203, 202]) {
-          const label = el10("span", "k");
+          const label = el4("span", "k");
           label.append(shipIcon(doc, id, shipName(id, ships, t), "fut-msg-icon"), shipName(id, ships, t));
           wgrid.append(label);
           for (const [i, w] of waves.entries()) {
             const n2 = Math.ceil(w / cap(id));
             if (!from || n2 === 0) {
-              wgrid.append(el10("span", "cnt", n2.toLocaleString(locale)));
+              wgrid.append(el4("span", "cnt", n2.toLocaleString(locale)));
               continue;
             }
-            const a = el10("a", "cnt", n2.toLocaleString(locale));
+            const a = el4("a", "cnt", n2.toLocaleString(locale));
             a.href = attackUrl(n2, id);
             a.title = t("spy.waveHint", { n: i + 1, count: n2.toLocaleString(locale), ship: shipName(id, ships, t), name: baseName(from) });
             wgrid.append(a);
           }
         }
-        const res = el10("div", "fut-sp-wres");
-        res.append(el10("span", "k", t("spy.onPlanet")), el10("span", "", `M ${fmt(e.res.metal)}`), el10("span", "", `C ${fmt(e.res.crystal)}`), el10("span", "", `D ${fmt(e.res.deuterium)}`));
-        if (from) res.append(el10("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
+        const res = el4("div", "fut-sp-wres");
+        res.append(el4("span", "k", t("spy.onPlanet")), el4("span", "", `M ${fmt(e.res.metal)}`), el4("span", "", `C ${fmt(e.res.crystal)}`), el4("span", "", `D ${fmt(e.res.deuterium)}`));
+        if (from) res.append(el4("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
         cell.append(wgrid, res);
         det.append(cell);
         list.append(det);
@@ -17008,9 +16924,9 @@ td.spark-cell { width: 90px; }
     });
     table.append(list);
     const foot = line("fut-sp-foot");
-    foot.append(el10("div", "fut-sp-c"));
-    for (const key2 of view2.cols) foot.append(el10("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
-    foot.append(el10("div", "fut-sp-c"));
+    foot.append(el4("div", "fut-sp-c"));
+    for (const key2 of view2.cols) foot.append(el4("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
+    foot.append(el4("div", "fut-sp-c"));
     table.append(foot);
     panel2.append(table);
     return panel2;
@@ -17040,26 +16956,26 @@ td.spark-cell { width: 90px; }
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
     const ships = o.store.get(SHIPS_INFO_KEY, {});
-    const el10 = (tag, cls = "", text) => {
+    const el4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const panel2 = el10("section", "fut-fresh");
+    const panel2 = el4("section", "fut-fresh");
     panel2.id = FRESH_ID;
     panel2.setAttribute("aria-live", "polite");
     panel2.setAttribute("aria-label", t("fresh.title"));
     shown2.set(panel2, all2);
-    const timer2 = el10("div", "fut-fresh-timer");
-    const bar = el10("i");
+    const timer2 = el4("div", "fut-fresh-timer");
+    const bar = el4("i");
     bar.style.animationDuration = `${FRESH_MS}ms`;
     bar.addEventListener("animationend", () => panel2.remove());
     timer2.append(bar);
-    const head = el10("div", "fut-fresh-head");
-    head.append(el10("b", "", t("fresh.title")), el10("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el10("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
-    const close = el10("button", "fut-fresh-close");
+    const head = el4("div", "fut-fresh-head");
+    head.append(el4("b", "", t("fresh.title")), el4("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
+    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el4("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
+    const close = el4("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
@@ -17067,39 +16983,39 @@ td.spark-cell { width: 90px; }
     close.addEventListener("click", () => panel2.remove());
     head.append(close);
     panel2.append(timer2, head);
-    const body = el10("div", "fut-fresh-body");
-    const value = el10("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
-    if (s.netMsu) value.append(el10("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el10("small", "", "MSU"));
-    else value.append(el10("b", "fut-dash", "—"));
+    const body = el4("div", "fut-fresh-body");
+    const value = el4("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
+    if (s.netMsu) value.append(el4("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el4("small", "", "MSU"));
+    else value.append(el4("b", "fut-dash", "—"));
     value.title = `${exact(s.netMsu)} MSU`;
-    const main2 = el10("div", "fut-fresh-main");
+    const main2 = el4("div", "fut-fresh-main");
     body.append(value, main2);
     panel2.append(body);
-    const figs = el10("div", "fut-fresh-figs");
+    const figs = el4("div", "fut-fresh-figs");
     for (const [key2, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
       const v = s.res[key2];
       if (!v) continue;
-      const fig = el10("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
+      const fig = el4("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
       fig.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
       fig.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
       figs.append(fig);
     }
     if (s.artefacts) {
-      const fig = el10("span", "fut-r fut-r-art", exact(s.artefacts));
+      const fig = el4("span", "fut-r fut-r-art", exact(s.artefacts));
       fig.prepend(icon(doc, "gem", 15));
       fig.title = `${t("exp.artefacts")}: ${exact(s.artefacts)}`;
       figs.append(fig);
     }
-    if (s.lfXp) figs.append(el10("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
+    if (s.lfXp) figs.append(el4("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
     if (figs.childElementCount) main2.append(figs);
     const found = Object.entries(s.shipsFound);
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
-      const list = el10("div", "fut-fresh-ships");
+      const list = el4("div", "fut-fresh-ships");
       for (const [units3, isLost] of [[found, false], [lost, true]]) {
         for (const [id, n] of [...units3].sort((a, b) => Number(a[0]) - Number(b[0]))) {
           const name = shipName(Number(id), ships, t);
-          const tile2 = el10("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
+          const tile2 = el4("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
           tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           tile2.title = name;
           list.append(tile2);
@@ -17107,10 +17023,10 @@ td.spark-cell { width: 90px; }
       }
       main2.append(list);
     }
-    const outs = el10("div", "fut-fresh-outs");
+    const outs = el4("div", "fut-fresh-outs");
     for (const [k, n] of Object.entries(s.outcomes)) {
       if (!n || SELF_EVIDENT.has(k)) continue;
-      const out = el10("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
+      const out = el4("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
       out.prepend(icon(doc, OUTCOME_ICON[k] ?? "help", 14, "fut-out-ico"));
       out.title = t(`msg.out.${k}`);
       out.setAttribute("aria-label", `${t(`msg.out.${k}`)}: ${n}`);
@@ -17129,13 +17045,13 @@ td.spark-cell { width: 90px; }
   var FOREIGN_CHECK_MS = 4e3;
   var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
   function foreignTool(msg) {
-    for (const el10 of Array.from(msg.querySelectorAll("*"))) {
-      const ours2 = el10.closest('[class*="fut-"]');
+    for (const el4 of Array.from(msg.querySelectorAll("*"))) {
+      const ours2 = el4.closest('[class*="fut-"]');
       if (ours2 && ours2 !== msg && msg.contains(ours2)) continue;
-      if (el10.shadowRoot) return true;
-      if (Array.from(el10.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
-      const cls = typeof el10.className === "string" ? el10.className : el10.getAttribute("class") ?? "";
-      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el10.id)) return true;
+      if (el4.shadowRoot) return true;
+      if (Array.from(el4.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
+      const cls = typeof el4.className === "string" ? el4.className : el4.getAttribute("class") ?? "";
+      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el4.id)) return true;
     }
     return false;
   }
@@ -17203,21 +17119,15 @@ td.spark-cell { width: 90px; }
       store.set(PTRE_COUNTER_KEY, Object.fromEntries(Object.entries(all2).sort((a, b) => a[1] - b[1]).slice(-PTRE_COUNTER_MAX)));
     });
   }
-  function h3(doc, tag, cls = "", text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function summaryLine(doc, cls, o) {
     const { t, locale } = o;
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
-    const box = h3(doc, "div", `fut-msg ${cls}`);
-    const pillCell = h3(doc, "div", "fut-msg-pillcell");
-    const body = h3(doc, "div", "fut-msg-body");
-    const value = h3(doc, "div", "fut-msg-val");
-    const acts = h3(doc, "div", "fut-msg-acts");
+    const box = el(doc, "div", `fut-msg ${cls}`);
+    const pillCell = el(doc, "div", "fut-msg-pillcell");
+    const body = el(doc, "div", "fut-msg-body");
+    const value = el(doc, "div", "fut-msg-val");
+    const acts = el(doc, "div", "fut-msg-acts");
     box.append(pillCell, body, value, acts);
     return {
       box,
@@ -17225,7 +17135,7 @@ td.spark-cell { width: 90px; }
       /** The outcome pill; `size` 0 huge, 1 big, 2 normal (brighter = bigger find). */
       /** The report's word in its colour; with `ico`, a drawn symbol (core/icons) in place of the dot. */
       pill(text, tone, title, ico) {
-        const p = h3(doc, "span", `fut-pill fut-out-${tone}${ico ? " fut-pill-ico" : ""}`, text);
+        const p = el(doc, "span", `fut-pill fut-out-${tone}${ico ? " fut-pill-ico" : ""}`, text);
         if (ico) p.prepend(icon(doc, ico, 14, "fut-out-ico"));
         if (title) p.title = title;
         pillCell.append(p);
@@ -17239,7 +17149,7 @@ td.spark-cell { width: 90px; }
           const v = (r[key2] ?? 0) * sign;
           if (!v) continue;
           any = true;
-          const s = h3(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
+          const s = el(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
           s.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
           s.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
           s.dataset.l = t(`msg.res.${key2}`);
@@ -17253,7 +17163,7 @@ td.spark-cell { width: 90px; }
         for (const [id, n] of Object.entries(units3).sort((a, b) => Number(a[0]) - Number(b[0]))) {
           if (!n) continue;
           const name = shipName(Number(id), o.ships, t);
-          const s = h3(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
+          const s = el(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
           s.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           s.title = name;
           s.dataset.l = name;
@@ -17262,7 +17172,7 @@ td.spark-cell { width: 90px; }
       },
       /** A short labelled fact ("Difesa 876M"); `tone` warn / neg / muted. */
       note(text, tone = "", title, label) {
-        const s = h3(doc, "span", `fut-note${tone ? ` fut-${tone}` : ""}`, text);
+        const s = el(doc, "span", `fut-note${tone ? ` fut-${tone}` : ""}`, text);
         if (title) s.title = title;
         if (label) s.dataset.l = label;
         body.append(s);
@@ -17270,17 +17180,17 @@ td.spark-cell { width: 90px; }
       },
       /** An amount that is not MSU (dark matter), in the value column with its own unit. */
       amount(n, unit, cls2, title) {
-        value.replaceChildren(h3(doc, "b", cls2, `+${fmt(n)}`), h3(doc, "small", "", unit));
+        value.replaceChildren(el(doc, "b", cls2, `+${fmt(n)}`), el(doc, "small", "", unit));
         value.title = `${exact(n)} ${title}`;
       },
       /** The value in MSU, or a dash when the report carries nothing. */
       value(msuValue, title = t("msg.msuHint")) {
         value.replaceChildren();
         if (!msuValue) {
-          value.append(h3(doc, "span", "fut-dash", "—"));
+          value.append(el(doc, "span", "fut-dash", "—"));
           return;
         }
-        value.append(h3(doc, "b", msuValue < 0 ? "fut-neg" : "", `${msuValue < 0 ? "−" : ""}${fmt(Math.abs(msuValue))}`), h3(doc, "small", "", "MSU"));
+        value.append(el(doc, "b", msuValue < 0 ? "fut-neg" : "", `${msuValue < 0 ? "−" : ""}${fmt(Math.abs(msuValue))}`), el(doc, "small", "", "MSU"));
         value.title = `${exact(msuValue)} MSU · ${title}`;
       },
       /** A small text button that opens an outside tool in a new tab (the player's click). */
@@ -17294,17 +17204,17 @@ td.spark-cell { width: 90px; }
       acts,
       /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
       depletion(n) {
-        const meter2 = h3(doc, "span", "fut-depl");
+        const meter2 = el(doc, "span", "fut-depl");
         meter2.title = t("msg.depletion", { n });
         meter2.setAttribute("role", "img");
         meter2.setAttribute("aria-label", meter2.title);
-        for (let i = 1; i <= 3; i++) meter2.append(h3(doc, "i", i <= n ? "on" : ""));
+        for (let i = 1; i <= 3; i++) meter2.append(el(doc, "i", i <= n ? "on" : ""));
         box.append(meter2);
       }
     };
   }
   function toolLink(doc, text, href, title) {
-    const a = h3(doc, "a", "fut-msg-link", text);
+    const a = el(doc, "a", "fut-msg-link", text);
     a.href = href;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -17313,7 +17223,7 @@ td.spark-cell { width: 90px; }
     return a;
   }
   function apiButton(doc, key2, t) {
-    const b = h3(doc, "button", "fut-msg-link fut-api");
+    const b = el(doc, "button", "fut-msg-link fut-api");
     b.type = "button";
     b.title = `${t("msg.apiHint")}
 ${key2}`;
@@ -17358,7 +17268,7 @@ ${key2}`;
           const p = line.pill(label, m.result, [m.kind === "discovery" ? t("msg.discovery") : "", full, sizeName].filter(Boolean).join(" · "), OUTCOME_ICON[m.result] ?? "help");
           const sayKey = `msg.say.${m.result}`;
           const say = m.item ?? (t(sayKey) === sayKey ? "" : t(sayKey));
-          if (say) p.append(h3(doc, "span", "fut-say", say));
+          if (say) p.append(el(doc, "span", "fut-say", say));
         }
         if (sizeName) line.box.dataset.size = sizeName;
         if (m.size === 0 || m.size === 1) line.box.classList.add(`fut-rar-${m.size}`);
@@ -17386,10 +17296,10 @@ ${key2}`;
       }
       case "spy": {
         if (m.counter) {
-          const who = h3(doc, "span", "fut-say", `${m.sourceName || "?"} `);
+          const who = el(doc, "span", "fut-say", `${m.sourceName || "?"} `);
           if (m.sourceCoords) {
             const [g, s] = m.sourceCoords.split(":");
-            const a = h3(doc, "a", "fut-coords", `[${m.sourceCoords}]`);
+            const a = el(doc, "a", "fut-coords", `[${m.sourceCoords}]`);
             a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
             who.append(a);
           }
@@ -17406,12 +17316,12 @@ ${key2}`;
         line.pill(t(`msg.${m.kind}`), m.kind === "return" ? "return" : `mission-${CARGO_MISSION[m.kind]}`, void 0, CARGO_ICON[m.kind]);
         if (m.from && m.to) {
           const place3 = (p) => {
-            const s = h3(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
+            const s = el(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
             if (p.moon) s.prepend(icon(doc, "moon", 10, "fut-msg-moon"));
-            s.append(h3(doc, "span", "fut-coords", `[${p.coords}]`));
+            s.append(el(doc, "span", "fut-coords", `[${p.coords}]`));
             return s;
           };
-          const route = h3(doc, "span", "fut-route");
+          const route = el(doc, "span", "fut-route");
           const arrow = icon(doc, "next", 12, "fut-arrow");
           arrow.setAttribute("aria-label", "→");
           route.append(place3(m.from), arrow, place3(m.to));
@@ -17427,11 +17337,11 @@ ${key2}`;
       case "combat": {
         const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing", void 0, "blade");
         const role = t(m.attacker ? "msg.combat.asAttacker" : "msg.combat.asDefender");
-        p.append(h3(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
+        p.append(el(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
         const unitList = (u) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", ");
         const row3 = (label, r, sign, title = "", plus = sign > 0 ? "+" : "") => {
-          const x = h3(doc, "div", "fut-cr-row");
-          const name = h3(doc, "span", "fut-cr-name", label);
+          const x = el(doc, "div", "fut-cr-row");
+          const name = el(doc, "span", "fut-cr-name", label);
           if (title) name.title = title;
           x.append(name);
           if (line.res(r, sign, plus, x)) line.body.append(x);
@@ -17442,13 +17352,13 @@ ${key2}`;
         if (plundered) row3(t(plundered > 0 ? "msg.combat.loot" : "msg.combat.raided"), m.loot, 1);
         row3(t("msg.combat.debris"), m.debris, 1, "", "");
         const foeLost = msu(unitsValue(m.foeLost));
-        if (foeLost) line.body.append(h3(doc, "span", "fut-cr-foe", `${t("msg.combat.foeLosses")} ${fmt(foeLost)} MSU`));
+        if (foeLost) line.body.append(el(doc, "span", "fut-cr-foe", `${t("msg.combat.foeLosses")} ${fmt(foeLost)} MSU`));
         const net = msu(m.loot) - msu(lostRes);
         line.value(net, t("msg.combat.netHint"));
         const val = line.box.querySelector(".fut-msg-val");
-        if (!net) val.replaceChildren(h3(doc, "b", "fut-zero", "0"), h3(doc, "small", "", "MSU"));
+        if (!net) val.replaceChildren(el(doc, "b", "fut-zero", "0"), el(doc, "small", "", "MSU"));
         const debrisMsu = msu(m.debris);
-        if (debrisMsu) val.append(h3(doc, "small", "fut-cr-with", t("msg.combat.withDebris", { v: `${net + debrisMsu < 0 ? "−" : ""}${fmt(Math.abs(net + debrisMsu))}` })));
+        if (debrisMsu) val.append(el(doc, "small", "fut-cr-with", t("msg.combat.withDebris", { v: `${net + debrisMsu < 0 ? "−" : ""}${fmt(Math.abs(net + debrisMsu))}` })));
         if (m.apiKey) {
           line.api(m.apiKey);
           line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
@@ -17458,16 +17368,16 @@ ${key2}`;
     }
   }
   function shareControl(doc, store, t, locale, id, whole, pct, now) {
-    const wrap = h3(doc, "label", "fut-share");
+    const wrap = el(doc, "label", "fut-share");
     wrap.title = t("msg.shareHint");
-    const input = h3(doc, "input");
+    const input = el(doc, "input");
     input.type = "text";
     input.inputMode = "numeric";
     input.maxLength = 3;
     input.className = "fut-share-in";
     input.setAttribute("aria-label", t("msg.share"));
     input.value = String(pct);
-    const part = h3(doc, "span", "fut-share-v");
+    const part = el(doc, "span", "fut-share-v");
     const show3 = (p) => {
       part.textContent = p < 100 ? t("msg.sharePart", { v: formatUnits(whole * p / 100, locale) }) : "";
       wrap.classList.toggle("on", p < 100);
@@ -17482,7 +17392,7 @@ ${key2}`;
       show3(p);
     });
     wrap.addEventListener("click", (e) => e.stopPropagation());
-    wrap.append(h3(doc, "span", "", t("msg.share")), input, h3(doc, "span", "", "%"), part);
+    wrap.append(el(doc, "span", "", t("msg.share")), input, el(doc, "span", "", "%"), part);
     show3(pct);
     return wrap;
   }
@@ -17529,7 +17439,7 @@ ${key2}`;
       const b = d.querySelector(".msgApiKeyBtn, .icon_apikey");
       const key2 = b ? apiKeyOf(b) : null;
       if (!key2?.startsWith("cr-")) continue;
-      const acts = h3(doc, "div", "fut-msg-acts fut-detail-acts");
+      const acts = el(doc, "div", "fut-msg-acts fut-detail-acts");
       acts.append(apiButton(doc, key2, t), toolLink(doc, t("msg.combat.converter"), converterLink(key2, lang), t("msg.combat.converterHint")));
       const at = d.querySelector(".footerHolder message-footer-actions");
       if (at) at.after(acts);
@@ -17580,7 +17490,7 @@ ${key2}`;
         if (box.dataset.size) box.title = box.dataset.size;
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
         const combat = parsed.kind === "combat";
-        const more = h3(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
+        const more = el(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
         more.type = "button";
         more.append(icon(doc, "chevron", 11));
         const sync = () => {
@@ -17699,7 +17609,7 @@ ${key2}`;
   function watchMessages(o) {
     const { doc } = o;
     if (!doc.getElementById("fut-msg-style")) {
-      const style = h3(doc, "style");
+      const style = el(doc, "style");
       style.id = "fut-msg-style";
       style.textContent = MESSAGES_CSS;
       doc.head.append(style);
@@ -18191,7 +18101,7 @@ ${key2}`;
     const missing2 = entries.filter((e) => e.planetId && !known.has(e.planetId) || e.moonId && !known.has(e.moonId));
     const planets = rows.filter((r) => r.type === "planet");
     const minHours = (r) => {
-      const hours = KEYS3.map((k) => r.hoursToFull[k]).filter((h8) => h8 !== null);
+      const hours = KEYS3.map((k) => r.hoursToFull[k]).filter((h5) => h5 !== null);
       return hours.length ? Math.min(...hours) : null;
     };
     const full = planets.filter((r) => minHours(r) === 0 || r.fill !== null && KEYS3.some((k) => r.fill[k] >= 0.9));
@@ -18570,11 +18480,11 @@ ${key2}`;
   // src/modules/fleet/style.ts
   var TONED = Object.keys(MISSION_TONES).map((k) => `.fut-fact[data-mode="${k}"]`).join(", ");
   var FLEET_CSS = `
-.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcaret, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
+.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
 .fut-fbar, .fut-fmenu {
   ${PAGE_TOKENS} --line: var(--line-strong); --line-soft: ${themed("line-soft")};
   --tile: var(--surface); --tile-hi: var(--hover); --tile-line: var(--line-strong); --ico: var(--txt); --ico-hi: var(--hi);
-  --track: ${themed("faint")}; --knob-on: var(--on-accent); --on-line: var(--accent-line); --on-bg: var(--accent-soft); --field: var(--bg);
+  --track: ${themed("faint")}; --knob-on: var(--on-accent); --field: var(--bg);
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
 }
 .fut-fbar {
@@ -18775,7 +18685,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 
 @media (pointer: coarse) {
   .fut-fact { height: 52px; }
-  .fut-fcaret { width: 30px; height: 46px; }
   .fut-fact kbd { display: none; }
   .fut-fact:has(kbd) .ico { margin: 0; }
   .fut-ftool { min-width: 44px; height: 44px; }
@@ -18860,7 +18769,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 }
 .fut-fbtop { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
 .fut-fsaved { color: var(--ok); font-size: 11px; }
-.fut-moon-ico { margin-right: 4px; vertical-align: -1px; color: var(--muted); }
 .fut-fback { display: inline-flex; align-items: center; gap: 6px; }
 .fut-fbtn {
   height: 28px; padding: 0 12px; border-radius: calc(7px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface);
@@ -18897,7 +18805,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
   height: 26px; padding: 0 6px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 12px ${themed("body")};
 }
 .fut-ffield input:focus, .fut-ffield select:focus { outline: none; border-color: var(--accent); }
-.fut-fcheck { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; align-self: end; min-height: 26px; }
 .fut-freserve { margin-top: 6px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .fut-freserve[open] { padding-bottom: 10px; }
 .fut-frulebody { padding: 0 12px; }
@@ -18989,9 +18896,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
     else list.prepend(li);
     return value;
   }
-  function set(el10, text, color) {
-    if (el10.textContent !== text) el10.textContent = text;
-    el10.style.color = color;
+  function set(el4, text, color) {
+    if (el4.textContent !== text) el4.textContent = text;
+    el4.style.color = color;
   }
   function drawAcs(doc, t, locale, now) {
     const list = doc.querySelector("#fleet2 #fleetBriefingPart1");
@@ -19342,12 +19249,6 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
 
   // src/modules/fleet/common.ts
-  function el6(doc, tag, className = "", text) {
-    const node = doc.createElement(tag);
-    if (className) node.className = className;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function loadProfiles(store) {
     return store.get(PROFILES_KEY, {});
   }
@@ -19355,7 +19256,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return settingsFrom(store.get(SETTINGS_KEY, {}));
   }
   function button(doc, text, onClick, cls = "", title = "") {
-    const b = el6(doc, "button", `fut-fbtn ${cls}`.trim(), text);
+    const b = el(doc, "button", `fut-fbtn ${cls}`.trim(), text);
     b.type = "button";
     if (title) b.title = title;
     b.addEventListener("click", (e) => {
@@ -19389,9 +19290,9 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 
   // src/modules/fleet/rules.ts
   function numberField(doc, label, value, placeholder = "", locale) {
-    const wrap = el6(doc, "label", "fut-ffield");
-    wrap.append(el6(doc, "span", "", label));
-    const input = el6(doc, "input");
+    const wrap = el(doc, "label", "fut-ffield");
+    wrap.append(el(doc, "span", "", label));
+    const input = el(doc, "input");
     input.type = "text";
     input.inputMode = "numeric";
     input.placeholder = placeholder;
@@ -19402,11 +19303,11 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return [wrap, input];
   }
   function selectField(doc, label, options, value) {
-    const wrap = el6(doc, "label", "fut-ffield");
-    wrap.append(el6(doc, "span", "", label));
-    const sel = el6(doc, "select");
+    const wrap = el(doc, "label", "fut-ffield");
+    wrap.append(el(doc, "span", "", label));
+    const sel = el(doc, "select");
     for (const [v, text] of options) {
-      const opt = el6(doc, "option", "", text);
+      const opt = el(doc, "option", "", text);
       opt.value = v;
       opt.selected = v === value;
       sel.append(opt);
@@ -19421,14 +19322,14 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return `${b.name} [${b.coords}]${b.moonId === id ? ` · ${o.t("fleet.typeMoon")}` : ""}`;
   }
   function shipFields(o, ships) {
-    const grid2 = el6(o.doc, "div", "fut-fgrid");
+    const grid2 = el(o.doc, "div", "fut-fgrid");
     const inputs = [];
     for (const [id, name] of shipNames(o)) {
       const [wrap, input] = numberField(o.doc, name, ships[id] ?? null, "0", o.locale);
       grid2.append(wrap);
       inputs.push([id, input]);
     }
-    if (!inputs.length) grid2.append(el6(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
+    if (!inputs.length) grid2.append(el(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
     return {
       el: grid2,
       read: () => {
@@ -19442,7 +19343,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     };
   }
   function resourceFields(o, res) {
-    const grid2 = el6(o.doc, "div", "fut-fgrid");
+    const grid2 = el(o.doc, "div", "fut-fgrid");
     const inputs = ["metal", "crystal", "deuterium"].map((k) => {
       const [wrap, input] = numberField(o.doc, o.t(`res.${k}`), res[k] || null, "0", o.locale);
       grid2.append(wrap);
@@ -19502,7 +19403,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const profiles = loadProfiles(o.store);
     const settings = loadSettings(o.store);
     const key2 = SWITCH[section3];
-    const badge = el6(doc, "span", "fut-fbadge");
+    const badge = el(doc, "span", "fut-fbadge");
     if (sectionEmpty(profileFor(profiles, o.bodyId), section3)) {
       badge.classList.add("empty");
       badge.textContent = t("fleet.rule.empty");
@@ -19522,14 +19423,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function ruleBox(o, section3, hint, fields, picker) {
     const { doc, t } = o;
     const title = ruleName(t, section3);
-    const box = el6(doc, "details", "fut-freserve");
+    const box = el(doc, "details", "fut-freserve");
     box.dataset.section = section3;
     box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
-    const head = el6(doc, "summary", "fut-frulehead");
-    const mark2 = el6(doc, "span", "fut-fruleico");
+    const head = el(doc, "summary", "fut-frulehead");
+    const mark2 = el(doc, "span", "fut-fruleico");
     mark2.innerHTML = iconSvg(section3, 18);
-    const inner = el6(doc, "div", "fut-frulebody");
-    const copy = el6(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
+    const inner = el(doc, "div", "fut-frulebody");
+    const copy = el(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
     copy.type = "button";
     copy.setAttribute("aria-expanded", "false");
     copy.setAttribute("aria-label", `${t("fleet.copyTo")} ${title}`);
@@ -19552,13 +19453,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       p.scrollIntoView?.({ block: "nearest" });
       if (e.detail === 0) p.querySelector("button")?.focus();
     });
-    head.append(iconEl(doc), mark2, el6(doc, "h5", "", title), ruleBadge(o, section3), copy);
-    inner.append(el6(doc, "p", "fut-fnote", hint), ...fields);
+    head.append(iconEl(doc), mark2, el(doc, "h5", "", title), ruleBadge(o, section3), copy);
+    inner.append(el(doc, "p", "fut-fnote", hint), ...fields);
     box.append(head, inner);
     return box;
   }
   function iconEl(doc) {
-    const span = el6(doc, "span", "fold");
+    const span = el(doc, "span", "fold");
     span.innerHTML = iconSvg("caret", 14);
     return span;
   }
@@ -19569,7 +19470,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const { doc, t } = o;
     const profile = profileFor(loadProfiles(o.store), o.bodyId);
     const moon = isMoon(o.bodies, o.bodyId);
-    const panel2 = el6(doc, "div", "fut-feditor");
+    const panel2 = el(doc, "div", "fut-feditor");
     const keep = (read) => {
       function store2() {
         const all2 = loadProfiles(o.store);
@@ -19599,7 +19500,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if (gate) panel2.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate", store2)));
       return panel2;
     }
-    const saveGrid = el6(doc, "div", "fut-fgrid wide");
+    const saveGrid = el(doc, "div", "fut-fgrid wide");
     const travel = travelOffered(o.store);
     const saved = profile.save && liveFleetsave(profile.save, travel);
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
@@ -19616,7 +19517,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       [["1", t("fleet.typePlanet")], ["3", t("fleet.typeMoon")], ["2", t("fleet.typeDebris")]],
       String(saved?.type ?? 1)
     );
-    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h8) => [String(h8), t("fleet.save.hours", { n: h8 })]), String(saved?.hold ?? 0));
+    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h5) => [String(h5), t("fleet.save.hours", { n: h5 })]), String(saved?.hold ?? 0));
     const half = halfSpeedSteps(doc, getDispatcher());
     const [spdWrap, spdSel] = selectField(
       doc,
@@ -19628,7 +19529,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       ...b.planetId !== null ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : [],
       ...b.moonId !== null ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []
     ]);
-    const pickWrap = el6(doc, "div", "fut-ffield fut-fpickto");
+    const pickWrap = el(doc, "div", "fut-ffield fut-fpickto");
     const drawPicker = () => {
       const g = parseAmount(gIn.value), sys = parseSystem(sIn.value), pos = parseAmount(pIn.value), moonPicked = typeSel.value === "3";
       const current3 = mine.find((b) => {
@@ -19654,7 +19555,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           drawPicker();
         }
       });
-      pickWrap.replaceChildren(el6(doc, "span", "", t("fleet.save.pickOwn")), picker);
+      pickWrap.replaceChildren(el(doc, "span", "", t("fleet.save.pickOwn")), picker);
     };
     const showFor = (mission) => {
       holdWrap.hidden = mission !== HOLD_MISSION;
@@ -19692,9 +19593,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     const box = ruleBox(o, "fleetsave", t("fleet.fleetsaveHint"), [
       saveGrid,
-      el6(doc, "h6", "", t("fleet.rule.saveShips")),
+      el(doc, "h6", "", t("fleet.rule.saveShips")),
       saveShips.el,
-      el6(doc, "h6", "", t("fleet.rule.saveResources")),
+      el(doc, "h6", "", t("fleet.rule.saveResources")),
       saveRes.el
     ], copyOf("fleetsave", store));
     box.open = true;
@@ -19707,28 +19608,28 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const profiles = loadProfiles(o.store);
     const src = profileFor(profiles, o.bodyId);
     const empty = sectionEmpty(src, section3);
-    const box = el6(doc, "div", "fut-fcopy");
+    const box = el(doc, "div", "fut-fcopy");
     box.setAttribute("role", "group");
     const rule = ruleName(t, section3);
     box.setAttribute("aria-label", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) }));
-    box.append(el6(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) })));
-    box.append(el6(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
-    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el6(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
+    box.append(el(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) })));
+    box.append(el(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
+    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null && x !== o.bodyId);
     const same = new Set(sameSection(profiles, o.bodyId, ids, section3));
     const rows = [];
     const list = (moon) => {
-      const wrap = el6(doc, "div", "fut-fcopylist");
+      const wrap = el(doc, "div", "fut-fcopylist");
       for (const id of ids.filter((x) => isMoon(o.bodies, x) === moon)) {
         if (section3 === "gate" && !moon) continue;
         const p = profileFor(profiles, id);
         const isEmpty = sectionEmpty(p, section3);
-        const label = el6(doc, "label", "fut-fcopyrow");
-        const input = el6(doc, "input");
+        const label = el(doc, "label", "fut-fcopyrow");
+        const input = el(doc, "input");
         input.type = "checkbox";
-        const name = el6(doc, "span", "nm");
-        name.append(el6(doc, "b", "", shortName2(o, id)), el6(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
-        const now = el6(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
+        const name = el(doc, "span", "nm");
+        name.append(el(doc, "b", "", shortName2(o, id)), el(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const now = el(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
         now.title = ruleText(o, p, id, section3);
         label.append(input, name, now);
         wrap.append(label);
@@ -19738,7 +19639,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     const planets = list(false);
     const moons = list(true);
-    const go = el6(doc, "button", "fut-fbtn primary");
+    const go = el(doc, "button", "fut-fbtn primary");
     go.type = "button";
     const count2 = () => {
       const n = rows.filter((r) => r.input.checked).length;
@@ -19749,14 +19650,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       for (const r of rows) r.input.checked = which(r);
       count2();
     };
-    const quick = el6(doc, "div", "fut-fcopyquick");
+    const quick = el(doc, "div", "fut-fcopyquick");
     if (planets.childElementCount) quick.append(button(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
     if (moons.childElementCount) quick.append(button(doc, t("fleet.pickMoons"), () => pick((r) => r.moon)));
     if (!empty) quick.append(button(doc, t("fleet.copy.onlyEmpty"), () => pick((r) => r.empty)));
     quick.append(button(doc, t("fleet.pickNone"), () => pick(() => false)));
-    const scroll = el6(doc, "div", "fut-fcopyscroll");
-    if (planets.childElementCount) scroll.append(el6(doc, "h6", "", t("dash.planets")), planets);
-    if (moons.childElementCount) scroll.append(el6(doc, "h6", "", t("dash.moons")), moons);
+    const scroll = el(doc, "div", "fut-fcopyscroll");
+    if (planets.childElementCount) scroll.append(el(doc, "h6", "", t("dash.planets")), planets);
+    if (moons.childElementCount) scroll.append(el(doc, "h6", "", t("dash.moons")), moons);
     box.append(quick, scroll);
     box.addEventListener("change", count2);
     go.addEventListener("click", (e) => {
@@ -19764,7 +19665,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const chosen2 = rows.filter((r) => r.input.checked).map((r) => r.id);
       if (chosen2.length) onCopy(chosen2);
     });
-    const actions = el6(doc, "div", "fut-factions");
+    const actions = el(doc, "div", "fut-factions");
     actions.append(go);
     box.append(actions);
     count2();
@@ -19786,13 +19687,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     ];
   }
   function switchButton(doc, label, on, onFlip, title = "") {
-    const b = el6(doc, "button", "switch");
+    const b = el(doc, "button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", label);
     if (title) b.title = title;
-    b.append(el6(doc, "i", "sw-track"));
+    b.append(el(doc, "i", "sw-track"));
     b.addEventListener("click", (e) => {
       e.preventDefault();
       onFlip();
@@ -19807,25 +19708,25 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       r.onChange?.();
       redraw();
     };
-    const masters = el6(doc, "div", "fut-fmasters");
+    const masters = el(doc, "div", "fut-fmasters");
     masters.setAttribute("role", "group");
     masters.setAttribute("aria-label", t("fleet.rules.masters"));
     for (const section3 of ["ships", "resources", "gate"]) {
       if (section3 === "gate" && !moons) continue;
       const key2 = SWITCH[section3];
-      const item = el6(doc, "span", "fut-fmaster");
-      const ico = el6(doc, "span", "fut-fruleico");
+      const item = el(doc, "span", "fut-fmaster");
+      const ico = el(doc, "span", "fut-fruleico");
       ico.innerHTML = iconSvg(section3, 16);
-      item.append(ico, el6(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
+      item.append(ico, el(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
       masters.append(item);
     }
-    const table = el6(doc, "div", "fut-fuses");
+    const table = el(doc, "div", "fut-fuses");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("fleet.reserveUseTitle"));
-    const head = el6(doc, "div", "fut-fuse head");
+    const head = el(doc, "div", "fut-fuse head");
     head.setAttribute("role", "row");
     for (const text of ["", ruleName(t, "ships"), ruleName(t, "resources")]) {
-      const c = el6(doc, "span", "", text);
+      const c = el(doc, "span", "", text);
       c.setAttribute("role", "columnheader");
       head.append(c);
     }
@@ -19834,18 +19735,18 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     for (const [use, cells] of Object.entries(RESERVE_USES)) {
       if (cells.group !== group) {
         group = cells.group;
-        const g = el6(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
+        const g = el(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
         g.setAttribute("role", "row");
         table.append(g);
       }
-      const row3 = el6(doc, "div", "fut-fuse");
+      const row3 = el(doc, "div", "fut-fuse");
       row3.setAttribute("role", "row");
-      const name = el6(doc, "span", "nm");
+      const name = el(doc, "span", "nm");
       name.setAttribute("role", "rowheader");
-      name.append(el6(doc, "b", "", t(`fleet.use.${use}`)), el6(doc, "small", "", t(`settings.use.${use}`)));
+      name.append(el(doc, "b", "", t(`fleet.use.${use}`)), el(doc, "small", "", t(`settings.use.${use}`)));
       row3.append(name);
       for (const rule of ["ships", "resources"]) {
-        const cell = el6(doc, "span", "cell");
+        const cell = el(doc, "span", "cell");
         cell.setAttribute("role", "cell");
         const master = settings[SWITCH[rule]];
         if (!master) cell.classList.add("off");
@@ -19862,16 +19763,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       table.append(row3);
     }
-    const skips = el6(doc, "div", "fut-fuses one");
+    const skips = el(doc, "div", "fut-fuses one");
     skips.setAttribute("role", "table");
     skips.setAttribute("aria-label", t("fleet.skipUseTitle"));
     for (const use of SKIP_USES) {
-      const row3 = el6(doc, "div", "fut-fuse");
+      const row3 = el(doc, "div", "fut-fuse");
       row3.setAttribute("role", "row");
-      const name = el6(doc, "span", "nm");
+      const name = el(doc, "span", "nm");
       name.setAttribute("role", "rowheader");
-      name.append(el6(doc, "b", "", t(`fleet.skipUse.${use}`)), el6(doc, "small", "", t(`settings.skipUse.${use}`)));
-      const cell = el6(doc, "span", "cell");
+      name.append(el(doc, "b", "", t(`fleet.skipUse.${use}`)), el(doc, "small", "", t(`settings.skipUse.${use}`)));
+      const cell = el(doc, "span", "cell");
       cell.setAttribute("role", "cell");
       const holds = settings.skipIn.includes(use);
       cell.append(
@@ -19885,26 +19786,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       masters,
       secTitle(doc, "reserve", t("fleet.reserveUseTitle")),
       table,
-      el6(doc, "p", "fut-fnote", t("fleet.use.foot")),
+      el(doc, "p", "fut-fnote", t("fleet.use.foot")),
       secTitle(doc, "skip", t("fleet.skipUseTitle")),
       skips,
-      el6(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
+      el(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
     ];
   }
   function secTitle(doc, glyph2, text) {
-    const h8 = el6(doc, "h5", "fut-fsec");
-    const gi = el6(doc, "span", "gi");
+    const h5 = el(doc, "h5", "fut-fsec");
+    const gi = el(doc, "span", "gi");
     gi.innerHTML = iconSvg(glyph2, 16);
-    h8.append(gi, doc.createTextNode(text));
-    return h8;
+    h5.append(gi, doc.createTextNode(text));
+    return h5;
   }
   function bodyRulesPanel(r) {
     const { doc, t } = r;
     const kind = r.kind ?? "reserves";
-    const root = el6(doc, "div", "fut-frules-panel");
+    const root = el(doc, "div", "fut-frules-panel");
     const opts = (id) => ({ doc, store: r.store, bodyId: id, bodies: r.bodies, t, locale: r.locale });
     const ids = r.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
-    const status = el6(doc, "span", "fut-fsaved");
+    const status = el(doc, "span", "fut-fsaved");
     status.setAttribute("role", "status");
     const moonIds = ids.filter((id) => isMoon(r.bodies, id));
     let scope = r.bodyId && moonIds.includes(r.bodyId) ? "moon" : "planet";
@@ -19912,14 +19813,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const profiles = loadProfiles(r.store);
       if (!moonIds.length) scope = "planet";
       const shown3 = ids.filter((id) => moonIds.includes(id) === (scope === "moon"));
-      const switcher = el6(doc, "span", "control fut-fscope");
+      const switcher = el(doc, "span", "control fut-fscope");
       switcher.setAttribute("role", "group");
       for (const [key2, label, count2] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
-        const b = el6(doc, "button", "seg");
+        const b = el(doc, "button", "seg");
         b.type = "button";
         b.disabled = !count2;
         b.setAttribute("aria-pressed", String(scope === key2));
-        b.append(icon(doc, key2, 14), el6(doc, "span", "", label), el6(doc, "i", "", String(count2)));
+        b.append(icon(doc, key2, 14), el(doc, "span", "", label), el(doc, "i", "", String(count2)));
         b.addEventListener("click", () => {
           if (scope === key2) return;
           scope = key2;
@@ -19929,25 +19830,25 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       const sections = ["ships", "resources", "gate"].filter((sec) => sec !== "gate" || scope === "moon");
       const cellsOf = (o, p, id) => kind === "fleetsave" ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
-      const table = el6(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
+      const table = el(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
       table.setAttribute("role", "list");
-      const head = el6(doc, "div", "fut-fbrow head");
+      const head = el(doc, "div", "fut-fbrow head");
       head.setAttribute("aria-hidden", "true");
       table.append(head);
       for (const id of shown3) {
         const o = opts(id);
         const cells = cellsOf(o, profileFor(profiles, id), id);
-        if (head.childElementCount === 0) head.append(el6(doc, "span", "", ""), ...cells.map(([l]) => el6(doc, "span", "", l)));
-        const row3 = el6(doc, "button", "fut-fbrow");
+        if (head.childElementCount === 0) head.append(el(doc, "span", "", ""), ...cells.map(([l]) => el(doc, "span", "", l)));
+        const row3 = el(doc, "button", "fut-fbrow");
         row3.type = "button";
         row3.setAttribute("role", "listitem");
-        const name = el6(doc, "span", "nm");
-        name.append(el6(doc, "b", "", shortLabel(o, id)), el6(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const name = el(doc, "span", "nm");
+        name.append(el(doc, "b", "", shortLabel(o, id)), el(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
         row3.append(name);
-        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row3.append(el6(doc, "span", "unset all", t("fleet.rule.unset")));
+        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row3.append(el(doc, "span", "unset all", t("fleet.rule.unset")));
         else
           cells.forEach(([label, value], i) => {
-            const c = el6(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
+            const c = el(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
             c.dataset.l = label;
             row3.append(c);
           });
@@ -19955,14 +19856,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         row3.addEventListener("click", () => showBody(id));
         table.append(row3);
       }
-      const top = el6(doc, "div", "fut-fbtop");
+      const top = el(doc, "div", "fut-fbtop");
       top.append(secTitle(doc, kind === "fleetsave" ? "fleetsave" : "planet", t(kind === "fleetsave" ? "fleet.save.listTitle" : "fleet.rules.values")), switcher);
-      if (kind === "fleetsave") root.replaceChildren(el6(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
-      else root.replaceChildren(el6(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
+      if (kind === "fleetsave") root.replaceChildren(el(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
+      else root.replaceChildren(el(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
     };
     const showBody = (id) => {
       const o = opts(id);
-      const back = el6(doc, "button", "fut-fbtn fut-fback");
+      const back = el(doc, "button", "fut-fbtn fut-fback");
       back.append(icon(doc, "back", 14), doc.createTextNode(t("fleet.bodiesAll")));
       back.type = "button";
       back.addEventListener("click", () => {
@@ -19970,8 +19871,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         showList();
       });
       const which = kind === "fleetsave" ? "save" : "edit";
-      const title = el6(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
-      const top = el6(doc, "div", "fut-fbtop");
+      const title = el(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
+      const top = el(doc, "div", "fut-fbtop");
       top.append(back, status);
       const saved = (msg) => {
         r.onChange?.();
@@ -20033,10 +19934,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return Number.isFinite(n) && n > 0 ? n : 1;
   }
   function readout(doc, text) {
-    const box = el6(doc, "span", "fut-fread");
-    const tip = el6(doc, "span", "tip");
+    const box = el(doc, "span", "fut-fread");
+    const tip = el(doc, "span", "tip");
     tip.setAttribute("aria-hidden", "true");
-    const info = el6(doc, "span", "fut-finfo", text);
+    const info = el(doc, "span", "fut-finfo", text);
     info.setAttribute("role", "status");
     box.append(tip, info);
     const clear = () => tip.replaceChildren();
@@ -20048,7 +19949,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         info.classList.toggle("err", err);
       },
       peek(node, name, detail) {
-        const show3 = () => tip.replaceChildren(el6(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
+        const show3 = () => tip.replaceChildren(el(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
         node.addEventListener("mouseenter", show3);
         node.addEventListener("focus", show3);
         node.addEventListener("mouseleave", clear);
@@ -20057,20 +19958,20 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
   }
   function tile(doc, icon2, label, onClick, cls = "", key2 = "", name = "") {
-    const b = el6(doc, "button", `fut-fact ${cls}`.trim());
+    const b = el(doc, "button", `fut-fact ${cls}`.trim());
     b.type = "button";
     b.title = key2 ? `${label} [${keyLabel(key2)}]` : label;
     b.setAttribute("aria-label", label);
-    const ico = el6(doc, "span", "ico");
+    const ico = el(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 20);
     b.append(ico);
     if (name) {
-      const n = el6(doc, "span", "name", name);
+      const n = el(doc, "span", "name", name);
       n.setAttribute("aria-hidden", "true");
       b.append(n);
     }
     if (key2) {
-      const cap = el6(doc, "kbd", "", keyLabel(key2));
+      const cap = el(doc, "kbd", "", keyLabel(key2));
       cap.setAttribute("aria-hidden", "true");
       b.append(cap);
     }
@@ -20081,15 +19982,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return b;
   }
   function ruleSwitch(doc, icon2, label, on, onClick, value) {
-    const b = el6(doc, "button", "fut-fchip");
+    const b = el(doc, "button", "fut-fchip");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
-    const ico = el6(doc, "span", "ico");
+    const ico = el(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 14);
-    b.append(el6(doc, "i", "pip"), ico, el6(doc, "b", "", label));
+    b.append(el(doc, "i", "pip"), ico, el(doc, "b", "", label));
     if (value !== void 0) {
-      const v = el6(doc, "span", "val");
+      const v = el(doc, "span", "val");
       v.append(value);
       b.append(v);
     }
@@ -20105,7 +20006,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     for (const slot of readShipSlots(doc)) {
       const tile2 = slot.input.closest("li");
       if (!tile2 || !slot.available || tile2.querySelector(".fut-finv")) continue;
-      const b = el6(doc, "button", "fut-finv");
+      const b = el(doc, "button", "fut-finv");
       b.type = "button";
       b.title = t("fleet.invert");
       b.setAttribute("aria-label", `${t("fleet.invert")}: ${slot.name}`);
@@ -20149,7 +20050,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       tile2.querySelector(".fut-fkeep")?.remove();
       const n = keep[slot.id] ?? 0;
       if (n <= 0) continue;
-      const b = el6(doc, "span", "fut-fkeep", `−${formatUnits(n, o.locale)}`);
+      const b = el(doc, "span", "fut-fkeep", `−${formatUnits(n, o.locale)}`);
       b.title = t("fleet.keepShips", { n: n.toLocaleString(o.locale) });
       tile2.append(b);
     }
@@ -20163,7 +20064,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       box.querySelector(".fut-fkeepres")?.remove();
       box.classList.toggle("fut-fkeephost", keep[k] > 0);
       if (keep[k] <= 0) continue;
-      const b = el6(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
+      const b = el(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
       b.title = t("fleet.keepResHint", { n: keep[k].toLocaleString(o.locale) });
       box.append(b);
     }
@@ -20197,7 +20098,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         tile2.classList.toggle("fut-fshort", !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
         tile2.querySelector(".fut-fmissing")?.remove();
         if (short && short.missing > 0 && s.id === String(short.ship)) {
-          const b = el6(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
+          const b = el(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
           b.title = warn;
           tile2.append(b);
         }
@@ -20205,7 +20106,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const buttons = doc.querySelector("#fleet2 #buttonz");
       let line = doc.querySelector(".fut-fexpwarn");
       if (short && buttons && !line) {
-        line = el6(doc, "div", "fut-fexpwarn");
+        line = el(doc, "div", "fut-fexpwarn");
         line.setAttribute("role", "alert");
         buttons.before(line);
       }
@@ -20217,9 +20118,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       out.replaceChildren();
       out.classList.toggle("short", !!short);
       if (room > 0 || short) {
-        const ico = el6(doc, "span", "ico");
+        const ico = el(doc, "span", "ico");
         ico.innerHTML = iconSvg("cargo", 14);
-        out.append(ico, el6(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
+        out.append(ico, el(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
       }
       out.title = short ? warn : room > 0 ? t("fleet.cargoPickedHint", { n: room.toLocaleString(o.locale) }) : "";
     };
@@ -20343,13 +20244,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function bodyGrid(o, menu, current3, onPick, allowHere = false) {
     const { doc } = o;
     const cell = (id, moon, b) => {
-      if (id === null) return el6(doc, "span");
+      if (id === null) return el(doc, "span");
       const item = button(doc, moon ? "" : b.name, () => {
         menu.remove();
         onPick(id);
       }, `${moon ? "moon" : "planet"}${id === current3 ? " on" : ""}`);
       if (moon) item.innerHTML = iconSvg("moon", 14);
-      else item.append(el6(doc, "small", "", b.coords));
+      else item.append(el(doc, "small", "", b.coords));
       item.setAttribute("aria-label", `${b.name}${moon ? ` (${o.t("fleet.typeMoon")})` : ""} [${b.coords}]`);
       if (moon) item.title = `${b.name} (${o.t("fleet.typeMoon")})`;
       if (id === current3) item.setAttribute("aria-current", "true");
@@ -20359,27 +20260,27 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return o.bodies.flatMap((b) => [cell(b.planetId, false, b), cell(b.moonId, true, b)]);
   }
   function destinationMenu(o, anchor, current3, onPick) {
-    const menu = el6(o.doc, "div", "fut-fmenu");
+    const menu = el(o.doc, "div", "fut-fmenu");
     menu.append(...bodyGrid(o, menu, current3, onPick));
     popup(o.doc, anchor, menu);
   }
   function collectMenu(o, anchor, settings, keys, run) {
     const { doc, t } = o;
-    const menu = el6(doc, "div", "fut-fmenu fut-fcollect");
+    const menu = el(doc, "div", "fut-fmenu fut-fcollect");
     menu.setAttribute("role", "menu");
-    menu.append(el6(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
+    menu.append(el(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
     const main2 = (mode, ico, label, fav, key2) => {
       const b = button(doc, "", () => {
         menu.remove();
         run(mode, fav);
       }, "fut-fmain");
       b.setAttribute("role", "menuitem");
-      const i = el6(doc, "span", "ico");
+      const i = el(doc, "span", "ico");
       i.innerHTML = iconSvg(ico, 18);
-      const text = el6(doc, "span", "txt");
-      text.append(el6(doc, "b", "", label), el6(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
+      const text = el(doc, "span", "txt");
+      text.append(el(doc, "b", "", label), el(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
       b.append(i, text);
-      if (key2) b.append(el6(doc, "kbd", "", keyLabel(key2)));
+      if (key2) b.append(el(doc, "kbd", "", keyLabel(key2)));
       if (!fav) b.classList.add("dim");
       return b;
     };
@@ -20387,7 +20288,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       main2("collect", "transport", t("fleet.collect.transport"), settings.favTransport, keys.transport),
       main2("collectDeploy", "deploy", t("fleet.collect.deploy"), settings.favDeploy, keys.deploy)
     );
-    menu.append(el6(doc, "p", "fut-fmsub", t("fleet.collectPick")));
+    menu.append(el(doc, "p", "fut-fmsub", t("fleet.collectPick")));
     popup(doc, anchor, menu);
   }
   function sendTargetOf(o, t, origin) {
@@ -20407,13 +20308,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if ("sendTarget" in part) onTarget();
     };
     const origin = originCoords(doc);
-    const panel2 = el6(doc, "div", "fut-fsend");
+    const panel2 = el(doc, "div", "fut-fsend");
     panel2.setAttribute("role", "group");
     panel2.setAttribute("aria-label", t("fleet.send.label"));
     const st = settings.sendTarget;
     let type = st?.type ?? 1;
     const coordIn = (label2, ph, v, cls) => {
-      const input = el6(doc, "input", `fut-fin ${cls}`);
+      const input = el(doc, "input", `fut-fin ${cls}`);
       input.type = "text";
       input.inputMode = "numeric";
       input.placeholder = ph;
@@ -20426,7 +20327,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const gIn = coordIn(t("fleet.galaxy"), origin ? String(origin.galaxy) : "G", st?.galaxy, "g");
     const sIn = coordIn(t("fleet.system"), origin ? String(origin.system) : "S", st?.system, "s");
     const pIn = coordIn(t("fleet.position"), "P", st?.position, "p");
-    const typeSeg = el6(doc, "span", "fut-fseg");
+    const typeSeg = el(doc, "span", "fut-fseg");
     typeSeg.setAttribute("role", "group");
     typeSeg.setAttribute("aria-label", t("fleet.type"));
     const showType = () => typeSeg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.type) === type)));
@@ -20450,7 +20351,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       });
     }
     const typeBtn = (v, ico, label2) => {
-      const b = el6(doc, "button", "fut-ftype");
+      const b = el(doc, "button", "fut-ftype");
       b.type = "button";
       b.dataset.type = String(v);
       b.title = label2;
@@ -20466,8 +20367,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     typeSeg.append(typeBtn(1, "planet", t("fleet.typePlanet")), typeBtn(3, "moon", t("fleet.typeMoon")));
     showType();
-    const dest = el6(doc, "span", "fut-fdest");
-    const pick = el6(doc, "button", "fut-fpick");
+    const dest = el(doc, "span", "fut-fdest");
+    const pick = el(doc, "button", "fut-fpick");
     pick.type = "button";
     pick.setAttribute("aria-label", t("fleet.send.pick"));
     pick.setAttribute("aria-haspopup", "menu");
@@ -20484,18 +20385,18 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         store();
       });
     });
-    const sep = () => el6(doc, "span", "colon", ":");
+    const sep = () => el(doc, "span", "colon", ":");
     dest.append(gIn, sep(), sIn, sep(), pIn, pick, typeSeg);
     for (const input of [gIn, sIn, pIn]) peek(input, t("fleet.send.dest"), t("fleet.send.destHint"));
-    const res = el6(doc, "span", "fut-fres");
+    const res = el(doc, "span", "fut-fres");
     const inputs = ["metal", "crystal", "deuterium"].map((k) => {
-      const wrap = el6(doc, "span", `fut-fresin ${k}`);
-      const sym = el6(doc, "button", "sym");
+      const wrap = el(doc, "span", `fut-fresin ${k}`);
+      const sym = el(doc, "button", "sym");
       sym.type = "button";
       sym.innerHTML = iconSvg(k, 18);
       sym.setAttribute("aria-label", `${t(`res.${k}`)}: ${t("fleet.send.max")}`);
       peek(sym, t(`res.${k}`), t("fleet.send.maxHint"));
-      const input = el6(doc, "input", "fut-fin amount");
+      const input = el(doc, "input", "fut-fin amount");
       input.type = "text";
       input.inputMode = "numeric";
       input.placeholder = "0";
@@ -20514,26 +20415,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       for (const [k, input] of inputs) out[k] = input.value.trim() ? parseAmount(input.value) : null;
       return out;
     };
-    const clear = el6(doc, "button", "fut-fclear");
+    const clear = el(doc, "button", "fut-fclear");
     clear.type = "button";
     clear.innerHTML = iconSvg("erase", 15);
     clear.title = t("fleet.send.clearBtn");
     clear.setAttribute("aria-label", t("fleet.send.clearHint"));
     peek(clear, t("fleet.send.clearBtn"), t("fleet.send.clearHint"));
-    const all2 = el6(doc, "button", "fut-fall");
+    const all2 = el(doc, "button", "fut-fall");
     all2.type = "button";
     all2.innerHTML = iconSvg("all", 17);
     all2.title = t("fleet.send.allBtn");
     all2.setAttribute("aria-label", t("fleet.send.allHint"));
     peek(all2, t("fleet.send.allBtn"), t("fleet.send.allHint"));
-    const acts = el6(doc, "span", "fut-fresact");
+    const acts = el(doc, "span", "fut-fresact");
     acts.append(all2, clear);
     res.append(acts);
-    const cargoBox = el6(doc, "span", "fut-fcargo");
+    const cargoBox = el(doc, "span", "fut-fcargo");
     const counts2 = /* @__PURE__ */ new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
-      const b = el6(doc, "button", "fut-fcl");
+      const b = el(doc, "button", "fut-fcl");
       b.type = "button";
       b.dataset.ship = String(id);
       const short = t(SEND_SHORT[id]);
@@ -20541,13 +20442,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const place3 = lit.indexOf(id);
       b.setAttribute("aria-pressed", String(place3 >= 0));
       b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}${place3 >= 0 ? `, ${place3 + 1}` : ""}`);
-      const n = el6(doc, "small", "n");
-      const pic = el6(doc, "img", "pic");
+      const n = el(doc, "small", "n");
+      const pic = el(doc, "img", "pic");
       pic.src = SHIP_ICONS[id] ?? "";
       pic.alt = "";
       pic.addEventListener("error", () => pic.remove());
-      b.append(pic, el6(doc, "b", "", short), n);
-      if (place3 >= 0) b.append(el6(doc, "i", "ord", String(place3 + 1)));
+      b.append(pic, el(doc, "b", "", short), n);
+      if (place3 >= 0) b.append(el(doc, "i", "ord", String(place3 + 1)));
       counts2.set(id, n);
       if (SEND_IF_HOLD.has(id)) b.hidden = true;
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
@@ -20617,7 +20518,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     recount();
     void whenDispatcherReady().then(recount);
-    const label = (text) => el6(doc, "span", "lbl", text);
+    const label = (text) => el(doc, "span", "lbl", text);
     panel2.append(label(t("fleet.send.dest")), dest, label(t("fleet.send.res")), res, cargoBox);
     return panel2;
   }
@@ -20768,7 +20669,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function renderFleetTools(o) {
     const { doc, t } = o;
     if (!doc.getElementById(STYLE_ID4)) {
-      const style = el6(doc, "style");
+      const style = el(doc, "style");
       style.id = STYLE_ID4;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
@@ -21004,7 +20905,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const id = Number(li.dataset.technology);
         if (!CARGO_SHIPS.includes(id)) continue;
         const main2 = settings.mainShip === id;
-        const pick = el6(doc, "button", `fut-mainship${main2 ? " on" : ""}`);
+        const pick = el(doc, "button", `fut-mainship${main2 ? " on" : ""}`);
         pick.type = "button";
         pick.innerHTML = iconSvg("cargo", 12);
         pick.title = main2 ? t("fleet.mainShipIs") : t("fleet.mainShipPick");
@@ -21022,10 +20923,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         });
         li.append(pick);
       }
-      const bar = el6(doc, "div", "fut-fbar");
+      const bar = el(doc, "div", "fut-fbar");
       const keys = keymap(o.store);
       const k = (id) => keys.get(id) ?? "";
-      const tiles = el6(doc, "div", "fut-facts");
+      const tiles = el(doc, "div", "fut-facts");
       tiles.setAttribute("role", "group");
       tiles.setAttribute("aria-label", t("fleet.actionsLabel"));
       const here = o.bodies.find((b) => b.planetId === o.bodyId);
@@ -21046,11 +20947,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       ), "more", "", t("fleet.btn.collectShort"));
       collect.setAttribute("aria-haspopup", "menu");
       collect.dataset.mode = "collect";
-      collect.append(el6(doc, "i", "more-mark"));
+      collect.append(el(doc, "i", "more-mark"));
       out.peek(collect, t("fleet.btn.collect"), t("fleet.tip.collect"));
       const zone = (text, key2) => {
-        const z = el6(doc, "span", "fut-fzone");
-        const name = el6(doc, "span", "", text);
+        const z = el(doc, "span", "fut-fzone");
+        const name = el(doc, "span", "", text);
         name.setAttribute("aria-hidden", "true");
         z.append(name);
         if (key2 && o.onHelp) {
@@ -21060,8 +20961,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         return z;
       };
       const zoneBox = (text, key2, cls = "") => {
-        const box = el6(doc, "span", `fut-fzonebox ${cls}`.trim());
-        const row3 = el6(doc, "span", "fut-ftiles");
+        const box = el(doc, "span", `fut-fzonebox ${cls}`.trim());
+        const row3 = el(doc, "span", "fut-ftiles");
         box.append(zone(text, key2), row3);
         return { box, row: row3 };
       };
@@ -21100,7 +21001,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         "fleet.fleetsave": () => run.fleetsave(),
         "fleet.last": () => run.last()
       });
-      const rules = el6(doc, "div", "fut-frules");
+      const rules = el(doc, "div", "fut-frules");
       rules.setAttribute("role", "group");
       rules.setAttribute("aria-label", t("fleet.rulesLabel"));
       const rulesOut = readout(doc, t(empty ? "fleet.emptyHint" : "fleet.reservesHint"));
@@ -21117,19 +21018,19 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const sumOf = (r) => Object.values(r ?? {}).reduce((a, b) => a + b, 0);
       const shipsKept = sumOf(stored.reserve.ships);
       const res = stored.reserve.resources;
-      const resValue = el6(doc, "span", "toks");
+      const resValue = el(doc, "span", "toks");
       for (const [cls, v] of [["m", res.metal], ["c", res.crystal], ["d", res.deuterium]]) {
         if (!v) continue;
-        const tk = el6(doc, "span", "");
+        const tk = el(doc, "span", "");
         tk.append(resToken(doc, cls, 11), doc.createTextNode(fmtN(v)));
         resValue.append(tk);
       }
       const unset = t("fleet.rule.unset");
       const gateKept = sumOf(stored.gate);
-      const reserves = el6(doc, "span", "fut-fgroup");
+      const reserves = el(doc, "span", "fut-fgroup");
       reserves.setAttribute("role", "group");
       reserves.setAttribute("aria-label", t("fleet.zone.reserves"));
-      const reserveChips = el6(doc, "span", "fut-fchips");
+      const reserveChips = el(doc, "span", "fut-fchips");
       reserves.append(zone(t("fleet.zone.reserves"), "reserves"), reserveChips);
       reserveChips.append(
         sw("ships", t("fleet.rule.ships"), t("fleet.rule.shipsHint"), "shipsOn", void 0, shipsKept ? fmtN(shipsKept) : unset),
@@ -21137,30 +21038,30 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         ...isMoon(o.bodies, o.bodyId) ? [sw("gate", t("fleet.rule.gate"), t("fleet.rule.gateHint"), "gateOn", void 0, gateKept ? fmtN(gateKept) : unset)] : [],
         sw("food", t("fleet.foodShort"), t("fleet.foodHint"), "ignoreFood", () => applyFood(o.store))
       );
-      const round = el6(doc, "span", "fut-fgroup");
+      const round = el(doc, "span", "fut-fgroup");
       round.setAttribute("role", "group");
       round.setAttribute("aria-label", t("fleet.zone.round"));
-      const roundChips = el6(doc, "span", "fut-fchips");
+      const roundChips = el(doc, "span", "fut-fchips");
       round.append(zone(t("fleet.zone.round"), "round"), roundChips);
       roundChips.append(sw("repeat", t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
       rules.append(reserves, round);
       roundChips.append(skipSwitch(o, rulesOut, redraw));
-      const skipSlot = el6(doc, "span", "fut-fskip");
+      const skipSlot = el(doc, "span", "fut-fskip");
       drawSkip = () => {
         const next = skipTarget();
         skipTile = null;
         if (next !== null) {
-          const b = el6(doc, "button", "fut-fchip fut-fgo");
+          const b = el(doc, "button", "fut-fchip fut-fgo");
           b.type = "button";
           const label = `${t("fleet.btn.skip")} ${to(next)}`;
           b.setAttribute("aria-label", label);
-          const ico = el6(doc, "span", "ico");
+          const ico = el(doc, "span", "ico");
           ico.innerHTML = iconSvg("skip", 14);
-          b.append(ico, el6(doc, "b", "", t("fleet.btn.skip")), el6(doc, "span", "val", to(next)));
+          b.append(ico, el(doc, "b", "", t("fleet.btn.skip")), el(doc, "span", "val", to(next)));
           const key2 = k("fleet.skip");
           if (key2) {
             b.title = `${label} [${keyLabel(key2)}]`;
-            const cap2 = el6(doc, "kbd", "", keyLabel(key2));
+            const cap2 = el(doc, "kbd", "", keyLabel(key2));
             cap2.setAttribute("aria-hidden", "true");
             b.append(cap2);
           }
@@ -21177,14 +21078,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       };
       drawSkip();
       roundChips.append(skipSlot);
-      const edit = el6(doc, "span", "fut-fedit");
+      const edit = el(doc, "span", "fut-fedit");
       const tool = (ico, label, hint, onClick, cls = "", short = "") => {
-        const b = el6(doc, "button", `fut-ftool ${cls}`.trim());
+        const b = el(doc, "button", `fut-ftool ${cls}`.trim());
         b.type = "button";
         b.title = label;
         b.setAttribute("aria-label", label);
         b.innerHTML = iconSvg(ico, 18);
-        if (short) b.append(el6(doc, "span", "name", short));
+        if (short) b.append(el(doc, "span", "name", short));
         b.addEventListener("click", (e) => {
           e.preventDefault();
           onClick();
@@ -21195,9 +21096,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const rulesTool = tool("rules", t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"), () => o.onOpenSettings?.("bodies"), "fut-frules-open", t("fleet.rulesShort"));
       rulesOut.peek(rulesTool, t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"));
       if (o.onOpenSettings) edit.append(tool("settings", t("fleet.general"), t("fleet.generalHint"), () => o.onOpenSettings?.("fleet"), "", t("fleet.general")));
-      const top = el6(doc, "div", "fut-frow");
+      const top = el(doc, "div", "fut-frow");
       top.append(tiles, edit);
-      const bottom = el6(doc, "div", "fut-frow");
+      const bottom = el(doc, "div", "fut-frow");
       bottom.append(out.box);
       bar.append(top);
       if (settings.sendMode) {
@@ -21211,12 +21112,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       else if (warning) warning.before(bar);
       else emptyHost?.prepend(bar);
       markUsed(state.active?.mode ?? null);
-      const strip = el6(doc, "div", "fut-fbar fut-freserves");
-      const stripRow = el6(doc, "div", "fut-frow");
-      const cap = el6(doc, "span", "fut-fcap");
+      const strip = el(doc, "div", "fut-fbar fut-freserves");
+      const stripRow = el(doc, "div", "fut-frow");
+      const cap = el(doc, "span", "fut-fcap");
       cap.setAttribute("role", "status");
       stripRow.append(rules, rulesTool);
-      const foot = el6(doc, "div", "fut-frow fut-ffoot");
+      const foot = el(doc, "div", "fut-frow fut-ffoot");
       foot.append(rulesOut.box, cap);
       strip.append(stripRow, foot);
       const below = anchor1 ? fleet1?.querySelector("#allornone") : null;
@@ -21235,11 +21136,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       markResourceReserve(o, profile.reserve.resources);
     }
     if (fleet2 && anchor2) {
-      const bar = el6(doc, "div", "fut-fbar fut-faskbar");
+      const bar = el(doc, "div", "fut-fbar fut-faskbar");
       bar.hidden = true;
       const out2 = readout(doc, "");
-      const row3 = el6(doc, "div", "fut-frow");
-      const ask = el6(doc, "span", "fut-fask");
+      const row3 = el(doc, "div", "fut-frow");
+      const ask = el(doc, "span", "fut-fask");
       ask.hidden = true;
       row3.append(out2.box, ask);
       bar.append(row3);
@@ -21256,15 +21157,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           box.hidden = true;
           return;
         }
-        const note = el6(doc, "div", "");
-        const noteYes = el6(doc, "button", "yes", t("fleet.speedAsk.yes"));
-        const noteNo = el6(doc, "button", "", t("fleet.speedAsk.no"));
+        const note = el(doc, "div", "");
+        const noteYes = el(doc, "button", "yes", t("fleet.speedAsk.yes"));
+        const noteNo = el(doc, "button", "", t("fleet.speedAsk.no"));
         noteYes.type = noteNo.type = "button";
-        note.append(el6(doc, "span", "q", t("fleet.speedAsk.q", { pct })), noteYes, noteNo);
+        note.append(el(doc, "span", "q", t("fleet.speedAsk.q", { pct })), noteYes, noteNo);
         noteYes.addEventListener("click", (e) => {
           e.preventDefault();
           state.active = { ...a, speed: pct };
-          note.replaceChildren(el6(doc, "span", "q", t("fleet.speedAsk.done", { pct })));
+          note.replaceChildren(el(doc, "span", "q", t("fleet.speedAsk.done", { pct })));
           (doc.defaultView ?? globalThis).setTimeout(() => setTouchNote(doc, null), 3e3);
         });
         noteNo.addEventListener("click", (e) => {
@@ -21277,8 +21178,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         }
         const host = box.closest(".fut-fbar");
         if (host) host.hidden = false;
-        const yes = el6(doc, "button", "fut-fask-b yes", t("fleet.speedAsk.yes"));
-        const no = el6(doc, "button", "fut-fask-b", t("fleet.speedAsk.no"));
+        const yes = el(doc, "button", "fut-fask-b yes", t("fleet.speedAsk.yes"));
+        const no = el(doc, "button", "fut-fask-b", t("fleet.speedAsk.no"));
         yes.type = no.type = "button";
         yes.addEventListener("click", (e) => {
           e.preventDefault();
@@ -21291,7 +21192,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           e.preventDefault();
           box.hidden = true;
         });
-        box.replaceChildren(el6(doc, "span", "fut-fask-q", t("fleet.speedAsk.q", { pct })), yes, no);
+        box.replaceChildren(el(doc, "span", "fut-fask-q", t("fleet.speedAsk.q", { pct })), yes, no);
         box.title = t("fleet.speedAsk.hint", { pct: current3 });
         box.hidden = false;
       };
@@ -21648,14 +21549,14 @@ input.field { width: 190px; }
     const host = doc.createElement("div");
     host.id = SETTINGS_ID;
     const root = host.attachShadow({ mode: "open" });
-    const el10 = (tag, cls = "", text) => {
+    const el4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     const secretField = (label) => {
-      const input = el10("input", "field secret");
+      const input = el4("input", "field secret");
       input.type = "text";
       input.autocomplete = "off";
       input.setAttribute("autocapitalize", "off");
@@ -21664,10 +21565,10 @@ input.field { width: 190px; }
       input.setAttribute("aria-label", label);
       return input;
     };
-    const style = el10("style");
+    const style = el4("style");
     style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
-    const backdrop = el10("div", "backdrop");
-    const panel2 = el10("div", "panel");
+    const backdrop = el4("div", "backdrop");
+    const panel2 = el4("div", "panel");
     panel2.setAttribute("role", "dialog");
     panel2.setAttribute("aria-modal", "true");
     panel2.setAttribute("aria-label", t("toolbar.settings"));
@@ -21689,32 +21590,32 @@ input.field { width: 190px; }
     let diagOpen = false;
     let osyncStatus = "";
     const fold2 = (summary, open2 = false, cls = "") => {
-      const d = el10("details", `fut-fold${cls ? ` ${cls}` : ""}`);
+      const d = el4("details", `fut-fold${cls ? ` ${cls}` : ""}`);
       d.open = open2;
-      d.append(el10("summary", "", summary));
+      d.append(el4("summary", "", summary));
       return d;
     };
     let resetAsk = null;
     const themeCards = (theme) => {
-      const box = el10("div", "themes");
+      const box = el4("div", "themes");
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", t("settings.section.look"));
       for (const id of THEME_IDS) {
-        const b = el10("button", "theme");
+        const b = el4("button", "theme");
         b.type = "button";
         b.setAttribute("aria-pressed", String(id === theme.current));
         for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
-        const sample = el10("span", "tp");
+        const sample = el4("span", "tp");
         sample.setAttribute("aria-hidden", "true");
-        const head2 = el10("span", "tp-head", t(`theme.${id}`));
-        const tabs = el10("span", "tp-tabs");
-        tabs.append(el10("i", "on"), el10("i"));
-        const zone = el10("span", "tp-zone");
-        zone.append(el10("b", "", "12.345"), el10("span", "tp-act", "OK"));
-        const band = el10("span", "tp-band");
+        const head2 = el4("span", "tp-head", t(`theme.${id}`));
+        const tabs = el4("span", "tp-tabs");
+        tabs.append(el4("i", "on"), el4("i"));
+        const zone = el4("span", "tp-zone");
+        zone.append(el4("b", "", "12.345"), el4("span", "tp-act", "OK"));
+        const band = el4("span", "tp-band");
         band.append(head2, tabs);
         sample.append(band, zone);
-        b.append(sample, el10("span", "tn", t(`theme.${id}`)), el10("span", "td", t(`theme.${id}.desc`)));
+        b.append(sample, el4("span", "tn", t(`theme.${id}`)), el4("span", "td", t(`theme.${id}.desc`)));
         b.addEventListener("click", () => {
           if (id === theme.current) return;
           theme.onPick(id);
@@ -21723,15 +21624,15 @@ input.field { width: 190px; }
         });
         box.append(b);
       }
-      const wrap = el10("div", "look");
-      wrap.append(el10("p", "hint", t("settings.themeHint")), box);
+      const wrap = el4("div", "look");
+      wrap.append(el4("p", "hint", t("settings.themeHint")), box);
       return wrap;
     };
     const choice = (options, current3, onPick, disabled = false) => {
-      const box = el10("span", "control");
+      const box = el4("span", "control");
       box.setAttribute("role", "group");
       for (const [v, label] of options) {
-        const b = el10("button", "seg", label);
+        const b = el4("button", "seg", label);
         b.type = "button";
         b.disabled = disabled;
         b.setAttribute("aria-pressed", String(v === current3));
@@ -21745,19 +21646,19 @@ input.field { width: 190px; }
       return box;
     };
     const row3 = (name, desc, control) => {
-      const r = el10("div", "row");
-      r.append(el10("span", "name", name), el10("span", "desc", desc), control);
+      const r = el4("div", "row");
+      r.append(el4("span", "name", name), el4("span", "desc", desc), control);
       control.querySelector(".switch")?.setAttribute("aria-label", name);
       return r;
     };
     const yesNo = (v, onPick) => {
-      const box = el10("span", "control");
-      const b = el10("button", "switch");
+      const box = el4("span", "control");
+      const b = el4("button", "switch");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(v));
       b.title = t(v ? "settings.on" : "settings.off");
-      b.append(el10("i", "sw-track"));
+      b.append(el4("i", "sw-track"));
       b.addEventListener("click", () => {
         onPick(!v);
         draw();
@@ -21766,23 +21667,23 @@ input.field { width: 190px; }
       return box;
     };
     const group = (label, glyph2) => {
-      const g = el10("div", "group");
-      const gi = el10("span", "gi");
+      const g = el4("div", "group");
+      const gi = el4("span", "gi");
       gi.append(glyph2);
       g.append(gi, doc.createTextNode(label));
       return g;
     };
     const fleetGlyph = (name) => {
-      const span = el10("span");
+      const span = el4("span");
       span.style.display = "inline-flex";
       span.innerHTML = iconSvg(name, 16);
       return span;
     };
     const select = (options, current3, onPick) => {
-      const box = el10("span", "control");
-      const sel = el10("select", "field");
+      const box = el4("span", "control");
+      const sel = el4("select", "field");
       for (const [v, label] of options) {
-        const opt = el10("option", "", label);
+        const opt = el4("option", "", label);
         opt.value = v;
         opt.selected = v === current3;
         sel.append(opt);
@@ -21803,12 +21704,12 @@ input.field { width: 190px; }
       const half = halfSpeedSteps(o.doc);
       const speeds = speedSteps(half).map((v) => [String(v), `${v}%`]);
       const dest = (current3, onPick) => {
-        const box = el10("span", "control");
+        const box = el4("span", "control");
         box.append(bodyPicker(o.doc, { bodies: o.bodies ?? [], current: current3, moonWord: t("fleet.typeMoon"), none: t("fleet.none"), label: t("fleet.none"), onPick }));
         return box;
       };
-      const value = el10("span", "control");
-      const input = el10("input", "field");
+      const value = el4("span", "control");
+      const input = el4("input", "field");
       input.type = "text";
       input.value = f.expeditionValue;
       input.placeholder = t("fleet.auto");
@@ -21816,11 +21717,11 @@ input.field { width: 190px; }
       input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
       value.append(input);
       const seen2 = store.get(EXPEDITION_MAX_KEY, null);
-      const calc = el10("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
+      const calc = el4("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
       if (seen2) calc.title = new Date(seen2.at).toLocaleString(uiLang);
       value.append(calc);
-      const spread = el10("span", "control");
-      const spreadIn = el10("input", "field");
+      const spread = el4("span", "control");
+      const spreadIn = el4("input", "field");
       spreadIn.type = "text";
       spreadIn.inputMode = "numeric";
       spreadIn.value = f.expeditionSpread ? String(f.expeditionSpread) : "";
@@ -21830,8 +21731,8 @@ input.field { width: 190px; }
       spread.append(spreadIn);
       const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
       const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(uiLang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(uiLang) })) : [];
-      const splitCalc = el10("div", "calc wide");
-      if (shares.length) for (const line of shares) splitCalc.append(el10("div", "", line));
+      const splitCalc = el4("div", "calc wide");
+      if (shares.length) for (const line of shares) splitCalc.append(el4("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
       if (part === "expedition")
         return [
@@ -21876,9 +21777,9 @@ input.field { width: 190px; }
     };
     let listening = null;
     const resetRows = (reset) => ["stats", "settings"].map((kind) => {
-      const box = el10("span", "control");
+      const box = el4("span", "control");
       const button3 = (label, onClick, cls = "") => {
-        const b = el10("button", `seg ${cls}`.trim(), label);
+        const b = el4("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.addEventListener("click", onClick);
         box.append(b);
@@ -21917,8 +21818,8 @@ input.field { width: 190px; }
     ].filter(Boolean).join(" · ");
     const syncRows = (sy) => {
       const state = sy.state();
-      const intro = state ? fold2(t("dsync.what")) : el10("div", "notes fut-ptre-intro");
-      for (const line of t("dsync.consent").split("\n")) intro.append(el10("p", "", line));
+      const intro = state ? fold2(t("dsync.what")) : el4("div", "notes fut-ptre-intro");
+      for (const line of t("dsync.consent").split("\n")) intro.append(el4("p", "", line));
       const rows = [intro];
       const said = (r) => {
         if (r.error === "wiped") return t("dsync.wiped");
@@ -21949,7 +21850,7 @@ input.field { width: 190px; }
         });
       };
       const button3 = (box, label, onClick, cls = "") => {
-        const b = el10("button", `seg ${cls}`.trim(), label);
+        const b = el4("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.disabled = syncBusy;
         b.addEventListener("click", onClick);
@@ -21960,7 +21861,7 @@ input.field { width: 190px; }
       const picks = pickedForCode ?? (pickedForCode = new Set(accounts.filter((a) => a.open || Date.now() - a.last < RECENT).map((a) => a.id)));
       const accountRows = () => {
         if (!accounts.length) return;
-        rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el10("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
+        rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el4("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
         for (const a of accounts) {
           rows.push(row3(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on) => {
             if (!state) {
@@ -21975,8 +21876,8 @@ input.field { width: 190px; }
         }
       };
       if (!state) {
-        const join = el10("span", "control");
-        const input = el10("input", "field fut-sync-code");
+        const join = el4("span", "control");
+        const input = el4("input", "field fut-sync-code");
         input.type = "text";
         input.placeholder = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX";
         input.autocomplete = "off";
@@ -21987,12 +21888,12 @@ input.field { width: 190px; }
         button3(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
         rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
         accountRows();
-        const make = el10("span", "control");
+        const make = el4("span", "control");
         button3(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
         rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
       } else {
-        const code = el10("span", "control");
-        code.append(el10("span", "fut-ptre-key fut-sync-shown", state.code));
+        const code = el4("span", "control");
+        code.append(el4("span", "fut-ptre-key fut-sync-shown", state.code));
         button3(code, t("dsync.copy"), () => {
           const copy = navigator.clipboard?.writeText(state.code) ?? Promise.reject(new Error("no clipboard"));
           void copy.then(() => {
@@ -22007,7 +21908,7 @@ input.field { width: 190px; }
           });
         }
         rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
-        const last2 = el10("span", "control");
+        const last2 = el4("span", "control");
         button3(last2, t("dsync.nowBtn"), () => run(sy.now));
         const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
         const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
@@ -22019,14 +21920,14 @@ input.field { width: 190px; }
         const boot = state.boot && state.boot.n ? t("dsync.boot", { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : "";
         const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
         rows.push(row3(t("dsync.last"), desc, last2));
-        const leave = el10("span", "control");
+        const leave = el4("span", "control");
         button3(leave, t("dsync.leaveBtn"), () => {
           void sy.leave(false).then(() => {
             syncStatus = t("dsync.left");
           }).finally(draw);
         });
         rows.push(row3(t("dsync.leave"), t("dsync.leaveHint"), leave));
-        const wipe = el10("span", "control");
+        const wipe = el4("span", "control");
         if (wipeAsk) {
           button3(wipe, t("dsync.wipeConfirm"), () => {
             wipeAsk = false;
@@ -22049,7 +21950,7 @@ input.field { width: 190px; }
         rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
         accountRows();
       }
-      const st = el10("div", "status", syncStatus);
+      const st = el4("div", "status", syncStatus);
       st.setAttribute("role", "status");
       rows.push(st);
       return rows;
@@ -22057,8 +21958,8 @@ input.field { width: 190px; }
     let osyncBusy2 = false;
     const ostatsRows = (os) => {
       const connected = os.available && os.connected();
-      const intro = connected ? fold2(t("osync.sentTitle")) : el10("div", "notes fut-ptre-intro");
-      for (const line of t("osync.consent").split("\n")) intro.append(el10("p", "", line));
+      const intro = connected ? fold2(t("osync.sentTitle")) : el4("div", "notes fut-ptre-intro");
+      for (const line of t("osync.consent").split("\n")) intro.append(el4("p", "", line));
       const rows = [intro];
       const useCode = (raw) => {
         const code = normalCode(raw);
@@ -22077,12 +21978,12 @@ input.field { width: 190px; }
           draw();
         });
       };
-      const box = el10("span", "control");
+      const box = el4("span", "control");
       if (!os.available) {
-        box.append(el10("span", "calc", t("osync.unavailable")));
+        box.append(el4("span", "calc", t("osync.unavailable")));
         rows.push(row3(t("osync.account"), t("osync.unavailableHint"), box));
       } else if (os.connected()) {
-        const drop = el10("button", "seg", t("osync.disconnect"));
+        const drop = el4("button", "seg", t("osync.disconnect"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           void os.disconnect().then(() => {
@@ -22091,14 +21992,14 @@ input.field { width: 190px; }
             draw();
           });
         });
-        box.append(el10("span", "fut-ptre-key", t("osync.on")), drop);
+        box.append(el4("span", "fut-ptre-key", t("osync.on")), drop);
         rows.push(row3(t("osync.account"), t("osync.onHint"), box));
         rows.push(row3(t("osync.sendTo"), t("osync.sendToHint"), choice([["ptre", "PTRE"], ["ostats", "OStats"]], store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre", (v) => {
           store.set(SPY_SEND_KEY, v);
           o.onMailChange?.();
         })));
       } else {
-        const open2 = el10("button", "seg", t("osync.open"));
+        const open2 = el4("button", "seg", t("osync.open"));
         open2.type = "button";
         open2.disabled = osyncBusy2;
         open2.addEventListener("click", () => {
@@ -22115,40 +22016,40 @@ input.field { width: 190px; }
         });
         box.append(open2);
         rows.push(row3(t("osync.account"), t("osync.offHint"), box));
-        const pasteBox = el10("span", "control");
+        const pasteBox = el4("span", "control");
         const input = secretField(t("osync.code"));
         input.addEventListener("keydown", (e) => {
           e.stopPropagation();
           if (e.key === "Enter") go2.click();
         });
-        const go2 = el10("button", "seg", t("osync.useCode"));
+        const go2 = el4("button", "seg", t("osync.useCode"));
         go2.type = "button";
         go2.disabled = osyncBusy2;
         go2.addEventListener("click", () => useCode(input.value));
         pasteBox.append(input, go2);
         rows.push(row3(t("osync.code"), t("osync.codeHint"), pasteBox));
       }
-      const st = el10("div", "status", osyncStatus);
+      const st = el4("div", "status", osyncStatus);
       st.setAttribute("role", "status");
       rows.push(st);
       if (connected) {
         const diag = fold2(t("osync.diag"));
         const lastPull = store.get(OSYNC_LAST_KEY, null);
-        const box2 = el10("div", "notes fut-ptre-errors");
-        box2.append(el10("b", "", t("osync.last")));
-        if (!lastPull) box2.append(el10("p", "", t("osync.lastNone")));
+        const box2 = el4("div", "notes fut-ptre-errors");
+        box2.append(el4("b", "", t("osync.last")));
+        if (!lastPull) box2.append(el4("p", "", t("osync.lastNone")));
         else {
           const when = new Date(lastPull.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          box2.append(el10("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
-          if (lastPull.fields.length) box2.append(el10("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
+          box2.append(el4("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
+          if (lastPull.fields.length) box2.append(el4("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
         }
         diag.append(box2);
         const lastTargets = store.get(OSYNC_TARGETS_LAST_KEY, null);
         if (lastTargets) {
-          const tbox = el10("div", "notes fut-ptre-errors");
+          const tbox = el4("div", "notes fut-ptre-errors");
           const when = new Date(lastTargets.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          tbox.append(el10("b", "", t("osync.targetsLast")), el10("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
-          if (lastTargets.fields.length) tbox.append(el10("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
+          tbox.append(el4("b", "", t("osync.targetsLast")), el4("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
+          if (lastTargets.fields.length) tbox.append(el4("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
           diag.append(tbox);
         }
         rows.push(diag);
@@ -22157,17 +22058,17 @@ input.field { width: 190px; }
     };
     const ptreRows = () => {
       const key2 = normalTeamKey(store.get(TEAM_KEY, ""));
-      const intro = key2 ? fold2(t("ptre.sentTitle")) : el10("div", "notes fut-ptre-intro");
-      for (const line of t("ptre.consent").split("\n")) intro.append(el10("p", "", line));
-      const link = el10("a", "", t("ptre.open"));
+      const intro = key2 ? fold2(t("ptre.sentTitle")) : el4("div", "notes fut-ptre-intro");
+      for (const line of t("ptre.consent").split("\n")) intro.append(el4("p", "", line));
+      const link = el4("a", "", t("ptre.open"));
       link.href = "https://ptre.chez.gg/";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       intro.append(link);
-      const box = el10("span", "control");
+      const box = el4("span", "control");
       if (key2) {
-        const shown3 = el10("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
-        const drop = el10("button", "seg", t("ptre.remove"));
+        const shown3 = el4("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
+        const drop = el4("button", "seg", t("ptre.remove"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           store.delete(TEAM_KEY);
@@ -22182,7 +22083,7 @@ input.field { width: 190px; }
           e.stopPropagation();
           if (e.key === "Enter") save.click();
         });
-        const save = el10("button", "seg", t("ptre.keySave"));
+        const save = el4("button", "seg", t("ptre.keySave"));
         save.type = "button";
         save.addEventListener("click", () => {
           const next = normalTeamKey(input.value);
@@ -22200,29 +22101,29 @@ input.field { width: 190px; }
           status = t(v ? "ptre.autoOn" : "ptre.autoOff");
         })));
         const what = fold2(t("ptre.autoWhatTitle"), !auto);
-        what.append(el10("p", "", t("ptre.autoWhat")));
+        what.append(el4("p", "", t("ptre.autoWhat")));
         rows.push(what);
       }
-      const st = el10("div", "status", status);
+      const st = el4("div", "status", status);
       st.setAttribute("role", "status");
       rows.push(st);
       const last2 = store.get(LAST_KEY, null);
-      const lastBox = el10("div", "notes fut-ptre-errors");
-      lastBox.append(el10("b", "", t("ptre.last")));
-      if (!last2) lastBox.append(el10("p", "", t("ptre.lastNone")));
+      const lastBox = el4("div", "notes fut-ptre-errors");
+      lastBox.append(el4("b", "", t("ptre.last")));
+      if (!last2) lastBox.append(el4("p", "", t("ptre.lastNone")));
       else {
         const when = new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         const whatKey = `ptre.what.${last2.script.replace(/\.php$/, "")}`;
         const what = t(whatKey) === whatKey ? last2.script : t(whatKey);
-        lastBox.append(el10("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
+        lastBox.append(el4("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
       }
       rows.push(lastBox);
       const errors = store.get(ERRORS_KEY2, []);
-      const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el10("div", "notes fut-ptre-errors");
-      if (!errors.length) list.append(el10("b", "", t("ptre.errors")), el10("p", "", t("ptre.noErrors")));
+      const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el4("div", "notes fut-ptre-errors");
+      if (!errors.length) list.append(el4("b", "", t("ptre.errors")), el4("p", "", t("ptre.noErrors")));
       for (const e of [...errors].reverse()) {
         const when = new Date(e.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-        list.append(el10("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
+        list.append(el4("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
       }
       rows.push(list);
       return rows;
@@ -22236,22 +22137,22 @@ input.field { width: 190px; }
         }))
       ];
       let section4 = "";
-      let grid2 = el10("div", "keygrid");
+      let grid2 = el4("div", "keygrid");
       for (const a of ACTIONS) {
         if (a.group !== section4) {
           section4 = a.group;
-          grid2 = el10("div", "keygrid");
+          grid2 = el4("div", "keygrid");
           out.push(group(t(`settings.keys.${section4}`), icon(doc, { planet: "planet", targets: "target", fleet: "fleet", galaxy: "star" }[section4] ?? "sliders", 16)), grid2);
         }
-        const r = el10("div", "keyrow");
-        const g = el10("span", "g");
+        const r = el4("div", "keyrow");
+        const g = el4("span", "g");
         g.append(glyph(doc, a, 16));
         const key2 = map.get(a.id) ?? null;
-        const cap = el10("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
+        const cap = el4("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
         cap.type = "button";
         cap.dataset.id = a.id;
         cap.setAttribute("aria-label", `${t(a.label)}: ${key2 ? keyLabel(key2) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
-        const reset = el10("button", "mini", t("settings.keyReset"));
+        const reset = el4("button", "mini", t("settings.keyReset"));
         reset.type = "button";
         if (a.fixed) {
           cap.disabled = true;
@@ -22272,13 +22173,13 @@ input.field { width: 190px; }
             draw();
           });
         }
-        const name = el10("span", "name", t(a.label));
-        if (a.touchOnly) name.append(el10("span", "fixed", t("settings.keyGame")));
+        const name = el4("span", "name", t(a.label));
+        if (a.touchOnly) name.append(el4("span", "fixed", t("settings.keyGame")));
         r.append(g, name, reset, cap);
         grid2.append(r);
       }
-      const all2 = el10("span", "control");
-      const b = el10("button", "seg", t("tour.resetDo"));
+      const all2 = el4("span", "control");
+      const b = el4("button", "seg", t("tour.resetDo"));
       b.type = "button";
       b.addEventListener("click", () => {
         resetKeys2(store);
@@ -22289,7 +22190,7 @@ input.field { width: 190px; }
       });
       all2.append(b);
       out.push(row3(t("settings.keysDefault"), t("settings.keysHint"), all2));
-      const st = el10("div", "status", status);
+      const st = el4("div", "status", status);
       st.setAttribute("role", "status");
       out.push(st);
       return out;
@@ -22327,11 +22228,11 @@ input.field { width: 190px; }
         };
         const mode = menu.card ?? "future";
         const parts = menu.cardParts ?? CARD_PARTS;
-        const partsBox = el10("span", "control chips");
+        const partsBox = el4("span", "control chips");
         partsBox.setAttribute("role", "group");
         for (const p of CARD_PARTS) {
           const on = parts.includes(p);
-          const b = el10("button", "seg", t(`settings.cardPart.${p}`));
+          const b = el4("button", "seg", t(`settings.cardPart.${p}`));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
@@ -22358,11 +22259,11 @@ input.field { width: 190px; }
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
-        const sources = el10("span", "control chips");
+        const sources = el4("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
           const on = dock.sources.includes(k);
-          const b = el10("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
+          const b = el4("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
@@ -22412,22 +22313,22 @@ input.field { width: 190px; }
             set2(SPY_HIGHLIGHT_KEY, { ...all2, [metric]: next });
             draw();
           };
-          const add = el10("button", "seg", t("settings.hl.add"));
+          const add = el4("button", "seg", t("settings.hl.add"));
           add.type = "button";
           add.disabled = tiers.length >= HL_MAX;
           add.addEventListener("click", () => {
             const top = tiers[tiers.length - 1];
             save([...tiers, { min: top ? top.min * 5 : 1e9, color: HL_COLORS.find((c) => !tiers.some((x) => x.color === c)) ?? "yellow" }]);
           });
-          const box = el10("span", "control");
+          const box = el4("span", "control");
           box.append(add);
           const r = row3(t(`settings.hl.${metric}`), t(`settings.hl.${metric}Hint`), box);
-          const list = el10("div", "tiers");
-          if (!tiers.length) list.append(el10("span", "calc", t("settings.hl.none")));
+          const list = el4("div", "tiers");
+          if (!tiers.length) list.append(el4("span", "calc", t("settings.hl.none")));
           tiers.forEach((tier, i) => {
-            const line = el10("div", "tier");
+            const line = el4("div", "tier");
             line.style.setProperty("--hl", HIGHLIGHT_COLORS[tier.color]);
-            const input = el10("input", "field num");
+            const input = el4("input", "field num");
             input.type = "text";
             input.value = formatUnits(tier.min, uiLang);
             input.setAttribute("aria-label", t("settings.hl.min", { name: t(`settings.hl.${metric}`), n: i + 1 }));
@@ -22442,11 +22343,11 @@ input.field { width: 190px; }
                 draw();
               }
             });
-            const sw = el10("span", "swatches");
+            const sw = el4("span", "swatches");
             sw.setAttribute("role", "group");
             sw.setAttribute("aria-label", t("settings.hl.color"));
             for (const c of HL_COLORS) {
-              const b = el10("button", "swatch");
+              const b = el4("button", "swatch");
               b.type = "button";
               b.style.setProperty("--hl", HIGHLIGHT_COLORS[c]);
               b.title = t(`settings.color.${c}`);
@@ -22455,19 +22356,19 @@ input.field { width: 190px; }
               b.addEventListener("click", () => save(tiers.map((x, j) => j === i ? { ...x, color: c } : x)));
               sw.append(b);
             }
-            const del = el10("button", "mini");
+            const del = el4("button", "mini");
             del.type = "button";
             del.title = t("settings.hl.remove");
             del.setAttribute("aria-label", t("settings.hl.remove"));
             del.append(icon(doc, "close", 14));
             del.addEventListener("click", () => save(tiers.filter((_, j) => j !== i)));
-            line.append(el10("span", "from", t("settings.hl.from")), input, sw, del);
+            line.append(el4("span", "from", t("settings.hl.from")), input, sw, del);
             list.append(line);
           });
           r.append(list);
           return r;
         };
-        const hlStatus = el10("div", "status", status);
+        const hlStatus = el4("div", "status", status);
         hlStatus.setAttribute("role", "status");
         body.append(
           group(t("settings.msgGroup"), icon(doc, "note", 16)),
@@ -22490,8 +22391,8 @@ input.field { width: 190px; }
         );
       } else if (s === "galaxy") {
         const current3 = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-        const box = el10("span", "control");
-        const input = el10("input", "field");
+        const box = el4("span", "control");
+        const input = el4("input", "field");
         input.type = "text";
         input.value = formatUnits(current3, uiLang);
         input.setAttribute("aria-label", t("settings.bigDebris"));
@@ -22503,7 +22404,7 @@ input.field { width: 190px; }
           draw();
         });
         box.append(input);
-        const st = el10("div", "status", status);
+        const st = el4("div", "status", status);
         st.setAttribute("role", "status");
         body.append(row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
       } else if (s === "fleet" || s === "expedition") {
@@ -22530,7 +22431,7 @@ input.field { width: 190px; }
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
           let joining = false;
-          const picker = el10("input");
+          const picker = el4("input");
           picker.type = "file";
           picker.hidden = true;
           picker.title = t("settings.backupImportHint");
@@ -22550,9 +22451,9 @@ input.field { width: 190px; }
             picker.click();
           };
           const buttons = (list2) => {
-            const box = el10("span", "control");
+            const box = el4("span", "control");
             for (const [label, fn] of list2) {
-              const b = el10("button", "seg", label);
+              const b = el4("button", "seg", label);
               b.type = "button";
               b.addEventListener("click", fn);
               box.append(b);
@@ -22572,11 +22473,11 @@ input.field { width: 190px; }
           const others = o.sync?.accounts().filter((a) => !a.open) ?? [];
           if (o.sync && others.length) {
             const sy = o.sync;
-            body.append(group(t("settings.dataAccounts"), icon(doc, "planet", 14)), el10("div", "notes", t("settings.forgetHint")));
+            body.append(group(t("settings.dataAccounts"), icon(doc, "planet", 14)), el4("div", "notes", t("settings.forgetHint")));
             for (const a of others) {
-              const box = el10("span", "control");
+              const box = el4("span", "control");
               const press = (label, fn, cls = "") => {
-                const b = el10("button", `seg ${cls}`.trim(), label);
+                const b = el4("button", `seg ${cls}`.trim(), label);
                 b.type = "button";
                 b.addEventListener("click", fn);
                 box.append(b);
@@ -22620,25 +22521,25 @@ input.field { width: 190px; }
           diag.querySelectorAll("button")[1].disabled = !errors.length;
           body.append(group(t("settings.diag"), icon(doc, "warn", 14)), row3(`Future ${loggedVersion()}`, errors.length ? t("settings.diagHint") : t("ptre.noErrors"), diag));
           const list = fold2(t("settings.diagCount", { n: errors.length }), diagOpen, "fut-ptre-errors fut-diag");
-          list.append(el10("pre", "", report));
+          list.append(el4("pre", "", report));
           body.append(list);
-          const st = el10("div", "status", status);
+          const st = el4("div", "status", status);
           st.setAttribute("role", "status");
           body.append(st, picker);
         }
-        if (o.notes?.length) body.append(el10("div", "notes", o.notes.join(" · ")));
+        if (o.notes?.length) body.append(el4("div", "notes", o.notes.join(" · ")));
       }
     };
-    const head = el10("div", "head");
-    const titles = el10("div", "titles");
-    titles.append(el10("h2", "", t("toolbar.settings")));
-    const close = el10("button", "close");
+    const head = el4("div", "head");
+    const titles = el4("div", "titles");
+    titles.append(el4("h2", "", t("toolbar.settings")));
+    const close = el4("button", "close");
     close.type = "button";
     close.title = t("fleet.close");
     close.setAttribute("aria-label", t("fleet.close"));
     close.append(icon(doc, "close", 16));
     close.addEventListener("click", () => closeSettings(doc));
-    const search = el10("input", "search");
+    const search = el4("input", "search");
     search.type = "search";
     search.autocomplete = "off";
     search.placeholder = t("settings.search");
@@ -22651,10 +22552,10 @@ input.field { width: 190px; }
     head.append(titles, search);
     if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
     head.append(close);
-    const shell = el10("div", "shell");
-    const nav = el10("nav", "nav");
+    const shell = el4("div", "shell");
+    const nav = el4("nav", "nav");
     nav.setAttribute("aria-label", t("toolbar.settings"));
-    const page = el10("div", "page");
+    const page = el4("div", "page");
     shell.append(nav, page);
     panel2.replaceChildren(head, shell);
     let atPage = !!o.section;
@@ -22688,7 +22589,7 @@ input.field { width: 190px; }
       for (const s of sections) {
         const name = t(`settings.section.${s}`);
         const found = matches([name, ...(PANEL_TITLES[s] ?? []).map((k) => t(k))].join(" "), query);
-        const box = el10("div");
+        const box = el4("div");
         if (!PANEL_TITLES[s]) fill(s, box);
         const hits = [];
         let inGroup = false;
@@ -22697,18 +22598,18 @@ input.field { width: 190px; }
           else if (inGroup || matches(Array.from(n.querySelectorAll(".name, .desc"), (x) => x.textContent ?? "").join(" "), query)) hits.push(n);
         }
         if (!hits.length && !found) continue;
-        const open2 = el10("button", "hit", name);
+        const open2 = el4("button", "hit", name);
         open2.type = "button";
         open2.append(icon(doc, "next", 14));
         open2.addEventListener("click", () => go(s));
         out.push(open2, ...hits);
       }
-      return out.length ? out : [el10("p", "empty", t("settings.searchNone"))];
+      return out.length ? out : [el4("p", "empty", t("settings.searchNone"))];
     };
     const draw = () => {
       const query = search.value.trim();
-      const title = el10("div", "pagehead");
-      const back = el10("button", "back");
+      const title = el4("div", "pagehead");
+      const back = el4("button", "back");
       back.type = "button";
       back.append(icon(doc, "back", 16), doc.createTextNode(t("tour.back")));
       back.addEventListener("click", () => {
@@ -22717,7 +22618,7 @@ input.field { width: 190px; }
         draw();
         nav.querySelector('.item[aria-current="page"]')?.focus();
       });
-      title.append(back, el10("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
+      title.append(back, el4("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
       page.replaceChildren(title);
       if (query) page.append(...results(query));
       else fill(section3, page);
@@ -22725,10 +22626,10 @@ input.field { width: 190px; }
       for (const [area, list] of AREAS) {
         const shown3 = list.filter((s) => sections.includes(s));
         if (!shown3.length) continue;
-        nav.append(el10("div", "area", t(`settings.area.${area}`)));
+        nav.append(el4("div", "area", t(`settings.area.${area}`)));
         for (const s of shown3) {
           const on = !query && s === section3;
-          const b = el10("button", "item", t(`settings.section.${s}`));
+          const b = el4("button", "item", t(`settings.section.${s}`));
           b.type = "button";
           b.dataset.section = s;
           if (on) b.setAttribute("aria-current", "page");
@@ -22736,9 +22637,9 @@ input.field { width: 190px; }
           nav.append(b);
           const heads = on ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
           if (heads.length < 2) continue;
-          const subs = el10("div", "subs");
-          heads.forEach((h8, i) => {
-            const a = el10("button", "subitem", h8.textContent ?? "");
+          const subs = el4("div", "subs");
+          heads.forEach((h5, i) => {
+            const a = el4("button", "subitem", h5.textContent ?? "");
             a.type = "button";
             a.addEventListener("click", () => {
               const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
@@ -22900,10 +22801,10 @@ input.field { width: 190px; }
     card.setAttribute("aria-labelledby", "fut-invite-title");
     const top = doc.createElement("div");
     top.className = "top";
-    const h8 = doc.createElement("h3");
-    h8.id = "fut-invite-title";
-    h8.textContent = t("tour.inviteTitle");
-    top.append(icon(doc, "help", 18), h8);
+    const h5 = doc.createElement("h3");
+    h5.id = "fut-invite-title";
+    h5.textContent = t("tour.inviteTitle");
+    top.append(icon(doc, "help", 18), h5);
     const p = doc.createElement("p");
     p.textContent = t("tour.inviteText", { name: t(`tour.name.${id}`) });
     const acts = doc.createElement("div");
@@ -22985,28 +22886,28 @@ input.field { width: 190px; }
   }
   function guidePanel(o) {
     const { doc, t } = o;
-    const el10 = (tag, cls = "", text = "") => {
+    const el4 = (tag, cls = "", text = "") => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text) n.textContent = text;
       return n;
     };
     const row3 = (name, desc, control) => {
-      const r = el10("div", "row");
-      r.append(el10("span", "name", name), el10("span", "desc", desc), control);
+      const r = el4("div", "row");
+      r.append(el4("span", "name", name), el4("span", "desc", desc), control);
       return r;
     };
     const action = (label, onClick) => {
-      const box2 = el10("span", "control");
-      const b2 = el10("button", "seg", label);
+      const box2 = el4("span", "control");
+      const b2 = el4("button", "seg", label);
       b2.type = "button";
       b2.addEventListener("click", onClick);
       box2.append(b2);
       return box2;
     };
     const group = (label, glyph2) => {
-      const g = el10("div", "group");
-      const gi = el10("span", "gi");
+      const g = el4("div", "group");
+      const gi = el4("span", "gi");
       gi.append(icon(doc, glyph2, 16));
       g.append(gi, doc.createTextNode(label));
       return g;
@@ -23015,8 +22916,8 @@ input.field { width: 190px; }
     o.steps.forEach((s, n) => {
       let control;
       if (s.done) {
-        control = el10("span", "control fut-done");
-        control.append(icon(doc, "check", 16), el10("span", "", t("tour.stepDone")));
+        control = el4("span", "control fut-done");
+        control.append(icon(doc, "check", 16), el4("span", "", t("tour.stepDone")));
       } else control = action(t("tour.show"), s.show);
       const r = row3(`${n + 1} · ${t(`tour.step.${s.key}`)}`, t(`tour.step.${s.key}Hint`), control);
       if (s.done) r.classList.add("fut-step-done");
@@ -23026,13 +22927,13 @@ input.field { width: 190px; }
     for (const id of GUIDES) out.push(row3(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
     if (o.onWelcome) out.push(row3(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
     const on = o.store.get(OFFER_KEY, true);
-    const sw = el10("span", "control");
-    const b = el10("button", "switch");
+    const sw = el4("span", "control");
+    const b = el4("button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", t("tour.offer"));
-    b.append(el10("i", "sw-track"));
+    b.append(el4("i", "sw-track"));
     b.addEventListener("click", () => {
       o.store.set(OFFER_KEY, !on);
       o.redraw();
@@ -23050,8 +22951,8 @@ input.field { width: 190px; }
         })
       )
     );
-    const box = el10("span", "control");
-    const kofi = el10("a", "seg");
+    const box = el4("span", "control");
+    const kofi = el4("a", "seg");
     kofi.href = DONATE_URL;
     kofi.target = "_blank";
     kofi.rel = "noopener noreferrer";
@@ -23415,52 +23316,52 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function gateClock(until, now) {
     const s = Math.max(0, Math.ceil((until - now) / 1e3));
-    const h8 = Math.floor(s / 3600);
+    const h5 = Math.floor(s / 3600);
     const m = Math.floor(s % 3600 / 60);
     const ss = String(s % 60).padStart(2, "0");
-    return h8 ? `${h8}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+    return h5 ? `${h5}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
 
   // src/modules/planet-menu/card.ts
   var CARD_ID2 = "fut-planet-card";
-  function el7(doc, tag, className, text) {
+  function el2(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function gameLink(doc, link, className, text = link.text) {
-    const a = el7(doc, "a", className, text);
+    const a = el2(doc, "a", className, text);
     a.href = link.href;
     return a;
   }
   function section(doc, title, link, body) {
-    const box = el7(doc, "div", "fut-pc-sec");
-    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el7(doc, "div", "fut-pc-h", title), body);
+    const box = el2(doc, "div", "fut-pc-sec");
+    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el2(doc, "div", "fut-pc-h", title), body);
     return box;
   }
   function levels(doc, ids, body, x) {
-    const grid2 = el7(doc, "div", "fut-pc-grid");
+    const grid2 = el2(doc, "div", "fut-pc-grid");
     for (const id of ids) {
       const level2 = body.levels[String(id)] ?? 0;
       if (!level2) continue;
       const name = x.techName(id);
-      const cell = el7(doc, "span", "fut-pc-lv");
+      const cell = el2(doc, "span", "fut-pc-lv");
       cell.title = `${name} ${level2}`;
-      cell.append(el7(doc, "span", "n", name), el7(doc, "b", "", String(level2)));
+      cell.append(el2(doc, "span", "n", name), el2(doc, "b", "", String(level2)));
       grid2.append(cell);
     }
     return grid2.childElementCount ? grid2 : null;
   }
   function buildCard(doc, d, x) {
-    const card = el7(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
+    const card = el2(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
     card.id = CARD_ID2;
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", `${d.name} [${d.coords}]`);
     const links = d.game?.links ?? [];
     const page = (p) => links.find((l) => l.page === p);
     const has = (p) => x.parts.includes(p);
-    const head = el7(doc, "div", "fut-pc-head");
+    const head = el2(doc, "div", "fut-pc-head");
     if (d.pic) {
       const pic = d.pic.cloneNode(false);
       pic.removeAttribute("id");
@@ -23468,28 +23369,28 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       pic.alt = "";
       head.append(pic);
     }
-    const who = el7(doc, "div", "fut-pc-who");
-    who.append(el7(doc, "b", "", d.name), el7(doc, "span", "fut-pc-co", `[${d.coords}]`));
+    const who = el2(doc, "div", "fut-pc-who");
+    who.append(el2(doc, "b", "", d.name), el2(doc, "span", "fut-pc-co", `[${d.coords}]`));
     for (const fact of d.game?.facts ?? []) {
-      if (!fact.includes(":")) who.append(el7(doc, "span", "fut-pc-fact", fact));
+      if (!fact.includes(":")) who.append(el2(doc, "span", "fut-pc-fact", fact));
       else if (has("lifeform")) {
         const lf = page("lfbuildings");
-        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el7(doc, "span", "fut-pc-fact fut-pc-lf", fact));
+        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el2(doc, "span", "fut-pc-fact fut-pc-lf", fact));
       }
     }
     head.append(who);
     card.append(head);
     if (has("activity") && d.activity.length) {
-      const list = el7(doc, "ul", "fut-pc-act");
-      for (const line of d.activity) list.append(el7(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
+      const list = el2(doc, "ul", "fut-pc-act");
+      for (const line of d.activity) list.append(el2(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
       card.append(section(doc, x.t("card.activity"), void 0, list));
     }
     const body = d.body;
     if (body && has("mines") && !d.moon) {
-      const row3 = el7(doc, "div", "fut-pc-mines");
+      const row3 = el2(doc, "div", "fut-pc-mines");
       ["metal", "crystal", "deuterium"].forEach((k, i) => {
         const id = MINES[i];
-        const cell = el7(doc, "span", `fut-pc-${k}`);
+        const cell = el2(doc, "span", `fut-pc-${k}`);
         cell.title = x.techName(id);
         cell.innerHTML = resIconSvg(k, 12);
         cell.append(doc.createTextNode(String(body.levels[String(id)] ?? 0)));
@@ -23497,7 +23398,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       });
       const supplies = page("supplies");
       const energy = levels(doc, [4, 12], body, x);
-      const box = el7(doc, "div", "");
+      const box = el2(doc, "div", "");
       box.append(row3);
       if (energy) box.append(energy);
       card.append(section(doc, supplies?.text || x.techName(1), supplies, box));
@@ -23508,7 +23409,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (grid2) card.append(section(doc, facilities?.text || x.techName(14), facilities, grid2));
     }
     if (has("links") && links.length) {
-      const nav = el7(doc, "nav", "fut-pc-links");
+      const nav = el2(doc, "nav", "fut-pc-links");
       for (const link of links) nav.append(gameLink(doc, link, "fut-pc-a"));
       card.append(nav);
     }
@@ -23621,14 +23522,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     sync: '<path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9" fill="none" stroke-width="2.2"/><path d="M19 3v5h-5M5 21v-5h5" fill="none" stroke-width="2.2"/>',
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke-width="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke-width="2.2"/>'
   };
-  function el8(doc, tag, className, text) {
+  function el3(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function iconButton2(doc, icon2, title, onClick) {
-    const button3 = el8(doc, "button", `fut-tool fut-tool-${icon2}`);
+    const button3 = el3(doc, "button", `fut-tool fut-tool-${icon2}`);
     button3.type = "button";
     button3.title = title;
     button3.setAttribute("aria-label", title);
@@ -23640,16 +23541,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return button3;
   }
   function resourceColumn(doc, body, now, locale, withStorage) {
-    const box = el8(doc, "span", "fut-res");
+    const box = el3(doc, "span", "fut-res");
     if (!body) {
-      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el8(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
+      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el3(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
       return box;
     }
     const amount = estimateResources(body, now);
     const fill = withStorage ? storageFill(body, amount) : null;
     const cell = (key2, cls) => {
       const full = fill !== null && fill[key2] >= 0.9;
-      const node = el8(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
+      const node = el3(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
       if (fill !== null) {
         const pct = Math.round(fill[key2] * 100);
         node.style.setProperty("--fut-fill", `${pct}%`);
@@ -23667,12 +23568,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const p = planet ? fleetValue(planet) : 0;
     const m = moon ? fleetValue(moon) : 0;
     if (!p && !m) return null;
-    const line = el8(doc, "span", "fut-fleet");
+    const line = el3(doc, "span", "fut-fleet");
     line.title = t("planetMenu.fleetHint");
     if (p || m) line.append(icon(doc, "fleet", 12));
-    if (p) line.append(el8(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
+    if (p) line.append(el3(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
     if (m) {
-      const moonPart = el8(doc, "span", "fut-fleet-m");
+      const moonPart = el3(doc, "span", "fut-fleet-m");
       moonPart.innerHTML = '<svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
       moonPart.append(formatUnits(m, locale));
       line.append(moonPart);
@@ -23681,12 +23582,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   var MOON_MARK = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
   function fleetPeek(doc, value, o, cls, moon = false) {
-    const peek = el8(doc, "span", `fut-fleet-peek ${cls}`);
+    const peek = el3(doc, "span", `fut-fleet-peek ${cls}`);
     peek.setAttribute("aria-hidden", "true");
-    const v = el8(doc, "span", "fut-peek-v");
+    const v = el3(doc, "span", "fut-peek-v");
     v.append(icon(doc, "fleet", 12));
     if (moon) {
-      const mark2 = el8(doc, "span", "fut-peek-moonmark");
+      const mark2 = el3(doc, "span", "fut-peek-moonmark");
       mark2.innerHTML = MOON_MARK;
       v.append(mark2);
     }
@@ -23719,7 +23620,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!id) return null;
     const at = visits?.[String(id)];
     const { text, cls } = at ? dataAge(at, now) : { text: "60", cls: "fut-age-old" };
-    const badge = el8(doc, "span", `fut-age ${cls}`, text);
+    const badge = el3(doc, "span", `fut-age ${cls}`, text);
     if (at) badge.dataset.at = String(at);
     badge.title = t("planetMenu.age");
     return badge;
@@ -23758,11 +23659,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (end <= o.now) return null;
     const clash = o.moveClash?.has(String(planetId)) ?? false;
     const warn = !!move.problem || clash;
-    const box = el8(doc, "span", "fut-moveline");
-    const chip2 = el8(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
+    const box = el3(doc, "span", "fut-moveline");
+    const chip2 = el3(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
     if (compact) chip2.dataset.short = "1";
-    chip2.append(icon(doc, "swap", 11), el8(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
+    chip2.append(icon(doc, "swap", 11), el3(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -23773,10 +23674,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return box;
   }
   function gateTab(doc, until, o) {
-    const tab2 = el8(doc, "span", "fut-gate");
+    const tab2 = el3(doc, "span", "fut-gate");
     tab2.dataset.end = String(until);
     tab2.innerHTML = iconSvg("gate", 14);
-    tab2.append(el8(doc, "span", "t", gateClock(until, o.now)));
+    tab2.append(el3(doc, "span", "t", gateClock(until, o.now)));
     const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
     tab2.title = text;
     tab2.setAttribute("aria-label", text);
@@ -23799,7 +23700,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!moon || !until || until <= o.now) return;
     moon.classList.add("fut-gate-wait");
     moon.dataset.futGate = String(until);
-    const sr = el8(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
+    const sr = el3(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
     moon.append(sr);
   }
   var gateTimer = null;
@@ -23830,13 +23731,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function queueDots(doc, items, building2, now, t, locale) {
     if (!items.length && !building2) return null;
-    const box = el8(doc, "span", "fut-queue");
+    const box = el3(doc, "span", "fut-queue");
     if (items.length) {
       box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
-      for (const kind of new Set(items.map((i) => i.kind))) box.append(el8(doc, "span", `fut-q fut-q-${kind}`));
+      for (const kind of new Set(items.map((i) => i.kind))) box.append(el3(doc, "span", `fut-q fut-q-${kind}`));
     } else {
       box.title = building2?.getAttribute("title") || t("planetMenu.building");
-      box.append(el8(doc, "span", "fut-q fut-q-unknown"));
+      box.append(el3(doc, "span", "fut-q fut-q-unknown"));
     }
     return box;
   }
@@ -23844,7 +23745,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   var TIP_ID = "fut-plan-tip";
   function planBadge(doc, mark2, o, where) {
     if (!mark2) return null;
-    const b = el8(doc, "span", `fut-plan fut-plan-${mark2.state}`);
+    const b = el3(doc, "span", `fut-plan fut-plan-${mark2.state}`);
     b.textContent = String(mark2.items.length);
     b.tabIndex = 0;
     b.setAttribute("role", "button");
@@ -23870,30 +23771,30 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showPlanTip(doc, anchor, mark2, o, where) {
     doc.getElementById(TIP_ID)?.remove();
-    const tip = el8(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
+    const tip = el3(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el8(doc, "div", "fut-pt-head");
-    head.append(el8(doc, "b", "", where.name), el8(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
-    const title = el8(doc, "div", "fut-pt-title");
+    const head = el3(doc, "div", "fut-pt-head");
+    head.append(el3(doc, "b", "", where.name), el3(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
+    const title = el3(doc, "div", "fut-pt-title");
     title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
     title.append(doc.createTextNode(o.t("plan.title")));
-    const list = el8(doc, "ul", "fut-pt-items");
-    for (const i of mark2.items) list.append(el8(doc, "li", "", i));
+    const list = el3(doc, "ul", "fut-pt-items");
+    for (const i of mark2.items) list.append(el3(doc, "li", "", i));
     const time = (ms) => new Date(ms).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" });
     const resRow = (r) => {
-      const row3 = el8(doc, "div", "fut-pt-res");
+      const row3 = el3(doc, "div", "fut-pt-res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         if (!r[k]) continue;
-        const c = el8(doc, "span", `fut-pt-${k}`);
+        const c = el3(doc, "span", `fut-pt-${k}`);
         c.innerHTML = resIconSvg(k, 12);
         c.append(doc.createTextNode(formatUnits(r[k], o.locale)));
         row3.append(c);
       }
       return row3;
     };
-    const status = el8(doc, "div", "fut-pt-status");
-    const say = (text) => status.append(el8(doc, "div", "fut-pt-say", text));
+    const status = el3(doc, "div", "fut-pt-status");
+    const say = (text) => status.append(el3(doc, "div", "fut-pt-say", text));
     const sent = mark2.pending.metal + mark2.pending.crystal + mark2.pending.deuterium > 0;
     const sentText = mark2.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark2.pending.arriveAt) }) : o.t("plan.sentArrived");
     if (mark2.state === "ready") say(o.t("plan.readyHere"));
@@ -23903,7 +23804,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       status.append(resRow(mark2.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
     }
     if (mark2.state !== "ready" && mark2.state !== "unknown" && sent) {
-      const line = el8(doc, "div", "fut-pt-say fut-pt-sent", sentText);
+      const line = el3(doc, "div", "fut-pt-say fut-pt-sent", sentText);
       status.append(line, resRow(mark2.pending));
     }
     tip.append(head, title, list, status);
@@ -23934,21 +23835,21 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function toolbar(o, colonies) {
     const { doc, t } = o;
-    const bar = el8(doc, "div", "fut-toolbar");
+    const bar = el3(doc, "div", "fut-toolbar");
     if (colonies) bar.title = colonies;
     const fmt = (n) => formatUnits(n, o.locale);
     const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
-      const b = el8(doc, "button", "fut-cell");
+      const b = el3(doc, "button", "fut-cell");
       b.type = "button";
       b.title = title;
-      const top = el8(doc, "span", "fut-cell-t");
-      const ico = el8(doc, "span", "fut-cell-i");
+      const top = el3(doc, "span", "fut-cell-t");
+      const ico = el3(doc, "span", "fut-cell-i");
       ico.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[glyph2]}</svg>`;
-      top.append(ico, el8(doc, "span", "fut-cell-k", label));
-      const v = el8(doc, "span", `fut-cell-v ${cls}`.trim());
+      top.append(ico, el3(doc, "span", "fut-cell-k", label));
+      const v = el3(doc, "span", `fut-cell-v ${cls}`.trim());
       v.append(value);
-      if (unit) v.append(" ", el8(doc, "small", "", unit));
+      if (unit) v.append(" ", el3(doc, "small", "", unit));
       b.append(top, v);
       if (onClick) b.addEventListener("click", onClick);
       else b.disabled = true;
@@ -23970,7 +23871,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       `${t("plan.title")}${count2 ? ` · ${t("bar.planItems", { n: count2 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
       () => o.onOpenPlanner?.()
     );
-    const side = el8(doc, "div", "fut-side");
+    const side = el3(doc, "div", "fut-side");
     const lastSync = o.snapshot ? t("toolbar.lastSync", { time: formatTime(o.snapshot.fetchedAt, o.locale) }) : "";
     const sync = iconButton2(doc, "sync", [t("sync.button"), lastSync].filter(Boolean).join(" · "), () => {
       if (sync.classList.contains("fut-busy")) return;
@@ -24022,8 +23923,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showInfoTip(doc, anchor, title, lines) {
     doc.getElementById(TIP_ID)?.remove();
-    const note = el8(doc, "div", "fut-info-note");
-    const shut = el8(doc, "button", "");
+    const note = el3(doc, "div", "fut-info-note");
+    const shut = el3(doc, "button", "");
     shut.append(icon(doc, "close", 16));
     shut.type = "button";
     shut.setAttribute("aria-label", title);
@@ -24031,18 +23932,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       e.preventDefault();
       setTouchNote(doc, null);
     });
-    const text = el8(doc, "span", "q");
-    text.append(el8(doc, "b", "", title));
-    for (const line of lines) text.append(el8(doc, "span", "l", line));
+    const text = el3(doc, "span", "q");
+    text.append(el3(doc, "b", "", title));
+    for (const line of lines) text.append(el3(doc, "span", "l", line));
     note.append(text, shut);
     if (setTouchNote(doc, note)) return;
-    const tip = el8(doc, "div", "fut-plan-tip fut-info-tip");
+    const tip = el3(doc, "div", "fut-plan-tip fut-info-tip");
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el8(doc, "div", "fut-pt-head");
-    head.append(el8(doc, "b", "", title));
-    const list = el8(doc, "ul", "fut-pt-items");
-    for (const line of lines) list.append(el8(doc, "li", "", line));
+    const head = el3(doc, "div", "fut-pt-head");
+    head.append(el3(doc, "b", "", title));
+    const list = el3(doc, "ul", "fut-pt-items");
+    for (const line of lines) list.append(el3(doc, "li", "", line));
     tip.append(head, list);
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
@@ -24076,32 +23977,32 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const lines = [];
     if (ev.attack !== null) lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
     if (ev.spy !== null) lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
-    link.append(el8(doc, "span", "fut-threat", lines.join(". ")));
+    link.append(el3(doc, "span", "fut-threat", lines.join(". ")));
   }
   function flightChips(doc, planet, moon, o) {
     const groups = [planet?.own ?? [], moon?.own ?? []];
     if (!groups[0].length && !groups[1].length) return null;
-    const line = el8(doc, "span", "fut-flights");
+    const line = el3(doc, "span", "fut-flights");
     const lines = [];
     const order = { out: 0, in: 1, back: 2 };
     groups.forEach((own, i) => {
       if (!own.length) return;
       if (i === 1) {
-        const mark2 = el8(doc, "span", "fut-fl-moon");
+        const mark2 = el3(doc, "span", "fut-fl-moon");
         mark2.innerHTML = MOON_MARK;
         line.append(mark2);
         lines.push(o.t("flights.moon"));
       }
       for (const f of [...own].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
         const look = MISSION_LOOK[f.mission] ?? { icon: "ships" };
-        const chip2 = el8(doc, "span", "fut-fl");
+        const chip2 = el3(doc, "span", "fut-fl");
         chip2.dataset.way = f.way;
         if (look.tone) chip2.style.setProperty("--tone", MISSION_TONES[look.tone]);
         chip2.innerHTML = iconSvg(look.icon, 11);
-        const way = el8(doc, "span", "w");
+        const way = el3(doc, "span", "w");
         way.append(icon(doc, WAY_MARK[f.way].icon, 10));
         chip2.append(way);
-        if (f.count > 1) chip2.append(el8(doc, "span", "n", String(f.count)));
+        if (f.count > 1) chip2.append(el3(doc, "span", "n", String(f.count)));
         const text = o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) });
         chip2.title = text;
         lines.push(`${i === 1 ? "  " : ""}${text}`);
@@ -24122,7 +24023,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!over()) return;
     line.classList.add("fut-fl-tight");
     if (!over()) return;
-    const more = el8(doc, "span", "fut-fl fut-fl-more");
+    const more = el3(doc, "span", "fut-fl fut-fl-more");
     line.append(more);
     const shown3 = [...line.querySelectorAll(".fut-fl:not(.fut-fl-more), .fut-fl-moon")];
     let left = 0;
@@ -24189,7 +24090,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const list = doc.getElementById("planetList");
     if (!list) return;
     if (!doc.getElementById(STYLE_ID5)) {
-      const style = el8(doc, "style", "");
+      const style = el3(doc, "style", "");
       style.id = STYLE_ID5;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
@@ -24218,10 +24119,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (entry.current) entry.element.classList.add("fut-current");
       const link = entry.planetLink;
       if (link) {
-        const wrap = el8(doc, "span", "fut-name");
+        const wrap = el3(doc, "span", "fut-name");
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
-        const third = el8(doc, "span", "fut-line3");
+        const third = el3(doc, "span", "fut-line3");
         const flights = !isOn(o.settings, "showFlights") ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
         const moving = !isOn(o.settings, "showMoves") ? null : moveChip(doc, entry.planetId, o, !!flights);
         if (moving) {
@@ -24267,22 +24168,22 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         const mq = !isOn(o.settings, "showQueues") ? null : queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
         if (mq) moon.append(mq);
       } else {
-        gap = el8(doc, "span", "fut-nomoon");
+        gap = el3(doc, "span", "fut-nomoon");
         link?.after(gap);
       }
       {
-        const col = el8(doc, "span", "fut-plancol");
+        const col = el3(doc, "span", "fut-plancol");
         const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : void 0, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
         const moonName = entry.moonLink?.querySelector("img")?.getAttribute("alt") || entry.name;
         const mb = planBadge(doc, entry.moonId ? o.planMarks?.[String(entry.moonId)] : void 0, o, { id: entry.moonId, name: moonName, coords: entry.coords, moon: true });
         if (pb) pb.classList.add("fut-plan-p");
         if (mb) mb.classList.add("fut-plan-m");
         const empty = () => {
-          const slot = el8(doc, "span", "fut-plan-empty");
+          const slot = el3(doc, "span", "fut-plan-empty");
           slot.setAttribute("aria-hidden", "true");
           return slot;
         };
-        col.append(pb ?? (entry.planetId ? empty() : el8(doc, "span", "")), mb ?? (moon ? empty() : el8(doc, "span", "")));
+        col.append(pb ?? (entry.planetId ? empty() : el3(doc, "span", "")), mb ?? (moon ? empty() : el3(doc, "span", "")));
         const after = moon ?? gap;
         if (after) after.after(col);
         else entry.element.append(col);
@@ -24304,24 +24205,24 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
       const stock2 = { metal: base3.stock.metal + fly.metal, crystal: base3.stock.crystal + fly.crystal, deuterium: base3.stock.deuterium + fly.deuterium };
       const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-      const box = el8(doc, "div", "fut-totals");
+      const box = el3(doc, "div", "fut-totals");
       box.setAttribute("role", "table");
       const row3 = (cls, cells, glyph2) => {
-        const r = el8(doc, "div", `fut-trow ${cls}`.trim());
+        const r = el3(doc, "div", `fut-trow ${cls}`.trim());
         r.setAttribute("role", "row");
         cells.forEach((text, i) => {
-          const c = el8(doc, "span", i ? "fut-tnum" : "fut-tname");
+          const c = el3(doc, "span", i ? "fut-tnum" : "fut-tname");
           c.setAttribute("role", "cell");
           if (i && text) {
             c.title = o.t(i === 1 ? "totals.stock" : "totals.day");
             c.setAttribute("aria-label", `${c.title}: ${text}`);
           }
           if (!i && glyph2) {
-            const ico = el8(doc, "span", "fut-tico");
+            const ico = el3(doc, "span", "fut-tico");
             ico.innerHTML = iconSvg(glyph2, 13);
             c.append(ico);
           }
-          c.append(el8(doc, "span", "fut-tlabel", text));
+          c.append(el3(doc, "span", "fut-tlabel", text));
           r.append(c);
         });
         box.append(r);
@@ -24793,8 +24694,6 @@ td.zero { color: var(--faint); }
 td.top { color: var(--accent); }
 td.off { opacity: 0.55; }
 td.guess { font-style: italic; opacity: 0.7; }
-.unit-ico { width: 28px; height: 28px; border-radius: calc(4px * var(--fut-t-round, 1)); object-fit: cover; display: block; margin: 0 auto; background: var(--line-soft); }
-.unit-ico-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; }
 
 .matrix.lf { --name-w: 220px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
 .matrix.lf col.name-col { width: var(--name-w); }
@@ -25029,7 +24928,7 @@ td.pos { color: var(--ok); }
   var investOpts = false;
   var investOpen = /* @__PURE__ */ new Set();
   var keyHandler2 = null;
-  function h4(tag, className = "", text) {
+  function h2(tag, className = "", text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== void 0) node.textContent = text;
@@ -25111,11 +25010,11 @@ td.pos { color: var(--ok); }
     host.id = HOST_ID2;
     host.lang = locale;
     const root = host.attachShadow({ mode: "open" });
-    const style = h4("style");
+    const style = h2("style");
     style.textContent = WINDOW_SHEET + DASHBOARD_CSS;
     root.append(style);
-    const backdrop = h4("div", again ? "backdrop again" : "backdrop");
-    const panel2 = h4("section", "panel");
+    const backdrop = h2("div", again ? "backdrop again" : "backdrop");
+    const panel2 = h2("section", "panel");
     panel2.setAttribute("role", "dialog");
     panel2.setAttribute("aria-label", t("dash.title"));
     backdrop.append(panel2);
@@ -25129,14 +25028,14 @@ td.pos { color: var(--ok); }
       if (e.target === backdrop) close();
     });
     const redraw = () => openDashboard(o);
-    const header = h4("header", "head");
-    const titles = h4("div", "titles");
-    titles.append(h4("h2", "", t("dash.title")));
+    const header = h2("header", "head");
+    const titles = h2("div", "titles");
+    titles.append(h2("h2", "", t("dash.title")));
     const universe = doc.querySelector('meta[name="ogame-universe-name"]')?.getAttribute("content") ?? "";
     const player = doc.querySelector('meta[name="ogame-player-name"]')?.getAttribute("content") ?? "";
     const sub = [player, universe, o.snapshot ? t("toolbar.lastSync", { time: new Date(o.snapshot.fetchedAt).toLocaleString(locale) }) : t("dash.noData")].filter(Boolean).join(" · ");
-    titles.append(h4("span", "sub", sub));
-    const x = h4("button", "close");
+    titles.append(h2("span", "sub", sub));
+    const x = h2("button", "close");
     x.append(icon(doc, "close", 16));
     x.type = "button";
     x.setAttribute("aria-label", t("dash.close"));
@@ -25145,10 +25044,10 @@ td.pos { color: var(--ok); }
     if (o.onHelp) header.append(helpButton(doc, t("tour.help"), o.onHelp));
     header.append(x);
     panel2.append(header);
-    const tabs = h4("nav", "tabs");
+    const tabs = h2("nav", "tabs");
     tabs.setAttribute("role", "tablist");
     for (const id of TABS) {
-      const b = h4("button", "tab", t(`dash.tab.${id}`));
+      const b = h2("button", "tab", t(`dash.tab.${id}`));
       b.type = "button";
       b.dataset.tab = id;
       b.setAttribute("aria-pressed", String(id === tab));
@@ -25181,8 +25080,8 @@ td.pos { color: var(--ok); }
         return tile2;
       }
     };
-    const body = h4("div", "tab-body");
-    if (!o.snapshot) body.append(h4("p", "empty", t("dash.noData")));
+    const body = h2("div", "tab-body");
+    if (!o.snapshot) body.append(h2("p", "empty", t("dash.noData")));
     else if (tab === "summary") summaryTab(body, ctx);
     else if (tab === "investments") investmentsTab(body, ctx);
     else if (tab === "history") historyTab(body, ctx);
@@ -25199,39 +25098,39 @@ td.pos { color: var(--ok); }
     backdrop.scrollTop = keepScroll;
   }
   function section2(parent, title, hint) {
-    const s = h4("div", "card");
-    const head = h4("h3", "", title);
+    const s = h2("div", "card");
+    const head = h2("h3", "", title);
     if (hint) head.title = hint;
     s.append(head);
     parent.append(s);
     return s;
   }
   function bodyLink2(doc, b, tag = "td") {
-    const cell = h4(tag, "name");
-    const link = h4("a", "", b.name);
+    const cell = h2(tag, "name");
+    const link = h2("a", "", b.name);
     if (b.type === "moon") link.prepend(icon(doc, "moon", 11, "moon-ico"));
     link.href = `${doc.location?.origin ?? ""}/game/index.php?page=ingame&component=overview&cp=${b.id}`;
-    cell.append(link, h4("span", "coords", `[${b.coords}]`));
+    cell.append(link, h2("span", "coords", `[${b.coords}]`));
     return cell;
   }
   function levelCell(v, max, fmt) {
-    const cell = h4("td", `num mono${v === 0 ? " zero" : v === max && max > 0 ? " top" : ""}`, v === 0 ? "·" : fmt ? fmt(v) : String(v));
+    const cell = h2("td", `num mono${v === 0 ? " zero" : v === max && max > 0 ? " top" : ""}`, v === 0 ? "·" : fmt ? fmt(v) : String(v));
     return cell;
   }
   function bodyMatrix(ctx, bodies, ids, opts = {}) {
     const { doc, t } = ctx.o;
-    const wrap = h4("div", "table-wrap");
-    const table = h4("table", "matrix");
-    const hr = h4("tr");
-    hr.append(h4("th", "name", t("dash.colBody")));
+    const wrap = h2("div", "table-wrap");
+    const table = h2("table", "matrix");
+    const hr = h2("tr");
+    hr.append(h2("th", "name", t("dash.colBody")));
     for (const id of ids) {
-      const th = h4("th", "num col");
-      th.append(ctx.pic(id, 30) ?? h4("span", "col-name", ctx.name(id)));
+      const th = h2("th", "num col");
+      th.append(ctx.pic(id, 30) ?? h2("span", "col-name", ctx.name(id)));
       th.title = ctx.name(id);
       hr.append(th);
     }
-    for (const e of opts.extra ?? []) hr.append(h4("th", "num", e.label));
-    const thead = h4("thead");
+    for (const e of opts.extra ?? []) hr.append(h2("th", "num", e.label));
+    const thead = h2("thead");
     thead.append(hr);
     table.append(thead);
     const max = new Map(ids.map((id) => {
@@ -25239,25 +25138,25 @@ td.pos { color: var(--ok); }
       const top = Math.max(0, ...values);
       return [id, values.every((v) => v === top) ? -1 : top];
     }));
-    const tbody = h4("tbody");
+    const tbody = h2("tbody");
     for (const b of bodies) {
-      const tr = h4("tr", b.type);
+      const tr = h2("tr", b.type);
       tr.append(bodyLink2(doc, b));
       for (const id of ids) tr.append(levelCell(level(b, id), opts.units ? -1 : max.get(id), opts.units ? count : void 0));
-      for (const e of opts.extra ?? []) tr.append(h4("td", `num mono ${e.cls ?? ""}`, e.value(b)));
+      for (const e of opts.extra ?? []) tr.append(h2("td", `num mono ${e.cls ?? ""}`, e.value(b)));
       tbody.append(tr);
     }
     table.append(tbody);
     if (opts.foot && bodies.length) {
-      const fr = h4("tr");
-      fr.append(h4("td", "name", t(opts.foot === "sum" ? "dash.total" : "dash.average")));
+      const fr = h2("tr");
+      fr.append(h2("td", "name", t(opts.foot === "sum" ? "dash.total" : "dash.average")));
       for (const id of ids) {
         const values = bodies.map((b) => level(b, id));
         const total2 = values.reduce((a, v) => a + v, 0);
-        fr.append(h4("td", "num mono", opts.foot === "sum" ? total2 ? count(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+        fr.append(h2("td", "num mono", opts.foot === "sum" ? total2 ? count(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
       }
-      for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h4("td"));
-      const tfoot = h4("tfoot");
+      for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h2("td"));
+      const tfoot = h2("tfoot");
       tfoot.append(fr);
       table.append(tfoot);
     }
@@ -25272,10 +25171,10 @@ td.pos { color: var(--ok); }
     const order = buildOrder(ctx, 15);
     const alerts = accountAlerts(rows, o.snapshot, o.entries, alertContext(ctx, order));
     const plural = new Intl.PluralRules(o.locale);
-    const facts = h4("p", "facts");
+    const facts = h2("p", "facts");
     const fact = (value, label, title) => {
-      const f = h4("span", "fact");
-      f.append(h4("b", "", value), document.createTextNode(` ${label}`));
+      const f = h2("span", "fact");
+      f.append(h2("b", "", value), document.createTextNode(` ${label}`));
       if (title) f.title = title;
       facts.append(f);
     };
@@ -25291,94 +25190,94 @@ td.pos { color: var(--ok); }
     fact(fmt(fleet.value), t("dash.factFleet"), t("dash.unitsNote", { n: fmt(fleet.count) }));
     fact(fmt(def.value), t("dash.factDefence"), t("dash.unitsNote", { n: fmt(def.count) }));
     parent.append(facts);
-    const cols = h4("div", "cols");
-    const prod = h4("div", "card");
-    prod.append(h4("h3", "", t("dash.production")));
+    const cols = h2("div", "cols");
+    const prod = h2("div", "card");
+    prod.append(h2("h3", "", t("dash.production")));
     const next = groupSteps(order)[0];
     const nextGain = next ? next.steps.reduce((g, st) => ({ metal: g.metal + st.gain.metal, crystal: g.crystal + st.gain.crystal, deuterium: g.deuterium + st.gain.deuterium }), { metal: 0, crystal: 0, deuterium: 0 }) : null;
     const scaleTop = niceCeil(Math.max(1, sum.perHour.metal, sum.perHour.crystal, sum.perHour.deuterium) * 24 * 1.15);
     const CELLS = 20;
     const cellOf = (perDay) => Math.min(CELLS - 1, Math.max(0, Math.ceil(perDay / scaleTop * CELLS) - 1));
     const bar = (label, perHour, gainHour, cls) => {
-      const line = h4("div", `prod ${cls}`);
-      const top = h4("div", "prod-top");
-      const name = h4("span", "prod-name");
+      const line = h2("div", `prod ${cls}`);
+      const top = h2("div", "prod-top");
+      const name = h2("span", "prod-name");
       name.append(resToken(document, cls, 14), document.createTextNode(label));
-      const value = h4("span", "prod-val", `+${fmt(perHour * 24)}`);
-      value.append(h4("small", "", `/${t("dash.dayShort")}`));
-      if (gainHour > 0) value.append(h4("small", "next", `→ +${fmt(gainHour * 24)}`));
+      const value = h2("span", "prod-val", `+${fmt(perHour * 24)}`);
+      value.append(h2("small", "", `/${t("dash.dayShort")}`));
+      if (gainHour > 0) value.append(h2("small", "next", `→ +${fmt(gainHour * 24)}`));
       top.append(name, value);
-      const track2 = h4("div", "track");
+      const track2 = h2("div", "track");
       track2.setAttribute("role", "img");
       const here = cellOf(perHour * 24);
       const ghost = gainHour > 0 ? cellOf((perHour + gainHour) * 24) : -1;
       track2.setAttribute("aria-label", `${label}: +${fmt(perHour * 24)}/${t("dash.dayShort")}`);
       if (gainHour > 0) track2.title = t("dash.nextRung", { value: `+${fmt(gainHour * 24)}` });
-      for (let i = 0; i < CELLS; i++) track2.append(h4("i", i < here ? "f" : i === here ? "me" : i === ghost && ghost > here ? "gh" : ""));
+      for (let i = 0; i < CELLS; i++) track2.append(h2("i", i < here ? "f" : i === here ? "me" : i === ghost && ghost > here ? "gh" : ""));
       line.append(top, track2);
       prod.append(line);
     };
     bar(t("res.metal"), sum.perHour.metal, nextGain?.metal ?? 0, "m");
     bar(t("res.crystal"), sum.perHour.crystal, nextGain?.crystal ?? 0, "c");
     bar(t("res.deuterium"), sum.perHour.deuterium, nextGain?.deuterium ?? 0, "d");
-    const scale = h4("div", "scale");
-    scale.append(h4("span", "", "0"), h4("span", "", fmt(scaleTop / 2)), h4("span", "", fmt(scaleTop)));
+    const scale = h2("div", "scale");
+    scale.append(h2("span", "", "0"), h2("span", "", fmt(scaleTop / 2)), h2("span", "", fmt(scaleTop)));
     prod.append(scale);
-    const total2 = h4("p", "prod-total");
-    total2.append(h4("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
+    const total2 = h2("p", "prod-total");
+    total2.append(h2("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
     prod.append(total2);
     const bySpecies = /* @__PURE__ */ new Map();
     for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
     if (bySpecies.size) {
-      const lf = h4("p", "hint");
+      const lf = h2("p", "hint");
       lf.textContent = SPECIES.filter((s) => bySpecies.has(s)).map((s) => `${t(`lf.${s}`)} ${bySpecies.get(s)}`).join(" · ");
-      prod.append(h4("h4", "", t("dash.tab.lifeforms")), lf);
+      prod.append(h2("h4", "", t("dash.tab.lifeforms")), lf);
     }
     const movesCard = buildOrderCard(ctx, order);
-    const checks = h4("div", "card");
-    checks.append(h4("h3", "", t("dash.checks")));
+    const checks = h2("div", "card");
+    checks.append(h2("h3", "", t("dash.checks")));
     for (const m of o.moves ?? []) {
-      const item = h4("div", `alert move${m.warn ? " warn" : ""}`);
-      const head = h4("div", "move-head");
-      head.append(h4("strong", "", t("dash.move", { name: m.name })));
+      const item = h2("div", `alert move${m.warn ? " warn" : ""}`);
+      const head = h2("div", "move-head");
+      head.append(h2("strong", "", t("dash.move", { name: m.name })));
       if (m.reminder && o.moveBell) head.append(o.moveBell(m.reminder));
-      const list = h4("ul", "alert-list");
-      const way = h4("li");
-      way.append(h4("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
-      const when = h4("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
+      const list = h2("ul", "alert-list");
+      const way = h2("li");
+      way.append(h2("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
+      const when = h2("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
       when.title = new Date(m.end).toLocaleString(o.locale);
       list.append(way, when);
       if (m.warn) {
-        const w = h4("li", "move-warn", m.warn);
+        const w = h2("li", "move-warn", m.warn);
         w.title = m.warn;
         list.append(w);
       }
       item.append(head, list);
       checks.append(item);
     }
-    if (!alerts.length && !o.moves?.length) checks.append(h4("p", "ok", t("dash.allGood")));
+    if (!alerts.length && !o.moves?.length) checks.append(h2("p", "ok", t("dash.allGood")));
     for (const a of alerts) {
-      const item = h4("div", `alert ${a.level}`);
-      item.append(h4("span", "dot"));
-      const text = h4("div", "");
-      text.append(h4("strong", "", t(plural.select(a.count) === "one" ? `${a.key}.one` : a.key, { count: a.count })));
+      const item = h2("div", `alert ${a.level}`);
+      item.append(h2("span", "dot"));
+      const text = h2("div", "");
+      text.append(h2("strong", "", t(plural.select(a.count) === "one" ? `${a.key}.one` : a.key, { count: a.count })));
       const named = a.names.map((n, i) => a.moons[i] ? `${n} ${t("dash.moon").toLowerCase()}` : n);
       const extra = a.details ?? a.msu?.map((v) => `${fmt(v)} MSU`);
       if (extra) {
-        const list = h4("ul", "alert-list");
+        const list = h2("ul", "alert-list");
         named.slice(0, 4).forEach((n, i) => {
-          const li = h4("li");
-          li.append(h4("b", "", n), document.createTextNode(` · ${extra[i]}`));
+          const li = h2("li");
+          li.append(h2("b", "", n), document.createTextNode(` · ${extra[i]}`));
           li.title = `${n} · ${extra[i]}`;
           list.append(li);
         });
         if (named.length > 4) {
-          const more = h4("li", "more", `+${named.length - 4}`);
+          const more = h2("li", "more", `+${named.length - 4}`);
           more.title = named.slice(4).map((n, i) => `${n} · ${extra[i + 4]}`).join("\n");
           list.append(more);
         }
         text.append(list);
-      } else text.append(h4("span", "", named.slice(0, 6).join(", ") + (named.length > 6 ? ` +${named.length - 6}` : "")));
+      } else text.append(h2("span", "", named.slice(0, 6).join(", ") + (named.length > 6 ? ` +${named.length - 6}` : "")));
       item.append(text);
       checks.append(item);
     }
@@ -25390,25 +25289,25 @@ td.pos { color: var(--ok); }
       const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
       const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
       const qs = section2(parent, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
-      qs.querySelector("h3")?.append(h4("small", "q-scale", t("dash.queuesScale", { h: span })));
-      const grid3 = h4("div", "qgrid");
+      qs.querySelector("h3")?.append(h2("small", "q-scale", t("dash.queuesScale", { h: span })));
+      const grid3 = h2("div", "qgrid");
       for (const { body: b, items } of groups) {
-        const card = h4("div", `qbody${b.type === "moon" ? " moon" : ""}`);
+        const card = h2("div", `qbody${b.type === "moon" ? " moon" : ""}`);
         card.append(bodyLink2(o.doc, b, "div"));
         for (const item of items) {
           const what = queueLabel(item, o.locale);
           const kind = t(queueKindKey(item));
-          const line = h4("div", "qline");
-          const label = h4("span", "qwhat");
-          label.append(h4("b", `q-${item.kind}`, kind));
+          const line = h2("div", "qline");
+          const label = h2("span", "qwhat");
+          label.append(h2("b", `q-${item.kind}`, kind));
           if (what) label.append(document.createTextNode(` ${what}`));
           label.title = what ? `${kind}: ${what}` : kind;
-          const left = h4("span", "qleft", remaining(item.end, o.now));
-          const end = h4("span", "qend", formatEnd(item.end, o.now, o.locale));
+          const left = h2("span", "qleft", remaining(item.end, o.now));
+          const end = h2("span", "qend", formatEnd(item.end, o.now, o.locale));
           end.title = new Date(item.end).toLocaleString(o.locale);
           const over = hoursLeft(item) > span;
-          const tape = h4("div", `tape q-${item.kind}${over ? " over" : ""}`);
-          const fill = h4("i");
+          const tape = h2("div", `tape q-${item.kind}${over ? " over" : ""}`);
+          const fill = h2("i");
           fill.style.width = `${Math.max(1, Math.min(100, hoursLeft(item) / span * 100))}%`;
           tape.append(fill);
           line.append(label, left, tape, end);
@@ -25425,12 +25324,12 @@ td.pos { color: var(--ok); }
       qs.append(grid3);
     }
     const research = section2(parent, t("dash.research"));
-    const grid2 = h4("div", "levels");
+    const grid2 = h2("div", "levels");
     for (const id of RESEARCH) {
       const v = o.snapshot?.researches[String(id)] ?? 0;
-      const item = h4("div", `lv${v ? "" : " zero"}`);
+      const item = h2("div", `lv${v ? "" : " zero"}`);
       item.title = ctx.name(id);
-      item.append(ctx.pic(id, 40) ?? h4("span", "lv-name", ctx.name(id)), h4("b", "mono", String(v)));
+      item.append(ctx.pic(id, 40) ?? h2("span", "lv-name", ctx.name(id)), h2("b", "mono", String(v)));
       grid2.append(item);
     }
     research.append(grid2);
@@ -25452,10 +25351,10 @@ td.pos { color: var(--ok); }
   function lineChart(doc, days2, value, fmt, label, locale) {
     const W = 520, H = 140, L2 = 56, R = 8, T = 10, B = 22;
     const pts = days2.filter((d) => value(d) > 0);
-    const box = h4("figure", "chart");
-    box.append(h4("figcaption", "", label));
+    const box = h2("figure", "chart");
+    box.append(h2("figcaption", "", label));
     if (pts.length < 2) {
-      box.append(h4("p", "hint", "—"));
+      box.append(h2("p", "hint", "—"));
       return box;
     }
     const t0 = pts[0].at, t1 = pts.at(-1).at;
@@ -25486,7 +25385,7 @@ td.pos { color: var(--ok); }
     const dot = svg(doc, "circle", { r: 4, class: "dot", visibility: "hidden" });
     const hit = svg(doc, "rect", { x: L2, y: 0, width: W - L2 - R, height: H, fill: "transparent" });
     chart.append(cross, dot, hit);
-    const tip = h4("div", "tip");
+    const tip = h2("div", "tip");
     tip.hidden = true;
     hit.addEventListener("mousemove", (e) => {
       const r = chart.getBoundingClientRect();
@@ -25505,7 +25404,7 @@ td.pos { color: var(--ok); }
       for (const n of [cross, dot]) n.setAttribute("visibility", "hidden");
       tip.hidden = true;
     });
-    const plot = h4("div", "plot");
+    const plot = h2("div", "plot");
     plot.append(chart, tip);
     box.append(plot);
     return box;
@@ -25515,48 +25414,48 @@ td.pos { color: var(--ok); }
     const { t, locale } = o;
     const days2 = o.history ?? [];
     if (days2.length < 2) {
-      parent.append(h4("p", "empty", t("dash.historyEmpty")));
+      parent.append(h2("p", "empty", t("dash.historyEmpty")));
       return;
     }
     const signed = (v, f) => v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : "0";
-    const kpis = h4("div", "kpis");
+    const kpis = h2("div", "kpis");
     for (const span of [1, 7, 30]) {
       const c = changeOver(days2, span);
-      const box = h4("div", "kpi");
-      box.append(h4("span", "label", t("dash.historySpan", { n: span })));
-      box.append(h4("span", `value ${c && c.points < 0 ? "neg" : ""}`, c ? signed(c.points, (n) => n.toLocaleString(locale)) : "—"));
+      const box = h2("div", "kpi");
+      box.append(h2("span", "label", t("dash.historySpan", { n: span })));
+      box.append(h2("span", `value ${c && c.points < 0 ? "neg" : ""}`, c ? signed(c.points, (n) => n.toLocaleString(locale)) : "—"));
       const rank = c?.rank ? t(c.rank > 0 ? "dash.historyUp" : "dash.historyDown", { n: Math.abs(c.rank) }) : "";
-      box.append(h4("span", "note", c ? [t("dash.historyPerDay", { v: fmt(c.perDay) }), rank, c.days !== span ? t("dash.historyReal", { n: c.days }) : ""].filter(Boolean).join(" · ") : t("dash.historyFew")));
+      box.append(h2("span", "note", c ? [t("dash.historyPerDay", { v: fmt(c.perDay) }), rank, c.days !== span ? t("dash.historyReal", { n: c.days }) : ""].filter(Boolean).join(" · ") : t("dash.historyFew")));
       kpis.append(box);
     }
     parent.append(kpis);
-    const charts = h4("div", "cols charts");
+    const charts = h2("div", "cols charts");
     charts.append(
       lineChart(o.doc, days2, (d) => d.points, (v) => formatUnits(v, locale), t("dash.points"), locale),
       lineChart(o.doc, days2, (d) => d.prodDay, (v) => formatUnits(v, locale), t("dash.historyProd"), locale)
     );
     parent.append(charts);
     const s = section2(parent, t("dash.historyDays"));
-    const wrap = h4("div", "table-wrap");
-    const table = h4("table", "history");
-    const head = h4("tr");
-    for (const k of ["dash.historyDay", "dash.points", "dash.historyDelta", "dash.historyRank", "dash.historyProd", "dash.fleetValue"]) head.append(h4("th", "", t(k)));
-    const thead = h4("thead");
+    const wrap = h2("div", "table-wrap");
+    const table = h2("table", "history");
+    const head = h2("tr");
+    for (const k of ["dash.historyDay", "dash.points", "dash.historyDelta", "dash.historyRank", "dash.historyProd", "dash.fleetValue"]) head.append(h2("th", "", t(k)));
+    const thead = h2("thead");
     thead.append(head);
     table.append(thead);
-    const tbody = h4("tbody");
+    const tbody = h2("tbody");
     [...days2].reverse().slice(0, 60).forEach((d, i, list) => {
       const prev = list[i + 1];
-      const tr = h4("tr");
+      const tr = h2("tr");
       const delta = prev ? d.points - prev.points : 0;
       const rankMove = prev && d.rank !== null && prev.rank !== null ? prev.rank - d.rank : 0;
       tr.append(
-        h4("td", "", new Date(d.at).toLocaleDateString(locale)),
-        h4("td", "mono", d.points.toLocaleString(locale)),
-        h4("td", `mono ${delta < 0 ? "neg" : delta > 0 ? "pos" : ""}`, prev ? signed(delta, (n) => n.toLocaleString(locale)) : ""),
-        h4("td", "mono", d.rank === null ? "—" : `${d.rank.toLocaleString(locale)}${rankMove ? ` (${rankMove > 0 ? "↑" : "↓"}${Math.abs(rankMove)})` : ""}`),
-        h4("td", "mono", d.prodDay ? `+${fmt(d.prodDay)}` : "—"),
-        h4("td", "mono", d.fleet ? fmt(d.fleet) : "—")
+        h2("td", "", new Date(d.at).toLocaleDateString(locale)),
+        h2("td", "mono", d.points.toLocaleString(locale)),
+        h2("td", `mono ${delta < 0 ? "neg" : delta > 0 ? "pos" : ""}`, prev ? signed(delta, (n) => n.toLocaleString(locale)) : ""),
+        h2("td", "mono", d.rank === null ? "—" : `${d.rank.toLocaleString(locale)}${rankMove ? ` (${rankMove > 0 ? "↑" : "↓"}${Math.abs(rankMove)})` : ""}`),
+        h2("td", "mono", d.prodDay ? `+${fmt(d.prodDay)}` : "—"),
+        h2("td", "mono", d.fleet ? fmt(d.fleet) : "—")
       );
       tbody.append(tr);
     });
@@ -25584,29 +25483,29 @@ td.pos { color: var(--ok); }
     const buildings = lfBuildingsMissing(o.snapshot, o.lfLocked);
     const firstPlanet = ctx.bodies.find((b) => b.type === "planet");
     if (!slots.length && !buildings.length && (o.lfLevels || !firstPlanet)) return null;
-    const box = h4("div", "needs");
+    const box = h2("div", "needs");
     const base3 = "index.php?page=ingame&component=";
     const link = (text, href) => {
-      const a = h4("a", "chip", text);
+      const a = h2("a", "chip", text);
       a.setAttribute("href", href);
       return a;
     };
     if (!o.lfLevels && firstPlanet) {
-      const p = h4("p", "");
-      p.append(h4("span", "", `${t("dash.needLevels")} `), link(t("dash.openLfSettings"), `${base3}lfsettings&cp=${firstPlanet.id}`));
+      const p = h2("p", "");
+      p.append(h2("span", "", `${t("dash.needLevels")} `), link(t("dash.openLfSettings"), `${base3}lfsettings&cp=${firstPlanet.id}`));
       box.append(p);
     }
     const list = (ids, key2, component) => {
       if (!ids.length) return;
-      const p = h4("p", "");
-      p.append(h4("span", "", `${t(key2, { count: ids.length })} `));
+      const p = h2("p", "");
+      p.append(h2("span", "", `${t(key2, { count: ids.length })} `));
       const all2 = investOpen.has(`needs:${key2}`);
       for (const id of all2 ? ids : ids.slice(0, NEEDS_SHOWN)) {
         const name = o.entries.find((e) => e.planetId === id)?.name || ctx.bodies.find((x) => x.id === id)?.name || String(id);
         p.append(link(name, `${base3}${component}&cp=${id}`));
       }
       if (!all2 && ids.length > NEEDS_SHOWN) {
-        const more = h4("button", "chip more", `+${ids.length - NEEDS_SHOWN}`);
+        const more = h2("button", "chip more", `+${ids.length - NEEDS_SHOWN}`);
         more.type = "button";
         more.title = t("dash.showAll");
         more.addEventListener("click", () => {
@@ -25658,22 +25557,22 @@ td.pos { color: var(--ok); }
     const { t } = ctx.o;
     const days2 = g.steps.map((s) => s.days);
     const lo = Math.min(...days2), hi = Math.max(...days2);
-    const roi = h4("span", "roi");
+    const roi = h2("span", "roi");
     const span = hi - lo >= 0.05 ? `${daysText(ctx, lo)}–${daysText(ctx, hi)}`.replace(` ${t("dash.daysShort")}–`, "–") : daysText(ctx, lo);
     const unit = ` ${t("dash.daysShort")}`;
-    roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h4("small", "", t("dash.daysShort")));
+    roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h2("small", "", t("dash.daysShort")));
     return roi;
   }
   function planetChips(ctx, g, limit, more) {
     const { t } = ctx.o;
-    const box = h4("div", "pls");
+    const box = h2("div", "pls");
     const perPlanet = [...new Map(g.steps.map((s) => [s.planetId, s])).values()];
     let done = 0;
     perPlanet.forEach((s, i) => {
       const isDone = stepDone(ctx, s);
       if (isDone) done++;
       if (i >= limit) return;
-      const a = h4("a", "pl", s.name || `[${s.coords}]`);
+      const a = h2("a", "pl", s.name || `[${s.coords}]`);
       a.setAttribute("href", stepPage(s));
       const guessed = g.steps.some((x) => x.planetId === s.planetId && x.guessed);
       a.title = `${s.name} [${s.coords}] · ${daysText(ctx, s.days)}${guessed ? ` · ${t("dash.lfGuessedHint")}` : ""}`;
@@ -25693,14 +25592,14 @@ td.pos { color: var(--ok); }
   function groupLine(ctx, g, i) {
     const { t } = ctx.o;
     const m = g.first;
-    const line = h4("div", "move");
+    const line = h2("div", "move");
     const pic = ctx.pic(m.id, 28);
-    line.append(pic ?? h4("span", "n", String(i + 1)));
-    const text = h4("div", "move-text");
-    text.append(h4("strong", "", `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
+    line.append(pic ?? h2("span", "n", String(i + 1)));
+    const text = h2("div", "move-text");
+    text.append(h2("strong", "", `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
     const tokens2 = costTokens(ctx, groupTotal(g));
     if (m.planetId) {
-      const more = h4("button", "pl more");
+      const more = h2("button", "pl more");
       more.type = "button";
       more.title = t("dash.movesOpen");
       more.addEventListener("click", () => {
@@ -25709,13 +25608,13 @@ td.pos { color: var(--ok); }
       });
       const { box, done, count: n } = planetChips(ctx, g, 5, more);
       if (done === n) line.classList.add("done");
-      const sub = h4("span", "meta");
+      const sub = h2("span", "meta");
       if (n > 5) sub.append(document.createTextNode(`${t("dash.planetsCount", { count: n })} `));
       sub.append(tokens2);
-      if (done) sub.append(h4("em", "ok", ` · ${t("dash.doneCount", { done, count: n })}`));
+      if (done) sub.append(h2("em", "ok", ` · ${t("dash.doneCount", { done, count: n })}`));
       text.append(box, sub);
     } else {
-      const sub = h4("span", "meta", `${t("dash.account")} `);
+      const sub = h2("span", "meta", `${t("dash.account")} `);
       sub.append(tokens2);
       text.append(sub);
     }
@@ -25724,11 +25623,11 @@ td.pos { color: var(--ok); }
   }
   var stepWhat = (ctx, m) => m.kind === "mine" ? ctx.o.t(`mine.${m.mine}`) : ctx.name(m.id);
   function costTokens(ctx, total2) {
-    const tokens2 = h4("span", "cost");
+    const tokens2 = h2("span", "cost");
     tokens2.setAttribute("aria-label", [`${ctx.fmt(total2.metal)} M`, `${ctx.fmt(total2.crystal)} C`, ...total2.deuterium ? [`${ctx.fmt(total2.deuterium)} D`] : []].join(" · "));
     for (const [k, v] of [["m", total2.metal], ["c", total2.crystal], ["d", total2.deuterium]]) {
       if (!v) continue;
-      const tk = h4("span", "");
+      const tk = h2("span", "");
       tk.append(resToken(document, k, 12), document.createTextNode(ctx.fmt(v)));
       tokens2.append(tk);
     }
@@ -25738,19 +25637,19 @@ td.pos { color: var(--ok); }
   function investRow(ctx, g, i) {
     const { t } = ctx.o;
     const m = g.first;
-    const row3 = h4("div", "inv-row");
-    row3.append(h4("span", "inv-n", String(i + 1)));
-    const what = h4("div", "inv-what");
+    const row3 = h2("div", "inv-row");
+    row3.append(h2("span", "inv-n", String(i + 1)));
+    const what = h2("div", "inv-what");
     what.append(ctx.pic(m.id, 28) ?? techIconEl(document, void 0, 28, "pic"));
-    const label = h4("div", "inv-name");
-    label.append(h4("strong", "", stepWhat(ctx, m)), h4("span", "inv-lv", `${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
+    const label = h2("div", "inv-name");
+    label.append(h2("strong", "", stepWhat(ctx, m)), h2("span", "inv-lv", `${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
     what.append(label);
     row3.append(what);
-    const where = h4("div", "inv-where");
+    const where = h2("div", "inv-where");
     if (m.planetId) {
       const key2 = `${m.id}:${m.from}:${m.planetId}`;
       const open2 = investOpen.has(key2);
-      const more = h4("button", "pl more");
+      const more = h2("button", "pl more");
       more.type = "button";
       more.title = t("dash.showAll");
       more.addEventListener("click", () => {
@@ -25760,15 +25659,15 @@ td.pos { color: var(--ok); }
       const { box, done, count: n } = planetChips(ctx, g, open2 ? Infinity : CHIPS_SHOWN, more);
       if (done === n) row3.classList.add("done");
       where.append(box);
-      if (done) where.append(h4("span", "inv-done", t("dash.doneCount", { done, count: n })));
-    } else where.append(h4("span", "inv-account", t("dash.account")));
+      if (done) where.append(h2("span", "inv-done", t("dash.doneCount", { done, count: n })));
+    } else where.append(h2("span", "inv-account", t("dash.account")));
     row3.append(where);
     const total2 = groupTotal(g);
-    const cost = h4("div", "inv-cost");
+    const cost = h2("div", "inv-cost");
     for (const [k, v] of [["m", total2.metal], ["c", total2.crystal], ["d", total2.deuterium]]) {
-      const cell = h4("span", `inv-res ${k}`);
+      const cell = h2("span", `inv-res ${k}`);
       if (v) {
-        cell.append(resToken(document, k, 12), h4("span", "", ctx.fmt(v)));
+        cell.append(resToken(document, k, 12), h2("span", "", ctx.fmt(v)));
         cell.setAttribute("aria-label", `${t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)} ${ctx.fmt(v)}`);
       } else cell.classList.add("none");
       cost.append(cell);
@@ -25800,12 +25699,12 @@ td.pos { color: var(--ok); }
   function buildOrderCard(ctx, order) {
     const { o } = ctx;
     const { t, doc } = o;
-    const s = h4("div", "card");
-    const head = h4("h3", "");
-    const go = h4("button", "head-toggle");
+    const s = h2("div", "card");
+    const head = h2("h3", "");
+    const go = h2("button", "head-toggle");
     go.type = "button";
     go.title = t("dash.movesOpen");
-    go.append(h4("span", "", t("dash.moves")), icon(doc, "next", 14));
+    go.append(h2("span", "", t("dash.moves")), icon(doc, "next", 14));
     go.addEventListener("click", () => {
       tab = "investments";
       ctx.redraw();
@@ -25813,21 +25712,21 @@ td.pos { color: var(--ok); }
     head.append(go);
     s.append(head);
     const groups = groupSteps(order).slice(0, MOVES_SHOWN);
-    if (!groups.length) s.append(h4("p", "hint", t("dash.movesNone")));
+    if (!groups.length) s.append(h2("p", "hint", t("dash.movesNone")));
     groups.forEach((g, i) => s.append(groupLine(ctx, g, i)));
     return s;
   }
   function investmentsTab(parent, ctx) {
     const { o } = ctx;
     const { t } = o;
-    const s = h4("div", "card");
+    const s = h2("div", "card");
     parent.append(s);
-    const head = h4("div", "table-head");
-    head.append(h4("h3", "", t("dash.moves")));
-    const optsBtn = h4("button", "chip opts-btn");
+    const head = h2("div", "table-head");
+    head.append(h2("h3", "", t("dash.moves")));
+    const optsBtn = h2("button", "chip opts-btn");
     optsBtn.type = "button";
     optsBtn.setAttribute("aria-expanded", String(investOpts));
-    optsBtn.append(icon(o.doc, "sliders", 14), h4("span", "", t("dash.investOptions")));
+    optsBtn.append(icon(o.doc, "sliders", 14), h2("span", "", t("dash.investOptions")));
     optsBtn.addEventListener("click", () => {
       investOpts = !investOpts;
       ctx.redraw();
@@ -25837,18 +25736,18 @@ td.pos { color: var(--ok); }
     const rates = loadRates(o);
     const excluded = loadExclude(o);
     const fmtRate = (v) => v.toLocaleString(o.locale, { maximumFractionDigits: 2 });
-    const intro = h4("p", "inv-intro");
+    const intro = h2("p", "inv-intro");
     intro.append(document.createTextNode(t("dash.investIntro", { rates: `${fmtRate(rates.metal)} : ${fmtRate(rates.crystal)} : ${fmtRate(rates.deuterium)}` })));
-    if (excluded.length) intro.append(h4("span", "inv-off", ` ${t("dash.investLeftOut", { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(", ") })}`));
+    if (excluded.length) intro.append(h2("span", "inv-off", ` ${t("dash.investLeftOut", { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(", ") })}`));
     intro.title = t("dash.movesHint");
     s.append(intro);
-    const opts = h4("div", "inv-opts");
+    const opts = h2("div", "inv-opts");
     opts.hidden = !investOpts;
-    const rateGroup = h4("div", "opt-group");
-    rateGroup.append(h4("span", "opt-title", t("dash.ratesTitle")));
-    const rateRow = h4("div", "opt-rates");
+    const rateGroup = h2("div", "opt-group");
+    rateGroup.append(h2("span", "opt-title", t("dash.ratesTitle")));
+    const rateRow = h2("div", "opt-rates");
     ["metal", "crystal", "deuterium"].forEach((k, i) => {
-      const input = h4("input", "field rate");
+      const input = h2("input", "field rate");
       input.type = "text";
       input.inputMode = "decimal";
       input.value = String(rates[k]);
@@ -25864,22 +25763,22 @@ td.pos { color: var(--ok); }
         else sessionRates = next;
         ctx.redraw();
       });
-      const field = h4("label", "opt-rate");
+      const field = h2("label", "opt-rate");
       field.append(resToken(document, ["m", "c", "d"][i], 14), input);
-      if (i) rateRow.append(h4("span", "opt-sep", ":"));
+      if (i) rateRow.append(h2("span", "opt-sep", ":"));
       rateRow.append(field);
     });
     rateGroup.append(rateRow);
-    const kindGroup = h4("div", "opt-group");
-    kindGroup.append(h4("span", "opt-title", t("dash.investKinds")));
-    const kinds = h4("div", "kinds");
+    const kindGroup = h2("div", "opt-group");
+    kindGroup.append(h2("span", "opt-title", t("dash.investKinds")));
+    const kinds = h2("div", "kinds");
     kinds.setAttribute("role", "group");
     kinds.setAttribute("aria-label", t("dash.investKinds"));
     for (const k of INVEST_KINDS) {
-      const b = h4("button", "kind");
+      const b = h2("button", "kind");
       b.type = "button";
       b.setAttribute("aria-pressed", String(!excluded.includes(k)));
-      b.append(h4("span", "box"), h4("span", "", t(`dash.invest.${k}`)));
+      b.append(h2("span", "box"), h2("span", "", t(`dash.invest.${k}`)));
       b.addEventListener("click", () => {
         const now = loadExclude(o);
         const next = now.includes(k) ? now.filter((x) => x !== k) : [...now, k];
@@ -25896,19 +25795,19 @@ td.pos { color: var(--ok); }
     if (missing2) s.append(missing2);
     const groups = groupSteps(buildOrder(ctx, 60));
     if (!groups.length) {
-      s.append(h4("p", "hint", t("dash.movesNone")));
+      s.append(h2("p", "hint", t("dash.movesNone")));
       return;
     }
-    const list = h4("div", "inv-list");
-    const hr = h4("div", "inv-row inv-head");
+    const list = h2("div", "inv-list");
+    const hr = h2("div", "inv-row inv-head");
     hr.setAttribute("aria-hidden", "true");
-    const cost = h4("div", "inv-cost");
+    const cost = h2("div", "inv-cost");
     for (const k of ["m", "c", "d"]) {
-      const c = h4("span", `inv-res ${k}`);
-      c.append(resToken(document, k, 12), h4("span", "", t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)));
+      const c = h2("span", `inv-res ${k}`);
+      c.append(resToken(document, k, 12), h2("span", "", t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)));
       cost.append(c);
     }
-    hr.append(h4("span", "inv-n", "#"), h4("span", "inv-what", t("dash.colInvest")), h4("span", "inv-where", t("dash.colWhere")), cost, h4("span", "roi", t("dash.colPayback")));
+    hr.append(h2("span", "inv-n", "#"), h2("span", "inv-what", t("dash.colInvest")), h2("span", "inv-where", t("dash.colWhere")), cost, h2("span", "roi", t("dash.colPayback")));
     list.append(hr);
     groups.forEach((g, i) => list.append(investRow(ctx, g, i)));
     s.append(list);
@@ -25942,7 +25841,7 @@ td.pos { color: var(--ok); }
     });
     if (scope === "orion") {
       s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: "avg" }));
-      s.append(h4("p", "hint", t("dash.orionNote")));
+      s.append(h2("p", "hint", t("dash.orionNote")));
     } else s.append(scope === "moon" ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: "avg" }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: "avg" }));
   }
   function lifeformsTab(parent, ctx) {
@@ -25956,47 +25855,47 @@ td.pos { color: var(--ok); }
     ], lfScope, (k) => {
       lfScope = k;
     });
-    s.append(h4("p", "hint", t("dash.lfHint")));
+    s.append(h2("p", "hint", t("dash.lfHint")));
     const table = (pick) => {
       const ids = [...new Set(planets.flatMap((p) => pick(p).filter((a) => a.level > 0).map((a) => a.id)))].sort(
         (a, b) => a % 100 - b % 100 || a - b
       );
       if (!ids.length) {
-        s.append(h4("p", "hint", t("dash.lfNone")));
+        s.append(h2("p", "hint", t("dash.lfNone")));
         return;
       }
-      const wrap = h4("div", "table-wrap");
-      const tab2 = h4("table", "matrix lf");
+      const wrap = h2("div", "table-wrap");
+      const tab2 = h2("table", "matrix lf");
       tab2.style.setProperty("--cols", String(planets.length));
-      const cols = h4("colgroup");
-      cols.append(h4("col", "name-col"), h4("col", "sp-col"), ...planets.map(() => h4("col")));
+      const cols = h2("colgroup");
+      cols.append(h2("col", "name-col"), h2("col", "sp-col"), ...planets.map(() => h2("col")));
       tab2.append(cols);
-      const hr = h4("tr");
-      hr.append(h4("th", "name", t("dash.colTech")), h4("th", "sp", t("dash.colSpecies")));
+      const hr = h2("tr");
+      hr.append(h2("th", "name", t("dash.colTech")), h2("th", "sp", t("dash.colSpecies")));
       for (const p of planets) {
-        const th = h4("th", "num col");
-        const a = h4("a", "col-name", p.name);
+        const th = h2("th", "num col");
+        const a = h2("a", "col-name", p.name);
         a.href = `${doc.location?.origin ?? ""}/game/index.php?page=ingame&component=lfresearch&cp=${p.id}`;
         th.append(a);
         th.title = `${p.name} [${p.coords}]${p.species ? ` · ${t(`lf.${p.species}`)}` : ""}`;
         hr.append(th);
       }
-      const thead = h4("thead");
+      const thead = h2("thead");
       thead.append(hr);
       tab2.append(thead);
-      const tbody = h4("tbody");
+      const tbody = h2("tbody");
       for (const id of ids) {
-        const tr = h4("tr");
+        const tr = h2("tr");
         const sp = speciesOf(id);
-        const cell = h4("td", "name tech");
-        const label = h4("span", "tech-label");
+        const cell = h2("td", "name tech");
+        const label = h2("span", "tech-label");
         label.append(ctx.pic(id, 22) ?? techIconEl(doc, void 0, 22, "pic"));
-        label.append(h4("span", "", name(id)));
+        label.append(h2("span", "", name(id)));
         cell.title = name(id);
         cell.append(label);
-        const spCell = h4("td", "sp");
+        const spCell = h2("td", "sp");
         if (sp) {
-          spCell.append(h4("span", `sp-chip sp-${sp}`, t(`lf.${sp}`)));
+          spCell.append(h2("span", `sp-chip sp-${sp}`, t(`lf.${sp}`)));
           spCell.title = t(`lf.${sp}`);
         }
         tr.append(cell, spCell);
@@ -26020,22 +25919,22 @@ td.pos { color: var(--ok); }
     table(lfScope === "research" ? (p) => active.get(p.id).r : (p) => active.get(p.id).b);
   }
   function scopedCard(parent, ctx, title, options, current3, onPick) {
-    const s = h4("div", "card");
+    const s = h2("div", "card");
     parent.append(s);
-    const head = h4("div", "table-head");
-    head.append(h4("h3", "", title));
-    const seg = h4("div", "seg");
+    const head = h2("div", "table-head");
+    head.append(h2("h3", "", title));
+    const seg = h2("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", title);
     for (const opt of options) {
-      const b = h4("button", "");
+      const b = h2("button", "");
       b.type = "button";
       b.dataset.scope = opt.key;
       b.disabled = !!opt.off;
       b.setAttribute("aria-pressed", String(current3 === opt.key));
       if (opt.icon) b.append(icon(ctx.o.doc, opt.icon, 14, "seg-ico"));
-      b.append(h4("span", "", opt.label));
-      if (opt.note !== void 0) b.append(h4("i", "mono", opt.note));
+      b.append(h2("span", "", opt.label));
+      if (opt.note !== void 0) b.append(h2("i", "mono", opt.note));
       b.addEventListener("click", () => {
         if (current3 === opt.key) return;
         onPick(opt.key);
@@ -26050,22 +25949,22 @@ td.pos { color: var(--ok); }
   function unitsTab(parent, ctx, ids, ships) {
     const { t } = ctx.o;
     const title = t(ships ? "dash.tab.ships" : "dash.tab.defence");
-    const s = h4("div", "card");
+    const s = h2("div", "card");
     parent.append(s);
-    const head = h4("div", "table-head");
-    head.append(h4("h3", "", title));
+    const head = h2("div", "table-head");
+    head.append(h2("h3", "", title));
     const of = (type) => ctx.bodies.filter((b) => b.type === type && ids.some((id) => level(b, id) > 0));
     const value = (list) => list.reduce((sum, b) => sum + unitsValue2(b, ids).value, 0);
-    const seg = h4("div", "seg");
+    const seg = h2("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", title);
     for (const type of ["planet", "moon"]) {
       const list = of(type);
-      const b = h4("button", "");
+      const b = h2("button", "");
       b.type = "button";
       b.dataset.scope = type;
       b.setAttribute("aria-pressed", String(unitScope === type));
-      b.append(icon(ctx.o.doc, type, 14, "seg-ico"), h4("span", "", t(type === "planet" ? "dash.planets" : "dash.moons")), h4("i", "mono", list.length ? ctx.fmt(value(list)) : "—"));
+      b.append(icon(ctx.o.doc, type, 14, "seg-ico"), h2("span", "", t(type === "planet" ? "dash.planets" : "dash.moons")), h2("i", "mono", list.length ? ctx.fmt(value(list)) : "—"));
       b.addEventListener("click", () => {
         unitScope = type;
         ctx.redraw();
@@ -26077,7 +25976,7 @@ td.pos { color: var(--ok); }
     const bodies = of(unitScope);
     const shown3 = ids.filter((id) => bodies.some((b) => level(b, id) > 0));
     if (!shown3.length) {
-      s.append(h4("p", "hint", t("dash.unitsNone")));
+      s.append(h2("p", "hint", t("dash.unitsNone")));
       return;
     }
     s.append(bodyMatrix(ctx, bodies, shown3, { units: true, foot: "sum", extra: [{ label: t("dash.valueMsu"), value: (b) => ctx.fmt(unitsValue2(b, shown3).value) }] }));
@@ -26111,11 +26010,11 @@ td.pos { color: var(--ok); }
     const owners = ctx.bodies.filter((b) => units3.some((id) => level(b, id) > 0));
     const s = section2(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
     if (!owners.length) {
-      s.append(h4("p", "hint", t("dash.unitsNone")));
+      s.append(h2("p", "hint", t("dash.unitsNone")));
       return;
     }
     s.classList.add("scrap-card");
-    s.append(h4("p", "inv-intro", t("dash.scrapIntro")));
+    s.append(h2("p", "inv-intro", t("dash.scrapIntro")));
     if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0].id;
     const united = scrapUnited;
     const body = united ? null : owners.find((b) => b.id === scrapBody);
@@ -26125,7 +26024,7 @@ td.pos { color: var(--ok); }
     const autoStore = body ? body.type === "planet" ? body : planets.find((p) => p.coords === body.coords) ?? body : planets[0] ?? owners[0];
     const chosenStore = planets.find((p) => p.id === loadScrapStore(ctx.o)) ?? null;
     const storeBody = chosenStore ?? autoStore;
-    const bar = h4("div", "scrap-bar");
+    const bar = h2("div", "scrap-bar");
     const pick = bodyPicker2(ctx, new Set(owners.map((b) => b.id)), body, (id) => {
       scrapUnited = id === null;
       if (id !== null) scrapBody = id;
@@ -26135,20 +26034,20 @@ td.pos { color: var(--ok); }
       saveScrapStore(ctx.o, id);
       ctx.redraw();
     }, t("dash.scrapStoreAuto", { name: autoStore.name }));
-    const rateLabel = h4("label", "field-label");
-    const rate = h4("input", "field rate");
+    const rateLabel = h2("label", "field-label");
+    const rate = h2("input", "field rate");
     rate.type = "number";
     rate.min = "35";
     rate.max = String(SCRAP_MAX);
     rate.step = "1";
     rate.value = String(scrapRate);
     rate.setAttribute("aria-label", t("dash.scrapRate"));
-    rateLabel.append(rate, h4("span", "", "%"));
-    const quick = h4("span", "scrap-rates");
+    rateLabel.append(rate, h2("span", "", "%"));
+    const quick = h2("span", "scrap-rates");
     quick.setAttribute("role", "group");
     quick.setAttribute("aria-label", t("dash.scrapRate"));
     const quickBtns = SCRAP_RATES.map((v) => {
-      const b = h4("button", "chip rate-chip", `${v}%`);
+      const b = h2("button", "chip rate-chip", `${v}%`);
       b.type = "button";
       b.dataset.rate = String(v);
       b.addEventListener("click", () => {
@@ -26158,14 +26057,14 @@ td.pos { color: var(--ok); }
       return b;
     });
     quick.append(...quickBtns);
-    const all2 = h4("button", "chip", t("dash.scrapAll"));
+    const all2 = h2("button", "chip", t("dash.scrapAll"));
     all2.type = "button";
-    const none = h4("button", "chip", t("dash.scrapNone"));
+    const none = h2("button", "chip", t("dash.scrapNone"));
     none.type = "button";
     const group = (title, ...items) => {
-      const g = h4("div", "scrap-group");
-      g.append(h4("span", "opt-title", title));
-      const row3 = h4("div", "scrap-row");
+      const g = h2("div", "scrap-group");
+      g.append(h2("span", "opt-title", title));
+      const row3 = h2("div", "scrap-row");
       row3.append(...items);
       g.append(row3);
       return g;
@@ -26178,38 +26077,38 @@ td.pos { color: var(--ok); }
     const unitTable = (list, title) => {
       const owned = list.filter((id) => shown3.includes(id));
       if (!owned.length) return null;
-      const wrap = h4("div", "table-wrap");
-      const table = h4("table", "scrap");
-      const hr = h4("tr");
-      for (const [label, cls] of [[title, ""], [t("dash.owned"), "num"], [t("dash.toScrap"), "num"], [t("res.metal"), "num ret"], [t("res.crystal"), "num ret"], [t("res.deuterium"), "num ret"]]) hr.append(h4("th", cls, label));
-      const thead = h4("thead");
+      const wrap = h2("div", "table-wrap");
+      const table = h2("table", "scrap");
+      const hr = h2("tr");
+      for (const [label, cls] of [[title, ""], [t("dash.owned"), "num"], [t("dash.toScrap"), "num"], [t("res.metal"), "num ret"], [t("res.crystal"), "num ret"], [t("res.deuterium"), "num ret"]]) hr.append(h2("th", cls, label));
+      const thead = h2("thead");
       thead.append(hr);
       table.append(thead);
-      const tbody = h4("tbody");
+      const tbody = h2("tbody");
       for (const id of owned) {
         const n = have(id);
-        const tr = h4("tr");
-        const nameCell = h4("td", "unit");
-        const label = h4("button", "unit-label");
+        const tr = h2("tr");
+        const nameCell = h2("td", "unit");
+        const label = h2("button", "unit-label");
         label.type = "button";
         label.title = `${ctx.name(id)} · ${t("dash.scrapPick")}`;
         const p = ctx.pic(id, 28);
         if (p) label.append(p);
-        label.append(h4("span", "", ctx.name(id)));
+        label.append(h2("span", "", ctx.name(id)));
         picks.set(id, label);
         nameCell.append(label);
-        tr.append(nameCell, h4("td", "num mono", count(n)));
-        const qty = h4("input", "field qty");
+        tr.append(nameCell, h2("td", "num mono", count(n)));
+        const qty = h2("input", "field qty");
         qty.type = "number";
         qty.min = "0";
         qty.max = String(n);
         qty.value = "0";
         qty.setAttribute("aria-label", ctx.name(id));
         inputs.set(id, qty);
-        const qCell = h4("td", "num");
+        const qCell = h2("td", "num");
         qCell.append(qty);
         tr.append(qCell);
-        const cells = [h4("td", "num mono m ret"), h4("td", "num mono c ret"), h4("td", "num mono d ret")];
+        const cells = [h2("td", "num mono m ret"), h2("td", "num mono c ret"), h2("td", "num mono d ret")];
         outs.set(id, cells);
         tr.append(...cells);
         tbody.append(tr);
@@ -26218,23 +26117,23 @@ td.pos { color: var(--ok); }
       wrap.append(table);
       return wrap;
     };
-    const cols = h4("div", "scrap-cols");
+    const cols = h2("div", "scrap-cols");
     for (const part of [unitTable(units3.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units3.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
     s.append(cols);
     const RES4 = ["metal", "crystal", "deuterium"];
-    const totalCells = [h4("b", "mono m"), h4("b", "mono c"), h4("b", "mono d")];
-    const storeCells = RES4.map(() => h4("span", "store"));
-    const msuCell = h4("b", "mono msu");
-    const totalLine = h4("div", "scrap-total");
+    const totalCells = [h2("b", "mono m"), h2("b", "mono c"), h2("b", "mono d")];
+    const storeCells = RES4.map(() => h2("span", "store"));
+    const msuCell = h2("b", "mono msu");
+    const totalLine = h2("div", "scrap-total");
     RES4.forEach((k, i) => {
-      const cell = h4("div", "part");
-      const top = h4("span", "part-head");
-      top.append(resToken(document, ["m", "c", "d"][i], 14), h4("small", "", t(`res.${k}`)));
+      const cell = h2("div", "part");
+      const top = h2("span", "part-head");
+      top.append(resToken(document, ["m", "c", "d"][i], 14), h2("small", "", t(`res.${k}`)));
       cell.append(top, totalCells[i], storeCells[i]);
       totalLine.append(cell);
     });
-    const sumCell = h4("div", "part sum");
-    sumCell.append(h4("span", "part-head", t("dash.total")), msuCell, h4("span", "store", t("dash.scrapStoreNote")));
+    const sumCell = h2("div", "part sum");
+    sumCell.append(h2("span", "part-head", t("dash.total")), msuCell, h2("span", "store", t("dash.scrapStoreNote")));
     totalLine.append(sumCell);
     s.append(totalLine);
     const update = () => {
@@ -26299,7 +26198,7 @@ td.pos { color: var(--ok); }
 
   // src/modules/fleet-sim/index.ts
   var foldName = (s) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  var coordsIn = (el10) => /(\d+:\d+:\d+)/.exec(el10?.textContent ?? "")?.[1] ?? "";
+  var coordsIn = (el4) => /(\d+:\d+:\d+)/.exec(el4?.textContent ?? "")?.[1] ?? "";
   function readFleetRow(row3, names) {
     const origin = coordsIn(row3.querySelector(".coordsOrigin"));
     const destination = coordsIn(row3.querySelector(".destCoords"));
@@ -26427,21 +26326,21 @@ td.pos { color: var(--ok); }
     return Number.isFinite(n) && String(value).trim() !== "" ? n : null;
   };
   function readTechList(doc) {
-    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el10) => {
-      const id = Number(el10.getAttribute("data-technology"));
-      const built = num4(el10.querySelector(".level")?.getAttribute("data-value"));
+    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el4) => {
+      const id = Number(el4.getAttribute("data-technology"));
+      const built = num4(el4.querySelector(".level")?.getAttribute("data-value"));
       if (!id || built === null) return [];
-      const target = num4(el10.querySelector(".targetlevel")?.getAttribute("data-value"));
-      return [{ id, name: el10.getAttribute("aria-label") ?? el10.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
+      const target = num4(el4.querySelector(".targetlevel")?.getAttribute("data-value"));
+      return [{ id, name: el4.getAttribute("aria-label") ?? el4.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
     });
   }
   function levelsOf(list) {
     return Object.fromEntries(list.map((e) => [e.id, e.level]));
   }
   function costValue(root, cls) {
-    const el10 = root.querySelector(`.costs .${cls}`);
-    if (!el10) return void 0;
-    const v = num4(el10.getAttribute("data-value")) ?? num4(el10.getAttribute("data-tooltip-title") ?? el10.getAttribute("title")) ?? num4(el10.textContent);
+    const el4 = root.querySelector(`.costs .${cls}`);
+    if (!el4) return void 0;
+    const v = num4(el4.getAttribute("data-value")) ?? num4(el4.getAttribute("data-tooltip-title") ?? el4.getAttribute("title")) ?? num4(el4.textContent);
     return v ?? void 0;
   }
   function readEnergyProduction(root) {
@@ -26879,14 +26778,8 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     ["deuterium", "d"],
     ["energy", "e"]
   ];
-  function el9(doc, tag, cls = "", text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function okCell(doc, have, cls) {
-    const c = el9(doc, "span", cls, have ? "" : "—");
+    const c = el(doc, "span", cls, have ? "" : "—");
     if (have) c.append(icon(doc, "check", 12));
     return c;
   }
@@ -26922,7 +26815,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     return { level: running2 ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
   }
   function button2(doc, cls, html, title, onClick) {
-    const b = el9(doc, "button", cls);
+    const b = el(doc, "button", cls);
     b.type = "button";
     b.innerHTML = html;
     b.title = title;
@@ -26955,30 +26848,30 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
   };
   function grid(o, view2, have) {
     const { doc, t, locale } = o;
-    const g = el9(doc, "div", "fut-tp-grid");
+    const g = el(doc, "div", "fut-tp-grid");
     g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
     const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
-    g.append(el9(doc, "span", "fut-tp-h"));
-    view2.heads.forEach((h8, i) => g.append(el9(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
+    g.append(el(doc, "span", "fut-tp-h"));
+    view2.heads.forEach((h5, i) => g.append(el(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h5)));
     const rows = RES.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
     const cell = (value, cls) => {
-      const c = el9(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
+      const c = el(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
       c.title = Math.round(value).toLocaleString(locale);
       return c;
     };
     for (const [key2, cls] of rows) {
-      const k = el9(doc, "span", `fut-tp-k fut-${cls}`);
+      const k = el(doc, "span", `fut-tp-k fut-${cls}`);
       k.innerHTML = ROW_ICON[key2];
-      k.append(el9(doc, "span", "", t(`tech.res.${key2}`)));
+      k.append(el(doc, "span", "", t(`tech.res.${key2}`)));
       g.append(k);
       for (const col of view2.cols) {
         if (!col.short) g.append(cell(col.cost[key2], col.cls ?? ""));
-        else if (key2 === "energy") g.append(el9(doc, "span", `fut-tp-v${band(col)}`));
+        else if (key2 === "energy") g.append(el(doc, "span", `fut-tp-v${band(col)}`));
         else if (col.cost[key2] > 0) g.append(cell(-col.cost[key2], `fut-tp-short${band(col)}`));
         else g.append(okCell(doc, have, `fut-tp-v fut-tp-ok${band(col)}`));
       }
     }
-    g.append(el9(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
+    g.append(el(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
     for (const col of view2.cols) {
       const v = msu2(col.cost);
       if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
@@ -26987,9 +26880,9 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     return g;
   }
   function chip(doc, icon2, text, title, cls = "") {
-    const c = el9(doc, "span", `fut-tp-chip ${cls}`.trim());
+    const c = el(doc, "span", `fut-tp-chip ${cls}`.trim());
     c.innerHTML = icon2;
-    c.append(el9(doc, "span", "", text));
+    c.append(el(doc, "span", "", text));
     c.title = title;
     return c;
   }
@@ -27004,7 +26897,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const short = gap ? msu2(gap) : 0;
     if (short > 0) {
       const m = fmt(short / day);
-      c.lastElementChild?.append(" · ", el9(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
+      c.lastElementChild?.append(" · ", el(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
       title += `
 ${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
       c.title = title;
@@ -27037,13 +26930,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   function timeBlock(o, one, sum, totalMs, title) {
     const now = Date.now();
     const end = now + totalMs;
-    const b = el9(o.doc, "div", "fut-tp-when");
-    const head = el9(o.doc, "span", "fut-tp-when-t");
+    const b = el(o.doc, "div", "fut-tp-when");
+    const head = el(o.doc, "span", "fut-tp-when-t");
     head.innerHTML = ICON.time;
-    head.append(el9(o.doc, "span", "", one));
+    head.append(el(o.doc, "span", "", one));
     b.append(head);
-    if (sum) b.append(el9(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
-    b.append(el9(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
+    if (sum) b.append(el(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
+    b.append(el(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
     b.title = `${title}
 ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}`;
     return b;
@@ -27146,7 +27039,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       c.addEventListener("click", () => fillAmount(amountInput, sat.count));
       return c;
     }
-    const a = el9(doc, "a", "fut-tp-sat-link");
+    const a = el(doc, "a", "fut-tp-sat-link");
     a.href = `index.php?page=ingame&component=supplies&openTech=${SATELLITE}&${SAT_PARAM}=${sat.count}`;
     a.append(c);
     a.addEventListener("click", (e) => {
@@ -27165,8 +27058,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     details.root.querySelectorAll(".fut-tp, .fut-tp-tools").forEach((n) => n.remove());
     const list = readTechList(doc);
     const entry = list.find((e) => e.id === details.id);
-    const box = el9(doc, "div", "fut-tp");
-    const tools = el9(doc, "div", "fut-tp-tools");
+    const box = el(doc, "div", "fut-tp");
+    const tools = el(doc, "div", "fut-tp-tools");
     const levelLabel = details.root.querySelector(".information .level");
     const levelText = levelLabel?.textContent ?? "";
     const chips = gameChips(doc, details);
@@ -27196,7 +27089,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           to = start2.level;
           draw();
         });
-        range.append(el9(doc, "b", "", String(start2.level - 1)), el9(doc, "span", "fut-tp-arrow", "→"), el9(doc, "b", "fut-tp-to", String(to)));
+        range.append(el(doc, "b", "", String(start2.level - 1)), el(doc, "span", "fut-tp-arrow", "→"), el(doc, "b", "fut-tp-to", String(to)));
         range.disabled = to <= start2.level;
         range.setAttribute("aria-label", `${start2.level - 1} → ${to}${to > start2.level ? ` · ${t("tech.reset")}` : ""}`);
         const next = button2(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
@@ -27204,7 +27097,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           draw();
         });
         next.setAttribute("aria-label", t("tech.next"));
-        const stepper = el9(doc, "span", "fut-tp-stepper");
+        const stepper = el(doc, "span", "fut-tp-stepper");
         stepper.append(prev, range, next);
         const add = button2(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
           let current3 = loadPlan(o.store);
@@ -27225,7 +27118,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           o.onPlanChange?.();
           draw();
         });
-        add.append(el9(doc, "span", "", t("tech.planBtn")));
+        add.append(el(doc, "span", "", t("tech.planBtn")));
         add.title = planned ? `${t("tech.inPlan")} · ${t("tech.removeHint")}` : to > start2.level ? t("tech.addRange", { from: start2.level, to }) : t("tech.addOne", { level: to });
         add.setAttribute("aria-label", add.title);
         add.setAttribute("aria-pressed", String(planned));
@@ -27235,7 +27128,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start2.level - 1, to }), t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row3 = el9(doc, "div", "fut-tp-chips");
+        const row3 = el(doc, "div", "fut-tp-chips");
         const many = to > start2.level;
         const timeTitle = many ? t("tech.timeHint", { level: to, from: start2.level, to }) : t("tech.time");
         const when = details.durationMs && free ? timeBlock(o, formatDuration(ms(to)), many ? formatDuration(sumMs) : null, many ? sumMs : ms(to), timeTitle) : null;
@@ -27273,7 +27166,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     } else {
       const unit = matchShownLevel(details.id, [1], details.shown);
       const discount2 = unit?.discount ?? 0;
-      const amount = el9(doc, "input", "fut-tp-amount");
+      const amount = el(doc, "input", "fut-tp-amount");
       amount.type = "text";
       amount.inputMode = "numeric";
       amount.value = "";
@@ -27296,7 +27189,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           added = true;
           draw();
         });
-        add.append(el9(doc, "span", "", t("tech.planBtn")));
+        add.append(el(doc, "span", "", t("tech.planBtn")));
         if (added) add.title = t("tech.added");
         add.setAttribute("aria-label", add.title);
         if (details.amountInput) tools.replaceChildren(add);
@@ -27305,7 +27198,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colOne"), `×${n < 1e4 ? n.toLocaleString(locale) : formatUnits(n, locale)}`, t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row3 = el9(doc, "div", "fut-tp-chips");
+        const row3 = el(doc, "div", "fut-tp-chips");
         if (details.durationMs) row3.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t("tech.time")));
         row3.append(...chips);
         if (details.id === SATELLITE) {
@@ -27375,7 +27268,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function injectStyle(doc) {
     if (doc.getElementById("fut-tp-style")) return;
-    const style = el9(doc, "style");
+    const style = el(doc, "style");
     style.id = "fut-tp-style";
     style.textContent = TECH_CSS;
     doc.head.append(style);
@@ -27456,7 +27349,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var opened = /* @__PURE__ */ new Set();
   var PLANNER_ID = "fut-planner";
   var keyHandler3 = null;
-  function h5(tag, cls = "", text) {
+  function h3(tag, cls = "", text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
@@ -27486,10 +27379,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const host = doc.createElement("div");
     host.id = PLANNER_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = h5("style");
+    const style = h3("style");
     style.textContent = WINDOW_SHEET + PLANNER_CSS;
-    const backdrop = h5("div", "backdrop");
-    const panel2 = h5("div", "panel");
+    const backdrop = h3("div", "backdrop");
+    const panel2 = h3("div", "panel");
     backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
@@ -27523,7 +27416,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const out = [];
       for (const [key2, c] of RES2) {
         const lack = short ? short[key2] : 0;
-        const v = h5("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key2] ? fmt(cost[key2]) : "—");
+        const v = h3("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key2] ? fmt(cost[key2]) : "—");
         v.title = `${t(`tech.res.${key2}`)}: ${Math.round(cost[key2]).toLocaleString(locale)}${lack > 0 ? ` · ${t("plan.lacksHere", { n: fmt(lack) })}` : ""}`;
         out.push(v);
       }
@@ -27560,12 +27453,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const account = accountResources(o.snapshot?.bodies ?? [], stock2, inFlight);
       const { total: total2, missing: missing2 } = accountGap(withQueued(plan2, queued2), account);
       const groups = groupByTech(plan2, haveOf);
-      const head = h5("div", "head");
-      const titles = h5("div", "titles");
-      titles.append(h5("h2", "", t("plan.title")), h5("span", "sub", t("plan.sub")));
+      const head = h3("div", "head");
+      const titles = h3("div", "titles");
+      titles.append(h3("h2", "", t("plan.title")), h3("span", "sub", t("plan.sub")));
       head.append(titles);
       if (groups.length) {
-        const clear = h5("button", `act ghost${confirmClear ? " danger" : ""}`, confirmClear ? t("plan.clearConfirm") : t("plan.clearAll"));
+        const clear = h3("button", `act ghost${confirmClear ? " danger" : ""}`, confirmClear ? t("plan.clearConfirm") : t("plan.clearAll"));
         clear.type = "button";
         clear.addEventListener("click", () => {
           if (!confirmClear) {
@@ -27577,7 +27470,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         head.append(clear);
       }
-      const close = h5("button", "close");
+      const close = h3("button", "close");
       close.type = "button";
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
@@ -27585,22 +27478,22 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
       head.append(close);
       if (!groups.length) {
-        panel2.replaceChildren(head, h5("p", "empty", t("plan.empty")));
+        panel2.replaceChildren(head, h3("p", "empty", t("plan.empty")));
         return;
       }
-      const kpis = h5("div", "kpis");
+      const kpis = h3("div", "kpis");
       const kpi = (label, cost, cls, note) => {
-        const box = h5("div", `kpi ${cls}`);
-        box.append(h5("span", "label", label));
-        const line = h5("div", "kpi-line");
+        const box = h3("div", `kpi ${cls}`);
+        box.append(h3("span", "label", label));
+        const line = h3("div", "kpi-line");
         if (cost) for (const [key2, c] of RES2) {
-          const v = h5("span", `num ${c}`, fmt(cost[key2]));
+          const v = h3("span", `num ${c}`, fmt(cost[key2]));
           v.title = Math.round(cost[key2]).toLocaleString(locale);
           line.append(v);
         }
-        else line.append(h5("span", "num", "?"));
+        else line.append(h3("span", "num", "?"));
         box.append(line);
-        if (note) box.append(h5("span", "note", note));
+        if (note) box.append(h3("span", "note", note));
         return box;
       };
       const covered = missing2 && missing2.metal + missing2.crystal + missing2.deuterium === 0;
@@ -27609,12 +27502,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         kpi(t("plan.account"), account, "", account ? t("plan.accountNote") : t("plan.accountUnknown")),
         covered ? kpi(t("plan.accountCovered"), null, "ok") : kpi(t("plan.accountMissing"), missing2, "warn")
       );
-      if (covered) kpis.lastElementChild.querySelector(".kpi-line").replaceChildren(h5("span", "num okv"));
+      if (covered) kpis.lastElementChild.querySelector(".kpi-line").replaceChildren(h3("span", "num okv"));
       if (covered) kpis.lastElementChild.querySelector(".okv").append(icon(doc, "check", 22));
-      const seg = h5("div", "seg");
+      const seg = h3("div", "seg");
       seg.setAttribute("role", "group");
       for (const v of ["body", "tech"]) {
-        const b = h5("button", "", t(v === "body" ? "plan.byBody" : "plan.byTech"));
+        const b = h3("button", "", t(v === "body" ? "plan.byBody" : "plan.byTech"));
         b.type = "button";
         b.dataset.view = v;
         b.setAttribute("aria-pressed", String(view === v));
@@ -27624,7 +27517,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         seg.append(b);
       }
-      const list = h5("div", "groups");
+      const list = h3("div", "groups");
       if (view === "tech") for (const g of groups) list.append(groupTile(g, plan2, haveOf, pendingOf, save));
       else {
         const ids = Object.keys(plan2).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
@@ -27641,8 +27534,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         for (const sec of sections) {
           const here = ids.filter((id) => sec.states.includes(states.get(id)));
           if (!here.length) continue;
-          const bar = h5("div", `sec sec-${sec.key}`);
-          bar.append(h5("span", "sec-name", `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h5("span", "sec-col", t(sec.numbers === "gap" ? "plan.colMissing" : "plan.colCost")));
+          const bar = h3("div", `sec sec-${sec.key}`);
+          bar.append(h3("span", "sec-name", `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h3("span", "sec-col", t(sec.numbers === "gap" ? "plan.colMissing" : "plan.colCost")));
           list.append(bar);
           for (const id of here) list.append(bodyTile(id, plan2, haveOf, pendingOf, save, sec.numbers, queued2));
         }
@@ -27664,7 +27557,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.navigate(repeatUrl(o.href, source, { mode: "plan", first: source, dest: target }));
     };
     const sentMark = (p) => {
-      const mark2 = h5("span", "sent");
+      const mark2 = h3("span", "sent");
       mark2.append(icon(doc, "fleet", 12));
       mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
       return mark2;
@@ -27684,31 +27577,31 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
     };
     const copyRow = (bodyId, plan2, chosen2, targets, save) => {
-      const row3 = h5("div", "copyrow");
-      row3.append(h5("span", "copy-label", t(chosen2.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen2.size })));
-      const chips = h5("div", "pchips");
+      const row3 = h3("div", "copyrow");
+      row3.append(h3("span", "copy-label", t(chosen2.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen2.size })));
+      const chips = h3("div", "pchips");
       const gains2 = targets.map((id) => ({ id, added: copyTo(plan2, bodyId, id, chosen2).added }));
       const done = (next) => {
         copyFrom = null;
         save(next);
       };
       for (const g of gains2) {
-        const b = h5("button", "pchip copy-to");
+        const b = h3("button", "pchip copy-to");
         b.type = "button";
         b.dataset.body = String(g.id);
         b.disabled = !g.added;
-        const n = h5("b", "", g.added ? `+${g.added}` : void 0);
+        const n = h3("b", "", g.added ? `+${g.added}` : void 0);
         if (!g.added) n.append(icon(doc, "check", 12));
-        b.append(h5("span", "", labelOf(g.id)), n);
+        b.append(h3("span", "", labelOf(g.id)), n);
         b.title = g.added ? t("plan.copyAdds", { n: g.added }) : t("plan.copyNothing");
         b.addEventListener("click", () => done(copyTo(o.store.get(PLAN_KEY, {}), bodyId, g.id, chosen2).plan));
         chips.append(b);
       }
       const useful = gains2.filter((g) => g.added);
       if (useful.length > 1) {
-        const all2 = h5("button", "pchip copy-all");
+        const all2 = h3("button", "pchip copy-all");
         all2.type = "button";
-        all2.append(h5("span", "", t("plan.copyAll")), h5("b", "", `+${useful.reduce((n, g) => n + g.added, 0)}`));
+        all2.append(h3("span", "", t("plan.copyAll")), h3("b", "", `+${useful.reduce((n, g) => n + g.added, 0)}`));
         all2.addEventListener("click", () => {
           let next = o.store.get(PLAN_KEY, {});
           for (const g of useful) next = copyTo(next, bodyId, g.id, chosen2).plan;
@@ -27747,24 +27640,24 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       };
       const isOn2 = (r) => r.indexes.every((i) => chosen2.has(i));
       const brief = (r) => r.amount !== void 0 ? `×${fmt(r.amount)}` : r.from === r.to ? String(r.from ?? 0) : `${r.from ?? 0}–${r.to ?? 0}`;
-      const tile2 = h5("div", `group body${bodyId === o.focus ? " focus" : ""}`);
+      const tile2 = h3("div", `group body${bodyId === o.focus ? " focus" : ""}`);
       tile2.dataset.body = String(bodyId);
       tile2.tabIndex = -1;
-      const top = h5("div", "ghead");
-      const name = h5("div", "gname");
-      const label = h5("span", "gtitle");
+      const top = h3("div", "ghead");
+      const name = h3("div", "gname");
+      const label = h3("span", "gtitle");
       if (byId.get(bodyId)?.type === "moon") label.append(icon(doc, "moon", 11));
       label.append(labelOf(bodyId));
       name.append(label);
-      const chips = h5("div", "pchips");
+      const chips = h3("div", "pchips");
       for (const r of rows) {
         const on = isOn2(r);
-        const chip2 = h5("button", "pchip");
+        const chip2 = h3("button", "pchip");
         chip2.type = "button";
         chip2.setAttribute("aria-pressed", String(on));
         chip2.title = `${r.name} · ${what(r)} · ${fmt(r.cost.metal)} / ${fmt(r.cost.crystal)} / ${fmt(r.cost.deuterium)} — ${t("plan.pickHint")}`;
         chip2.setAttribute("aria-label", `${r.name} ${what(r)}`);
-        chip2.append(techIconEl(doc, icons[String(r.id)], 20), h5("span", "", brief(r)));
+        chip2.append(techIconEl(doc, icons[String(r.id)], 20), h3("span", "", brief(r)));
         chip2.addEventListener("click", () => toggle(r, on));
         chips.append(chip2);
       }
@@ -27772,7 +27665,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const many = rows.length + waiting.length > 1;
       const open2 = many && opened.has(bodyId);
       if (many) {
-        const caret = h5("button", "ib");
+        const caret = h3("button", "ib");
         caret.type = "button";
         caret.setAttribute("aria-expanded", String(open2));
         caret.title = t(open2 ? "plan.collapse" : "plan.expand");
@@ -27789,27 +27682,27 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       }
       if (numbers === "gap" && gapAll) top.append(name, chips, ...triple(gapAll, gapAll));
       else top.append(name, chips, ...triple(total2, gapAll));
-      const acts = h5("div", "acts");
+      const acts = h3("div", "acts");
       const p = pendingOf(bodyId);
       const onWay = p.metal + p.crystal + p.deuterium > 0;
       if (onWay) acts.append(sentMark(p));
       if (gap && short > 0 && o.navigate && o.href) {
-        const bring = h5("button", "bring-all");
+        const bring = h3("button", "bring-all");
         bring.type = "button";
         const label2 = chosen2.size ? t("plan.bringSome", { n: chosen2.size }) : onWay ? t("plan.completeShort") : t("plan.bringAll");
-        bring.append(icon(doc, "swap", 13), h5("span", "", label2));
+        bring.append(icon(doc, "swap", 13), h3("span", "", label2));
         bring.title = `${onWay && !chosen2.size ? t("plan.complete") : label2}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t("plan.bringHint")}`;
         bring.addEventListener("click", () => bringTo(bodyId, gap));
         acts.append(bring);
       } else if (gap) {
-        const ok = h5("span", "okmark");
+        const ok = h3("span", "okmark");
         ok.append(icon(doc, "check", 12));
         ok.title = t("plan.readyHere");
         acts.append(ok);
       }
       const targets = copyTargets(bodyId);
       if (targets.length && items.length) {
-        const copy = h5("button", `ib copy${copyFrom === bodyId ? " on" : ""}`);
+        const copy = h3("button", `ib copy${copyFrom === bodyId ? " on" : ""}`);
         copy.type = "button";
         copy.append(icon(doc, "copy", 13));
         copy.title = t(chosen2.size ? "plan.copySome" : "plan.copy", { n: chosen2.size });
@@ -27821,7 +27714,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         acts.append(copy);
       }
-      const remove = h5("button", "x");
+      const remove = h3("button", "x");
       remove.type = "button";
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.removeBody");
@@ -27832,19 +27725,19 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       tile2.append(top);
       if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan2, chosen2, targets, save));
       if (open2) {
-        const list = h5("div", "grows");
+        const list = h3("div", "grows");
         for (const r of rows) {
           const on = isOn2(r);
-          const row3 = h5("div", `grow pick${on ? " on" : ""}`);
-          const pick = h5("button", "gbody");
+          const row3 = h3("div", `grow pick${on ? " on" : ""}`);
+          const pick = h3("button", "gbody");
           pick.type = "button";
           pick.title = t("plan.pickHint");
           pick.setAttribute("aria-pressed", String(on));
-          pick.append(techIconEl(doc, icons[String(r.id)], 20), h5("span", "", r.name), h5("span", "lv", what(r)));
+          pick.append(techIconEl(doc, icons[String(r.id)], 20), h3("span", "", r.name), h3("span", "lv", what(r)));
           pick.addEventListener("click", () => toggle(r, on));
-          row3.append(pick, h5("span"), ...triple(r.cost));
-          const a = h5("div", "acts");
-          const x = h5("button", "x");
+          row3.append(pick, h3("span"), ...triple(r.cost));
+          const a = h3("div", "acts");
+          const x = h3("button", "x");
           x.type = "button";
           x.append(icon(doc, "close", 13));
           x.title = t("plan.remove");
@@ -27859,13 +27752,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           list.append(row3);
         }
         waiting.forEach((q2, index) => {
-          const row3 = h5("div", "grow queued");
-          const label2 = h5("span", "gbody");
-          label2.append(techIconEl(doc, icons[String(q2.id)], 20), h5("span", "", q2.name), h5("span", "lv", what({ from: q2.level, to: q2.level })), h5("span", "qtag", t("plan.queued")));
+          const row3 = h3("div", "grow queued");
+          const label2 = h3("span", "gbody");
+          label2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", q2.name), h3("span", "lv", what({ from: q2.level, to: q2.level })), h3("span", "qtag", t("plan.queued")));
           label2.title = t("plan.queuedHint");
-          row3.append(label2, h5("span"), ...triple(q2.cost));
-          const a = h5("div", "acts");
-          const x = h5("button", "x");
+          row3.append(label2, h3("span"), ...triple(q2.cost));
+          const a = h3("div", "acts");
+          const x = h3("button", "x");
           x.type = "button";
           x.append(icon(doc, "close", 13));
           x.title = t("plan.unhold");
@@ -27884,25 +27777,25 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return tile2;
     };
     const queuedChip = (q2) => {
-      const chip2 = h5("span", "pchip qchip");
+      const chip2 = h3("span", "pchip qchip");
       chip2.title = `${q2.name} · ${t("plan.level", { level: q2.level })} · ${t("plan.queued")} — ${t("plan.queuedHint")} (${fmt(q2.cost.metal)} / ${fmt(q2.cost.crystal)} / ${fmt(q2.cost.deuterium)})`;
-      chip2.append(techIconEl(doc, icons[String(q2.id)], 20), h5("span", "", String(q2.level)));
+      chip2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", String(q2.level)));
       return chip2;
     };
     const groupTile = (g, plan2, haveOf, pendingOf, save) => {
-      const tile2 = h5("div", "group");
+      const tile2 = h3("div", "group");
       const one = g.rows.length === 1 ? g.rows[0] : null;
       const open2 = one ? false : toggled.has(g.id) ? g.rows.length > 3 : g.rows.length <= 3;
-      const top = h5("div", "ghead");
-      const name = h5("div", "gname");
-      const titleLine = h5("span", "gtitle", g.name);
-      const meta = h5("span", "gmeta", one ? `${labelOf(one.bodyId)} · ${what(one)}` : t("plan.onBodies", { n: g.rows.length }) + " · " + levelsSummary(g.rows));
+      const top = h3("div", "ghead");
+      const name = h3("div", "gname");
+      const titleLine = h3("span", "gtitle", g.name);
+      const meta = h3("span", "gmeta", one ? `${labelOf(one.bodyId)} · ${what(one)}` : t("plan.onBodies", { n: g.rows.length }) + " · " + levelsSummary(g.rows));
       name.append(titleLine, meta);
       top.append(techIconEl(doc, icons[String(g.id)], 28), name, ...triple(g.cost, one?.short));
-      const acts = h5("div", "acts");
+      const acts = h3("div", "acts");
       if (one) acts.append(...rowActions(one, plan2, haveOf, pendingOf, save));
       else {
-        const caret = h5("button", "ib");
+        const caret = h3("button", "ib");
         caret.type = "button";
         caret.setAttribute("aria-expanded", String(open2));
         caret.title = t(open2 ? "plan.collapse" : "plan.expand");
@@ -27915,7 +27808,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         caret.addEventListener("click", flip);
         top.classList.add("clickable");
         name.addEventListener("click", flip);
-        const remove = h5("button", "x");
+        const remove = h3("button", "x");
         remove.type = "button";
         remove.append(icon(doc, "close", 13));
         remove.title = t("plan.removeAll", { n: g.rows.length });
@@ -27929,13 +27822,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       top.append(acts);
       tile2.append(top);
       if (open2) {
-        const rows = h5("div", "grows");
+        const rows = h3("div", "grows");
         for (const r of [...g.rows].sort(byList)) {
-          const row3 = h5("div", "grow");
-          const label = h5("span", "gbody");
-          label.append(h5("span", "", labelOf(r.bodyId)), h5("span", "lv", what(r)));
+          const row3 = h3("div", "grow");
+          const label = h3("span", "gbody");
+          label.append(h3("span", "", labelOf(r.bodyId)), h3("span", "lv", what(r)));
           row3.append(label, ...triple(r.cost, r.short));
-          const a = h5("div", "acts");
+          const a = h3("div", "acts");
           a.append(...rowActions(r, plan2, haveOf, pendingOf, save));
           row3.append(a);
           rows.append(row3);
@@ -27960,7 +27853,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const p = pendingOf(r.bodyId);
       if (p.metal + p.crystal + p.deuterium > 0) out.push(sentMark(p));
       if (gap && short > 0 && o.navigate && o.href) {
-        const bring = h5("button", "ib bring");
+        const bring = h3("button", "ib bring");
         bring.type = "button";
         bring.append(icon(doc, "swap", 13));
         bring.title = `${p.metal + p.crystal + p.deuterium > 0 ? t("plan.complete") : t("plan.bring")} · ${labelOf(r.bodyId)} · ${t("plan.bringHint")}`;
@@ -27968,12 +27861,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         bring.addEventListener("click", () => bringTo(r.bodyId, gap));
         out.push(bring);
       } else if (gap && short === 0) {
-        const ok = h5("span", "okmark");
+        const ok = h3("span", "okmark");
         ok.append(icon(doc, "check", 12));
         ok.title = t("plan.readyHere");
         out.push(ok);
       }
-      const remove = h5("button", "x");
+      const remove = h3("button", "x");
       remove.type = "button";
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.remove");
@@ -28002,7 +27895,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var PERIODS = ["today", "yesterday", "week", "month", "all"];
   var ORDER = ["resource", "darkmatter", "ship", "item", "trader", "early", "late", "pirate", "alien", "blackhole", "nothing", "artefact", "lifeform", "unknown"];
   var keyHandler4 = null;
-  function h6(tag, cls = "", text) {
+  function h4(tag, cls = "", text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
@@ -28019,10 +27912,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const host = doc.createElement("div");
     host.id = JOURNAL_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = h6("style");
+    const style = h4("style");
     style.textContent = WINDOW_SHEET + JOURNAL_CSS + ORION_CSS;
-    const backdrop = h6("div", "backdrop");
-    const panel2 = h6("div", "panel");
+    const backdrop = h4("div", "backdrop");
+    const panel2 = h4("div", "panel");
     backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
@@ -28038,7 +27931,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     let deep = false;
     const MIX_COLORS = { metal: "var(--m)", crystal: "var(--c)", deuterium: "var(--d)", ships: CHART_COLORS.ships };
     const svg2 = (html) => {
-      const span = h6("span", "gi");
+      const span = h4("span", "gi");
       span.innerHTML = html;
       return span;
     };
@@ -28046,21 +27939,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const sizeLine = (sizes) => {
       const sized = sizes[0] + sizes[1] + sizes[2];
       if (!sized) return null;
-      const line = h6("div", "sizes");
+      const line = h4("div", "sizes");
       for (const i of [2, 1, 0]) {
-        const sz = h6("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
-        sz.append(h6("b", "", sizes[i].toLocaleString(locale)), h6("span", "sz-p", pct(sizes[i] / sized)));
+        const sz = h4("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
+        sz.append(h4("b", "", sizes[i].toLocaleString(locale)), h4("span", "sz-p", pct(sizes[i] / sized)));
         line.append(sz);
       }
       return line;
     };
     const shipGrid = (units3, lost) => {
-      const list = h6("div", `ships${lost ? " lost" : ""}`);
+      const list = h4("div", `ships${lost ? " lost" : ""}`);
       for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
         const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
-        const tile2 = h6("div", "ship");
-        const info = h6("div", "ship-info");
-        info.append(h6("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${n.toLocaleString(locale)}`), h6("span", "ship-name", name));
+        const tile2 = h4("div", "ship");
+        const info = h4("div", "ship-info");
+        info.append(h4("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${n.toLocaleString(locale)}`), h4("span", "ship-name", name));
         tile2.append(shipIcon(doc, Number(id), name, "ship-img"), info);
         list.append(tile2);
       }
@@ -28068,10 +27961,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const deepView = (entries) => {
       const b = breakdown(entries);
-      const card = h6("div", "card deep");
-      const head = h6("div", "card-head deep-head");
-      head.append(h6("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
-      const back = h6("button", "act ghost deep-back", t("exp.deepBack"));
+      const card = h4("div", "card deep");
+      const head = h4("div", "card-head deep-head");
+      head.append(h4("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
+      const back = h4("button", "act ghost deep-back", t("exp.deepBack"));
       back.type = "button";
       back.addEventListener("click", () => {
         deep = false;
@@ -28083,14 +27976,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const SIZES2 = [2, 1, 0];
       const sum = (n) => n[0] + n[1] + n[2];
       const rarityHead = (first) => {
-        const tr = h6("tr");
-        tr.append(h6("th", "", first));
-        for (const i of SIZES2) tr.append(h6("th", `rar-${i}`, t(`msg.size.${i}`)));
-        tr.append(h6("th", "", t("exp.kind.total")));
+        const tr = h4("tr");
+        tr.append(h4("th", "", first));
+        for (const i of SIZES2) tr.append(h4("th", `rar-${i}`, t(`msg.size.${i}`)));
+        tr.append(h4("th", "", t("exp.kind.total")));
         return tr;
       };
       const named = (label, res) => {
-        const c = h6("td");
+        const c = h4("td");
         if (res) {
           const ic = svg2(resIconSvg(res, 13));
           ic.classList.add(`r-${res}`);
@@ -28100,18 +27993,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return c;
       };
       const countRow = (cell, n, cls = "", count2 = sum(n), of = 0) => {
-        const tr = h6("tr", cls);
+        const tr = h4("tr", cls);
         tr.append(cell);
         const all2 = sum(n);
         for (const i of SIZES2) {
-          const td = h6("td", n[i] ? "" : "nil pc");
-          if (n[i]) td.append(h6("b", "", n[i].toLocaleString(locale)), h6("small", "", pct(n[i] / all2)));
+          const td = h4("td", n[i] ? "" : "nil pc");
+          if (n[i]) td.append(h4("b", "", n[i].toLocaleString(locale)), h4("small", "", pct(n[i] / all2)));
           else td.textContent = "—";
           tr.append(td);
         }
-        const total2 = h6("td", "hi");
-        total2.append(h6("b", "", count2.toLocaleString(locale)));
-        if (of) total2.append(h6("small", "", pct(count2 / of)));
+        const total2 = h4("td", "hi");
+        total2.append(h4("b", "", count2.toLocaleString(locale)));
+        if (of) total2.append(h4("small", "", pct(count2 / of)));
         tr.append(total2);
         return tr;
       };
@@ -28133,26 +28026,26 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           blocks.push({ label: t(`msg.out.${k}`), n: [0, 0, 0], count: b.plain[k], subs: [] });
         }
       }
-      if (!blocks.length) card.append(h6("p", "empty", t("exp.deepEmpty")));
+      if (!blocks.length) card.append(h4("p", "empty", t("exp.deepEmpty")));
       else {
-        card.append(h6("h4", "", t("exp.deepByOutcome")));
-        const table = h6("table", "rt");
-        const thead = h6("thead");
+        card.append(h4("h4", "", t("exp.deepByOutcome")));
+        const table = h4("table", "rt");
+        const thead = h4("thead");
         thead.append(rarityHead(t("exp.deepOutcome")));
         table.append(thead);
         const totals2 = [0, 0, 0];
         const all2 = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
         for (const { label, n, count: count2, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
-          const body = h6("tbody");
+          const body = h4("tbody");
           body.append(countRow(named(label), n, "", count2, all2));
           for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub", sum(sn), all2));
           table.append(body);
         }
-        const foot = h6("tbody", "sum");
+        const foot = h4("tbody", "sum");
         foot.append(countRow(named(t("exp.kind.total")), totals2, "sum", all2, all2));
         table.append(foot);
-        const scroll = h6("div", "scroll");
+        const scroll = h4("div", "scroll");
         scroll.append(table);
         card.append(scroll);
         const avgRows = [
@@ -28164,85 +28057,85 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         ];
         const shown3 = avgRows.filter(([, , r]) => r && sum(r.n));
         if (shown3.length) {
-          card.append(h6("h4", "", t("exp.deepAvg")));
-          const avg = h6("table", "rt");
-          const avgHead = h6("thead");
+          card.append(h4("h4", "", t("exp.deepAvg")));
+          const avg = h4("table", "rt");
+          const avgHead = h4("thead");
           avgHead.append(rarityHead(""));
           avg.append(avgHead);
           for (const [label, res, r] of shown3) {
-            const tr = h6("tr");
+            const tr = h4("tr");
             tr.append(named(label, res));
-            for (const i of SIZES2) tr.append(h6("td", r.n[i] ? "" : "nil", r.n[i] ? fmt(r.value[i] / r.n[i]) : "—"));
-            tr.append(h6("td", "hi", fmt(sum(r.value) / sum(r.n))));
+            for (const i of SIZES2) tr.append(h4("td", r.n[i] ? "" : "nil", r.n[i] ? fmt(r.value[i] / r.n[i]) : "—"));
+            tr.append(h4("td", "hi", fmt(sum(r.value) / sum(r.n))));
             avg.append(tr);
           }
-          const wrap = h6("div", "scroll");
+          const wrap = h4("div", "scroll");
           wrap.append(avg);
           card.append(wrap);
         }
       }
       if (b.items.length) {
-        card.append(h6("h4", "", t("exp.deepItems")));
-        const list = h6("table");
+        card.append(h4("h4", "", t("exp.deepItems")));
+        const list = h4("table");
         for (const [name, n] of b.items) {
-          const tr = h6("tr");
-          tr.append(h6("td", "", name), h6("td", "hi", n.toLocaleString(locale)));
+          const tr = h4("tr");
+          tr.append(h4("td", "", name), h4("td", "hi", n.toLocaleString(locale)));
           list.append(tr);
         }
         card.append(list);
       }
-      if (b.unsized) card.append(h6("p", "deep-note", t("exp.deepUnsized", { n: b.unsized.toLocaleString(locale) })));
+      if (b.unsized) card.append(h4("p", "deep-note", t("exp.deepUnsized", { n: b.unsized.toLocaleString(locale) })));
       return [card];
     };
     const expeditionView = (entries, s) => {
       const out = [];
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const hero = h6("div", "card hero");
-      const top = h6("div", "hero-top");
-      const net = h6("div", "hero-net");
-      net.append(h6("span", "hero-k", `${t("exp.net")} · ${t(`exp.period.${period}`)}`));
-      const big = h6("b", `hero-v${s.netMsu < 0 ? " neg" : ""}`, sign(s.netMsu));
-      big.append(h6("small", "", "MSU"));
+      const hero = h4("div", "card hero");
+      const top = h4("div", "hero-top");
+      const net = h4("div", "hero-net");
+      net.append(h4("span", "hero-k", `${t("exp.net")} · ${t(`exp.period.${period}`)}`));
+      const big = h4("b", `hero-v${s.netMsu < 0 ? " neg" : ""}`, sign(s.netMsu));
+      big.append(h4("small", "", "MSU"));
       net.append(big);
-      const sub = h6("p", "hero-sub");
+      const sub = h4("p", "hero-sub");
       sub.append(
-        h6("b", "", s.count.toLocaleString(locale)),
+        h4("b", "", s.count.toLocaleString(locale)),
         ` ${t("exp.heroCount")} · `,
-        h6("b", "", s.count ? fmt(s.netMsu / s.count) : "—"),
+        h4("b", "", s.count ? fmt(s.netMsu / s.count) : "—"),
         ` ${t("exp.heroAvg")}`
       );
       net.append(sub);
       const part = (label2, value, note) => {
-        const p = h6("div", "hero-part");
-        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
-        v.append(h6("small", "", "MSU"));
-        p.append(h6("span", "hero-k", label2), v);
+        const p = h4("div", "hero-part");
+        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
+        v.append(h4("small", "", "MSU"));
+        p.append(h4("span", "hero-k", label2), v);
         if (note) p.append(note);
         return p;
       };
       const resMsu = msu(s.res);
       const fleetMsu = msu(s.shipsValue) - msu(s.lostValue);
-      const lostNote = h6("span", "hero-note");
-      lostNote.append(`${t("exp.heroFound")} `, h6("b", "", fmt(msu(s.shipsValue))));
-      if (msu(s.lostValue)) lostNote.append(` · ${t("exp.heroLostShort")} `, h6("b", "neg", `−${fmt(msu(s.lostValue))}`));
-      const debrisNote = s.debris ? h6("span", "hero-note") : void 0;
-      debrisNote?.append(`${t("exp.heroDebris")} `, h6("b", "", fmt(s.debris)));
+      const lostNote = h4("span", "hero-note");
+      lostNote.append(`${t("exp.heroFound")} `, h4("b", "", fmt(msu(s.shipsValue))));
+      if (msu(s.lostValue)) lostNote.append(` · ${t("exp.heroLostShort")} `, h4("b", "neg", `−${fmt(msu(s.lostValue))}`));
+      const debrisNote = s.debris ? h4("span", "hero-note") : void 0;
+      debrisNote?.append(`${t("exp.heroDebris")} `, h4("b", "", fmt(s.debris)));
       top.append(net, part(t("exp.heroRes"), resMsu, debrisNote), part(t("exp.heroFleet"), fleetMsu, lostNote));
       const mix = valueMix(s);
       const mixTotal = mix.metal + mix.crystal + mix.deuterium + mix.ships;
-      const bar = h6("div", "mix");
+      const bar = h4("div", "mix");
       for (const k of ["metal", "crystal", "deuterium", "ships"]) {
         if (!mix[k]) continue;
-        const seg = h6("i");
+        const seg = h4("i");
         seg.style.width = `${mix[k] / (mixTotal || 1) * 100}%`;
         seg.style.background = MIX_COLORS[k];
         seg.title = `${k === "ships" ? t("exp.shipsFound") : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(mix[k] / (mixTotal || 1) * 100)}%)`;
         bar.append(seg);
       }
-      const keys = h6("div", "mix-keys");
+      const keys = h4("div", "mix-keys");
       const key2 = (glyph2, label2, value, cls) => {
-        const k = h6("span", `mix-key ${cls}`);
-        k.append(glyph2, h6("span", "mk-l", label2), h6("b", "", value));
+        const k = h4("span", `mix-key ${cls}`);
+        k.append(glyph2, h4("span", "mk-l", label2), h4("b", "", value));
         keys.append(k);
       };
       key2(svg2(resIconSvg("metal", 15)), t("msg.res.metal"), fmt(s.res.metal), "m");
@@ -28264,11 +28157,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return short ? (buckets.length - 1 - buckets.indexOf(b)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
       };
       if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
-      const chartCard = h6("div", "card");
-      const chartHead = h6("div", "card-head");
-      chartHead.append(h6("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+      const chartCard = h4("div", "card");
+      const chartHead = h4("div", "card-head");
+      chartHead.append(h4("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
       if (focus !== null) {
-        const all2 = h6("button", "act ghost", t("exp.focusAll"));
+        const all2 = h4("button", "act ghost", t("exp.focusAll"));
         all2.addEventListener("click", () => {
           focus = null;
           draw();
@@ -28276,7 +28169,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chartHead.append(all2);
       }
       chartCard.append(chartHead);
-      const chart = h6("div", `chart${buckets.length > 14 ? " dense" : ""}`);
+      const chart = h4("div", `chart${buckets.length > 14 ? " dense" : ""}`);
       chart.style.setProperty("--n", String(buckets.length));
       const max = Math.max(1, ...buckets.map((b) => {
         const m = valueMix(b.stats);
@@ -28286,23 +28179,23 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       for (const b of buckets) {
         const m = valueMix(b.stats);
         const tot = m.metal + m.crystal + m.deuterium + m.ships;
-        const col = h6("button", `col${focus === b.start ? " on" : ""}${b.stats.count ? "" : " empty"}`);
+        const col = h4("button", `col${focus === b.start ? " on" : ""}${b.stats.count ? "" : " empty"}`);
         col.type = "button";
         col.title = `${label(b, false)} · ${b.stats.count.toLocaleString(locale)} ${t("exp.heroCount")} · ${sign(b.stats.netMsu)} MSU`;
         col.setAttribute("aria-pressed", String(focus === b.start));
-        if (buckets.length <= 14) col.append(h6("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, b.stats.count ? sign(b.stats.netMsu) : ""));
-        const stack = h6("span", "stack");
+        if (buckets.length <= 14) col.append(h4("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, b.stats.count ? sign(b.stats.netMsu) : ""));
+        const stack = h4("span", "stack");
         stack.style.height = `${Math.round(tot / max * 100)}%`;
         for (const k of ["metal", "crystal", "deuterium", "ships"]) {
           if (!m[k]) continue;
-          const seg = h6("i");
+          const seg = h4("i");
           seg.style.height = `${m[k] / tot * 100}%`;
           seg.style.background = MIX_COLORS[k];
           stack.append(seg);
         }
-        const area = h6("span", "area");
+        const area = h4("span", "area");
         area.append(stack);
-        col.append(area, ...losses(msu(b.stats.lostValue)), h6("span", "lbl", label(b, true)));
+        col.append(area, ...losses(msu(b.stats.lostValue)), h4("span", "lbl", label(b, true)));
         col.addEventListener("click", () => {
           focus = focus === b.start ? null : b.start;
           draw();
@@ -28315,12 +28208,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
       const fs = picked2 ? picked2.stats : s;
       const suffix = picked2 ? ` · ${label(picked2, false)}` : "";
-      const two = h6("div", "two");
-      const outs = h6("div", "card");
-      const outsHead = h6("div", "card-head");
-      outsHead.append(h6("h3", "", `${t("exp.outcomes")}${suffix}`));
+      const two = h4("div", "two");
+      const outs = h4("div", "card");
+      const outsHead = h4("div", "card-head");
+      outsHead.append(h4("h3", "", `${t("exp.outcomes")}${suffix}`));
       if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
-        const more = h6("button", "act ghost deep-open", t("exp.deep"));
+        const more = h4("button", "act ghost deep-open", t("exp.deep"));
         more.type = "button";
         more.addEventListener("click", () => {
           deep = true;
@@ -28334,40 +28227,40 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const rows = ORDER.filter((k) => fs.outcomes[k]).sort((a, b) => (fs.outcomes[b] ?? 0) - (fs.outcomes[a] ?? 0));
       const total2 = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
       const top1 = Math.max(1, ...rows.map((k) => fs.outcomes[k] ?? 0));
-      if (!rows.length) outs.append(h6("p", "empty", t("exp.noneHere")));
-      const list = h6("div", "outs");
+      if (!rows.length) outs.append(h4("p", "empty", t("exp.noneHere")));
+      const list = h4("div", "outs");
       for (const k of rows) {
         const n = fs.outcomes[k] ?? 0;
-        const track2 = h6("span", "track");
-        const fill = h6("i");
+        const track2 = h4("span", "track");
+        const fill = h4("i");
         fill.style.width = `${n / top1 * 100}%`;
         fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
         track2.append(fill);
-        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track2, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", pct(n / total2)));
+        list.append(h4("span", "o-l", t(`msg.out.${k}`)), track2, h4("span", "o-n", n.toLocaleString(locale)), h4("span", "o-p", pct(n / total2)));
       }
       if (rows.length) outs.append(list);
       const sizes = sizeLine(fs.sizes);
       if (sizes) outs.append(sizes);
-      const shipsCard = h6("div", "card");
-      shipsCard.append(h6("h3", "", `${t("exp.shipsFound")}${suffix}`));
+      const shipsCard = h4("div", "card");
+      shipsCard.append(h4("h3", "", `${t("exp.shipsFound")}${suffix}`));
       const found = Object.entries(fs.shipsFound);
       const lost = Object.entries(fs.lost);
       if (found.length) shipsCard.append(shipGrid(found, false));
-      else shipsCard.append(h6("p", "empty", t("exp.noneHere")));
+      else shipsCard.append(h4("p", "empty", t("exp.noneHere")));
       if (lost.length) {
-        shipsCard.append(h6("h4", "lost", t("exp.lost")));
+        shipsCard.append(h4("h4", "lost", t("exp.lost")));
         shipsCard.append(shipGrid(lost, true));
       }
       two.append(outs, shipsCard);
       out.push(two);
       if (!single) {
-        const card = h6("div", "card");
-        card.append(h6("h3", "", t("exp.daysTable")));
-        const scroll = h6("div", "scroll");
-        const table = h6("table");
-        const hr = h6("tr");
+        const card = h4("div", "card");
+        card.append(h4("h3", "", t("exp.daysTable")));
+        const scroll = h4("div", "scroll");
+        const table = h4("table");
+        const hr = h4("tr");
         const th = (content, title = "") => {
-          const c = h6("th");
+          const c = h4("th");
           c.append(content);
           if (title) c.title = title;
           hr.append(c);
@@ -28385,21 +28278,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const days2 = byDay(entries, 31);
         const top2 = Math.max(1, ...days2.map((d) => d.stats.netMsu));
         for (const { day, stats } of days2) {
-          const tr = h6("tr");
+          const tr = h4("tr");
           if (focus === day) tr.className = "on";
-          const spark = h6("td", "spark-cell");
-          const sp = h6("i", "spark");
+          const spark = h4("td", "spark-cell");
+          const sp = h4("i", "spark");
           sp.style.width = `${Math.max(0, stats.netMsu / top2 * 100)}%`;
           spark.append(sp);
           tr.append(
-            h6("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-            h6("td", "", String(stats.count)),
-            h6("td", "m", fmt(stats.res.metal)),
-            h6("td", "c", fmt(stats.res.crystal)),
-            h6("td", "d", fmt(stats.res.deuterium)),
-            h6("td", "dm", fmt(stats.res.darkMatter)),
-            h6("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
-            h6("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
+            h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+            h4("td", "", String(stats.count)),
+            h4("td", "m", fmt(stats.res.metal)),
+            h4("td", "c", fmt(stats.res.crystal)),
+            h4("td", "d", fmt(stats.res.deuterium)),
+            h4("td", "dm", fmt(stats.res.darkMatter)),
+            h4("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
+            h4("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
             spark
           );
           table.append(tr);
@@ -28414,43 +28307,43 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const out = [];
       const r = raidStats(entries);
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const hero = h6("div", "card hero");
-      const top = h6("div", "hero-top");
-      const net = h6("div", "hero-net");
-      net.append(h6("span", "hero-k", `${t("exp.raidNet")} · ${t(`exp.period.${period}`)}`));
-      const big = h6("b", `hero-v${r.netMsu < 0 ? " neg" : ""}`, sign(r.netMsu));
-      big.append(h6("small", "", "MSU"));
-      const sub = h6("p", "hero-sub");
+      const hero = h4("div", "card hero");
+      const top = h4("div", "hero-top");
+      const net = h4("div", "hero-net");
+      net.append(h4("span", "hero-k", `${t("exp.raidNet")} · ${t(`exp.period.${period}`)}`));
+      const big = h4("b", `hero-v${r.netMsu < 0 ? " neg" : ""}`, sign(r.netMsu));
+      big.append(h4("small", "", "MSU"));
+      const sub = h4("p", "hero-sub");
       const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
-      sub.append(h6("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h6("b", "", r.count ? fmt(ownNet / r.count) : "—"), ` ${t("exp.raidAvg")}`);
+      sub.append(h4("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h4("b", "", r.count ? fmt(ownNet / r.count) : "—"), ` ${t("exp.raidAvg")}`);
       net.append(big, sub);
       const part = (label2, value, note) => {
-        const p = h6("div", "hero-part");
-        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
-        v.append(h6("small", "", "MSU"));
-        p.append(h6("span", "hero-k", label2), v);
+        const p = h4("div", "hero-part");
+        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
+        v.append(h4("small", "", "MSU"));
+        p.append(h4("span", "hero-k", label2), v);
         if (note) p.append(note);
         return p;
       };
-      const debrisNote = msu(r.debris) ? h6("span", "hero-note") : void 0;
-      debrisNote?.append(`${t("exp.raidDebris")} `, h6("b", "", fmt(msu(r.debris))));
+      const debrisNote = msu(r.debris) ? h4("span", "hero-note") : void 0;
+      debrisNote?.append(`${t("exp.raidDebris")} `, h4("b", "", fmt(msu(r.debris))));
       top.append(net, part(t("exp.raidLoot"), msu(r.res), debrisNote), part(t("exp.raidLost"), -msu(r.lostValue)));
-      if (r.suffered) top.append(part(t("exp.raidSuffered"), -msu(r.taken), h6("span", "hero-note", t("exp.raidSufferedNote", { n: r.suffered.toLocaleString(locale) }))));
+      if (r.suffered) top.append(part(t("exp.raidSuffered"), -msu(r.taken), h4("span", "hero-note", t("exp.raidSufferedNote", { n: r.suffered.toLocaleString(locale) }))));
       const mix = { metal: r.res.metal, crystal: r.res.crystal * 1.5, deuterium: r.res.deuterium * 3 };
       const mixTotal = mix.metal + mix.crystal + mix.deuterium;
-      const bar = h6("div", "mix");
+      const bar = h4("div", "mix");
       for (const k of ["metal", "crystal", "deuterium"]) {
         if (!mix[k]) continue;
-        const seg = h6("i");
+        const seg = h4("i");
         seg.style.width = `${mix[k] / mixTotal * 100}%`;
         seg.style.background = MIX_COLORS[k];
         seg.title = `${t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(mix[k] / mixTotal * 100)}%)`;
         bar.append(seg);
       }
-      const keys = h6("div", "mix-keys");
+      const keys = h4("div", "mix-keys");
       for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const key2 = h6("span", `mix-key ${cls}`);
-        key2.append(svg2(resIconSvg(k, 15)), h6("span", "mk-l", t(`msg.res.${k}`)), h6("b", "", fmt(r.res[k])));
+        const key2 = h4("span", `mix-key ${cls}`);
+        key2.append(svg2(resIconSvg(k, 15)), h4("span", "mk-l", t(`msg.res.${k}`)), h4("b", "", fmt(r.res[k])));
         keys.append(key2);
       }
       hero.append(top);
@@ -28467,11 +28360,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return short ? (buckets.length - 1 - buckets.findIndex((b) => b.start === start2)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
       };
       if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
-      const chartCard = h6("div", "card");
-      const chartHead = h6("div", "card-head");
-      chartHead.append(h6("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+      const chartCard = h4("div", "card");
+      const chartHead = h4("div", "card-head");
+      chartHead.append(h4("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
       if (focus !== null) {
-        const all2 = h6("button", "act ghost", t("exp.focusAll"));
+        const all2 = h4("button", "act ghost", t("exp.focusAll"));
         all2.addEventListener("click", () => {
           focus = null;
           draw();
@@ -28479,31 +28372,31 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chartHead.append(all2);
       }
       chartCard.append(chartHead);
-      const chart = h6("div", `chart${buckets.length > 14 ? " dense" : ""}`);
+      const chart = h4("div", `chart${buckets.length > 14 ? " dense" : ""}`);
       chart.style.setProperty("--n", String(buckets.length));
       const max = Math.max(1, ...buckets.map((b) => msu(b.stats.res)));
       const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.raidLost"));
       for (const b of buckets) {
         const tot = msu(b.stats.res);
         const busy = b.stats.count || tot;
-        const col = h6("button", `col${focus === b.start ? " on" : ""}${busy ? "" : " empty"}`);
+        const col = h4("button", `col${focus === b.start ? " on" : ""}${busy ? "" : " empty"}`);
         col.type = "button";
         col.title = `${label(b.start, false)} · ${b.stats.count.toLocaleString(locale)} ${t("exp.raidHeroCount")} · ${sign(b.stats.netMsu)} MSU`;
         col.setAttribute("aria-pressed", String(focus === b.start));
-        if (buckets.length <= 14) col.append(h6("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, busy ? sign(b.stats.netMsu) : ""));
-        const stack = h6("span", "stack");
+        if (buckets.length <= 14) col.append(h4("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, busy ? sign(b.stats.netMsu) : ""));
+        const stack = h4("span", "stack");
         stack.style.height = `${Math.round(tot / max * 100)}%`;
         const m = { metal: b.stats.res.metal, crystal: b.stats.res.crystal * 1.5, deuterium: b.stats.res.deuterium * 3 };
         for (const k of ["metal", "crystal", "deuterium"]) {
           if (!m[k]) continue;
-          const seg = h6("i");
+          const seg = h4("i");
           seg.style.height = `${m[k] / tot * 100}%`;
           seg.style.background = MIX_COLORS[k];
           stack.append(seg);
         }
-        const area = h6("span", "area");
+        const area = h4("span", "area");
         area.append(stack);
-        col.append(area, ...losses(msu(b.stats.lostValue)), h6("span", "lbl", label(b.start, true)));
+        col.append(area, ...losses(msu(b.stats.lostValue)), h4("span", "lbl", label(b.start, true)));
         col.addEventListener("click", () => {
           focus = focus === b.start ? null : b.start;
           draw();
@@ -28516,39 +28409,39 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
       const span = picked2 ? entries.filter((e) => e.at >= picked2.start && e.at < picked2.start + (single ? 36e5 : 864e5)) : entries;
       const suffix = picked2 ? ` · ${label(picked2.start, false)}` : "";
-      const two = h6("div", "two");
-      const targetsCard = h6("div", "card");
-      targetsCard.append(h6("h3", "", `${t("exp.raidTargets")}${suffix}`));
+      const two = h4("div", "two");
+      const targetsCard = h4("div", "card");
+      targetsCard.append(h4("h3", "", `${t("exp.raidTargets")}${suffix}`));
       const targets = raidTargets(span).slice(0, 10);
-      if (!targets.length) targetsCard.append(h6("p", "empty", t("exp.noneHere")));
-      const list = h6("div", "outs raids");
+      if (!targets.length) targetsCard.append(h4("p", "empty", t("exp.noneHere")));
+      const list = h4("div", "outs raids");
       const best = Math.max(1, ...targets.map((x) => x.msu));
       for (const x of targets) {
         const [g, sys] = x.coords.split(":");
-        const link = h6("a", "o-l", `[${x.coords}]`);
+        const link = h4("a", "o-l", `[${x.coords}]`);
         link.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${sys}`;
-        const track2 = h6("span", "track");
-        const fill = h6("i");
+        const track2 = h4("span", "track");
+        const fill = h4("i");
         fill.style.width = `${x.msu / best * 100}%`;
         fill.style.background = "var(--m)";
         track2.append(fill);
-        list.append(link, track2, h6("span", "o-n", `×${x.count.toLocaleString(locale)}`), h6("span", "o-p", `${fmt(x.msu)} MSU`));
+        list.append(link, track2, h4("span", "o-n", `×${x.count.toLocaleString(locale)}`), h4("span", "o-p", `${fmt(x.msu)} MSU`));
       }
       if (targets.length) targetsCard.append(list);
-      const lostCard = h6("div", "card");
-      lostCard.append(h6("h3", "", `${t("exp.raidLost")}${suffix}`));
+      const lostCard = h4("div", "card");
+      lostCard.append(h4("h3", "", `${t("exp.raidLost")}${suffix}`));
       const lost = Object.entries(raidStats(span).lost);
-      lostCard.append(lost.length ? shipGrid(lost, true) : h6("p", "empty", t("exp.noneHere")));
+      lostCard.append(lost.length ? shipGrid(lost, true) : h4("p", "empty", t("exp.noneHere")));
       two.append(targetsCard, lostCard);
       out.push(two);
       if (!single) {
-        const card = h6("div", "card");
-        card.append(h6("h3", "", t("exp.daysTable")));
-        const scroll = h6("div", "scroll");
-        const table = h6("table");
-        const hr = h6("tr");
+        const card = h4("div", "card");
+        card.append(h4("h3", "", t("exp.daysTable")));
+        const scroll = h4("div", "scroll");
+        const table = h4("table");
+        const hr = h4("tr");
         const th = (content, title = "") => {
-          const c = h6("th");
+          const c = h4("th");
           c.append(content);
           if (title) c.title = title;
           hr.append(c);
@@ -28566,22 +28459,22 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const days2 = buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse();
         const most = Math.max(1, ...days2.map((d) => d.stats.netMsu));
         for (const { start: start2, stats } of days2) {
-          const tr = h6("tr");
+          const tr = h4("tr");
           if (focus === start2) tr.className = "on";
-          const spark = h6("td", "spark-cell");
-          const sp = h6("i", "spark");
+          const spark = h4("td", "spark-cell");
+          const sp = h4("i", "spark");
           sp.style.width = `${Math.max(0, stats.netMsu / most * 100)}%`;
           spark.append(sp);
           const lostMsu = msu(stats.lostValue);
           tr.append(
-            h6("td", "", new Date(start2).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-            h6("td", "", String(stats.count)),
-            h6("td", "m", fmt(stats.res.metal)),
-            h6("td", "c", fmt(stats.res.crystal)),
-            h6("td", "d", fmt(stats.res.deuterium)),
-            h6("td", "", fmt(msu(stats.debris))),
-            h6("td", lostMsu ? "neg" : "", lostMsu ? `−${fmt(lostMsu)}` : "—"),
-            h6("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
+            h4("td", "", new Date(start2).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+            h4("td", "", String(stats.count)),
+            h4("td", "m", fmt(stats.res.metal)),
+            h4("td", "c", fmt(stats.res.crystal)),
+            h4("td", "d", fmt(stats.res.deuterium)),
+            h4("td", "", fmt(msu(stats.debris))),
+            h4("td", lostMsu ? "neg" : "", lostMsu ? `−${fmt(lostMsu)}` : "—"),
+            h4("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
             spark
           );
           table.append(tr);
@@ -28596,7 +28489,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const range = periodRange(period, o.now);
       const orionMsu = hasAnomalies ? orionValues(doc, store, locale, o.now) : [];
       const { days: days2, sum } = dayTotals(Object.values(journal), orionMsu, range);
-      if (!days2.length) return [h6("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
+      if (!days2.length) return [h4("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
       const cols = [
         { key: "expedition", label: t("exp.kind.expedition") },
@@ -28604,50 +28497,50 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         ...hasAnomalies ? [{ key: "orion", label: t("exp.totalOrion") }] : [],
         { key: "artefacts", label: t("exp.artefacts") }
       ];
-      const hero = h6("div", "card hero total-hero");
-      const top = h6("div", "total-top");
-      const net = h6("div", "hero-net");
-      net.append(h6("span", "hero-k", `${t("exp.totalNet")} · ${t(`exp.period.${period}`)}`));
-      const big = h6("b", `hero-v${sum.total < 0 ? " neg" : ""}`, sign(sum.total));
-      big.append(h6("small", "", "MSU"));
+      const hero = h4("div", "card hero total-hero");
+      const top = h4("div", "total-top");
+      const net = h4("div", "hero-net");
+      net.append(h4("span", "hero-k", `${t("exp.totalNet")} · ${t(`exp.period.${period}`)}`));
+      const big = h4("b", `hero-v${sum.total < 0 ? " neg" : ""}`, sign(sum.total));
+      big.append(h4("small", "", "MSU"));
       net.append(big);
-      const parts = h6("div", "total-parts");
+      const parts = h4("div", "total-parts");
       top.style.setProperty("--n", String(cols.length));
       for (const c of cols) {
-        const p = h6("div", `hero-part${c.key === "artefacts" ? " apart" : ""}`);
+        const p = h4("div", `hero-part${c.key === "artefacts" ? " apart" : ""}`);
         const value = sum[c.key];
-        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, c.key === "artefacts" ? value.toLocaleString(locale) : sign(value));
-        if (c.key !== "artefacts") v.append(h6("small", "", "MSU"));
-        p.append(h6("span", "hero-k", c.label), v);
+        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, c.key === "artefacts" ? value.toLocaleString(locale) : sign(value));
+        if (c.key !== "artefacts") v.append(h4("small", "", "MSU"));
+        p.append(h4("span", "hero-k", c.label), v);
         parts.append(p);
       }
       top.append(net, parts);
       hero.append(top);
-      const tiles = h6("div", "res-tiles");
+      const tiles = h4("div", "res-tiles");
       for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const tile2 = h6("div", `res-tile ${cls}`);
-        const name = h6("span", "rt-k");
+        const tile2 = h4("div", `res-tile ${cls}`);
+        const name = h4("span", "rt-k");
         name.append(svg2(resIconSvg(k, 16)), t(`msg.res.${k}`));
-        tile2.append(name, h6("b", sum.res[k] < 0 ? "neg" : "", sign(sum.res[k])));
+        tile2.append(name, h4("b", sum.res[k] < 0 ? "neg" : "", sign(sum.res[k])));
         tiles.append(tile2);
       }
       hero.append(tiles);
-      const card = h6("div", "card");
-      card.append(h6("h3", "", t("exp.byDay")));
-      const scroll = h6("div", "scroll");
-      const table = h6("table", "totals");
-      const hr = h6("tr");
-      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h6("th", "", label));
+      const card = h4("div", "card");
+      card.append(h4("h3", "", t("exp.byDay")));
+      const scroll = h4("div", "scroll");
+      const table = h4("table", "totals");
+      const hr = h4("tr");
+      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h4("th", "", label));
       table.append(hr);
       const line = (first, row3, cls = "") => {
-        const tr = h6("tr", cls);
-        tr.append(h6("td", "", first));
+        const tr = h4("tr", cls);
+        tr.append(h4("td", "", first));
         for (const c of cols) {
           const n = row3[c.key];
-          tr.append(h6("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
+          tr.append(h4("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
         }
-        for (const [k, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) tr.append(h6("td", row3.res[k] < 0 ? "neg" : c, sign(row3.res[k])));
-        tr.append(h6("td", row3.total < 0 ? "neg" : "hi", sign(row3.total)));
+        for (const [k, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) tr.append(h4("td", row3.res[k] < 0 ? "neg" : c, sign(row3.res[k])));
+        tr.append(h4("td", row3.total < 0 ? "neg" : "hi", sign(row3.total)));
         return tr;
       };
       for (const d of days2) table.append(line(new Date(d.day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" }), d));
@@ -28666,19 +28559,19 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const entries = inPeriod.filter((e) => e.kind === kind);
       const s = periodStats(entries);
       const isDisc = kind === "discovery";
-      const head = h6("div", "head");
-      const titles = h6("div", "titles");
-      titles.append(h6("h2", "", t(kind === "orion" ? "orion.title" : "exp.title")));
-      const close = h6("button", "close");
+      const head = h4("div", "head");
+      const titles = h4("div", "titles");
+      titles.append(h4("h2", "", t(kind === "orion" ? "orion.title" : "exp.title")));
+      const close = h4("button", "close");
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
       close.addEventListener("click", () => closeJournal(doc));
       head.append(titles);
       if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
       head.append(close);
-      const tabs = h6("div", "tabs");
+      const tabs = h4("div", "tabs");
       for (const p of PERIODS) {
-        const b = h6("button", "tab", t(`exp.period.${p}`));
+        const b = h4("button", "tab", t(`exp.period.${p}`));
         b.setAttribute("aria-pressed", String(p === period));
         b.addEventListener("click", () => {
           period = p;
@@ -28689,11 +28582,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         tabs.append(b);
       }
-      const kinds = h6("div", "tabs");
+      const kinds = h4("div", "tabs");
       for (const k of ["expedition", "discovery", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : [], "total"]) {
         const n = periodStats(inPeriod.filter((e) => e.kind === k));
         const count2 = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
-        const b = h6("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
+        const b = h4("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
         b.setAttribute("aria-pressed", String(k === kind));
         b.addEventListener("click", () => {
           kind = k;
@@ -28711,23 +28604,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       } else if (kind === "total") {
         parts.push(...totalView(journal, hasRaids, hasAnomalies));
       } else if (!entries.length) {
-        parts.push(h6("p", "empty", Object.keys(journal).length ? t("exp.emptyPeriod") : t("exp.empty")));
+        parts.push(h4("p", "empty", Object.keys(journal).length ? t("exp.emptyPeriod") : t("exp.empty")));
       } else if (kind === "expedition") {
         parts.push(...deep ? deepView(entries) : expeditionView(entries, s));
       } else if (kind === "raid") {
         parts.push(...raidView(entries));
       } else {
-        const kpis = h6("div", "kpis");
-        const kpi = (label, value, cls = "", detail) => {
-          const box2 = h6("div", "kpi");
-          box2.append(h6("span", "label", label), h6("span", `value ${cls}`, value));
-          if (detail) box2.append(detail);
+        const kpis = h4("div", "kpis");
+        const kpi = (label, value, cls = "") => {
+          const box2 = h4("div", "kpi");
+          box2.append(h4("span", "label", label), h4("span", `value ${cls}`, value));
           kpis.append(box2);
-        };
-        const triple = (r) => {
-          const d = h6("div", "detail");
-          d.append(h6("span", "m", fmt(r.metal)), h6("span", "c", fmt(r.crystal)), h6("span", "d", fmt(r.deuterium)));
-          return d;
         };
         if (isDisc) {
           kpi(t("exp.kind.discovery"), s.discoveries.toLocaleString(locale));
@@ -28736,23 +28623,23 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           kpi(t("exp.artefactsAvg"), s.discoveries ? (s.artefacts / s.discoveries).toLocaleString(locale, { maximumFractionDigits: 2 }) : "—");
         }
         parts.push(kpis);
-        const outs = h6("div", "card");
-        outs.append(h6("h3", "", t("exp.outcomes")));
+        const outs = h4("div", "card");
+        outs.append(h4("h3", "", t("exp.outcomes")));
         const total2 = Object.values(s.outcomes).reduce((a, b) => a + (b ?? 0), 0) || 1;
-        const bar = h6("div", "bar");
-        const legend = h6("div", "legend");
+        const bar = h4("div", "bar");
+        const legend = h4("div", "legend");
         for (const key2 of ORDER) {
           const n = s.outcomes[key2];
           if (!n) continue;
-          const seg = h6("span");
+          const seg = h4("span");
           seg.style.width = `${n / total2 * 100}%`;
           seg.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
           seg.title = `${t(`msg.out.${key2}`)}: ${n}`;
           bar.append(seg);
-          const row3 = h6("div");
-          const dot = h6("span", "dot");
+          const row3 = h4("div");
+          const dot = h4("span", "dot");
           dot.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
-          row3.append(dot, h6("span", "", t(`msg.out.${key2}`)), h6("span", "n", n.toLocaleString(locale)), h6("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+          row3.append(dot, h4("span", "", t(`msg.out.${key2}`)), h4("span", "n", n.toLocaleString(locale)), h4("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
           legend.append(row3);
         }
         outs.append(bar, legend);
@@ -28761,35 +28648,35 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         parts.push(outs);
         const days2 = byDay(entries, 31);
         if (days2.length > 1 || period !== "today") {
-          const card = h6("div", "card");
-          card.append(h6("h3", "", t("exp.byDay")));
-          const scroll = h6("div", "scroll");
-          const table = h6("table");
-          const hr = h6("tr");
+          const card = h4("div", "card");
+          card.append(h4("h3", "", t("exp.byDay")));
+          const scroll = h4("div", "scroll");
+          const table = h4("table");
+          const hr = h4("tr");
           const labels2 = isDisc ? [t("exp.day"), t("exp.countShort"), t("exp.artefacts"), t("exp.lfXp")] : [t("exp.day"), t("exp.countShort"), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.dmShort"), t("exp.shipsShort"), "MSU"];
-          for (const label of labels2) hr.append(h6("th", "", label));
+          for (const label of labels2) hr.append(h4("th", "", label));
           table.append(hr);
           for (const { day, stats } of days2) {
-            const tr = h6("tr");
+            const tr = h4("tr");
             if (isDisc) {
               tr.append(
-                h6("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-                h6("td", "", stats.discoveries.toLocaleString(locale)),
-                h6("td", "pos", stats.artefacts.toLocaleString(locale)),
-                h6("td", "", stats.lfXp.toLocaleString(locale))
+                h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+                h4("td", "", stats.discoveries.toLocaleString(locale)),
+                h4("td", "pos", stats.artefacts.toLocaleString(locale)),
+                h4("td", "", stats.lfXp.toLocaleString(locale))
               );
               table.append(tr);
               continue;
             }
             tr.append(
-              h6("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-              h6("td", "", String(stats.count)),
-              h6("td", "m", fmt(stats.res.metal)),
-              h6("td", "c", fmt(stats.res.crystal)),
-              h6("td", "d", fmt(stats.res.deuterium)),
-              h6("td", "dm", fmt(stats.res.darkMatter)),
-              h6("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
-              h6("td", stats.netMsu < 0 ? "neg" : "", fmt(stats.netMsu))
+              h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+              h4("td", "", String(stats.count)),
+              h4("td", "m", fmt(stats.res.metal)),
+              h4("td", "c", fmt(stats.res.crystal)),
+              h4("td", "d", fmt(stats.res.deuterium)),
+              h4("td", "dm", fmt(stats.res.darkMatter)),
+              h4("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
+              h4("td", stats.netMsu < 0 ? "neg" : "", fmt(stats.netMsu))
             );
             table.append(tr);
           }
@@ -28798,17 +28685,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           parts.push(card);
         }
       }
-      const foot = h6("div", "foot");
-      const opt = h6("label", "opt");
-      const box = h6("input");
+      const foot = h4("div", "foot");
+      const opt = h4("label", "opt");
+      const box = h4("input");
       box.type = "checkbox";
       box.className = "sw";
       box.setAttribute("role", "switch");
       box.checked = store.get(FOLD_KEY2, true);
       box.addEventListener("change", () => store.set(FOLD_KEY2, box.checked));
-      opt.append(box, h6("i", "sw-track"), document.createTextNode(t("exp.fold")));
-      const acts = h6("div", "acts");
-      const exp = h6("button", "act", t("exp.export"));
+      opt.append(box, h4("i", "sw-track"), document.createTextNode(t("exp.fold")));
+      const acts = h4("div", "acts");
+      const exp = h4("button", "act", t("exp.export"));
       exp.title = t("exp.exportHint");
       exp.addEventListener("click", () => {
         const blob = new Blob([JSON.stringify({ app: "future", kind: "expedition-journal", exportedAt: o.now, entries: journal }, null, 1)], { type: "application/json" });
@@ -28820,7 +28707,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
       });
-      const clear = h6("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("exp.clear"));
+      const clear = h4("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("exp.clear"));
       clear.addEventListener("click", () => {
         if (!confirmClear) {
           confirmClear = true;
@@ -28841,14 +28728,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
         };
-        const csv = h6("button", "act", t("orion.csv"));
+        const csv = h4("button", "act", t("orion.csv"));
         csv.addEventListener("click", () => {
           const d = orionData(doc, store, locale, o.now);
           save("orion-anomalies-per-day.csv", orionCsv(d.events, d.shipOf), "text/csv");
         });
-        const json3 = h6("button", "act", t("orion.json"));
+        const json3 = h4("button", "act", t("orion.json"));
         json3.addEventListener("click", () => save("orion-anomalies.json", JSON.stringify(loadOrion(store), null, 1), "application/json"));
-        const wipe = h6("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("orion.clear"));
+        const wipe = h4("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("orion.clear"));
         wipe.addEventListener("click", () => {
           if (!confirmClear) {
             confirmClear = true;
@@ -29291,9 +29178,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
   }
   function lithiumNow(doc) {
-    const el10 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-    if (!el10) return null;
-    return parseNumber(el10.textContent) || Math.floor(Number(el10.getAttribute("data-value")) || 0);
+    const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+    if (!el4) return null;
+    return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
   }
   function depletionHours(doc) {
     const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
@@ -29304,8 +29191,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return v > 0 ? v : Infinity;
   }
   function scanCost(doc) {
-    const el10 = doc.querySelector("#scanCostValue");
-    return el10 ? parseNumber(el10.getAttribute("data-tooltip-title")) || parseNumber(el10.textContent) : 0;
+    const el4 = doc.querySelector("#scanCostValue");
+    return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
   }
   var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
   var KNOWN_WORDS = {
@@ -29362,9 +29249,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
   }
   function modeOf(card) {
-    for (const el10 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean(el10.textContent);
-      if ((t === "PvP" || t === "PvE") && !el10.children.length) return t;
+    for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
+      const t = clean(el4.textContent);
+      if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
     }
     return "";
   }
@@ -29427,7 +29314,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       cost
     };
   }
-  var isDisabled = (el10) => !!(el10.disabled || el10.classList.contains("disabled") || el10.getAttribute("aria-disabled") === "true");
+  var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
   var WAVE_SIM = ".waveSimButton";
   var WAVE_API = ".waveApiButton";
   function readWaveFleet(apiButton2) {
@@ -29449,7 +29336,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
   var CSS12 = `
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint("tile", 14)};
@@ -29464,7 +29351,6 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-val small { font-size: 11px; color: var(--mute); }
 .fut-or-val.free b { color: var(--ok); }
 .fut-or-val small.fut-or-risk { color: var(--warn); }
-.fut-or-x { color: var(--d); }
 .fut-or-cap { flex-basis: 100%; color: var(--mute); font-size: 11px; }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
@@ -29607,18 +29493,12 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-warn b { color: ${themed("glare")}; }
 @media (max-width: 640px) { .fut-or-tools { margin-left: 0; } .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
 `;
-  function h7(doc, tag, cls = "", text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   var hoursText = (hours) => {
     const minutes = Math.round(hours * 60);
     if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
   };
-  var isShown = (el10) => el10.isConnected && el10.getClientRects().length > 0;
+  var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
   function watchOrion(o) {
     const { doc, store, t, locale } = o;
     const win2 = pageWindow();
@@ -29630,10 +29510,10 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
     const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
     const rich = (key2, vars) => {
-      const span = h7(doc, "span");
+      const span = el(doc, "span");
       const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
       text.split("\0").forEach((part, i) => {
-        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : h7(doc, "b", "", String(vars[part] ?? "")));
+        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : el(doc, "b", "", String(vars[part] ?? "")));
         else if (part) span.append(part);
       });
       return span;
@@ -29645,12 +29525,12 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       return i;
     };
     const svg2 = (html) => {
-      const s = h7(doc, "span");
+      const s = el(doc, "span");
       s.innerHTML = html;
       return s.firstElementChild ?? s;
     };
     if (!doc.getElementById(STYLE_ID6)) {
-      const style = h7(doc, "style");
+      const style = el(doc, "style");
       style.id = STYLE_ID6;
       style.textContent = CSS12;
       doc.head.append(style);
@@ -29733,8 +29613,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         if (confirm && dialog && !isDisabled(confirm)) {
           const d = readCollectDialog(dialog);
           if (!d.id) return;
-          const el10 = cardOf(d.id);
-          const m2 = el10 ? readMissionCard(el10) : null;
+          const el4 = cardOf(d.id);
+          const m2 = el4 ? readMissionCard(el4) : null;
           addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
           return;
         }
@@ -29753,12 +29633,12 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     );
     const countSwitch = (coords) => {
       const on = !loadIgnored()[coords];
-      const b = h7(doc, "button", "fut-or-sw");
+      const b = el(doc, "button", "fut-or-sw");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(on));
       b.title = t("orion.toggleHint");
-      b.append(h7(doc, "i"));
+      b.append(el(doc, "i"));
       b.setAttribute("aria-label", t("orion.countSwitch"));
       b.dataset.coords = coords;
       b.addEventListener("click", (e) => {
@@ -29776,10 +29656,10 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       return b;
     };
     const chip2 = (cls, icon2, amount, label, name) => {
-      const x = h7(doc, "span", `fut-or-chip ${cls}`);
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
       if (icon2) x.append(icon2);
       x.append(amount);
-      if (name) x.append(h7(doc, "small", "", name));
+      if (name) x.append(el(doc, "small", "", name));
       x.title = label;
       return x;
     };
@@ -29840,10 +29720,10 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         const blind = !!whole.cost && !est && !seen2 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
         const p = seen2 || paid ? profit(whole.cost, { ...noRewards(), metal: seen2 ? seen2.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
-        const box = h7(doc, "div", "fut-or fut-or-compact");
-        const top = h7(doc, "div", "fut-or-top");
-        const val = h7(doc, "div", "fut-or-val");
-        const facts = h7(doc, "div", "fut-or-facts");
+        const box = el(doc, "div", "fut-or fut-or-compact");
+        const top = el(doc, "div", "fut-or-top");
+        const val = el(doc, "div", "fut-or-val");
+        const facts = el(doc, "div", "fut-or-facts");
         if (s && s.coords && s.name) {
           const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
           if (noted) {
@@ -29858,32 +29738,32 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         const by = sortBy();
         const rar = rarity.of(data.name);
         const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
-        if (!whole.cost) val.append(h7(doc, "b", "", m && !msu(whole.rewards) ? "—" : fmt(p.msu)), h7(doc, "small", "", m && !msu(whole.rewards) ? t("orion.waitingShort") : t("orion.msuNoCost")));
+        if (!whole.cost) val.append(el(doc, "b", "", m && !msu(whole.rewards) ? "—" : fmt(p.msu)), el(doc, "small", "", m && !msu(whole.rewards) ? t("orion.waitingShort") : t("orion.msuNoCost")));
         else if (p.free) {
           val.classList.add("free");
-          val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
+          val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
         } else if (blind) {
-          val.append(h7(doc, "b", "", "×?"), h7(doc, "small", "", t("orion.unitX")));
+          val.append(el(doc, "b", "", "×?"), el(doc, "small", "", t("orion.unitX")));
           val.title = t("orion.blindHint");
         } else {
-          val.append(h7(doc, "b", "", `×${ratio(p.index)}`));
+          val.append(el(doc, "b", "", `×${ratio(p.index)}`));
           if (best && p.index <= best.x) {
             const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
             const hint = t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
             const g2 = grades.of(p.index);
-            const meter2 = h7(doc, "span", `fut-or-meter${g2 ? ` fut-or-g-${g2.grade}` : ""}`);
-            const fill = h7(doc, "i");
+            const meter2 = el(doc, "span", `fut-or-meter${g2 ? ` fut-or-g-${g2.grade}` : ""}`);
+            const fill = el(doc, "i");
             fill.style.width = `${Math.max(2, Math.min(100, Math.round(p.index / best.x * 100)))}%`;
             meter2.append(fill);
             meter2.setAttribute("role", "img");
             meter2.setAttribute("aria-label", hint);
             meter2.title = hint;
-            val.append(h7(doc, "small", "", t("orion.unitX")), meter2);
-          } else val.append(h7(doc, "small", "", t("orion.unitX")));
+            val.append(el(doc, "small", "", t("orion.unitX")), meter2);
+          } else val.append(el(doc, "small", "", t("orion.unitX")));
         }
         const g = whole.cost && !blind ? p.free ? { grade: "S", better: 0 } : grades.of(p.index) : null;
         if (g) {
-          const badge = h7(doc, "span", `fut-or-g fut-or-g-${g.grade}`, g.grade);
+          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade}`, g.grade);
           badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
           top.append(badge);
         }
@@ -29918,9 +29798,9 @@ ${perMission}` : ""}`;
         top.append(val, facts);
         const rank = by === "rarity" ? " fut-or-rank" : "";
         if (rar) {
-          const x = h7(doc, "span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
+          const x = el(doc, "span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
           const on = pipsOf(rar.tier);
-          for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(h7(doc, "i", i <= on ? "on" : ""));
+          for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(el(doc, "i", i <= on ? "on" : ""));
           const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
           x.setAttribute("role", "img");
           x.setAttribute("aria-label", label);
@@ -29933,27 +29813,27 @@ ${perMission}` : ""}`;
             rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
           ].filter(Boolean).join("\n");
           top.append(x);
-        } else if (rank) top.append(Object.assign(h7(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
+        } else if (rank) top.append(Object.assign(el(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
         box.append(top);
         if (m) {
-          const grid2 = h7(doc, "div", "fut-or-grid");
-          const row3 = (label, body) => grid2.append(h7(doc, "span", "fut-or-lbl", label), body);
-          const chips = h7(doc, "div", "fut-or-chips");
+          const grid2 = el(doc, "div", "fut-or-grid");
+          const row3 = (label, body) => grid2.append(el(doc, "span", "fut-or-lbl", label), body);
+          const chips = el(doc, "div", "fut-or-chips");
           chips.append(...rewardChips(m.possible));
           if (m.totalCost) {
             const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(m.totalCost)}`, t("orion.redeemCost"));
             if (!p.free && perHour > 0) {
-              cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+              cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
               cost.title = `${t("orion.redeemCost")}
 ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
             }
             chips.append(cost);
           }
           if (chips.childNodes.length) row3(t("orion.rowWhole"), chips);
-          const now = h7(doc, "div", "fut-or-line fut-or-now");
+          const now = el(doc, "div", "fut-or-line fut-or-now");
           if (m.cost || msu(m.rewards) || m.rewards.lithium) {
-            if (ready) now.append(h7(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
-            if (m.cost) now.append(h7(doc, "span", "fut-or-dim", t("orion.nowCost", { v: fmt(m.cost) })));
+            if (ready) now.append(el(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
+            if (m.cost) now.append(el(doc, "span", "fut-or-dim", t("orion.nowCost", { v: fmt(m.cost) })));
             for (const k of ["metal", "crystal", "deuterium"])
               if (m.rewards[k]) now.append(chip2(`fut-or-${k[0]}`, svg2(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
             if (m.rewards.lithium) now.append(chip2("fut-or-li", lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t("orion.lithiumBack")));
@@ -29972,7 +29852,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
               now.append(x);
             }
             if (rest.length) now.append(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
-          } else now.append(h7(doc, "span", "fut-or-dim fut-or-wait", t("orion.waitingShort")));
+          } else now.append(el(doc, "span", "fut-or-dim fut-or-wait", t("orion.waitingShort")));
           row3(t("orion.rowNow"), now);
           box.append(grid2);
           if (!combat) {
@@ -29981,8 +29861,8 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
               const top2 = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
               const ships = store.get(SHIPS_INFO_KEY, {});
               const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
-              const line = h7(doc, "div", "fut-or-line");
-              line.append(h7(doc, "i", "fut-or-dot"), rich("orion.cargoNeed", { cap: fmt(top2.cap), wave: top2.n, lc: shipsFor(top2.cap, per(203)).toLocaleString(locale), sc: shipsFor(top2.cap, per(202)).toLocaleString(locale) }));
+              const line = el(doc, "div", "fut-or-line");
+              line.append(el(doc, "i", "fut-or-dot"), rich("orion.cargoNeed", { cap: fmt(top2.cap), wave: top2.n, lc: shipsFor(top2.cap, per(203)).toLocaleString(locale), sc: shipsFor(top2.cap, per(202)).toLocaleString(locale) }));
               line.title = `${t("orion.cargoHint")}
 ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
               box.append(line);
@@ -29991,16 +29871,16 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         }
         const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
         if (plan2 && s) {
-          const line = h7(doc, "div", `fut-or-line${plan2.covered < plan2.waves ? " short" : ""}`);
+          const line = el(doc, "div", `fut-or-line${plan2.covered < plan2.waves ? " short" : ""}`);
           line.title = `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
   ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}${s.rewards.lithium ? `
 ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
           const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
-          line.append(h7(doc, "i", "fut-or-dot"));
+          line.append(el(doc, "i", "fut-or-dot"));
           if (plan2.covered >= plan2.waves) line.append(rich("orion.planAll", { free: fmt(plan2.free), held }));
           else {
             line.append(rich("orion.planSome", { held, covered: plan2.covered, waves: plan2.waves }));
-            line.append(plan2.wait === null ? h7(doc, "span", "fut-or-dim", t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves })) : rich("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) }));
+            line.append(plan2.wait === null ? el(doc, "span", "fut-or-dim", t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves })) : rich("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) }));
           }
           box.append(line);
         }
@@ -30017,13 +29897,13 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       return shown3.map((x) => x.card);
     };
     const sortControl = (scanner) => {
-      const label = h7(doc, "label", "fut-or-sort");
-      label.append(h7(doc, "span", "", t("orion.sortLabel")));
-      const select = h7(doc, "select");
+      const label = el(doc, "label", "fut-or-sort");
+      label.append(el(doc, "span", "", t("orion.sortLabel")));
+      const select = el(doc, "select");
       const current3 = sortBy();
       for (const by of SORTS) {
         if (by === "hour" && !scanner) continue;
-        const opt = h7(doc, "option", "", t(`orion.sort.${by}`));
+        const opt = el(doc, "option", "", t(`orion.sort.${by}`));
         opt.value = by;
         opt.selected = by === current3;
         select.append(opt);
@@ -30058,11 +29938,11 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
         const whole = seen2 ? seen2.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
         return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
       }));
-      const box = h7(doc, "div", "fut-or fut-or-sum");
-      const top = h7(doc, "div", "fut-or-top");
-      top.append(h7(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
-      const val = h7(doc, "div", "fut-or-val");
-      val.append(h7(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), h7(doc, "small", "", t("orion.sumMsu")));
+      const box = el(doc, "div", "fut-or fut-or-sum");
+      const top = el(doc, "div", "fut-or-top");
+      top.append(el(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
+      const val = el(doc, "div", "fut-or-val");
+      val.append(el(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), el(doc, "small", "", t("orion.sumMsu")));
       val.title = [
         t("orion.sumHint"),
         sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
@@ -30070,23 +29950,23 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       ].filter(Boolean).join("\n");
       top.append(val);
       if (sum.unvalued) {
-        const x = h7(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
+        const x = el(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
         x.title = t("orion.sumUnvaluedHint");
         top.append(x);
       }
       if (off) {
-        const x = h7(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
+        const x = el(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
         x.title = t("orion.sumOffHint");
         top.append(x);
       }
       box.append(top);
-      const chips = h7(doc, "div", "fut-or-chips");
+      const chips = el(doc, "div", "fut-or-chips");
       chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
       if (sum.cost) {
         const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
         const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
         if (!p.free && perHour > 0) {
-          cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+          cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
           cost.title = `${t("orion.redeemCost")}
 ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         }
@@ -30105,17 +29985,17 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
       const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
       const folded = store.get(FOLD_KEY, false);
-      const box = h7(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
+      const box = el(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
       doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
-      const head = h7(doc, "div", "fut-or-head");
-      head.append(h7(doc, "b", "", t("orion.boxTitle")));
+      const head = el(doc, "div", "fut-or-head");
+      head.append(el(doc, "b", "", t("orion.boxTitle")));
       const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
       const free = scans?.free ?? freeLithium(l, sorted, Date.now());
-      if (folded) head.append(h7(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`, `${t("orion.kFree")} ${fmt(free)}`));
-      if (l.perHour > 0) head.append(h7(doc, "span", "", `${t("orion.prod", { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t("orion.stopsIn", { h: hoursText(l.stopsIn) })}` : ""}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) })}` : ""}`));
-      else head.append(h7(doc, "span", "warn", Number.isFinite(l.cap) && l.now >= l.cap ? t("orion.prodFull") : t("orion.prodStopped")));
-      const tools = h7(doc, "span", "fut-or-tools");
-      const fold2 = h7(doc, "button", "fut-or-fold");
+      if (folded) head.append(el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`, `${t("orion.kFree")} ${fmt(free)}`));
+      if (l.perHour > 0) head.append(el(doc, "span", "", `${t("orion.prod", { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t("orion.stopsIn", { h: hoursText(l.stopsIn) })}` : ""}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) })}` : ""}`));
+      else head.append(el(doc, "span", "warn", Number.isFinite(l.cap) && l.now >= l.cap ? t("orion.prodFull") : t("orion.prodStopped")));
+      const tools = el(doc, "span", "fut-or-tools");
+      const fold2 = el(doc, "button", "fut-or-fold");
       fold2.type = "button";
       fold2.title = t(folded ? "orion.showData" : "orion.hideData");
       fold2.setAttribute("aria-label", t("orion.dataToggle"));
@@ -30132,7 +30012,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       box.append(head);
       const panel2 = doc.querySelector("#scannerPanelGroup");
       if (scans && scans.count === 0 && sorted.length && panel2) {
-        const warn = h7(doc, "div", "fut-or-warn");
+        const warn = el(doc, "div", "fut-or-warn");
         warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
         panel2.after(warn);
       }
@@ -30141,11 +30021,11 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         holder.before(box);
         return;
       }
-      const kline = h7(doc, "div", "fut-or-kline");
+      const kline = el(doc, "div", "fut-or-kline");
       const k = (cls, key2, vars, hint) => {
-        const x = h7(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
+        const x = el(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
         t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
-          if (i) x.append(h7(doc, "b", "", String(vars.v)));
+          if (i) x.append(el(doc, "b", "", String(vars.v)));
           if (part) x.append(part);
         });
         x.title = hint;
@@ -30161,10 +30041,10 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       if (scanner && learnt < LEARN_GRADE) k("", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
       box.append(kline);
       if (Number.isFinite(l.cap) && l.cap > 0) {
-        const bar = h7(doc, "div", "fut-or-capbar");
+        const bar = el(doc, "div", "fut-or-capbar");
         const seg = (cls, v) => {
           if (v <= 0) return;
-          const i = h7(doc, "i", cls);
+          const i = el(doc, "i", cls);
           i.style.width = `${Math.min(100, v / l.cap * 100)}%`;
           bar.append(i);
         };
@@ -30178,17 +30058,17 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
       if (all2.length) {
-        const rows = h7(doc, "div", "fut-or-rows");
+        const rows = el(doc, "div", "fut-or-rows");
         for (const r of all2) {
           const off = !!ignored[r.coords];
-          const row3 = h7(doc, "div", `fut-or-row${off ? " off" : ""}`);
-          const n = h7(doc, "span", "n", r.name);
-          n.append(h7(doc, "small", "", `[${r.coords}]`));
-          if (off) n.append(h7(doc, "em", "tag", t("orion.excluded")));
-          const v = h7(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
+          const row3 = el(doc, "div", `fut-or-row${off ? " off" : ""}`);
+          const n = el(doc, "span", "n", r.name);
+          n.append(el(doc, "small", "", `[${r.coords}]`));
+          if (off) n.append(el(doc, "em", "tag", t("orion.excluded")));
+          const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
           v.append(lithiumIcon());
           v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
-          row3.append(countSwitch(r.coords), n, v, h7(doc, "span", "e", endsIn(r)));
+          row3.append(countSwitch(r.coords), n, v, el(doc, "span", "e", endsIn(r)));
           rows.append(row3);
         }
         box.append(rows);
@@ -30206,7 +30086,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         game.setAttribute("data-fut-sim", "1");
         if (!wave) continue;
         const tool = o.sim.tool();
-        const b = h7(doc, "button", "custom_btn fut-or-sim");
+        const b = el(doc, "button", "custom_btn fut-or-sim");
         b.append(icon(doc, "play", 16));
         b.type = "button";
         b.title = t("orion.simOpen", { tool: SIM_TOOLS[tool].name });
