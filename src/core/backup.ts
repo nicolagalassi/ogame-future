@@ -17,7 +17,8 @@ const VERSION = 1;
 // 'ostatsSync.token': this device's OStats Sync token (data/ostats-sync), one per device, never copied to another.
 // 'sync.state': the device sync's code (data/device-sync), which opens the player's synced data; 'sync.lock' is about this device.
 export const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token', 'sync.state', 'sync.lock', 'sync.inbox'];
-const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`));
+// 'future:sync.inbox:…': values from the other devices waiting to be joined here (data/device-sync).
+const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`)) || key.startsWith('future:sync.inbox:');
 /** About this device, not the account: Future's errors (core/errors) neither leave in a file nor arrive from one. */
 const deviceOnly = (key: string) => key === `${PREFIX}${ERRORS_KEY}`;
 

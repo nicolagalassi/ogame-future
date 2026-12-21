@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { DatabaseSync } from 'node:sqlite';
+import { ACCOUNTS_KEY } from '../src/engines/sync-plan';
 import { describe, expect, it } from 'vitest';
 import { NetworkGuard } from '../src/core/guard';
 import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
-import { accountsHere, applyInbox, chooseAccount, INBOX_KEY, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { accountsHere, applyInbox, chooseAccount, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
 
 const GAME = 'https://s1-it.ogame.gameforge.com';
@@ -310,20 +311,20 @@ describe('device sync', () => {
     expect(bg).toMatchObject({ ok: true, got: 2 });
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r3']);
     expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 7, repeat: true });
-    expect(pc.kv.get(INBOX_KEY, null)).not.toBeNull();
+    expect(inboxNames(pc.kv).length).toBeGreaterThan(0);
     // Next page load: joined before Future reads anything; the PC's own expedition goes up on that page's sync.
-    applyInbox(pc.kv);
-    expect(pc.kv.get(INBOX_KEY, null)).toBeNull();
+    await applyInbox(pc.kv);
+    expect(inboxNames(pc.kv)).toEqual([]);
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2', 'r3']);
     expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 3, repeat: true });
     expect(syncDue(pc.kv, pc.now())).toBe(true);
     await runSync({ ...pc, background: true }, 'page-load');
     phone.tick(SYNC_EVERY);
     await runSync({ ...phone, background: true }, 'page-load');
-    applyInbox(phone.kv);
+    await applyInbox(phone.kv);
     expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2', 'r3']);
     // A click writes at once: what waited aside goes in first.
-    expect(applyInbox(phone.kv)).toBeNull();
+    expect(await applyInbox(phone.kv)).toBeNull();
   });
 
   it('what was kept aside belongs to its vault: a new code or another vault never takes it; a click counts it and reloads', async () => {
@@ -337,7 +338,7 @@ describe('device sync', () => {
     await runSync(phone, 'user-sync');
     pc.tick(SYNC_EVERY);
     await runSync({ ...pc, background: true }, 'page-load');
-    expect(pc.kv.get(INBOX_KEY, null)).not.toBeNull();
+    expect(inboxNames(pc.kv).length).toBeGreaterThan(0);
     // On that page a click: what waited is written and counted, so the page reloads with it.
     expect(await runSync(pc, 'user-sync')).toMatchObject({ ok: true, got: 1 });
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
@@ -347,15 +348,134 @@ describe('device sync', () => {
     await runSync(phone, 'user-sync');
     pc.tick(SYNC_EVERY);
     await runSync({ ...pc, background: true }, 'page-load');
-    expect(pc.kv.get(INBOX_KEY, null)).not.toBeNull();
+    expect(inboxNames(pc.kv).length).toBeGreaterThan(0);
     await leaveSync(pc, true);
-    expect(pc.kv.get(INBOX_KEY, null)).toBeNull();
+    expect(inboxNames(pc.kv)).toEqual([]);
     await startSync(pc);
     // A fresh device sees everything the PC has, with nothing of the old vault in the way.
     const fresh = device(srv);
     await joinSync(fresh, loadSyncState(pc.kv)!.code);
     expect(Object.keys(fresh.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
     expect(loadSyncState(pc.kv)!.pending).toBeFalsy();
+  });
+
+  it('on a page load only a slice of what was kept aside is joined, the rest on the next pages; nothing is lost', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'raid' } });
+    phone.kv.set(`${NS}fleet.settings`, { speed: 3 });
+    phone.kv.set(`${NS}marks`, { players: { 7: { color: 'red' } } });
+    await runSync(phone, 'user-sync');
+    pc.tick(SYNC_EVERY);
+    expect((await runSync({ ...pc, background: true }, 'page-load')).got).toBe(3);
+    // No time to spare: one value per page load.
+    expect((await applyInbox(pc.kv, 0))?.left).toBe(2);
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    expect((await applyInbox(pc.kv, 0))?.left).toBe(1);
+    expect((await applyInbox(pc.kv, 0))?.left).toBe(0);
+    expect(await applyInbox(pc.kv, 0)).toBeNull();
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
+    expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 3 });
+    expect(pc.kv.get(`${NS}marks`, {})).toEqual({ players: { 7: { color: 'red' } } });
+    // A record logged here meanwhile goes up with the rest.
+    pc.kv.set(`${NS}exp.journal`, { ...pc.kv.get(`${NS}exp.journal`, {}), r3: { at: 3, kind: 'exp' } });
+    await runSync({ ...pc, background: true }, 'page-load');
+    phone.tick(SYNC_EVERY);
+    await runSync(phone, 'user-sync');
+    expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2', 'r3']);
+  });
+
+  it('what 1.32.3 kept aside in one key is still joined', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'raid' } });
+    await runSync(phone, 'user-sync');
+    pc.tick(SYNC_EVERY);
+    await runSync({ ...pc, background: true }, 'page-load');
+    // As 1.32.3 left it: every value in one key.
+    const name = `${NS}exp.journal`;
+    pc.kv.set('future:sync.inbox', { [name]: pc.kv.get(`future:sync.inbox:${name}`, null) });
+    pc.kv.delete(`future:sync.inbox:${name}`);
+    expect((await applyInbox(pc.kv))?.got).toBe(1);
+    expect(pc.kv.get('future:sync.inbox', null)).toBeNull();
+    expect(Object.keys(pc.kv.get(name, {})).sort()).toEqual(['r1', 'r2']);
+  });
+
+  it("a click while this tab's own sync runs waits its turn; a sync turned off meanwhile never comes back on", async () => {
+    const srv = server();
+    const pc = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const held = { ...pc, guard: new NetworkGuard(async (u: string, i?: RequestInit) => { await gate; return srv.fetchImpl(u, i); }, GAME) };
+    pc.tick(SYNC_EVERY);
+    const bg = runSync({ ...held, background: true }, 'user-sync');
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'exp' } });
+    const click = runSync(pc, 'user-sync');
+    open();
+    await bg;
+    expect((await click).error).toBeUndefined();
+    expect(loadSyncState(pc.kv)!.pending).toBeFalsy();
+
+    // Another tab turns the sync off while this one's is on the way: it stays off.
+    let open2!: () => void;
+    const gate2 = new Promise<void>((r) => (open2 = r));
+    const held2 = { ...pc, guard: new NetworkGuard(async (u: string, i?: RequestInit) => { await gate2; return srv.fetchImpl(u, i); }, GAME) };
+    pc.tick(SYNC_EVERY);
+    const bg2 = runSync({ ...held2, background: true }, 'user-sync');
+    await new Promise((r) => setTimeout(r, 5));
+    pc.kv.delete(SYNC_STATE_KEY);
+    open2();
+    expect((await bg2).error).toBe('off');
+    expect(loadSyncState(pc.kv)).toBeNull();
+  });
+
+  it('a join that only read in the background sends this device\'s data on the next sync', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    // The phone already had the same, and a mark of its own; its join click never finished.
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    phone.kv.set(`${NS}marks`, { players: { 9: { color: 'blue' } } });
+    phone.kv.set(ACCOUNTS_KEY, pc.kv.get(ACCOUNTS_KEY, null));
+    phone.kv.set(SYNC_STATE_KEY, { code: loadSyncState(pc.kv)!.code, since: 0, base: {}, joining: true, at: 0 });
+    expect((await runSync({ ...phone, background: true }, 'page-load')).got).toBe(0);
+    expect(loadSyncState(phone.kv)).toMatchObject({ joining: false, pending: true });
+    expect((await runSync({ ...phone, background: true }, 'page-load')).sent).toBe(1);
+  });
+
+  it('a value kept aside that cannot be joined never stops the page: it is dropped and the vault read again', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'raid' } });
+    await runSync(phone, 'user-sync');
+    pc.tick(SYNC_EVERY);
+    await runSync({ ...pc, background: true }, 'page-load');
+    const set = pc.kv.set.bind(pc.kv);
+    pc.kv.set = (k: string, v: unknown) => { if (k === `${NS}exp.journal`) throw new Error('storage full'); set(k, v); };
+    await expect(applyInbox(pc.kv)).resolves.toMatchObject({ got: 0, left: 0 });
+    pc.kv.set = set;
+    expect(inboxNames(pc.kv)).toEqual([]);
+    expect(loadSyncState(pc.kv)!.since).toBe(0);
+    // Read again from the start, it comes back and is joined.
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'user-sync');
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
   });
 
   it('a server that does not answer never holds the page: the sync gives up within its time, nothing written, Future goes on', async () => {

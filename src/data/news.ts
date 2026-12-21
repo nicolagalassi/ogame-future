@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.5',
+    date: '2026-12-22',
+    items: [['fix', {
+      it: 'Sincronizza: la prima sincronizzazione con molti dati non blocca più il gioco; lavora a pezzi lasciando la pagina libera, e quello che arriva entra un po\' per volta nei caricamenti successivi.',
+      en: 'Sync: the first sync with lots of data no longer freezes the game; it works in pieces, leaving the page free, and what comes in goes in a little at a time over the next page loads.',
+      fr: 'Synchro : la première synchro avec beaucoup de données ne bloque plus le jeu ; elle travaille par morceaux en laissant la page libre, et ce qui arrive entre peu à peu aux chargements suivants.',
+      de: 'Sync: Der erste Sync mit vielen Daten friert das Spiel nicht mehr ein; er arbeitet in Stücken und lässt die Seite frei, und was ankommt, fließt nach und nach bei den nächsten Seitenaufrufen ein.',
+    }]],
+  },
+  {
     version: '1.32.4',
     date: '2026-12-21',
     items: [['fix', {
