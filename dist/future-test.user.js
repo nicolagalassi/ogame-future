@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.30.0
+// @version      1.30.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2004,17 +2004,17 @@
     const budget = k * cost * waveBonus(waves);
     return { budget, extra: Math.max(0, budget - msu(r)) };
   }
-  function paidRates(archive) {
+  function paidRates(archive, now) {
     var _a;
     const sum = {};
-    for (const e of Object.values(archive.entries))
-      for (const c of e.collections) {
-        if (!c.ships || !c.cost || !e.name) continue;
-        const x = sum[_a = multKey(e.name, e.mode)] ?? (sum[_a] = { v: 0, c: 0, n: 0 });
-        x.v += msu(c) + unitsMsu(c.ships);
-        x.c += c.cost * waveBonus(e.waves);
-        x.n++;
-      }
+    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+      const e = archive.entries[ev.entry];
+      if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
+      const x = sum[_a = multKey(e.name, e.mode)] ?? (sum[_a] = { v: 0, c: 0, n: 0 });
+      x.v += msu(ev.c) + unitsMsu(ev.c.ships);
+      x.c += ev.c.cost * waveBonus(e.waves);
+      x.n++;
+    }
     return Object.fromEntries(Object.entries(sum).map(([key2, x]) => [key2, { k: x.v / x.c, n: x.n }]));
   }
   function fromWaves(now, nowCost, wholeCost, shipOf) {
@@ -28046,7 +28046,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       }
       if (learned) store.set(MULT_KEY, mults);
       const best = maxRatio(mults);
-      const rates = paidRates(loadArch());
+      const rates = paidRates(loadArch(), Date.now());
       let offers = store.get(OFFERS_KEY, {});
       let fresh = false;
       let rarity = null;
@@ -28273,7 +28273,7 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       if (!read.length) return null;
       const mults = store.get(MULT_KEY, {});
       const shipOf = matcher(store, locale, t);
-      const rates = paidRates(loadArch());
+      const rates = paidRates(loadArch(), Date.now());
       const sum = missionsTotal(read.map((m) => {
         const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
         const seen2 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);

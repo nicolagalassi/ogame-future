@@ -480,7 +480,7 @@ export function watchOrion(o: OrionOptions): void {
     // The best MSU per lithium the types seen can give: the reference each card's × is read against.
     const best = maxRatio(mults);
     // What each type really paid per lithium in the waves collected: values the cards with ships only.
-    const rates = paidRates(loadArch());
+    const rates = paidRates(loadArch(), Date.now());
     // Each offer on the scanner counted once, with its MSU per lithium, before its card is drawn: the rarity of its
     // type and its grade among the offers seen are learned from them.
     let offers = store.get<Offers>(OFFERS_KEY, {});
@@ -743,7 +743,7 @@ export function watchOrion(o: OrionOptions): void {
     if (!read.length) return null;
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
-    const rates = paidRates(loadArch());
+    const rates = paidRates(loadArch(), Date.now());
     const sum = missionsTotal(read.map((m) => {
       const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
       // Not learned: the whole mission at the MSU per lithium of what its done waves left (as on its card), else of

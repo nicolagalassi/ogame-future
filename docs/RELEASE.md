@@ -84,7 +84,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.30.0
+## Note di rilascio: dalla 1.19.5 alla 1.30.1
 
 ### Italiano
 
@@ -168,6 +168,8 @@ la console non ha righe `[Future]`.
   «×0». Ora il valore viene da quello che quel tipo ti ha dato davvero nelle ondate riscattate, navi al costo di
   costruzione («Stima dai tuoi riscatti di questo tipo: N ondate»). Finché non ne hai riscattata nessuna la carta dice
   «×?» e resta fuori dalla classe; gli «×0» già contati non pesano più sulla classe delle altre.
+  Dalla 1.30.1 la stima usa le navi dei rapporti di ricompensa nella posta, unite al litio pagato come nel Diario:
+  prima restava «×?» anche dopo un riscatto (#384).
 - Orion, ritocchi: «per 1 anomalia» al singolare; sul telefono nessuna riga comincia più con «·» o con la lineetta
   del costo; spaziature uniformi e il credito della rarità più leggibile.
 - Diario spedizioni: due spedizioni dello stesso giro che non portano niente (nessun risultato, ritardo, anticipo),
