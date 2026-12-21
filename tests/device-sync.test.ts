@@ -77,6 +77,10 @@ describe('device sync', () => {
 
     expect((await startSync(pc)).ok).toBe(true);
     const code = loadSyncState(pc.kv)!.code;
+    // How long it took and how much went, for Settings.
+    const timed = loadSyncState(pc.kv)!;
+    expect(timed.took).toBeGreaterThanOrEqual(0);
+    expect(timed.bytes).toBeGreaterThan(0);
     const joined = await joinSync(phone, code);
     expect(joined.ok).toBe(true);
     // The phone: both expeditions, the PC's settings (they were there first), never the PC's team key.

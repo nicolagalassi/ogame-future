@@ -7,7 +7,7 @@
  */
 import logo from '../../assets/logo-mark.png';
 import type { Locale, T } from '../../core/i18n';
-import { NEWS_TONES, WINDOW_TOKENS } from '../../core/sheet';
+import { NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { NEWS, newerVersion } from '../../data/news';
 import { DONATE_URL } from '../welcome';
@@ -33,21 +33,23 @@ export interface NewsDeps {
 const CSS = `
 .${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
 /* Our own frame in the tones of the game's tab icons: a blue tile with a dark edge and a light bevel. */
-.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 54px; height: 54px; margin: 7px 0 0;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--on-band) 20%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
-  filter: brightness(0.82); transition: filter 150ms ease-out; }
-.${TAB} .fut-newsimg img { width: 38px; height: 38px; }
-.${TAB}.marker .fut-newsimg { filter: none; }
-@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: none; } }
-.${TAB}:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 52px; height: 52px; margin: 8px 0 0;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--link) 25%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
+  transition: filter 150ms ease-out; }
+/* The mark's own dark square melts into the tile: the gold glyph stands on the tile face, as the game's do. */
+.${TAB} .fut-newsimg img { width: 40px; height: 40px; mix-blend-mode: lighten; }
+@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: brightness(1.1); } }
+.${TAB}:active .fut-newsimg { filter: brightness(0.9); }
+.${TAB}:focus-visible { outline: none; }
+.${TAB}:focus-visible .fut-newsimg { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Inside the game's message area, on its background and in its type; the game's own content waits hidden. */
 #messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
-#${PANEL} { ${WINDOW_TOKENS} ${toneRules()} padding: 10px 12px 4px; color: var(--on-band); font: 12px/1.55 Verdana, Arial, sans-serif; }
+#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules()} padding: 10px 12px 4px; color: var(--txt); font: 12px/1.55 Verdana, Arial, sans-serif; }
 #${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} .head img { width: 34px; height: 34px; }
+#${PANEL} .head img { width: 36px; height: 36px; mix-blend-mode: lighten; }
 #${PANEL} .head .who { flex: 1 1 200px; }
-#${PANEL} .head b { display: block; color: var(--text); font-size: 14px; }
-#${PANEL} .head span { color: var(--label); font-size: 11px; }
+#${PANEL} .head b { display: block; color: var(--hi); font-size: 14px; }
+#${PANEL} .head span { color: var(--mute); font-size: 11px; }
 #${PANEL} .head .links { display: flex; gap: 8px; }
 #${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
@@ -59,13 +61,13 @@ const CSS = `
   #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
-#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 2px; color: var(--label); font-size: 11px; }
+#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 10px 0 2px; color: var(--mute); font-size: 11px; }
 #${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
 #${PANEL} section { padding: 12px 0 4px; }
 #${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--text); font-size: 13px; font-weight: 700; }
-#${PANEL} h4 .date { color: var(--label); font-size: 11px; font-weight: 400; }
-#${PANEL} h4 .now { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 10px; line-height: 17px; }
+#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--hi); font-size: 13px; font-weight: 700; }
+#${PANEL} h4 .date { color: var(--mute); font-size: 11px; font-weight: 400; }
+#${PANEL} h4 .now { color: var(--accent); font-size: 11px; font-weight: 400; }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
 #${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
 /* Each kind its colour, on a chip that reads before the text does. */
@@ -73,7 +75,7 @@ const CSS = `
 #${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
 #${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
 #${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: var(--tone); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {

@@ -2439,6 +2439,7 @@
     const lock = d.kv.get(LOCK_KEY, null);
     if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
     d.kv.set(LOCK_KEY, now());
+    const t0 = performance.now();
     try {
       const keys = await vaultKeys(state.code);
       const local = /* @__PURE__ */ new Map();
@@ -2451,13 +2452,19 @@
         names.set(k, p.name);
         items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
       }
+      const body = JSON.stringify({ since: state.since, items });
+      const tNet = performance.now();
       const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ since: state.since, items })
+        // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const answer = await res.json();
+      const text = await res.text();
+      const net = Math.round(performance.now() - tNet);
+      const bytes = body.length + text.length;
+      const answer = JSON.parse(text);
       if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
       if (answer.rev < state.since) {
         d.kv.set(SYNC_STATE_KEY, { ...state, since: 0, base: {}, joining: false, at: now(), pending: true, error: void 0 });
@@ -2484,7 +2491,8 @@
       }
       for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending3 = true;
       const sent = Object.keys(answer.accepted).length;
-      d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base: base3, joining: false, at: now(), ok: now(), pending: pending3, sent, got, error: void 0 });
+      const took = Math.round(performance.now() - t0);
+      d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base: base3, joining: false, at: now(), ok: now(), pending: pending3, sent, got, took, net, bytes, error: void 0 });
       return { ok: true, sent, got };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
@@ -2801,6 +2809,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Future tab in the inbox: it sits in the game's message area, its icon framed like the others, with a colour for each kind of change.",
         fr: "Onglet Future dans la messagerie : il s'affiche dans la zone des messages du jeu, son icône encadrée comme les autres, avec une couleur par type de nouveauté.",
         de: "Future-Tab im Postfach: Er steht im Nachrichtenbereich des Spiels, das Symbol gerahmt wie die anderen, mit einer Farbe für jede Art von Änderung."
+      }], ["better", {
+        it: "Sincronizzazione: un passaggio di rete in meno, e in Impostazioni › Sincronizza quanto è durata, quanta parte in rete e quanti dati.",
+        en: "Sync: one network round trip less, and Settings › Sync shows how long it took, how much of it was network and how much data.",
+        fr: "Synchro : un aller-retour réseau en moins, et Réglages › Synchro indique sa durée, la part réseau et la quantité de données.",
+        de: "Sync: ein Netzwerk-Umlauf weniger, und Einstellungen › Sync zeigt die Dauer, den Netzanteil und die Datenmenge."
       }]]
     },
     {
@@ -3403,20 +3416,21 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var toneRules2 = () => KINDS.map((k) => `--tone-${k}: ${NEWS_TONES[k]};`).join(" ");
   var CSS3 = `
 .${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
-.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 54px; height: 54px; margin: 7px 0 0;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--on-band) 20%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
-  filter: brightness(0.82); transition: filter 150ms ease-out; }
-.${TAB} .fut-newsimg img { width: 38px; height: 38px; }
-.${TAB}.marker .fut-newsimg { filter: none; }
-@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: none; } }
-.${TAB}:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 52px; height: 52px; margin: 8px 0 0;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--link) 25%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
+  transition: filter 150ms ease-out; }
+.${TAB} .fut-newsimg img { width: 40px; height: 40px; mix-blend-mode: lighten; }
+@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: brightness(1.1); } }
+.${TAB}:active .fut-newsimg { filter: brightness(0.9); }
+.${TAB}:focus-visible { outline: none; }
+.${TAB}:focus-visible .fut-newsimg { outline: 2px solid var(--accent); outline-offset: 2px; }
 #messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
-#${PANEL} { ${WINDOW_TOKENS} ${toneRules2()} padding: 10px 12px 4px; color: var(--on-band); font: 12px/1.55 Verdana, Arial, sans-serif; }
+#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules2()} padding: 10px 12px 4px; color: var(--txt); font: 12px/1.55 Verdana, Arial, sans-serif; }
 #${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} .head img { width: 34px; height: 34px; }
+#${PANEL} .head img { width: 36px; height: 36px; mix-blend-mode: lighten; }
 #${PANEL} .head .who { flex: 1 1 200px; }
-#${PANEL} .head b { display: block; color: var(--text); font-size: 14px; }
-#${PANEL} .head span { color: var(--label); font-size: 11px; }
+#${PANEL} .head b { display: block; color: var(--hi); font-size: 14px; }
+#${PANEL} .head span { color: var(--mute); font-size: 11px; }
 #${PANEL} .head .links { display: flex; gap: 8px; }
 #${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
@@ -3428,20 +3442,20 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
-#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 2px; color: var(--label); font-size: 11px; }
+#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 10px 0 2px; color: var(--mute); font-size: 11px; }
 #${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
 #${PANEL} section { padding: 12px 0 4px; }
 #${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--text); font-size: 13px; font-weight: 700; }
-#${PANEL} h4 .date { color: var(--label); font-size: 11px; font-weight: 400; }
-#${PANEL} h4 .now { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 10px; line-height: 17px; }
+#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--hi); font-size: 13px; font-weight: 700; }
+#${PANEL} h4 .date { color: var(--mute); font-size: 11px; font-weight: 400; }
+#${PANEL} h4 .now { color: var(--accent); font-size: 11px; font-weight: 400; }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
 #${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
 #${PANEL} .kind.new, #${PANEL} .legend .new { --tone: var(--tone-new); }
 #${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
 #${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
 #${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: var(--tone); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
 `;
   function el2(doc, tag, cls = "", text) {
     const e = doc.createElement(tag);
@@ -5113,7 +5127,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.current": "la tua versione",
     "news.kindHint.new": "una funzione in più",
     "news.kindHint.better": "funziona meglio di prima",
-    "news.kindHint.fix": "un errore che non c'è più"
+    "news.kindHint.fix": "un errore che non c'è più",
+    "dsync.took": " · {secs} s, di cui rete {net} s · {size}"
   };
 
   // src/i18n/en.json
@@ -6642,7 +6657,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.current": "your version",
     "news.kindHint.new": "something you can do now",
     "news.kindHint.better": "works better than before",
-    "news.kindHint.fix": "a bug that is gone"
+    "news.kindHint.fix": "a bug that is gone",
+    "dsync.took": " · {secs} s, network {net} s · {size}"
   };
 
   // src/i18n/fr.json
@@ -8171,7 +8187,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.current": "ta version",
     "news.kindHint.new": "une fonction en plus",
     "news.kindHint.better": "marche mieux qu'avant",
-    "news.kindHint.fix": "un bug corrigé"
+    "news.kindHint.fix": "un bug corrigé",
+    "dsync.took": " · {secs} s, dont réseau {net} s · {size}"
   };
 
   // src/i18n/de.json
@@ -9700,7 +9717,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.current": "deine Version",
     "news.kindHint.new": "eine neue Funktion",
     "news.kindHint.better": "funktioniert besser als vorher",
-    "news.kindHint.fix": "ein Fehler, der weg ist"
+    "news.kindHint.fix": "ein Fehler, der weg ist",
+    "dsync.took": " · {secs} s, davon Netz {net} s · {size}"
   };
 
   // src/core/i18n.ts
@@ -21243,7 +21261,10 @@ input.field { width: 190px; }
         const last2 = el10("span", "control");
         button3(last2, t("dsync.nowBtn"), () => run(sy.now));
         const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-        const desc = state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) : t("dsync.lastNever");
+        const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
+        const size = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
+        const took = state.took === void 0 ? "" : t("dsync.took", { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
+        const desc = state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t("dsync.lastNever");
         rows.push(row3(t("dsync.last"), desc, last2));
         const leave = el10("span", "control");
         button3(leave, t("dsync.leaveBtn"), () => {

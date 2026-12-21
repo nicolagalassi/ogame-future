@@ -22,6 +22,11 @@ export const NEWS: NewsEntry[] = [
       en: 'Future tab in the inbox: it sits in the game\'s message area, its icon framed like the others, with a colour for each kind of change.',
       fr: 'Onglet Future dans la messagerie : il s\'affiche dans la zone des messages du jeu, son icône encadrée comme les autres, avec une couleur par type de nouveauté.',
       de: 'Future-Tab im Postfach: Er steht im Nachrichtenbereich des Spiels, das Symbol gerahmt wie die anderen, mit einer Farbe für jede Art von Änderung.',
+    }], ['better', {
+      it: 'Sincronizzazione: un passaggio di rete in meno, e in Impostazioni › Sincronizza quanto è durata, quanta parte in rete e quanti dati.',
+      en: 'Sync: one network round trip less, and Settings › Sync shows how long it took, how much of it was network and how much data.',
+      fr: 'Synchro : un aller-retour réseau en moins, et Réglages › Synchro indique sa durée, la part réseau et la quantité de données.',
+      de: 'Sync: ein Netzwerk-Umlauf weniger, und Einstellungen › Sync zeigt die Dauer, den Netzanteil und die Datenmenge.',
     }]],
   },
   {

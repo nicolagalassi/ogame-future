@@ -1523,5 +1523,6 @@
   "news.current": "deine Version",
   "news.kindHint.new": "eine neue Funktion",
   "news.kindHint.better": "funktioniert besser als vorher",
-  "news.kindHint.fix": "ein Fehler, der weg ist"
+  "news.kindHint.fix": "ein Fehler, der weg ist",
+  "dsync.took": " · {secs} s, davon Netz {net} s · {size}"
 }

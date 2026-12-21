@@ -41,6 +41,11 @@ export interface SyncState {
   /** Values sent and received by the last sync. */
   sent?: number;
   got?: number;
+  /** How long the last sync took (ms), the part spent waiting for the server, and the bytes sent and received:
+   * shown in Settings, to tell a slow network from a slow device. */
+  took?: number;
+  net?: number;
+  bytes?: number;
 }
 
 export interface SyncDeps {
@@ -211,6 +216,7 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
   const lock = d.kv.get<number | null>(LOCK_KEY, null);
   if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: 'busy' };
   d.kv.set(LOCK_KEY, now());
+  const t0 = performance.now();
   try {
     const keys = await vaultKeys(state.code);
     const local = new Map<string, unknown>();
@@ -223,13 +229,19 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
       names.set(k, p.name);
       items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
     }
+    const body = JSON.stringify({ since: state.since, items });
+    const tNet = performance.now();
     const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ since: state.since, items }),
+      // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const answer = (await res.json()) as Answer;
+    const text = await res.text();
+    const net = Math.round(performance.now() - tNet);
+    const bytes = body.length + text.length;
+    const answer = JSON.parse(text) as Answer;
     if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error('bad answer');
     // The vault was deleted from the server (another device chose to): everything goes up again next time.
     if (answer.rev < state.since) {
@@ -260,7 +272,8 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
     // A write refused without its newer value coming back: tried again on the next sync.
     for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending = true;
     const sent = Object.keys(answer.accepted).length;
-    d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base, joining: false, at: now(), ok: now(), pending, sent, got, error: undefined } satisfies SyncState);
+    const took = Math.round(performance.now() - t0);
+    d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base, joining: false, at: now(), ok: now(), pending, sent, got, took, net, bytes, error: undefined } satisfies SyncState);
     return { ok: true, sent, got };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
