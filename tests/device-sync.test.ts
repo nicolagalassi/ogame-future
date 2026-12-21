@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { NetworkGuard } from '../src/core/guard';
 import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
-import { hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { accountsHere, chooseAccount, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
 
 const GAME = 'https://s1-it.ogame.gameforge.com';
@@ -90,13 +90,104 @@ describe('device sync', () => {
     // Nothing readable reached the server.
     expect(srv.bodies.join('')).not.toMatch(/TE-AM-KEY|exp\.journal|speed|s1-it/);
 
-    // The joined journal goes up from the phone, then down to the PC.
-    expect(syncDue(phone.kv, phone.now())).toBe(true);
-    await runSync(phone, 'page-load');
+    // The joined journal went up from the phone with the join; the PC takes it on its next sync.
+    expect(joined.sent).toBeGreaterThan(0);
+    expect(syncDue(phone.kv, phone.now())).toBe(false);
     pc.tick(SYNC_EVERY);
     expect(syncDue(pc.kv, pc.now())).toBe(true);
     await runSync(pc, 'page-load');
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
+  });
+
+  it('the device that joins sends its own data in the same click, not on a later page', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    const fresh = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    phone.kv.set(`${NS}exp.journal`, { r2: { at: 2, kind: 'raid' } });
+    phone.kv.set(`${NS}planner`, { goal: 'moon' });
+    await startSync(pc);
+    const joined = await joinSync(phone, loadSyncState(pc.kv)!.code);
+    // What the phone had is on the server before the phone loads another page.
+    expect(joined.sent).toBeGreaterThanOrEqual(2);
+    expect(syncDue(phone.kv, phone.now())).toBe(false);
+    await joinSync(fresh, loadSyncState(pc.kv)!.code);
+    expect(Object.keys(fresh.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
+    expect(fresh.kv.get(`${NS}planner`, null)).toEqual({ goal: 'moon' });
+  });
+
+  it('only the accounts chosen with the code travel; an account a device chose later comes and goes on every device, none deleted', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    const NOW = 'future:s284-it.ogame.gameforge.com:7:';
+    const OLD = 'future:s269-it.ogame.gameforge.com:7:';
+    const PHONE_ONLY = 'future:s280-it.ogame.gameforge.com:7:';
+    pc.kv.set(`${NOW}exp.journal`, { a: { at: 1, kind: 'exp' } });
+    pc.kv.set(`${OLD}exp.journal`, { old: { at: 1, kind: 'exp' } });
+    pc.kv.set('future:news.seen', '1.31.0');
+    phone.kv.set(`${NOW}exp.journal`, { b: { at: 2, kind: 'raid' } });
+    phone.kv.set(`${PHONE_ONLY}exp.journal`, { c: { at: 3, kind: 'exp' } });
+    expect(accountsHere(pc.kv)).toEqual(['s269-it.ogame.gameforge.com:7', 's284-it.ogame.gameforge.com:7']);
+
+    await startSync(pc, ['s284-it.ogame.gameforge.com:7']);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    // The phone: the chosen account joined, the old universe never came, its own other universe stays home.
+    expect(Object.keys(phone.kv.get(`${NOW}exp.journal`, {})).sort()).toEqual(['a', 'b']);
+    expect(phone.kv.get(`${OLD}exp.journal`, null)).toBeNull();
+    expect(phone.kv.get('future:news.seen', null)).toBe('1.31.0');
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    expect(pc.kv.get(`${PHONE_ONLY}exp.journal`, null)).toBeNull();
+
+    // The phone adds its other universe: it goes up and reaches the PC.
+    chooseAccount(phone.kv, 's280-it.ogame.gameforge.com:7', true);
+    // Everything is read again from the start, but what the phone already has is not news: no reload for it.
+    expect(await runSync(phone, 'user-sync')).toMatchObject({ ok: true, got: 0 });
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    expect(pc.kv.get(`${PHONE_ONLY}exp.journal`, null)).toEqual({ c: { at: 3, kind: 'exp' } });
+
+    // The PC leaves it out again: both keep what they have, nothing more travels, nothing is deleted.
+    chooseAccount(pc.kv, 's280-it.ogame.gameforge.com:7', false);
+    await runSync(pc, 'user-sync');
+    phone.tick(SYNC_EVERY);
+    await runSync(phone, 'page-load');
+    phone.kv.set(`${PHONE_ONLY}exp.journal`, { c: { at: 3, kind: 'exp' }, d: { at: 4, kind: 'exp' } });
+    expect((await runSync(phone, 'user-sync')).sent).toBe(0);
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    expect(pc.kv.get(`${PHONE_ONLY}exp.journal`, null)).toEqual({ c: { at: 3, kind: 'exp' } });
+    expect(Object.keys(phone.kv.get(`${PHONE_ONLY}exp.journal`, {}))).toEqual(['c', 'd']);
+  });
+
+  it('an old universe deleted on one device stays on the others; the account open on the page joins the sync unless left out', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    const ACC = 's284-it.ogame.gameforge.com:7';
+    pc.kv.set(`future:${ACC}:exp.journal`, { a: { at: 1, kind: 'exp' } });
+    pc.kv.set(`future:${ACC}:marks`, { players: { p: { c: 'red' } } });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    expect(forgetAccount(pc.kv, ACC)).toBe(2);
+    expect(accountsHere(pc.kv)).toEqual([]);
+    await runSync(pc, 'user-sync');
+    phone.tick(SYNC_EVERY);
+    await runSync(phone, 'page-load');
+    expect(phone.kv.get(`future:${ACC}:exp.journal`, null)).toEqual({ a: { at: 1, kind: 'exp' } });
+    expect(phone.kv.get(`future:${ACC}:marks`, null)).toEqual({ players: { p: { c: 'red' } } });
+
+    // Opening a page of an account: a new one is followed, one left out stays out, nothing without sync on.
+    followOpenAccount(phone.kv, 's290-it.ogame.gameforge.com:7');
+    followOpenAccount(phone.kv, ACC);
+    const accounts = phone.kv.get<Record<string, boolean>>('future:synced.accounts', {});
+    expect(accounts['s290-it.ogame.gameforge.com:7']).toBe(true);
+    expect(accounts[ACC]).toBe(false);
+    const off = device(srv);
+    followOpenAccount(off.kv, ACC);
+    expect(off.kv.get('future:synced.accounts', null)).toBeNull();
   });
 
   it('home PC, phone and work PC, each with data the others lack: after joining, all three have everything', async () => {

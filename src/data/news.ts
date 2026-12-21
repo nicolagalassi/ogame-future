@@ -15,6 +15,26 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.0',
+    date: '2026-12-21',
+    items: [['new', {
+      it: 'Sincronizza: scegli con un interruttore quali universi passano agli altri dispositivi; un universo nuovo si aggiunge da solo.',
+      en: 'Sync: choose with a switch which universes go to your other devices; a new universe is added by itself.',
+      fr: 'Synchro : choisis avec un interrupteur les univers qui passent à tes autres appareils ; un nouvel univers s’ajoute tout seul.',
+      de: 'Sync: Wähle per Schalter, welche Universen auf deine anderen Geräte gehen; ein neues Universum kommt von selbst dazu.',
+    }], ['new', {
+      it: 'Impostazioni › Dati: elimina da questo dispositivo i dati degli universi che non giochi più.',
+      en: 'Settings › Data: delete from this device the data of universes you no longer play.',
+      fr: 'Réglages › Données : supprime de cet appareil les données des univers où tu ne joues plus.',
+      de: 'Einstellungen › Daten: Lösche auf diesem Gerät die Daten von Universen, die du nicht mehr spielst.',
+    }], ['fix', {
+      it: 'Sincronizza: il dispositivo che si collega invia subito anche i suoi dati, non solo al caricamento successivo.',
+      en: 'Sync: the device you link sends its own data straight away, not only on the next page load.',
+      fr: 'Synchro : l’appareil que tu relies envoie aussi ses données tout de suite, pas seulement au chargement suivant.',
+      de: 'Sync: Das verbundene Gerät sendet seine eigenen Daten sofort, nicht erst beim nächsten Laden.',
+    }]],
+  },
+  {
     version: '1.31.1',
     date: '2026-12-21',
     items: [['better', {

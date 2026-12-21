@@ -15,7 +15,7 @@
  */
 import { DEVICE_SYNC_BASE, type CallReason, type NetworkGuard } from '../core/guard';
 import type { KeyValueStore } from '../core/storage';
-import { baseOf, isSynced, plan, settle, type Base } from '../engines/sync-plan';
+import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, hashOf, isSynced, loadAccounts, plan, settle, type Accounts, type Base } from '../engines/sync-plan';
 
 /** The sync's own state on this device (never synced, never in a backup: it holds the code). */
 export const SYNC_STATE_KEY = 'future:sync.state';
@@ -38,6 +38,8 @@ export interface SyncState {
   error?: string;
   /** Something of this device still waits to be sent. */
   pending?: boolean;
+  /** The accounts whose keys this device has followed up to `since`: one chosen since is read again from the start. */
+  accounts?: string[];
   /** Values sent and received by the last sync. */
   sent?: number;
   got?: number;
@@ -204,6 +206,9 @@ export interface SyncOutcome {
   error?: string;
 }
 
+/** Requests of one sync at most: a join reads before it sends, and what a join or a newly chosen account brings goes up at once. */
+const ROUNDS = 3;
+
 /**
  * One sync: what changed here goes up, what changed on the other devices comes down and is joined.
  * `reason`: 'page-load' while the page loads (only when due), 'user-sync' from the player's click.
@@ -217,71 +222,131 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
   if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: 'busy' };
   d.kv.set(LOCK_KEY, now());
   const t0 = performance.now();
+  let s = state;
+  const total = { sent: 0, got: 0, net: 0, bytes: 0 };
   try {
     const keys = await vaultKeys(state.code);
-    const local = new Map<string, unknown>();
-    for (const name of d.kv.keys()) if (isSynced(name)) local.set(name, d.kv.get<unknown>(name, null));
-    const pushes = plan(local, state.base);
-    const names = new Map<string, string>();
-    const items = [];
-    for (const p of pushes) {
-      const k = await hiddenName(keys, p.name);
-      names.set(k, p.name);
-      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+    // A join first only reads: the accounts the other devices chose arrive before anything of this one goes up.
+    let readOnly = state.joining;
+    for (let round = 1; ; round++) {
+      const r = await syncRound(d, keys, s, reason, readOnly);
+      total.sent += r.sent;
+      total.got += r.got;
+      total.net += r.net;
+      total.bytes += r.bytes;
+      s = r.state;
+      if (r.wiped) {
+        d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: undefined } satisfies SyncState);
+        return { ok: true, sent: 0, got: 0 };
+      }
+      if (round >= ROUNDS || !(readOnly || r.again)) break;
+      readOnly = false;
     }
-    const body = JSON.stringify({ since: state.since, items });
-    const tNet = performance.now();
-    const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
-      method: 'POST',
-      // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = await res.text();
-    const net = Math.round(performance.now() - tNet);
-    const bytes = body.length + text.length;
-    const answer = JSON.parse(text) as Answer;
-    if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error('bad answer');
-    // The vault was deleted from the server (another device chose to): everything goes up again next time.
-    if (answer.rev < state.since) {
-      d.kv.set(SYNC_STATE_KEY, { ...state, since: 0, base: {}, joining: false, at: now(), pending: true, error: undefined } satisfies SyncState);
-      return { ok: true, sent: 0, got: 0 };
-    }
-    const base: Base = { ...state.base };
-    for (const [k, rev] of Object.entries(answer.accepted)) {
-      const name = names.get(k);
-      if (name !== undefined) base[name] = baseOf(name, local.get(name) ?? null, rev);
-    }
-    let pending = false;
-    let got = 0;
-    const answered = new Set(answer.items.map((it) => it.k));
-    for (const it of answer.items) {
-      const opened = it.v === null ? null : await unseal(keys, it.v);
-      // A deletion carries no name: it is known only for a key this device has sent or seen.
-      const name = opened?.n ?? names.get(it.k) ?? (await findName(keys, it.k, base));
-      if (name === undefined || !isSynced(name) || (opened && (await hiddenName(keys, name)) !== it.k)) continue;
-      // Read again now: the player may have changed it while the sync was under way.
-      const settled = settle(name, d.kv.get<unknown>(name, null), opened ? opened.v : null, it.rev, base[name], state.joining);
-      if (settled.write === null) d.kv.delete(name);
-      else if (settled.write !== undefined) d.kv.set(name, settled.write);
-      if (settled.write !== undefined) got++;
-      base[name] = settled.base;
-      pending ||= settled.pending;
-    }
-    // A write refused without its newer value coming back: tried again on the next sync.
-    for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending = true;
-    const sent = Object.keys(answer.accepted).length;
     const took = Math.round(performance.now() - t0);
-    d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base, joining: false, at: now(), ok: now(), pending, sent, got, took, net, bytes, error: undefined } satisfies SyncState);
-    return { ok: true, sent, got };
+    d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total, took, error: undefined } satisfies SyncState);
+    return { ok: true, sent: total.sent, got: total.got };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    d.kv.set(SYNC_STATE_KEY, { ...state, at: now(), error } satisfies SyncState);
+    d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error } satisfies SyncState);
     return { ok: false, sent: 0, got: 0, error };
   } finally {
     d.kv.delete(LOCK_KEY);
   }
+}
+
+interface Round {
+  state: SyncState;
+  sent: number;
+  got: number;
+  net: number;
+  bytes: number;
+  /** Something came back to send at once: a value joined with this device's, or an account newly chosen. */
+  again: boolean;
+  /** The vault was deleted from the server: everything goes up again next time. */
+  wiped: boolean;
+}
+
+const chosen = (accounts: Accounts): string[] => Object.keys(accounts).filter((a) => accounts[a]).sort();
+
+/** One request to the vault and what it brings. */
+async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Extract<CallReason, 'page-load' | 'user-sync'>, readOnly: boolean): Promise<Round> {
+  let accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
+  const followed = new Set(s.accounts ?? []);
+  // An account chosen since the last sync: its keys were never read, so everything is read again from the start.
+  const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+  const local = new Map<string, unknown>();
+  for (const name of d.kv.keys()) if (isSynced(name, accounts)) local.set(name, d.kv.get<unknown>(name, null));
+  const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts);
+  const names = new Map<string, string>();
+  const items = [];
+  for (const p of pushes) {
+    const k = await hiddenName(keys, p.name);
+    names.set(k, p.name);
+    items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+  }
+  const body = JSON.stringify({ since, items });
+  const tNet = performance.now();
+  const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
+    method: 'POST',
+    // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body,
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  const net = Math.round(performance.now() - tNet);
+  const bytes = body.length + text.length;
+  const answer = JSON.parse(text) as Answer;
+  if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error('bad answer');
+  if (answer.rev < s.since) {
+    return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
+  }
+  const base: Base = { ...s.base };
+  for (const [k, rev] of Object.entries(answer.accepted)) {
+    const name = names.get(k);
+    if (name !== undefined) base[name] = baseOf(name, local.get(name) ?? null, rev);
+  }
+  // Opened first, the choice of accounts first of all: it decides which of the other keys this device takes.
+  const opened: { it: Pulled; name: string; value: unknown }[] = [];
+  for (const it of answer.items) {
+    const o = it.v === null ? null : await unseal(keys, it.v);
+    // A deletion carries no name: it is known only for a key this device has sent or seen.
+    const name = o?.n ?? names.get(it.k) ?? (await findName(keys, it.k, base));
+    if (name === undefined || (o && (await hiddenName(keys, name)) !== it.k)) continue;
+    opened.push({ it, name, value: o ? o.v : null });
+  }
+  opened.sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+  const before = chosen(accounts);
+  let pending = false;
+  let again = false;
+  let got = 0;
+  const answered = new Set(answer.items.map((it) => it.k));
+  for (const { it, name, value } of opened) {
+    if (!isSynced(name, accounts)) continue;
+    // Read again now: the player may have changed it while the sync was under way.
+    const mine = d.kv.get<unknown>(name, null);
+    const settled = settle(name, mine, value, it.rev, base[name], s.joining);
+    // The same value read again (an account read from the start) is neither written nor counted as news.
+    if (settled.write !== undefined && hashOf(settled.write) !== hashOf(mine)) {
+      if (settled.write === null) d.kv.delete(name);
+      else d.kv.set(name, settled.write);
+      got++;
+    }
+    base[name] = settled.base;
+    pending ||= settled.pending;
+    again ||= settled.pending;
+    if (name === ACCOUNTS_KEY) accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
+  }
+  // A write refused without its newer value coming back: tried again on the next sync.
+  for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending = true;
+  // Another device chose an account more: its keys are read from the start, at once.
+  const now = chosen(accounts);
+  if (now.some((a) => !before.includes(a))) {
+    again = true;
+    pending = true;
+  }
+  const state: SyncState = { ...s, since: answer.rev, base: baseFor(base, accounts), joining: false, pending, accounts: before };
+  return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
 }
 
 /** The stored key a hidden name stands for, among those this device has synced before. */
@@ -290,10 +355,82 @@ async function findName(keys: VaultKeys, k: string, base: Base): Promise<string 
   return undefined;
 }
 
-/** Sync turned on with a new code (this device's data goes up first). */
-export async function startSync(d: SyncDeps, code = newCode()): Promise<SyncOutcome> {
+/**
+ * Sync turned on with a new code (this device's data goes up first). `picked`: the accounts to sync, chosen
+ * here for every device (every account on this device when not given); the others are written as not chosen,
+ * so no device adds them on its own.
+ */
+export async function startSync(d: SyncDeps, picked?: string[], code = newCode()): Promise<SyncOutcome> {
+  const all = accountsHere(d.kv);
+  const take = new Set(picked ?? all);
+  d.kv.set(ACCOUNTS_KEY, Object.fromEntries([...new Set([...all, ...take])].map((a) => [a, take.has(a)])) satisfies Accounts);
   d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 } satisfies SyncState);
   return runSync(d, 'user-sync');
+}
+
+/** The accounts this device keeps data of (`universe:player`). */
+export const accountsHere = (kv: KeyValueStore): string[] =>
+  [...new Set(kv.keys().map(accountOf).filter((a): a is string => a !== null))].sort();
+
+/** Whether the account's data goes to the other devices. */
+export const syncedAccount = (kv: KeyValueStore, account: string): boolean => loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null))[account] === true;
+
+/** The account chosen or not for every device (Settings › Sync); it goes with the next sync. */
+export function chooseAccount(kv: KeyValueStore, account: string, on: boolean): void {
+  kv.set(ACCOUNTS_KEY, { ...loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null)), [account]: on } satisfies Accounts);
+}
+
+/**
+ * The account open on this page, with sync on: synced from now on, unless a device chose to leave it out.
+ * A universe started after the code was made goes to the other devices without a visit to Settings.
+ */
+export function followOpenAccount(kv: KeyValueStore, account: string): void {
+  if (!loadSyncState(kv)) return;
+  const accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
+  if (accounts[account] === undefined) kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true } satisfies Accounts);
+}
+
+/** The name the open account is seen with (universe · player), kept for the lists in Settings: written when it changes. */
+export function rememberAccountName(kv: KeyValueStore, account: string, name: string): void {
+  const names = kv.get<Record<string, string> | null>(ACCOUNT_NAMES_KEY, null) ?? {};
+  if (name && names[account] !== name) kv.set(ACCOUNT_NAMES_KEY, { ...names, [account]: name });
+}
+
+export interface AccountInfo {
+  /** `universe:player`. */
+  id: string;
+  /** As last seen in the game (Celestia · Dalinar); the server's code and player id (s269-it · 100262) for one never seen with its name. */
+  name: string;
+  /** Expeditions, raids and discoveries in its journal. */
+  records: number;
+  /** Its latest record or day of history (ms), 0 when none. */
+  last: number;
+}
+
+/** The accounts this device keeps data of, the open one first, then the most recently played. */
+export function describeAccounts(kv: KeyValueStore, open: string): AccountInfo[] {
+  const names = kv.get<Record<string, string> | null>(ACCOUNT_NAMES_KEY, null) ?? {};
+  const at = (v: unknown) => (v && typeof v === 'object' && typeof (v as { at?: unknown }).at === 'number' ? (v as { at: number }).at : 0);
+  return accountsHere(kv).map((id) => {
+    const journal = kv.get<Record<string, unknown> | null>(`future:${id}:exp.journal`, null) ?? {};
+    const history = kv.get<unknown[] | null>(`future:${id}:account.history`, null);
+    let last = Array.isArray(history) ? Math.max(0, ...history.map(at)) : 0;
+    for (const r of Object.values(journal)) last = Math.max(last, at(r));
+    return { id, name: names[id] ?? `${id.split('.')[0]} · ${id.split(':')[1]}`, records: Object.keys(journal).length, last };
+  }).sort((a, b) => Number(b.id === open) - Number(a.id === open) || b.last - a.last);
+}
+
+/**
+ * Everything Future keeps of an account on this device (a universe left behind), deleted. The account is left
+ * out of the sync first, so the other devices keep their copy: what is deleted here is never read as a deletion
+ * to pass on.
+ */
+export function forgetAccount(kv: KeyValueStore, account: string): number {
+  chooseAccount(kv, account, false);
+  const prefix = `future:${account}:`;
+  const gone = kv.keys().filter((k) => k.startsWith(prefix));
+  for (const k of gone) kv.delete(k);
+  return gone.length;
 }
 
 /** Sync turned on with a code made on another device: its data comes down and is joined with this one's. */
