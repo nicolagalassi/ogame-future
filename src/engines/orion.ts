@@ -1,6 +1,6 @@
 /**
  * Project Orion (anomalies), pure maths. Ported from Nicola's "OGame Orion Calculator" 1.3.7:
- * - how much a scanned anomaly or an active mission pays per hour of lithium production;
+ * - how much a scanned anomaly or an active mission pays per unit of lithium (and per hour of production);
  * - the lithium bar over time, with what the anomalies already under way will want when they end;
  * - the archive of the anomalies taken on (collections, fuel, battles), summed per period.
  * No DOM, no network: the readers are in data/orion.ts, the page work in modules/orion.
@@ -54,7 +54,7 @@ export const noRewards = (): Rewards => ({ metal: 0, crystal: 0, deuterium: 0, l
 // ---------- profitability ----------
 
 export interface Profit {
-  /** Ranking value: MSU per hour of lithium production (per 1M lithium without the production); -1 without a cost. */
+  /** Ranking value: MSU per unit of lithium the redemption really costs (×); -1 without a cost. */
   index: number;
   /** Lithium the redemption really costs: the cost minus the lithium it gives back. */
   net: number;
@@ -66,15 +66,17 @@ export interface Profit {
 }
 
 /**
- * The index: the rewards in MSU per hour of the player's lithium production the redemption costs.
- * The scan cost is left out: it is already paid when the results are on screen.
+ * The index: the rewards in MSU per unit of lithium the redemption costs, «×29» (Nicola, 2026-12-21: the same
+ * order as per hour of production, but a figure that does not change with the production). The hours of
+ * production the redemption takes stay apart. The scan cost is left out: it is already paid when the results
+ * are on screen.
  */
 export function profit(cost: number, rewards: Rewards, perHour: number): Profit {
   const value = msu(rewards);
   const net = cost - rewards.lithium;
   if (!cost) return { index: -1, net: 0, free: false, hours: 0, msu: value };
   if (net <= 0) return { index: 1e18 + value, net, free: true, hours: 0, msu: value };
-  return { index: perHour > 0 ? (value * perHour) / net : (value * 1e6) / net, net, free: false, hours: perHour > 0 ? net / perHour : 0, msu: value };
+  return { index: value / net, net, free: false, hours: perHour > 0 ? net / perHour : 0, msu: value };
 }
 
 // ---------- the anomalies under way (ledger) ----------
@@ -289,8 +291,6 @@ export interface Collection extends Res3 {
   /** Lithium received. */
   lithium: number;
   other: string[];
-  /** Combat: the rewards came out whole ('high') or at 37.5% ('low'), against the possible rewards. */
-  roll?: 'low' | 'high';
   /** Ships received, by id (from a reward report; older collections name them in `other`). */
   ships?: Record<string, number>;
   /**
@@ -333,9 +333,8 @@ export interface Entry {
   status: 'running' | 'collected' | 'expired';
   endedAt: number;
   collections: Collection[];
-  /** The mission's possible resource rewards in MSU (its details), and whether it is a combat one. */
-  possibleMsu?: number;
-  combat?: boolean;
+  /** Known only from the inbox (reward reports, battles): never stored, rebuilt by inferredEntries. */
+  inferred?: boolean;
 }
 
 export interface Fuel {
@@ -380,8 +379,6 @@ export interface MissionSeen {
   spawnedAt: number;
   wave: number;
   waves: number;
-  possibleMsu?: number;
-  combat?: boolean;
 }
 
 /** The missions tab: each anomaly listed written down or updated; one no longer listed is closed. */
@@ -514,8 +511,7 @@ export function settle(pending: PendingMap, archive: Archive, cards: Map<string,
     const entry = entries[id];
     if (entry) {
       const r = collectedOnly(p.rewards, p.before, card ? card.rewards : null);
-      const roll = entry.combat ? rollOf(msu(r), entry.possibleMsu ?? 0, p.waves, entry.waves) : undefined;
-      entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, note: true, ...(roll ? { roll } : {}) }] };
+      entries[id] = { ...entry, collections: [...entry.collections, { at: p.at, wave: p.wave, waves: p.waves, cost: p.cost, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, note: true }] };
     }
     changed = true;
   }
@@ -579,6 +575,42 @@ function reportEntry(located: Entry[], r: RewardReport, now: number): string {
   return matchEntry(located, r.coords, r.at, now)?.id ?? '';
 }
 
+/** Reports and battles this far apart at the same coordinates belong to different anomalies (twice matchEntry's margin, so their spans never overlap). */
+export const INFERRED_GAP = 2 * MARGIN;
+
+/**
+ * The anomalies this device never saw on the Orion page but that its inbox tells of: the reward reports and
+ * battles no archived anomaly takes, grouped by coordinates, a new one after a gap of INFERRED_GAP. Name,
+ * level, stars and type are unknown; "appeared" is the first report or battle. A battle naming the
+ * anomaly's id lends it that id, so the anomaly is the same one when the Orion page shows it later.
+ */
+export function inferredEntries(archive: Archive, now: number): Entry[] {
+  const real = Object.values(archive.entries).filter((e) => e.located);
+  const free = (coords: string, at: number) => !!coords && !matchEntry(real, coords, at, now);
+  const seeds: { at: number; coords: string; id: string; report: boolean }[] = [
+    ...Object.values(archive.rewards).filter((r) => free(r.coords, r.at)).map((r) => ({ at: r.at, coords: r.coords, id: '', report: true })),
+    ...Object.values(archive.battles).filter((b) => !archive.entries[b.entry] && free(b.coords, b.at)).map((b) => ({ at: b.at, coords: b.coords, id: b.entry, report: false })),
+  ].sort((a, b) => a.coords.localeCompare(b.coords) || a.at - b.at);
+  const groups: (typeof seeds)[] = [];
+  for (const s of seeds) {
+    const g = groups[groups.length - 1];
+    const last = g?.[g.length - 1];
+    if (g && last && last.coords === s.coords && s.at - last.at <= INFERRED_GAP) g.push(s);
+    else groups.push([s]);
+  }
+  return groups.map((g) => {
+    const first = g[0]!;
+    const last = g[g.length - 1]!;
+    const status: Entry['status'] = g.some((s) => s.report) ? 'collected' : now - last.at < INFERRED_GAP ? 'running' : 'expired';
+    return {
+      id: g.find((s) => s.id)?.id || `inbox:${first.coords}:${first.at}`,
+      name: '', coords: first.coords, level: 0, stars: 0, mode: '', kind: '',
+      spawnedAt: first.at, wave: 0, waves: 0, located: true, firstSeen: first.at, lastSeen: last.at,
+      status, endedAt: status === 'running' ? 0 : last.at, collections: [], inferred: true,
+    };
+  });
+}
+
 /** Anomalies with at least one reward report. */
 export function reportedEntries(archive: Archive, now: number): Set<string> {
   const located = Object.values(archive.entries).filter((e) => e.located);
@@ -598,8 +630,7 @@ function collectionsOf(e: Entry, reports: RewardReport[]): Collection[] {
     const note = notes.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
     if (note) used.add(note);
     const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
-    const roll = e.combat && note ? rollOf(msu(got), e.possibleMsu ?? 0, note.waves, e.waves) : undefined;
-    out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships, ...(roll ? { roll } : {}) });
+    out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships });
   }
   return out;
 }
@@ -613,22 +644,24 @@ export type OrionEvent = { at: number; entry: string } & ({ kind: 'collect'; c: 
  * out unless it carries the anomaly mission (the Orion Calculator before 1.3.2 noted flights home).
  */
 export function orionEvents(archive: Archive, home: Set<string>, now: number): OrionEvent[] {
-  const entries = Object.values(archive.entries);
-  const located = entries.filter((e) => e.located);
+  const inferred = inferredEntries(archive, now);
+  const entries = [...Object.values(archive.entries), ...inferred];
+  const located = Object.values(archive.entries).filter((e) => e.located);
+  // An archived anomaly first; else one known only from the inbox.
+  const entryAt = (coords: string, at: number) => (matchEntry(located, coords, at, now) ?? matchEntry(inferred, coords, at, now))?.id ?? '';
   const out: OrionEvent[] = [];
   const byEntry = new Map<string, RewardReport[]>();
   for (const r of Object.values(archive.rewards)) {
-    const id = reportEntry(located, r, now);
+    const id = entryAt(r.coords, r.at);
     byEntry.set(id, [...(byEntry.get(id) ?? []), r]);
   }
   for (const e of entries) for (const c of collectionsOf(e, byEntry.get(e.id) ?? [])) out.push({ kind: 'collect', at: c.at, entry: e.id, c });
-  // Reports of anomalies this device never saw: counted, under no anomaly.
-  for (const r of byEntry.get('') ?? []) out.push({ kind: 'collect', at: r.at, entry: '', c: { at: r.at, wave: 0, waves: 0, cost: 0, lithium: r.lithium, metal: r.metal, crystal: r.crystal, deuterium: r.deuterium, other: r.other, ships: r.ships } });
+  // Every report has coordinates (noteReward), so each one has its anomaly: archived, or known from the inbox.
   for (const f of archive.fuel) {
     if (f.mission !== ANOMALY_MISSION && home.has(f.coords)) continue;
-    out.push({ kind: 'fuel', at: f.at, entry: matchEntry(located, f.coords, f.at, now)?.id ?? '', deut: f.deut });
+    out.push({ kind: 'fuel', at: f.at, entry: entryAt(f.coords, f.at), deut: f.deut });
   }
-  for (const b of Object.values(archive.battles)) out.push({ kind: 'battle', at: b.at, entry: b.entry, lost: b.lost });
+  for (const b of Object.values(archive.battles)) out.push({ kind: 'battle', at: b.at, entry: archive.entries[b.entry] ? b.entry : entryAt(b.coords, b.at) || b.entry, lost: b.lost });
   return out;
 }
 
@@ -657,12 +690,9 @@ export interface OrionTotals {
   lost: Record<string, number>;
   lostN: number;
   lostMsu: number;
-  /** Combat collections whose roll is known, and the low ones among them. */
-  rolled: number;
-  lowRolls: number;
 }
 
-export const noTotals = (): OrionTotals => ({ rolled: 0, lowRolls: 0, collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
+export const noTotals = (): OrionTotals => ({ collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
 
 const unitsMsu = (units: Record<string, number>) => msu(unitsValue(Object.fromEntries(Object.entries(units).map(([k, n]) => [Number(k), n]))));
 
@@ -683,10 +713,6 @@ export function orionTotals(events: OrionEvent[], shipOf: (text: string) => { id
       t.res.crystal += c.crystal || 0;
       t.res.deuterium += c.deuterium || 0;
       t.gain += msu(c);
-      if (c.roll) {
-        t.rolled++;
-        if (c.roll === 'low') t.lowRolls++;
-      }
       for (const [id, n] of Object.entries(c.ships ?? {})) {
         t.got[id] = (t.got[id] ?? 0) + n;
         t.gotN += n;
@@ -833,6 +859,21 @@ export function learnMult(mults: Mults, name: string, mode: string, cost: number
   return true;
 }
 
+/** The most waves an anomaly has: its wave bonus is then at its highest (+17.6%). */
+export const MAX_WAVES = 10;
+
+/**
+ * The best MSU per lithium the types learned can give (Nicola, 2026-12-21: «il massimo × ottenibile teorico»): the
+ * best k, at the most waves. Level and stars do not change it. Null before any type is learned.
+ */
+export function maxRatio(mults: Mults): { x: number; name: string; mode: string } | null {
+  let best: [string, number] | null = null;
+  for (const e of Object.entries(mults)) if (e[1] > 0 && (!best || e[1] > best[1])) best = e;
+  if (!best) return null;
+  const at = best[0].lastIndexOf('|');
+  return { x: best[1] * waveBonus(MAX_WAVES), name: best[0].slice(0, at), mode: best[0].slice(at + 1) };
+}
+
 /**
  * Community figure: a ship reward is worth 0.75 of the MSU the same budget would give in resources.
  * (Another guide says 75% of the ships' build cost: the archive values ships really received at
@@ -847,14 +888,41 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
   return { budget, extra: Math.max(0, budget - msu(r)) };
 }
 
-/** Combat anomalies pay either all their rewards or 37.5% of them (deliveries always all). */
-export const LOW_ROLL = 0.375;
+/**
+ * What each type really paid per lithium (before the wave bonus), by "name|mode": the resources and the ships at
+ * their build cost of the waves whose ships were read from a reward report. It values the cards no budget can,
+ * those that give only ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21).
+ */
+export function paidRates(archive: Archive, now: number): Record<string, { k: number; n: number }> {
+  const sum: Record<string, { v: number; c: number; n: number }> = {};
+  // The claims joined to their reward reports, as the journal counts them: the ships are in the reports (issue 384).
+  for (const ev of orionEvents(archive, new Set(), now)) {
+    const e = archive.entries[ev.entry];
+    if (ev.kind !== 'collect' || !e?.name || !ev.c.ships || !ev.c.cost) continue;
+    const x = (sum[multKey(e.name, e.mode)] ??= { v: 0, c: 0, n: 0 });
+    x.v += msu(ev.c) + unitsMsu(ev.c.ships);
+    x.c += ev.c.cost * waveBonus(e.waves);
+    x.n++;
+  }
+  return Object.fromEntries(Object.entries(sum).map(([key, x]) => [key, { k: x.v / x.c, n: x.n }]));
+}
 
-/** A collection against what its waves should have paid: 'low' near 37.5%, 'high' near 100%. */
-export function rollOf(collectedMsu: number, possibleMsu: number, waves: number, totalWaves: number): 'low' | 'high' | undefined {
-  if (!possibleMsu || !waves || !totalWaves || !collectedMsu) return undefined;
-  const ratio = collectedMsu / ((possibleMsu * waves) / totalWaves);
-  return ratio < 0.6 ? 'low' : ratio > 0.8 ? 'high' : undefined;
+/**
+ * A mission's value from what its done waves left to collect: the resources and the ships named on the
+ * card (at their build cost, as the archive counts ships received), for the lithium they cost now; the
+ * whole mission carried at the same MSU per lithium (`wholeCost` 0 or not above `nowCost`: what is
+ * waiting is the whole). Null when nothing waiting has a cost or a value.
+ */
+export function fromWaves(now: Rewards, nowCost: number, wholeCost: number, shipOf: (text: string) => { id: number; n: number } | null): { now: number; whole: number } | null {
+  if (!nowCost) return null;
+  const units: Record<number, number> = {};
+  for (const text of now.other) {
+    const s = shipOf(text);
+    if (s) units[s.id] = (units[s.id] ?? 0) + s.n;
+  }
+  const value = msu(now) + msu(unitsValue(units));
+  if (!value) return null;
+  return { now: value, whole: wholeCost > nowCost ? (value * wholeCost) / nowCost : value };
 }
 
 /** Lithium per hour of an anomaly scanner at `level` while converting: floor(15.36 × L × 1.1^L × economy speed). */
@@ -880,26 +948,33 @@ export const shipsFor = (capacity: number, perShip: number): number => (perShip 
 // ---------- ranking: what the player prefers ----------
 
 export const SORT_KEY = 'orion.sort';
-/** lithium: MSU per hour of lithium production (the default); mission: MSU per hour of mission; else that reward per hour of lithium. */
-export type SortBy = 'lithium' | 'mission' | 'metal' | 'crystal' | 'deuterium' | RewardKind;
-export const SORTS: readonly SortBy[] = ['lithium', 'mission', 'metal', 'crystal', 'deuterium', 'ships', 'artifacts', 'experience'];
+/** Future's figures hidden on the Orion pages: the lithium box down to its head line, the cards as the game draws them
+ * (Nicola, 2026-12-09: they filled the page when he only wanted to see the missions). */
+export const FOLD_KEY = 'orion.folded';
+/**
+ * lithium: MSU per lithium (the default); hour: MSU per hour of the mission (back 2026-12-21, scanner only); rarity: the
+ * rarest type first (data/orion-rarity.ts); else that reward per lithium. A saved 'mission' (its old name) falls back to lithium.
+ */
+export type SortBy = 'lithium' | 'hour' | 'rarity' | 'metal' | 'crystal' | 'deuterium' | RewardKind;
+export const SORTS: readonly SortBy[] = ['lithium', 'hour', 'rarity', 'metal', 'crystal', 'deuterium', 'ships', 'artifacts', 'experience'];
 export const sortOf = (v: unknown): SortBy => (SORTS.includes(v as SortBy) ? (v as SortBy) : 'lithium');
 
 /** How much of one kind a list of rewards holds (a range counts as its middle). */
-export const amountOf = (r: Rewards, k: Exclude<SortBy, 'lithium' | 'mission'>): number => (k === 'metal' || k === 'crystal' || k === 'deuterium' ? r[k] : spanMid(r[k]));
+export const amountOf = (r: Rewards, k: Exclude<SortBy, 'lithium' | 'hour' | 'rarity'>): number => (k === 'metal' || k === 'crystal' || k === 'deuterium' ? r[k] : spanMid(r[k]));
 
 /**
- * The figure a card is ranked by, null when it has none (no such reward, no length, no cost): those go
- * after the others. A kind is ranked like the main index: per hour of lithium production the redemption
- * costs (per 1M lithium without production); one whose lithium back covers the cost comes first.
+ * The figure a card is ranked by, null when it has none (no such reward, no cost, a type of unknown rarity, no
+ * length): those go after the others. A kind is ranked like the main index, per unit of lithium the redemption
+ * costs; one whose lithium back covers the cost comes first. `hour`: MSU per hour of the mission (`hours` long).
  */
-export function rankMetric(by: SortBy, p: Profit, r: Rewards, perHour: number, missionHours: number): number | null {
+export function rankMetric(by: SortBy, p: Profit, r: Rewards, oneIn: number | null, hours = 0): number | null {
   if (by === 'lithium') return p.index >= 0 ? p.index : null;
-  if (by === 'mission') return missionHours > 0 && p.msu > 0 ? p.msu / missionHours : null;
+  if (by === 'rarity') return oneIn;
+  if (by === 'hour') return hours > 0 && p.msu ? p.msu / hours : null;
   const amount = amountOf(r, by);
   if (!amount || p.index < 0) return null;
   if (p.free) return 1e18 + amount;
-  return perHour > 0 ? (amount * perHour) / p.net : (amount * 1e6) / p.net;
+  return amount / p.net;
 }
 
 /** Best first: the cards with the figure, highest first; the rest after, by the main index. */

@@ -17,6 +17,7 @@
 - `docs/API-NOTES.md` — game endpoints and their limits
 - `docs/HANDOFF.md` — project state, decisions, what is missing
 - `docs/PUBLISHING.md` — public name, gray areas to approve, §7 self-audit, toleration request draft
+- `docs/RELEASE.md` — bringing `fixes` to main: decisions, manual test list (PC and phone), release notes
 
 ---
 

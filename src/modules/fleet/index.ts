@@ -19,70 +19,20 @@
  * target itself when page 2 opens. See ./repeat.ts for the "Ripeti" precedent (OGLight).
  */
 import { resToken } from '../../core/res-icons';
-import { icon } from '../../core/icons';
 import { groupInt, groupWhileTyping, formatUnits } from '../../core/format';
-import { WINDOW_SHEET } from '../../core/sheet';
 import { PLAN_KEY, QUEUED_KEY, reservedFor, SENT_KEY, type Plan, type Queued, type Shipment } from '../../engines/planner';
 import { expeditionItemBoost, ITEMS_KEY, LF_BONUS_KEY, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import type { Store } from '../../core/storage';
 import { ARCHIVE_KEY, loadArchive, noteFuel, type Archive } from '../../engines/orion';
-import {
-  CARGO_SHIPS,
-  activeProfile,
-  copySections,
-  RESERVE_USES,
-  ignoreKey,
-  reserveFor,
-  sameSection,
-  sectionEmpty,
-  settingsFrom,
-  parseAmount,
-  parseCoords,
-  PROFILES_KEY,
-  profileFor,
-  SETTINGS_KEY,
-  LAST_FLEET_KEY,
-  DELIVERY_KEY,
-  type Delivery,
-  type LastFleet,
-  type FleetProfile,
-  type Reserve,
-  type ReserveSection,
-  type ReserveUse,
-  roundSkips,
-  SKIP_USES,
-  type SkipUse,
-  type FleetSettings,
-  type FleetsaveProfile,
-  type ResourcePick,
-  type SendTarget,
-  pickedLoad,
-  cargoMix,
-  resolveSend,
-  EXPEDITION_MAX_KEY,
-  type ExpeditionMaxSeen,
-  freeExpeditionSlots,
-  nearestSpeed,
-  speedSteps,
-  DEPLOY_MISSION,
-  FLEETSAVE_MISSIONS,
-  fleetsaveType,
-  HOLD_HOURS,
-  HOLD_MISSION,
-  parseSystem,
-  resolveTarget,
-  systemText,
-} from '../../engines/fleet';
-import { bodyPicker, type PickBody } from '../../core/body-picker';
+import { CARGO_SHIPS, activeProfile, reserveFor, parseAmount, parseCoords, profileFor, SETTINGS_KEY, LAST_FLEET_KEY, DELIVERY_KEY, type Delivery, type LastFleet, type Reserve, roundSkips, SKIP_USES, type SkipUse, type FleetSettings, type ResourcePick, type SendTarget, pickedLoad, cargoMix, resolveSend, EXPEDITION_MAX_KEY, type ExpeditionMaxSeen, freeExpeditionSlots, expeditionShare, expeditionShortfall, expeditionTarget, EXPEDITION_SHIPS, liveFleetsave } from '../../engines/fleet';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { applyPageResources, leftAfterSend } from '../../engines/resources';
 import { applyPageShips, shipsAfterSend } from '../../engines/account';
-import { FLEET_PAGE_SHIPS, originCoords, readShipSlots } from '../../data/fleet-page';
+import { originCoords, readShipSlots } from '../../data/fleet-page';
 import { idFromLink } from '../../data/planet-list';
-import { techName, TECH_NAMES_KEY, type TechNames } from '../../data/tech-names';
-import { getDispatcher, halfSpeedSteps, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, whenDispatcherReady, type FleetDispatcher } from '../../data/fleet-dispatcher';
+import { getDispatcher, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, travelOffered, whenDispatcherReady, type FleetDispatcher, type ShipsInfo } from '../../data/fleet-dispatcher';
 import {
   prepareLast,
   snapshotFleet,
@@ -110,34 +60,11 @@ import { helpButton } from '../../core/tour';
 export { RULES_CSS } from './style';
 import { keyLabel, keymap, registerActions, setTouchNote } from '../shortcuts';
 import { iconSvg, type IconName } from './icons';
-import { SHIP_ICONS } from '../../data/ship-icons';
-
-export interface FleetBody {
-  planetId: number | null;
-  moonId: number | null;
-  name: string;
-  /** "g:s:p" */
-  coords: string;
-}
-
-export interface FleetOptions {
-  doc: Document;
-  store: Store;
-  bodyId: number;
-  bodies: FleetBody[];
-  t: (key: string, vars?: Record<string, string | number>) => string;
-  locale: string;
-  /** Server clock minus this computer's, in ms, read when the page loaded (ACS timings). */
-  offset?: number;
-  /** Current URL, and how to open another one (overridable in tests). */
-  href?: string;
-  navigate?: (url: string) => void;
-  /** Opens Future's settings: on the fleet section, on this body's reserves ('bodies') or on its fleetsave. */
-  onOpenSettings?: (section?: 'fleet' | 'bodies' | 'fleetsave') => void;
-  /** The «?» beside each zone's name: what that zone does (modules/guide). */
-  onHelp?: (zone: 'mission' | 'dest' | 'reserves' | 'round') => void;
-}
-
+import { SHIP_ICONS, shipName } from '../../data/ship-icons';
+import { button, el, isMoon, isolate, loadProfiles, loadSettings, saveTarget, shortLabel, type FleetBody, type FleetOptions } from './common';
+// Moved out of this file: re-exported so its users (settings, main, tests) import as before.
+export { loadProfiles, loadSettings, type FleetBody, type FleetOptions } from './common';
+export { bodyRulesPanel, type BodyRulesOptions, type RulesKind } from './rules';
 const STYLE_ID = 'fut-fleet-style';
 /** Per page: the round in progress, the options, and the speed (%) Future's last preparation set here. */
 const pageState = new WeakMap<
@@ -153,13 +80,6 @@ const pageState = new WeakMap<
 const REPEATABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave', 'plan'];
 /** Rounds that offer "Salta" (nothing worth moving here: on to the next body). */
 const SKIPPABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave'];
-
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className = '', text?: string) {
-  const node = doc.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 /** Sets a game input the way typing does, so the game's own handlers pick it up. */
 export function typeInto(input: HTMLInputElement, value: number | string): void {
@@ -185,62 +105,9 @@ export function enableOriginAutofill(doc: Document): void {
   });
 }
 
-export function loadProfiles(store: Store): Record<string, FleetProfile> {
-  return store.get<Record<string, FleetProfile>>(PROFILES_KEY, {});
-}
 
-export function loadSettings(store: Store): FleetSettings {
-  return settingsFrom(store.get<Partial<FleetSettings>>(SETTINGS_KEY, {}));
-}
 
-function button(doc: Document, text: string, onClick: () => void, cls = '', title = ''): HTMLButtonElement {
-  const b = el(doc, 'button', `fut-fbtn ${cls}`.trim(), text);
-  b.type = 'button';
-  if (title) b.title = title;
-  b.addEventListener('click', (e) => {
-    e.preventDefault();
-    onClick();
-  });
-  return b;
-}
 
-/** Our fields must not feed the game's keyboard shortcuts nor get browser autofill. */
-function isolate(input: HTMLInputElement | HTMLSelectElement): void {
-  input.setAttribute('autocomplete', 'off');
-  input.addEventListener('keydown', (e) => e.stopPropagation());
-  input.addEventListener('keyup', (e) => e.stopPropagation());
-  input.addEventListener('keypress', (e) => e.stopPropagation());
-}
-
-/** A number field; with a locale, amounts show their thousands grouped (5.000, 700.000.000). */
-function numberField(doc: Document, label: string, value: number | string | null, placeholder = '', locale?: string): [HTMLLabelElement, HTMLInputElement] {
-  const wrap = el(doc, 'label', 'fut-ffield');
-  wrap.append(el(doc, 'span', '', label));
-  const input = el(doc, 'input');
-  input.type = 'text';
-  input.inputMode = 'numeric';
-  input.placeholder = placeholder;
-  input.value = value ? (locale && typeof value === 'number' ? groupInt(value, locale) : String(value)) : '';
-  isolate(input);
-  if (locale) groupWhileTyping(input, locale);
-  wrap.append(input);
-  return [wrap, input];
-}
-
-function selectField(doc: Document, label: string, options: [string, string][], value: string): [HTMLLabelElement, HTMLSelectElement] {
-  const wrap = el(doc, 'label', 'fut-ffield');
-  wrap.append(el(doc, 'span', '', label));
-  const sel = el(doc, 'select');
-  for (const [v, text] of options) {
-    const opt = el(doc, 'option', '', text);
-    opt.value = v;
-    opt.selected = v === value;
-    sel.append(opt);
-  }
-  isolate(sel);
-  wrap.append(sel);
-  return [wrap, sel];
-}
 
 /* ------------------------------------------------------------------ */
 /* Bodies                                                              */
@@ -264,467 +131,7 @@ function twinTarget(bodies: FleetBody[], id: number): SendTarget | null {
   return t ? { galaxy: t.galaxy, system: t.system, position: t.position, type: b?.moonId === twin ? 3 : 1 } : null;
 }
 
-function isMoon(bodies: FleetBody[], id: number): boolean {
-  return bodies.some((b) => b.moonId === id);
-}
 
-function sameTypeIds(bodies: FleetBody[], id: number): number[] {
-  const moon = isMoon(bodies, id);
-  return bodies.map((b) => (moon ? b.moonId : b.planetId)).filter((x): x is number => x !== null);
-}
-
-function bodyLabel(o: FleetOptions, id: number): string {
-  const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
-  if (!b) return String(id);
-  return `${b.name} [${b.coords}]${b.moonId === id ? ` · ${o.t('fleet.typeMoon')}` : ''}`;
-}
-
-/* ------------------------------------------------------------------ */
-/* Panels                                                              */
-/* ------------------------------------------------------------------ */
-
-/** One number per ship type, for a ships rule. */
-function shipFields(o: FleetOptions, ships: Record<string, number>): { el: HTMLElement; read: () => Record<string, number> } {
-  const grid = el(o.doc, 'div', 'fut-fgrid');
-  const inputs: [string, HTMLInputElement][] = [];
-  // Every ship type, not only those on this body: the rule can be copied to other bodies. Away from the
-  // fleet page (the settings window opens anywhere) the same list, named as the game names them.
-  for (const [id, name] of shipNames(o)) {
-    const [wrap, input] = numberField(o.doc, name, ships[id] ?? null, '0', o.locale);
-    grid.append(wrap);
-    inputs.push([id, input]);
-  }
-  if (!inputs.length) grid.append(el(o.doc, 'span', 'fut-fnote', o.t('fleet.noShips')));
-  return {
-    el: grid,
-    read: () => {
-      const out: Record<string, number> = {};
-      for (const [id, input] of inputs) {
-        const n = parseAmount(input.value);
-        if (n > 0) out[id] = n;
-      }
-      return out;
-    },
-  };
-}
-
-/** Metal, crystal, deuterium to keep. */
-function resourceFields(o: FleetOptions, res: Reserve['resources']): { el: HTMLElement; read: () => Reserve['resources'] } {
-  const grid = el(o.doc, 'div', 'fut-fgrid');
-  const inputs = (['metal', 'crystal', 'deuterium'] as const).map((k) => {
-    const [wrap, input] = numberField(o.doc, o.t(`res.${k}`), res[k] || null, '0', o.locale);
-    grid.append(wrap);
-    return [k, input] as const;
-  });
-  return {
-    el: grid,
-    read: () => {
-      const out = { metal: 0, crystal: 0, deuterium: 0 };
-      for (const [k, input] of inputs) out[k] = parseAmount(input.value);
-      return out;
-    },
-  };
-}
-
-/** Short name of a body for the lists: "Colonia" or "Colonia ☾". */
-function shortName(o: FleetOptions, id: number): string {
-  const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
-  return b ? `${b.name}${b.moonId === id ? ' ☾' : ''}` : String(id);
-}
-
-/**
- * Where a body's fleetsave goes, as it sends it: an empty galaxy or system is that body's own, «+1» / «-1»
- * counted from it, inside the universe's systems (round or not, from the public API or the page).
- */
-function saveTarget(o: Pick<FleetOptions, 'doc' | 'store' | 'bodies'>, save: FleetsaveProfile, id: number | null): string {
-  const c = parseCoords(o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? '');
-  if (!c) return `${save.galaxy ?? '·'}:${save.system ?? (systemText(save) || '·')}:${save.position}`;
-  const u = universeOf(o.doc, o.store.get<ServerData | null>(SERVER_DATA_KEY, null));
-  const r = resolveTarget(save, { galaxy: c[0], system: c[1] }, { systems: u.systems, donut: u.donutSystem });
-  return `${r.galaxy}:${r.system}:${r.position}`;
-}
-
-const SWITCH: Partial<Record<ReserveSection, 'shipsOn' | 'resourcesOn' | 'gateOn'>> = { ships: 'shipsOn', resources: 'resourcesOn', gate: 'gateOn' };
-
-/** The name of a rule, as the column heads and the boxes show it. */
-function ruleName(t: FleetOptions['t'], section: ReserveSection): string {
-  return t(section === 'fleetsave' ? 'fleet.fleetsave' : `fleet.rule.${section}`);
-}
-
-/** Every ship type by id, named as the fleet page or the game names them (also away from the fleet page). */
-function shipNames(o: Pick<FleetOptions, 'doc' | 'store' | 'locale'>): [string, string][] {
-  const onPage = readShipSlots(o.doc);
-  if (onPage.length) return onPage.map((s) => [s.id, s.name]);
-  const info = o.store.get<Record<string, { name: string }>>(SHIPS_INFO_KEY, {});
-  const learned = o.store.get<TechNames>(TECH_NAMES_KEY, {});
-  return FLEET_PAGE_SHIPS.map((id) => [String(id), info[id]?.name || techName(Number(id), o.locale, learned)]);
-}
-
-/**
- * What a rule of a body keeps, in a few words: the ships one by one, the resources by kind, the fleetsave's
- * target; "Vuota" when it keeps nothing. `brief`: the ships as one total (the list of every body).
- */
-function ruleText(o: FleetOptions, p: Required<FleetProfile>, id: number, section: ReserveSection, brief = false): string {
-  const { t, locale } = o;
-  if (sectionEmpty(p, section)) return t('fleet.rule.empty');
-  const ships = (list: Record<string, number>) => {
-    if (brief) return formatUnits(Object.values(list).reduce((a, n) => a + n, 0), locale);
-    const names = new Map(shipNames(o));
-    return Object.entries(list)
-      .filter(([, n]) => n > 0)
-      .map(([sid, n]) => `${names.get(sid) ?? `#${sid}`} ${formatUnits(n, locale)}`)
-      .join(', ');
-  };
-  switch (section) {
-    case 'ships':
-      return ships(p.reserve.ships);
-    case 'gate':
-      return ships(p.gate);
-    case 'resources': {
-      const r = p.reserve.resources;
-      if (brief) return formatUnits(r.metal + r.crystal + r.deuterium, locale);
-      return (['metal', 'crystal', 'deuterium'] as const)
-        .filter((k) => r[k] > 0)
-        .map((k) => `${t(`res.short.${k}`)} ${formatUnits(r[k], locale)}`)
-        .join(' · ');
-    }
-    case 'fleetsave': {
-      if (!p.save) return t('fleet.rule.saveReserveOnly');
-      return `${saveTarget(o, p.save, id)} ${t(`mission.${p.save.mission}`)}`;
-    }
-  }
-}
-
-/**
- * Whether the same rule is set on other bodies too or only on this one; "spenta per tutti i corpi" in
- * front when its switch (one for every body, at the top of the Riserve tab) is off.
- */
-function ruleBadge(o: FleetOptions, section: ReserveSection): HTMLElement {
-  const { doc, t } = o;
-  const profiles = loadProfiles(o.store);
-  const settings = loadSettings(o.store);
-  const key = SWITCH[section];
-  const badge = el(doc, 'span', 'fut-fbadge');
-  if (sectionEmpty(profileFor(profiles, o.bodyId), section)) {
-    badge.classList.add('empty');
-    badge.textContent = t('fleet.rule.empty');
-    return badge;
-  }
-  const on = key ? settings[key] : true;
-  badge.classList.add(on ? 'on' : 'off');
-  const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x): x is number => x !== null);
-  const same = sameSection(profiles, o.bodyId, ids, section);
-  const names = same.map((id) => shortName(o, id));
-  const where = same.length
-    ? t('fleet.rule.alsoOn', { list: names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '') })
-    : t('fleet.rule.onlyHere');
-  badge.textContent = on ? where : `${t('fleet.rule.offAll')} · ${where}`;
-  badge.title = same.length ? `${t('fleet.rule.sameTitle')}\n${names.join('\n')}` : t('fleet.rule.onlyHereTitle');
-  return badge;
-}
-
-/**
- * A box for one rule: title, where it stands and its own "Copia su…" always in sight; the hint and the
- * fields fold away, open when the rule holds something. The copy opens under the fields (`picker`).
- */
-function ruleBox(o: FleetOptions, section: ReserveSection, hint: string, fields: HTMLElement[], picker: (done: () => void) => HTMLElement): HTMLDetailsElement {
-  const { doc, t } = o;
-  const title = ruleName(t, section);
-  const box = el(doc, 'details', 'fut-freserve');
-  box.dataset.section = section;
-  box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section);
-  const head = el(doc, 'summary', 'fut-frulehead');
-  const mark = el(doc, 'span', 'fut-fruleico');
-  mark.innerHTML = iconSvg(section, 18);
-  const inner = el(doc, 'div', 'fut-frulebody');
-  const copy = el(doc, 'button', 'fut-fbtn fut-fcopyopen', t('fleet.copyTo'));
-  copy.type = 'button';
-  copy.setAttribute('aria-expanded', 'false');
-  copy.setAttribute('aria-label', `${t('fleet.copyTo')} ${title}`);
-  const close = () => {
-    inner.querySelector('.fut-fcopy')?.remove();
-    copy.setAttribute('aria-expanded', 'false');
-  };
-  copy.addEventListener('click', (e) => {
-    // Inside the <summary>: the click must not fold the box.
-    e.preventDefault();
-    e.stopPropagation();
-    if (inner.querySelector('.fut-fcopy')) return close();
-    box.open = true;
-    const p = picker(() => {
-      close();
-      head.querySelector('.fut-fbadge')?.replaceWith(ruleBadge(o, section));
-      copy.focus();
-    });
-    inner.append(p);
-    copy.setAttribute('aria-expanded', 'true');
-    // It opens under the fields, often below the screen on a phone: bring it in sight.
-    p.scrollIntoView?.({ block: 'nearest' });
-    // Focus moves in only from the keyboard: after a mouse click the ring on «Tutti i pianeti» read as already chosen.
-    if (e.detail === 0) p.querySelector<HTMLElement>('button')?.focus();
-  });
-  head.append(iconEl(doc), mark, el(doc, 'h5', '', title), ruleBadge(o, section), copy);
-  inner.append(el(doc, 'p', 'fut-fnote', hint), ...fields);
-  box.append(head, inner);
-  return box;
-}
-
-/** The fold arrow of a rule box. */
-function iconEl(doc: Document): HTMLElement {
-  const span = el(doc, 'span', 'fold');
-  span.innerHTML = iconSvg('caret', 14);
-  return span;
-}
-
-/** The saved/copied line above an editor, when it sits in the rules panel. */
-function statusOf(panel: HTMLElement): HTMLElement | null {
-  return panel.closest('.fut-frules-panel')?.querySelector<HTMLElement>('.fut-fsaved') ?? null;
-}
-
-/** Which rules a settings tab edits: the reserves (Riserve) or the fleetsave (its own tab, Nicola 2026-12-07). */
-export type RulesKind = 'reserves' | 'fleetsave';
-
-/**
- * The editor of one body, for one tab: the reserves (ships, resources, jump gate) or the fleetsave (target
- * and what it leaves home). Each saves only its own part of the body's profile, read fresh, so the two tabs
- * never undo each other's values.
- */
-function reserveEditor(o: FleetOptions, onSaved: (msg: string) => void, kind: RulesKind = 'reserves'): HTMLElement {
-  const { doc, t } = o;
-  const profile = profileFor(loadProfiles(o.store), o.bodyId);
-  const moon = isMoon(o.bodies, o.bodyId);
-  const panel = el(doc, 'div', 'fut-feditor');
-  // As every choice in the settings window: saved as soon as a field is left, nothing to lose on the way out.
-  const keep = (read: () => Partial<FleetProfile>) => {
-    function store() {
-      const all = loadProfiles(o.store);
-      all[String(o.bodyId)] = { ...profileFor(all, o.bodyId), ...read() };
-      o.store.set(PROFILES_KEY, all);
-    }
-    panel.addEventListener('change', (e) => {
-      if ((e.target as Element).closest('.fut-fcopy')) return;
-      store();
-      onSaved('');
-      statusOf(panel)?.replaceChildren(doc.createTextNode(t('fleet.saved')));
-    });
-    return store;
-  };
-  // Each rule copies on its own; what was typed is saved first.
-  const copyOf = (section: ReserveSection, store: () => void) => (done: () => void) =>
-    copyPicker(o, section, store, (ids) => {
-      o.store.set(PROFILES_KEY, copySections(loadProfiles(o.store), o.bodyId, ids, [section]));
-      onSaved(t('fleet.copied', { count: ids.length }));
-      done();
-    });
-
-  if (kind === 'reserves') {
-    // Ships and resources are separate rules: either can be switched off alone (at the top of the tab).
-    const ships = shipFields(o, profile.reserve.ships);
-    const res = resourceFields(o, profile.reserve.resources);
-    // The jump gate only exists on moons.
-    const gate = moon ? shipFields(o, profile.gate) : null;
-    const store = keep(() => ({ reserve: { ships: ships.read(), resources: res.read() }, ...(gate ? { gate: gate.read() } : {}) }));
-    panel.append(ruleBox(o, 'ships', t('fleet.rule.shipsHint'), [ships.el], copyOf('ships', store)));
-    panel.append(ruleBox(o, 'resources', t('fleet.rule.resourcesHint'), [res.el], copyOf('resources', store)));
-    if (gate) panel.append(ruleBox(o, 'gate', t('fleet.rule.gateHint'), [gate.el], copyOf('gate', store)));
-    return panel;
-  }
-
-  // Fleetsave: the mission first (it sets what the rest means), then the target, plus its own ships and
-  // resources to keep; no switch, it ignores the others. Nicola, 2026-12-07.
-  const saveGrid = el(doc, 'div', 'fut-fgrid wide');
-  const saved = profile.save;
-  // The edited body's own coordinates (the settings window opens anywhere, not only on that body).
-  const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(':').map(Number);
-  const origin = own && own.length === 3 ? { galaxy: own[0]!, system: own[1]! } : originCoords(doc);
-  // A body saved with a mission no longer offered keeps it, as its own last option.
-  const missions = saved && !FLEETSAVE_MISSIONS.includes(saved.mission) ? [...FLEETSAVE_MISSIONS, saved.mission] : FLEETSAVE_MISSIONS;
-  const [misWrap, misSel] = selectField(doc, t('fleet.mission'), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? 6));
-  const [gWrap, gIn] = numberField(doc, t('fleet.galaxy'), saved?.galaxy ?? null, origin ? String(origin.galaxy) : '');
-  const [sWrap, sIn] = numberField(doc, t('fleet.system'), systemText(saved), origin ? String(origin.system) : '');
-  // «+1» and «-1» too: the phone's number pad has no signs.
-  sIn.inputMode = 'text';
-  const [pWrap, pIn] = numberField(doc, t('fleet.position'), saved?.position ?? null, '16');
-  const [typeWrap, typeSel] = selectField(
-    doc,
-    t('fleet.type'),
-    [['1', t('fleet.typePlanet')], ['3', t('fleet.typeMoon')], ['2', t('fleet.typeDebris')]],
-    String(saved?.type ?? 1),
-  );
-  const [holdWrap, holdSel] = selectField(doc, t('fleet.save.hold'), HOLD_HOURS.map((h) => [String(h), t('fleet.save.hours', { n: h })]), String(saved?.hold ?? 0));
-  // Steps of 5 % for the General, as the game's own speed bar.
-  const half = halfSpeedSteps(doc, getDispatcher());
-  const [spdWrap, spdSel] = selectField(
-    doc,
-    t('fleet.speed'),
-    speedSteps(half).map((v) => [String(v), `${v}%`]),
-    String(nearestSpeed(saved?.speed ?? 10, half)),
-  );
-  // Schieramento goes to one of the player's own bodies: a picker fills the coordinates (the body edited is not offered).
-  const mine: PickBody[] = o.bodies.flatMap((b) => [
-    ...(b.planetId !== null ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : []),
-    ...(b.moonId !== null ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []),
-  ]);
-  const pickWrap = el(doc, 'div', 'fut-ffield fut-fpickto');
-  const drawPicker = () => {
-    const g = parseAmount(gIn.value), sys = parseSystem(sIn.value), pos = parseAmount(pIn.value), moonPicked = typeSel.value === '3';
-    const current = mine.find((b) => {
-      const c = parseCoords(b.coords);
-      return c && c[0] === g && sys?.system === c[1] && c[2] === pos && b.moon === moonPicked;
-    });
-    const picker = bodyPicker(doc, {
-      bodies: mine,
-      current: current?.id ?? null,
-      enabled: new Set(mine.map((b) => b.id).filter((id) => id !== o.bodyId)),
-      moonWord: t('fleet.typeMoon'),
-      label: t('fleet.save.pickOwn'),
-      // The button sits at the right edge of the row: its list lines up there, inside the box.
-      onPick: (id) => {
-        const b = mine.find((x) => x.id === id);
-        const c = b && parseCoords(b.coords);
-        if (!b || !c) return;
-        gIn.value = String(c[0]);
-        sIn.value = String(c[1]);
-        pIn.value = String(c[2]);
-        typeSel.value = b.moon ? '3' : '1';
-        // Saved as any field left by hand.
-        gIn.dispatchEvent(new Event('change', { bubbles: true }));
-        drawPicker();
-      },
-    });
-    pickWrap.replaceChildren(el(doc, 'span', '', t('fleet.save.pickOwn')), picker);
-  };
-  // What each mission asks: the hours for Stazionamento, the own bodies for Schieramento.
-  const showFor = (mission: number) => {
-    holdWrap.hidden = mission !== HOLD_MISSION;
-    pickWrap.hidden = mission !== DEPLOY_MISSION;
-    if (mission === DEPLOY_MISSION) drawPicker();
-  };
-  misSel.addEventListener('change', () => {
-    const m = Number(misSel.value);
-    // The usual target of the mission, chosen by the player's change only: a saved type stays as it is on opening.
-    if (m !== DEPLOY_MISSION) typeSel.value = String(fleetsaveType(m));
-    showFor(m);
-  });
-  sIn.addEventListener('input', () => sIn.toggleAttribute('aria-invalid', parseSystem(sIn.value) === null));
-  showFor(Number(misSel.value));
-  saveGrid.append(misWrap, pickWrap, gWrap, sWrap, pWrap, typeWrap, holdWrap, spdWrap);
-  const saveShips = shipFields(o, profile.saveReserve.ships);
-  const saveRes = resourceFields(o, profile.saveReserve.resources);
-  const store = keep(() => {
-    const position = parseAmount(pIn.value);
-    // A system that does not read («1a»): the one saved stays until it is put right.
-    const now = profileFor(loadProfiles(o.store), o.bodyId).save;
-    const sys = parseSystem(sIn.value) ?? { system: now?.system ?? null, delta: now?.systemDelta ?? 0 };
-    const mission = Number(misSel.value);
-    const hold = mission === HOLD_MISSION ? Number(holdSel.value) : 0;
-    // Optional parts only when they say something: two equal fleetsaves stay equal (badges, «Copia su…»).
-    const save: FleetsaveProfile | null =
-      position >= 1 && position <= 17
-        ? {
-            galaxy: parseAmount(gIn.value) || null,
-            system: sys.system,
-            ...(sys.system === null && sys.delta ? { systemDelta: sys.delta } : {}),
-            position,
-            type: Number(typeSel.value) as 1 | 2 | 3,
-            mission,
-            speed: Number(spdSel.value),
-            ...(hold ? { hold } : {}),
-          }
-        : null;
-    return { saveReserve: { ships: saveShips.read(), resources: saveRes.read() }, save };
-  });
-  const box = ruleBox(o, 'fleetsave', t('fleet.fleetsaveHint'), [
-    saveGrid,
-    el(doc, 'h6', '', t('fleet.rule.saveShips')),
-    saveShips.el,
-    el(doc, 'h6', '', t('fleet.rule.saveResources')),
-    saveRes.el,
-  ], copyOf('fleetsave', store));
-  // The tab's only box: open even while empty, the fields are what the player came for.
-  box.open = true;
-  panel.append(box);
-  return panel;
-}
-
-/**
- * "Copia su…" of one rule: every other body (moons only for the jump gate) with what that rule keeps there
- * now (empty, the same as here, or its own values), quick picks, and a button that says how many change.
- * Nothing is picked to start with. Copying an empty rule clears it on the bodies picked.
- */
-function copyPicker(o: FleetOptions, section: ReserveSection, save: () => void, onCopy: (ids: number[]) => void): HTMLElement {
-  const { doc, t } = o;
-  // What was typed here and not left yet counts: the picker shows the rule as it will be copied.
-  save();
-  const profiles = loadProfiles(o.store);
-  const src = profileFor(profiles, o.bodyId);
-  const empty = sectionEmpty(src, section);
-  const box = el(doc, 'div', 'fut-fcopy');
-  box.setAttribute('role', 'group');
-  const rule = ruleName(t, section);
-  box.setAttribute('aria-label', t('fleet.copy.title', { rule, body: shortName(o, o.bodyId) }));
-  box.append(el(doc, 'h6', '', t('fleet.copy.title', { rule, body: shortName(o, o.bodyId) })));
-  box.append(el(doc, 'p', 'fut-fcopysrc', empty ? t('fleet.copy.srcEmpty') : ruleText(o, src, o.bodyId, section)));
-  // A target written out sends every body to the same place; an empty one is each body's own.
-  if (section === 'fleetsave' && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el(doc, 'p', 'fut-fnote warn', t('fleet.copy.saveWarn')));
-
-  const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x): x is number => x !== null && x !== o.bodyId);
-  const same = new Set(sameSection(profiles, o.bodyId, ids, section));
-  const rows: { id: number; moon: boolean; empty: boolean; input: HTMLInputElement }[] = [];
-  const list = (moon: boolean) => {
-    const wrap = el(doc, 'div', 'fut-fcopylist');
-    for (const id of ids.filter((x) => isMoon(o.bodies, x) === moon)) {
-      if (section === 'gate' && !moon) continue;
-      const p = profileFor(profiles, id);
-      const isEmpty = sectionEmpty(p, section);
-      const label = el(doc, 'label', 'fut-fcopyrow');
-      const input = el(doc, 'input');
-      input.type = 'checkbox';
-      const name = el(doc, 'span', 'nm');
-      name.append(el(doc, 'b', '', shortName(o, id)), el(doc, 'small', '', o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ''));
-      const now = el(doc, 'span', `now${same.has(id) ? ' same' : isEmpty ? ' unset' : ''}`, same.has(id) ? t('fleet.copy.same') : ruleText(o, p, id, section));
-      // A long list of ships is cut on one line: the whole of it on hover.
-      now.title = ruleText(o, p, id, section);
-      label.append(input, name, now);
-      wrap.append(label);
-      rows.push({ id, moon, empty: isEmpty, input });
-    }
-    return wrap;
-  };
-  const planets = list(false);
-  const moons = list(true);
-  const go = el(doc, 'button', 'fut-fbtn primary');
-  go.type = 'button';
-  const count = () => {
-    const n = rows.filter((r) => r.input.checked).length;
-    go.disabled = n === 0;
-    go.textContent = t(empty ? 'fleet.copy.clear' : 'fleet.copy.go', { n });
-  };
-  const pick = (which: (r: (typeof rows)[number]) => boolean) => {
-    for (const r of rows) r.input.checked = which(r);
-    count();
-  };
-  const quick = el(doc, 'div', 'fut-fcopyquick');
-  if (planets.childElementCount) quick.append(button(doc, t('fleet.pickPlanets'), () => pick((r) => !r.moon)));
-  if (moons.childElementCount) quick.append(button(doc, t('fleet.pickMoons'), () => pick((r) => r.moon)));
-  if (!empty) quick.append(button(doc, t('fleet.copy.onlyEmpty'), () => pick((r) => r.empty)));
-  quick.append(button(doc, t('fleet.pickNone'), () => pick(() => false)));
-  const scroll = el(doc, 'div', 'fut-fcopyscroll');
-  if (planets.childElementCount) scroll.append(el(doc, 'h6', '', t('dash.planets')), planets);
-  if (moons.childElementCount) scroll.append(el(doc, 'h6', '', t('dash.moons')), moons);
-  box.append(quick, scroll);
-  box.addEventListener('change', count);
-  go.addEventListener('click', (e) => {
-    e.preventDefault();
-    const chosen = rows.filter((r) => r.input.checked).map((r) => r.id);
-    if (chosen.length) onCopy(chosen);
-  });
-  const actions = el(doc, 'div', 'fut-factions');
-  actions.append(go);
-  box.append(actions);
-  count();
-  return box;
-}
 
 /* ------------------------------------------------------------------ */
 /* Bar                                                                 */
@@ -744,278 +151,8 @@ function universeSpeed(doc: Document): number {
 
 
 /* ------------------------------------------------------------------ */
-/* Rules of every planet and moon, shown in Future's settings window  */
-/* ------------------------------------------------------------------ */
-
-export interface BodyRulesOptions {
-  doc: Document;
-  store: Store;
-  t: FleetOptions['t'];
-  locale: string;
-  bodies: FleetBody[];
-  /** Body to open on (the fleet page's Regole opens the body it stands on); none = the list. */
-  bodyId?: number | null;
-  /** After a saved change: the fleet bar redraws. */
-  onChange?: () => void;
-  /** The Riserve tab (default) or the Fleetsave tab. */
-  kind?: RulesKind;
-}
-
-/**
- * A body's fleetsave in the list of the Fleetsave tab, one value per column: target, mission, speed, then the
- * ships and the resources it leaves home. Null where there is nothing (shown as «da impostare» or a dash).
- */
-function saveCells(o: FleetOptions, p: Required<FleetProfile>, id: number): [string, string | null][] {
-  const { t, locale } = o;
-  const save = p.save;
-  const type = save ? ({ 1: '', 2: ` ${t('fleet.typeDebris')}`, 3: ' ☾' } as const)[save.type] : '';
-  const ships = Object.values(p.saveReserve.ships).reduce((a, n) => a + n, 0);
-  const r = p.saveReserve.resources;
-  const res = r.metal + r.crystal + r.deuterium;
-  return [
-    [t('fleet.save.target'), save ? `${saveTarget(o, save, id)}${type}` : null],
-    [t('fleet.mission'), save ? t(`mission.${save.mission}`) : null],
-    [t('fleet.speed'), save ? `${save.speed}%` : null],
-    [t('fleet.rule.ships'), ships ? formatUnits(ships, locale) : null],
-    [t('fleet.rule.resources'), res ? formatUnits(res, locale) : null],
-  ];
-}
-
-/** An on/off switch as the settings window draws them (its shadow root styles `.switch`). */
-function switchButton(doc: Document, label: string, on: boolean, onFlip: () => void, title = ''): HTMLButtonElement {
-  const b = el(doc, 'button', 'switch');
-  b.type = 'button';
-  b.setAttribute('role', 'switch');
-  b.setAttribute('aria-checked', String(on));
-  b.setAttribute('aria-label', label);
-  if (title) b.title = title;
-  b.append(el(doc, 'i', 'sw-track'));
-  b.addEventListener('click', (e) => {
-    e.preventDefault();
-    onFlip();
-  });
-  return b;
-}
-
-/**
- * The top of the Riserve tab: the three switches for every body (off = the rule is kept, not used), then
- * where each reserve holds, one action per line under its heading, a switch per rule it can leave aside.
- */
-function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void): HTMLElement[] {
-  const { doc, t } = r;
-  const settings = loadSettings(r.store);
-  const set = (next: Partial<FleetSettings>) => {
-    r.store.set(SETTINGS_KEY, { ...loadSettings(r.store), ...next });
-    r.onChange?.();
-    redraw();
-  };
-  const masters = el(doc, 'div', 'fut-fmasters');
-  masters.setAttribute('role', 'group');
-  masters.setAttribute('aria-label', t('fleet.rules.masters'));
-  for (const section of ['ships', 'resources', 'gate'] as const) {
-    if (section === 'gate' && !moons) continue;
-    const key = SWITCH[section]!;
-    const item = el(doc, 'span', 'fut-fmaster');
-    const ico = el(doc, 'span', 'fut-fruleico');
-    ico.innerHTML = iconSvg(section, 16);
-    item.append(ico, el(doc, 'b', '', ruleName(t, section)), switchButton(doc, ruleName(t, section), settings[key], () => set({ [key]: !settings[key] }), t('fleet.rules.mastersHint')));
-    masters.append(item);
-  }
-
-  const table = el(doc, 'div', 'fut-fuses');
-  table.setAttribute('role', 'table');
-  table.setAttribute('aria-label', t('fleet.reserveUseTitle'));
-  const head = el(doc, 'div', 'fut-fuse head');
-  head.setAttribute('role', 'row');
-  for (const text of ['', ruleName(t, 'ships'), ruleName(t, 'resources')]) {
-    const c = el(doc, 'span', '', text);
-    c.setAttribute('role', 'columnheader');
-    head.append(c);
-  }
-  table.append(head);
-  let group = '';
-  for (const [use, cells] of Object.entries(RESERVE_USES) as [ReserveUse, (typeof RESERVE_USES)[ReserveUse]][]) {
-    if (cells.group !== group) {
-      group = cells.group;
-      const g = el(doc, 'div', 'fut-fuse sect', t(`fleet.useGroup.${group}`));
-      g.setAttribute('role', 'row');
-      table.append(g);
-    }
-    const row = el(doc, 'div', 'fut-fuse');
-    row.setAttribute('role', 'row');
-    const name = el(doc, 'span', 'nm');
-    name.setAttribute('role', 'rowheader');
-    name.append(el(doc, 'b', '', t(`fleet.use.${use}`)), el(doc, 'small', '', t(`settings.use.${use}`)));
-    row.append(name);
-    for (const rule of ['ships', 'resources'] as const) {
-      const cell = el(doc, 'span', 'cell');
-      cell.setAttribute('role', 'cell');
-      const master = settings[SWITCH[rule]!];
-      // The rule is off for every body: its column is quiet, the choices stay as they are.
-      if (!master) cell.classList.add('off');
-      const key = ignoreKey(cells[rule]);
-      if (key) {
-        const holds = !settings[key];
-        cell.append(switchButton(doc, `${t(`fleet.use.${use}`)}: ${ruleName(t, rule)}`, holds, () => set({ [key]: holds }), t(holds ? 'fleet.use.holds' : 'fleet.use.free')));
-      } else {
-        cell.classList.add('fixed');
-        cell.textContent = cells[rule] === 'always' ? t('fleet.use.always') : '—';
-        cell.title = t(cells[rule] === 'always' ? 'fleet.use.alwaysHint' : 'fleet.use.none');
-      }
-      row.append(cell);
-    }
-    table.append(row);
-  }
-  // Where «Salta questo corpo» holds: one switch per round (Nicola, 2026-12-08; before, expeditions only).
-  const skips = el(doc, 'div', 'fut-fuses one');
-  skips.setAttribute('role', 'table');
-  skips.setAttribute('aria-label', t('fleet.skipUseTitle'));
-  for (const use of SKIP_USES) {
-    const row = el(doc, 'div', 'fut-fuse');
-    row.setAttribute('role', 'row');
-    const name = el(doc, 'span', 'nm');
-    name.setAttribute('role', 'rowheader');
-    name.append(el(doc, 'b', '', t(`fleet.skipUse.${use}`)), el(doc, 'small', '', t(`settings.skipUse.${use}`)));
-    const cell = el(doc, 'span', 'cell');
-    cell.setAttribute('role', 'cell');
-    const holds = settings.skipIn.includes(use);
-    cell.append(
-      switchButton(doc, `${t('fleet.rule.skipHere')}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? 'fleet.skipUse.holds' : 'fleet.skipUse.free')),
-    );
-    row.append(name, cell);
-    skips.append(row);
-  }
-  return [
-    secTitle(doc, 'rules', t('fleet.rules.masters')),
-    masters,
-    secTitle(doc, 'reserve', t('fleet.reserveUseTitle')),
-    table,
-    el(doc, 'p', 'fut-fnote', t('fleet.use.foot')),
-    secTitle(doc, 'skip', t('fleet.skipUseTitle')),
-    skips,
-    el(doc, 'p', 'fut-fnote', t('fleet.skipUse.foot')),
-  ];
-}
-
-/**
- * The Riserve tab of the settings window: on top the switches for every body and where each reserve holds,
- * then every body with its reserves and jump gate at a glance, the empty ones marked; a tap opens that body's
- * rules. One place for them, from any page (Nicola, 2026-12-04: everything about the reserves together,
- * before split between this tab and Flotta). With `kind: 'fleetsave'` the Fleetsave tab: the same list of
- * bodies with where each one's fleet flees (Nicola, 2026-12-07: out of Riserve, where it was hidden).
- */
-/** A group's title in the rules panel: its icon and its name, as every group title in the settings. */
-function secTitle(doc: Document, glyph: IconName, text: string): HTMLElement {
-  const h = el(doc, 'h5', 'fut-fsec');
-  const gi = el(doc, 'span', 'gi');
-  gi.innerHTML = iconSvg(glyph, 16);
-  h.append(gi, doc.createTextNode(text));
-  return h;
-}
-
-export function bodyRulesPanel(r: BodyRulesOptions): HTMLElement {
-  const { doc, t } = r;
-  const kind = r.kind ?? 'reserves';
-  const root = el(doc, 'div', 'fut-frules-panel');
-  const opts = (id: number): FleetOptions => ({ doc, store: r.store, bodyId: id, bodies: r.bodies, t, locale: r.locale });
-  const ids = r.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x): x is number => x !== null);
-  const status = el(doc, 'span', 'fut-fsaved');
-  status.setAttribute('role', 'status');
-  // Planets or moons, one list at a time, as the Dashboard shows them (Nicola: the same views everywhere).
-  const moonIds = ids.filter((id) => isMoon(r.bodies, id));
-  let scope: 'planet' | 'moon' = r.bodyId && moonIds.includes(r.bodyId) ? 'moon' : 'planet';
-  const showList = () => {
-    const profiles = loadProfiles(r.store);
-    if (!moonIds.length) scope = 'planet';
-    const shown = ids.filter((id) => moonIds.includes(id) === (scope === 'moon'));
-    const switcher = el(doc, 'span', 'control fut-fscope');
-    switcher.setAttribute('role', 'group');
-    for (const [key, label, count] of [['planet', t('dash.planets'), ids.length - moonIds.length], ['moon', t('dash.moons'), moonIds.length]] as const) {
-      const b = el(doc, 'button', 'seg');
-      b.type = 'button';
-      b.disabled = !count;
-      b.setAttribute('aria-pressed', String(scope === key));
-      b.append(icon(doc, key, 14), el(doc, 'span', '', label), el(doc, 'i', '', String(count)));
-      b.addEventListener('click', () => {
-        if (scope === key) return;
-        scope = key;
-        showList();
-      });
-      switcher.append(b);
-    }
-    const sections = (['ships', 'resources', 'gate'] as const).filter((sec) => sec !== 'gate' || scope === 'moon');
-    // Each row: its cells as [what it is, value or null when unset].
-    const cellsOf = (o: FleetOptions, p: Required<FleetProfile>, id: number): [string, string | null][] =>
-      kind === 'fleetsave' ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
-    const table = el(doc, 'div', `fut-fbodies ${kind === 'fleetsave' ? 'saves' : scope === 'moon' ? 'moons' : 'planets'}`);
-    table.setAttribute('role', 'list');
-    const head = el(doc, 'div', 'fut-fbrow head');
-    head.setAttribute('aria-hidden', 'true');
-    table.append(head);
-    for (const id of shown) {
-      const o = opts(id);
-      const cells = cellsOf(o, profileFor(profiles, id), id);
-      if (head.childElementCount === 0) head.append(el(doc, 'span', '', ''), ...cells.map(([l]) => el(doc, 'span', '', l)));
-      const row = el(doc, 'button', 'fut-fbrow');
-      row.type = 'button';
-      row.setAttribute('role', 'listitem');
-      const name = el(doc, 'span', 'nm');
-      name.append(el(doc, 'b', '', shortLabel(o, id)), el(doc, 'small', '', r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ''));
-      row.append(name);
-      // A body with no fleetsave at all: one «da impostare» across the row, not a line of dashes.
-      if (kind === 'fleetsave' && cells.every(([, v]) => v === null)) row.append(el(doc, 'span', 'unset all', t('fleet.rule.unset')));
-      else
-        cells.forEach(([label, value], i) => {
-          // Without a target the fleetsave is off: «da impostare» there, a dash under its other columns.
-          const c = el(doc, 'span', value === null ? 'unset' : 'set', value ?? (kind === 'fleetsave' && i > 0 ? '—' : t('fleet.rule.unset')));
-          // On a phone the column heads are gone: each value says what it is.
-          c.dataset.l = label;
-          row.append(c);
-        });
-      row.setAttribute('aria-label', bodyLabel(o, id));
-      row.addEventListener('click', () => showBody(id));
-      table.append(row);
-    }
-    const top = el(doc, 'div', 'fut-fbtop');
-    top.append(secTitle(doc, kind === 'fleetsave' ? 'fleetsave' : 'planet', t(kind === 'fleetsave' ? 'fleet.save.listTitle' : 'fleet.rules.values')), switcher);
-    if (kind === 'fleetsave') root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.save.listHint')), top, table);
-    else root.replaceChildren(el(doc, 'p', 'fut-fnote', t('fleet.bodiesHint')), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
-  };
-  const showBody = (id: number) => {
-    const o = opts(id);
-    const back = el(doc, 'button', 'fut-fbtn fut-fback');
-    back.append(icon(doc, 'back', 14), doc.createTextNode(t('fleet.bodiesAll')));
-    back.type = 'button';
-    back.addEventListener('click', () => {
-      status.textContent = '';
-      showList();
-    });
-    const which = kind === 'fleetsave' ? 'save' : 'edit';
-    const title = el(doc, 'h4', '', t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
-    const top = el(doc, 'div', 'fut-fbtop');
-    top.append(back, status);
-    // Only the line above changes: the editor stays as it is (open boxes, scroll), a copy redraws its own badge.
-    const saved = (msg: string) => {
-      r.onChange?.();
-      status.textContent = msg;
-    };
-    root.replaceChildren(top, title, reserveEditor(o, saved, kind));
-  };
-  if (r.bodyId && ids.includes(r.bodyId)) showBody(r.bodyId);
-  else showList();
-  return root;
-}
-
-/* ------------------------------------------------------------------ */
 /* Action bar                                                          */
 /* ------------------------------------------------------------------ */
-
-function shortLabel(o: FleetOptions, id: number | null): string {
-  if (!id) return o.t('fleet.pickDest');
-  const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
-  if (!b) return o.t('fleet.pickDest');
-  return `${b.name}${b.moonId === id ? ' ☾' : ''}`;
-}
 
 /**
  * The line that speaks for the icon-only bar: what happened last (role=status) and, while the
@@ -1169,17 +306,23 @@ function markShipReserve(o: FleetOptions, keep: Record<string, number>): void {
   }
 }
 
-/** Page 2: next to each of the game's resource fields, how much the resources reserve keeps here. */
+/**
+ * Page 2: on each of the game's resource boxes, how much the resources reserve keeps here, as on the ship
+ * tiles of page 1 («−10,0M» over the bottom of the resource picture). It sits on the box (`.res_wrap`), out
+ * of the flow: next to the field it pushed the game's « » buttons onto a line of their own (Nicola, 2026-12-10).
+ */
 function markResourceReserve(o: FleetOptions, keep: Reserve['resources']): void {
   const { doc, t } = o;
   for (const k of ['metal', 'crystal', 'deuterium'] as const) {
     const input = doc.querySelector<HTMLInputElement>(`#fleet2 input#${k}`);
-    if (!input) continue;
-    input.parentElement?.querySelector('.fut-fkeepres')?.remove();
+    const box = input?.closest('.res_wrap') ?? input?.parentElement;
+    if (!box) continue;
+    box.querySelector('.fut-fkeepres')?.remove();
+    box.classList.toggle('fut-fkeephost', keep[k] > 0);
     if (keep[k] <= 0) continue;
-    const b = el(doc, 'span', 'fut-fkeepres', t('fleet.keepRes', { n: formatUnits(keep[k], o.locale) }));
+    const b = el(doc, 'span', 'fut-fkeepres', `−${formatUnits(keep[k], o.locale)}`);
     b.title = t('fleet.keepResHint', { n: keep[k].toLocaleString(o.locale) });
-    input.after(b);
+    box.append(b);
   }
 }
 
@@ -1188,22 +331,78 @@ export function selectedCargo(doc: Document, capacityOf: (id: number) => number)
   return readShipSlots(doc).reduce((sum, s) => sum + Math.min(s.available, parseAmount(s.input.value) || 0) * capacityOf(Number(s.id)), 0);
 }
 
-function watchSelectedCargo(o: FleetOptions): void {
+/** Redraws the cargo room and the expedition check (set by watchSelectedCargo; Future's own actions call it). */
+let drawCargo: (() => void) | null = null;
+
+/** The expedition the form holds is short of cargo: what it should carry, what is picked, how many of the chosen ship are missing. */
+export interface ExpShort {
+  need: number;
+  room: number;
+  missing: number;
+  ship: number;
+}
+
+/**
+ * The game's form holds an expedition (mission 15) whose cargo room is below what it should carry (the
+ * expedition target; with the cargo shared out over the free slots, this one's share). Null otherwise.
+ */
+export function expeditionShort(fd: FleetDispatcher, settings: FleetSettings, target: number): ExpShort | null {
+  if (Number(fd.mission) !== 15 || target <= 0) return null;
+  const ship = settings.expeditionShip;
+  const cap = shipCapacityOf(fd, ship);
+  const share = settings.expeditionSplit ? expeditionShare(shipsOnPlanet(fd)[String(ship)] ?? 0, freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount)) * cap : Infinity;
+  const room = fd.getCargoCapacity();
+  const short = expeditionShortfall(room, target, share);
+  if (short <= 0) return null;
+  return { need: room + short, room, missing: cap > 0 ? Math.ceil(short / cap) : 0, ship };
+}
+
+function watchSelectedCargo(o: FleetOptions, target: (fd: FleetDispatcher) => number): void {
   const { doc, t } = o;
   const draw = () => {
     const out = doc.querySelector<HTMLElement>('.fut-fcap');
     const fd = getDispatcher();
-    if (!out) return;
     const room = fd ? selectedCargo(doc, (id) => shipCapacityOf(fd, id)) : 0;
-    // Lit as the pawn yellow: the one figure on this strip that changes while the player picks ships.
+    // An expedition leaving with less cargo than it should carry (a fast round on a body with few left):
+    // red on page 1 and above the game's send button on page 2. Only shown: nothing is held back.
+    const short = fd ? expeditionShort(fd, loadSettings(o.store), target(fd)) : null;
+    const slots = readShipSlots(doc);
+    const warn = short ? t('fleet.expShort', { room: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale), n: short.missing.toLocaleString(o.locale), ship: slots.find((x) => x.id === String(short.ship))?.name || shipName(short.ship, o.store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t) }) : '';
+    for (const s of slots) {
+      const tile = s.input.closest('li');
+      if (!tile) continue;
+      tile.classList.toggle('fut-fshort', !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
+      // On the chosen ship, how many are missing: the ring alone was easy to miss (Nicola, 2026-12-10).
+      tile.querySelector('.fut-fmissing')?.remove();
+      if (short && short.missing > 0 && s.id === String(short.ship)) {
+        const b = el(doc, 'span', 'fut-fmissing', t('fleet.missingTile', { n: formatUnits(short.missing, o.locale) }));
+        b.title = warn;
+        tile.append(b);
+      }
+    }
+    const buttons = doc.querySelector('#fleet2 #buttonz');
+    let line = doc.querySelector<HTMLElement>('.fut-fexpwarn');
+    if (short && buttons && !line) {
+      line = el(doc, 'div', 'fut-fexpwarn');
+      line.setAttribute('role', 'alert');
+      buttons.before(line);
+    }
+    if (line) {
+      line.hidden = !short;
+      line.textContent = warn;
+    }
+    if (!out) return;
+    // Lit as the pawn yellow: the one figure on this strip that changes while the player picks ships; red when short.
     out.replaceChildren();
-    if (room > 0) {
+    out.classList.toggle('short', !!short);
+    if (room > 0 || short) {
       const ico = el(doc, 'span', 'ico');
       ico.innerHTML = iconSvg('cargo', 14);
-      out.append(ico, el(doc, 'span', '', t('fleet.cargoPicked', { n: formatUnits(room, o.locale) })));
+      out.append(ico, el(doc, 'span', '', short ? t('fleet.cargoShort', { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t('fleet.cargoPicked', { n: formatUnits(room, o.locale) })));
     }
-    out.title = room > 0 ? t('fleet.cargoPickedHint', { n: room.toLocaleString(o.locale) }) : '';
+    out.title = short ? warn : room > 0 ? t('fleet.cargoPickedHint', { n: room.toLocaleString(o.locale) }) : '';
   };
+  drawCargo = draw;
   draw();
   const list = doc.querySelector('#fleet1 #technologies');
   if (!list || (list as HTMLElement).dataset.futCap) return;
@@ -1211,8 +410,12 @@ function watchSelectedCargo(o: FleetOptions): void {
   // After the game's own handler (its max and select-all buttons too).
   const later = () => (doc.defaultView ?? globalThis).setTimeout(draw, 0);
   for (const type of ['input', 'keyup', 'change', 'click']) list.addEventListener(type, later);
+  // Also the mission picked on page 2 and the step from page 1 to page 2 (button or Invio).
   doc.addEventListener('click', (e) => {
-    if ((e.target as Element | null)?.closest?.('#sendall, a.send_all, #resetall, a.reset_all')) later();
+    if ((e.target as Element | null)?.closest?.('#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2')) later();
+  });
+  doc.addEventListener('keyup', (e) => {
+    if (e.key === 'Enter') later();
   });
 }
 
@@ -1432,9 +635,14 @@ function sendTargetOf(o: FleetOptions, t: SendTarget | null, origin: { galaxy: n
   return { ...r, name: b?.name };
 }
 
-/** Cargo tiles of Trasporto / Schiera: small and large cargo, pathfinder, recycler (Nicola, 2026-11-29). */
-const SEND_CARGO = [202, 203, 219, 209] as const;
-const SEND_SHORT: Record<number, string> = { 202: 'fleet.send.small', 203: 'fleet.send.large', 219: 'fleet.send.pathfinder', 209: 'fleet.send.recycler' };
+/**
+ * Cargo tiles of Trasporto / Schiera: small and large cargo, pathfinder, recycler (Nicola, 2026-11-29), and the
+ * espionage probe, shown only in the universes where probes have a hold (issue 360).
+ */
+const SEND_CARGO = [202, 203, 219, 209, 210] as const;
+const SEND_SHORT: Record<number, string> = { 202: 'fleet.send.small', 203: 'fleet.send.large', 219: 'fleet.send.pathfinder', 209: 'fleet.send.recycler', 210: 'fleet.send.probe' };
+/** Tiles that only show when the ship carries something here (the game's ship data, read when the page is ready). */
+const SEND_IF_HOLD = new Set<number>([210]);
 
 /**
  * Page 1 panel of the plain Trasporto / Schiera, shown while one of the two is on: where to
@@ -1574,12 +782,17 @@ function sendPanel(
   clear.title = t('fleet.send.clearBtn');
   clear.setAttribute('aria-label', t('fleet.send.clearHint'));
   peek(clear, t('fleet.send.clearBtn'), t('fleet.send.clearHint'));
-  // All three at once: every resource here (the flight's fuel is kept back when loading).
-  const all = el(doc, 'button', 'fut-fall', t('fleet.send.allBtn'));
+  // All three at once: every resource here (the flight's fuel is kept back when loading). An icon, three layers in the
+  // resource colours, as wide as a resource symbol: under the crystal's, beside the eraser (Nicola, 2026-12-08).
+  const all = el(doc, 'button', 'fut-fall');
   all.type = 'button';
+  all.innerHTML = iconSvg('all', 17);
+  all.title = t('fleet.send.allBtn');
   all.setAttribute('aria-label', t('fleet.send.allHint'));
   peek(all, t('fleet.send.allBtn'), t('fleet.send.allHint'));
-  res.append(all, clear);
+  const acts = el(doc, 'span', 'fut-fresact');
+  acts.append(all, clear);
+  res.append(acts);
 
   // The cargo tiles, lit in order: the first lit is used first, the next ones cover the rest (a mix).
   // Each shows how many of it go: in the mix when lit, alone when not (fuel is added when preparing).
@@ -1606,6 +819,8 @@ function sendPanel(
     // Its place in the mix, when lit.
     if (place >= 0) b.append(el(doc, 'i', 'ord', String(place + 1)));
     counts.set(id, n);
+    // Hidden until the game's data says this ship has a hold.
+    if (SEND_IF_HOLD.has(id)) b.hidden = true;
     peek(b, `${short} · ${full}`, t('fleet.send.cargoHint'));
     b.addEventListener('click', (e) => {
       e.preventDefault();
@@ -1625,12 +840,23 @@ function sendPanel(
     const stock = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacityOf(fd, id) }));
     const mix = cargoMix(amount, lit, stock);
     for (const [id, n] of counts) {
+      if (SEND_IF_HOLD.has(id) && n.parentElement) n.parentElement.hidden = !(stock.find((x) => x.id === id)?.capacity ?? 0);
       const here = have[String(id)] ?? 0;
       const alone = cargoMix(amount, [id], stock);
       const going = lit.includes(id) ? (mix.ships[id] ?? 0) : (alone.ships[id] ?? 0);
-      n.textContent = here ? `×${going.toLocaleString(o.locale)}` : '0';
-      // Short: alone it cannot carry everything; lit, the mix as a whole cannot (marked on the last lit).
-      n.parentElement?.classList.toggle('short', lit.includes(id) ? id === lit.at(-1) && mix.missing > 0 : alone.missing > 0);
+      // Not enough (or none) here: the whole count it would take, in red, not the ones there are (Nicola, 2026-12-08
+      // and 2026-12-09: to know at once what to build or bring). Lit, the mix as a whole falls short: on the last lit.
+      const missing = lit.includes(id) ? (id === lit.at(-1) ? mix.missing : 0) : alone.missing;
+      const shown = going + missing;
+      // From 100.000 up the count goes short (829,8k, 3,3M): the whole one spilled out of the 48px tile (Nicola,
+      // 2026-12-09); the exact number stays in the tooltip.
+      const big = shown >= 100_000;
+      const whole = shown.toLocaleString(o.locale);
+      n.textContent = shown ? `×${big ? formatUnits(shown, o.locale) : whole}` : '0';
+      if (missing) n.title = here ? t('fleet.send.cargoShort', { have: here.toLocaleString(o.locale), n: whole }) : t('fleet.send.cargoNone', { n: whole });
+      else if (big) n.title = `×${whole}`;
+      else n.removeAttribute('title');
+      n.parentElement?.classList.toggle('short', missing > 0);
       n.parentElement?.classList.toggle('none', !here);
     }
   };
@@ -1967,6 +1193,7 @@ export function renderFleetTools(o: FleetOptions): void {
       try {
         fn(fd);
         state.prepared = Math.round(fd.speedPercent * 10);
+        drawCargo?.();
       } finally {
         releaseHold();
       }
@@ -2062,7 +1289,9 @@ export function renderFleetTools(o: FleetOptions): void {
         if (!profile.save) return say(t('fleet.err.noFleetsave'), true);
         begin('fleetsave');
         const u = expUniverse();
-        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...profile.save, speed: roundSpeed()! } : profile.save, { systems: u.systems, donut: u.donutSystem }), 'fleet.ok.cargo');
+        // Where the game has Travel, one saved with espionage goes with Travel, to position 16.
+        const save = liveFleetsave(profile.save, travelOffered(o.store, fd));
+        report(prepareFleetsave(fd, doc, profile, roundSpeed() ? { ...save, speed: roundSpeed()! } : save, { systems: u.systems, donut: u.donutSystem }), 'fleet.ok.cargo');
       }),
     plan: (dest) =>
       withDispatcher((fd) => {
@@ -2147,12 +1376,19 @@ export function renderFleetTools(o: FleetOptions): void {
     collectDeploy: () => (settings.favDeploy ? run.collectDeploy(settings.favDeploy) : say(t('fleet.err.noDefault'), true)),
   };
 
-  if (fleet1 && anchor1) {
+  // No ships on this planet or moon: the game draws no ship list, but the whole bar still shows (Nicola,
+  // 2026-12-09: only Salta and the skip switch were there). Its actions say there is nothing to move and
+  // offer Salta; Trasporto / Schiera still show how many cargo ships would be needed. It sits where the ships
+  // would be listed, above the game's «no ships» box (Nicola, 2026-12-08: at the top it was far from the eye).
+  const dispatch = doc.getElementById('fleetdispatchcomponent');
+  const emptyHost = !anchor1 && !fleet2?.offsetParent ? (fleet1 ?? dispatch) : null;
+  if (anchor1 || emptyHost) {
+    const empty = !anchor1;
     // Main cargo ship, chosen on the ship itself (as in OGLight): the automatic transports (planet
     // → moon, collection, plan delivery) take it first. A click saves the choice and prepares the
     // running action again with it. COMPLIANCE: only the form changes, the player still sends.
     const AUTO_CARGO: FleetMode[] = ['moon', 'collect', 'plan'];
-    for (const li of Array.from(fleet1.querySelectorAll<HTMLElement>('#technologies li[data-technology]'))) {
+    for (const li of Array.from(fleet1?.querySelectorAll<HTMLElement>('#technologies li[data-technology]') ?? [])) {
       li.querySelector('.fut-mainship')?.remove();
       const id = Number(li.dataset.technology);
       if (!CARGO_SHIPS.includes(id)) continue;
@@ -2262,7 +1498,7 @@ export function renderFleetTools(o: FleetOptions): void {
     rules.setAttribute('role', 'group');
     rules.setAttribute('aria-label', t('fleet.rulesLabel'));
     type Flag = 'shipsOn' | 'resourcesOn' | 'gateOn' | 'ignoreFood' | 'repeat';
-    const rulesOut = readout(doc, t('fleet.reservesHint'));
+    const rulesOut = readout(doc, t(empty ? 'fleet.emptyHint' : 'fleet.reservesHint'));
     const sw = (ico: IconName, label: string, hint: string, key: Flag, after?: () => void, value?: Node | string) => {
       const b = ruleSwitch(doc, ico, label, settings[key], () => {
         o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: !loadSettings(o.store)[key] });
@@ -2333,7 +1569,7 @@ export function renderFleetTools(o: FleetOptions): void {
           e.preventDefault();
           skip();
         });
-        rulesOut.peek(b, label, t('fleet.tip.skip'));
+        rulesOut.peek(b, label, t(empty ? 'fleet.tip.skipEmpty' : 'fleet.tip.skip'));
         skipTile = b;
       }
       skipSlot.replaceChildren(...(skipTile ? [skipTile] : []));
@@ -2376,7 +1612,10 @@ export function renderFleetTools(o: FleetOptions): void {
     }
     if (focusRes) doc.querySelector<HTMLInputElement>('.fut-fsend .fut-fresin.metal input')?.focus();
     bar.append(bottom);
-    anchor1.before(bar);
+    const warning = emptyHost?.querySelector('#warning');
+    if (anchor1) anchor1.before(bar);
+    else if (warning) warning.before(bar);
+    else emptyHost?.prepend(bar);
     // A redraw (or a page opened by "Ripeti") keeps the mark on the action in use.
     markUsed(state.active?.mode ?? null);
     // Reserves and the round live under the ships, apart from the actions: what is kept back is a
@@ -2391,43 +1630,15 @@ export function renderFleetTools(o: FleetOptions): void {
     const foot = el(doc, 'div', 'fut-frow fut-ffoot');
     foot.append(rulesOut.box, cap);
     strip.append(stripRow, foot);
-    const below = fleet1.querySelector('#allornone') ?? null;
+    // No ships: the rules right under the bar, whatever the game draws further down.
+    const below = anchor1 ? fleet1?.querySelector('#allornone') : null;
     if (below) below.before(strip);
-    else anchor1.after(strip);
+    else (anchor1 ?? bar).after(strip);
     // Once the strip is on the page: the first count shows ships already picked (Ripeti, Ultima…).
-    watchSelectedCargo(o);
+    watchSelectedCargo(o, (fd) => expeditionTarget(expeditionLimits(fd, expUniverse()).max, loadSettings(o.store).expeditionValue));
     addInvertButtons(o);
     keepReserveOnSelectAll(o);
     markShipReserve(o, profile.reserve.ships);
-  }
-
-  // No ships on this planet or moon: the game draws no ship list, so there is no action bar. The switch
-  // that passes this body over in expeditions, and Salta during a round, still matter here (an empty moon).
-  const dispatch = doc.getElementById('fleetdispatchcomponent');
-  if (!anchor1 && (fleet1 || dispatch) && !fleet2?.offsetParent) {
-    const host = (fleet1 ?? dispatch)!;
-    const strip = el(doc, 'div', 'fut-fbar fut-freserves fut-fempty');
-    const row = el(doc, 'div', 'fut-frow');
-    const rulesOut = readout(doc, t('fleet.emptyHint'));
-    const round = el(doc, 'span', 'fut-fgroup');
-    round.setAttribute('role', 'group');
-    round.setAttribute('aria-label', t('fleet.zone.round'));
-    round.append(skipSwitch(o, rulesOut, redraw));
-    const next = skipTarget();
-    if (next !== null) {
-      const keys = keymap(o.store);
-      const b = tile(doc, 'skip', `${t('fleet.btn.skip')} → ${shortLabel(o, next)}`, skip, '', keys.get('fleet.skip') ?? '', t('fleet.btn.skip'));
-      rulesOut.peek(b, `${t('fleet.btn.skip')} → ${shortLabel(o, next)}`, t('fleet.tip.skipEmpty'));
-      round.append(b);
-    }
-    row.append(round);
-    strip.append(row, rulesOut.box);
-    // Where the ships would be listed, above the game's «no ships» box, as the bar on a page with ships
-    // (Nicola, 2026-12-08: at the top of the page it was far from where the eye looks).
-    const warning = host.querySelector('#warning');
-    if (warning) warning.before(strip);
-    else host.prepend(strip);
-    registerActions(doc, o.store, t, { 'fleet.skip': skip });
   }
 
   // The game's "all resources" keeps the resources reserve home (page 2; listened on the page once).
@@ -2532,6 +1743,8 @@ export function renderFleetTools(o: FleetOptions): void {
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.
     const ships = readShipsInfo(fd);
     if (ships) o.store.set(SHIPS_INFO_KEY, ships);
+    // Whether the game has Travel, for the fleetsave settings opened from any page.
+    travelOffered(o.store, fd);
     try {
       recordShipsHere(o, fd);
     } catch {

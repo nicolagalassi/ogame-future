@@ -4,13 +4,21 @@
 // --watch rebuilds on every change in src/ (used by `npm run dev`; the dev browser picks it up on the next page load).
 import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { stripCssComments } from './css-comments.mjs';
 
 // Read on every build: the watcher must not write an older version over a newer one.
 const readPkg = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 // Public name: "Future for OGame" (Nicola, 2026-12-01). @name and @namespace stay "Future" and the repo URL:
 // they are the script's identity in Tampermonkey, and changing them can break updates or leave the player's
 // stored data behind. The public name lives in the descriptions, the README and the listings.
-const headerFor = (pkg) => `// ==UserScript==
+// Two files, the same script: dist/future.user.js updates from main (players, the stores), dist/future-test.user.js
+// from the `fixes` branch (testers, while main is frozen for the toleration review: Nicola, 2026-12-09). Same @name and
+// @namespace: installed over the other, Tampermonkey keeps the player's stored data; the update URL picks the channel.
+const CHANNELS = [
+  { file: 'dist/future.user.js', branch: 'main' },
+  { file: 'dist/future-test.user.js', branch: 'fixes' },
+];
+const headerFor = (pkg, branch, file) => `// ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
 // @version      ${pkg.version}
@@ -23,8 +31,8 @@ const headerFor = (pkg) => `// ==UserScript==
 // @icon         https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/src/extension/icons/icon-48.png
 // @homepageURL  https://github.com/nicolagalassi/ogame-future
 // @supportURL   https://github.com/nicolagalassi/ogame-future/issues
-// @updateURL    https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js
-// @downloadURL  https://raw.githubusercontent.com/nicolagalassi/ogame-future/main/dist/future.user.js
+// @updateURL    https://raw.githubusercontent.com/nicolagalassi/ogame-future/${branch}/${file}
+// @downloadURL  https://raw.githubusercontent.com/nicolagalassi/ogame-future/${branch}/${file}
 // @match        https://*.ogame.gameforge.com/game/*
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -58,10 +66,23 @@ const ctx = await context({
   write: false,
   logLevel: 'info',
   plugins: [{
+    // The CSS design notes stay in src/, not in the published script (./css-comments.mjs).
+    name: 'css-comments',
+    setup(build) {
+      build.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, (args) => {
+        const source = readFileSync(args.path, 'utf8');
+        const contents = stripCssComments(source, args.path);
+        return contents === source ? undefined : { contents, loader: 'ts' };
+      });
+    },
+  }, {
     name: 'userscript-header',
     setup(build) {
       build.onEnd((result) => {
-        for (const file of result.outputFiles ?? []) writeFileSync(file.path, headerFor(readPkg()) + '\n' + file.text);
+        const pkg = readPkg();
+        for (const out of result.outputFiles ?? []) {
+          for (const { file, branch } of CHANNELS) writeFileSync(new URL(`../${file}`, import.meta.url), headerFor(pkg, branch, file) + '\n' + out.text);
+        }
       });
     },
   }],

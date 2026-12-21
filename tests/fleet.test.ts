@@ -23,8 +23,8 @@ import { prepareDelivery, prepareDeploy, prepareExpedition, prepareSend, prepare
 import { applyFood } from '../src/modules/fleet/index';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl } from '../src/modules/fleet/repeat';
-import { DEFAULT_SETTINGS, roundSkips, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
-import { halfSpeedSteps, type FleetDispatcher } from '../src/data/fleet-dispatcher';
+import { DEFAULT_SETTINGS, fleetsaveMissions, liveFleetsave, TRAVEL_KEY, roundSkips, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
+import { halfSpeedSteps, travelOffered, type FleetDispatcher } from '../src/data/fleet-dispatcher';
 
 const reserve = (ships: Record<string, number>, res = { metal: 0, crystal: 0, deuterium: 0 }) => ({ ships, resources: res });
 
@@ -105,9 +105,29 @@ describe('fleet engine', () => {
     expect(resolveTarget({ ...save, systemDelta: 1 }, { galaxy: 5, system: 200 }, { systems: 200, donut: true })).toMatchObject({ system: 1 });
     // A system written out wins over the delta.
     expect(resolveTarget({ ...save, system: 7 }, { galaxy: 5, system: 185 })).toMatchObject({ system: 7 });
-    // The missions Nicola listed, and the target type each one usually takes.
-    expect(FLEETSAVE_MISSIONS).toEqual([6, 8, 7, 5, 4]);
+    // The missions Nicola listed, and the target type each one usually takes: Travel in place of espionage (2026-12-11).
+    expect(FLEETSAVE_MISSIONS).toEqual([16, 8, 7, 5, 4]);
     expect(FLEETSAVE_MISSIONS.map(fleetsaveType)).toEqual([1, 2, 1, 3, 1]);
+  });
+
+  it('offers Travel where the game has it, never espionage; a fleetsave saved with espionage goes with Travel to position 16', () => {
+    // Travel only where the game has it (s808 from 2026-12-11); espionage on no server, unless a body saved it.
+    expect(fleetsaveMissions(true)).toEqual([16, 8, 7, 5, 4]);
+    expect(fleetsaveMissions(false)).toEqual([8, 7, 5, 4]);
+    expect(fleetsaveMissions(false, 6)).toEqual([8, 7, 5, 4, 6]);
+    const spy = { galaxy: 5, system: 185, position: 15, type: 3 as const, mission: 6, speed: 30 };
+    expect(liveFleetsave(spy, true)).toEqual({ ...spy, mission: 16, position: 16, type: 1 });
+    expect(liveFleetsave(spy, false)).toBe(spy);
+    // Travel itself always to a position 16 planet; another mission as it was saved.
+    expect(liveFleetsave({ ...spy, mission: 16 }, true)).toMatchObject({ position: 16, type: 1 });
+    expect(liveFleetsave({ ...spy, mission: 8 }, true)).toMatchObject({ mission: 8, position: 15, type: 3 });
+    // The fleet page tells, by the game's own mission list; elsewhere what it said last.
+    const store = new Store(new MemoryStore(), 'travel');
+    expect(travelOffered(store, null)).toBe(false);
+    expect(travelOffered(store, { orderNames: { '4': 'Deployment', '16': 'Travel' } } as unknown as FleetDispatcher)).toBe(true);
+    expect(travelOffered(store, null)).toBe(true);
+    expect(travelOffered(store, { orderNames: { '4': 'Deployment' } } as unknown as FleetDispatcher)).toBe(false);
+    expect(travelOffered(store, null)).toBe(false);
   });
 
   it('copies only the chosen rules onto the chosen bodies, as independent copies', () => {
@@ -637,6 +657,12 @@ describe('shortcuts, last fleet and jump gate', () => {
     registerActions(document, store, t, { [skipId]: null });
     mountTouchBar(document, store, t);
     expect(names()).toEqual(['touch.fleet', 'touch.targets']);
+    // Galaxy view: its arrows take the place of the planet arrows, Flotta stays (it was gone with them).
+    registerActions(document, store, t, { 'planet.prev': () => {}, 'planet.next': () => {}, 'galaxy.left': () => {}, 'galaxy.right': () => {} });
+    mountTouchBar(document, store, t);
+    expect(names()).toEqual(['touch.fleet', 'touch.targets']);
+    expect(document.querySelectorAll('#fut-touchbar button.planet')).toHaveLength(1);
+    expect(document.querySelectorAll('#fut-touchbar button.galaxy')).toHaveLength(2);
     expect(fleetPageUrl('https://s1.test/game/index.php?page=ingame&component=overview&cp=5#x')).toBe('https://s1.test/game/index.php?page=ingame&component=fleetdispatch');
     resetShortcuts();
   });
@@ -968,7 +994,7 @@ describe('plain Trasporto / Schiera', () => {
     [...doc.querySelectorAll<HTMLButtonElement>('.fut-fmenu .fut-fbtn')].find((b) => b.getAttribute('aria-label')?.startsWith('Colonia ('))!.click();
     expect(saved().sendTarget).toEqual({ galaxy: 5, system: 186, position: 8, type: 3 });
     // Small and large cargo, pathfinder, recycler.
-    expect([...doc.querySelectorAll<HTMLElement>('.fut-fcl')].map((b) => b.dataset.ship)).toEqual(['202', '203', '219', '209']);
+    expect([...doc.querySelectorAll<HTMLElement>('.fut-fcl')].filter((b) => !b.hidden).map((b) => b.dataset.ship)).toEqual(['202', '203', '219', '209']);
     // Pressed again: off, panel gone, what was typed is kept.
     tTile().click();
     expect(doc.querySelector('.fut-fsend')).toBeNull();
@@ -1247,7 +1273,7 @@ describe('expeditions: random system, cargo shared over the slots, same planet',
 });
 
 describe('fleet page without ships', () => {
-  it('still shows the expedition skip switch and, in a round, Salta to the next body', async () => {
+  it('shows the whole bar, above the «no ships» box, with the skip switch and Salta in a round', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = document.implementation.createHTMLDocument();
     doc.body.innerHTML = '<div id="fleetdispatchcomponent"><div id="fleet1"><div id="warning"><p>Nessuna nave</p></div></div></div>';
@@ -1260,16 +1286,19 @@ describe('fleet page without ships', () => {
     const t = (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k);
     const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch&cp=12&futmode=expedition&futfirst=1';
     renderFleetTools({ doc, store, bodyId: 12, bodies, t, locale: 'it', href, navigate: (u: string) => went.push(u) });
-    const strip = doc.querySelector('#fleet1 > .fut-fempty')!;
-    expect(strip).not.toBeNull();
-    // Where the ships would be: just above the game's «no ships» box.
+    // The action bar first, then the rules, both just above the game's «no ships» box.
+    const bar = doc.querySelector('#fleet1 > .fut-fbar:not(.fut-freserves)')!;
+    expect(bar).not.toBeNull();
+    expect(bar.querySelectorAll('.fut-fact[data-mode="transport"], .fut-fact[data-mode="expedition"]')).toHaveLength(2);
+    const strip = doc.querySelector('#fleet1 > .fut-freserves')!;
+    expect(bar.nextElementSibling).toBe(strip);
     expect(strip.nextElementSibling?.id).toBe('warning');
     const sw = [...strip.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
     sw.click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12]);
     // Redrawn once, not twice; Salta goes round to the first moon.
-    expect(doc.querySelectorAll('.fut-fempty')).toHaveLength(1);
-    doc.querySelector<HTMLButtonElement>('.fut-fempty .fut-fact')!.click();
+    expect(doc.querySelectorAll('#fleet1 > .fut-freserves')).toHaveLength(1);
+    doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fgo')!.click();
     expect(went[0]).toContain('cp=11');
   });
 });
@@ -1425,12 +1454,21 @@ describe('what the reserves keep, and the cargo picked', () => {
   it('page 2: the resources reserve next to each field', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = document.implementation.createHTMLDocument();
-    doc.body.innerHTML = '<div id="fleetdispatchcomponent"><div id="fleet2"><div id="buttonz"></div><div><input id="metal"></div><div><input id="crystal"></div><div><input id="deuterium"></div></div></div>';
+    // The game's boxes: picture, then the field with its « » buttons under it.
+    const box = (k: string) => `<div class="res_wrap"><div class="resourceIcon ${k}"></div><div class="res"><input id="${k}"><a class="min"></a><a class="max"></a></div></div>`;
+    doc.body.innerHTML = `<div id="fleetdispatchcomponent"><div id="fleet2"><div id="buttonz"></div><div id="resources">${box('metal')}${box('crystal')}${box('deuterium')}</div></div></div>`;
     const store = new Store(new MemoryStore(), 'keep2');
     store.set('fleet.profiles', { 1: { reserve: { ships: {}, resources: { metal: 300_000_000, crystal: 0, deuterium: 0 } } } });
     renderFleetTools({ doc, store, bodyId: 1, bodies: [], t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'en', href: 'https://x/game/index.php?page=ingame&component=fleetdispatch' });
-    expect(doc.querySelector('#metal + .fut-fkeepres')?.textContent).toContain('fleet.keepRes');
-    expect(doc.querySelector('#crystal + .fut-fkeepres')).toBeNull();
+    const metal = doc.querySelector('#metal')!.closest('.res_wrap')!;
+    const badge = metal.querySelector<HTMLElement>(':scope > .fut-fkeepres')!;
+    expect(badge.textContent).toMatch(/^−300/);
+    expect(badge.title).toContain('fleet.keepResHint');
+    expect(metal.classList.contains('fut-fkeephost')).toBe(true);
+    // Not between the field and the game's buttons: those stay where the game puts them.
+    expect(doc.querySelector('#metal')!.nextElementSibling?.className).toBe('min');
+    expect(doc.querySelector('#crystal')!.closest('.res_wrap')!.querySelector('.fut-fkeepres')).toBeNull();
+    expect(doc.querySelector('#crystal')!.closest('.res_wrap')!.classList.contains('fut-fkeephost')).toBe(false);
   });
 });
 
@@ -1626,7 +1664,8 @@ describe('rules of every planet and moon (settings window)', () => {
     const fields = [...panel.querySelectorAll<HTMLLabelElement>('.fut-fgrid.wide > .fut-ffield')];
     expect(fields[0]!.querySelector('span')!.textContent).toBe('fleet.mission');
     const [mission, type, hold, speed] = [...panel.querySelectorAll<HTMLSelectElement>('.fut-fgrid.wide select')];
-    expect([...mission!.options].map((x) => x.value)).toEqual(['6', '8', '7', '5', '4', '3']);
+    // No espionage, and no Travel where the game has not shown it.
+    expect([...mission!.options].map((x) => x.value)).toEqual(['8', '7', '5', '4', '3']);
     expect(mission!.value).toBe('3');
     expect(speed!.value).toBe('30');
     const pick = panel.querySelector<HTMLElement>('.fut-fpickto')!;
@@ -1684,6 +1723,28 @@ describe('rules of every planet and moon (settings window)', () => {
     rows.find((b) => !b.disabled && b.textContent!.includes('Colonia'))!.click();
     expect(saved()).toMatchObject({ mission: 4, galaxy: 5, system: 186, position: 9, type: 1 });
     expect(saved().systemDelta).toBeUndefined();
+  });
+
+  it('where the game has Travel the fleetsave offers it first, and one saved with espionage opens as Travel to position 16', async () => {
+    const { bodyRulesPanel } = await import('../src/modules/fleet/index');
+    const doc = document.implementation.createHTMLDocument();
+    const store = new Store(new MemoryStore(), 'save-travel');
+    store.set(TRAVEL_KEY, true);
+    store.set('fleet.profiles', { '1': { reserve: reserve({}), save: { galaxy: null, system: null, position: 15, type: 3, mission: 6, speed: 30 } } });
+    const bodies = [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }];
+    const panel = doc.body.appendChild(bodyRulesPanel({ doc, store, t: (k: string) => k, locale: 'it', bodies, bodyId: 1, kind: 'fleetsave' }));
+    const [mission, type] = [...panel.querySelectorAll<HTMLSelectElement>('.fut-fgrid.wide select')];
+    const pos = [...panel.querySelectorAll<HTMLInputElement>('.fut-fgrid.wide input')][2]!;
+    expect([...mission!.options].map((x) => x.value)).toEqual(['16', '8', '7', '5', '4']);
+    expect([mission!.value, pos.value, type!.value]).toEqual(['16', '16', '1']);
+    // Picking Travel puts the position back to 16.
+    mission!.value = '7';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    pos.value = '9';
+    pos.dispatchEvent(new Event('change', { bubbles: true }));
+    mission!.value = '16';
+    mission!.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(store.get<Record<string, FleetProfile>>('fleet.profiles', {})['1']!.save).toMatchObject({ mission: 16, position: 16, type: 1 });
   });
 });
 
@@ -1805,6 +1866,92 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     delete win.fleetDispatcher;
   });
 
+  it('the espionage probe is a cargo tile only where probes have a hold (issue 360)', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const shown = (doc: Document) => [...doc.querySelectorAll<HTMLElement>('.fut-fcl')].filter((b) => !b.hidden).map((b) => b.dataset.ship);
+    // Probes that carry nothing (the default dispatcher: capacity 0): no tile.
+    const plain = page();
+    win.fleetDispatcher = fakeDispatcher();
+    renderFleetTools({ doc: plain, store: new Store(new MemoryStore(), 'noprobe'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    plain.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    await tick();
+    expect(shown(plain)).toEqual(['202', '203', '219', '209']);
+    // Probes with a hold: the fifth tile, last, and lit it prepares the fleet with as many probes as it takes.
+    const doc = page();
+    const fd = fakeDispatcher({
+      metalOnPlanet: 1_000,
+      crystalOnPlanet: 0,
+      deuteriumOnPlanet: 0,
+      fleetHelper: { shipsData: { 203: { cargoCapacity: 2_000 }, 202: { cargoCapacity: 500 }, 210: { cargoCapacity: 250 } } },
+      shipsOnPlanet: [{ id: 210, number: 10 }],
+    } as Partial<FleetDispatcher>);
+    win.fleetDispatcher = fd;
+    const store = new Store(new MemoryStore(), 'probe');
+    renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    await tick();
+    expect(shown(doc)).toEqual(['202', '203', '219', '209', '210']);
+    const probe = doc.querySelector<HTMLButtonElement>('.fut-fcl[data-ship="210"]')!;
+    expect(probe.querySelector('b')?.textContent).toBe('fleet.send.probe');
+    // 1.000 metal at 250 a probe.
+    expect(probe.querySelector('.n')?.textContent).toBe('×4');
+    probe.click();
+    await tick();
+    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendShips).toEqual([210]);
+    expect(fd.selected).toEqual({ 210: 4 });
+    expect(fd.mission).toBe(3);
+    delete win.fleetDispatcher;
+  });
+
+  it('a cargo ship missing here shows in red how many it would take', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher({ fleetHelper: { shipsData: { 203: { cargoCapacity: 2_000 }, 202: { cargoCapacity: 500 }, 219: { cargoCapacity: 10_000 } } } } as Partial<FleetDispatcher>);
+    win.fleetDispatcher = fd;
+    renderFleetTools({ doc, store: new Store(new MemoryStore(), 'none'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    await tick();
+    const tile = doc.querySelector<HTMLElement>('.fut-fcl[data-ship="219"]')!;
+    // 150k + 50k + 20k at 10k a ship, and none here.
+    expect(tile.classList.contains('none')).toBe(true);
+    expect(tile.querySelector('.n')?.textContent).toBe('×22');
+    expect(tile.querySelector('.n')?.getAttribute('title')).toBe('fleet.send.cargoNone');
+    // Here but not enough (50 small cargo for 440): the whole count it would take, in red, with how many there are.
+    const small = doc.querySelector<HTMLElement>('.fut-fcl[data-ship="202"]')!;
+    expect(small.classList.contains('short')).toBe(true);
+    expect(small.querySelector('.n')?.textContent).toBe('×440');
+    expect(small.querySelector('.n')?.getAttribute('title')).toBe('fleet.send.cargoShort');
+    // 100 large cargo here for 110: short as well, the whole count.
+    const large = doc.querySelector<HTMLElement>('.fut-fcl[data-ship="203"]')!;
+    expect(large.querySelector('.n')?.textContent).toBe('×110');
+    delete win.fleetDispatcher;
+  });
+
+  it('a big cargo count goes short on its tile, the exact one in its tooltip', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const doc = page();
+    const fd = fakeDispatcher({
+      metalOnPlanet: 80_000_000_000,
+      fleetHelper: { shipsData: { 203: { cargoCapacity: 25_000 }, 202: { cargoCapacity: 500 }, 219: { cargoCapacity: 10_000 } } },
+      shipsOnPlanet: [{ id: 202, number: 200_000_000 }],
+    } as Partial<FleetDispatcher>);
+    win.fleetDispatcher = fd;
+    renderFleetTools({ doc, store: new Store(new MemoryStore(), 'big'), bodyId: 1, bodies, t: (k: string) => k, locale: 'it', href });
+    doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.transport"]')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fall')!.click();
+    await tick();
+    const n = (id: number) => doc.querySelector<HTMLElement>(`.fut-fcl[data-ship="${id}"] .n`)!;
+    // Here and enough, more than 100.000 going (160M at 500 each): short, the whole count on hover.
+    expect(n(202).textContent).toMatch(/^×[\d,]+M$/);
+    expect(n(202).title).toMatch(/^×[\d.]+$/);
+    // Not here: short too, the note keeps the exact number.
+    expect(n(219).textContent).toMatch(/^×[\d,]+M$/);
+    expect(n(219).title).toBe('fleet.send.cargoNone');
+    delete win.fleetDispatcher;
+  });
+
   it('ships picked by hand go to the moon with the default mission; a click on another body sets it instead', async () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = page();
@@ -1908,5 +2055,62 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     expect(clickBody(doc, 2)).toBe(false);
     expect(doc.getElementById('planetList')!.classList.contains('fut-fpickdest')).toBe(false);
     delete win.fleetDispatcher;
+  });
+});
+
+describe('an expedition short of cargo', () => {
+  it('is short below the target, or below the share when the cargo is shared out over the free slots', async () => {
+    const { expeditionShort } = await import('../src/modules/fleet/index');
+    const fd = fakeDispatcher({ mission: 15 });
+    fd.selectShip(203, 10);
+    // 10 × 2.000 = 20.000 of 50.000: 15 large cargos missing.
+    expect(expeditionShort(fd, DEFAULT_SETTINGS, 50_000)).toEqual({ need: 50_000, room: 20_000, missing: 15, ship: 203 });
+    expect(expeditionShort(fd, DEFAULT_SETTINGS, 20_000)).toBeNull();
+    // Shared out: 100 large cargos over 4 free slots, 25 each (50.000): the target above it does not count.
+    expect(expeditionShort(fd, { ...DEFAULT_SETTINGS, expeditionSplit: true }, 900_000)!.need).toBe(50_000);
+    fd.selectShip(203, 25);
+    expect(expeditionShort(fd, { ...DEFAULT_SETTINGS, expeditionSplit: true }, 900_000)).toBeNull();
+    // Not an expedition: nothing.
+    expect(expeditionShort(fakeDispatcher({ mission: 3 }), DEFAULT_SETTINGS, 50_000)).toBeNull();
+  });
+
+  it('turns the cargo room red, outlines the cargo picked and says it over the send button; gone for another mission', async () => {
+    const { renderFleetTools } = await import('../src/modules/fleet/index');
+    const page = fleetPage();
+    const doc = document.implementation.createHTMLDocument();
+    doc.head.innerHTML = page.head.innerHTML;
+    doc.body.innerHTML = page.body.innerHTML;
+    doc.querySelector('#fleet2')!.insertAdjacentHTML('beforeend', '<div id="buttonz"><button id="sendFleet"></button></div>');
+    const fd = fakeDispatcher({ mission: 15 });
+    fd.selectShip(203, 10);
+    (window as unknown as { fleetDispatcher: unknown }).fleetDispatcher = fd;
+    doc.querySelector<HTMLInputElement>('li[data-technology="203"] input')!.value = '10';
+    doc.querySelector<HTMLInputElement>('li[data-technology="210"] input')!.value = '1';
+    const store = new Store(new MemoryStore(), 'expshort');
+    renderFleetTools({ doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'en', href: 'https://x/game/index.php?page=ingame&component=fleetdispatch' });
+    const cap = doc.querySelector('.fut-fcap')!;
+    expect(cap.classList.contains('short')).toBe(true);
+    expect(cap.textContent).toBe('fleet.cargoShort:20.0k|15.0M');
+    expect(doc.querySelector('li[data-technology="203"]')!.classList.contains('fut-fshort')).toBe(true);
+    // The probe is not a cargo ship: not outlined.
+    expect(doc.querySelector('li[data-technology="210"]')!.classList.contains('fut-fshort')).toBe(false);
+    // On the expedition ship, how many are missing, the whole sentence in its tooltip.
+    const missing = doc.querySelector<HTMLElement>('li[data-technology="203"] .fut-fmissing')!;
+    expect(missing.textContent).toMatch(/^fleet\.missingTile:7[.,]/);
+    expect(missing.title).toBe('fleet.expShort:20.0k|15.0M|7,490|Cargo grande');
+    expect(doc.querySelectorAll('.fut-fmissing')).toHaveLength(1);
+    const warn = doc.querySelector<HTMLElement>('.fut-fexpwarn')!;
+    expect(warn.parentElement?.id).toBe('fleet2');
+    expect(warn.compareDocumentPosition(doc.querySelector('#buttonz')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(warn.hidden).toBe(false);
+    expect(warn.textContent).toBe('fleet.expShort:20.0k|15.0M|7,490|Cargo grande');
+    // Another mission picked on page 2: the warning goes.
+    fd.mission = 3;
+    doc.querySelector<HTMLElement>('#fleet2 #metal')!.click();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(warn.hidden).toBe(true);
+    expect(cap.classList.contains('short')).toBe(false);
+    expect(doc.querySelector('li[data-technology="203"]')!.classList.contains('fut-fshort')).toBe(false);
+    expect(doc.querySelector('.fut-fmissing')).toBeNull();
   });
 });

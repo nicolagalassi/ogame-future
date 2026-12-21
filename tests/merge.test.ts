@@ -30,9 +30,9 @@ describe('journal merge', () => {
     expect(mergeJournal(pc, phone)).toEqual(mergeJournal(phone, pc));
   });
 
-  it('drops the same report seen under another id', () => {
+  it('keeps two expeditions alike in every figure under their own ids (issue 351)', () => {
     const merged = mergeJournal({ '101': exp(T0, 10) }, { '900': exp(T0, 10) });
-    expect(Object.keys(merged)).toEqual(['101']);
+    expect(Object.keys(merged).sort()).toEqual(['101', '900']);
   });
 
   it("drops an OGLight day summary once the other device logged that day's reports itself", () => {
@@ -44,11 +44,11 @@ describe('journal merge', () => {
     expect(mergeJournal(phone, pc)).toEqual(merged);
   });
 
-  it('a report held under another id still counts as held: the summary stays', () => {
+  it('a report under another id is another expedition (issue 351): the other device logged the day, the summary goes', () => {
     const at = new Date(2026, 10, 20, 12).getTime();
     const pc: Journal = { 'ogl-expe-2026-11-20': summary(at, 40), '101': exp(T0, 10) };
     const phone: Journal = { '900': exp(T0, 10) };
-    expect(Object.keys(mergeJournal(pc, phone)).sort()).toEqual(['101', 'ogl-expe-2026-11-20']);
+    expect(Object.keys(mergeJournal(pc, phone)).sort()).toEqual(['101', '900']);
     expect(mergeJournal(phone, pc)).toEqual(mergeJournal(pc, phone));
   });
 
@@ -140,6 +140,10 @@ describe('mergeStored', () => {
   it('merges the statistics keys and lets any other key take the incoming value', () => {
     expect(mergeStored(`${ns}:orion.mult`, { a: 1 }, { b: 2 })).toEqual({ a: 1, b: 2 });
     expect(mergeStored(`${ns}:orion.ignored`, { x: true }, { y: true })).toEqual({ x: true, y: true });
+    // Scanner offers for the rarity: each once, when it was first seen, whichever copy comes in.
+    const offers = mergeStored(`${ns}:orion.offers`, { a: ['A', 5], b: ['B', 9] }, { b: ['B', 7], c: ['C', 8] });
+    expect(offers).toEqual({ a: ['A', 5], b: ['B', 7], c: ['C', 8] });
+    expect(mergeStored(`${ns}:orion.offers`, { b: ['B', 7], c: ['C', 8] }, { a: ['A', 5], b: ['B', 9] })).toEqual(offers);
     expect(mergeStored(`${ns}:fleet.settings`, { a: 1 }, { a: 2 })).toEqual({ a: 2 });
     expect(mergeStored('not-future', { a: 1 }, 5)).toBe(5);
     // Nothing here yet, or a value of the wrong shape: the one with records stands.

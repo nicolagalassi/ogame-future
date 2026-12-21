@@ -9,11 +9,12 @@ import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
-import { byDay, dayTotals, dedupe, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
+import { breakdown, byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
 import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 import { FOLD_KEY } from './index';
 import { shipIcon, shipName } from '../../data/ship-icons';
+import { techName } from '../../data/tech-names';
 import type { T } from '../../core/i18n';
 import { JOURNAL_CSS } from './style';
 import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionValues, orionView } from './orion-view';
@@ -80,6 +81,8 @@ export function openJournal(o: JournalOptions): void {
   const orion = orionState();
   /** The chart column picked (its start), whose outcomes and ships are shown; null = the whole period. */
   let focus: number | null = null;
+  /** Expeditions: the «In depth» page (rarity by outcome) in place of the statement. */
+  let deep = false;
   const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
   const svg = (html: string) => {
     const span = h('span', 'gi');
@@ -87,11 +90,30 @@ export function openJournal(o: JournalOptions): void {
     return span;
   };
 
+  const pct = (share: number) => share.toLocaleString(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  /**
+   * The size the report gives, as the game's rarity (normal common, big rare, huge epic) in the inbox colours: how many,
+   * and their share of the reports that have a size («Niente» and imported days have none).
+   */
+  const sizeLine = (sizes: PeriodStats['sizes']): HTMLElement | null => {
+    const sized = sizes[0] + sizes[1] + sizes[2];
+    if (!sized) return null;
+    const line = h('div', 'sizes');
+    for (const i of [2, 1, 0] as const) {
+      const sz = h('span', `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
+      sz.append(h('b', '', sizes[i].toLocaleString(locale)), h('span', 'sz-p', pct(sizes[i] / sized)));
+      line.append(sz);
+    }
+    return line;
+  };
+
   /** Ship tiles, found or lost: picture, how many, name. */
   const shipGrid = (units: [string, number][], lost: boolean) => {
     const list = h('div', `ships${lost ? ' lost' : ''}`);
     for (const [id, n] of units.sort((x, y) => Number(x[0]) - Number(y[0]))) {
-      const name = shipName(Number(id), ships, t);
+      // Defences (raids suffered) have no ship name: the technology's.
+      const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
       const tile = h('div', 'ship');
       const info = h('div', 'ship-info');
       info.append(h('b', lost ? 'neg' : 'pos', `${lost ? '−' : '+'}${n.toLocaleString(locale)}`), h('span', 'ship-name', name));
@@ -99,6 +121,150 @@ export function openJournal(o: JournalOptions): void {
       list.append(tile);
     }
     return list;
+  };
+
+  /**
+   * Expeditions in depth: each outcome split into common, rare and epic (with its share of the row), resources by kind,
+   * what a find brings on average at each rarity, and the items found. The period's, from the reports kept.
+   */
+  const deepView = (entries: Parameters<typeof breakdown>[0]): HTMLElement[] => {
+    const b = breakdown(entries);
+    const card = h('div', 'card deep');
+    const head = h('div', 'card-head deep-head');
+    head.append(h('h3', '', `${t('exp.deep')} · ${t(`exp.period.${period}`)}`));
+    const back = h('button', 'act ghost deep-back', t('exp.deepBack'));
+    back.type = 'button';
+    back.addEventListener('click', () => {
+      deep = false;
+      draw();
+      root.querySelector<HTMLElement>('.deep-open')?.focus();
+    });
+    head.append(back);
+    card.append(head);
+    const SIZES = [2, 1, 0] as const;
+    const sum = (n: readonly number[]) => n[0]! + n[1]! + n[2]!;
+    const rarityHead = (first: string) => {
+      const tr = h('tr');
+      tr.append(h('th', '', first));
+      for (const i of SIZES) tr.append(h('th', `rar-${i}`, t(`msg.size.${i}`)));
+      tr.append(h('th', '', t('exp.kind.total')));
+      return tr;
+    };
+    const named = (label: string, res?: 'metal' | 'crystal' | 'deuterium' | 'darkMatter') => {
+      const c = h('td');
+      if (res) {
+        // In the resource's own colour, as the game shows it.
+        const ic = svg(resIconSvg(res, 13));
+        ic.classList.add(`r-${res}`);
+        c.append(ic, ' ');
+      }
+      c.append(label);
+      return c;
+    };
+    // How many of each rarity, and their share of the row; `count`, when given, is the row's total with what has no rarity;
+    // `of`, the expeditions of the period: the total's share of them (how often a black hole comes, Nicola 2026-12-21).
+    const countRow = (cell: HTMLTableCellElement, n: readonly number[], cls = '', count = sum(n), of = 0) => {
+      const tr = h('tr', cls);
+      tr.append(cell);
+      const all = sum(n);
+      for (const i of SIZES) {
+        const td = h('td', n[i] ? '' : 'nil pc');
+        if (n[i]) td.append(h('b', '', n[i]!.toLocaleString(locale)), h('small', '', pct(n[i]! / all)));
+        else td.textContent = '—';
+        tr.append(td);
+      }
+      const total = h('td', 'hi');
+      total.append(h('b', '', count.toLocaleString(locale)));
+      if (of) total.append(h('small', '', pct(count / of)));
+      tr.append(total);
+      return tr;
+    };
+    const has = (k: Outcome) => !!b.outcomes[k] && sum(b.outcomes[k]!.n) > 0;
+    // Outcomes that are one thing to the player go in one row, each kept below it: early and late returns, pirates and aliens.
+    const GROUPS: Partial<Record<Outcome, [string, Outcome[]]>> = { early: ['exp.deepReturn', ['early', 'late']], pirate: ['exp.deepFight', ['pirate', 'alien']] };
+    const inGroup = new Set(Object.values(GROUPS).flatMap(([, ks]) => ks));
+    type Res3 = 'metal' | 'crystal' | 'deuterium';
+    // One block per row of the table: the row, then what it splits into.
+    const blocks: { label: string; n: number[]; count?: number; subs: [string, readonly number[], Res3?][] }[] = [];
+    for (const k of ORDER) {
+      const group = GROUPS[k];
+      if (group) {
+        const ks = group[1].filter(has);
+        if (!ks.length) continue;
+        const n = [0, 1, 2].map((i) => ks.reduce((a, x) => a + b.outcomes[x]!.n[i]!, 0));
+        blocks.push({ label: t(group[0]), n, subs: ks.map((x): [string, readonly number[]] => [t(`msg.out.${x}`), b.outcomes[x]!.n]) });
+      } else if (!inGroup.has(k) && has(k)) {
+        const subs = k !== 'resource' ? [] : (['metal', 'crystal', 'deuterium'] as const).filter((r) => sum(b.res[r].n)).map((r): [string, readonly number[], Res3] => [t(`msg.res.${r}`), b.res[r].n, r]);
+        blocks.push({ label: t(`msg.out.${k}`), n: [...b.outcomes[k]!.n], subs });
+      } else if (b.plain[k]) {
+        // The trader, a black hole, «Niente»: the game gives them no rarity, only how many (issue 376).
+        blocks.push({ label: t(`msg.out.${k}`), n: [0, 0, 0], count: b.plain[k], subs: [] });
+      }
+    }
+    if (!blocks.length) card.append(h('p', 'empty', t('exp.deepEmpty')));
+    else {
+      card.append(h('h4', '', t('exp.deepByOutcome')));
+      const table = h('table', 'rt');
+      const thead = h('thead');
+      thead.append(rarityHead(t('exp.deepOutcome')));
+      table.append(thead);
+      const totals = [0, 0, 0];
+      const all = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
+      for (const { label, n, count, subs } of blocks) {
+        for (const i of SIZES) totals[i]! += n[i]!;
+        const body = h('tbody');
+        body.append(countRow(named(label), n, '', count, all));
+        for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, 'sub', sum(sn), all));
+        table.append(body);
+      }
+      const foot = h('tbody', 'sum');
+      // The shares stay those of the expeditions with a rarity; the count is every expedition (100%, aligned with the rows).
+      foot.append(countRow(named(t('exp.kind.total')), totals, 'sum', all, all));
+      table.append(foot);
+      const scroll = h('div', 'scroll');
+      scroll.append(table);
+      card.append(scroll);
+
+      // What one find brings, by rarity: resources in their own unit, dark matter in DM, ships in MSU.
+      const avgRows: [string, 'metal' | 'crystal' | 'deuterium' | 'darkMatter' | undefined, { n: readonly number[]; value: readonly number[] } | undefined][] = [
+        [t('msg.res.metal'), 'metal', b.res.metal],
+        [t('msg.res.crystal'), 'crystal', b.res.crystal],
+        [t('msg.res.deuterium'), 'deuterium', b.res.deuterium],
+        [t('msg.res.darkMatter'), 'darkMatter', b.outcomes.darkmatter],
+        [`${t('msg.out.ship')} · MSU`, undefined, b.outcomes.ship],
+      ];
+      const shown = avgRows.filter(([, , r]) => r && sum(r.n));
+      if (shown.length) {
+        card.append(h('h4', '', t('exp.deepAvg')));
+        const avg = h('table', 'rt');
+        const avgHead = h('thead');
+        avgHead.append(rarityHead(''));
+        avg.append(avgHead);
+        for (const [label, res, r] of shown) {
+          const tr = h('tr');
+          tr.append(named(label, res));
+          for (const i of SIZES) tr.append(h('td', r!.n[i] ? '' : 'nil', r!.n[i] ? fmt(r!.value[i]! / r!.n[i]!) : '—'));
+          // Every find of the kind, whatever its rarity.
+          tr.append(h('td', 'hi', fmt(sum(r!.value) / sum(r!.n))));
+          avg.append(tr);
+        }
+        const wrap = h('div', 'scroll');
+        wrap.append(avg);
+        card.append(wrap);
+      }
+    }
+    if (b.items.length) {
+      card.append(h('h4', '', t('exp.deepItems')));
+      const list = h('table');
+      for (const [name, n] of b.items) {
+        const tr = h('tr');
+        tr.append(h('td', '', name), h('td', 'hi', n.toLocaleString(locale)));
+        list.append(tr);
+      }
+      card.append(list);
+    }
+    if (b.unsized) card.append(h('p', 'deep-note', t('exp.deepUnsized', { n: b.unsized.toLocaleString(locale) })));
+    return [card];
   };
 
   /**
@@ -230,7 +396,22 @@ export function openJournal(o: JournalOptions): void {
     const suffix = picked ? ` · ${label(picked, false)}` : '';
     const two = h('div', 'two');
     const outs = h('div', 'card');
-    outs.append(h('h3', '', `${t('exp.outcomes')}${suffix}`));
+    const outsHead = h('div', 'card-head');
+    outsHead.append(h('h3', '', `${t('exp.outcomes')}${suffix}`));
+    // Rarity by outcome, resources by kind, items: one click away, for whoever wants it.
+    if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
+      const more = h('button', 'act ghost deep-open', t('exp.deep'));
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        deep = true;
+        focus = null;
+        draw();
+        // The button is gone with the redraw: the keyboard goes on from the way back.
+        root.querySelector<HTMLElement>('.deep-back')?.focus();
+      });
+      outsHead.append(more);
+    }
+    outs.append(outsHead);
     const rows = ORDER.filter((k) => fs.outcomes[k]).sort((a, b) => (fs.outcomes[b] ?? 0) - (fs.outcomes[a] ?? 0));
     const total = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
     const top1 = Math.max(1, ...rows.map((k) => fs.outcomes[k] ?? 0));
@@ -243,19 +424,11 @@ export function openJournal(o: JournalOptions): void {
       fill.style.width = `${(n / top1) * 100}%`;
       fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
       track.append(fill);
-      list.append(h('span', 'o-l', t(`msg.out.${k}`)), track, h('span', 'o-n', n.toLocaleString(locale)), h('span', 'o-p', (n / total).toLocaleString(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+      list.append(h('span', 'o-l', t(`msg.out.${k}`)), track, h('span', 'o-n', n.toLocaleString(locale)), h('span', 'o-p', pct(n / total)));
     }
     if (rows.length) outs.append(list);
-    const sized = fs.sizes[0] + fs.sizes[1] + fs.sizes[2];
-    if (sized) {
-      const sizes = h('div', 'sizes');
-      for (const i of [2, 1, 0] as const) {
-        const sz = h('span', `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
-        sz.append(h('b', '', fs.sizes[i].toLocaleString(locale)));
-        sizes.append(sz);
-      }
-      outs.append(sizes);
-    }
+    const sizes = sizeLine(fs.sizes);
+    if (sizes) outs.append(sizes);
     const shipsCard = h('div', 'card');
     shipsCard.append(h('h3', '', `${t('exp.shipsFound')}${suffix}`));
     const found = Object.entries(fs.shipsFound);
@@ -336,7 +509,9 @@ export function openJournal(o: JournalOptions): void {
     const big = h('b', `hero-v${r.netMsu < 0 ? ' neg' : ''}`, sign(r.netMsu));
     big.append(h('small', '', 'MSU'));
     const sub = h('p', 'hero-sub');
-    sub.append(h('b', '', r.count.toLocaleString(locale)), ` ${t('exp.raidHeroCount')} · `, h('b', '', r.count ? fmt(r.netMsu / r.count) : '—'), ` ${t('exp.raidAvg')}`);
+    // The average of the player's own raids: what the raids suffered cost stays out of it.
+    const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
+    sub.append(h('b', '', r.count.toLocaleString(locale)), ` ${t('exp.raidHeroCount')} · `, h('b', '', r.count ? fmt(ownNet / r.count) : '—'), ` ${t('exp.raidAvg')}`);
     net.append(big, sub);
     const part = (label: string, value: number, note?: HTMLElement) => {
       const p = h('div', 'hero-part');
@@ -349,6 +524,8 @@ export function openJournal(o: JournalOptions): void {
     const debrisNote = msu(r.debris) ? h('span', 'hero-note') : undefined;
     debrisNote?.append(`${t('exp.raidDebris')} `, h('b', '', fmt(msu(r.debris))));
     top.append(net, part(t('exp.raidLoot'), msu(r.res), debrisNote), part(t('exp.raidLost'), -msu(r.lostValue)));
+    // Raids on the player: what they took (their losses are with the units lost).
+    if (r.suffered) top.append(part(t('exp.raidSuffered'), -msu(r.taken), h('span', 'hero-note', t('exp.raidSufferedNote', { n: r.suffered.toLocaleString(locale) }))));
     // The loot by resource, in MSU, as the expeditions' bar.
     const mix = { metal: r.res.metal, crystal: r.res.crystal * 1.5, deuterium: r.res.deuterium * 3 };
     const mixTotal = mix.metal + mix.crystal + mix.deuterium;
@@ -481,7 +658,7 @@ export function openJournal(o: JournalOptions): void {
       th('MSU');
       th('');
       table.append(hr);
-      const days = buckets.filter((b) => b.stats.count || msu(b.stats.res)).reverse();
+      const days = buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse();
       const most = Math.max(1, ...days.map((d) => d.stats.netMsu));
       for (const { start, stats } of days) {
         const tr = h('tr');
@@ -556,7 +733,7 @@ export function openJournal(o: JournalOptions): void {
       tile.append(name, h('b', sum.res[k] < 0 ? 'neg' : '', sign(sum.res[k])));
       tiles.append(tile);
     }
-    hero.append(tiles, h('p', 'hero-foot', t('exp.totalSub')));
+    hero.append(tiles);
 
     const card = h('div', 'card');
     card.append(h('h3', '', t('exp.byDay')));
@@ -585,10 +762,7 @@ export function openJournal(o: JournalOptions): void {
   };
 
   const draw = () => {
-    // Reports recorded twice under different ids by older versions: counted once, and cleaned up.
-    const clean = dedupe(store.get<Journal>(JOURNAL_KEY, {}));
-    if (clean.removed) store.set(JOURNAL_KEY, clean.journal);
-    const journal = clean.journal;
+    const journal = store.get<Journal>(JOURNAL_KEY, {});
     const inPeriod = entriesIn(journal, periodRange(period, o.now));
     const hasRaids = Object.values(journal).some((e) => e.kind === 'raid');
     if (kind === 'raid' && !hasRaids) kind = 'expedition';
@@ -600,7 +774,7 @@ export function openJournal(o: JournalOptions): void {
 
     const head = h('div', 'head');
     const titles = h('div', 'titles');
-    titles.append(h('h2', '', t(kind === 'orion' ? 'orion.title' : 'exp.title')), h('span', 'sub', t(kind === 'orion' ? 'orion.sub' : 'exp.sub')));
+    titles.append(h('h2', '', t(kind === 'orion' ? 'orion.title' : 'exp.title')));
     const close = h('button', 'close');
     close.append(icon(doc, 'close', 16));
     close.title = t('fleet.close');
@@ -633,6 +807,7 @@ export function openJournal(o: JournalOptions): void {
       b.addEventListener('click', () => {
         kind = k;
         focus = null;
+        deep = false;
         orion.focus = null;
         store.set(KIND_KEY, k);
         draw();
@@ -648,7 +823,7 @@ export function openJournal(o: JournalOptions): void {
     } else if (!entries.length) {
       parts.push(h('p', 'empty', Object.keys(journal).length ? t('exp.emptyPeriod') : t('exp.empty')));
     } else if (kind === 'expedition') {
-      parts.push(...expeditionView(entries, s));
+      parts.push(...(deep ? deepView(entries) : expeditionView(entries, s)));
     } else if (kind === 'raid') {
       parts.push(...raidView(entries));
     } else {
@@ -693,14 +868,8 @@ export function openJournal(o: JournalOptions): void {
         legend.append(row);
       }
       outs.append(bar, legend);
-      const sized = s.sizes[0] + s.sizes[1] + s.sizes[2];
-      if (sized) {
-        const sizes = h('div', 'detail');
-        sizes.className = 'sizes';
-        // Sizes in the rarity colours used in the inbox: normal common, big rare, huge epic.
-        for (const i of [2, 1, 0] as const) sizes.append(h('span', `rar rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i].toLocaleString(locale)} (${(s.sizes[i] / sized).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 })})`));
-        outs.append(sizes);
-      }
+      const sizes = sizeLine(s.sizes);
+      if (sizes) outs.append(sizes);
       parts.push(outs);
 
       // Day by day.

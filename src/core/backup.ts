@@ -5,6 +5,7 @@
  * where the player saves it. No network call is involved.
  */
 import type { KeyValueStore } from './storage';
+import { ERRORS_KEY } from './errors';
 
 const PREFIX = 'future:';
 const VERSION = 1;
@@ -16,6 +17,8 @@ const VERSION = 1;
 // 'ostatsSync.token': this device's OStats Sync token (data/ostats-sync), one per device, never copied to another.
 const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token'];
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`));
+/** About this device, not the account: Future's errors (core/errors) neither leave in a file nor arrive from one. */
+const deviceOnly = (key: string) => key === `${PREFIX}${ERRORS_KEY}`;
 
 export interface BackupFile {
   app: 'future';
@@ -26,7 +29,7 @@ export interface BackupFile {
 
 export function exportBackup(kv: KeyValueStore, now: number): BackupFile {
   const data: Record<string, unknown> = {};
-  for (const key of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k)).sort()) data[key] = kv.get(key, null);
+  for (const key of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k) && !deviceOnly(k)).sort()) data[key] = kv.get(key, null);
   return { app: 'future', version: VERSION, at: now, data };
 }
 
@@ -34,7 +37,7 @@ export function exportBackup(kv: KeyValueStore, now: number): BackupFile {
 function dataOf(file: Partial<BackupFile> | null): Record<string, unknown> | null {
   if (!file || file.app !== 'future' || file.version !== VERSION || !file.data || typeof file.data !== 'object' || Array.isArray(file.data)) return null;
   // Only Future's own keys: a hand-edited file cannot write anything else into the storage.
-  return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX)));
+  return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX) && !deviceOnly(k)));
 }
 
 /** The values of a Future backup file, or null when the text is not one. */

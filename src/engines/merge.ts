@@ -2,7 +2,7 @@
  * Two copies of the same account's statistics made one, record by record: what one device logged is
  * never lost because another device's copy came in (a backup restored, later a sync between devices).
  * A whole stored value is never replaced by the other copy's when both hold records: expedition and
- * raid journal, account history and Project Orion's archive, ledger, learned multipliers and ignored
+ * raid journal, account history and Project Orion's archive, ledger, learned multipliers, scanner offers and ignored
  * anomalies. Any other key (settings, caches) has no records to join: the incoming copy wins, as before.
  *
  * Merging a into b gives what merging b into a gives, and merging twice changes nothing. The transport
@@ -10,8 +10,9 @@
  *
  * COMPLIANCE (AGENTS.md §1.9): local data only, no network.
  */
-import { dayStart, dedupe, JOURNAL_KEY, signature, type Journal } from './expeditions';
+import { dayStart, JOURNAL_KEY, type Journal } from './expeditions';
 import { HISTORY_KEY, HISTORY_MAX, type History, type HistoryDay } from './history';
+import { mergeOffers, OFFERS_KEY, type Offers } from '../data/orion-rarity';
 import { ARCHIVE_KEY, IGNORED_KEY, LEDGER_KEY, loadArchive, MULT_KEY, type Archive, type Collection, type Entry, type Fuel, type Ignored, type Ledger, type Mults } from './orion';
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -33,25 +34,27 @@ const ownByDay = (j: Journal): Map<number, string[]> => {
 };
 
 /**
- * Every report of either copy once (same message id, or the same report under another id). An OGLight
+ * Every report of either copy once, by its message id (issue 351: two expeditions can be alike in every
+ * figure, so the content does not tell one report from another). An OGLight
  * day summary stays only if a copy holding it also holds every own report of that day: otherwise the
  * other device logged that day itself and the summary would count its expeditions twice
  * (the rule of convertOglightStats, which skips days Future already logged).
  */
 export function mergeJournal(mine: Journal, theirs: Journal): Journal {
-  const all = dedupe({ ...theirs, ...mine }).journal;
+  const all = { ...theirs, ...mine };
   const own = ownByDay(all);
-  // A copy holds a report under its id, or under another id (the same report: same signature).
-  const holds = (side: Journal) => {
-    const sigs = new Set(Object.values(side).filter(isMap).map(signature).filter(Boolean));
-    return (id: string) => !!side[id] || sigs.has(signature(all[id]!));
-  };
+  const holds = (side: Journal) => (id: string) => !!side[id];
   const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
   const next = { ...all };
   for (const [id, e] of Object.entries(all)) {
     if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
     const reports = own.get(dayStart(e.at));
     if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+  }
+  // A raid's share set on both devices: the later setting.
+  for (const [id, e] of Object.entries(theirs)) {
+    const kept = next[id];
+    if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
   }
   return next;
 }
@@ -150,6 +153,8 @@ export const MERGERS: Record<string, Merger> = {
   [LEDGER_KEY]: both((v): v is Ledger => isMap(v), mergeLedger),
   [MULT_KEY]: both((v): v is Mults => isMap(v), (m, t) => ({ ...t, ...m })),
   [IGNORED_KEY]: both((v): v is Ignored => isMap(v), (m, t) => ({ ...t, ...m })),
+  // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
+  [OFFERS_KEY]: both((v): v is Offers => isMap(v), mergeOffers),
 };
 
 const STORED = /^future:[^:]+:\d+:(.+)$/;

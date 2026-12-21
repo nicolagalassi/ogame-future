@@ -1,0 +1,16 @@
+name: Idea
+description: Una funzione nuova o un modo migliore di fare qualcosa
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: L'idea
+      description: Cosa vorresti che Future facesse, e in quale pagina.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Perché
+      description: Cosa ti fa perdere tempo oggi, o cosa non riesci a vedere.
