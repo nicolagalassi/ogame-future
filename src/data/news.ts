@@ -19,10 +19,10 @@ export const NEWS: NewsEntry[] = [
     date: '2026-12-21',
     items: [
       ['new', {
-        it: 'Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.',
-        en: 'Sync between your devices: expeditions, Orion, scanner, marks and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.',
-        fr: 'Synchro entre tes appareils : expéditions, Orion, scanner, marques et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.',
-        de: 'Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen.',
+        it: 'Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni, piani e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.',
+        en: 'Sync between your devices: expeditions, Orion, scanner, marks, plans and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.',
+        fr: 'Synchro entre tes appareils : expéditions, Orion, scanner, marques, plans et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.',
+        de: 'Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen.',
       }],
       ['new', {
         it: 'Questa scheda nella posta: le novità di ogni versione di Future.',

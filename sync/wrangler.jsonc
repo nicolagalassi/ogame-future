@@ -6,6 +6,8 @@
   "compatibility_date": "2026-12-01",
   "durable_objects": { "bindings": [{ "name": "VAULTS", "class_name": "SyncVault" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncVault"] }],
+  // Per address: 30 requests a minute in each Cloudflare location, far above a player's devices.
+  "ratelimits": [{ "name": "PER_ADDRESS", "namespace_id": "4701", "simple": { "limit": 30, "period": 60 } }],
   "routes": [{ "pattern": "future-sync.ovalue.net", "custom_domain": true }],
   // Nothing of a request body is logged: only that a request came, for errors.
   "observability": { "enabled": false }

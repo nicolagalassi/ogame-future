@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SECRETS } from '../src/core/backup';
 import { baseOf, DELETED, hashOf, idsOf, isSynced, plan, settle, shortName, type Base } from '../src/engines/sync-plan';
 
 const NS = 'future:s1-it.ogame.gameforge.com:42:';
@@ -8,6 +9,13 @@ const FLEET = `${NS}fleet.settings`;
 const exp = (at: number) => ({ at, kind: 'exp', res: [at, 0, 0] });
 
 describe('device sync: which keys travel', () => {
+  it('no secret a backup leaves out ever travels, in a universe or shared', () => {
+    for (const secret of SECRETS) {
+      expect(isSynced(`${NS}${secret}`)).toBe(false);
+      expect(isSynced(`future:${secret}`)).toBe(false);
+    }
+  });
+
   it('statistics and settings go, secrets, caches and this browser\'s own choices stay', () => {
     expect(shortName(JOURNAL)).toBe('exp.journal');
     expect(shortName('future:tour.seen')).toBe('tour.seen');
@@ -23,7 +31,8 @@ describe('device sync: which keys travel', () => {
     expect(idsOf(JOURNAL, { b: 1, a: 2 })).toEqual(['a', 'b']);
     expect(idsOf(ARCHIVE, { entries: { x: {} }, fuel: [] })).toEqual(['x']);
     expect(idsOf(FLEET, { a: 1 })).toBeUndefined();
-    expect(baseOf(FLEET, { a: 1 }, 3)).toEqual({ h: hashOf({ a: 1 }), rev: 3 });
+    expect(baseOf(FLEET, { a: 1 }, 3)).toEqual({ h: hashOf({ a: 1 }), rev: 3, f: { a: hashOf(1) } });
+    expect(baseOf(`${NS}planetMenu.mode`, 'wide', 3)).toEqual({ h: hashOf('wide'), rev: 3 });
   });
 });
 
@@ -47,10 +56,26 @@ describe('device sync: what comes back', () => {
 
   it('a setting changed on both: this device\'s choice stays and goes up, except right after joining', () => {
     const base = baseOf(FLEET, { speed: 5 }, 1);
-    expect(settle(FLEET, { speed: 7 }, { speed: 9 }, 2, base, false)).toEqual({ write: undefined, base: baseOf(FLEET, { speed: 9 }, 2), pending: true });
+    expect(settle(FLEET, { speed: 7 }, { speed: 9 }, 2, base, false)).toEqual({ write: { speed: 7 }, base: baseOf(FLEET, { speed: 9 }, 2), pending: true });
     expect(settle(FLEET, { speed: 7 }, { speed: 9 }, 2, undefined, true).write).toEqual({ speed: 9 });
+    // A setting that is not an object: the same, whole.
+    const MODE = `${NS}planetMenu.mode`;
+    expect(settle(MODE, 'wide', 'narrow', 2, baseOf(MODE, 'auto', 1), false)).toEqual({ write: undefined, base: baseOf(MODE, 'narrow', 2), pending: true });
+    expect(settle(MODE, 'wide', 'narrow', 2, undefined, true).write).toBe('narrow');
     // Both made the same change: nothing to do.
     expect(settle(FLEET, { speed: 9 }, { speed: 9 }, 2, base, false)).toEqual({ write: undefined, base: baseOf(FLEET, { speed: 9 }, 2), pending: false });
+  });
+
+  it('two fields of the same settings changed on two devices: both stay', () => {
+    const base = baseOf(FLEET, { speed: 5, repeat: true }, 1);
+    const out = settle(FLEET, { speed: 5, repeat: false }, { speed: 4, repeat: true }, 2, base, false);
+    expect(out.write).toEqual({ speed: 4, repeat: false });
+    expect(out.pending).toBe(true);
+    // The same field on both: this device's choice; a field removed on the other side goes, one added here stays.
+    expect(settle(FLEET, { speed: 7, repeat: true, x: 1 }, { speed: 9 }, 2, base, false).write).toEqual({ speed: 7, x: 1 });
+    expect(settle(FLEET, { speed: 7, repeat: true }, { speed: 9, repeat: true }, 2, base, true).write).toEqual({ speed: 9, repeat: true });
+    // A base without fields: what only one side has stays, a field set on both is this device's.
+    expect(settle(FLEET, { speed: 7, a: 1 }, { speed: 9, b: 2 }, 2, { h: hashOf({ speed: 5 }), rev: 1 }, false).write).toEqual({ speed: 7, a: 1, b: 2 });
   });
 
   it('expeditions logged on both devices are all kept, once each, and the result goes up', () => {

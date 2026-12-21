@@ -618,6 +618,8 @@ export function openSettings(o: SettingsOptions): void {
   // the click that turns it on; once on it is folded under «What is synced». GRAY AREA: requires ToolDev approval
   // before publishing — see AGENTS.md §3 (a server of Future's own).
   let syncStatus = '';
+  /** Time to read the status before the page reloads with the data that came in. */
+  const RELOAD_AFTER = 1500;
   let syncBusy = false;
   let wipeAsk = false;
   const syncRows = (sy: NonNullable<SettingsOptions['sync']>): HTMLElement[] => {
@@ -637,7 +639,12 @@ export function openSettings(o: SettingsOptions): void {
       syncBusy = true;
       syncStatus = t('dsync.busy');
       draw();
-      void job().then((r) => { syncStatus = said(r); }, (e: unknown) => { syncStatus = t('dsync.failed', { error: String(e) }); }).finally(() => {
+      void job().then((r) => {
+        syncStatus = said(r);
+        // What came in is drawn from the next page: the modules on this one hold the old copies and would write
+        // them back over it.
+        if (r.ok && r.got) setTimeout(() => location.reload(), RELOAD_AFTER);
+      }, (e: unknown) => { syncStatus = t('dsync.failed', { error: String(e) }); }).finally(() => {
         syncBusy = false;
         draw();
       });

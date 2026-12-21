@@ -2190,6 +2190,7 @@
 
   // src/engines/sync-plan.ts
   var DELETED = "-";
+  var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
   var DEVICE_ONLY = /* @__PURE__ */ new Set([
     "errors",
     "theme",
@@ -2261,7 +2262,9 @@
   }
   var baseOf = (name, value, rev) => {
     const ids = idsOf(name, value);
-    return ids ? { h: hashOf(value), rev, ids } : { h: hashOf(value), rev };
+    if (ids) return { h: hashOf(value), rev, ids };
+    if (isPlain(value)) return { h: hashOf(value), rev, f: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hashOf(v)])) };
+    return { h: hashOf(value), rev };
   };
   var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
   function plan(local, base3) {
@@ -2292,8 +2295,24 @@
       }
       return { write: joined, base: next, pending: hashOf(joined) !== next.h };
     }
+    if (isPlain(local) && isPlain(remote)) {
+      const out = joinFields(local, remote, base3?.f, joining);
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
     if (joining) return { write: remote, base: next, pending: false };
     return { write: void 0, base: next, pending: true };
+  }
+  function joinFields(local, remote, was, joining) {
+    const out = {};
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(remote)])) {
+      const mine = k in local ? hashOf(local[k]) : DELETED;
+      const theirs = k in remote ? hashOf(remote[k]) : DELETED;
+      const before = was ? was[k] ?? DELETED : mine === DELETED || theirs === DELETED ? DELETED : void 0;
+      const takeMine = mine === theirs || theirs === before || mine !== before && !joining;
+      const from = takeMine ? local : remote;
+      if (k in from) out[k] = from[k];
+    }
+    return out;
   }
 
   // src/data/device-sync.ts
@@ -2762,10 +2781,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       date: "2026-12-21",
       items: [
         ["new", {
-          it: "Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.",
-          en: "Sync between your devices: expeditions, Orion, scanner, marks and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.",
-          fr: "Synchro entre tes appareils : expéditions, Orion, scanner, marques et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.",
-          de: "Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen."
+          it: "Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni, piani e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.",
+          en: "Sync between your devices: expeditions, Orion, scanner, marks, plans and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.",
+          fr: "Synchro entre tes appareils : expéditions, Orion, scanner, marques, plans et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.",
+          de: "Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen."
         }],
         ["new", {
           it: "Questa scheda nella posta: le novità di ogni versione di Future.",
@@ -4993,7 +5012,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Bersagli",
     "movement.recallAt": "Rientro se la richiami adesso",
     "settings.section.sync": "Sincronizza",
-    "dsync.consent": "Tiene uguali i dati di Future sui tuoi dispositivi: spedizioni, Orion, scanner, segni e impostazioni.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
+    "dsync.consent": "Tiene uguali i dati di Future sui tuoi dispositivi: spedizioni, Orion, scanner, segni, piani e impostazioni.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
     "dsync.what": "Cosa viene sincronizzato",
     "dsync.create": "Nuovo codice",
     "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
@@ -5015,7 +5034,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.nowBtn": "Sincronizza ora",
     "dsync.busy": "Sincronizzazione in corso…",
     "dsync.done": "Fatto: {sent} inviati, {got} ricevuti.",
-    "dsync.doneReload": "Fatto: {sent} inviati, {got} ricevuti. Ricarica la pagina per vedere i dati arrivati.",
+    "dsync.doneReload": "Fatto: {sent} inviati, {got} ricevuti. Ricarico la pagina con i dati arrivati…",
     "dsync.badCode": "Codice non valido: controlla di averlo copiato tutto.",
     "dsync.otherTab": "Un'altra scheda sta già sincronizzando.",
     "dsync.failed": "Non riuscita: {error}.",
@@ -6518,7 +6537,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Targets",
     "movement.recallAt": "Back home if recalled now",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Keeps Future's data the same on your devices: expeditions, Orion, scanner, marks and settings.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
+    "dsync.consent": "Keeps Future's data the same on your devices: expeditions, Orion, scanner, marks, plans and settings.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
     "dsync.what": "What is synced",
     "dsync.create": "New code",
     "dsync.createHint": "Make it here, then enter it on your other devices.",
@@ -6540,7 +6559,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.nowBtn": "Sync now",
     "dsync.busy": "Syncing…",
     "dsync.done": "Done: {sent} sent, {got} received.",
-    "dsync.doneReload": "Done: {sent} sent, {got} received. Reload the page to see the data that came in.",
+    "dsync.doneReload": "Done: {sent} sent, {got} received. Reloading the page with the data that came in…",
     "dsync.badCode": "That code is not valid: check you copied all of it.",
     "dsync.otherTab": "Another tab is already syncing.",
     "dsync.failed": "Failed: {error}.",
@@ -8043,7 +8062,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Cibles",
     "movement.recallAt": "Retour si rappelée maintenant",
     "settings.section.sync": "Synchro",
-    "dsync.consent": "Garde les données de Future identiques sur tes appareils : expéditions, Orion, scanner, marques et réglages.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
+    "dsync.consent": "Garde les données de Future identiques sur tes appareils : expéditions, Orion, scanner, marques, plans et réglages.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
     "dsync.what": "Ce qui est synchronisé",
     "dsync.create": "Nouveau code",
     "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
@@ -8065,7 +8084,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.nowBtn": "Synchroniser",
     "dsync.busy": "Synchro en cours…",
     "dsync.done": "Fait : {sent} envoyés, {got} reçus.",
-    "dsync.doneReload": "Fait : {sent} envoyés, {got} reçus. Recharge la page pour voir les données arrivées.",
+    "dsync.doneReload": "Fait : {sent} envoyés, {got} reçus. Je recharge la page avec les données arrivées…",
     "dsync.badCode": "Code non valide : vérifie que tu l'as copié en entier.",
     "dsync.otherTab": "Un autre onglet synchronise déjà.",
     "dsync.failed": "Échec : {error}.",
@@ -9568,7 +9587,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Ziele",
     "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich: Expeditionen, Orion, Scanner, Markierungen und Einstellungen.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
     "dsync.what": "Was synchronisiert wird",
     "dsync.create": "Neuer Code",
     "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
@@ -9590,7 +9609,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.nowBtn": "Jetzt synchronisieren",
     "dsync.busy": "Synchronisiere…",
     "dsync.done": "Fertig: {sent} gesendet, {got} empfangen.",
-    "dsync.doneReload": "Fertig: {sent} gesendet, {got} empfangen. Lade die Seite neu, um die neuen Daten zu sehen.",
+    "dsync.doneReload": "Fertig: {sent} gesendet, {got} empfangen. Die Seite lädt mit den neuen Daten neu…",
     "dsync.badCode": "Ungültiger Code: Prüfe, ob du ihn ganz kopiert hast.",
     "dsync.otherTab": "Ein anderer Tab synchronisiert bereits.",
     "dsync.failed": "Fehlgeschlagen: {error}.",
@@ -21080,6 +21099,7 @@ input.field { width: 190px; }
       return row3(t(`settings.reset.${kind}`), t(`settings.reset.${kind}Hint`), box);
     });
     let syncStatus = "";
+    const RELOAD_AFTER = 1500;
     let syncBusy = false;
     let wipeAsk = false;
     const syncRows = (sy) => {
@@ -21101,6 +21121,7 @@ input.field { width: 190px; }
         draw();
         void job().then((r) => {
           syncStatus = said(r);
+          if (r.ok && r.got) setTimeout(() => location.reload(), RELOAD_AFTER);
         }, (e) => {
           syncStatus = t("dsync.failed", { error: String(e) });
         }).finally(() => {

@@ -29,7 +29,7 @@ Future is built against the OGame team's tool rules ([AGENTS.md](AGENTS.md)):
 
 ## Your data
 
-Everything Future stores stays in your browser, in Tampermonkey's storage (or the extension's storage). Backup and restore use a file you save yourself. Future has no server of its own and no analytics. A few calls go to other servers:
+Everything Future stores stays in your browser, in Tampermonkey's storage (or the extension's storage). Backup and restore use a file you save yourself. Future has no analytics. Its only server of its own is for sync between your devices, off until you make a sync code in Settings › Sync; what goes there is encrypted on your device and the server cannot read it. A few calls go to other servers:
 
 | Where | What is sent | When |
 |---|---|---|

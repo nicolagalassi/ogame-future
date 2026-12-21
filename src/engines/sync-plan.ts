@@ -7,8 +7,9 @@
  * - changed here only: sent, written on the server if nobody wrote it meanwhile;
  * - changed elsewhere only: the other device's value is taken as it is;
  * - changed on both: the statistics are joined record by record (engines/merge), minus the records either
- *   side deleted since the base; for any other key this device's choice stands, except right after joining
- *   a sync code, when the settings already shared win.
+ *   side deleted since the base; settings kept as one object join field by field; for the rest (and a field
+ *   set on both) this device's choice stands, except right after joining a sync code, when the settings
+ *   already shared win.
  *
  * COMPLIANCE (AGENTS.md §1.9): local data only, no network.
  */
@@ -23,9 +24,12 @@ export interface BaseEntry {
   rev: number;
   /** The statistics' record ids at that point, to tell a deletion from a record the other side has not seen. */
   ids?: string[];
+  /** For settings kept as one object (fleet.settings…): the hash of each field, to join two devices' changes. */
+  f?: Record<string, string>;
 }
 export type Base = Record<string, BaseEntry>;
 export const DELETED = '-';
+const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
  * Keys that stay on this device: secrets, its own errors and settings about this browser, the sync's own state,
@@ -86,7 +90,9 @@ export function idsOf(name: string, value: unknown): string[] | undefined {
 
 export const baseOf = (name: string, value: unknown, rev: number): BaseEntry => {
   const ids = idsOf(name, value);
-  return ids ? { h: hashOf(value), rev, ids } : { h: hashOf(value), rev };
+  if (ids) return { h: hashOf(value), rev, ids };
+  if (isPlain(value)) return { h: hashOf(value), rev, f: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hashOf(v)])) };
+  return { h: hashOf(value), rev };
 };
 
 /** Whether this device changed the key since the base. */
@@ -142,7 +148,29 @@ export function settle(name: string, mine: unknown, theirs: unknown, rev: number
     }
     return { write: joined, base: next, pending: hashOf(joined) !== next.h };
   }
-  // A setting changed on both: the settings already shared on joining, else the choice made here.
+  // A setting changed on both. Settings kept as one object (fleet.settings…) join field by field, so a choice
+  // made on the phone and another made on the PC both stay; where both set the same field, as for any other
+  // value: the settings already shared on joining, else the choice made here.
+  if (isPlain(local) && isPlain(remote)) {
+    const out = joinFields(local, remote, base?.f, joining);
+    return { write: out, base: next, pending: hashOf(out) !== next.h };
+  }
   if (joining) return { write: remote, base: next, pending: false };
   return { write: undefined, base: next, pending: true };
+}
+
+/** Field by field against the fields at the base: the side that changed a field wins it; changed on both, as for
+ * a whole value. */
+function joinFields(local: Record<string, unknown>, remote: Record<string, unknown>, was: Record<string, string> | undefined, joining: boolean) {
+  const out: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    const mine = k in local ? hashOf(local[k]) : DELETED;
+    const theirs = k in remote ? hashOf(remote[k]) : DELETED;
+    // Without the base's fields, a field only one side has is taken as new there.
+    const before = was ? (was[k] ?? DELETED) : mine === DELETED || theirs === DELETED ? DELETED : undefined;
+    const takeMine = mine === theirs || theirs === before || (mine !== before && !joining);
+    const from = takeMine ? local : remote;
+    if (k in from) out[k] = from[k];
+  }
+  return out;
 }
