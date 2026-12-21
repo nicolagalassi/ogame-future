@@ -120,7 +120,7 @@ describe('orion page: total and order', () => {
     select.value = 'hour';
     select.dispatchEvent(new Event('change'));
     expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-S');
-    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio più di 100%');
+    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio almeno quanto 100%');
     // Ordered by MSU per hour of the mission: that badge framed.
     expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
   });
@@ -166,8 +166,15 @@ describe('orion page: total and order', () => {
     const names = () => [...document.querySelectorAll('.anomalyMission .missionNameText')].map((x) => x.textContent);
     expect(names()).toEqual(['Missione Caos', 'Incontro alieno']);
     const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
-    select.value = 'crystal';
+    // No MSU per hour of mission here: the missions tab does not give a mission's length.
+    expect([...select.options].map((x) => x.value)).not.toContain('hour');
+    // Ships come by the piece: per 1M lithium, not «×0».
+    select.value = 'ships';
     select.dispatchEvent(new Event('change'));
+    expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Navi casuali: 276 per 1M di litio');
+    const sel = () => document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    sel().value = 'crystal';
+    sel().dispatchEvent(new Event('change'));
     expect(store.get(SORT_KEY, '')).toBe('crystal');
     expect(names()).toEqual(['Incontro alieno', 'Missione Caos']);
     expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: ×2,9 per litio');
