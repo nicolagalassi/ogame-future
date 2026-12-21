@@ -9,7 +9,7 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
-import { joinSync, leaveSync, loadSyncState, runSync, startSync, syncDue } from './data/device-sync';
+import { chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -164,6 +164,11 @@ async function bootstrap(): Promise<void> {
   // next page and never by itself (AGENTS.md §1.3, §4; Nicola, 2026-11-26).
   const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
   let eventsLoad: Promise<unknown> = Promise.resolve();
+  // This account for the other devices (Settings › Sync): its name for the lists, and synced unless left out.
+  const openAccount = namespace.slice('future:'.length);
+  const meta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
+  rememberAccountName(gm, openAccount, [meta('ogame-universe-name'), meta('ogame-player-name')].filter(Boolean).join(' · '));
+  followOpenAccount(gm, openAccount);
   try {
     const boot = Promise.allSettled([
       hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -357,7 +362,10 @@ async function bootstrap(): Promise<void> {
       onMailChange: () => refreshInbox?.(),
       sync: {
         state: () => loadSyncState(gm),
-        start: () => startSync({ guard, kv: gm }),
+        start: (picked) => startSync({ guard, kv: gm }, picked),
+        accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
+        choose: (id, on) => chooseAccount(gm, id, on),
+        forget: (id) => forgetAccount(gm, id),
         join: (code) => joinSync({ guard, kv: gm }, code),
         now: () => runSync({ guard, kv: gm }, 'user-sync'),
         leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),

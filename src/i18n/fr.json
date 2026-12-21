@@ -1475,7 +1475,7 @@
   "touch.targets": "Cibles",
   "movement.recallAt": "Retour si rappelée maintenant",
   "settings.section.sync": "Synchro",
-  "dsync.consent": "Garde les données de Future identiques sur tes appareils : expéditions, Orion, scanner, marques, plans et réglages.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
+  "dsync.consent": "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
   "dsync.what": "Ce qui est synchronisé",
   "dsync.create": "Nouveau code",
   "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
@@ -1524,5 +1524,18 @@
   "news.kindHint.new": "une fonction en plus",
   "news.kindHint.better": "marche mieux qu'avant",
   "news.kindHint.fix": "un bug corrigé",
-  "dsync.took": " · {secs} s, dont réseau {net} s · {size}"
+  "dsync.took": " · {secs} s, dont réseau {net} s · {size}",
+  "dsync.accounts": "Univers",
+  "dsync.accountsPick": "Choisis les univers qui passent à tes autres appareils. Ceux désactivés restent seulement ici.",
+  "dsync.accountsHint": "Le choix vaut sur tous les appareils. Un univers désactivé ne passe plus, mais aucune donnée n’est supprimée. Celui que tu ouvres pour la première fois s’ajoute tout seul.",
+  "dsync.accountOpen": "ouvert maintenant",
+  "dsync.accountRecords": "expéditions et raids : {n}",
+  "dsync.accountNone": "aucune expédition ni raid",
+  "dsync.accountLast": "dernière activité {date}",
+  "settings.dataAccounts": "Autres univers sur cet appareil",
+  "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil. Tes autres appareils gardent leur copie.",
+  "settings.forgetDo": "Supprimer",
+  "settings.forgetYes": "Oui, supprimer",
+  "settings.forgetDone": "{name} supprimé de cet appareil.",
+  "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable"
 }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.31.1
+// @version      1.32.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2230,11 +2230,19 @@
   var DEVICE_PREFIXES = ["ptre.", "ostatsSync.", "ostats.", "sync."];
   var STORED2 = /^future:[^:]+:\d+:(.+)$/;
   var shortName = (name) => STORED2.exec(name)?.[1] ?? name.slice("future:".length);
-  function isSynced(name) {
+  var ACCOUNTS_KEY = "future:synced.accounts";
+  var ACCOUNT_NAMES_KEY = "future:synced.names";
+  var ACCOUNT = /^future:([^:]+:\d+):/;
+  var accountOf = (name) => ACCOUNT.exec(name)?.[1] ?? null;
+  var loadAccounts = (value) => isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on]) => typeof on === "boolean")) : {};
+  function isSynced(name, accounts) {
     if (!name.startsWith("future:")) return false;
     const short = shortName(name);
-    return !DEVICE_ONLY.has(short) && !DEVICE_PREFIXES.some((p) => short.startsWith(p));
+    if (DEVICE_ONLY.has(short) || DEVICE_PREFIXES.some((p) => short.startsWith(p))) return false;
+    const account = accounts && accountOf(name);
+    return !account || accounts[account] === true;
   }
+  var baseFor = (base3, accounts) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts)));
   function hashOf(value) {
     if (value === void 0 || value === null) return DELETED;
     const s = JSON.stringify(value);
@@ -2267,11 +2275,11 @@
     return { h: hashOf(value), rev };
   };
   var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
-  function plan(local, base3) {
+  function plan(local, base3, accounts) {
     const out = [];
     const names = /* @__PURE__ */ new Set([...local.keys(), ...Object.keys(base3)]);
     for (const name of [...names].sort()) {
-      if (!isSynced(name)) continue;
+      if (!isSynced(name, accounts)) continue;
       const value = local.has(name) ? local.get(name) : null;
       if (changedHere(value, base3[name])) out.push({ name, value: value ?? null, ifRev: base3[name]?.rev ?? 0 });
     }
@@ -2432,6 +2440,7 @@
     const s = loadSyncState(kv);
     return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
   }
+  var ROUNDS = 3;
   async function runSync(d, reason) {
     const now = d.now ?? Date.now;
     const state = loadSyncState(d.kv);
@@ -2440,75 +2449,151 @@
     if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
     d.kv.set(LOCK_KEY, now());
     const t0 = performance.now();
+    let s = state;
+    const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
     try {
       const keys = await vaultKeys(state.code);
-      const local = /* @__PURE__ */ new Map();
-      for (const name of d.kv.keys()) if (isSynced(name)) local.set(name, d.kv.get(name, null));
-      const pushes = plan(local, state.base);
-      const names = /* @__PURE__ */ new Map();
-      const items = [];
-      for (const p of pushes) {
-        const k = await hiddenName(keys, p.name);
-        names.set(k, p.name);
-        items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+      let readOnly = state.joining;
+      for (let round = 1; ; round++) {
+        const r = await syncRound(d, keys, s, reason, readOnly);
+        total2.sent += r.sent;
+        total2.got += r.got;
+        total2.net += r.net;
+        total2.bytes += r.bytes;
+        s = r.state;
+        if (r.wiped) {
+          d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: void 0 });
+          return { ok: true, sent: 0, got: 0 };
+        }
+        if (round >= ROUNDS || !(readOnly || r.again)) break;
+        readOnly = false;
       }
-      const body = JSON.stringify({ since: state.since, items });
-      const tNet = performance.now();
-      const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
-        method: "POST",
-        // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      const net = Math.round(performance.now() - tNet);
-      const bytes = body.length + text.length;
-      const answer = JSON.parse(text);
-      if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
-      if (answer.rev < state.since) {
-        d.kv.set(SYNC_STATE_KEY, { ...state, since: 0, base: {}, joining: false, at: now(), pending: true, error: void 0 });
-        return { ok: true, sent: 0, got: 0 };
-      }
-      const base3 = { ...state.base };
-      for (const [k, rev] of Object.entries(answer.accepted)) {
-        const name = names.get(k);
-        if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
-      }
-      let pending3 = false;
-      let got = 0;
-      const answered = new Set(answer.items.map((it) => it.k));
-      for (const it of answer.items) {
-        const opened2 = it.v === null ? null : await unseal(keys, it.v);
-        const name = opened2?.n ?? names.get(it.k) ?? await findName(keys, it.k, base3);
-        if (name === void 0 || !isSynced(name) || opened2 && await hiddenName(keys, name) !== it.k) continue;
-        const settled = settle2(name, d.kv.get(name, null), opened2 ? opened2.v : null, it.rev, base3[name], state.joining);
-        if (settled.write === null) d.kv.delete(name);
-        else if (settled.write !== void 0) d.kv.set(name, settled.write);
-        if (settled.write !== void 0) got++;
-        base3[name] = settled.base;
-        pending3 || (pending3 = settled.pending);
-      }
-      for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending3 = true;
-      const sent = Object.keys(answer.accepted).length;
       const took = Math.round(performance.now() - t0);
-      d.kv.set(SYNC_STATE_KEY, { ...state, since: answer.rev, base: base3, joining: false, at: now(), ok: now(), pending: pending3, sent, got, took, net, bytes, error: void 0 });
-      return { ok: true, sent, got };
+      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, error: void 0 });
+      return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      d.kv.set(SYNC_STATE_KEY, { ...state, at: now(), error });
+      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
       return { ok: false, sent: 0, got: 0, error };
     } finally {
       d.kv.delete(LOCK_KEY);
     }
   }
+  var chosen = (accounts) => Object.keys(accounts).filter((a) => accounts[a]).sort();
+  async function syncRound(d, keys, s, reason, readOnly) {
+    let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
+    const followed = new Set(s.accounts ?? []);
+    const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+    const local = /* @__PURE__ */ new Map();
+    for (const name of d.kv.keys()) if (isSynced(name, accounts)) local.set(name, d.kv.get(name, null));
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts);
+    const names = /* @__PURE__ */ new Map();
+    const items = [];
+    for (const p of pushes) {
+      const k = await hiddenName(keys, p.name);
+      names.set(k, p.name);
+      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+    }
+    const body = JSON.stringify({ since, items });
+    const tNet = performance.now();
+    const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
+      method: "POST",
+      // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const net = Math.round(performance.now() - tNet);
+    const bytes = body.length + text.length;
+    const answer = JSON.parse(text);
+    if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
+    if (answer.rev < s.since) {
+      return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
+    }
+    const base3 = { ...s.base };
+    for (const [k, rev] of Object.entries(answer.accepted)) {
+      const name = names.get(k);
+      if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
+    }
+    const opened2 = [];
+    for (const it of answer.items) {
+      const o = it.v === null ? null : await unseal(keys, it.v);
+      const name = o?.n ?? names.get(it.k) ?? await findName(keys, it.k, base3);
+      if (name === void 0 || o && await hiddenName(keys, name) !== it.k) continue;
+      opened2.push({ it, name, value: o ? o.v : null });
+    }
+    opened2.sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+    const before = chosen(accounts);
+    let pending3 = false;
+    let again = false;
+    let got = 0;
+    const answered = new Set(answer.items.map((it) => it.k));
+    for (const { it, name, value } of opened2) {
+      if (!isSynced(name, accounts)) continue;
+      const mine = d.kv.get(name, null);
+      const settled = settle2(name, mine, value, it.rev, base3[name], s.joining);
+      if (settled.write !== void 0 && hashOf(settled.write) !== hashOf(mine)) {
+        if (settled.write === null) d.kv.delete(name);
+        else d.kv.set(name, settled.write);
+        got++;
+      }
+      base3[name] = settled.base;
+      pending3 || (pending3 = settled.pending);
+      again || (again = settled.pending);
+      if (name === ACCOUNTS_KEY) accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
+    }
+    for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending3 = true;
+    const now = chosen(accounts);
+    if (now.some((a) => !before.includes(a))) {
+      again = true;
+      pending3 = true;
+    }
+    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: false, pending: pending3, accounts: before };
+    return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
+  }
   async function findName(keys, k, base3) {
     for (const name of Object.keys(base3)) if (await hiddenName(keys, name) === k) return name;
     return void 0;
   }
-  async function startSync(d, code = newCode()) {
+  async function startSync(d, picked2, code = newCode()) {
+    const all2 = accountsHere(d.kv);
+    const take = new Set(picked2 ?? all2);
+    d.kv.set(ACCOUNTS_KEY, Object.fromEntries([.../* @__PURE__ */ new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
     return runSync(d, "user-sync");
+  }
+  var accountsHere = (kv) => [...new Set(kv.keys().map(accountOf).filter((a) => a !== null))].sort();
+  var syncedAccount = (kv, account) => loadAccounts(kv.get(ACCOUNTS_KEY, null))[account] === true;
+  function chooseAccount(kv, account, on) {
+    kv.set(ACCOUNTS_KEY, { ...loadAccounts(kv.get(ACCOUNTS_KEY, null)), [account]: on });
+  }
+  function followOpenAccount(kv, account) {
+    if (!loadSyncState(kv)) return;
+    const accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    if (accounts[account] === void 0) kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true });
+  }
+  function rememberAccountName(kv, account, name) {
+    const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
+    if (name && names[account] !== name) kv.set(ACCOUNT_NAMES_KEY, { ...names, [account]: name });
+  }
+  function describeAccounts(kv, open2) {
+    const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
+    const at = (v) => v && typeof v === "object" && typeof v.at === "number" ? v.at : 0;
+    return accountsHere(kv).map((id) => {
+      const journal = kv.get(`future:${id}:exp.journal`, null) ?? {};
+      const history2 = kv.get(`future:${id}:account.history`, null);
+      let last2 = Array.isArray(history2) ? Math.max(0, ...history2.map(at)) : 0;
+      for (const r of Object.values(journal)) last2 = Math.max(last2, at(r));
+      return { id, name: names[id] ?? `${id.split(".")[0]} · ${id.split(":")[1]}`, records: Object.keys(journal).length, last: last2 };
+    }).sort((a, b) => Number(b.id === open2) - Number(a.id === open2) || b.last - a.last);
+  }
+  function forgetAccount(kv, account) {
+    chooseAccount(kv, account, false);
+    const prefix = `future:${account}:`;
+    const gone = kv.keys().filter((k) => k.startsWith(prefix));
+    for (const k of gone) kv.delete(k);
+    return gone.length;
   }
   async function joinSync(d, text) {
     const code = parseCode(text);
@@ -2801,6 +2886,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Sincronizza: scegli con un interruttore quali universi passano agli altri dispositivi; un universo nuovo si aggiunge da solo.",
+        en: "Sync: choose with a switch which universes go to your other devices; a new universe is added by itself.",
+        fr: "Synchro : choisis avec un interrupteur les univers qui passent à tes autres appareils ; un nouvel univers s’ajoute tout seul.",
+        de: "Sync: Wähle per Schalter, welche Universen auf deine anderen Geräte gehen; ein neues Universum kommt von selbst dazu."
+      }], ["new", {
+        it: "Impostazioni › Dati: elimina da questo dispositivo i dati degli universi che non giochi più.",
+        en: "Settings › Data: delete from this device the data of universes you no longer play.",
+        fr: "Réglages › Données : supprime de cet appareil les données des univers où tu ne joues plus.",
+        de: "Einstellungen › Daten: Lösche auf diesem Gerät die Daten von Universen, die du nicht mehr spielst."
+      }], ["fix", {
+        it: "Sincronizza: il dispositivo che si collega invia subito anche i suoi dati, non solo al caricamento successivo.",
+        en: "Sync: the device you link sends its own data straight away, not only on the next page load.",
+        fr: "Synchro : l’appareil que tu relies envoie aussi ses données tout de suite, pas seulement au chargement suivant.",
+        de: "Sync: Das verbundene Gerät sendet seine eigenen Daten sofort, nicht erst beim nächsten Laden."
+      }]]
+    },
     {
       version: "1.31.1",
       date: "2026-12-21",
@@ -5079,7 +5184,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Bersagli",
     "movement.recallAt": "Rientro se la richiami adesso",
     "settings.section.sync": "Sincronizza",
-    "dsync.consent": "Tiene uguali i dati di Future sui tuoi dispositivi: spedizioni, Orion, scanner, segni, piani e impostazioni.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
+    "dsync.consent": "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
     "dsync.what": "Cosa viene sincronizzato",
     "dsync.create": "Nuovo codice",
     "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
@@ -5128,7 +5233,20 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.new": "una funzione in più",
     "news.kindHint.better": "funziona meglio di prima",
     "news.kindHint.fix": "un errore che non c'è più",
-    "dsync.took": " · {secs} s, di cui rete {net} s · {size}"
+    "dsync.took": " · {secs} s, di cui rete {net} s · {size}",
+    "dsync.accounts": "Universi",
+    "dsync.accountsPick": "Scegli quali universi passano agli altri dispositivi. Quelli spenti restano solo qui.",
+    "dsync.accountsHint": "La scelta vale su tutti i dispositivi. Un universo spento smette di passare, ma nessun dato viene cancellato. Quello che apri per la prima volta si aggiunge da solo.",
+    "dsync.accountOpen": "aperto ora",
+    "dsync.accountRecords": "spedizioni e raid: {n}",
+    "dsync.accountNone": "nessuna spedizione né raid",
+    "dsync.accountLast": "ultima attività {date}",
+    "settings.dataAccounts": "Altri universi su questo dispositivo",
+    "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo. Gli altri dispositivi tengono la loro copia.",
+    "settings.forgetDo": "Elimina",
+    "settings.forgetYes": "Sì, elimina",
+    "settings.forgetDone": "{name} eliminato da questo dispositivo.",
+    "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera"
   };
 
   // src/i18n/en.json
@@ -6609,7 +6727,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Targets",
     "movement.recallAt": "Back home if recalled now",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Keeps Future's data the same on your devices: expeditions, Orion, scanner, marks, plans and settings.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
+    "dsync.consent": "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
     "dsync.what": "What is synced",
     "dsync.create": "New code",
     "dsync.createHint": "Make it here, then enter it on your other devices.",
@@ -6658,7 +6776,20 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.new": "something you can do now",
     "news.kindHint.better": "works better than before",
     "news.kindHint.fix": "a bug that is gone",
-    "dsync.took": " · {secs} s, network {net} s · {size}"
+    "dsync.took": " · {secs} s, network {net} s · {size}",
+    "dsync.accounts": "Universes",
+    "dsync.accountsPick": "Choose which universes go to your other devices. Those turned off stay here only.",
+    "dsync.accountsHint": "The choice applies on every device. A universe turned off stops going across, but no data is deleted. One you open for the first time is added by itself.",
+    "dsync.accountOpen": "open now",
+    "dsync.accountRecords": "expeditions and raids: {n}",
+    "dsync.accountNone": "no expeditions or raids",
+    "dsync.accountLast": "last active {date}",
+    "settings.dataAccounts": "Other universes on this device",
+    "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device. Your other devices keep their copy.",
+    "settings.forgetDo": "Delete",
+    "settings.forgetYes": "Yes, delete",
+    "settings.forgetDone": "{name} deleted from this device.",
+    "settings.forgetOnlyHere": "only on this device: cannot be recovered"
   };
 
   // src/i18n/fr.json
@@ -8139,7 +8270,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Cibles",
     "movement.recallAt": "Retour si rappelée maintenant",
     "settings.section.sync": "Synchro",
-    "dsync.consent": "Garde les données de Future identiques sur tes appareils : expéditions, Orion, scanner, marques, plans et réglages.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
+    "dsync.consent": "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
     "dsync.what": "Ce qui est synchronisé",
     "dsync.create": "Nouveau code",
     "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
@@ -8188,7 +8319,20 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.new": "une fonction en plus",
     "news.kindHint.better": "marche mieux qu'avant",
     "news.kindHint.fix": "un bug corrigé",
-    "dsync.took": " · {secs} s, dont réseau {net} s · {size}"
+    "dsync.took": " · {secs} s, dont réseau {net} s · {size}",
+    "dsync.accounts": "Univers",
+    "dsync.accountsPick": "Choisis les univers qui passent à tes autres appareils. Ceux désactivés restent seulement ici.",
+    "dsync.accountsHint": "Le choix vaut sur tous les appareils. Un univers désactivé ne passe plus, mais aucune donnée n’est supprimée. Celui que tu ouvres pour la première fois s’ajoute tout seul.",
+    "dsync.accountOpen": "ouvert maintenant",
+    "dsync.accountRecords": "expéditions et raids : {n}",
+    "dsync.accountNone": "aucune expédition ni raid",
+    "dsync.accountLast": "dernière activité {date}",
+    "settings.dataAccounts": "Autres univers sur cet appareil",
+    "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil. Tes autres appareils gardent leur copie.",
+    "settings.forgetDo": "Supprimer",
+    "settings.forgetYes": "Oui, supprimer",
+    "settings.forgetDone": "{name} supprimé de cet appareil.",
+    "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable"
   };
 
   // src/i18n/de.json
@@ -9669,7 +9813,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Ziele",
     "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
     "dsync.what": "Was synchronisiert wird",
     "dsync.create": "Neuer Code",
     "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
@@ -9718,7 +9862,20 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.new": "eine neue Funktion",
     "news.kindHint.better": "funktioniert besser als vorher",
     "news.kindHint.fix": "ein Fehler, der weg ist",
-    "dsync.took": " · {secs} s, davon Netz {net} s · {size}"
+    "dsync.took": " · {secs} s, davon Netz {net} s · {size}",
+    "dsync.accounts": "Universen",
+    "dsync.accountsPick": "Wähle, welche Universen auf deine anderen Geräte gehen. Ausgeschaltete bleiben nur hier.",
+    "dsync.accountsHint": "Die Wahl gilt auf allen Geräten. Ein ausgeschaltetes Universum geht nicht mehr hinüber, aber keine Daten werden gelöscht. Eines, das du zum ersten Mal öffnest, kommt von selbst dazu.",
+    "dsync.accountOpen": "jetzt offen",
+    "dsync.accountRecords": "Expeditionen und Raids: {n}",
+    "dsync.accountNone": "keine Expeditionen oder Raids",
+    "dsync.accountLast": "zuletzt aktiv {date}",
+    "settings.dataAccounts": "Andere Universen auf diesem Gerät",
+    "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat. Deine anderen Geräte behalten ihre Kopie.",
+    "settings.forgetDo": "Löschen",
+    "settings.forgetYes": "Ja, löschen",
+    "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
+    "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar"
   };
 
   // src/core/i18n.ts
@@ -19046,8 +19203,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     box.addEventListener("change", count2);
     go.addEventListener("click", (e) => {
       e.preventDefault();
-      const chosen = rows.filter((r) => r.input.checked).map((r) => r.id);
-      if (chosen.length) onCopy(chosen);
+      const chosen2 = rows.filter((r) => r.input.checked).map((r) => r.id);
+      if (chosen2.length) onCopy(chosen2);
     });
     const actions = el6(doc, "div", "fut-factions");
     actions.append(go);
@@ -21190,7 +21347,16 @@ input.field { width: 190px; }
     let syncStatus = "";
     const RELOAD_AFTER = 1500;
     let syncBusy = false;
+    let syncAgain = false;
     let wipeAsk = false;
+    let pickedForCode = null;
+    const RECENT = 30 * 864e5;
+    let forgetAsk = null;
+    const accountDesc = (a) => [
+      a.open ? t("dsync.accountOpen") : "",
+      a.records ? t("dsync.accountRecords", { n: a.records.toLocaleString(uiLang) }) : t("dsync.accountNone"),
+      a.last ? t("dsync.accountLast", { date: new Date(a.last).toLocaleDateString(uiLang, { day: "2-digit", month: "2-digit", year: "numeric" }) }) : ""
+    ].filter(Boolean).join(" · ");
     const syncRows = (sy) => {
       const state = sy.state();
       const intro = state ? fold2(t("dsync.what")) : el10("div", "notes fut-ptre-intro");
@@ -21215,6 +21381,11 @@ input.field { width: 190px; }
           syncStatus = t("dsync.failed", { error: String(e) });
         }).finally(() => {
           syncBusy = false;
+          if (syncAgain) {
+            syncAgain = false;
+            run(sy.now);
+            return;
+          }
           draw();
         });
       };
@@ -21226,10 +21397,25 @@ input.field { width: 190px; }
         box.append(b);
         return b;
       };
+      const accounts = sy.accounts();
+      const picks = pickedForCode ?? (pickedForCode = new Set(accounts.filter((a) => a.open || Date.now() - a.last < RECENT).map((a) => a.id)));
+      const accountRows = () => {
+        if (!accounts.length) return;
+        rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el10("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
+        for (const a of accounts) {
+          rows.push(row3(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on) => {
+            if (!state) {
+              if (on) picks.add(a.id);
+              else picks.delete(a.id);
+              return;
+            }
+            sy.choose(a.id, on);
+            if (syncBusy) syncAgain = true;
+            else run(sy.now);
+          })));
+        }
+      };
       if (!state) {
-        const make = el10("span", "control");
-        button3(make, t("dsync.createBtn"), () => run(sy.start));
-        rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
         const join = el10("span", "control");
         const input = el10("input", "field fut-sync-code");
         input.type = "text";
@@ -21241,6 +21427,10 @@ input.field { width: 190px; }
         join.append(input);
         button3(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
         rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
+        accountRows();
+        const make = el10("span", "control");
+        button3(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
+        rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
       } else {
         const code = el10("span", "control");
         code.append(el10("span", "fut-ptre-key fut-sync-shown", state.code));
@@ -21294,6 +21484,7 @@ input.field { width: 190px; }
           });
         }
         rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
+        accountRows();
       }
       const st = el10("div", "status", syncStatus);
       st.setAttribute("role", "status");
@@ -21815,6 +22006,39 @@ input.field { width: 190px; }
             row3(t("settings.oglight"), t("settings.backupImportHint"), buttons([[t("settings.oglightImport"), pick(false)]]))
           );
           if (o.reset) body.append(group(t("settings.dataReset"), icon(doc, "trash", 14)), ...resetRows(o.reset));
+          const others = o.sync?.accounts().filter((a) => !a.open) ?? [];
+          if (o.sync && others.length) {
+            const sy = o.sync;
+            body.append(group(t("settings.dataAccounts"), icon(doc, "planet", 14)), el10("div", "notes", t("settings.forgetHint")));
+            for (const a of others) {
+              const box = el10("span", "control");
+              const press = (label, fn, cls = "") => {
+                const b = el10("button", `seg ${cls}`.trim(), label);
+                b.type = "button";
+                b.addEventListener("click", fn);
+                box.append(b);
+              };
+              if (forgetAsk === a.id) {
+                press(t("settings.forgetYes"), () => {
+                  forgetAsk = null;
+                  sy.forget(a.id);
+                  status = t("settings.forgetDone", { name: a.name });
+                  draw();
+                }, "confirm");
+                press(t("settings.resetNo"), () => {
+                  forgetAsk = null;
+                  draw();
+                });
+              } else {
+                press(t("settings.forgetDo"), () => {
+                  forgetAsk = a.id;
+                  status = "";
+                  draw();
+                });
+              }
+              body.append(row3(a.name, a.synced ? accountDesc(a) : `${accountDesc(a)} · ${t("settings.forgetOnlyHere")}`, box));
+            }
+          }
           const errors = loggedErrors();
           const report = errorsReport(navigator.userAgent, uiLang);
           const diag = buttons([[t("settings.diagCopy"), () => {
@@ -26887,11 +27111,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const b = byId.get(to)?.species ?? 0;
       return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
     };
-    const copyRow = (bodyId, plan2, chosen, targets, save) => {
+    const copyRow = (bodyId, plan2, chosen2, targets, save) => {
       const row3 = h5("div", "copyrow");
-      row3.append(h5("span", "copy-label", t(chosen.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen.size })));
+      row3.append(h5("span", "copy-label", t(chosen2.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen2.size })));
       const chips = h5("div", "pchips");
-      const gains2 = targets.map((id) => ({ id, added: copyTo(plan2, bodyId, id, chosen).added }));
+      const gains2 = targets.map((id) => ({ id, added: copyTo(plan2, bodyId, id, chosen2).added }));
       const done = (next) => {
         copyFrom = null;
         save(next);
@@ -26905,7 +27129,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         if (!g.added) n.append(icon(doc, "check", 12));
         b.append(h5("span", "", labelOf(g.id)), n);
         b.title = g.added ? t("plan.copyAdds", { n: g.added }) : t("plan.copyNothing");
-        b.addEventListener("click", () => done(copyTo(o.store.get(PLAN_KEY, {}), bodyId, g.id, chosen).plan));
+        b.addEventListener("click", () => done(copyTo(o.store.get(PLAN_KEY, {}), bodyId, g.id, chosen2).plan));
         chips.append(b);
       }
       const useful = gains2.filter((g) => g.added);
@@ -26915,7 +27139,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         all2.append(h5("span", "", t("plan.copyAll")), h5("b", "", `+${useful.reduce((n, g) => n + g.added, 0)}`));
         all2.addEventListener("click", () => {
           let next = o.store.get(PLAN_KEY, {});
-          for (const g of useful) next = copyTo(next, bodyId, g.id, chosen).plan;
+          for (const g of useful) next = copyTo(next, bodyId, g.id, chosen2).plan;
           done(next);
         });
         chips.append(all2);
@@ -26927,7 +27151,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const items = plan2[String(bodyId)] ?? [];
       const waiting = queued2[String(bodyId)] ?? [];
       const have = haveOf(bodyId);
-      const chosen = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
+      const chosen2 = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
       const rows = [];
       items.forEach((item, index) => {
         const last2 = rows[rows.length - 1];
@@ -26937,19 +27161,19 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           last2.indexes.push(index);
         } else rows.push({ id: item.id, name: item.name, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index] });
       });
-      const scope = chosen.size ? items.filter((_, i) => chosen.has(i)) : items;
+      const scope = chosen2.size ? items.filter((_, i) => chosen2.has(i)) : items;
       const total2 = items.reduce((sum, i) => ({ metal: sum.metal + i.cost.metal, crystal: sum.crystal + i.cost.crystal, deuterium: sum.deuterium + i.cost.deuterium, energy: 0 }), { metal: 0, crystal: 0, deuterium: 0, energy: 0 });
       const gapAll = have ? planMissing(items, have) : null;
       const gap = have ? planMissing(scope, have) : null;
       const short = gap ? gap.metal + gap.crystal + gap.deuterium : 0;
       const toggle = (r, on) => {
-        const next = new Set(chosen);
+        const next = new Set(chosen2);
         for (const i of r.indexes) on ? next.delete(i) : next.add(i);
         if (next.size) picked.set(bodyId, next);
         else picked.delete(bodyId);
         draw();
       };
-      const isOn2 = (r) => r.indexes.every((i) => chosen.has(i));
+      const isOn2 = (r) => r.indexes.every((i) => chosen2.has(i));
       const brief = (r) => r.amount !== void 0 ? `×${fmt(r.amount)}` : r.from === r.to ? String(r.from ?? 0) : `${r.from ?? 0}–${r.to ?? 0}`;
       const tile2 = h5("div", `group body${bodyId === o.focus ? " focus" : ""}`);
       tile2.dataset.body = String(bodyId);
@@ -27000,9 +27224,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (gap && short > 0 && o.navigate && o.href) {
         const bring = h5("button", "bring-all");
         bring.type = "button";
-        const label2 = chosen.size ? t("plan.bringSome", { n: chosen.size }) : onWay ? t("plan.completeShort") : t("plan.bringAll");
+        const label2 = chosen2.size ? t("plan.bringSome", { n: chosen2.size }) : onWay ? t("plan.completeShort") : t("plan.bringAll");
         bring.append(icon(doc, "swap", 13), h5("span", "", label2));
-        bring.title = `${onWay && !chosen.size ? t("plan.complete") : label2}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t("plan.bringHint")}`;
+        bring.title = `${onWay && !chosen2.size ? t("plan.complete") : label2}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t("plan.bringHint")}`;
         bring.addEventListener("click", () => bringTo(bodyId, gap));
         acts.append(bring);
       } else if (gap) {
@@ -27016,7 +27240,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const copy = h5("button", `ib copy${copyFrom === bodyId ? " on" : ""}`);
         copy.type = "button";
         copy.append(icon(doc, "copy", 13));
-        copy.title = t(chosen.size ? "plan.copySome" : "plan.copy", { n: chosen.size });
+        copy.title = t(chosen2.size ? "plan.copySome" : "plan.copy", { n: chosen2.size });
         copy.setAttribute("aria-label", `${copy.title}: ${labelOf(bodyId)}`);
         copy.setAttribute("aria-expanded", String(copyFrom === bodyId));
         copy.addEventListener("click", () => {
@@ -27034,7 +27258,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       acts.append(remove);
       top.append(acts);
       tile2.append(top);
-      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan2, chosen, targets, save));
+      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan2, chosen2, targets, save));
       if (open2) {
         const list = h5("div", "grows");
         for (const r of rows) {
@@ -29494,6 +29718,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     store.set(PLANET_MOVES_KEY, moves);
     const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
     let eventsLoad = Promise.resolve();
+    const openAccount = namespace.slice("future:".length);
+    const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
+    rememberAccountName(gm, openAccount, [meta("ogame-universe-name"), meta("ogame-player-name")].filter(Boolean).join(" · "));
+    followOpenAccount(gm, openAccount);
     try {
       const boot = Promise.allSettled([
         hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -29661,7 +29889,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         onMailChange: () => refreshInbox?.(),
         sync: {
           state: () => loadSyncState(gm),
-          start: () => startSync({ guard, kv: gm }),
+          start: (picked2) => startSync({ guard, kv: gm }, picked2),
+          accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
+          choose: (id, on) => chooseAccount(gm, id, on),
+          forget: (id) => forgetAccount(gm, id),
           join: (code) => joinSync({ guard, kv: gm }, code),
           now: () => runSync({ guard, kv: gm }, "user-sync"),
           leave: (wipe) => leaveSync({ guard, kv: gm }, wipe)

@@ -109,7 +109,14 @@ export interface SettingsOptions {
   /** Sync between the player's devices (data/device-sync); without it no section. */
   sync?: {
     state: () => { code: string; ok?: number; error?: string; sent?: number; got?: number; took?: number; net?: number; bytes?: number } | null;
-    start: () => Promise<SyncResult>;
+    /** Sync on with a new code; `picked`: the accounts that travel, for every device. */
+    start: (picked: string[]) => Promise<SyncResult>;
+    /** The accounts Future keeps data of here, the open one first (data/device-sync describeAccounts). */
+    accounts: () => { id: string; name: string; records: number; last: number; open: boolean; synced: boolean }[];
+    /** An account in or out of the sync, for every device. */
+    choose: (id: string, on: boolean) => void;
+    /** Everything of an account deleted on this device (it stops syncing; the other devices keep theirs); how many keys. */
+    forget: (id: string) => number;
     join: (code: string) => Promise<SyncResult>;
     now: () => Promise<SyncResult>;
     leave: (wipe: boolean) => Promise<boolean>;
@@ -624,7 +631,19 @@ export function openSettings(o: SettingsOptions): void {
   /** Time to read the status before the page reloads with the data that came in. */
   const RELOAD_AFTER = 1500;
   let syncBusy = false;
+  /** An account switched while a sync was under way: one more sync takes it to the other devices. */
+  let syncAgain = false;
   let wipeAsk = false;
+  /** The accounts picked for a new code: the open one and those played in the last month, until the player changes them. */
+  let pickedForCode: Set<string> | null = null;
+  const RECENT = 30 * 86_400_000;
+  /** The account whose deletion (Data) waits for the second press. */
+  let forgetAsk: string | null = null;
+  const accountDesc = (a: { records: number; last: number; open: boolean }) => [
+    a.open ? t('dsync.accountOpen') : '',
+    a.records ? t('dsync.accountRecords', { n: a.records.toLocaleString(uiLang) }) : t('dsync.accountNone'),
+    a.last ? t('dsync.accountLast', { date: new Date(a.last).toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }) }) : '',
+  ].filter(Boolean).join(' · ');
   const syncRows = (sy: NonNullable<SettingsOptions['sync']>): HTMLElement[] => {
     const state = sy.state();
     const intro = state ? fold(t('dsync.what')) : el('div', 'notes fut-ptre-intro');
@@ -649,6 +668,11 @@ export function openSettings(o: SettingsOptions): void {
         if (r.ok && r.got) setTimeout(() => location.reload(), RELOAD_AFTER);
       }, (e: unknown) => { syncStatus = t('dsync.failed', { error: String(e) }); }).finally(() => {
         syncBusy = false;
+        if (syncAgain) {
+          syncAgain = false;
+          run(sy.now);
+          return;
+        }
         draw();
       });
     };
@@ -660,10 +684,27 @@ export function openSettings(o: SettingsOptions): void {
       box.append(b);
       return b;
     };
+    // One switch per account: which universes travel. Picked here for the new code, for every device once it is on.
+    const accounts = sy.accounts();
+    const picks = pickedForCode ??= new Set(accounts.filter((a) => a.open || Date.now() - a.last < RECENT).map((a) => a.id));
+    const accountRows = () => {
+      if (!accounts.length) return;
+      rows.push(group(t('dsync.accounts'), icon(doc, 'planet', 14)), el('div', 'notes', t(state ? 'dsync.accountsHint' : 'dsync.accountsPick')));
+      for (const a of accounts) {
+        rows.push(row(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on) => {
+          if (!state) {
+            if (on) picks.add(a.id);
+            else picks.delete(a.id);
+            return;
+          }
+          sy.choose(a.id, on);
+          // The choice goes to the other devices at once; an account added brings its data here too.
+          if (syncBusy) syncAgain = true;
+          else run(sy.now);
+        })));
+      }
+    };
     if (!state) {
-      const make = el('span', 'control');
-      button(make, t('dsync.createBtn'), () => run(sy.start));
-      rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
       const join = el('span', 'control');
       const input = el('input', 'field fut-sync-code');
       input.type = 'text';
@@ -675,6 +716,11 @@ export function openSettings(o: SettingsOptions): void {
       join.append(input);
       button(join, t('dsync.joinBtn'), () => run(() => sy.join(input.value)));
       rows.push(row(t('dsync.join'), t('dsync.joinHint'), join));
+      // A new code: the universes it takes, picked here, then the button.
+      accountRows();
+      const make = el('span', 'control');
+      button(make, t('dsync.createBtn'), () => run(() => sy.start([...picks])));
+      rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
     } else {
       const code = el('span', 'control');
       code.append(el('span', 'fut-ptre-key fut-sync-shown', state.code));
@@ -723,6 +769,7 @@ export function openSettings(o: SettingsOptions): void {
         });
       }
       rows.push(row(t('dsync.wipe'), t('dsync.wipeHint'), wipe));
+      accountRows();
     }
     const st = el('div', 'status', syncStatus);
     st.setAttribute('role', 'status');
@@ -1277,6 +1324,41 @@ export function openSettings(o: SettingsOptions): void {
           row(t('settings.oglight'), t('settings.backupImportHint'), buttons([[t('settings.oglightImport'), pick(false)]])),
         );
         if (o.reset) body.append(group(t('settings.dataReset'), icon(doc, 'trash', 14)), ...resetRows(o.reset));
+        // Universes left behind: everything Future keeps of one, deleted from this device (never the open one).
+        const others = o.sync?.accounts().filter((a) => !a.open) ?? [];
+        if (o.sync && others.length) {
+          const sy = o.sync;
+          body.append(group(t('settings.dataAccounts'), icon(doc, 'planet', 14)), el('div', 'notes', t('settings.forgetHint')));
+          for (const a of others) {
+            const box = el('span', 'control');
+            const press = (label: string, fn: () => void, cls = '') => {
+              const b = el('button', `seg ${cls}`.trim(), label);
+              b.type = 'button';
+              b.addEventListener('click', fn);
+              box.append(b);
+            };
+            if (forgetAsk === a.id) {
+              press(t('settings.forgetYes'), () => {
+                forgetAsk = null;
+                sy.forget(a.id);
+                status = t('settings.forgetDone', { name: a.name });
+                draw();
+              }, 'confirm');
+              press(t('settings.resetNo'), () => {
+                forgetAsk = null;
+                draw();
+              });
+            } else {
+              press(t('settings.forgetDo'), () => {
+                forgetAsk = a.id;
+                status = '';
+                draw();
+              });
+            }
+            // Never synced: no other device has a copy to fall back on.
+            body.append(row(a.name, a.synced ? accountDesc(a) : `${accountDesc(a)} · ${t('settings.forgetOnlyHere')}`, box));
+          }
+        }
         // Future's errors on this device (core/errors), to paste into a bug report. COMPLIANCE (AGENTS.md §1.9):
         // nothing is sent, «Copy» only puts the text on the player's clipboard.
         const errors = loggedErrors();

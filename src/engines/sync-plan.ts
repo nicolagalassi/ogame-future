@@ -50,12 +50,35 @@ const STORED = /^future:[^:]+:\d+:(.+)$/;
 /** The key's own name, without `future:` and the universe and player. */
 export const shortName = (name: string): string => STORED.exec(name)?.[1] ?? name.slice('future:'.length);
 
-/** Whether a stored key goes to the player's other devices. */
-export function isSynced(name: string): boolean {
+/**
+ * The game accounts (universe and player, `s284-it.ogame.gameforge.com:100049`) whose data goes to the other
+ * devices: one field per account, true to sync it. Chosen when the code is made, changed from any device; an
+ * account never chosen stays on its device. A synced key itself, joined account by account.
+ */
+export const ACCOUNTS_KEY = 'future:synced.accounts';
+export type Accounts = Record<string, boolean>;
+/** The names the accounts were seen with (universe · player), for the lists in Settings: synced, never sent anywhere else. */
+export const ACCOUNT_NAMES_KEY = 'future:synced.names';
+
+const ACCOUNT = /^future:([^:]+:\d+):/;
+/** The account a stored key belongs to; null for the keys of the whole browser. */
+export const accountOf = (name: string): string | null => ACCOUNT.exec(name)?.[1] ?? null;
+
+export const loadAccounts = (value: unknown): Accounts =>
+  isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on]) => typeof on === 'boolean')) as Accounts : {};
+
+/** Whether a stored key goes to the player's other devices; with `accounts`, only an account chosen there. */
+export function isSynced(name: string, accounts?: Accounts): boolean {
   if (!name.startsWith('future:')) return false;
   const short = shortName(name);
-  return !DEVICE_ONLY.has(short) && !DEVICE_PREFIXES.some((p) => short.startsWith(p));
+  if (DEVICE_ONLY.has(short) || DEVICE_PREFIXES.some((p) => short.startsWith(p))) return false;
+  const account = accounts && accountOf(name);
+  return !account || accounts[account] === true;
 }
+
+/** The base without the keys of accounts not synced: they are not followed, and never read as deleted here. */
+export const baseFor = (base: Base, accounts: Accounts): Base =>
+  Object.fromEntries(Object.entries(base).filter(([name]) => isSynced(name, accounts)));
 
 /** A short hash of a value's JSON (cyrb53): enough to tell a changed value, never sent anywhere. */
 export function hashOf(value: unknown): string {
@@ -107,11 +130,11 @@ export interface Push {
 }
 
 /** What to send: every synced key changed here since the base, deletions included. */
-export function plan(local: Map<string, unknown>, base: Base): Push[] {
+export function plan(local: Map<string, unknown>, base: Base, accounts?: Accounts): Push[] {
   const out: Push[] = [];
   const names = new Set([...local.keys(), ...Object.keys(base)]);
   for (const name of [...names].sort()) {
-    if (!isSynced(name)) continue;
+    if (!isSynced(name, accounts)) continue;
     const value = local.has(name) ? local.get(name) : null;
     if (changedHere(value, base[name])) out.push({ name, value: value ?? null, ifRev: base[name]?.rev ?? 0 });
   }
