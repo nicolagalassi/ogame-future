@@ -15,6 +15,7 @@ import { icon, type IconName } from '../../core/icons';
 import { playerScores, type PlayerScores, type ScoreType } from '../../data/player-api';
 import { splitMilitary } from '../../engines/military';
 import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
+import { el } from '../../core/dom';
 
 export interface PlayerCardOptions {
   doc: Document;
@@ -67,13 +68,6 @@ let pending: ReturnType<typeof setTimeout> | undefined;
 /** A card with actions stays open while the pointer crosses from the name to it. */
 const GRACE_MS = 200;
 let closing: ReturnType<typeof setTimeout> | undefined;
-
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const n = doc.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-}
 
 export function closePlayerCard(doc: Document): void {
   clearTimeout(pending);

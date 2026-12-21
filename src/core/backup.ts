@@ -43,11 +43,6 @@ function dataOf(file: Partial<BackupFile> | null): Record<string, unknown> | nul
   return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX) && !deviceOnly(k)));
 }
 
-/** The values of a Future backup file, or null when the text is not one. */
-export function backupData(text: string): Record<string, unknown> | null {
-  try { return dataOf(JSON.parse(text) as Partial<BackupFile>); } catch { return null; }
-}
-
 /** What a stored key becomes when the file brings `theirs` (engines/merge joins the statistics record by record). */
 export type MergeValue = (key: string, mine: unknown, theirs: unknown) => unknown;
 

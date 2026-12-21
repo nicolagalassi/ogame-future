@@ -832,16 +832,10 @@ export function openJournal(o: JournalOptions): void {
       parts.push(...raidView(entries));
     } else {
       const kpis = h('div', 'kpis');
-      const kpi = (label: string, value: string, cls = '', detail?: HTMLElement) => {
+      const kpi = (label: string, value: string, cls = '') => {
         const box = h('div', 'kpi');
         box.append(h('span', 'label', label), h('span', `value ${cls}`, value));
-        if (detail) box.append(detail);
         kpis.append(box);
-      };
-      const triple = (r: { metal: number; crystal: number; deuterium: number }) => {
-        const d = h('div', 'detail');
-        d.append(h('span', 'm', fmt(r.metal)), h('span', 'c', fmt(r.crystal)), h('span', 'd', fmt(r.deuterium)));
-        return d;
       };
       if (isDisc) {
         kpi(t('exp.kind.discovery'), s.discoveries.toLocaleString(locale));

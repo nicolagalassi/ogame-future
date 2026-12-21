@@ -15,7 +15,7 @@ import { formatUnits } from '../../core/format';
 import { estimateResources, storageFill, totals } from '../../engines/resources';
 import { fleetValue } from '../../engines/account';
 import type { PlanState } from '../../engines/planner';
-import { MENU_WIDTH, NATIVE_WIDTH, PLANET_MENU_CSS } from './style';
+import { PLANET_MENU_CSS } from './style';
 import { iconSvg, type IconName as FleetIcon } from '../fleet/icons';
 import { resIconSvg } from '../../core/res-icons';
 import { MISSION_TONES } from '../../core/sheet';

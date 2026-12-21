@@ -1,4 +1,4 @@
-import { MISSION_TONES, tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
+import { tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 /**
  * Shortcuts, as in OGLight: one key or one tap = one action of the player (switch planet, prepare a

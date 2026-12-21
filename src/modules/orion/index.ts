@@ -30,6 +30,7 @@ import {
 import { msu } from '../../engines/expeditions';
 import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
+import { el as h } from '../../core/dom';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -47,7 +48,7 @@ const STYLE_ID = 'fut-orion-style';
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
 const CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint('tile', 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint('tile', 14)};
@@ -63,7 +64,6 @@ const CSS = `
 .fut-or-val small { font-size: 11px; color: var(--mute); }
 .fut-or-val.free b { color: var(--ok); }
 .fut-or-val small.fut-or-risk { color: var(--warn); }
-.fut-or-x { color: var(--d); }
 .fut-or-cap { flex-basis: 100%; color: var(--mute); font-size: 11px; }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
@@ -230,13 +230,6 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-warn b { color: ${themed('glare')}; }
 @media (max-width: 640px) { .fut-or-tools { margin-left: 0; } .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
 `;
-
-function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = doc.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 /** "3h 05m"; over a day "1g 3h". */
 export const hoursText = (hours: number): string => {

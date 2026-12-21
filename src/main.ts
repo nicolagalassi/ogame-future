@@ -9,6 +9,7 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
+import { watchTapTips } from './core/tap-tip';
 import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
@@ -877,6 +878,8 @@ const start = () => {
   const root = document.documentElement;
   if (root.hasAttribute('data-future')) return;
   root.setAttribute('data-future', '');
+  // On a phone the titles never show: a tap on one of Future's explains it.
+  watchTapTips(document);
   void bootstrap().catch((error: unknown) => recordError('boot', error));
 };
 if (document.readyState === 'loading') {

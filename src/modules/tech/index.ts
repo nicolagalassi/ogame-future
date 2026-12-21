@@ -41,6 +41,7 @@ import { addToPlan, holdQueued, inPlan, PLAN_KEY, prune, QUEUED_KEY, queuedLevel
 import { QUEUES_KEY, type QueueSnapshot } from '../../data/queues';
 import { TECH_CSS } from './style';
 import type { T } from '../../core/i18n';
+import { el } from '../../core/dom';
 
 
 export interface TechOptions {
@@ -73,13 +74,6 @@ const RES = [
   ['deuterium', 'd'],
   ['energy', 'e'],
 ] as const;
-
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = doc.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 /** "Nothing missing": a drawn check (or a dash when the stock is unknown). */
 function okCell(doc: Document, have: unknown, cls: string): HTMLElement {

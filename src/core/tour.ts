@@ -15,6 +15,7 @@
 import { tint, WINDOW_TOKENS } from './sheet';
 import { icon } from './icons';
 import { placeOnViewport, ZOOMED_OUT } from './viewport';
+import { el } from './dom';
 
 export interface TourStep {
   /** The control to light, looked up when the step shows (pages and windows redraw). No `at` = a card in
@@ -101,13 +102,6 @@ const CSS = `${CARD_CSS}
 @media (pointer: coarse) { .x { width: 40px; height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
 `;
-
-const el = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
-  const n = doc.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
 
 /** On the page and drawn (not display: none, not hidden). */
 function shown(node: Element | null | undefined): node is Element {
