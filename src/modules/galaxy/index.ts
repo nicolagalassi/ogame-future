@@ -21,6 +21,7 @@ import { attachPlayerCard } from '../player-card';
 import { ptreAutoOn, ptreSendGalaxy, teamKeyOf, type PtreDeps } from '../../data/ptre';
 import { GALAXY_IDS_KEY, galaxyPayloads, type GalaxyIds } from '../../engines/ptre-galaxy';
 import { BIG_DEBRIS, BIG_DEBRIS_KEY } from '../marks/side';
+import { el } from '../../core/dom';
 
 /** Galaxy targets saved before 2026-11-06, moved into the planet marks (engines/marks). */
 export const TARGETS_KEY = 'galaxy.targets';
@@ -81,13 +82,6 @@ export function systemSummary(s: GalaxySystem, ownPlanetIds: Set<number>) {
     if (!r.statuses.includes('vacation') && (r.statuses.includes('inactive') || r.statuses.includes('longinactive'))) inactive.add(who);
   }
   return { players: players.size, inactive: inactive.size, longInactive: longInactive.size, vacation: vacation.size, moons, debris, fields, deep: s.deepDebris ? debrisTotal(s.deepDebris) : 0 };
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const n = doc.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
 }
 
 /** True for nodes Future added itself, so its own drawing does not wake the watcher again. */
@@ -208,7 +202,6 @@ function decorate(o: GalaxyOptions, content: Element): void {
   const { doc, store, t, locale } = o;
   const s = readGalaxy(doc);
   if (!s) return;
-  const marks = loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
   const redraw = () => decorate(o, content);
   // Debris from this size up is lit (the player's own threshold, set in the settings).
   const big = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);

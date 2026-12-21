@@ -27,7 +27,7 @@ export const MESSAGES_CSS = `
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
-  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: #0D1116;
+  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship};
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: ${themed('chip')};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
@@ -325,7 +325,6 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 export const JOURNAL_CSS = `
 :host { --panel-w: 860px; }
 .kpi .value { font-size: 18px; font-family: var(--mono); }
-.kpi .detail { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar { display: flex; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); overflow: hidden; background: var(--surface); gap: 2px; }
 .bar span { display: block; height: 100%; min-width: 2px; }
 .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 12px; }

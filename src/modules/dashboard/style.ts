@@ -126,8 +126,6 @@ td.zero { color: var(--faint); }
 td.top { color: var(--accent); }
 td.off { opacity: 0.55; }
 td.guess { font-style: italic; opacity: 0.7; }
-.unit-ico { width: 28px; height: 28px; border-radius: calc(4px * var(--fut-t-round, 1)); object-fit: cover; display: block; margin: 0 auto; background: var(--line-soft); }
-.unit-ico-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; }
 
 /* Lifeforms: technology and species in two columns that stay put; the planets share the rest of the width
    evenly, their names printed upright so a column needs only its figures' width. Every planet fits a PC window;

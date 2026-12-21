@@ -11,6 +11,7 @@ import { NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { NEWS, newerVersion } from '../../data/news';
 import { DONATE_URL } from '../welcome';
+import { el } from '../../core/dom';
 
 /** The last version whose news the player opened (one per browser). */
 export const NEWS_SEEN_KEY = 'news.seen';
@@ -77,13 +78,6 @@ const CSS = `
 #${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
 `;
-
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const e = doc.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
 
 function panel(d: NewsDeps): HTMLElement {
   const { doc, t, locale } = d;

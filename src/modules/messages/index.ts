@@ -23,6 +23,7 @@ import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { converterLink, SIM_KEY, simTool, type SimTool } from '../../engines/sim-links';
 import { ASTRO_KEY, noteAstro, ptreAutoOn, ptreSendCounterSpies, teamKeyOf, type PtreAstro, type PtreDeps } from '../../data/ptre';
 import { counterSpyPayload } from '../../engines/ptre-galaxy';
+import { el as h } from '../../core/dom';
 
 
 export const FOLD_KEY = 'msg.fold';
@@ -166,13 +167,6 @@ function sendCounterSpies(store: Store, ptre: PtreDeps, counters: SpyMessage[]):
       const all = { ...store.get<Record<string, number>>(PTRE_COUNTER_KEY, {}), ...Object.fromEntries(ids.map((id) => [id, now])) };
       store.set(PTRE_COUNTER_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => a[1] - b[1]).slice(-PTRE_COUNTER_MAX)));
     });
-}
-
-function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = doc.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 /** What a summary line needs besides the report. */
