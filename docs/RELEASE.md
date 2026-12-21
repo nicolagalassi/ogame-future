@@ -76,8 +76,9 @@ la console non ha righe `[Future]`.
 - [ ] PR verso main da una **copia** di `fixes` (`git push origin origin/fixes:refs/heads/release-<versione>`), con le
       note di rilascio qui sotto nel testo; merge. Mai con `fixes` come branch di partenza: il repository cancella il
       branch di partenza dopo il merge, e il 2026-12-21 `fixes` è sparito così (ripristinato allo stesso commit).
-- [ ] Il caricamento su AMO (`.github/workflows/firefox.yml`) è riuscito: se fallisce prima che AMO crei la versione
-      (per esempio note troppo lunghe, issue 389), si corregge e si rilancia con «Run workflow» su main.
+- [ ] I caricamenti su AMO e sul Chrome Web Store (`.github/workflows/firefox.yml`, job `publish` e `chrome`) sono
+      riusciti: se uno fallisce prima che lo store crei la versione (per esempio note troppo lunghe, issue 389), si
+      corregge e si rilancia con «Run workflow» su main, scegliendo solo quello store.
 - [ ] Issue chiuse a mano: `Closes #N` chiude un'issue solo quando la PR va sul branch predefinito (main). Per le PR
       unite su `fixes` le issue si chiudono a mano, con il link alla PR.
 - [ ] Modelli delle issue e CLAUDE.md: GitHub legge `.github/ISSUE_TEMPLATE/` solo da main. Fino a questo merge il

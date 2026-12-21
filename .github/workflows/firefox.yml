@@ -1,11 +1,15 @@
-# Firefox (AMO): a new version on main goes to addons.mozilla.org by itself (docs/PUBLISHING.md, «Firefox in automatico»).
+# Stores: a new version on main goes to addons.mozilla.org and to the Chrome Web Store by itself
+# (docs/PUBLISHING.md, «Firefox in automatico» e «Chrome in automatico»).
 # - build: on every PR to fixes/main and every push to main. Full check, extension zip, source zip, AMO metadata, lint.
 #   Nothing is sent anywhere; the zips stay as the run's artifacts.
 # - publish: only on main, only when package.json's version changed in that push, and only when the repository
 #   variable AMO_PUBLISH is "true" (off until Nicola switches it on). The AMO key lives in the "amo" environment,
 #   restricted to main: a PR, from a fork or not, never sees it.
+# - chrome: same conditions, with the repository variable CWS_PUBLISH; the service account key lives in the "chrome"
+#   environment, restricted to main. Same zip as Firefox; Google reviews it, then publishes it by itself.
 # AMO never accepts a version number twice: if publish fails after the upload, the fix is a new version, not a re-run.
-name: Firefox (AMO)
+# The Chrome Web Store refuses a version that does not grow. «Run workflow» can send to one store only.
+name: Stores (AMO, Chrome)
 
 on:
   pull_request:
@@ -13,6 +17,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      store:
+        description: Where to send main's version
+        type: choice
+        options: [both, firefox, chrome]
+        default: both
 
 permissions:
   contents: read
@@ -74,7 +84,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.changed == 'true' && vars.AMO_PUBLISH == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.changed == 'true' && vars.AMO_PUBLISH == 'true' && inputs.store != 'chrome'
     runs-on: ubuntu-latest
     environment: amo
     steps:
@@ -97,3 +107,29 @@ jobs:
           unzip -q "future-for-ogame-$V.zip" -d extension
           npx --yes web-ext@10.10.0 sign -s extension -a signed --channel listed --approval-timeout 0 \
             --upload-source-code "future-for-ogame-$V-source.zip" --amo-metadata amo-metadata.json
+
+  chrome:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.changed == 'true' && vars.CWS_PUBLISH == 'true' && inputs.store != 'firefox'
+    runs-on: ubuntu-latest
+    environment: chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/cws-publish.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firefox-${{ needs.build.outputs.version }}
+          path: out
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Send to Chrome Web Store
+        env:
+          V: ${{ needs.build.outputs.version }}
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: 7d1dfcee-be3a-49c7-9e4e-15ad1e125140
+          CWS_EXTENSION_ID: lmaadejcnechlnfbbbdfckbgbagcijdn
+        run: node scripts/cws-publish.mjs "out/future-for-ogame-$V.zip" "$V"
