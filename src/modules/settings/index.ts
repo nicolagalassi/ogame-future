@@ -655,6 +655,7 @@ export function openSettings(o: SettingsOptions): void {
       if (r.ok) return t(r.got ? 'dsync.doneReload' : 'dsync.done', { sent: r.sent, got: r.got });
       if (r.error === 'code') return t('dsync.badCode');
       if (r.error === 'busy') return t('dsync.otherTab');
+      if (r.error === 'timeout') return t('dsync.timeout');
       return t('dsync.failed', { error: r.error ?? '' });
     };
     const run = (job: () => Promise<SyncResult>) => {
@@ -741,7 +742,7 @@ export function openSettings(o: SettingsOptions): void {
       const secs = (ms: number) => (ms / 1000).toLocaleString(uiLang, { maximumFractionDigits: 1 });
       const size = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
       const took = state.took === undefined ? '' : t('dsync.took', { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
-      const desc = state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t('dsync.lastNever');
+      const desc = state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t('dsync.lastNever');
       rows.push(row(t('dsync.last'), desc, last));
       const leave = el('span', 'control');
       button(leave, t('dsync.leaveBtn'), () => {

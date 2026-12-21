@@ -290,6 +290,28 @@ describe('device sync', () => {
     expect(srv.vaults.size).toBe(1);
   });
 
+  it('a server that does not answer never holds the page: the sync gives up within its time, nothing written, Future goes on', async () => {
+    const srv = server();
+    const pc = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    const before = JSON.stringify(loadSyncState(pc.kv)!.base);
+    // The request hangs until the sync's own time is up.
+    const hanging = (_url: string, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    });
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'exp' } });
+    const t = performance.now();
+    const r = await runSync({ kv: pc.kv, guard: new NetworkGuard(hanging, GAME), now: pc.now, wait: 50 }, 'page-load');
+    expect(performance.now() - t).toBeLessThan(2000);
+    expect(r).toMatchObject({ ok: false, error: 'timeout' });
+    expect(JSON.stringify(loadSyncState(pc.kv)!.base)).toBe(before);
+    expect(pc.kv.get('future:sync.lock', null)).toBeNull();
+    // The next sync, with a server that answers, sends what waited.
+    pc.tick(SYNC_EVERY);
+    expect((await runSync(pc, 'page-load')).sent).toBeGreaterThan(0);
+  });
+
   it('a wrong code, a server error and a sync already under way in another tab are said, not thrown', async () => {
     const srv = server();
     const pc = device(srv);

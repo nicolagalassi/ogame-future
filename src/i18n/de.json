@@ -1537,5 +1537,6 @@
   "settings.forgetDo": "Löschen",
   "settings.forgetYes": "Ja, löschen",
   "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
-  "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar"
+  "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar",
+  "dsync.timeout": "Der Server hat nicht rechtzeitig geantwortet: später neuer Versuch, Future läuft inzwischen weiter."
 }

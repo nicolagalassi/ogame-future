@@ -1537,5 +1537,6 @@
   "settings.forgetDo": "Delete",
   "settings.forgetYes": "Yes, delete",
   "settings.forgetDone": "{name} deleted from this device.",
-  "settings.forgetOnlyHere": "only on this device: cannot be recovered"
+  "settings.forgetOnlyHere": "only on this device: cannot be recovered",
+  "dsync.timeout": "The server did not answer in time: trying again later, Future keeps working meanwhile."
 }

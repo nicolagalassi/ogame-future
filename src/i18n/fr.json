@@ -1537,5 +1537,6 @@
   "settings.forgetDo": "Supprimer",
   "settings.forgetYes": "Oui, supprimer",
   "settings.forgetDone": "{name} supprimé de cet appareil.",
-  "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable"
+  "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable",
+  "dsync.timeout": "Le serveur n’a pas répondu à temps : nouvel essai plus tard, Future fonctionne en attendant."
 }

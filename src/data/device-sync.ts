@@ -55,6 +55,8 @@ export interface SyncDeps {
   kv: KeyValueStore;
   /** The account open on this page (`universe:player`): synced unless a device left it out, from the join on. */
   open?: string;
+  /** The sync's time (ms) instead of LOAD_WAIT / CLICK_WAIT (tests). */
+  wait?: number;
   now?: () => number;
 }
 
@@ -208,6 +210,14 @@ export interface SyncOutcome {
   error?: string;
 }
 
+/**
+ * The time a sync has, all its requests together. While the page loads Future waits for it before drawing
+ * itself: a server or network that does not answer must not hold the page, so it gives up and tries again on a
+ * later page. A click waits longer: the player asked for it and sees it under way.
+ */
+export const LOAD_WAIT = 4_000;
+const CLICK_WAIT = 30_000;
+
 /** Requests of one sync at most: a join reads before it sends, and what a join or a newly chosen account brings goes up at once. */
 const ROUNDS = 3;
 
@@ -226,12 +236,13 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
   const t0 = performance.now();
   let s = state;
   const total = { sent: 0, got: 0, net: 0, bytes: 0 };
+  const deadline = AbortSignal.timeout(d.wait ?? (reason === 'page-load' ? LOAD_WAIT : CLICK_WAIT));
   try {
     const keys = await vaultKeys(state.code);
     // A join first only reads: the accounts the other devices chose arrive before anything of this one goes up.
     let readOnly = state.joining;
     for (let round = 1; ; round++) {
-      const r = await syncRound(d, keys, s, reason, readOnly);
+      const r = await syncRound(d, keys, s, reason, readOnly, deadline);
       total.sent += r.sent;
       total.got += r.got;
       total.net += r.net;
@@ -248,7 +259,8 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
     d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total, took, error: undefined } satisfies SyncState);
     return { ok: true, sent: total.sent, got: total.got };
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
+    // Out of time: what a finished request brought is kept (s), the rest goes on a later sync.
+    const error = deadline.aborted ? 'timeout' : e instanceof Error ? e.message : String(e);
     d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error } satisfies SyncState);
     return { ok: false, sent: 0, got: 0, error };
   } finally {
@@ -271,7 +283,7 @@ interface Round {
 const chosen = (accounts: Accounts): string[] => Object.keys(accounts).filter((a) => accounts[a]).sort();
 
 /** One request to the vault and what it brings. */
-async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Extract<CallReason, 'page-load' | 'user-sync'>, readOnly: boolean): Promise<Round> {
+async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Extract<CallReason, 'page-load' | 'user-sync'>, readOnly: boolean, deadline: AbortSignal): Promise<Round> {
   let accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
   const followed = new Set(s.accounts ?? []);
   // An account chosen since the last sync: its keys were never read, so everything is read again from the start.
@@ -293,12 +305,15 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body,
+    signal: deadline,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   const net = Math.round(performance.now() - tNet);
   const bytes = body.length + text.length;
   const answer = JSON.parse(text) as Answer;
+  // Time up while the answer was read: nothing of it is written, the next sync asks again.
+  deadline.throwIfAborted();
   if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error('bad answer');
   if (answer.rev < s.since) {
     return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
