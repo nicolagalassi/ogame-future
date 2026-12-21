@@ -166,6 +166,8 @@ async function bootstrap(): Promise<void> {
   // next page and never by itself (AGENTS.md §1.3, §4; Nicola, 2026-11-26).
   const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
   let eventsLoad: Promise<unknown> = Promise.resolve();
+  /** The page load's reads, when Future drew before they landed. */
+  let bootLate: Promise<void> | null = null;
   let endSyncPass: (() => void) | null = null;
   // This account for the other devices (Settings › Sync): its name for the lists, and synced unless left out.
   const openAccount = namespace.slice('future:'.length);
@@ -189,16 +191,21 @@ async function bootstrap(): Promise<void> {
     // Started inside the page-load window (the guard checks it at the call), queued after the reads above and
     // not awaited: the menu is drawn without waiting for it and redrawn when it lands.
     eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e: unknown) => recordError('load.events', e));
-    const [account, queue, lf, , , importExport] = await boot;
-    if (importExport.status === 'fulfilled') markMerchant(document, importExport.value);
-    else recordError('load.merchant', importExport.reason);
-    // On the Merchant's pages the offer may be bought or taken now: read it again on the next page.
-    if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
-    if (lf.status === 'rejected') recordError('load.lifeforms', lf.reason);
-    if (account.status === 'fulfilled') snapshot = account.value;
-    else recordError('load.account', account.reason);
-    if (queue.status === 'fulfilled') queues = queue.value;
-    else recordError('load.queues', queue.reason);
+    const landed = ([account, queue, lf, , , importExport]: Awaited<typeof boot>) => {
+      if (importExport.status === 'fulfilled') markMerchant(document, importExport.value);
+      else recordError('load.merchant', importExport.reason);
+      // On the Merchant's pages the offer may be bought or taken now: read it again on the next page.
+      if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
+      if (lf.status === 'rejected') recordError('load.lifeforms', lf.reason);
+      if (account.status === 'fulfilled') snapshot = account.value;
+      else recordError('load.account', account.reason);
+      if (queue.status === 'fulfilled') queues = queue.value;
+      else recordError('load.queues', queue.reason);
+    };
+    // What an earlier page stored is enough to draw: Future draws at once from it, and again when the reads
+    // land (never waiting on the game's answers). Nothing stored yet (this account's first page): it waits.
+    if (snapshot && queues) bootLate = boot.then(landed);
+    else landed(await boot);
   } finally {
     // The player's other devices (Settings › Sync, after a code), at most every few minutes: this page load's
     // sync, let finish once Future is drawn (started at the end below), so the page never waits for it.
@@ -211,18 +218,23 @@ async function bootstrap(): Promise<void> {
   // Keep the viewed body exact by reading the game's resource bar: no network call.
   const bodyId = currentBodyId(document);
   const onPage = readCurrentResources(document);
-  if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+  const pageResources = () => {
+    if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+  };
+  pageResources();
   // The planet menu's timers: only a page the player opened on a body restarts that body's timer, never a sync.
   if (bodyId) store.set(VISITED_KEY, markVisited(store.get<Visits>(VISITED_KEY, {}), bodyId, Date.now()));
 
   // Planned levels already in the construction queues leave the plan, on every page.
-  if (queues) {
+  const pruneQueued = () => {
+    if (!queues) return;
     const pruned = pruneByQueues(store.get<Plan>(PLAN_KEY, {}), queues.bodies);
     if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
     // Queued levels the game has started (resources taken), built or dropped are no longer held back.
     const released = releaseQueued(store.get<Queued>(QUEUED_KEY, {}), { queues });
     if (released.changed) store.set(QUEUED_KEY, released.queued);
-  }
+  };
+  pruneQueued();
 
   // Active items are listed on the overview's buff bar only: keep the last list seen.
   const items = readActiveItems(document);
@@ -688,7 +700,13 @@ async function bootstrap(): Promise<void> {
   // (a DOM read, no call).
   // The spy table marks the targets the player's own attacks are flying to: it follows the same list.
   // Only the table is drawn again (stored data, no call): never the whole inbox, whose reading can talk to PTRE.
-  void eventsLoad.then(() => {
+  // The account and the queues read on this page load, landed after Future drew, are taken in first (the event
+  // list is read after them, in the same queue): one redraw for both.
+  void bootLate?.then(() => {
+    pageResources();
+    pruneQueued();
+  });
+  void Promise.all([eventsLoad, bootLate]).then(() => {
     draw();
     refreshSpyTable?.();
   });

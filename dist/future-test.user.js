@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.32.5
+// @version      1.32.6
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -414,6 +414,7 @@
       });
     });
   }
+  var GAME_CALL_WAIT = 2e4;
   var NetworkGuard = class {
     constructor(fetchImpl, gameOrigin, now = () => Date.now(), crossSite) {
       this.fetchImpl = fetchImpl;
@@ -425,6 +426,8 @@
       this.syncPass = false;
       this.log = [];
       this.sessionQueue = Promise.resolve();
+      /** How long a call to the game may take (GAME_CALL_WAIT; shorter in tests). */
+      this.gameWait = GAME_CALL_WAIT;
     }
     /** Whether OStats Sync can be reached here (not in the browser extension). */
     get canReachOstatsSync() {
@@ -464,7 +467,12 @@
       if (this.isOstatsSync(url)) return this.crossSite(url, { ...init, credentials: "omit" });
       if (!isGame) return send2();
       const run = this.sessionQueue.then(async () => {
-        const res = await send2();
+        const res = await this.fetchImpl(url, {
+          ...init,
+          credentials: "include",
+          headers: { "X-Requested-With": "XMLHttpRequest", ...init.headers ?? {} },
+          signal: init.signal ?? AbortSignal.timeout(this.gameWait)
+        });
         return new Response(await res.text(), { status: res.status, statusText: res.statusText, headers: res.headers });
       });
       this.sessionQueue = run.catch(() => void 0);
@@ -3073,6 +3081,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.6",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Future compare subito con i dati salvati, senza aspettare le risposte del gioco, e si aggiorna quando arrivano; una risposta del gioco che non arriva non blocca più le altre.",
+        en: "Future shows up at once with the data it kept, without waiting for the game's answers, and updates when they arrive; a game answer that never comes no longer holds the others.",
+        fr: "Future s'affiche tout de suite avec les données gardées, sans attendre les réponses du jeu, et se met à jour quand elles arrivent ; une réponse du jeu qui n'arrive pas ne bloque plus les autres.",
+        de: "Future erscheint sofort mit den gespeicherten Daten, ohne auf die Antworten des Spiels zu warten, und aktualisiert sich, wenn sie ankommen; eine Antwort des Spiels, die nicht kommt, hält die anderen nicht mehr auf."
+      }]]
+    },
     {
       version: "1.32.5",
       date: "2026-12-22",
@@ -10265,10 +10283,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     const id = Number(doc.querySelector('meta[name="ogame-planet-id"]')?.getAttribute("content"));
     return Number.isFinite(id) && id > 0 ? id : null;
   }
-  function readGameCard(link) {
+  function gameCardSource(link) {
     if (!link) return null;
     const tippy = link._tippy?.props?.content;
-    const raw = [link.getAttribute("title"), link.getAttribute("data-tooltip-title"), typeof tippy === "string" ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => s && s.includes("<"));
+    return [link.getAttribute("title"), link.getAttribute("data-tooltip-title"), typeof tippy === "string" ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => !!s && s.includes("<")) ?? null;
+  }
+  function readGameCard(link, raw = gameCardSource(link)) {
+    if (!link) return null;
     const View = link.ownerDocument.defaultView;
     if (!raw || !View) return null;
     const parsed = new View.DOMParser().parseFromString(raw, "text/html");
@@ -11406,6 +11427,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
 
   // src/core/format.ts
+  var formatters = /* @__PURE__ */ new Map();
+  function formatter(locale, kind) {
+    const id = `${locale}|${kind}`;
+    let f = formatters.get(id);
+    if (!f) {
+      const opts = kind === "d0" ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : kind === "d1" ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : kind === "grouped" ? { useGrouping: "always", maximumFractionDigits: 0 } : {};
+      f = new Intl.NumberFormat(locale, opts);
+      formatters.set(id, f);
+    }
+    return f;
+  }
   function formatUnits(value, locale = "it") {
     const abs = Math.abs(value);
     const units3 = [
@@ -11418,15 +11450,15 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       if (abs >= size * 0.9995) {
         const n = value / size;
         const digits = Math.abs(n) >= 100 ? 0 : 1;
-        return `${n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${suffix}`;
+        return `${formatter(locale, digits ? "d1" : "d0").format(n)}${suffix}`;
       }
     }
-    return Math.round(value).toLocaleString(locale);
+    return formatter(locale, "int").format(Math.round(value));
   }
   function groupInt(value, locale = "it") {
     const n = Math.round(value);
     try {
-      return new Intl.NumberFormat(locale, { useGrouping: "always", maximumFractionDigits: 0 }).format(n);
+      return formatter(locale, "grouped").format(n);
     } catch {
       return n.toLocaleString(locale);
     }
@@ -15212,24 +15244,34 @@ ${face("Future Nunito", nunito_700_default)}`;
 
   // src/data/tech-icons.ts
   var TECH_ICONS_KEY = "tech.icons";
-  function readTechIcons(doc) {
+  function readTechIcons(doc, known = {}) {
     const view2 = doc.defaultView;
     const out = {};
     if (!view2) return out;
-    for (const tech of doc.querySelectorAll("#technologies .technology[data-technology]")) {
+    const techs = [...doc.querySelectorAll("#technologies .technology[data-technology]")];
+    const read = (tech) => {
       const tile2 = tech.querySelector(".icon");
-      if (!tile2) continue;
+      if (!tile2) return null;
       const cs = view2.getComputedStyle(tile2);
       const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
       const w = parseFloat(cs.width);
-      if (url && w > 0) out[tech.dataset.technology] = { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w };
+      return url && w > 0 ? { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w } : null;
+    };
+    const first = techs[0];
+    const probe = first ? read(first) : null;
+    const same = !!probe && JSON.stringify(known[first.dataset.technology]) === JSON.stringify(probe);
+    for (const tech of techs) {
+      const id = tech.dataset.technology;
+      if (same && known[id]) continue;
+      const icon2 = tech === first ? probe : read(tech);
+      if (icon2) out[id] = icon2;
     }
     return out;
   }
   function rememberTechIcons(doc, store) {
-    const seen2 = readTechIcons(doc);
-    if (!Object.keys(seen2).length) return;
     const known = store.get(TECH_ICONS_KEY, {});
+    const seen2 = readTechIcons(doc, known);
+    if (!Object.keys(seen2).length) return;
     if (Object.entries(seen2).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
     store.set(TECH_ICONS_KEY, { ...known, ...seen2 });
   }
@@ -23814,9 +23856,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (!over()) break;
     }
   }
+  var gameSources = /* @__PURE__ */ new WeakMap();
   var gameCards = /* @__PURE__ */ new WeakMap();
+  function keepGameCard(link) {
+    const raw = gameCardSource(link);
+    if (raw && raw !== gameSources.get(link)) {
+      gameSources.set(link, raw);
+      gameCards.delete(link);
+    }
+  }
   function gameCardOf(link) {
-    if (!gameCards.has(link) || !gameCards.get(link)) gameCards.set(link, readGameCard(link));
+    keepGameCard(link);
+    if (!gameCards.get(link)) gameCards.set(link, readGameCard(link, gameSources.get(link) ?? null));
     return gameCards.get(link) ?? null;
   }
   function activityOf2(entry, moon, o) {
@@ -23878,7 +23929,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       markThreat(entry.planetLink, o.events?.get(`${entry.coords}|p`), o);
       markThreat(entry.moonLink, o.events?.get(`${entry.coords}|m`), o);
       if (showGate) markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : void 0, o);
-      for (const l of [entry.planetLink, entry.moonLink]) if (l) gameCardOf(l);
+      for (const l of [entry.planetLink, entry.moonLink]) if (l) keepGameCard(l);
       setGameTip(entry.planetLink, cardMode === "game");
       setGameTip(entry.moonLink, cardMode === "game");
     }
@@ -29961,6 +30012,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     store.set(PLANET_MOVES_KEY, moves);
     const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
     let eventsLoad = Promise.resolve();
+    let bootLate = null;
     let endSyncPass = null;
     const openAccount = namespace.slice("future:".length);
     const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
@@ -29981,29 +30033,37 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         importExportOncePerSession({ guard, store, session: window.sessionStorage })
       ]);
       eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => recordError("load.events", e));
-      const [account, queue, lf, , , importExport] = await boot;
-      if (importExport.status === "fulfilled") markMerchant(document, importExport.value);
-      else recordError("load.merchant", importExport.reason);
-      if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
-      if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
-      if (account.status === "fulfilled") snapshot = account.value;
-      else recordError("load.account", account.reason);
-      if (queue.status === "fulfilled") queues = queue.value;
-      else recordError("load.queues", queue.reason);
+      const landed = ([account, queue, lf, , , importExport]) => {
+        if (importExport.status === "fulfilled") markMerchant(document, importExport.value);
+        else recordError("load.merchant", importExport.reason);
+        if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
+        if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
+        if (account.status === "fulfilled") snapshot = account.value;
+        else recordError("load.account", account.reason);
+        if (queue.status === "fulfilled") queues = queue.value;
+        else recordError("load.queues", queue.reason);
+      };
+      if (snapshot && queues) bootLate = boot.then(landed);
+      else landed(await boot);
     } finally {
       endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
       guard.closePageLoadWindow();
     }
     const bodyId = currentBodyId(document);
     const onPage = readCurrentResources(document);
-    if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+    const pageResources = () => {
+      if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+    };
+    pageResources();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
-    if (queues) {
+    const pruneQueued = () => {
+      if (!queues) return;
       const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues.bodies);
       if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
       const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues });
       if (released.changed) store.set(QUEUED_KEY, released.queued);
-    }
+    };
+    pruneQueued();
     const items = readActiveItems(document);
     if (items) store.set(ITEMS_KEY, items);
     const techNames = store.get(TECH_NAMES_KEY, {});
@@ -30429,7 +30489,11 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         draw();
       })
     );
-    void eventsLoad.then(() => {
+    void bootLate?.then(() => {
+      pageResources();
+      pruneQueued();
+    });
+    void Promise.all([eventsLoad, bootLate]).then(() => {
       draw();
       refreshSpyTable?.();
     });
