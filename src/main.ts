@@ -9,7 +9,7 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
-import { applyInbox, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, releaseSyncLock, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -106,6 +106,8 @@ async function bootstrap(): Promise<void> {
   listenForErrors(window, SELF);
   const opened = await openStorage();
   if (!opened) return;
+  // What the last sync received in the background, joined in first, before any of Future reads its keys (no network).
+  applyInbox(opened.kv);
   // Nothing stored yet: this install's first game page (read before anything below writes).
   const firstRun = opened.kv.keys().length === 0;
   installFonts(document);
@@ -168,8 +170,6 @@ async function bootstrap(): Promise<void> {
   // This account for the other devices (Settings › Sync): its name for the lists, and synced unless left out.
   const openAccount = namespace.slice('future:'.length);
   const meta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
-  // What the last sync received in the background, joined in now, before any of Future reads its keys (no network).
-  applyInbox(gm);
   rememberAccountName(gm, openAccount, [meta('ogame-universe-name'), meta('ogame-player-name')].filter(Boolean).join(' · '));
   followOpenAccount(gm, openAccount);
   try {
@@ -838,9 +838,15 @@ async function bootstrap(): Promise<void> {
   // Last: the sync of this page load, in the background. What it receives waits for the next page (applyInbox).
   if (endSyncPass) {
     const end = endSyncPass;
+    // Left mid-sync (the player moved on): the lock goes with the page, so the next one syncs at once.
+    const leave = () => releaseSyncLock(gm);
+    window.addEventListener('pagehide', leave);
     void runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')
       .catch((e: unknown) => recordError('sync', e))
-      .finally(end);
+      .finally(() => {
+        window.removeEventListener('pagehide', leave);
+        end();
+      });
   }
 }
 

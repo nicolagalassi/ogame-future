@@ -13,7 +13,7 @@ describe('Future tab in the inbox', () => {
   it('sits after the game\'s tabs, opens the news in place of the messages, and steps aside for a game tab', () => {
     document.body.innerHTML = INBOX;
     const shared = new Store(new MemoryStore(), 'future');
-    const d = { doc: document, shared, t: translator('it'), locale: 'it' as const, version: '1.32.3' };
+    const d = { doc: document, shared, t: translator('it'), locale: 'it' as const, version: '1.32.4' };
     mountNewsTab(d);
     mountNewsTab(d);
     const tabs = [...document.querySelectorAll<HTMLElement>('.mainTabs .singleTab')];
@@ -35,7 +35,7 @@ describe('Future tab in the inbox', () => {
     expect(document.getElementById('messages')).not.toBeNull();
     expect(panel.querySelectorAll('section')).toHaveLength(NEWS.length);
     expect(panel.querySelector('section h4')!.textContent).toContain(`Versione ${NEWS[0]!.version}`);
-    expect(panel.querySelector('section .kind')!.textContent).toBe('Migliorato');
+    expect(panel.querySelector('section .kind')!.textContent).toBe('Corretto');
     // The version running is marked.
     expect(panel.querySelector('section h4 .now')).not.toBeNull();
     expect([...panel.querySelectorAll('.legend .kind')].map((k) => k.textContent)).toEqual(['Nuovo', 'Migliorato', 'Corretto']);

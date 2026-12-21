@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.4',
+    date: '2026-12-21',
+    items: [['fix', {
+      it: 'Sincronizza: un nuovo codice o un altro collegamento non prende più dati arrivati per il codice precedente; «Sincronizza ora» ricarica la pagina anche per i dati arrivati prima.',
+      en: 'Sync: a new code or another link no longer takes data received for the previous code; «Sync now» reloads the page also for data received earlier.',
+      fr: 'Synchro : un nouveau code ou une autre liaison ne prend plus les données reçues pour le code précédent ; «Synchroniser» recharge la page aussi pour les données reçues avant.',
+      de: 'Sync: Ein neuer Code oder eine andere Verbindung übernimmt keine Daten mehr, die für den vorigen Code kamen; «Jetzt synchronisieren» lädt die Seite auch für vorher angekommene Daten neu.',
+    }]],
+  },
+  {
     version: '1.32.3',
     date: '2026-12-21',
     items: [['better', {

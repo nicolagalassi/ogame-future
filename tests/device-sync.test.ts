@@ -326,6 +326,38 @@ describe('device sync', () => {
     expect(applyInbox(phone.kv)).toBeNull();
   });
 
+  it('what was kept aside belongs to its vault: a new code or another vault never takes it; a click counts it and reloads', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'raid' } });
+    await runSync(phone, 'user-sync');
+    pc.tick(SYNC_EVERY);
+    await runSync({ ...pc, background: true }, 'page-load');
+    expect(pc.kv.get(INBOX_KEY, null)).not.toBeNull();
+    // On that page a click: what waited is written and counted, so the page reloads with it.
+    expect(await runSync(pc, 'user-sync')).toMatchObject({ ok: true, got: 1 });
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
+
+    // Kept aside again, then the vault is deleted and a new code made on the same page.
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'raid' }, r3: { at: 3, kind: 'exp' } });
+    await runSync(phone, 'user-sync');
+    pc.tick(SYNC_EVERY);
+    await runSync({ ...pc, background: true }, 'page-load');
+    expect(pc.kv.get(INBOX_KEY, null)).not.toBeNull();
+    await leaveSync(pc, true);
+    expect(pc.kv.get(INBOX_KEY, null)).toBeNull();
+    await startSync(pc);
+    // A fresh device sees everything the PC has, with nothing of the old vault in the way.
+    const fresh = device(srv);
+    await joinSync(fresh, loadSyncState(pc.kv)!.code);
+    expect(Object.keys(fresh.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
+    expect(loadSyncState(pc.kv)!.pending).toBeFalsy();
+  });
+
   it('a server that does not answer never holds the page: the sync gives up within its time, nothing written, Future goes on', async () => {
     const srv = server();
     const pc = device(srv);
