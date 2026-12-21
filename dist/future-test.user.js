@@ -2263,7 +2263,7 @@
   var baseOf = (name, value, rev) => {
     const ids = idsOf(name, value);
     if (ids) return { h: hashOf(value), rev, ids };
-    if (isPlain(value)) return { h: hashOf(value), rev, f: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hashOf(v)])) };
+    if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value) };
     return { h: hashOf(value), rev };
   };
   var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
@@ -2302,12 +2302,28 @@
     if (joining) return { write: remote, base: next, pending: false };
     return { write: void 0, base: next, pending: true };
   }
-  function joinFields(local, remote, was, joining) {
+  var DEPTH = 3;
+  var PATH = "";
+  function fieldHashes(value, prefix = "", depth = 1, out = {}) {
+    for (const [k, v] of Object.entries(value)) {
+      out[prefix + k] = hashOf(v);
+      if (depth < DEPTH && isPlain(v)) fieldHashes(v, prefix + k + PATH, depth + 1, out);
+    }
+    return out;
+  }
+  function joinFields(local, remote, was, joining, prefix = "", depth = 1) {
     const out = {};
     for (const k of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(remote)])) {
       const mine = k in local ? hashOf(local[k]) : DELETED;
       const theirs = k in remote ? hashOf(remote[k]) : DELETED;
-      const before = was ? was[k] ?? DELETED : mine === DELETED || theirs === DELETED ? DELETED : void 0;
+      const before = was ? was[prefix + k] ?? DELETED : mine === DELETED || theirs === DELETED ? DELETED : void 0;
+      const both2 = mine !== theirs && mine !== before && theirs !== before;
+      const l = local[k];
+      const r = remote[k];
+      if (both2 && depth < DEPTH && isPlain(l) && isPlain(r)) {
+        out[k] = joinFields(l, r, was, joining, prefix + k + PATH, depth + 1);
+        continue;
+      }
       const takeMine = mine === theirs || theirs === before || mine !== before && !joining;
       const from = takeMine ? local : remote;
       if (k in from) out[k] = from[k];

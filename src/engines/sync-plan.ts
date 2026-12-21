@@ -24,7 +24,8 @@ export interface BaseEntry {
   rev: number;
   /** The statistics' record ids at that point, to tell a deletion from a record the other side has not seen. */
   ids?: string[];
-  /** For settings kept as one object (fleet.settings…): the hash of each field, to join two devices' changes. */
+  /** For values kept as one object (fleet.settings, marks, planner…): the hash of each field, and of the fields
+   * of the objects inside down to DEPTH levels (path joined by PATH), to join two devices' changes. */
   f?: Record<string, string>;
 }
 export type Base = Record<string, BaseEntry>;
@@ -91,7 +92,7 @@ export function idsOf(name: string, value: unknown): string[] | undefined {
 export const baseOf = (name: string, value: unknown, rev: number): BaseEntry => {
   const ids = idsOf(name, value);
   if (ids) return { h: hashOf(value), rev, ids };
-  if (isPlain(value)) return { h: hashOf(value), rev, f: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hashOf(v)])) };
+  if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value) };
   return { h: hashOf(value), rev };
 };
 
@@ -159,15 +160,34 @@ export function settle(name: string, mine: unknown, theirs: unknown, rev: number
   return { write: undefined, base: next, pending: true };
 }
 
-/** Field by field against the fields at the base: the side that changed a field wins it; changed on both, as for
- * a whole value. */
-function joinFields(local: Record<string, unknown>, remote: Record<string, unknown>, was: Record<string, string> | undefined, joining: boolean) {
+/** Levels of objects inside objects joined field by field (marks: players › one player › its fields). */
+const DEPTH = 3;
+const PATH = '\u0001';
+
+function fieldHashes(value: Record<string, unknown>, prefix = '', depth = 1, out: Record<string, string> = {}): Record<string, string> {
+  for (const [k, v] of Object.entries(value)) {
+    out[prefix + k] = hashOf(v);
+    if (depth < DEPTH && isPlain(v)) fieldHashes(v, prefix + k + PATH, depth + 1, out);
+  }
+  return out;
+}
+
+/** Field by field against the fields at the base: the side that changed a field wins it; changed on both, two
+ * objects join again one level down, anything else as a whole value. */
+function joinFields(local: Record<string, unknown>, remote: Record<string, unknown>, was: Record<string, string> | undefined, joining: boolean, prefix = '', depth = 1) {
   const out: Record<string, unknown> = {};
   for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
     const mine = k in local ? hashOf(local[k]) : DELETED;
     const theirs = k in remote ? hashOf(remote[k]) : DELETED;
     // Without the base's fields, a field only one side has is taken as new there.
-    const before = was ? (was[k] ?? DELETED) : mine === DELETED || theirs === DELETED ? DELETED : undefined;
+    const before = was ? (was[prefix + k] ?? DELETED) : mine === DELETED || theirs === DELETED ? DELETED : undefined;
+    const both = mine !== theirs && mine !== before && theirs !== before;
+    const l = local[k];
+    const r = remote[k];
+    if (both && depth < DEPTH && isPlain(l) && isPlain(r)) {
+      out[k] = joinFields(l, r, was, joining, prefix + k + PATH, depth + 1);
+      continue;
+    }
     const takeMine = mine === theirs || theirs === before || (mine !== before && !joining);
     const from = takeMine ? local : remote;
     if (k in from) out[k] = from[k];

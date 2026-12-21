@@ -95,6 +95,36 @@ describe('device sync', () => {
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
   });
 
+  it('home PC, phone and work PC, each with data the others lack: after joining, all three have everything', async () => {
+    const srv = server();
+    const home = device(srv);
+    const phone = device(srv);
+    const work = device(srv);
+    home.kv.set(`${NS}exp.journal`, { h1: { at: 1, kind: 'exp' } });
+    home.kv.set(`${NS}marks`, { players: { p1: { c: 'red' } }, lastFlag: 1 });
+    phone.kv.set(`${NS}exp.journal`, { m1: { at: 2, kind: 'exp' }, m2: { at: 3, kind: 'exp' } });
+    phone.kv.set(`${NS}marks`, { players: { p2: { c: 'green' } }, lastFlag: 2 });
+    work.kv.set(`${NS}exp.journal`, { w1: { at: 4, kind: 'exp' } });
+    work.kv.set(`${NS}marks`, { players: { p3: { c: 'blue' } }, lastFlag: 3 });
+    work.kv.set(`${NS}planner`, { b1: { 1: 30 } });
+
+    await startSync(home);
+    const code = loadSyncState(home.kv)!.code;
+    await joinSync(phone, code);
+    await runSync(phone, 'page-load');
+    await joinSync(work, code);
+    await runSync(work, 'page-load');
+    for (const d of [home, phone]) {
+      d.tick(SYNC_EVERY);
+      await runSync(d, 'page-load');
+    }
+    for (const d of [home, phone, work]) {
+      expect(Object.keys(d.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['h1', 'm1', 'm2', 'w1']);
+      expect(d.kv.get<{ players: object }>(`${NS}marks`, { players: {} }).players).toEqual({ p1: { c: 'red' }, p2: { c: 'green' }, p3: { c: 'blue' } });
+      expect(d.kv.get(`${NS}planner`, {})).toEqual({ b1: { 1: 30 } });
+    }
+  });
+
   it('a setting changed on one device reaches the other; nothing changed, nothing sent', async () => {
     const srv = server();
     const pc = device(srv);

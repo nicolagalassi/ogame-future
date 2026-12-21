@@ -32,6 +32,7 @@ describe('device sync: which keys travel', () => {
     expect(idsOf(ARCHIVE, { entries: { x: {} }, fuel: [] })).toEqual(['x']);
     expect(idsOf(FLEET, { a: 1 })).toBeUndefined();
     expect(baseOf(FLEET, { a: 1 }, 3)).toEqual({ h: hashOf({ a: 1 }), rev: 3, f: { a: hashOf(1) } });
+    expect(baseOf(FLEET, { o: { p: 1 } }, 3).f).toEqual({ o: hashOf({ p: 1 }), 'o\u0001p': hashOf(1) });
     expect(baseOf(`${NS}planetMenu.mode`, 'wide', 3)).toEqual({ h: hashOf('wide'), rev: 3 });
   });
 });
@@ -64,6 +65,16 @@ describe('device sync: what comes back', () => {
     expect(settle(MODE, 'wide', 'narrow', 2, undefined, true).write).toBe('narrow');
     // Both made the same change: nothing to do.
     expect(settle(FLEET, { speed: 9 }, { speed: 9 }, 2, base, false)).toEqual({ write: undefined, base: baseOf(FLEET, { speed: 9 }, 2), pending: false });
+  });
+
+  it('marks added on two devices, one player marked on both: every player stays, each field from where it changed', () => {
+    const MARKS = `${NS}marks`;
+    const base = baseOf(MARKS, { players: { a: { c: 'red', n: 'x' } }, lastFlag: 1 }, 1);
+    const mine = { players: { a: { c: 'red', n: 'farm' }, b: { c: 'blue' } }, lastFlag: 2 };
+    const theirs = { players: { a: { c: 'green', n: 'x' }, d: { c: 'red' } }, lastFlag: 3 };
+    expect(settle(MARKS, mine, theirs, 2, base, false).write).toEqual({ players: { a: { c: 'green', n: 'farm' }, b: { c: 'blue' }, d: { c: 'red' } }, lastFlag: 2 });
+    // Joining, without a base: both lists of players; a field set differently on the two is the one already shared.
+    expect(settle(MARKS, mine, theirs, 2, undefined, true).write).toEqual({ players: { a: { c: 'green', n: 'x' }, b: { c: 'blue' }, d: { c: 'red' } }, lastFlag: 3 });
   });
 
   it('two fields of the same settings changed on two devices: both stay', () => {
