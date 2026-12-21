@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
-  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, waveBonus, type Mults,
+  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, paidRates, waveBonus, type Mults,
   balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
@@ -188,6 +188,17 @@ describe('orion reward model (s808, General)', () => {
     // 10 waves: +17.6%.
     expect(MAX_WAVES).toBe(10);
     expect(best.x).toBeCloseTo(0.306 * 13 * 4 * (1 + 9 / 51), 6);
+  });
+
+  it('learns what each type paid per lithium from the waves whose ships were read, before the wave bonus', () => {
+    const c = { at: 1, wave: 1, waves: 10, cost: 2_000_000, lithium: 0, metal: 1_000_000, crystal: 0, deuterium: 0, other: [] };
+    const e = (id: string, name: string, collections: object[]) => ({ id, name, coords: '1:1:1', level: 1, stars: 1, mode: 'PvP', kind: '', spawnedAt: 0, wave: 1, waves: 10, firstSeen: 0, lastSeen: 0, status: 'collected', endedAt: 0, collections });
+    const archive = { entries: {
+      a: e('a', 'Squadrone di caccia', [{ ...c, ships: { 204: 1_000 } }, c]),
+      b: e('b', '', [{ ...c, ships: { 204: 1 } }]),
+    }, fuel: [], battles: {}, rewards: {} } as unknown as Archive;
+    // 1M of metal and 1.000 light fighters (4.500 MSU each); the wave without its ships read is left out, and the one with no name.
+    expect(paidRates(archive)).toEqual({ 'Squadrone di caccia|pvp': { k: 5_500_000 / (2_000_000 * waveBonus(10)), n: 1 } });
   });
 
   it('gives the scanner production', () => {

@@ -999,6 +999,8 @@
   "orion.unitX": "MSU per litio",
   "orion.maxShort": "/ {v} max",
   "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
+  "orion.blindHint": "Valore non ancora stimato: la carta dà solo navi e Future non ha ancora visto un riscatto di questo tipo. Riscattane uno e la stima arriva da quello che ricevi davvero.",
+  "orion.paidHint": "Stima dai tuoi riscatti di questo tipo: {n} ondate, navi al costo di costruzione.",
   "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
   "orion.totalCost": "costo totale {v}",
   "orion.boxTitle": "Litio",

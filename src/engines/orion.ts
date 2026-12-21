@@ -889,6 +889,24 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
 }
 
 /**
+ * What each type really paid per lithium (before the wave bonus), by "name|mode": the resources and the ships at
+ * their build cost of the waves whose ships were read from a reward report. It values the cards no budget can,
+ * those that give only ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21).
+ */
+export function paidRates(archive: Archive): Record<string, { k: number; n: number }> {
+  const sum: Record<string, { v: number; c: number; n: number }> = {};
+  for (const e of Object.values(archive.entries))
+    for (const c of e.collections) {
+      if (!c.ships || !c.cost || !e.name) continue;
+      const x = (sum[multKey(e.name, e.mode)] ??= { v: 0, c: 0, n: 0 });
+      x.v += msu(c) + unitsMsu(c.ships);
+      x.c += c.cost * waveBonus(e.waves);
+      x.n++;
+    }
+  return Object.fromEntries(Object.entries(sum).map(([key, x]) => [key, { k: x.v / x.c, n: x.n }]));
+}
+
+/**
  * A mission's value from what its done waves left to collect: the resources and the ships named on the
  * card (at their build cost, as the archive counts ships received), for the lithium they cost now; the
  * whole mission carried at the same MSU per lithium (`wholeCost` 0 or not above `nowCost`: what is

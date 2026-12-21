@@ -999,6 +999,8 @@
   "orion.unitX": "MSU per lithium",
   "orion.maxShort": "/ {v} max",
   "orion.maxHint": "Theoretical best per lithium: ×{v}, from \"{name}\" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.",
+  "orion.blindHint": "Value not estimated yet: the card gives only ships and Future has not seen a redemption of this type. Redeem one and the estimate comes from what you really receive.",
+  "orion.paidHint": "Estimate from your redemptions of this type: {n} waves, ships at their build cost.",
   "orion.planNoProd": "not all {waves}: lithium production is stopped",
   "orion.totalCost": "total cost {v}",
   "orion.boxTitle": "Lithium",

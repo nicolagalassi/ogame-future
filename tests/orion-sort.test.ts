@@ -127,6 +127,34 @@ describe('orion page: total and order', () => {
     expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
   });
 
+  it('values a card with ships only from what its type paid in your collected waves; «×?» and no grade before any', () => {
+    // A hunting squadron: light fighters only, in a random number (Nicola, 2026-12-21).
+    const scan = `<div class="scannerResultCard"><div class="scannerResultName">Squadrone di caccia</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">700</div><div class="cell"><a>[1:2:5]</a></div><div class="cell">5h</div><div class="cell">3</div><div class="cell">3.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="158.095"><lithium-icon></lithium-icon>158K</div></div></div>
+      <div class="scannerResultRewardsList">${SHIPS}</div></div>`;
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
+    const store = new Store(new MemoryStore(), 't-paid');
+    const opts = { doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never;
+    watchOrion(opts);
+    const val = () => document.querySelector('.fut-or-val')!;
+    expect(val().textContent).toBe('×?MSU per litio');
+    expect(val().getAttribute('title')).toContain('non ancora stimato');
+    expect(document.querySelector('.fut-or-g')).toBeNull();
+    // Noted for the rarity, without a value for the grades.
+    expect(Object.values(store.get<Record<string, unknown[]>>('orion.offers', {}))[0]).toHaveLength(2);
+    // Two waves of the same type collected: 1.000 light fighters each (4.500 MSU apiece at build cost) for 1M of lithium.
+    const wave = { at: 1, wave: 1, waves: 3, cost: 1_000_000, lithium: 0, metal: 0, crystal: 0, deuterium: 0, other: [], ships: { 204: 1_000 } };
+    const entry = { id: 'h1', name: 'Squadrone di caccia', coords: '1:2:9', level: 700, stars: 5, mode: '', kind: 'Battaglia', spawnedAt: 0, wave: 2, waves: 3, firstSeen: 0, lastSeen: 0, status: 'running', endedAt: 0, collections: [wave, { ...wave, wave: 2 }] };
+    store.set('orion.archive', { entries: { h1: entry } });
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
+    watchOrion(opts);
+    expect(val().textContent).toMatch(/^×4,5/);
+    expect(val().getAttribute('title')).toMatch(/^Stima dai tuoi riscatti di questo tipo: 2 ondate/);
+    expect(document.querySelector('.fut-or-g')).not.toBeNull();
+  });
+
   it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
       ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}

@@ -999,6 +999,8 @@
   "orion.unitX": "MSU par lithium",
   "orion.maxShort": "/ {v} max",
   "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
+  "orion.blindHint": "Valeur pas encore estimée : la carte ne donne que des vaisseaux et Future n'a vu aucun rachat de ce type. Rachètes-en un et l'estimation viendra de ce que tu reçois vraiment.",
+  "orion.paidHint": "Estimation d'après tes rachats de ce type : {n} vagues, vaisseaux au coût de construction.",
   "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
   "orion.totalCost": "coût total {v}",
   "orion.boxTitle": "Lithium",
