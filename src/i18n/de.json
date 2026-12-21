@@ -1533,7 +1533,7 @@
   "dsync.accountNone": "keine Expeditionen oder Raids",
   "dsync.accountLast": "zuletzt aktiv {date}",
   "settings.dataAccounts": "Andere Universen auf diesem Gerät",
-  "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat. Deine anderen Geräte behalten ihre Kopie.",
+  "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat, und nimmt es auf allen Geräten aus dem Sync. Die anderen behalten ihre Kopie.",
   "settings.forgetDo": "Löschen",
   "settings.forgetYes": "Ja, löschen",
   "settings.forgetDone": "{name} von diesem Gerät gelöscht.",

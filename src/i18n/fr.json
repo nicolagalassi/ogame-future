@@ -1533,7 +1533,7 @@
   "dsync.accountNone": "aucune expédition ni raid",
   "dsync.accountLast": "dernière activité {date}",
   "settings.dataAccounts": "Autres univers sur cet appareil",
-  "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil. Tes autres appareils gardent leur copie.",
+  "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil et le retire de la synchro de tous les appareils. Les autres gardent leur copie.",
   "settings.forgetDo": "Supprimer",
   "settings.forgetYes": "Oui, supprimer",
   "settings.forgetDone": "{name} supprimé de cet appareil.",

@@ -1533,7 +1533,7 @@
   "dsync.accountNone": "nessuna spedizione né raid",
   "dsync.accountLast": "ultima attività {date}",
   "settings.dataAccounts": "Altri universi su questo dispositivo",
-  "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo. Gli altri dispositivi tengono la loro copia.",
+  "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo e lo toglie dalla sincronizzazione di tutti i dispositivi. Gli altri tengono la loro copia.",
   "settings.forgetDo": "Elimina",
   "settings.forgetYes": "Sì, elimina",
   "settings.forgetDone": "{name} eliminato da questo dispositivo.",

@@ -53,6 +53,8 @@ export interface SyncState {
 export interface SyncDeps {
   guard: Pick<NetworkGuard, 'request'>;
   kv: KeyValueStore;
+  /** The account open on this page (`universe:player`): synced unless a device left it out, from the join on. */
+  open?: string;
   now?: () => number;
 }
 
@@ -337,6 +339,11 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     again ||= settled.pending;
     if (name === ACCOUNTS_KEY) accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
   }
+  // The account open here, once the choice the other devices made is known: in, unless they left it out.
+  if (d.open && accounts[d.open] === undefined) {
+    chooseAccount(d.kv, d.open, true);
+    accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
+  }
   // A write refused without its newer value coming back: tried again on the next sync.
   for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending = true;
   // Another device chose an account more: its keys are read from the start, at once.
@@ -385,9 +392,13 @@ export function chooseAccount(kv: KeyValueStore, account: string, on: boolean): 
  * A universe started after the code was made goes to the other devices without a visit to Settings.
  */
 export function followOpenAccount(kv: KeyValueStore, account: string): void {
-  if (!loadSyncState(kv)) return;
+  const state = loadSyncState(kv);
+  if (!state) return;
   const accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
-  if (accounts[account] === undefined) kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true } satisfies Accounts);
+  if (accounts[account] !== undefined) return;
+  kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true } satisfies Accounts);
+  // Its data goes on this page load, not five minutes later.
+  kv.set(SYNC_STATE_KEY, { ...state, pending: true } satisfies SyncState);
 }
 
 /** The name the open account is seen with (universe · player), kept for the lists in Settings: written when it changes. */

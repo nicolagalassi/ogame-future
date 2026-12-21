@@ -183,7 +183,7 @@ async function bootstrap(): Promise<void> {
       // Today's import/export offer, for the Merchant's colour in the menu: once per session.
       importExportOncePerSession({ guard, store, session: window.sessionStorage }),
       // The player's other devices (Settings › Sync, after a code): at most every few minutes, before the page is drawn.
-      syncDue(gm, Date.now()) ? runSync({ guard, kv: gm }, 'page-load') : Promise.resolve(null),
+      syncDue(gm, Date.now()) ? runSync({ guard, kv: gm, open: openAccount }, 'page-load') : Promise.resolve(null),
     ]);
     // Started inside the page-load window (the guard checks it at the call), queued after the reads above and
     // not awaited: the menu is drawn without waiting for it and redrawn when it lands.
@@ -362,12 +362,12 @@ async function bootstrap(): Promise<void> {
       onMailChange: () => refreshInbox?.(),
       sync: {
         state: () => loadSyncState(gm),
-        start: (picked) => startSync({ guard, kv: gm }, picked),
+        start: (picked) => startSync({ guard, kv: gm, open: openAccount }, picked),
         accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
         choose: (id, on) => chooseAccount(gm, id, on),
         forget: (id) => forgetAccount(gm, id),
-        join: (code) => joinSync({ guard, kv: gm }, code),
-        now: () => runSync({ guard, kv: gm }, 'user-sync'),
+        join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
+        now: () => runSync({ guard, kv: gm, open: openAccount }, 'user-sync'),
         leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),
       },
       ostats: {
