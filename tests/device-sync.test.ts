@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { NetworkGuard } from '../src/core/guard';
 import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
-import { accountsHere, chooseAccount, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { accountsHere, applyInbox, chooseAccount, INBOX_KEY, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
 
 const GAME = 'https://s1-it.ogame.gameforge.com';
@@ -290,6 +290,42 @@ describe('device sync', () => {
     expect(srv.vaults.size).toBe(1);
   });
 
+  it('in the background what comes in waits for the next page load; nothing on the page changes under the player, nothing is lost', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    pc.kv.set(`${NS}fleet.settings`, { speed: 7, repeat: true });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    // The phone logs a raid and changes a setting.
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r2: { at: 2, kind: 'raid' } });
+    phone.kv.set(`${NS}fleet.settings`, { speed: 3, repeat: true });
+    phone.tick(SYNC_EVERY);
+    expect((await runSync({ ...phone, background: true }, 'page-load')).sent).toBe(2);
+    // The PC, in the background, while it logs an expedition of its own: its keys are not touched.
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r3: { at: 3, kind: 'exp' } });
+    pc.tick(SYNC_EVERY);
+    const bg = await runSync({ ...pc, background: true }, 'page-load');
+    expect(bg).toMatchObject({ ok: true, got: 2 });
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r3']);
+    expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 7, repeat: true });
+    expect(pc.kv.get(INBOX_KEY, null)).not.toBeNull();
+    // Next page load: joined before Future reads anything; the PC's own expedition goes up on that page's sync.
+    applyInbox(pc.kv);
+    expect(pc.kv.get(INBOX_KEY, null)).toBeNull();
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2', 'r3']);
+    expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 3, repeat: true });
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    await runSync({ ...pc, background: true }, 'page-load');
+    phone.tick(SYNC_EVERY);
+    await runSync({ ...phone, background: true }, 'page-load');
+    applyInbox(phone.kv);
+    expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2', 'r3']);
+    // A click writes at once: what waited aside goes in first.
+    expect(applyInbox(phone.kv)).toBeNull();
+  });
+
   it('a server that does not answer never holds the page: the sync gives up within its time, nothing written, Future goes on', async () => {
     const srv = server();
     const pc = device(srv);
@@ -334,5 +370,24 @@ describe('device sync', () => {
     g.closePageLoadWindow();
     await expect(g.request(`https://future-sync.ovalue.net/v1/vault/${id}/sync`, 'page-load', { method: 'POST', body: '{"since":0,"items":[]}' })).rejects.toThrow('finished loading');
     expect((await g.request(`https://future-sync.ovalue.net/v1/vault/${id}/sync`, 'user-sync', { method: 'POST', body: '{"since":0,"items":[]}' })).ok).toBe(true);
+  });
+
+  it('the sync of a page load may finish after the page is drawn: only its own calls to the sync server, only while it runs', async () => {
+    const srv = server();
+    const g = new NetworkGuard(srv.fetchImpl, GAME);
+    const id = '0'.repeat(32);
+    const sync = () => g.request(`https://future-sync.ovalue.net/v1/vault/${id}/sync`, 'page-load', { method: 'POST', body: '{"since":0,"items":[]}' });
+    const end = g.openSyncPass();
+    expect(() => g.openSyncPass()).toThrow('only one');
+    g.closePageLoadWindow();
+    expect((await sync()).ok).toBe(true);
+    // Never the game, never another service, never the deletion.
+    await expect(g.request(`${GAME}/game/index.php?page=ingame&component=overview`, 'page-load')).rejects.toThrow('finished loading');
+    await expect(g.request('https://ptre.chez.gg/scripts/api_get_ranks.php', 'page-load')).rejects.toThrow('finished loading');
+    await expect(g.request(`https://future-sync.ovalue.net/v1/vault/${id}`, 'page-load', { method: 'DELETE' })).rejects.toThrow('only on the player');
+    end();
+    await expect(sync()).rejects.toThrow('finished loading');
+    // Not after the page has loaded.
+    expect(() => g.openSyncPass()).toThrow('only while the page loads');
   });
 });

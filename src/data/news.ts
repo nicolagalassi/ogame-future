@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.3',
+    date: '2026-12-21',
+    items: [['better', {
+      it: 'Sincronizza: Future compare subito, la sincronizzazione lavora dopo senza fermare la pagina; quello che arriva dagli altri dispositivi si vede dalla pagina successiva.',
+      en: 'Sync: Future shows up at once, the sync works afterwards without holding the page; what comes from your other devices shows from the next page.',
+      fr: 'Synchro : Future s’affiche tout de suite, la synchro travaille ensuite sans bloquer la page ; ce qui arrive des autres appareils se voit à la page suivante.',
+      de: 'Sync: Future erscheint sofort, der Sync läuft danach, ohne die Seite aufzuhalten; was von anderen Geräten kommt, zeigt sich ab der nächsten Seite.',
+    }]],
+  },
+  {
     version: '1.32.2',
     date: '2026-12-21',
     items: [['fix', {

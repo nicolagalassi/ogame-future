@@ -9,7 +9,7 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
-import { chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -164,9 +164,12 @@ async function bootstrap(): Promise<void> {
   // next page and never by itself (AGENTS.md §1.3, §4; Nicola, 2026-11-26).
   const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
   let eventsLoad: Promise<unknown> = Promise.resolve();
+  let endSyncPass: (() => void) | null = null;
   // This account for the other devices (Settings › Sync): its name for the lists, and synced unless left out.
   const openAccount = namespace.slice('future:'.length);
   const meta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
+  // What the last sync received in the background, joined in now, before any of Future reads its keys (no network).
+  applyInbox(gm);
   rememberAccountName(gm, openAccount, [meta('ogame-universe-name'), meta('ogame-player-name')].filter(Boolean).join(' · '));
   followOpenAccount(gm, openAccount);
   try {
@@ -182,8 +185,6 @@ async function bootstrap(): Promise<void> {
       isFleetDispatch(document) ? universeRanks({ guard, store, origin: location.origin }) : Promise.resolve(null),
       // Today's import/export offer, for the Merchant's colour in the menu: once per session.
       importExportOncePerSession({ guard, store, session: window.sessionStorage }),
-      // The player's other devices (Settings › Sync, after a code): at most every few minutes, before the page is drawn.
-      syncDue(gm, Date.now()) ? runSync({ guard, kv: gm, open: openAccount }, 'page-load') : Promise.resolve(null),
     ]);
     // Started inside the page-load window (the guard checks it at the call), queued after the reads above and
     // not awaited: the menu is drawn without waiting for it and redrawn when it lands.
@@ -199,7 +200,11 @@ async function bootstrap(): Promise<void> {
     if (queue.status === 'fulfilled') queues = queue.value;
     else recordError('load.queues', queue.reason);
   } finally {
-    // COMPLIANCE: from here on no background call can leave the page (AGENTS.md §4).
+    // The player's other devices (Settings › Sync, after a code), at most every few minutes: this page load's
+    // sync, let finish once Future is drawn (started at the end below), so the page never waits for it.
+    endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
+    // COMPLIANCE: from here on no background call can leave the page (AGENTS.md §4); only that sync's own
+    // calls to Future's sync server, never the game's.
     guard.closePageLoadWindow();
   }
 
@@ -829,6 +834,14 @@ async function bootstrap(): Promise<void> {
       showWelcome({ ...guide, version: opened.version, onGuide: () => startWhenReady(guide, 'board'), onClose: invites });
     } else invites();
   });
+
+  // Last: the sync of this page load, in the background. What it receives waits for the next page (applyInbox).
+  if (endSyncPass) {
+    const end = endSyncPass;
+    void runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')
+      .catch((e: unknown) => recordError('sync', e))
+      .finally(end);
+  }
 }
 
 // What fails before the parts mount (storage, the account snapshot) is logged as Future's.

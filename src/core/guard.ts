@@ -28,8 +28,9 @@
  *   this universe) only from the click on the sheet's «Hours» ('user-sync', read only). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The third outside address is Future's own sync server (DEVICE_SYNC_BASE), only once the player turned
- *   sync on with a code (data/device-sync): one vault's sync while the page loads ('page-load', at most every
- *   few minutes) or on the player's click ('user-sync'), and the vault's deletion only from a click. What goes
+ *   sync on with a code (data/device-sync): one vault's sync started by the page load ('page-load', at most every
+ *   few minutes; it may finish after the page is drawn through `openSyncPass`, its own calls only, never the
+ *   game's) or on the player's click ('user-sync'), and the vault's deletion only from a click. What goes
  *   is encrypted on the device; no cookies.
  *   GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a server of Future's own).
  * - The `cp` (change planet) parameter is refused on every game URL:
@@ -157,6 +158,8 @@ export function gmTransport(): FetchLike | undefined {
 
 export class NetworkGuard {
   private pageLoadOpen = true;
+  /** The device sync started by this page load and still under way (openSyncPass). */
+  private syncPass = false;
   readonly log: GuardLogEntry[] = [];
 
   constructor(
@@ -179,6 +182,21 @@ export class NetworkGuard {
 
   get isPageLoadOpen(): boolean {
     return this.pageLoadOpen;
+  }
+
+  /**
+   * The device sync this page load starts, let finish after the page is drawn: only its own calls to Future's
+   * sync server (never the game's, which would show activity), only while it runs, at most one per page.
+   * Opened while the page loads; the returned function ends it.
+   * COMPLIANCE (AGENTS.md §4): triggered by the page load, once, never by a timer or a loop; the sync server is
+   * not the game, so no activity reaches the galaxy view.
+   */
+  openSyncPass(): () => void {
+    if (!this.pageLoadOpen || this.syncPass) throw new GuardError('Sync pass refused: only one, and only while the page loads.');
+    this.syncPass = true;
+    return () => {
+      this.syncPass = false;
+    };
   }
 
   async request(url: string, reason: CallReason, init: RequestInit = {}): Promise<Response> {
@@ -210,7 +228,7 @@ export class NetworkGuard {
   private sessionQueue: Promise<unknown> = Promise.resolve();
 
   private check(url: string, reason: CallReason, method = 'GET'): string | null {
-    if (reason === 'page-load' && !this.pageLoadOpen) {
+    if (reason === 'page-load' && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
       return 'Background call refused: the page has finished loading (AGENTS.md §4).';
     }
     if (reason === 'user-view' && !this.isPublicApi(url) && !this.isPtre(url)) {
