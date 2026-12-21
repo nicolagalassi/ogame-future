@@ -30,6 +30,18 @@ describe('NetworkGuard', () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
+  it('a game call that never answers is given up, and the calls queued after it go on', async () => {
+    const fetchImpl = vi.fn((url: string, init?: RequestInit) => url.includes('eventList')
+      ? new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)))
+      : Promise.resolve(new Response('ok')));
+    const guard = new NetworkGuard(fetchImpl as unknown as typeof fetch, 'https://s1-it.ogame.gameforge.com');
+    guard.gameWait = 30;
+    const hung = guard.request('https://s1-it.ogame.gameforge.com/game/index.php?page=componentOnly&component=eventList&ajax=1', 'page-load');
+    const next = guard.request('https://s1-it.ogame.gameforge.com/game/index.php?page=ajax&component=productionqueue&ajax=1', 'page-load');
+    await expect(hung).rejects.toThrow();
+    expect(await (await next).text()).toBe('ok');
+  });
+
   it('refuses the cp parameter on game URLs', async () => {
     const fetchImpl = ok();
     const guard = new NetworkGuard(fetchImpl, ORIGIN);

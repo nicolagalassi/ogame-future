@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.6',
+    date: '2026-12-22',
+    items: [['better', {
+      it: 'Future compare subito con i dati salvati, senza aspettare le risposte del gioco, e si aggiorna quando arrivano; una risposta del gioco che non arriva non blocca più le altre.',
+      en: 'Future shows up at once with the data it kept, without waiting for the game\'s answers, and updates when they arrive; a game answer that never comes no longer holds the others.',
+      fr: 'Future s\'affiche tout de suite avec les données gardées, sans attendre les réponses du jeu, et se met à jour quand elles arrivent ; une réponse du jeu qui n\'arrive pas ne bloque plus les autres.',
+      de: 'Future erscheint sofort mit den gespeicherten Daten, ohne auf die Antworten des Spiels zu warten, und aktualisiert sich, wenn sie ankommen; eine Antwort des Spiels, die nicht kommt, hält die anderen nicht mehr auf.',
+    }]],
+  },
+  {
     version: '1.32.5',
     date: '2026-12-22',
     items: [['fix', {

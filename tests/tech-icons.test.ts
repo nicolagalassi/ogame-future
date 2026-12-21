@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { probeTechIcons, techIcons, TECH_ICONS_KEY } from '../src/data/tech-icons';
+import { probeTechIcons, rememberTechIcons, techIcons, TECH_ICONS_KEY } from '../src/data/tech-icons';
 import type { Store } from '../src/core/storage';
 
 const memStore = (init: Record<string, unknown> = {}): Store => {
@@ -40,5 +40,29 @@ describe('tech icons from the game stylesheet', () => {
     expect(all['12109']).toEqual(seen);
     expect(all['122']?.pos).toBe('21% 68%');
     expect(store.get<Record<string, unknown>>(TECH_ICONS_KEY, {})['122']).toBeTruthy();
+  });
+
+  it('on a technology page asks the page for the styles of the tiles not kept yet only, all of them when the sprite changed', () => {
+    const page = (ids: string[]) => {
+      document.body.innerHTML = `<div id="technologies">${ids.map((id) => `<div class="technology" data-technology="${id}"><span class="icon sprite_medium plasmaTechnology"></span></div>`).join('')}</div>`;
+    };
+    page(['122', '113', '114']);
+    const store = memStore();
+    rememberTechIcons(document, store);
+    expect(Object.keys(store.get<Record<string, unknown>>(TECH_ICONS_KEY, {})).sort()).toEqual(['113', '114', '122']);
+    const spy = vi.mocked(window.getComputedStyle);
+    spy.mockClear();
+    page(['122', '113', '114', '115']);
+    rememberTechIcons(document, store);
+    // The first tile tells the sprite is the same; then only the new one.
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(store.get<Record<string, unknown>>(TECH_ICONS_KEY, {})['115']).toBeTruthy();
+    // The game moved its tiles: all read again.
+    RULES[0]![2] = '1% 1%';
+    spy.mockClear();
+    rememberTechIcons(document, store);
+    expect(spy).toHaveBeenCalledTimes(4);
+    expect(store.get<Record<string, { pos: string }>>(TECH_ICONS_KEY, {})['113']!.pos).toBe('1% 1%');
+    RULES[0]![2] = '21% 68%';
   });
 });

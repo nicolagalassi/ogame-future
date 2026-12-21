@@ -111,16 +111,21 @@ export interface GameCard {
   links: GameCardLink[];
 }
 
+/** The game's card of a link as the game wrote it (HTML text), cheap to keep: read into lines only when needed. */
+export function gameCardSource(link: HTMLElement | null): string | null {
+  if (!link) return null;
+  const tippy = (link as HTMLElement & { _tippy?: { props?: { content?: unknown } } })._tippy?.props?.content;
+  return [link.getAttribute('title'), link.getAttribute('data-tooltip-title'), typeof tippy === 'string' ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s): s is string => !!s && s.includes('<')) ?? null;
+}
+
 /**
  * The game's card on a planet-list link, read from where the game keeps it: the `title` before its
  * tooltip is built, `data-tooltip-title`, or the tooltip's own content after (as OGLight reads it).
  * Text and addresses are copied out of a detached document, never inserted as HTML; only links to
  * this game's own pages are kept, exactly as the game wrote them. Null when the game gave no card.
  */
-export function readGameCard(link: HTMLElement | null): GameCard | null {
+export function readGameCard(link: HTMLElement | null, raw = gameCardSource(link)): GameCard | null {
   if (!link) return null;
-  const tippy = (link as HTMLElement & { _tippy?: { props?: { content?: unknown } } })._tippy?.props?.content;
-  const raw = [link.getAttribute('title'), link.getAttribute('data-tooltip-title'), typeof tippy === 'string' ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => s && s.includes('<'));
   const View = link.ownerDocument.defaultView;
   if (!raw || !View) return null;
   const parsed = new View.DOMParser().parseFromString(raw, 'text/html');

@@ -156,6 +156,9 @@ export function gmTransport(): FetchLike | undefined {
     });
 }
 
+/** The longest a call to the game may take before it is given up (the calls queued after it go on). */
+export const GAME_CALL_WAIT = 20_000;
+
 export class NetworkGuard {
   private pageLoadOpen = true;
   /** The device sync started by this page load and still under way (openSyncPass). */
@@ -218,7 +221,13 @@ export class NetworkGuard {
     // {"components":[],"newAjaxToken":…} instead of the data (seen on s269-it, 2026-11-10).
     // The body is read inside the queue, so the next call starts only when this one is done.
     const run = this.sessionQueue.then(async () => {
-      const res = await send();
+      // A game answer that never comes never holds the calls queued after it.
+      const res = await this.fetchImpl(url, {
+        ...init,
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', ...(init.headers ?? {}) },
+        signal: init.signal ?? AbortSignal.timeout(this.gameWait),
+      });
       return new Response(await res.text(), { status: res.status, statusText: res.statusText, headers: res.headers });
     });
     this.sessionQueue = run.catch(() => undefined);
@@ -226,6 +235,8 @@ export class NetworkGuard {
   }
 
   private sessionQueue: Promise<unknown> = Promise.resolve();
+  /** How long a call to the game may take (GAME_CALL_WAIT; shorter in tests). */
+  gameWait = GAME_CALL_WAIT;
 
   private check(url: string, reason: CallReason, method = 'GET'): string | null {
     if (reason === 'page-load' && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {

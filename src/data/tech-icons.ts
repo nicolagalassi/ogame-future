@@ -19,27 +19,40 @@ export interface TechIcon {
 
 export const TECH_ICONS_KEY = 'tech.icons';
 
-/** Every technology tile on the page, by id. */
-export function readTechIcons(doc: Document): Record<string, TechIcon> {
+/**
+ * The technology tiles on the page, by id; with `known`, only those not kept yet, plus the first one, which
+ * tells whether the game's sprite sheet changed (then all of them). Each read asks the page for its styles.
+ */
+export function readTechIcons(doc: Document, known: Record<string, TechIcon> = {}): Record<string, TechIcon> {
   const view = doc.defaultView;
   const out: Record<string, TechIcon> = {};
   if (!view) return out;
-  for (const tech of doc.querySelectorAll<HTMLElement>('#technologies .technology[data-technology]')) {
+  const techs = [...doc.querySelectorAll<HTMLElement>('#technologies .technology[data-technology]')];
+  const read = (tech: HTMLElement): TechIcon | null => {
     const tile = tech.querySelector<HTMLElement>('.icon');
-    if (!tile) continue;
+    if (!tile) return null;
     const cs = view.getComputedStyle(tile);
     const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
     const w = parseFloat(cs.width);
-    if (url && w > 0) out[tech.dataset.technology!] = { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w };
+    return url && w > 0 ? { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w } : null;
+  };
+  const first = techs[0];
+  const probe = first ? read(first) : null;
+  const same = !!probe && JSON.stringify(known[first!.dataset.technology!]) === JSON.stringify(probe);
+  for (const tech of techs) {
+    const id = tech.dataset.technology!;
+    if (same && known[id]) continue;
+    const icon = tech === first ? probe : read(tech);
+    if (icon) out[id] = icon;
   }
   return out;
 }
 
 /** Keeps the tiles of this page (one write, only when something changed). */
 export function rememberTechIcons(doc: Document, store: Store): void {
-  const seen = readTechIcons(doc);
-  if (!Object.keys(seen).length) return;
   const known = store.get<Record<string, TechIcon>>(TECH_ICONS_KEY, {});
+  const seen = readTechIcons(doc, known);
+  if (!Object.keys(seen).length) return;
   if (Object.entries(seen).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
   store.set(TECH_ICONS_KEY, { ...known, ...seen });
 }
