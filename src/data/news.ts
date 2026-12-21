@@ -15,6 +15,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.33.1',
+    date: '2026-12-22',
+    items: [
+      ['fix', {
+        it: 'Sincronizzazione più leggera: legge solo i dati cambiati dall\'ultima volta, così il gioco non rallenta; in Impostazioni si vede dove va il tempo.',
+        en: 'Lighter sync: it reads only the data changed since last time, so the game does not slow down; Settings show where the time goes.',
+        fr: 'Synchronisation plus légère : elle ne lit que les données changées depuis la dernière fois, le jeu ne ralentit plus ; les Paramètres montrent où va le temps.',
+        de: 'Leichtere Synchronisierung: sie liest nur die seit dem letzten Mal geänderten Daten, das Spiel wird nicht langsamer; die Einstellungen zeigen, wohin die Zeit geht.',
+      }],
+      ['better', {
+        it: 'Scanner Orion e diario più puliti: la legenda delle perdite sotto il grafico, la barra del deposito accanto al litio, meno cifre ripetute.',
+        en: 'Cleaner Orion scanner and journal: the losses key under the chart, the storage bar beside the lithium, fewer repeated figures.',
+        fr: 'Scanner Orion et journal plus nets : la légende des pertes sous le graphique, la barre du stock à côté du lithium, moins de chiffres répétés.',
+        de: 'Aufgeräumter Orion-Scanner und Tagebuch: die Verlust-Legende unter dem Diagramm, der Lagerbalken neben dem Lithium, weniger wiederholte Zahlen.',
+      }],
+    ],
+  },
+  {
     version: '1.33.0',
     date: '2026-12-22',
     items: [

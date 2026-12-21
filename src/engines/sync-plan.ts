@@ -146,9 +146,10 @@ export interface Push {
 }
 
 /** What to send: every synced key changed here since the base, deletions included. */
-export function plan(local: Map<string, unknown>, base: Base, accounts?: Accounts): Push[] {
+/** `only`: the keys read for this sync (the others unchanged since the last); all of them when absent. */
+export function plan(local: Map<string, unknown>, base: Base, accounts?: Accounts, only?: Iterable<string>): Push[] {
   const out: Push[] = [];
-  const names = new Set([...local.keys(), ...Object.keys(base)]);
+  const names = new Set(only ? [...only] : [...local.keys(), ...Object.keys(base)]);
   for (const name of [...names].sort()) {
     if (!isSynced(name, accounts)) continue;
     const value = local.has(name) ? local.get(name) : null;

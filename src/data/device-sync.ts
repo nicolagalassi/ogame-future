@@ -42,8 +42,87 @@ function clearInbox(kv: KeyValueStore): void {
   kv.delete(OLD_INBOX);
   for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
 }
+/**
+ * A key written since a sync last read it: the next sync reads and fingerprints only those, not the whole
+ * store, so a sync with nothing new costs the page next to nothing. Everything is read again from the start,
+ * when an account is chosen, and once a day (a write this page could not see: another tab of an older version).
+ */
+export const MARK_PREFIX = 'future:sync.dirty:';
+const FULL_EVERY = 24 * 3_600_000;
+/** markWrites' store: `tracking` while sync is on (turned on by a sync, off by leaving it). */
+type Marking = KeyValueStore & { tracking?: boolean };
+const track = (kv: KeyValueStore, on: boolean) => {
+  if ('tracking' in kv) (kv as Marking).tracking = on;
+};
+const markNames = (kv: KeyValueStore): string[] => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
+function clearMarks(kv: KeyValueStore): void {
+  for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
+}
+const mark = (kv: KeyValueStore, name: string) => {
+  if (kv.get<number>(MARK_PREFIX + name, 0) === 0) kv.set(MARK_PREFIX + name, 1);
+};
+/** The store every module writes through, while sync is on: each key that travels is marked as it is written. */
+export function markWrites(kv: KeyValueStore): KeyValueStore {
+  const written = (name: string) => {
+    if (out.tracking && isSynced(name)) mark(kv, name);
+  };
+  const out: Marking = {
+    tracking: !!loadSyncState(kv),
+    get: <T>(k: string, f: T) => kv.get<T>(k, f),
+    set: (k, v) => {
+      kv.set(k, v);
+      written(k);
+    },
+    keys: () => kv.keys(),
+    delete: (k) => {
+      kv.delete(k);
+      written(k);
+    },
+  };
+  return out;
+}
+
 /** A pause for the page between two pieces of work, so a long sync never freezes the game (not a timer). */
 let sliceFrom = 0;
+
+/** Where a sync's time goes on this device (ms): what no pause can split is one step, so the longest is kept with its kind. */
+export interface SyncPhases {
+  read: number;
+  write: number;
+  hash: number;
+  crypto: number;
+  merge: number;
+  longest: number;
+  worst: '' | 'read' | 'write' | 'hash' | 'crypto' | 'merge';
+}
+type Phase = Exclude<SyncPhases['worst'], ''>;
+let meter: SyncPhases | null = null;
+/** The marks a round took off, put back if it fails. */
+let unmarked: string[] = [];
+const newMeter = (): SyncPhases => ({ read: 0, write: 0, hash: 0, crypto: 0, merge: 0, longest: 0, worst: '' });
+/** Runs one step, its time counted under its kind while a sync measures. */
+function timed<T>(phase: Phase, step: () => T): T {
+  if (!meter) return step();
+  const t = performance.now();
+  try {
+    return step();
+  } finally {
+    const took = performance.now() - t;
+    meter[phase] += took;
+    if (took > meter.longest) {
+      meter.longest = took;
+      meter.worst = phase;
+    }
+  }
+}
+/** The store as the sync sees it: each read and write timed. */
+const metered = (kv: KeyValueStore): KeyValueStore => ({
+  get: <T>(k: string, f: T) => timed('read', () => kv.get<T>(k, f)),
+  set: (k, v) => timed('write', () => kv.set(k, v)),
+  keys: () => timed('read', () => kv.keys()),
+  delete: (k) => timed('write', () => kv.delete(k)),
+});
+const rounded = (m: SyncPhases): SyncPhases => ({ read: Math.round(m.read), write: Math.round(m.write), hash: Math.round(m.hash), crypto: Math.round(m.crypto), merge: Math.round(m.merge), longest: Math.round(m.longest), worst: m.worst });
 async function breathe(): Promise<void> {
   if (performance.now() - sliceFrom < 12) return;
   await new Promise<void>((done) => {
@@ -84,6 +163,12 @@ export interface SyncState {
   took?: number;
   net?: number;
   bytes?: number;
+  /** The last sync's time on this device, by kind of work, and the longest single step. */
+  phases?: SyncPhases;
+  /** The last page load's joining of what was kept aside (ms, and its longest step). */
+  boot?: { ms: number; longest: number; n: number };
+  /** When every key was last read (MARK_PREFIX): until then, and once a day, a sync reads them all. */
+  full?: number;
 }
 
 export interface SyncDeps {
@@ -203,7 +288,7 @@ export async function hiddenName(keys: VaultKeys, name: string): Promise<string>
 
 /** A stored key and its value, compressed and encrypted: what the server keeps. */
 export async function seal(keys: VaultKeys, name: string, value: unknown): Promise<string> {
-  const plain = await through(utf8.encode(JSON.stringify({ n: name, v: value })), new CompressionStream('deflate-raw'));
+  const plain = await through(timed('crypto', () => utf8.encode(JSON.stringify({ n: name, v: value }))), new CompressionStream('deflate-raw'));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.data, plain as BufferSource));
   const out = new Uint8Array(iv.length + ct.length);
@@ -218,7 +303,8 @@ export async function unseal(keys: VaultKeys, blob: string): Promise<{ n: string
     if (!blob.startsWith('a')) return null;
     const raw = fromBase64(blob.slice(1));
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) as BufferSource }, keys.data, raw.subarray(12) as BufferSource);
-    const out = JSON.parse(fromUtf8.decode(await through(new Uint8Array(plain), new DecompressionStream('deflate-raw')))) as { n?: unknown; v?: unknown };
+    const flat = await through(new Uint8Array(plain), new DecompressionStream('deflate-raw'));
+    const out = timed('crypto', () => JSON.parse(fromUtf8.decode(flat))) as { n?: unknown; v?: unknown };
     return typeof out.n === 'string' ? { n: out.n, v: out.v } : null;
   } catch {
     return null;
@@ -305,6 +391,9 @@ async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | '
   if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: 'busy' };
   d.kv.set(LOCK_KEY, now());
   const t0 = performance.now();
+  meter = newMeter();
+  track(d.kv, true);
+  d = { ...d, kv: metered(d.kv) };
   let s = state;
   const total = { sent: 0, got: 0, net: 0, bytes: 0 };
   const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === 'page-load' ? LOAD_WAIT : CLICK_WAIT));
@@ -339,16 +428,20 @@ async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | '
       readOnly = false;
     }
     const took = Math.round(performance.now() - t0);
-    d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total, took, error: undefined } satisfies SyncState);
+    d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total, took, phases: rounded(meter), error: undefined } satisfies SyncState);
     return { ok: true, sent: total.sent, got: total.got };
   } catch (e) {
     // Out of time: what a finished request brought is kept (s), the rest goes on a later sync.
     const error = deadline.aborted ? 'timeout' : e instanceof Error ? e.message : String(e);
+    // The keys read for a round that did not finish: read again next time.
+    for (const name of unmarked) mark(d.kv, name);
+    unmarked = [];
     if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error } satisfies SyncState);
     // What was kept aside and is now written still reloads the page.
     return { ok: false, sent: 0, got: total.got, error };
   } finally {
     memoHashes(false);
+    meter = null;
     d.kv.delete(LOCK_KEY);
   }
 }
@@ -373,16 +466,22 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   const followed = new Set(s.accounts ?? []);
   // An account chosen since the last sync: its keys were never read, so everything is read again from the start.
   const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+  // The keys written since the last sync, or all of them. A mark goes before its key is read: a write after
+  // it marks the key again. Nothing goes up on a join's first round, so its marks stay.
+  const full = since === 0 || !s.full || (d.now ?? Date.now)() - s.full >= FULL_EVERY;
+  const marked = readOnly ? [] : markNames(d.kv);
+  for (const name of marked) d.kv.delete(MARK_PREFIX + name);
+  unmarked = marked;
   const local = new Map<string, unknown>();
-  for (const name of d.kv.keys()) {
+  for (const name of full ? d.kv.keys() : marked) {
     if (!isSynced(name, accounts)) continue;
     const value = d.kv.get<unknown>(name, null);
     local.set(name, value);
     // Worked out here a piece at a time (remembered for the plan), so the page never waits for all of them.
-    if (!readOnly) hashOf(value);
+    if (!readOnly) timed('hash', () => hashOf(value));
     await breathe();
   }
-  const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts);
+  const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, full ? undefined : local.keys());
   const names = new Map<string, string>();
   const items = [];
   for (const p of pushes) {
@@ -441,7 +540,8 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
       const waiting = d.kv.get<Kept | null>(INBOX_PREFIX + name, null);
       if (!isSynced(name, keep) || (waiting && waiting.rev > it.rev)) continue;
       // Already the same here (an account read again from the start): only its revision is taken.
-      if (!waiting && hashOf(d.kv.get<unknown>(name, null)) === hashOf(value)) {
+      const here = waiting ? null : d.kv.get<unknown>(name, null);
+      if (!waiting && timed('hash', () => hashOf(here) === hashOf(value))) {
         base[name] = baseOf(name, value, it.rev);
         continue;
       }
@@ -461,7 +561,13 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
   }
   // A write refused without its newer value coming back: tried again on the next sync.
-  for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending = true;
+  for (const [k, name] of names) {
+    if (Object.hasOwn(answer.accepted, k)) continue;
+    // Not taken: read and sent again on the next sync.
+    mark(d.kv, name);
+    if (!answered.has(k)) pending = true;
+  }
+  unmarked = [];
   // Another device chose an account more: its keys are read from the start, at once.
   const now = chosen(accounts);
   if (now.some((a) => !before.includes(a))) {
@@ -470,7 +576,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   }
   // In the background a join not finished stays one until what it received is joined (applyInbox).
   // With nothing kept aside it is over: the next sync sends this device's data.
-  const state: SyncState = { ...s, since: answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || (d.background && s.joining), accounts: before };
+  const state: SyncState = { ...s, since: answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || (d.background && s.joining), accounts: before, ...(full && !readOnly ? { full: (d.now ?? Date.now)() } : {}) };
   return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
 }
 
@@ -487,9 +593,9 @@ async function joinReceived(kv: KeyValueStore, items: { name: string; value: unk
     await breathe();
     // Read again now: the player may have changed it while the sync was under way.
     const mine = kv.get<unknown>(name, null);
-    const settled = settle(name, mine, value, rev, base[name], joining);
+    const settled = timed('merge', () => settle(name, mine, value, rev, base[name], joining));
     // The same value read again (an account read from the start) is neither written nor counted as news.
-    if (settled.write !== undefined && hashOf(settled.write) !== hashOf(mine)) {
+    if (settled.write !== undefined && timed('hash', () => hashOf(settled.write) !== hashOf(mine))) {
       if (settled.write === null) kv.delete(name);
       else kv.set(name, settled.write);
       got++;
@@ -529,10 +635,12 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
   let pending = false;
   let done = 0;
   let unreadable = false;
+  let longest = 0;
   memoHashes(true);
   try {
     for (const name of names) {
       if (done && performance.now() - t0 > budget) break;
+      const t1 = performance.now();
       const it = kv.get<Kept | null>(INBOX_PREFIX + name, null);
       kv.delete(INBOX_PREFIX + name);
       done++;
@@ -548,12 +656,13 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
         recordError('sync.inbox', e);
         unreadable = true;
       }
+      longest = Math.max(longest, performance.now() - t1);
     }
   } finally {
     memoHashes(false);
   }
   const left = names.length - done;
-  const next: SyncState = { ...state, ...(unreadable ? { since: 0 } : {}), base: baseFor(base, accounts), joining: left > 0 && state.joining, pending: state.pending || pending || left > 0 };
+  const next: SyncState = { ...state, ...(unreadable ? { since: 0 } : {}), base: baseFor(base, accounts), joining: left > 0 && state.joining, pending: state.pending || pending || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
   kv.set(SYNC_STATE_KEY, next);
   return { state: next, got, left };
 }
@@ -679,5 +788,7 @@ export async function leaveSync(d: SyncDeps, wipe: boolean): Promise<boolean> {
   }
   d.kv.delete(SYNC_STATE_KEY);
   clearInbox(d.kv);
+  clearMarks(d.kv);
+  track(d.kv, false);
   return true;
 }

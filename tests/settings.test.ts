@@ -414,4 +414,15 @@ describe('expedition share calculator', () => {
     expect(w.root.querySelector('.shell')!.classList.contains('at-page')).toBe(false);
     closeSettings(document);
   });
+  it('says where the last sync\'s time went on this device, and the page load\'s joining', () => {
+    const store = new Store(new MemoryStore(), 'sync-phases');
+    const state = { code: 'X', ok: Date.UTC(2026, 11, 22, 8, 0), sent: 2, got: 3, took: 1500, net: 400, bytes: 30_000, phases: { read: 300, write: 120, hash: 200, crypto: 1_200, merge: 80, longest: 95, worst: 'crypto' as const }, boot: { ms: 60, longest: 41, n: 2 } };
+    const ok = async () => ({ ok: true, sent: 0, got: 0 });
+    const w = open(store, { sync: { state: () => state, start: ok, accounts: () => [], choose: () => {}, forget: () => 0, join: ok, now: ok, leave: async () => true } });
+    w.tab('Sincronizza').click();
+    const row = Array.from(w.root.querySelectorAll('.row')).find((x) => x.querySelector('.name')!.textContent === 'Ultima sincronizzazione')!;
+    expect(row.textContent).toContain('Sul dispositivo: lettura 300 ms, scrittura 120 ms, impronte 200 ms, cifratura 1,2 s, unione 80 ms; passo più lungo 95 ms (cifratura)');
+    expect(row.textContent).toContain("All'apertura: 2 dati ricevuti uniti in 60 ms, passo più lungo 41 ms");
+    closeSettings(document);
+  });
 });

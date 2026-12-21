@@ -24,7 +24,7 @@ export const ORION_CSS = `
 .och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
 .och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
-.otypes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(90px, 200px) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
+.otypes { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(120px, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
 .otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .otypes .oc { color: var(--muted); white-space: nowrap; }
 .otypes .obar { display: flex; align-items: center; gap: 8px; }

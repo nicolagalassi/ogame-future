@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { DatabaseSync } from 'node:sqlite';
 import { ACCOUNTS_KEY } from '../src/engines/sync-plan';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NetworkGuard } from '../src/core/guard';
 import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
-import { accountsHere, applyInbox, chooseAccount, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { accountsHere, applyInbox, chooseAccount, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
 
 const GAME = 'https://s1-it.ogame.gameforge.com';
@@ -33,7 +33,7 @@ function server() {
 }
 
 function device(srv: ReturnType<typeof server>, t0 = 1_000_000) {
-  const kv = new MemoryStore();
+  const kv = markWrites(new MemoryStore());
   const guard = new NetworkGuard(srv.fetchImpl, GAME);
   let now = t0;
   return { kv, guard, now: () => now, tick: (ms: number) => (now += ms) };
@@ -82,6 +82,9 @@ describe('device sync', () => {
     const timed = loadSyncState(pc.kv)!;
     expect(timed.took).toBeGreaterThanOrEqual(0);
     expect(timed.bytes).toBeGreaterThan(0);
+    // Where the time went on this device, by kind of work, and the longest step no pause could split.
+    expect(Object.keys(timed.phases!).sort()).toEqual(['crypto', 'hash', 'longest', 'merge', 'read', 'worst', 'write']);
+    expect(timed.phases!.longest).toBeGreaterThanOrEqual(0);
     const joined = await joinSync(phone, code);
     expect(joined.ok).toBe(true);
     // The phone: both expeditions, the PC's settings (they were there first), never the PC's team key.
@@ -376,6 +379,8 @@ describe('device sync', () => {
     expect((await applyInbox(pc.kv, 0))?.left).toBe(2);
     expect(syncDue(pc.kv, pc.now())).toBe(true);
     expect((await applyInbox(pc.kv, 0))?.left).toBe(1);
+    // How long the page load's joining took, for Settings.
+    expect(loadSyncState(pc.kv)!.boot).toMatchObject({ n: 1 });
     expect((await applyInbox(pc.kv, 0))?.left).toBe(0);
     expect(await applyInbox(pc.kv, 0)).toBeNull();
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2']);
@@ -541,5 +546,65 @@ describe('device sync', () => {
     await expect(sync()).rejects.toThrow('finished loading');
     // Not after the page has loaded.
     expect(() => g.openSyncPass()).toThrow('only while the page loads');
+  });
+});
+
+describe('a sync reads only the keys written since the last one', () => {
+  it('nothing written, nothing read; a key written is read and sent; a day on, everything is read again', async () => {
+    const srv = server();
+    const raw = new MemoryStore();
+    const pc = { ...device(srv), kv: markWrites(raw) };
+    const phone = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    pc.kv.set(`${NS}fleet.settings`, { speed: 7 });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    // Marks are this device's own: never sent, never in the way.
+    expect(pc.kv.keys().some((k) => k.startsWith(MARK_PREFIX))).toBe(false);
+    const read = vi.spyOn(raw, 'get');
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    // Nothing written since: the journal is not read (nor fingerprinted) at all.
+    expect(read.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(0);
+    // Written through the store: marked, read, and sent.
+    pc.kv.set(`${NS}fleet.settings`, { speed: 9 });
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(1);
+    pc.tick(SYNC_EVERY);
+    expect((await runSync(pc, 'page-load')).sent).toBe(1);
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(0);
+    // Written where no mark is made (a tab of an older version): the daily full read finds it.
+    raw.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, r9: { at: 9, kind: 'exp' } });
+    pc.tick(SYNC_EVERY);
+    expect((await runSync(pc, 'page-load')).sent).toBe(0);
+    pc.tick(24 * 3_600_000);
+    expect((await runSync(pc, 'page-load')).sent).toBe(1);
+    phone.tick(25 * 3_600_000);
+    await runSync(phone, 'page-load');
+    expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r9']);
+    expect(phone.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 9 });
+  });
+
+  it('a sync that fails puts its marks back; leaving the sync takes them away', async () => {
+    let down = false;
+    const srv = server();
+    const pc = device(srv);
+    const flaky = new NetworkGuard(async (url: string, init?: RequestInit) => (down ? new Response('', { status: 500 }) : srv.fetchImpl(url, init)), GAME);
+    const d = { ...pc, guard: flaky };
+    pc.kv.set(`${NS}fleet.settings`, { speed: 7 });
+    await startSync(d);
+    pc.kv.set(`${NS}fleet.settings`, { speed: 8 });
+    down = true;
+    pc.tick(SYNC_EVERY);
+    expect((await runSync(d, 'page-load')).ok).toBe(false);
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(1);
+    down = false;
+    pc.tick(SYNC_EVERY);
+    expect((await runSync(d, 'page-load')).sent).toBe(1);
+    pc.kv.set(`${NS}fleet.settings`, { speed: 6 });
+    await leaveSync(d, false);
+    expect(pc.kv.keys().some((k) => k.startsWith(MARK_PREFIX))).toBe(false);
+    // Off: nothing is marked any more.
+    pc.kv.set(`${NS}fleet.settings`, { speed: 5 });
+    expect(pc.kv.keys().some((k) => k.startsWith(MARK_PREFIX))).toBe(false);
   });
 });

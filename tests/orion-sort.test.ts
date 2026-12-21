@@ -115,8 +115,8 @@ describe('orion page: total and order', () => {
     // No anomaly under way: nothing held, no «0 da tenere per 0».
     expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('da tenere');
     // The theoretical best beside it: the best type learned from these cards (all resources), at 10 waves.
-    expect(card(0).querySelector('.fut-or-val')!.textContent).toBe('×6/ 6,8 maxMSU per litio');
-    expect(card(0).querySelector('.fut-or-max')!.getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
+    expect(card(0).querySelector('.fut-or-val')!.textContent).toBe('×6MSU per litio');
+    expect(card(0).querySelector('.fut-or-meter')!.getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
     // The same share as a bar: how far from the best this offer is, at a glance.
     expect(card(0).querySelector<HTMLElement>('.fut-or-meter i')!.style.width).toBe('88%');
     // MSU per hour of the mission: in the value's tooltip, a badge only when it is the order picked.

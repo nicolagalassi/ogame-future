@@ -29,6 +29,7 @@ import { ACTIONS, assignKey, glyph, keyLabel, keymap, resetKeys, TOUCH_KEY, usab
 import { followViewport } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
+import type { SyncPhases } from '../../data/device-sync';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
 
 export const SETTINGS_ID = 'fut-settings-window';
@@ -108,7 +109,7 @@ export interface SettingsOptions {
   };
   /** Sync between the player's devices (data/device-sync); without it no section. */
   sync?: {
-    state: () => { code: string; ok?: number; error?: string; sent?: number; got?: number; took?: number; net?: number; bytes?: number } | null;
+    state: () => { code: string; ok?: number; error?: string; sent?: number; got?: number; took?: number; net?: number; bytes?: number; phases?: SyncPhases; boot?: { ms: number; longest: number; n: number } } | null;
     /** Sync on with a new code; `picked`: the accounts that travel, for every device. */
     start: (picked: string[]) => Promise<SyncResult>;
     /** The accounts Future keeps data of here, the open one first (data/device-sync describeAccounts). */
@@ -742,7 +743,12 @@ export function openSettings(o: SettingsOptions): void {
       const secs = (ms: number) => (ms / 1000).toLocaleString(uiLang, { maximumFractionDigits: 1 });
       const size = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
       const took = state.took === undefined ? '' : t('dsync.took', { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
-      const desc = state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t('dsync.lastNever');
+      // Where the time went on this device: what tells a slow phone from a slow network, step by step.
+      const dur = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${secs(ms)} s`);
+      const ph = state.phases;
+      const phases = ph && !state.error ? t('dsync.phases', { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : '' }) : '';
+      const boot = state.boot && state.boot.n ? t('dsync.boot', { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : '';
+      const desc = (state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t('dsync.lastNever')) + boot;
       rows.push(row(t('dsync.last'), desc, last));
       const leave = el('span', 'control');
       button(leave, t('dsync.leaveBtn'), () => {
