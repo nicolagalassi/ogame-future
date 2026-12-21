@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.28.2
+// @version      1.29.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1990,6 +1990,14 @@
     mults[key2] = k;
     return true;
   }
+  var MAX_WAVES = 10;
+  function maxRatio(mults) {
+    let best = null;
+    for (const e of Object.entries(mults)) if (e[1] > 0 && (!best || e[1] > best[1])) best = e;
+    if (!best) return null;
+    const at = best[0].lastIndexOf("|");
+    return { x: best[1] * waveBonus(MAX_WAVES), name: best[0].slice(0, at), mode: best[0].slice(at + 1) };
+  }
   var SHIP_RATE = 0.75;
   function budgetOf(k, cost, waves, r) {
     if (!k || !cost || !waves) return null;
@@ -3192,6 +3200,8 @@
     "orion.msuNoCost": "MSU · nessun costo",
     "orion.freeHint": "il litio reso copre il costo",
     "orion.unitX": "MSU per litio",
+    "orion.maxShort": "/ {v} max",
+    "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
     "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
     "orion.totalCost": "costo totale {v}",
     "orion.boxTitle": "Litio",
@@ -4667,6 +4677,8 @@
     "orion.msuNoCost": "MSU · no cost",
     "orion.freeHint": "the lithium back covers the cost",
     "orion.unitX": "MSU per lithium",
+    "orion.maxShort": "/ {v} max",
+    "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.',
     "orion.planNoProd": "not all {waves}: lithium production is stopped",
     "orion.totalCost": "total cost {v}",
     "orion.boxTitle": "Lithium",
@@ -6142,6 +6154,8 @@
     "orion.msuNoCost": "MSU · sans coût",
     "orion.freeHint": "le lithium rendu couvre le coût",
     "orion.unitX": "MSU par lithium",
+    "orion.maxShort": "/ {v} max",
+    "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
     "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
     "orion.totalCost": "coût total {v}",
     "orion.boxTitle": "Lithium",
@@ -7617,6 +7631,8 @@
     "orion.msuNoCost": "MSU · ohne Kosten",
     "orion.freeHint": "das Lithium zurück deckt die Kosten",
     "orion.unitX": "MSU pro Lithium",
+    "orion.maxShort": "/ {v} max",
+    "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} (der beste im Scanner gesehene Typ; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
     "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
     "orion.totalCost": "Gesamtkosten {v}",
     "orion.boxTitle": "Lithium",
@@ -27728,6 +27744,7 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
+.fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
 .fut-or-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); }
 .fut-or-facts > span { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); line-height: 18px; white-space: nowrap; }
@@ -28007,6 +28024,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
       }
       if (learned) store.set(MULT_KEY, mults);
+      const best = maxRatio(mults);
       let offers = store.get(OFFERS_KEY, {});
       let fresh = false;
       let rarity = null;
@@ -28051,7 +28069,16 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         else if (p.free) {
           val.classList.add("free");
           val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
-        } else val.append(h7(doc, "b", "", `×${ratio(p.index)}`), h7(doc, "small", "", t("orion.unitX")));
+        } else {
+          val.append(h7(doc, "b", "", `×${ratio(p.index)}`));
+          if (best && p.index <= best.x) {
+            const x = h7(doc, "span", "fut-or-max", t("orion.maxShort", { v: ratio(best.x) }));
+            const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
+            x.title = t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
+            val.append(x);
+          }
+          val.append(h7(doc, "small", "", t("orion.unitX")));
+        }
         if (whole.cost) {
           const g = p.free ? { grade: "S", better: 0 } : grades.of(p.index);
           const badge = h7(doc, "span", `fut-or-g ${g ? `fut-or-g-${g.grade}` : "learn"}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
-  budgetOf, iasProduction, learnMult, waveBonus, type Mults,
+  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, waveBonus, type Mults,
   balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
@@ -179,6 +179,15 @@ describe('orion reward model (s808, General)', () => {
     const b = budgetOf(0.306 * 12 * 4, 258_246, 3, rw({ metal: 1_313_955, deuterium: 437_985 }))!;
     expect(b.budget).toBeCloseTo(3_941_867, 0);
     expect(b.extra).toBeCloseTo(b.budget - 2_627_910, 0);
+  });
+
+  it('gives the best MSU per lithium the types learned can reach: the best k at the most waves', () => {
+    expect(maxRatio({})).toBeNull();
+    const best = maxRatio({ 'Consegna: Metallo|pve': 0.306 * 13 * 1.5, 'Incontro alieno medio|pvp': 0.306 * 13 * 4, 'Senza modo|': 1 })!;
+    expect(best).toMatchObject({ name: 'Incontro alieno medio', mode: 'pvp' });
+    // 10 waves: +17.6%.
+    expect(MAX_WAVES).toBe(10);
+    expect(best.x).toBeCloseTo(0.306 * 13 * 4 * (1 + 9 / 51), 6);
   });
 
   it('gives the scanner production', () => {

@@ -24,7 +24,7 @@ import { shipIcon } from '../../data/ship-icons';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, byRank, splitCount, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, maxRatio, MAX_WAVES, byRank, splitCount, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -138,6 +138,8 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
+/* The theoretical best beside the ×, quieter: what it is read against. */
+.fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
 /* The other figures as badges (Nicola, 2026-12-21): each whole, its value in bold, so a wrapped line reads as well
    as the first. The hour of mission in blue; the figure the cards are ordered by framed in gold. */
@@ -475,6 +477,8 @@ export function watchOrion(o: OrionOptions): void {
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
     }
     if (learned) store.set(MULT_KEY, mults);
+    // The best MSU per lithium the types seen can give: the reference each card's × is read against.
+    const best = maxRatio(mults);
     // Each offer on the scanner counted once, with its MSU per lithium, before its card is drawn: the rarity of its
     // type and its grade among the offers seen are learned from them.
     let offers = store.get<Offers>(OFFERS_KEY, {});
@@ -532,7 +536,17 @@ export function watchOrion(o: OrionOptions): void {
       else if (p.free) {
         val.classList.add('free');
         val.append(h(doc, 'b', '', t('orion.freeWord')), h(doc, 'small', '', t('orion.freeHint')));
-      } else val.append(h(doc, 'b', '', `×${ratio(p.index)}`), h(doc, 'small', '', t('orion.unitX')));
+      } else {
+        val.append(h(doc, 'b', '', `×${ratio(p.index)}`));
+        // Not past it: ships counted at their build cost or lithium given back can take a card above the resources' best.
+        if (best && p.index <= best.x) {
+          const x = h(doc, 'span', 'fut-or-max', t('orion.maxShort', { v: ratio(best.x) }));
+          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2]!.toUpperCase()}` : '';
+          x.title = t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
+          val.append(x);
+        }
+        val.append(h(doc, 'small', '', t('orion.unitX')));
+      }
       // The grade first: how this offer ranks among the latest seen on the scanner, by MSU per lithium; free is the best.
       if (whole.cost) {
         const g = p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index);

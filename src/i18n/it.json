@@ -997,6 +997,8 @@
   "orion.msuNoCost": "MSU · nessun costo",
   "orion.freeHint": "il litio reso copre il costo",
   "orion.unitX": "MSU per litio",
+  "orion.maxShort": "/ {v} max",
+  "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
   "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
   "orion.totalCost": "costo totale {v}",
   "orion.boxTitle": "Litio",
