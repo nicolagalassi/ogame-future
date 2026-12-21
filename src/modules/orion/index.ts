@@ -24,7 +24,7 @@ import { shipIcon } from '../../data/ship-icons';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, maxRatio, MAX_WAVES, byRank, splitCount, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, budgetOf, maxRatio, MAX_WAVES, paidRates, waveBonus, byRank, splitCount, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -479,6 +479,8 @@ export function watchOrion(o: OrionOptions): void {
     if (learned) store.set(MULT_KEY, mults);
     // The best MSU per lithium the types seen can give: the reference each card's × is read against.
     const best = maxRatio(mults);
+    // What each type really paid per lithium in the waves collected: values the cards with ships only.
+    const rates = paidRates(loadArch());
     // Each offer on the scanner counted once, with its MSU per lithium, before its card is drawn: the rarity of its
     // type and its grade among the offers seen are learned from them.
     let offers = store.get<Offers>(OFFERS_KEY, {});
@@ -508,8 +510,12 @@ export function watchOrion(o: OrionOptions): void {
       // The possible rewards cannot be valued (ships of a type not learned yet): the whole mission at the
       // MSU per lithium of what is ready.
       const seen = ready && whole.rewards.other.length && !est ? ready : null;
-      const p = seen
-        ? profit(whole.cost, { ...noRewards(), metal: seen.whole, lithium: whole.rewards.lithium }, perHour)
+      // Still nothing (ships only, no budget, no wave done): what this type paid per lithium in your collected waves.
+      const paid = !est && !seen && whole.rewards.other.length ? rates[multKey(data.name, data.mode)] : undefined;
+      // Not even that: its value is unknown, «×?», not «×0», and it stays out of the grades.
+      const blind = !!whole.cost && !est && !seen && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
+      const p = seen || paid
+        ? profit(whole.cost, { ...noRewards(), metal: seen ? seen.whole : paid!.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour)
         : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
       const combat = isCombat(s ? s.type : m?.kind ?? '', win);
       // Compact, to read many cards at a glance: the value and what decides it on one line; on a mission its
@@ -519,7 +525,7 @@ export function watchOrion(o: OrionOptions): void {
       const val = h(doc, 'div', 'fut-or-val');
       const facts = h(doc, 'div', 'fut-or-facts');
       if (s && s.coords && s.name) {
-        const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...(p.index >= 0 ? { x: p.index } : {}) }], Date.now());
+        const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...(p.index >= 0 && !blind ? { x: p.index } : {}) }], Date.now());
         if (noted) {
           offers = noted;
           fresh = true;
@@ -536,6 +542,9 @@ export function watchOrion(o: OrionOptions): void {
       else if (p.free) {
         val.classList.add('free');
         val.append(h(doc, 'b', '', t('orion.freeWord')), h(doc, 'small', '', t('orion.freeHint')));
+      } else if (blind) {
+        val.append(h(doc, 'b', '', '×?'), h(doc, 'small', '', t('orion.unitX')));
+        val.title = t('orion.blindHint');
       } else {
         val.append(h(doc, 'b', '', `×${ratio(p.index)}`));
         // Not past it: ships counted at their build cost or lithium given back can take a card above the resources' best.
@@ -548,7 +557,7 @@ export function watchOrion(o: OrionOptions): void {
         val.append(h(doc, 'small', '', t('orion.unitX')));
       }
       // The grade first: how this offer ranks among the latest seen on the scanner, by MSU per lithium; free is the best.
-      if (whole.cost) {
+      if (whole.cost && !blind) {
         const g = p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index);
         const badge = h(doc, 'span', `fut-or-g ${g ? `fut-or-g-${g.grade}` : 'learn'}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
         badge.title = g ? t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t('orion.gradeLearning', { n: grades.n, of: LEARN_GRADE });
@@ -580,7 +589,7 @@ export function watchOrion(o: OrionOptions): void {
       // On a mission the redemption's hours go with its lithium cost, in the row of the whole mission.
       const hoursWithCost = !!m && !!m.totalCost;
       if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact('orion.redeemHours', { h: hoursText(p.hours) });
-      val.title = `${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`;
+      if (!blind) val.title = `${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`;
       top.append(val, facts);
       // How often the scanner offers this type (data/orion-rarity.ts), in the game's rarity colours, at the
       // end of the line; in bold when it is the order picked.
@@ -672,9 +681,9 @@ export function watchOrion(o: OrionOptions): void {
         line.title = `${t('orion.planTitle', { h: hoursText(s.hours) })}${plan.due.length ? `\n  ${plan.due.map(recordText).join('\n  ')}` : ` ${t('orion.planNone')}`}${s.rewards.lithium ? `\n${t('orion.planOwnBack', { v: fmt(s.rewards.lithium) })}` : ''}`;
         const held = plan.reserved > 0 ? t('orion.held', { v: fmt(plan.reserved), n: plan.due.length }) : '';
         line.append(h(doc, 'i', 'fut-or-dot'));
-        if (plan.covered >= plan.waves) line.append(rich('orion.planAll', { free: fmt(plan.free), held, waves: plan.waves, msu: fmt(plan.msu) }));
+        if (plan.covered >= plan.waves) line.append(rich('orion.planAll', { free: fmt(plan.free), held, waves: plan.waves, msu: blind ? '?' : fmt(plan.msu) }));
         else {
-          line.append(rich('orion.planSome', { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: fmt(plan.msu) }));
+          line.append(rich('orion.planSome', { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: blind ? '?' : fmt(plan.msu) }));
           line.append(plan.wait === null ? h(doc, 'span', 'fut-or-dim', t(perHour > 0 ? 'orion.planNever' : 'orion.planNoProd', { waves: plan.waves })) : rich('orion.planWait', { waves: plan.waves, h: hoursText(plan.wait) }));
         }
         box.append(line);
@@ -734,11 +743,15 @@ export function watchOrion(o: OrionOptions): void {
     if (!read.length) return null;
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
+    const rates = paidRates(loadArch());
     const sum = missionsTotal(read.map((m) => {
       const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
-      // Not learned: the whole mission at the MSU per lithium of what its done waves left (as on its card).
+      // Not learned: the whole mission at the MSU per lithium of what its done waves left (as on its card), else of
+      // what its type paid in your collected waves.
       const seen = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
-      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : seen ? Math.max(0, seen.whole - msu(m.possible)) : null) : 0 };
+      const paid = est || seen ? undefined : rates[multKey(m.name, m.mode)];
+      const whole = seen ? seen.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
+      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null) : 0 };
     }));
     // As the mission cards (#342): the title and the estimated total on one line, then the rewards as small chips
     // with the lithium cost and its production hours; the notes in the total's tooltip.

@@ -61,9 +61,9 @@ describe('orion rarity, learned from the scanner', () => {
   });
 
   it('grades an offer among the latest seen by its MSU per lithium, once enough are seen', () => {
-    // Offers worth ×1 … ×100, one each; one without a value (no cost) does not count.
+    // Offers worth ×1 … ×100, one each; one without a value (no cost) does not count, nor a ×0 (ships only, noted by 1.29.0).
     const seen: Offers = Object.fromEntries(Array.from({ length: LEARN_GRADE }, (_, i) => [`k${i}`, ['A', i, i + 1] as [string, number, number]]));
-    const m = gradeModel({ ...seen, none: ['B', 0] });
+    const m = gradeModel({ ...seen, none: ['B', 0], zero: ['C', 0, 0] });
     expect(m.n).toBe(LEARN_GRADE);
     // Better than all: S; the share of the offers worth more decides the rest.
     expect(m.of(1000)).toEqual({ grade: 'S', better: 0 });

@@ -97,7 +97,8 @@ export interface GradeModel {
 
 /** How an offer's MSU per lithium ranks among the latest offers seen on the scanner. */
 export function gradeModel(offers: Offers): GradeModel {
-  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' ? [o[2]] : []));
+  // Not a 0: a card with ships only noted before its value could be estimated (1.29.0).
+  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' && o[2] > 0 ? [o[2]] : []));
   return {
     n: xs.length,
     of(x) {

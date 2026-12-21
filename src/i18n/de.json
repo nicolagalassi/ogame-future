@@ -999,6 +999,8 @@
   "orion.unitX": "MSU pro Lithium",
   "orion.maxShort": "/ {v} max",
   "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} (der beste im Scanner gesehene Typ; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
+  "orion.blindHint": "Wert noch nicht geschätzt: Die Karte gibt nur Schiffe und Future hat noch keine Einlösung dieses Typs gesehen. Löse eine ein, dann kommt die Schätzung aus dem, was du wirklich erhältst.",
+  "orion.paidHint": "Schätzung aus deinen Einlösungen dieses Typs: {n} Wellen, Schiffe zu Baukosten.",
   "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
   "orion.totalCost": "Gesamtkosten {v}",
   "orion.boxTitle": "Lithium",

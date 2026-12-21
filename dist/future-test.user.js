@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.29.0
+// @version      1.30.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1490,7 +1490,7 @@
   }
   var LEARN_GRADE = 100;
   function gradeModel(offers) {
-    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" ? [o[2]] : []);
+    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" && o[2] > 0 ? [o[2]] : []);
     return {
       n: xs.length,
       of(x) {
@@ -2003,6 +2003,19 @@
     if (!k || !cost || !waves) return null;
     const budget = k * cost * waveBonus(waves);
     return { budget, extra: Math.max(0, budget - msu(r)) };
+  }
+  function paidRates(archive) {
+    var _a;
+    const sum = {};
+    for (const e of Object.values(archive.entries))
+      for (const c of e.collections) {
+        if (!c.ships || !c.cost || !e.name) continue;
+        const x = sum[_a = multKey(e.name, e.mode)] ?? (sum[_a] = { v: 0, c: 0, n: 0 });
+        x.v += msu(c) + unitsMsu(c.ships);
+        x.c += c.cost * waveBonus(e.waves);
+        x.n++;
+      }
+    return Object.fromEntries(Object.entries(sum).map(([key2, x]) => [key2, { k: x.v / x.c, n: x.n }]));
   }
   function fromWaves(now, nowCost, wholeCost, shipOf) {
     if (!nowCost) return null;
@@ -3202,6 +3215,8 @@
     "orion.unitX": "MSU per litio",
     "orion.maxShort": "/ {v} max",
     "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
+    "orion.blindHint": "Valore non ancora stimato: la carta dà solo navi e Future non ha ancora visto un riscatto di questo tipo. Riscattane uno e la stima arriva da quello che ricevi davvero.",
+    "orion.paidHint": "Stima dai tuoi riscatti di questo tipo: {n} ondate, navi al costo di costruzione.",
     "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
     "orion.totalCost": "costo totale {v}",
     "orion.boxTitle": "Litio",
@@ -4679,6 +4694,8 @@
     "orion.unitX": "MSU per lithium",
     "orion.maxShort": "/ {v} max",
     "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.',
+    "orion.blindHint": "Value not estimated yet: the card gives only ships and Future has not seen a redemption of this type. Redeem one and the estimate comes from what you really receive.",
+    "orion.paidHint": "Estimate from your redemptions of this type: {n} waves, ships at their build cost.",
     "orion.planNoProd": "not all {waves}: lithium production is stopped",
     "orion.totalCost": "total cost {v}",
     "orion.boxTitle": "Lithium",
@@ -6156,6 +6173,8 @@
     "orion.unitX": "MSU par lithium",
     "orion.maxShort": "/ {v} max",
     "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
+    "orion.blindHint": "Valeur pas encore estimée : la carte ne donne que des vaisseaux et Future n'a vu aucun rachat de ce type. Rachètes-en un et l'estimation viendra de ce que tu reçois vraiment.",
+    "orion.paidHint": "Estimation d'après tes rachats de ce type : {n} vagues, vaisseaux au coût de construction.",
     "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
     "orion.totalCost": "coût total {v}",
     "orion.boxTitle": "Lithium",
@@ -7633,6 +7652,8 @@
     "orion.unitX": "MSU pro Lithium",
     "orion.maxShort": "/ {v} max",
     "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} (der beste im Scanner gesehene Typ; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
+    "orion.blindHint": "Wert noch nicht geschätzt: Die Karte gibt nur Schiffe und Future hat noch keine Einlösung dieses Typs gesehen. Löse eine ein, dann kommt die Schätzung aus dem, was du wirklich erhältst.",
+    "orion.paidHint": "Schätzung aus deinen Einlösungen dieses Typs: {n} Wellen, Schiffe zu Baukosten.",
     "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
     "orion.totalCost": "Gesamtkosten {v}",
     "orion.boxTitle": "Lithium",
@@ -28025,6 +28046,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       }
       if (learned) store.set(MULT_KEY, mults);
       const best = maxRatio(mults);
+      const rates = paidRates(loadArch());
       let offers = store.get(OFFERS_KEY, {});
       let fresh = false;
       let rarity = null;
@@ -28045,14 +28067,16 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
         const seen2 = ready && whole.rewards.other.length && !est ? ready : null;
-        const p = seen2 ? profit(whole.cost, { ...noRewards(), metal: seen2.whole, lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const paid = !est && !seen2 && whole.rewards.other.length ? rates[multKey(data.name, data.mode)] : void 0;
+        const blind = !!whole.cost && !est && !seen2 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
+        const p = seen2 || paid ? profit(whole.cost, { ...noRewards(), metal: seen2 ? seen2.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
         const box = h7(doc, "div", "fut-or fut-or-compact");
         const top = h7(doc, "div", "fut-or-top");
         const val = h7(doc, "div", "fut-or-val");
         const facts = h7(doc, "div", "fut-or-facts");
         if (s && s.coords && s.name) {
-          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 ? { x: p.index } : {} }], Date.now());
+          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
           if (noted) {
             offers = noted;
             fresh = true;
@@ -28069,6 +28093,9 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         else if (p.free) {
           val.classList.add("free");
           val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
+        } else if (blind) {
+          val.append(h7(doc, "b", "", "×?"), h7(doc, "small", "", t("orion.unitX")));
+          val.title = t("orion.blindHint");
         } else {
           val.append(h7(doc, "b", "", `×${ratio(p.index)}`));
           if (best && p.index <= best.x) {
@@ -28079,7 +28106,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
           }
           val.append(h7(doc, "small", "", t("orion.unitX")));
         }
-        if (whole.cost) {
+        if (whole.cost && !blind) {
           const g = p.free ? { grade: "S", better: 0 } : grades.of(p.index);
           const badge = h7(doc, "span", `fut-or-g ${g ? `fut-or-g-${g.grade}` : "learn"}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
           badge.title = g ? t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t("orion.gradeLearning", { n: grades.n, of: LEARN_GRADE });
@@ -28109,7 +28136,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         }
         const hoursWithCost = !!m && !!m.totalCost;
         if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact("orion.redeemHours", { h: hoursText(p.hours) });
-        val.title = `${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`;
+        if (!blind) val.title = `${paid ? `${t("orion.paidHint", { n: paid.n })}
+` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`;
         top.append(val, facts);
         const rank = by === "rarity" ? " fut-or-rank" : "";
         if (rar) {
@@ -28192,9 +28220,9 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
 ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
           const held = plan.reserved > 0 ? t("orion.held", { v: fmt(plan.reserved), n: plan.due.length }) : "";
           line.append(h7(doc, "i", "fut-or-dot"));
-          if (plan.covered >= plan.waves) line.append(rich("orion.planAll", { free: fmt(plan.free), held, waves: plan.waves, msu: fmt(plan.msu) }));
+          if (plan.covered >= plan.waves) line.append(rich("orion.planAll", { free: fmt(plan.free), held, waves: plan.waves, msu: blind ? "?" : fmt(plan.msu) }));
           else {
-            line.append(rich("orion.planSome", { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: fmt(plan.msu) }));
+            line.append(rich("orion.planSome", { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: blind ? "?" : fmt(plan.msu) }));
             line.append(plan.wait === null ? h7(doc, "span", "fut-or-dim", t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan.waves })) : rich("orion.planWait", { waves: plan.waves, h: hoursText(plan.wait) }));
           }
           box.append(line);
@@ -28245,10 +28273,13 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       if (!read.length) return null;
       const mults = store.get(MULT_KEY, {});
       const shipOf = matcher(store, locale, t);
+      const rates = paidRates(loadArch());
       const sum = missionsTotal(read.map((m) => {
         const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
         const seen2 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
-        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : seen2 ? Math.max(0, seen2.whole - msu(m.possible)) : null : 0 };
+        const paid = est || seen2 ? void 0 : rates[multKey(m.name, m.mode)];
+        const whole = seen2 ? seen2.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
+        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
       }));
       const box = h7(doc, "div", "fut-or fut-or-sum");
       const top = h7(doc, "div", "fut-or-top");
