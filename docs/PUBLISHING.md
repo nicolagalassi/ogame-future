@@ -30,7 +30,8 @@ Informativa privacy: `docs/PRIVACY.md`.
    Nicola, 2026-12-08): le revisioni degli store corrono durante l'attesa. È un'eccezione ad AGENTS.md §5 per
    Future; se la toleration viene negata, le schede si ritirano.
    **2026-12-08: 1.19.2 inviata in revisione su Chrome Web Store (pubblicazione automatica spenta) e su AMO.**
-   **2026-12-11: approvata su AMO** (https://addons.mozilla.org/addon/future-for-ogame/); Chrome ancora in revisione.
+   **2026-12-11: approvata su AMO** (https://addons.mozilla.org/addon/future-for-ogame/). **Pubblicata anche sul Chrome
+   Web Store** (https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn; confermato da Nicola il 2026-12-21).
    **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
    Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
    La richiesta sul forum: col modulo sotto, alla 1.19.5. **Da quel momento main è congelato** (sezione sotto).
@@ -198,7 +199,7 @@ Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
 License: MIT
-Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension for Firefox: https://addons.mozilla.org/addon/future-for-ogame/. The Chrome Web Store link will be posted here as soon as it is approved.
+Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension: Chrome Web Store https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn and Firefox https://addons.mozilla.org/addon/future-for-ogame/.
 
 TOOL CLASSIFICATION
 Userscript and Browser Extension (same source code).

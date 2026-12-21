@@ -8,8 +8,10 @@ come sono (niente `>` né a capo forzati). Chrome Web Store e AMO si caricano **
 **Stato (2026-12-08):** 1.19.2 inviata in revisione su Chrome Web Store (senza pubblicazione automatica: dopo
 l'approvazione si pubblica a mano dalla console) e su AMO (con il sorgente). Ogni versione nuova va ricaricata a mano
 in tutti e due: `npm run build:extension && npm run package:extension` dopo il commit.
-**2026-12-11:** approvata su AMO, https://addons.mozilla.org/addon/future-for-ogame/ (già nel README e sul sito);
-Chrome Web Store ancora in revisione.
+**2026-12-11:** approvata su AMO, https://addons.mozilla.org/addon/future-for-ogame/ (già nel README e sul sito).
+**2026-12-21:** pubblicata sul Chrome Web Store, https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn
+(nel README e sul sito). Da qui AMO riceve da solo ogni versione nuova su main (`AMO_PUBLISH` acceso,
+`docs/PUBLISHING.md`, «Firefox in automatico»); Chrome per ora a mano.
 
 ## Comune a tutti
 
