@@ -35,24 +35,27 @@ const CSS = `
 .${TAB}:hover .fut-newsimg img, .${TAB}.marker .fut-newsimg img { opacity: 1; }
 .${TAB}:focus-visible { outline: 1px solid var(--accent, currentColor); outline-offset: -2px; }
 #${PANEL} { ${WINDOW_TOKENS} margin: 8px 6px 6px; color: var(--text-2); font: 12px/1.5 var(--body); }
-#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); }
 #${PANEL} .head img { width: 36px; height: 36px; border-radius: calc(6px * var(--fut-t-round, 1)); }
 #${PANEL} .head .who { flex: 1 1 200px; }
 #${PANEL} .head b { display: block; color: var(--text); font: var(--fut-t-display-weight, 600) 15px/1.3 var(--display); }
 #${PANEL} .head .links { display: flex; gap: 8px; }
-#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
 #${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
-#${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#${PANEL} .head a:active { transform: scale(0.97); }
+#${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+  #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { #${PANEL} .head a { transition: none; } #${PANEL} .head a:active { transform: none; } }
 #${PANEL} section { padding: 12px 12px 4px; }
 #${PANEL} section + section { border-top: 1px solid var(--line); }
 #${PANEL} h4 { margin: 0 0 6px; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
 #${PANEL} h4 span { margin-left: 8px; color: var(--muted); font: 12px var(--body); }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
-#${PANEL} li { margin: 0 0 8px; }
-#${PANEL} .kind { display: inline-block; margin-right: 6px; font-weight: 700; }
-#${PANEL} .kind.new { color: var(--accent); }
-#${PANEL} .kind.better { color: var(--ok); }
-#${PANEL} .kind.fix { color: var(--warn); }
+#${PANEL} li { display: grid; grid-template-columns: 80px minmax(0, 72ch); column-gap: 8px; margin: 0 0 8px; }
+#${PANEL} .kind { color: var(--label); font-weight: 700; }
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -89,7 +92,7 @@ function panel(d: NewsDeps): HTMLElement {
     const list = el(doc, 'ul');
     for (const [kind, text] of entry.items) {
       const li = el(doc, 'li');
-      li.append(el(doc, 'span', `kind ${kind}`, t(`news.kind.${kind}`)), doc.createTextNode(text[locale]));
+      li.append(el(doc, 'span', `kind ${kind}`, t(`news.kind.${kind}`)), el(doc, 'span', '', text[locale]));
       list.append(li);
     }
     sec.append(h, list);

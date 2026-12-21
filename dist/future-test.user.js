@@ -3395,24 +3395,27 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
 .${TAB}:hover .fut-newsimg img, .${TAB}.marker .fut-newsimg img { opacity: 1; }
 .${TAB}:focus-visible { outline: 1px solid var(--accent, currentColor); outline-offset: -2px; }
 #${PANEL} { ${WINDOW_TOKENS} margin: 8px 6px 6px; color: var(--text-2); font: 12px/1.5 var(--body); }
-#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); }
 #${PANEL} .head img { width: 36px; height: 36px; border-radius: calc(6px * var(--fut-t-round, 1)); }
 #${PANEL} .head .who { flex: 1 1 200px; }
 #${PANEL} .head b { display: block; color: var(--text); font: var(--fut-t-display-weight, 600) 15px/1.3 var(--display); }
 #${PANEL} .head .links { display: flex; gap: 8px; }
-#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
 #${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
-#${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#${PANEL} .head a:active { transform: scale(0.97); }
+#${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+  #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { #${PANEL} .head a { transition: none; } #${PANEL} .head a:active { transform: none; } }
 #${PANEL} section { padding: 12px 12px 4px; }
 #${PANEL} section + section { border-top: 1px solid var(--line); }
 #${PANEL} h4 { margin: 0 0 6px; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
 #${PANEL} h4 span { margin-left: 8px; color: var(--muted); font: 12px var(--body); }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
-#${PANEL} li { margin: 0 0 8px; }
-#${PANEL} .kind { display: inline-block; margin-right: 6px; font-weight: 700; }
-#${PANEL} .kind.new { color: var(--accent); }
-#${PANEL} .kind.better { color: var(--ok); }
-#${PANEL} .kind.fix { color: var(--warn); }
+#${PANEL} li { display: grid; grid-template-columns: 80px minmax(0, 72ch); column-gap: 8px; margin: 0 0 8px; }
+#${PANEL} .kind { color: var(--label); font-weight: 700; }
 `;
   function el2(doc, tag, cls = "", text) {
     const e = doc.createElement(tag);
@@ -3447,7 +3450,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       const list = el2(doc, "ul");
       for (const [kind, text] of entry.items) {
         const li = el2(doc, "li");
-        li.append(el2(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), doc.createTextNode(text[locale]));
+        li.append(el2(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), el2(doc, "span", "", text[locale]));
         list.append(li);
       }
       sec.append(h8, list);
@@ -5045,21 +5048,21 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.shareText": "Codice di sincronizzazione di Future: {code}",
     "dsync.last": "Ultima sincronizzazione",
     "dsync.lastNever": "Non ancora.",
-    "dsync.lastAt": "{time}: {sent} inviati, {got} ricevuti.",
+    "dsync.lastAt": "{time} · inviati {sent}, ricevuti {got}",
     "dsync.lastError": "Non riuscita ({error}): riprova più tardi.",
     "dsync.nowBtn": "Sincronizza ora",
     "dsync.busy": "Sincronizzazione in corso…",
-    "dsync.done": "Fatto: {sent} inviati, {got} ricevuti.",
-    "dsync.doneReload": "Fatto: {sent} inviati, {got} ricevuti. Ricarico la pagina con i dati arrivati…",
+    "dsync.done": "Sincronizzato.",
+    "dsync.doneReload": "Sono arrivati dati nuovi: ricarico la pagina…",
     "dsync.badCode": "Codice non valido: controlla di averlo copiato tutto.",
     "dsync.otherTab": "Un'altra scheda sta già sincronizzando.",
     "dsync.failed": "Non riuscita: {error}.",
     "dsync.leave": "Scollega questo dispositivo",
-    "dsync.leaveHint": "Qui i dati restano e smettono di sincronizzarsi. Gli altri dispositivi continuano.",
+    "dsync.leaveHint": "Qui i dati restano e smettono di sincronizzarsi. Per ricollegarlo serve il codice, che trovi sugli altri dispositivi.",
     "dsync.leaveBtn": "Scollega",
     "dsync.left": "Questo dispositivo non si sincronizza più.",
     "dsync.wipe": "Cancella dal server",
-    "dsync.wipeHint": "Toglie dal server tutti i dati sincronizzati e scollega questo dispositivo. I dati sui dispositivi restano.",
+    "dsync.wipeHint": "Toglie dal server tutti i dati sincronizzati: questo e gli altri dispositivi smettono di sincronizzarsi. I dati sui dispositivi restano.",
     "dsync.wipeBtn": "Cancella",
     "dsync.wipeConfirm": "Sì, cancella",
     "dsync.wiped": "Dati cancellati dal server.",
@@ -6570,21 +6573,21 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.shareText": "Future sync code: {code}",
     "dsync.last": "Last sync",
     "dsync.lastNever": "Not yet.",
-    "dsync.lastAt": "{time}: {sent} sent, {got} received.",
+    "dsync.lastAt": "{time} · sent {sent}, received {got}",
     "dsync.lastError": "Failed ({error}): try again later.",
     "dsync.nowBtn": "Sync now",
     "dsync.busy": "Syncing…",
-    "dsync.done": "Done: {sent} sent, {got} received.",
-    "dsync.doneReload": "Done: {sent} sent, {got} received. Reloading the page with the data that came in…",
+    "dsync.done": "Synced.",
+    "dsync.doneReload": "New data came in: reloading the page…",
     "dsync.badCode": "That code is not valid: check you copied all of it.",
     "dsync.otherTab": "Another tab is already syncing.",
     "dsync.failed": "Failed: {error}.",
     "dsync.leave": "Disconnect this device",
-    "dsync.leaveHint": "The data stays here and stops syncing. Your other devices carry on.",
+    "dsync.leaveHint": "The data stays here and stops syncing. To reconnect you need the code, which you find on your other devices.",
     "dsync.leaveBtn": "Disconnect",
     "dsync.left": "This device no longer syncs.",
     "dsync.wipe": "Delete from the server",
-    "dsync.wipeHint": "Removes all synced data from the server and disconnects this device. The data on your devices stays.",
+    "dsync.wipeHint": "Removes all synced data from the server: this device and the others stop syncing. The data on your devices stays.",
     "dsync.wipeBtn": "Delete",
     "dsync.wipeConfirm": "Yes, delete",
     "dsync.wiped": "Data deleted from the server.",
@@ -8095,21 +8098,21 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.shareText": "Code de synchro Future : {code}",
     "dsync.last": "Dernière synchro",
     "dsync.lastNever": "Pas encore.",
-    "dsync.lastAt": "{time} : {sent} envoyés, {got} reçus.",
+    "dsync.lastAt": "{time} · envoyés {sent}, reçus {got}",
     "dsync.lastError": "Échec ({error}) : réessaie plus tard.",
     "dsync.nowBtn": "Synchroniser",
     "dsync.busy": "Synchro en cours…",
-    "dsync.done": "Fait : {sent} envoyés, {got} reçus.",
-    "dsync.doneReload": "Fait : {sent} envoyés, {got} reçus. Je recharge la page avec les données arrivées…",
+    "dsync.done": "Synchronisé.",
+    "dsync.doneReload": "De nouvelles données sont arrivées : je recharge la page…",
     "dsync.badCode": "Code non valide : vérifie que tu l'as copié en entier.",
     "dsync.otherTab": "Un autre onglet synchronise déjà.",
     "dsync.failed": "Échec : {error}.",
     "dsync.leave": "Déconnecter cet appareil",
-    "dsync.leaveHint": "Les données restent ici et ne se synchronisent plus. Les autres appareils continuent.",
+    "dsync.leaveHint": "Les données restent ici et ne se synchronisent plus. Pour le reconnecter, il faut le code, que tu trouves sur tes autres appareils.",
     "dsync.leaveBtn": "Déconnecter",
     "dsync.left": "Cet appareil ne se synchronise plus.",
     "dsync.wipe": "Effacer du serveur",
-    "dsync.wipeHint": "Retire toutes les données synchronisées du serveur et déconnecte cet appareil. Les données sur tes appareils restent.",
+    "dsync.wipeHint": "Retire toutes les données synchronisées du serveur : cet appareil et les autres ne se synchronisent plus. Les données sur tes appareils restent.",
     "dsync.wipeBtn": "Effacer",
     "dsync.wipeConfirm": "Oui, effacer",
     "dsync.wiped": "Données effacées du serveur.",
@@ -9620,21 +9623,21 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.shareText": "Future-Sync-Code: {code}",
     "dsync.last": "Letzte Synchronisierung",
     "dsync.lastNever": "Noch nicht.",
-    "dsync.lastAt": "{time}: {sent} gesendet, {got} empfangen.",
+    "dsync.lastAt": "{time} · gesendet {sent}, empfangen {got}",
     "dsync.lastError": "Fehlgeschlagen ({error}): Versuch es später noch einmal.",
     "dsync.nowBtn": "Jetzt synchronisieren",
     "dsync.busy": "Synchronisiere…",
-    "dsync.done": "Fertig: {sent} gesendet, {got} empfangen.",
-    "dsync.doneReload": "Fertig: {sent} gesendet, {got} empfangen. Die Seite lädt mit den neuen Daten neu…",
+    "dsync.done": "Synchronisiert.",
+    "dsync.doneReload": "Neue Daten sind angekommen: die Seite lädt neu…",
     "dsync.badCode": "Ungültiger Code: Prüfe, ob du ihn ganz kopiert hast.",
     "dsync.otherTab": "Ein anderer Tab synchronisiert bereits.",
     "dsync.failed": "Fehlgeschlagen: {error}.",
     "dsync.leave": "Dieses Gerät trennen",
-    "dsync.leaveHint": "Die Daten bleiben hier und werden nicht mehr synchronisiert. Die anderen Geräte machen weiter.",
+    "dsync.leaveHint": "Die Daten bleiben hier und werden nicht mehr synchronisiert. Zum erneuten Verbinden brauchst du den Code, den du auf deinen anderen Geräten findest.",
     "dsync.leaveBtn": "Trennen",
     "dsync.left": "Dieses Gerät synchronisiert nicht mehr.",
     "dsync.wipe": "Vom Server löschen",
-    "dsync.wipeHint": "Entfernt alle synchronisierten Daten vom Server und trennt dieses Gerät. Die Daten auf deinen Geräten bleiben.",
+    "dsync.wipeHint": "Entfernt alle synchronisierten Daten vom Server: dieses und die anderen Geräte synchronisieren nicht mehr. Die Daten auf deinen Geräten bleiben.",
     "dsync.wipeBtn": "Löschen",
     "dsync.wipeConfirm": "Ja, löschen",
     "dsync.wiped": "Daten vom Server gelöscht.",
@@ -20817,7 +20820,9 @@ a.seg .fut-ico { color: var(--bad); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
-.fut-sync-shown { user-select: all; -webkit-user-select: all; }
+.fut-sync-shown { margin-right: 0; white-space: nowrap; user-select: all; -webkit-user-select: all; }
+.row .control:has(> .fut-sync-shown), .row .control:has(> .fut-sync-code) { flex-wrap: wrap; align-items: center; gap: 6px; }
+.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
 .secret { -webkit-text-security: disc; }
@@ -20845,7 +20850,7 @@ input.field { width: 190px; }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } }
 `;
   var keyHandler = null;
   function closeSettings(doc) {
