@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.26.5
+// @version      1.27.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1447,6 +1447,87 @@
     };
   }
 
+  // src/data/orion-rarity.ts
+  var RARITY_SOURCE = { name: "OGame Utilities", url: "https://www.ogameutilities.it/Ogame-Orion/" };
+  var SOURCE_OFFERS = 2327;
+  var TYPES = [
+    [279, ["Incontro alieno piccolo", "Small Alien Encounter"]],
+    [226, ["Incontro alieno medio"]],
+    [204, ["Consegna: Metallo"]],
+    [189, ["Incontro alieno", "Alien Encounter"]],
+    [182, ["Consegna: Cristallo"]],
+    [147, ["Incontro pirata medio"]],
+    [143, ["Soccorso", "Rescue"]],
+    [97, ["Salvataggio Forme di vita"]],
+    [92, ["Risorsa: Deuterio"]],
+    [88, ["Risorsa: Cristallo"]],
+    [87, ["Risorsa: Metallo"]],
+    [79, ["Spedizione di valore"]],
+    [76, ["Consegna: Deuterio"]],
+    [73, ["Difendere"]],
+    [70, ["Squadrone di caccia"]],
+    [62, ["Armada di caccia"]],
+    [61, ["Pattuglia di caccia"]],
+    [54, ["Missione Caos"]],
+    [37, ["Covo dei pirati"]],
+    [24, ["Relitto perduto"]],
+    [23, ["Misteriosa nebulosa stellare", "Mysterious Cloud Nebula"]],
+    [21, ["Nave ammiraglia aliena"]],
+    [9, ["Mercante specializzato"]],
+    [4, ["Nave madre aliena"]]
+  ];
+  var key = (name) => name.replace(/\s+/g, " ").trim().toLowerCase();
+  var ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), String(i)])));
+  var RARITY_TIERS = ["common", "uncommon", "rare", "veryRare"];
+  var pipsOf = (tier) => RARITY_TIERS.indexOf(tier) + 1;
+  var OFFERS_KEY = "orion.offers";
+  var LEARN_OFFERS = 650;
+  var OFFERS_WINDOW = 2e3;
+  function noteOffers(offers, seen2, now) {
+    const add = seen2.filter((o) => o.key && o.name && !offers[o.key]);
+    if (!add.length) return null;
+    return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, [o.name, now]])) });
+  }
+  function windowed(offers) {
+    const all2 = Object.entries(offers);
+    if (all2.length <= OFFERS_WINDOW) return offers;
+    return Object.fromEntries(all2.sort((a, b) => b[1][1] - a[1][1] || (a[0] < b[0] ? -1 : 1)).slice(0, OFFERS_WINDOW));
+  }
+  function mergeOffers(a, b) {
+    const all2 = { ...a };
+    for (const [k, v] of Object.entries(b)) if (!all2[k] || v[1] < all2[k][1]) all2[k] = v;
+    return windowed(all2);
+  }
+  function rarityModel(offers) {
+    const typeOf = (name) => ID.get(key(name)) ?? key(name);
+    const own = /* @__PURE__ */ new Map();
+    const list = Object.values(offers);
+    for (const [name] of list) own.set(typeOf(name), (own.get(typeOf(name)) ?? 0) + 1);
+    const fill = Math.max(0, LEARN_OFFERS - list.length);
+    const total2 = list.length + fill;
+    const eff = new Map(own);
+    if (fill) TYPES.forEach(([count2], i) => eff.set(String(i), (eff.get(String(i)) ?? 0) + count2 * fill / SOURCE_OFFERS));
+    const tiers = /* @__PURE__ */ new Map();
+    let before = 0;
+    let last2 = -1;
+    let tier = "common";
+    for (const [id, n] of [...eff].sort((a, b) => b[1] - a[1])) {
+      if (n !== last2) tier = before < 0.5 * total2 ? "common" : before < 0.8 * total2 ? "uncommon" : before < 0.95 * total2 ? "rare" : "veryRare";
+      tiers.set(id, tier);
+      before += n;
+      last2 = n;
+    }
+    return {
+      own: list.length,
+      seeded: fill > 0,
+      of(name) {
+        const id = typeOf(name);
+        const n = eff.get(id);
+        return name.trim() && n ? { count: own.get(id) ?? 0, oneIn: Math.max(1, Math.round(total2 / n)), tier: tiers.get(id) } : null;
+      }
+    };
+  }
+
   // src/engines/orion.ts
   var LEDGER_KEY = "orion.ledger";
   var IGNORED_KEY = "orion.ignored";
@@ -2048,7 +2129,9 @@
     [ARCHIVE_KEY]: both(isArchive, (m, t) => mergeArchive(loadArchive(m), loadArchive(t))),
     [LEDGER_KEY]: both((v) => isMap(v), mergeLedger),
     [MULT_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
-    [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m }))
+    [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
+    // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
+    [OFFERS_KEY]: both((v) => isMap(v), mergeOffers)
   };
   var STORED = /^future:[^:]+:\d+:(.+)$/;
   var isStatsKey = (key2) => !!MERGERS[STORED.exec(key2)?.[1] ?? ""];
@@ -3046,7 +3129,6 @@
     "orion.endsIn": "finisce tra {h}",
     "orion.warnShort": "Attenzione: scansionare ora lascia troppo poco litio per riscattare le anomalie in corso. Mancano già {v}, prima di qualsiasi scansione.",
     "orion.warnFree": "Attenzione: scansionare ora lascia troppo poco litio per riscattare le anomalie in corso. Sono liberi solo {free} e una scansione costa {cost}.",
-    "orion.noneRemembered": "Nessuna anomalia in corso in memoria. Se ne hai, apri una volta la panoramica delle missioni.",
     "orion.partial": "costo finora, totale non ancora noto",
     "orion.empty": "Ancora nessuna anomalia registrata. Apri la panoramica delle missioni di Orion, oppure in Posta i rapporti «Ricompensa per l'anomalia ricevuta»: vengono salvati qui.",
     "orion.balance": "Bilancio",
@@ -3464,8 +3546,10 @@
     "orion.rarity.uncommon": "non comune",
     "orion.rarity.rare": "rara",
     "orion.rarity.veryRare": "rarissima",
-    "orion.rarityHint": "Circa 1 offerta dello scanner su {n} è di questo tipo: {count} su {offers} offerte, contate in {scans} scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.",
-    "orion.rarityFew": "Pochi casi contati per i tipi più rari: la stima è incerta.",
+    "orion.rarityHint": "Circa 1 offerta dello scanner su {n} è di questo tipo.",
+    "orion.rarityLearning": "Imparata dalle tue scansioni: {n} offerte su {of}; fino ad allora completano i dati della community.",
+    "orion.rarityLearned": "Imparata dalle tue ultime {n} offerte dello scanner.",
+    "orion.rarityFew": "Visto poche volte: la stima è incerta.",
     "orion.rarityUnknown": "rarità sconosciuta",
     "orion.rarityUnknownHint": "Il nome sulla carta non è un tipo di missione conosciuto: la missione è stata rinominata, oppure il tipo non è ancora noto in questa lingua.",
     "orion.rarityCredit": "Rarità dei tipi di missione: dati della «Simulazione scansioni» di",
@@ -4518,7 +4602,6 @@
     "orion.endsIn": "ends in {h}",
     "orion.warnShort": "Warning: scanning now leaves too little lithium to redeem every anomaly under way. They are already short by {v}, before any scan.",
     "orion.warnFree": "Warning: scanning now leaves too little lithium to redeem every anomaly under way. Only {free} is free and one scan costs {cost}.",
-    "orion.noneRemembered": "No anomaly under way remembered. If you have some, open the missions overview once.",
     "orion.partial": "cost so far, total not known yet",
     "orion.empty": "No anomaly recorded yet. Open Project Orion's missions overview, or the anomaly reward reports in your inbox: they are saved here.",
     "orion.balance": "Balance",
@@ -4936,8 +5019,10 @@
     "orion.rarity.uncommon": "uncommon",
     "orion.rarity.rare": "rare",
     "orion.rarity.veryRare": "very rare",
-    "orion.rarityHint": "About 1 scanner offer in {n} is of this type: {count} of {offers} offers, counted in {scans} scans at the maximum scanner level. At lower levels the rarest missions may never come out.",
-    "orion.rarityFew": "Few cases counted for the rarest types: the estimate is uncertain.",
+    "orion.rarityHint": "About 1 scanner offer in {n} is of this type.",
+    "orion.rarityLearning": "Learning from your scans: {n} offers of {of}; until then community data fills in.",
+    "orion.rarityLearned": "Learned from your latest {n} scanner offers.",
+    "orion.rarityFew": "Seen only a few times: the estimate is uncertain.",
     "orion.rarityUnknown": "rarity unknown",
     "orion.rarityUnknownHint": "The name on the card is not a known mission type: the mission was renamed, or the type is not known yet in this language.",
     "orion.rarityCredit": "Mission type rarity: data from the «Scan simulation» by",
@@ -5990,7 +6075,6 @@
     "orion.endsIn": "se termine dans {h}",
     "orion.warnShort": "Attention : scanner maintenant laisse trop peu de lithium pour racheter les anomalies en cours. Il manque déjà {v}, avant tout scan.",
     "orion.warnFree": "Attention : scanner maintenant laisse trop peu de lithium pour racheter les anomalies en cours. Seuls {free} sont libres et un scan coûte {cost}.",
-    "orion.noneRemembered": "Aucune anomalie en cours en mémoire. Si tu en as, ouvre une fois l’aperçu des missions.",
     "orion.partial": "coût jusqu’ici, total pas encore connu",
     "orion.empty": "Aucune anomalie enregistrée pour l'instant. Ouvrez l'aperçu des missions d'Orion, ou dans la messagerie les rapports de récompense d'anomalie : ils sont enregistrés ici.",
     "orion.balance": "Bilan",
@@ -6408,8 +6492,10 @@
     "orion.rarity.uncommon": "peu commune",
     "orion.rarity.rare": "rare",
     "orion.rarity.veryRare": "très rare",
-    "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type : {count} sur {offers} offres, comptées sur {scans} scans au niveau maximal du scanner. À des niveaux plus bas, les missions les plus rares peuvent ne jamais sortir.",
-    "orion.rarityFew": "Peu de cas comptés pour les types les plus rares : l’estimation est incertaine.",
+    "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type.",
+    "orion.rarityLearning": "Apprentissage à partir de vos scans : {n} offres sur {of} ; d'ici là, les données de la communauté complètent.",
+    "orion.rarityLearned": "Appris de vos {n} dernières offres du scanner.",
+    "orion.rarityFew": "Vu peu de fois : l'estimation est incertaine.",
     "orion.rarityUnknown": "rareté inconnue",
     "orion.rarityUnknownHint": "Le nom sur la carte n’est pas un type de mission connu : la mission a été renommée, ou le type n’est pas encore connu dans cette langue.",
     "orion.rarityCredit": "Rareté des types de mission : données de la « Simulation des scans » de",
@@ -7462,7 +7548,6 @@
     "orion.endsIn": "endet in {h}",
     "orion.warnShort": "Achtung: Ein Scan jetzt lässt zu wenig Lithium, um alle laufenden Anomalien einzulösen. Es fehlen schon {v}, vor jedem Scan.",
     "orion.warnFree": "Achtung: Ein Scan jetzt lässt zu wenig Lithium, um alle laufenden Anomalien einzulösen. Nur {free} sind frei, ein Scan kostet {cost}.",
-    "orion.noneRemembered": "Keine laufende Anomalie gespeichert. Falls du welche hast, öffne einmal die Missionsübersicht.",
     "orion.partial": "bisherige Kosten, Gesamt noch unbekannt",
     "orion.empty": "Noch keine Anomalie erfasst. Öffne die Missionsübersicht von Orion oder im Posteingang die Berichte über Anomalie-Belohnungen: Sie werden hier gespeichert.",
     "orion.balance": "Bilanz",
@@ -7880,8 +7965,10 @@
     "orion.rarity.uncommon": "ungewöhnlich",
     "orion.rarity.rare": "selten",
     "orion.rarity.veryRare": "sehr selten",
-    "orion.rarityHint": "Etwa 1 von {n} Scanner-Angeboten ist von diesem Typ: {count} von {offers} Angeboten, gezählt in {scans} Scans auf der höchsten Scannerstufe. Auf niedrigeren Stufen kommen die seltensten Missionen eventuell nie vor.",
-    "orion.rarityFew": "Bei den seltensten Typen wurden wenige Fälle gezählt: die Schätzung ist unsicher.",
+    "orion.rarityHint": "Etwa 1 Scanner-Angebot von {n} ist von diesem Typ.",
+    "orion.rarityLearning": "Lernt aus deinen Scans: {n} von {of} Angeboten; bis dahin ergänzen Community-Daten.",
+    "orion.rarityLearned": "Gelernt aus deinen letzten {n} Scanner-Angeboten.",
+    "orion.rarityFew": "Nur selten gesehen: die Schätzung ist unsicher.",
     "orion.rarityUnknown": "Seltenheit unbekannt",
     "orion.rarityUnknownHint": "Der Name auf der Karte ist kein bekannter Missionstyp: Die Mission wurde umbenannt, oder der Typ ist in dieser Sprache noch nicht bekannt.",
     "orion.rarityCredit": "Seltenheit der Missionstypen: Daten aus der «Scan-Simulation» von",
@@ -27534,53 +27621,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
   }
 
-  // src/data/orion-rarity.ts
-  var RARITY_SOURCE = { name: "OGame Utilities", url: "https://www.ogameutilities.it/Ogame-Orion/" };
-  var OFFERS = 2327;
-  var SCANS = 358;
-  var TYPES = [
-    [279, ["Incontro alieno piccolo", "Small Alien Encounter"]],
-    [226, ["Incontro alieno medio"]],
-    [204, ["Consegna: Metallo"]],
-    [189, ["Incontro alieno", "Alien Encounter"]],
-    [182, ["Consegna: Cristallo"]],
-    [147, ["Incontro pirata medio"]],
-    [143, ["Soccorso", "Rescue"]],
-    [97, ["Salvataggio Forme di vita"]],
-    [92, ["Risorsa: Deuterio"]],
-    [88, ["Risorsa: Cristallo"]],
-    [87, ["Risorsa: Metallo"]],
-    [79, ["Spedizione di valore"]],
-    [76, ["Consegna: Deuterio"]],
-    [73, ["Difendere"]],
-    [70, ["Squadrone di caccia"]],
-    [62, ["Armada di caccia"]],
-    [61, ["Pattuglia di caccia"]],
-    [54, ["Missione Caos"]],
-    [37, ["Covo dei pirati"]],
-    [24, ["Relitto perduto"]],
-    [23, ["Misteriosa nebulosa stellare", "Mysterious Cloud Nebula"]],
-    [21, ["Nave ammiraglia aliena"]],
-    [9, ["Mercante specializzato"]],
-    [4, ["Nave madre aliena"]]
-  ];
-  var key = (name) => name.replace(/\s+/g, " ").trim().toLowerCase();
-  var COUNTS = new Map(TYPES.flatMap(([count2, names]) => names.map((n) => [key(n), count2])));
-  var RARITY_TIERS = ["common", "uncommon", "rare", "veryRare"];
-  function tierOf(count2) {
-    const share = count2 / OFFERS;
-    return share >= 0.05 ? "common" : share >= 0.02 ? "uncommon" : share >= 5e-3 ? "rare" : "veryRare";
-  }
-  var pipsOf = (tier) => RARITY_TIERS.indexOf(tier) + 1;
-  function rarityOf(name) {
-    const count2 = COUNTS.get(key(name));
-    return count2 ? { count: count2, oneIn: Math.round(OFFERS / count2), tier: tierOf(count2) } : null;
-  }
-
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
   var CSS11 = `
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint("tile", 14)};
@@ -27652,7 +27696,6 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
 .fut-or-row.off .e { color: var(--dim); }
 .fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
-.fut-or-empty { margin-top: 6px; color: var(--mute); }
 .fut-or-sort { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
 .fut-or-sort select { height: 22px; padding: 0 6px; border: 1px solid ${tint("tile", 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { border-color: ${tint("tile", 55)}; } }
@@ -27668,9 +27711,6 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
-.fut-or-credit { margin: 8px 0 0; font-size: 11px; line-height: 16px; color: var(--dim); }
-.fut-or-credit a { color: var(--mute); text-decoration: underline; }
-@media (hover: hover) and (pointer: fine) { .fut-or-credit a:hover { color: var(--hi); } }
 .fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
@@ -27930,11 +27970,17 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
       let learned = false;
+      const seen2 = [];
       if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
         const x = readScanCard(c);
         if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
+        if (x.coords && x.name) seen2.push({ key: `${x.coords}|${x.name}|${x.level}|${x.cost}`, name: x.name });
       }
       if (learned) store.set(MULT_KEY, mults);
+      const offers = store.get(OFFERS_KEY, {});
+      const noted = noteOffers(offers, seen2, Date.now());
+      if (noted) store.set(OFFERS_KEY, noted);
+      const rarity = rarityModel(noted ?? offers);
       const shipOf = kind.scanner ? null : matcher(store, locale, t);
       const scored = [];
       for (const card of Array.from(doc.querySelectorAll(kind.card))) {
@@ -27950,8 +27996,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         const est = extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const seen2 = ready && whole.rewards.other.length && !est ? ready : null;
-        const p = seen2 ? profit(whole.cost, { ...noRewards(), metal: seen2.whole, lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const seen3 = ready && whole.rewards.other.length && !est ? ready : null;
+        const p = seen3 ? profit(whole.cost, { ...noRewards(), metal: seen3.whole, lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
         const box = h7(doc, "div", "fut-or fut-or-compact");
         const top = h7(doc, "div", "fut-or-top");
@@ -27963,15 +28009,15 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
           val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
         } else val.append(h7(doc, "b", "", fmt(p.index)), h7(doc, "small", "", t(perHour > 0 ? "orion.unitH" : "orion.unitM")));
         const by = sortBy();
-        const rar = rarityOf(data.name);
+        const rar = rarity.of(data.name);
         const metric = rankMetric(by, p, whole.rewards, perHour, rar?.oneIn ?? null);
         const fact = (text, cls = "") => facts.append(h7(doc, "span", cls, text));
         const extraNote = est ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : "";
         const totalShown = !!whole.cost && !!p.msu;
         if (totalShown) {
-          const projected = !!seen2 && !!m && whole.cost > m.cost;
+          const projected = !!seen3 && !!m && whole.cost > m.cost;
           const x = h7(doc, "span", "fut-or-total", t(projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuWhole", { v: fmt(p.msu) }));
-          x.title = [projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
+          x.title = [projected ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
           facts.append(x);
         } else if (est) {
           const x = h7(doc, "span", "", t("orion.extraShort", { v: fmt(extraMsu) }));
@@ -27997,9 +28043,11 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
           x.setAttribute("aria-label", label);
           x.title = [
             label,
-            t("orion.rarityHint", { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS }),
-            on >= 3 ? t("orion.rarityFew") : "",
-            `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`
+            t("orion.rarityHint", { n: groupInt(rar.oneIn, locale) }),
+            // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
+            rarity.seeded ? t("orion.rarityLearning", { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t("orion.rarityLearned", { n: groupInt(rarity.own, locale) }),
+            on >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
+            rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
           ].filter(Boolean).join("\n");
           top.append(x);
         } else if (rank) top.append(Object.assign(h7(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
@@ -28223,8 +28271,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       box.append(kline);
       const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
-      if (scanner && !all2.length) box.append(h7(doc, "p", "fut-or-empty", t("orion.noneRemembered")));
-      else if (all2.length) {
+      if (all2.length) {
         const rows = h7(doc, "div", "fut-or-rows");
         for (const r of all2) {
           const off = !!ignored[r.coords];
@@ -28240,13 +28287,6 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         }
         box.append(rows);
       }
-      const credit = h7(doc, "p", "fut-or-credit", `${t("orion.rarityCredit")} `);
-      const link = h7(doc, "a", "", RARITY_SOURCE.name);
-      link.href = RARITY_SOURCE.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      credit.append(link);
-      box.append(credit);
       holder.before(box);
       if (!scanner && missions) {
         const sum = missionsBox(l.perHour);

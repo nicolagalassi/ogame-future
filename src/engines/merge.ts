@@ -2,7 +2,7 @@
  * Two copies of the same account's statistics made one, record by record: what one device logged is
  * never lost because another device's copy came in (a backup restored, later a sync between devices).
  * A whole stored value is never replaced by the other copy's when both hold records: expedition and
- * raid journal, account history and Project Orion's archive, ledger, learned multipliers and ignored
+ * raid journal, account history and Project Orion's archive, ledger, learned multipliers, scanner offers and ignored
  * anomalies. Any other key (settings, caches) has no records to join: the incoming copy wins, as before.
  *
  * Merging a into b gives what merging b into a gives, and merging twice changes nothing. The transport
@@ -12,6 +12,7 @@
  */
 import { dayStart, JOURNAL_KEY, type Journal } from './expeditions';
 import { HISTORY_KEY, HISTORY_MAX, type History, type HistoryDay } from './history';
+import { mergeOffers, OFFERS_KEY, type Offers } from '../data/orion-rarity';
 import { ARCHIVE_KEY, IGNORED_KEY, LEDGER_KEY, loadArchive, MULT_KEY, type Archive, type Collection, type Entry, type Fuel, type Ignored, type Ledger, type Mults } from './orion';
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -152,6 +153,8 @@ export const MERGERS: Record<string, Merger> = {
   [LEDGER_KEY]: both((v): v is Ledger => isMap(v), mergeLedger),
   [MULT_KEY]: both((v): v is Mults => isMap(v), (m, t) => ({ ...t, ...m })),
   [IGNORED_KEY]: both((v): v is Ignored => isMap(v), (m, t) => ({ ...t, ...m })),
+  // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
+  [OFFERS_KEY]: both((v): v is Offers => isMap(v), mergeOffers),
 };
 
 const STORED = /^future:[^:]+:\d+:(.+)$/;

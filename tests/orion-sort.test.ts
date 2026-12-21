@@ -81,6 +81,29 @@ describe('orion page: total and order', () => {
     <div class="missionDetailsRow"><span class="cell possibleRewardsCell"><span class="possibleRewardsList">${rewards}</span></span></div></div>
     <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell rewardsCell"><span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span></span></div></div></div>`;
 
+  it('counts each scanner offer once for the rarity, however often the page is drawn', () => {
+    const scan = (name: string, coords: string, level: number) => `<div class="scannerResultCard"><div class="scannerResultName">${name}</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">${level}</div><div class="cell"><a>[${coords}]</a></div><div class="cell">2h</div><div class="cell">3</div><div class="cell">20.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="158.095"><lithium-icon></lithium-icon>158K</div></div></div>
+      <div class="scannerResultRewardsList">${METAL('943.352')}</div></div>`;
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan('Covo dei pirati', '1:2:3', 300)}${scan('Missione nuova', '1:2:4', 310)}</div>`;
+    const store = new Store(new MemoryStore(), 't-learn');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const keys = () => Object.keys(store.get<Record<string, unknown>>('orion.offers', {})).sort();
+    expect(keys()).toEqual(['1:2:3|Covo dei pirati|300|158095', '1:2:4|Missione nuova|310|158095']);
+    // A name the source does not know has a rarity as soon as it is seen.
+    const title = (n: number) => document.querySelectorAll('.scannerResultCard')[n]!.querySelector('.fut-or-rar')?.getAttribute('title') ?? '';
+    expect(title(1)).toContain('Imparata dalle tue scansioni: 2 offerte su 650');
+    // Drawn again (a new order): the same two offers, not four.
+    const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    select.value = 'rarity';
+    select.dispatchEvent(new Event('change'));
+    expect(keys()).toHaveLength(2);
+    // No note under the lithium box (Nicola, 2026-12-21).
+    expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('Nessuna anomalia in corso in memoria');
+  });
+
   it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
       ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}
@@ -187,12 +210,10 @@ describe('orion page: total and order', () => {
     expect(rar(1)!.getAttribute('title')).not.toContain('Pochi casi');
     expect(pips(2)).toBe('◆◆◆◇');
     expect(rar(2)!.classList.contains('fut-or-rar-rare')).toBe(true);
-    expect(rar(2)!.getAttribute('title')).toBe('Rarità: rara (3 su 4)\nCirca 1 offerta dello scanner su 63 è di questo tipo: 37 su 2.327 offerte, contate in 358 scansioni al livello massimo dello scanner. A livelli più bassi le missioni più rare possono non uscire mai.\nPochi casi contati per i tipi più rari: la stima è incerta.\nRarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities (https://www.ogameutilities.it/Ogame-Orion/)');
-    // The source credited under the lithium box, with a link to it in a new tab.
-    const credit = document.querySelector('.fut-or-box .fut-or-credit')!;
-    expect(credit.textContent).toBe('Rarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities');
-    expect(credit.querySelector('a')!.getAttribute('href')).toBe('https://www.ogameutilities.it/Ogame-Orion/');
-    expect(credit.querySelector('a')!.getAttribute('rel')).toBe('noopener noreferrer');
+    // Nothing learned yet on this device: the source's shares, credited in the tooltip (issue: rarity learned, 2026-12-21).
+    expect(rar(2)!.getAttribute('title')).toBe('Rarità: rara (3 su 4)\nCirca 1 offerta dello scanner su 63 è di questo tipo.\nImparata dalle tue scansioni: 0 offerte su 650; fino ad allora completano i dati della community.\nVisto poche volte: la stima è incerta.\nRarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities (https://www.ogameutilities.it/Ogame-Orion/)');
+    // No note under the lithium box any more: the credit is in the tooltip only.
+    expect(document.querySelector('.fut-or-box .fut-or-credit')).toBeNull();
     // Rarest first; the renamed mission last, saying why.
     select.value = 'rarity';
     select.dispatchEvent(new Event('change'));

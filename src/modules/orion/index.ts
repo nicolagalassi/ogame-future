@@ -28,7 +28,7 @@ import {
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { OFFERS, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityOf, SCANS } from '../../data/orion-rarity';
+import { LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type Offers } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -47,7 +47,7 @@ const STYLE_ID = 'fut-orion-style';
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
 const CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-empty, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
+.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
 .fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint('tile', 9)}; }
 .fut-or, .fut-or-box {
   ${PAGE_TOKENS} --line: ${tint('tile', 14)};
@@ -126,7 +126,6 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
 .fut-or-row.off .e { color: var(--dim); }
 .fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
-.fut-or-empty { margin-top: 6px; color: var(--mute); }
 /* The order of the cards: the player's pick, on the right of the lithium head. */
 .fut-or-sort { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
 .fut-or-sort select { height: 22px; padding: 0 6px; border: 1px solid ${tint('tile', 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); font: inherit; cursor: pointer; }
@@ -146,9 +145,6 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
 .fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
 .fut-or-facts .fut-or-risk { color: var(--warn); }
-.fut-or-credit { margin: 8px 0 0; font-size: 11px; line-height: 16px; color: var(--dim); }
-.fut-or-credit a { color: var(--mute); text-decoration: underline; }
-@media (hover: hover) and (pointer: fine) { .fut-or-credit a:hover { color: var(--hi); } }
 /* The rarity closes the value's line, on the right: four pips, as many filled as the type is rare, in the colour
    of its level (grey, blue, purple as the game's rarities, gold above them); the odds in the tooltip. */
 .fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
@@ -462,11 +458,18 @@ export function watchOrion(o: OrionOptions): void {
     // whose rewards are all resources: it values the others (ships…) on the cards that have them.
     const mults = { ...store.get<Mults>(MULT_KEY, {}) };
     let learned = false;
+    // Each offer on the scanner counted once for the rarity, before the cards are drawn with it.
+    const seen: { key: string; name: string }[] = [];
     if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
       const x = readScanCard(c);
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
+      if (x.coords && x.name) seen.push({ key: `${x.coords}|${x.name}|${x.level}|${x.cost}`, name: x.name });
     }
     if (learned) store.set(MULT_KEY, mults);
+    const offers = store.get<Offers>(OFFERS_KEY, {});
+    const noted = noteOffers(offers, seen, Date.now());
+    if (noted) store.set(OFFERS_KEY, noted);
+    const rarity = rarityModel(noted ?? offers);
     const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
     for (const card of Array.from(doc.querySelectorAll(kind.card))) {
@@ -506,7 +509,7 @@ export function watchOrion(o: OrionOptions): void {
         val.append(h(doc, 'b', '', t('orion.freeWord')), h(doc, 'small', '', t('orion.freeHint')));
       } else val.append(h(doc, 'b', '', fmt(p.index)), h(doc, 'small', '', t(perHour > 0 ? 'orion.unitH' : 'orion.unitM')));
       const by = sortBy();
-      const rar = rarityOf(data.name);
+      const rar = rarity.of(data.name);
       const metric = rankMetric(by, p, whole.rewards, perHour, rar?.oneIn ?? null);
       const fact = (text: string, cls = '') => facts.append(h(doc, 'span', cls, text));
       // The other rewards' estimate, said where the figure it is part of is: the whole card's MSU.
@@ -550,9 +553,11 @@ export function watchOrion(o: OrionOptions): void {
         x.setAttribute('aria-label', label);
         x.title = [
           label,
-          t('orion.rarityHint', { n: groupInt(rar.oneIn, locale), count: rar.count, offers: groupInt(OFFERS, locale), scans: SCANS }),
-          on >= 3 ? t('orion.rarityFew') : '',
-          `${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})`,
+          t('orion.rarityHint', { n: groupInt(rar.oneIn, locale) }),
+          // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
+          rarity.seeded ? t('orion.rarityLearning', { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t('orion.rarityLearned', { n: groupInt(rarity.own, locale) }),
+          on >= 3 && rar.count < 3 ? t('orion.rarityFew') : '',
+          rarity.seeded ? `${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : '',
         ].filter(Boolean).join('\n');
         top.append(x);
       } else if (rank) top.append(Object.assign(h(doc, 'span', 'fut-or-rar fut-or-rank none', t('orion.rarityUnknown')), { title: t('orion.rarityUnknownHint') }));
@@ -807,8 +812,7 @@ export function watchOrion(o: OrionOptions): void {
     // scanner only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself.
     const all = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
     const ignored = loadIgnored();
-    if (scanner && !all.length) box.append(h(doc, 'p', 'fut-or-empty', t('orion.noneRemembered')));
-    else if (all.length) {
+    if (all.length) {
       const rows = h(doc, 'div', 'fut-or-rows');
       // Switch first: what the row is about (counted or not) reads before its figures. A row left out says so
       // in words, its lithium struck through: it is not held back.
@@ -826,14 +830,7 @@ export function watchOrion(o: OrionOptions): void {
       }
       box.append(rows);
     }
-    // Where the rarity on the cards comes from, with a link to it (Nicola, 2026-12-11: a friend's tool).
-    const credit = h(doc, 'p', 'fut-or-credit', `${t('orion.rarityCredit')} `);
-    const link = h(doc, 'a', '', RARITY_SOURCE.name);
-    link.href = RARITY_SOURCE.url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    credit.append(link);
-    box.append(credit);
+    // No note under the box (Nicola, 2026-12-21): the rarity's source is credited in its tooltip, while it counts.
     // Before the list, not inside it: the game owns that container.
     holder.before(box);
     // The missions tab: what all the missions under way are worth, whole.
