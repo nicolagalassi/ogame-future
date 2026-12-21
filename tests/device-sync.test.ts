@@ -190,6 +190,29 @@ describe('device sync', () => {
     expect(off.kv.get('future:synced.accounts', null)).toBeNull();
   });
 
+  it('a device joins a vault made before the choice of universes, or one that never saw its universe: its open account goes up in the same click', async () => {
+    const srv = server();
+    const pc = device(srv);
+    const phone = device(srv);
+    const CEL = 's284-it.ogame.gameforge.com:7';
+    pc.kv.set('future:news.seen', '1.31.0');
+    // Made before the choice of universes: no account chosen or left out anywhere.
+    await startSync(pc);
+    pc.kv.delete('future:synced.accounts');
+    pc.kv.set(`future:${CEL}:exp.journal`, { a: { at: 1, kind: 'exp' } });
+    phone.kv.set(`future:${CEL}:exp.journal`, { b: { at: 2, kind: 'raid' } });
+    const joined = await joinSync({ ...phone, open: CEL }, loadSyncState(pc.kv)!.code);
+    expect(joined.ok).toBe(true);
+    // The PC opens its page of the same universe: followed at once, and both journals end up on both devices.
+    followOpenAccount(pc.kv, CEL);
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    await runSync({ ...pc, open: CEL }, 'page-load');
+    expect(Object.keys(pc.kv.get(`future:${CEL}:exp.journal`, {})).sort()).toEqual(['a', 'b']);
+    phone.tick(SYNC_EVERY);
+    await runSync({ ...phone, open: CEL }, 'page-load');
+    expect(Object.keys(phone.kv.get(`future:${CEL}:exp.journal`, {})).sort()).toEqual(['a', 'b']);
+  });
+
   it('home PC, phone and work PC, each with data the others lack: after joining, all three have everything', async () => {
     const srv = server();
     const home = device(srv);

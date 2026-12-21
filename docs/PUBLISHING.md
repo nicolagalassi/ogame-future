@@ -309,7 +309,8 @@ API USAGE (add)
 
 DATA HANDLING / PRIVACY (replace the second line)
 - Sends data to external servers: PTRE (team key) or OStats Sync if the player turns them on; and, if the player turns on sync
-  between devices, Future's own sync server. What goes there (expeditions, Orion data, marks, plans, settings) is encrypted on
+  between devices, Future's own sync server. What goes there (expeditions, Orion data, marks, plans, settings, only for the universes the player
+  chooses) is encrypted on
   the device with a key made from the sync code, which never leaves the player's devices: the server stores unreadable data
   with no name, email or game login. PTRE keys, OStats tokens and game cookies are never synced. "Delete from the server"
   removes everything at once; a vault unused for a year is deleted by itself.

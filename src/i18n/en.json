@@ -1533,7 +1533,7 @@
   "dsync.accountNone": "no expeditions or raids",
   "dsync.accountLast": "last active {date}",
   "settings.dataAccounts": "Other universes on this device",
-  "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device. Your other devices keep their copy.",
+  "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device and takes it out of the sync on every device. The others keep their copy.",
   "settings.forgetDo": "Delete",
   "settings.forgetYes": "Yes, delete",
   "settings.forgetDone": "{name} deleted from this device.",

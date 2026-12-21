@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.1',
+    date: '2026-12-21',
+    items: [['fix', {
+      it: 'Sincronizza: collegando un dispositivo, l\'universo aperto passa subito agli altri anche se il codice è stato creato prima della scelta degli universi.',
+      en: 'Sync: when you link a device, the universe open on it goes to the others at once, even with a code made before universes could be chosen.',
+      fr: 'Synchro : en reliant un appareil, l\'univers ouvert passe tout de suite aux autres, même avec un code créé avant le choix des univers.',
+      de: 'Sync: Beim Verbinden eines Geräts geht das offene Universum sofort zu den anderen, auch mit einem Code von vor der Universumswahl.',
+    }]],
+  },
+  {
     version: '1.32.0',
     date: '2026-12-21',
     items: [['new', {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.32.0
+// @version      1.32.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2543,6 +2543,10 @@
       again || (again = settled.pending);
       if (name === ACCOUNTS_KEY) accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     }
+    if (d.open && accounts[d.open] === void 0) {
+      chooseAccount(d.kv, d.open, true);
+      accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
+    }
     for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending3 = true;
     const now = chosen(accounts);
     if (now.some((a) => !before.includes(a))) {
@@ -2569,9 +2573,12 @@
     kv.set(ACCOUNTS_KEY, { ...loadAccounts(kv.get(ACCOUNTS_KEY, null)), [account]: on });
   }
   function followOpenAccount(kv, account) {
-    if (!loadSyncState(kv)) return;
+    const state = loadSyncState(kv);
+    if (!state) return;
     const accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
-    if (accounts[account] === void 0) kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true });
+    if (accounts[account] !== void 0) return;
+    kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true });
+    kv.set(SYNC_STATE_KEY, { ...state, pending: true });
   }
   function rememberAccountName(kv, account, name) {
     const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
@@ -2886,6 +2893,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.1",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Sincronizza: collegando un dispositivo, l'universo aperto passa subito agli altri anche se il codice è stato creato prima della scelta degli universi.",
+        en: "Sync: when you link a device, the universe open on it goes to the others at once, even with a code made before universes could be chosen.",
+        fr: "Synchro : en reliant un appareil, l'univers ouvert passe tout de suite aux autres, même avec un code créé avant le choix des univers.",
+        de: "Sync: Beim Verbinden eines Geräts geht das offene Universum sofort zu den anderen, auch mit einem Code von vor der Universumswahl."
+      }]]
+    },
     {
       version: "1.32.0",
       date: "2026-12-21",
@@ -5242,7 +5259,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.accountNone": "nessuna spedizione né raid",
     "dsync.accountLast": "ultima attività {date}",
     "settings.dataAccounts": "Altri universi su questo dispositivo",
-    "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo. Gli altri dispositivi tengono la loro copia.",
+    "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo e lo toglie dalla sincronizzazione di tutti i dispositivi. Gli altri tengono la loro copia.",
     "settings.forgetDo": "Elimina",
     "settings.forgetYes": "Sì, elimina",
     "settings.forgetDone": "{name} eliminato da questo dispositivo.",
@@ -6785,7 +6802,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.accountNone": "no expeditions or raids",
     "dsync.accountLast": "last active {date}",
     "settings.dataAccounts": "Other universes on this device",
-    "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device. Your other devices keep their copy.",
+    "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device and takes it out of the sync on every device. The others keep their copy.",
     "settings.forgetDo": "Delete",
     "settings.forgetYes": "Yes, delete",
     "settings.forgetDone": "{name} deleted from this device.",
@@ -8328,7 +8345,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.accountNone": "aucune expédition ni raid",
     "dsync.accountLast": "dernière activité {date}",
     "settings.dataAccounts": "Autres univers sur cet appareil",
-    "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil. Tes autres appareils gardent leur copie.",
+    "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil et le retire de la synchro de tous les appareils. Les autres gardent leur copie.",
     "settings.forgetDo": "Supprimer",
     "settings.forgetYes": "Oui, supprimer",
     "settings.forgetDone": "{name} supprimé de cet appareil.",
@@ -9871,7 +9888,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.accountNone": "keine Expeditionen oder Raids",
     "dsync.accountLast": "zuletzt aktiv {date}",
     "settings.dataAccounts": "Andere Universen auf diesem Gerät",
-    "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat. Deine anderen Geräte behalten ihre Kopie.",
+    "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat, und nimmt es auf allen Geräten aus dem Sync. Die anderen behalten ihre Kopie.",
     "settings.forgetDo": "Löschen",
     "settings.forgetYes": "Ja, löschen",
     "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
@@ -29736,7 +29753,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         // Today's import/export offer, for the Merchant's colour in the menu: once per session.
         importExportOncePerSession({ guard, store, session: window.sessionStorage }),
         // The player's other devices (Settings › Sync, after a code): at most every few minutes, before the page is drawn.
-        syncDue(gm, Date.now()) ? runSync({ guard, kv: gm }, "page-load") : Promise.resolve(null)
+        syncDue(gm, Date.now()) ? runSync({ guard, kv: gm, open: openAccount }, "page-load") : Promise.resolve(null)
       ]);
       eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => recordError("load.events", e));
       const [account, queue, lf, , , importExport] = await boot;
@@ -29889,12 +29906,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         onMailChange: () => refreshInbox?.(),
         sync: {
           state: () => loadSyncState(gm),
-          start: (picked2) => startSync({ guard, kv: gm }, picked2),
+          start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
           accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
           choose: (id, on) => chooseAccount(gm, id, on),
           forget: (id) => forgetAccount(gm, id),
-          join: (code) => joinSync({ guard, kv: gm }, code),
-          now: () => runSync({ guard, kv: gm }, "user-sync"),
+          join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
+          now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),
           leave: (wipe) => leaveSync({ guard, kv: gm }, wipe)
         },
         ostats: {
