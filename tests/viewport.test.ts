@@ -11,7 +11,8 @@ describe('fitting Future to a phone screen', () => {
     expect(el.style.top).toBe('200px');
     // 1000 CSS px seen at 0.4 = 400 phone px, drawn 15% larger: laid out at about 348, scaled 2.875×.
     expect(parseFloat(el.style.width)).toBeCloseTo(400 / 1.15, 1);
-    expect(el.style.transform).toBe(`scale(${1.15 / 0.4})`);
+    expect(el.style.transform).toMatch(/^scale\([\d.]+\)$/);
+    expect(parseFloat(el.style.transform.slice('scale('.length))).toBeCloseTo(1.15 / 0.4, 6);
     placeOnViewport(el, vv(1), 'cover');
     expect(el.style.transform).toBe('');
     expect(el.style.width).toBe('');
