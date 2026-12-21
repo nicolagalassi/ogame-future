@@ -84,7 +84,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.28.1
+## Note di rilascio: dalla 1.19.5 alla 1.28.2
 
 ### Italiano
 
@@ -128,7 +128,8 @@ la console non ha righe `[Future]`.
   trovati. Dai rapporti già salvati: niente di nuovo da raccogliere. Anticipi e ritardi stanno in una riga, pirati e
   alieni in un'altra, ognuno diviso sotto; ogni esito è un blocco separato, il totale chiude la tabella in evidenza.
   Mercante, buco nero e «Niente», che il gioco non classifica per rarità, hanno la loro riga con il solo numero, e il
-  totale conta tutte le spedizioni (#376). In italiano «Oggetto» diventa «Item».
+  totale conta tutte le spedizioni (#376). Nella colonna Totale ogni esito ha anche la sua quota su tutte le
+  spedizioni del periodo (per esempio quante finiscono in un buco nero). In italiano «Oggetto» diventa «Item».
 - Il diario conta anche i raid subiti e le unità perse in difesa.
 - Le anomalie mai aperte nella pagina Orion si ricavano dai messaggi.
 - Orion, «Missioni in corso»: le anomalie spente con l'interruttore nella lista del litio non contano più nel guadagno

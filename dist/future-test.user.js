@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.28.1
+// @version      1.28.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -26324,7 +26324,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         c.append(label);
         return c;
       };
-      const countRow = (cell, n, cls = "", count2 = sum(n)) => {
+      const countRow = (cell, n, cls = "", count2 = sum(n), of = 0) => {
         const tr = h6("tr", cls);
         tr.append(cell);
         const all2 = sum(n);
@@ -26334,7 +26334,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           else td.textContent = "—";
           tr.append(td);
         }
-        tr.append(h6("td", "hi", count2.toLocaleString(locale)));
+        const total2 = h6("td", "hi");
+        total2.append(h6("b", "", count2.toLocaleString(locale)));
+        if (of) total2.append(h6("small", "", pct(count2 / of)));
+        tr.append(total2);
         return tr;
       };
       const has = (k) => !!b.outcomes[k] && sum(b.outcomes[k].n) > 0;
@@ -26363,17 +26366,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         thead.append(rarityHead(t("exp.deepOutcome")));
         table.append(thead);
         const totals2 = [0, 0, 0];
-        let all2 = 0;
+        const all2 = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
         for (const { label, n, count: count2, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
-          all2 += count2 ?? sum(n);
           const body = h6("tbody");
-          body.append(countRow(named(label), n, "", count2));
-          for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub"));
+          body.append(countRow(named(label), n, "", count2, all2));
+          for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub", sum(sn), all2));
           table.append(body);
         }
         const foot = h6("tbody", "sum");
-        foot.append(countRow(named(t("exp.kind.total")), totals2, "sum", all2));
+        foot.append(countRow(named(t("exp.kind.total")), totals2, "sum", all2, all2));
         table.append(foot);
         const scroll = h6("div", "scroll");
         scroll.append(table);
