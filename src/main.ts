@@ -9,7 +9,7 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
-import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, releaseSyncLock, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -106,6 +106,8 @@ async function bootstrap(): Promise<void> {
   listenForErrors(window, SELF);
   const opened = await openStorage();
   if (!opened) return;
+  // While sync is on, each key that travels is marked as it is written: a sync then reads only those.
+  opened.kv = markWrites(opened.kv);
   // What the last sync received in the background, joined in first, before any of Future reads its keys (no network).
   await applyInbox(opened.kv, BOOT_BUDGET).catch((e: unknown) => recordError('sync.inbox', e));
   // Nothing stored yet: this install's first game page (read before anything below writes).

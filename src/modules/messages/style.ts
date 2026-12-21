@@ -499,7 +499,7 @@ td.spark-cell { width: 90px; }
   .hero-top > .hero-part { padding-left: 16px; }
   .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
 }
-@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
+@container (max-width: 640px) { .chart:not(.dense) .lbl { font-size: 10px; } .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 /* The «API» button right after a click copied the key: a green ring for a moment. */
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }

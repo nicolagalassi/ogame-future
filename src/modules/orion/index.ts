@@ -139,10 +139,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
 /* The theoretical best beside the ×, quieter: what it is read against. */
-.fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
 .fut-or-meter { --g: var(--mute); display: inline-flex; align-self: center; width: 72px; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
 .fut-or-meter i { display: block; height: 100%; background: var(--g); }
-.fut-or-capbar { display: flex; height: 6px; margin-top: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
+.fut-or-capbar { display: inline-flex; align-self: center; width: 72px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
 .fut-or-capbar i { display: block; height: 100%; }
 .fut-or-capbar .held { background: var(--mute); } .fut-or-capbar .free { background: var(--ok); } .fut-or-capbar .neg { background: var(--neg); }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
@@ -565,9 +564,7 @@ export function watchOrion(o: OrionOptions): void {
           meter.setAttribute('role', 'img');
           meter.setAttribute('aria-label', hint);
           meter.title = hint;
-          const x = h(doc, 'span', 'fut-or-max', t('orion.maxShort', { v: ratio(best.x) }));
-          x.title = hint;
-          val.append(x, h(doc, 'small', '', t('orion.unitX')), meter);
+          val.append(h(doc, 'small', '', t('orion.unitX')), meter);
         } else val.append(h(doc, 'small', '', t('orion.unitX')));
       }
       // The grade first: how this offer ranks among the latest seen on the scanner, by MSU per lithium; free is the best.
@@ -877,12 +874,14 @@ export function watchOrion(o: OrionOptions): void {
       });
       x.title = hint;
       kline.append(x);
+      return x;
     };
-    if (scans) k(scans.count ? 'ok' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
-    k(`main ${free < 0 ? 'neg' : 'ok'}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
+    if (scans) k(scans.count ? '' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
+    const freeK = k(`main ${free < 0 ? 'neg' : 'ok'}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
     const one = sorted.length === 1 ? 'One' : '';
     if (sorted.length) k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
-    k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
+    // Nothing held: what is in the storage is all free, said once.
+    const stock = sorted.length || !Number.isFinite(l.cap) ? k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar')) : freeK;
     // The grades are still learning: said here once, not on every card.
     const learnt = gradeModel(store.get<Offers>(OFFERS_KEY, {})).n;
     if (scanner && learnt < LEARN_GRADE) k('', 'orion.lnLearn', { v: `${learnt}/${LEARN_GRADE}` }, t('orion.gradeLearning', { n: learnt, of: LEARN_GRADE }));
@@ -901,7 +900,8 @@ export function watchOrion(o: OrionOptions): void {
       bar.setAttribute('role', 'img');
       bar.setAttribute('aria-label', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`);
       bar.title = [`${t('orion.kFree')}: ${fmt(free)}`, sorted.length ? `${t('orion.kHeld')}: ${fmt(toPay)}` : '', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join('\n');
-      box.append(bar);
+      // Beside the figure it draws, as the bar beside each card's value.
+      stock.append(bar);
     }
     // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the
     // scanner only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself.

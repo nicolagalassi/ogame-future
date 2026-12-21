@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.33.0
+// @version      1.33.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1068,7 +1068,7 @@
   var PREFIX = "future:";
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
-  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:");
+  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:") || key2.startsWith("future:sync.dirty:");
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
     const data = {};
@@ -2114,20 +2114,25 @@
     for (const [id, e] of Object.entries(j)) {
       if (id.startsWith("ogl-") || !isMap(e) || e.kind === "raid" || !isTime(e.at)) continue;
       const day = dayStart(e.at);
-      out.set(day, [...out.get(day) ?? [], id]);
+      const list = out.get(day);
+      if (list) list.push(id);
+      else out.set(day, [id]);
     }
     return out;
   };
   function mergeJournal(mine, theirs) {
-    const all2 = { ...theirs, ...mine };
-    const own = ownByDay(all2);
-    const holds = (side) => (id) => !!side[id];
-    const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
-    const next = { ...all2 };
-    for (const [id, e] of Object.entries(all2)) {
-      if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
-      const reports = own.get(dayStart(e.at));
-      if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+    const next = { ...theirs, ...mine };
+    const summaries = Object.keys(next).filter(summaryOf);
+    if (summaries.length) {
+      const own = ownByDay(next);
+      const holds = (side) => (id) => !!side[id];
+      const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
+      for (const id of summaries) {
+        const e = next[id];
+        if (!isMap(e) || !isTime(e.at)) continue;
+        const reports = own.get(dayStart(e.at));
+        if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+      }
     }
     for (const [id, e] of Object.entries(theirs)) {
       const kept = next[id];
@@ -2312,9 +2317,9 @@
     return { h: hashOf(value), rev };
   };
   var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
-  function plan(local, base3, accounts) {
+  function plan(local, base3, accounts, only) {
     const out = [];
-    const names = /* @__PURE__ */ new Set([...local.keys(), ...Object.keys(base3)]);
+    const names = new Set(only ? [...only] : [...local.keys(), ...Object.keys(base3)]);
     for (const name of [...names].sort()) {
       if (!isSynced(name, accounts)) continue;
       const value = local.has(name) ? local.get(name) : null;
@@ -2386,7 +2391,62 @@
     kv.delete(OLD_INBOX);
     for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
   }
+  var MARK_PREFIX = "future:sync.dirty:";
+  var FULL_EVERY = 24 * 36e5;
+  var track = (kv, on) => {
+    if ("tracking" in kv) kv.tracking = on;
+  };
+  var markNames = (kv) => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
+  function clearMarks(kv) {
+    for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
+  }
+  var mark = (kv, name) => {
+    if (kv.get(MARK_PREFIX + name, 0) === 0) kv.set(MARK_PREFIX + name, 1);
+  };
+  function markWrites(kv) {
+    const written = (name) => {
+      if (out.tracking && isSynced(name)) mark(kv, name);
+    };
+    const out = {
+      tracking: !!loadSyncState(kv),
+      get: (k, f) => kv.get(k, f),
+      set: (k, v) => {
+        kv.set(k, v);
+        written(k);
+      },
+      keys: () => kv.keys(),
+      delete: (k) => {
+        kv.delete(k);
+        written(k);
+      }
+    };
+    return out;
+  }
   var sliceFrom = 0;
+  var meter = null;
+  var unmarked = [];
+  var newMeter = () => ({ read: 0, write: 0, hash: 0, crypto: 0, merge: 0, longest: 0, worst: "" });
+  function timed(phase, step) {
+    if (!meter) return step();
+    const t = performance.now();
+    try {
+      return step();
+    } finally {
+      const took = performance.now() - t;
+      meter[phase] += took;
+      if (took > meter.longest) {
+        meter.longest = took;
+        meter.worst = phase;
+      }
+    }
+  }
+  var metered = (kv) => ({
+    get: (k, f) => timed("read", () => kv.get(k, f)),
+    set: (k, v) => timed("write", () => kv.set(k, v)),
+    keys: () => timed("read", () => kv.keys()),
+    delete: (k) => timed("write", () => kv.delete(k))
+  });
+  var rounded = (m) => ({ read: Math.round(m.read), write: Math.round(m.write), hash: Math.round(m.hash), crypto: Math.round(m.crypto), merge: Math.round(m.merge), longest: Math.round(m.longest), worst: m.worst });
   async function breathe() {
     if (performance.now() - sliceFrom < 12) return;
     await new Promise((done) => {
@@ -2475,7 +2535,7 @@
     return toBase64(mac).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
   }
   async function seal(keys, name, value) {
-    const plain2 = await through(utf8.encode(JSON.stringify({ n: name, v: value })), new CompressionStream("deflate-raw"));
+    const plain2 = await through(timed("crypto", () => utf8.encode(JSON.stringify({ n: name, v: value }))), new CompressionStream("deflate-raw"));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.data, plain2));
     const out = new Uint8Array(iv.length + ct.length);
@@ -2488,7 +2548,8 @@
       if (!blob.startsWith("a")) return null;
       const raw = fromBase64(blob.slice(1));
       const plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.subarray(0, 12) }, keys.data, raw.subarray(12));
-      const out = JSON.parse(fromUtf8.decode(await through(new Uint8Array(plain2), new DecompressionStream("deflate-raw"))));
+      const flat = await through(new Uint8Array(plain2), new DecompressionStream("deflate-raw"));
+      const out = timed("crypto", () => JSON.parse(fromUtf8.decode(flat)));
       return typeof out.n === "string" ? { n: out.n, v: out.v } : null;
     } catch {
       return null;
@@ -2529,6 +2590,9 @@
     if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
     d.kv.set(LOCK_KEY, now());
     const t0 = performance.now();
+    meter = newMeter();
+    track(d.kv, true);
+    d = { ...d, kv: metered(d.kv) };
     let s = state;
     const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
     const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
@@ -2559,14 +2623,17 @@
         readOnly = false;
       }
       const took = Math.round(performance.now() - t0);
-      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, error: void 0 });
+      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, phases: rounded(meter), error: void 0 });
       return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
       const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
+      for (const name of unmarked) mark(d.kv, name);
+      unmarked = [];
       if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
       return { ok: false, sent: 0, got: total2.got, error };
     } finally {
       memoHashes(false);
+      meter = null;
       d.kv.delete(LOCK_KEY);
     }
   }
@@ -2575,15 +2642,19 @@
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed = new Set(s.accounts ?? []);
     const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+    const full = since === 0 || !s.full || (d.now ?? Date.now)() - s.full >= FULL_EVERY;
+    const marked = readOnly ? [] : markNames(d.kv);
+    for (const name of marked) d.kv.delete(MARK_PREFIX + name);
+    unmarked = marked;
     const local = /* @__PURE__ */ new Map();
-    for (const name of d.kv.keys()) {
+    for (const name of full ? d.kv.keys() : marked) {
       if (!isSynced(name, accounts)) continue;
       const value = d.kv.get(name, null);
       local.set(name, value);
-      if (!readOnly) hashOf(value);
+      if (!readOnly) timed("hash", () => hashOf(value));
       await breathe();
     }
-    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts);
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, full ? void 0 : local.keys());
     const names = /* @__PURE__ */ new Map();
     const items = [];
     for (const p of pushes) {
@@ -2637,7 +2708,8 @@
         await breathe();
         const waiting = d.kv.get(INBOX_PREFIX + name, null);
         if (!isSynced(name, keep) || waiting && waiting.rev > it.rev) continue;
-        if (!waiting && hashOf(d.kv.get(name, null)) === hashOf(value)) {
+        const here = waiting ? null : d.kv.get(name, null);
+        if (!waiting && timed("hash", () => hashOf(here) === hashOf(value))) {
           base3[name] = baseOf(name, value, it.rev);
           continue;
         }
@@ -2655,13 +2727,18 @@
       chooseAccount(d.kv, d.open, true);
       accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     }
-    for (const k of names.keys()) if (!Object.hasOwn(answer.accepted, k) && !answered.has(k)) pending3 = true;
+    for (const [k, name] of names) {
+      if (Object.hasOwn(answer.accepted, k)) continue;
+      mark(d.kv, name);
+      if (!answered.has(k)) pending3 = true;
+    }
+    unmarked = [];
     const now = chosen(accounts);
     if (now.some((a) => !before.includes(a))) {
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || d.background && s.joining, accounts: before };
+    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || d.background && s.joining, accounts: before, ...full && !readOnly ? { full: (d.now ?? Date.now)() } : {} };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
   async function joinReceived(kv, items, base3, joining, accounts) {
@@ -2672,8 +2749,8 @@
       if (!isSynced(name, accounts)) continue;
       await breathe();
       const mine = kv.get(name, null);
-      const settled2 = settle2(name, mine, value, rev, base3[name], joining);
-      if (settled2.write !== void 0 && hashOf(settled2.write) !== hashOf(mine)) {
+      const settled2 = timed("merge", () => settle2(name, mine, value, rev, base3[name], joining));
+      if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
         if (settled2.write === null) kv.delete(name);
         else kv.set(name, settled2.write);
         got++;
@@ -2705,10 +2782,12 @@
     let pending3 = false;
     let done = 0;
     let unreadable = false;
+    let longest = 0;
     memoHashes(true);
     try {
       for (const name of names) {
         if (done && performance.now() - t0 > budget) break;
+        const t1 = performance.now();
         const it = kv.get(INBOX_PREFIX + name, null);
         kv.delete(INBOX_PREFIX + name);
         done++;
@@ -2722,12 +2801,13 @@
           recordError("sync.inbox", e);
           unreadable = true;
         }
+        longest = Math.max(longest, performance.now() - t1);
       }
     } finally {
       memoHashes(false);
     }
     const left = names.length - done;
-    const next = { ...state, ...unreadable ? { since: 0 } : {}, base: baseFor(base3, accounts), joining: left > 0 && state.joining, pending: state.pending || pending3 || left > 0 };
+    const next = { ...state, ...unreadable ? { since: 0 } : {}, base: baseFor(base3, accounts), joining: left > 0 && state.joining, pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
     kv.set(SYNC_STATE_KEY, next);
     return { state: next, got, left };
   }
@@ -2804,6 +2884,8 @@
     }
     d.kv.delete(SYNC_STATE_KEY);
     clearInbox(d.kv);
+    clearMarks(d.kv);
+    track(d.kv, false);
     return true;
   }
 
@@ -3081,6 +3163,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.33.1",
+      date: "2026-12-22",
+      items: [
+        ["fix", {
+          it: "Sincronizzazione più leggera: legge solo i dati cambiati dall'ultima volta, così il gioco non rallenta; in Impostazioni si vede dove va il tempo.",
+          en: "Lighter sync: it reads only the data changed since last time, so the game does not slow down; Settings show where the time goes.",
+          fr: "Synchronisation plus légère : elle ne lit que les données changées depuis la dernière fois, le jeu ne ralentit plus ; les Paramètres montrent où va le temps.",
+          de: "Leichtere Synchronisierung: sie liest nur die seit dem letzten Mal geänderten Daten, das Spiel wird nicht langsamer; die Einstellungen zeigen, wohin die Zeit geht."
+        }],
+        ["better", {
+          it: "Scanner Orion e diario più puliti: la legenda delle perdite sotto il grafico, la barra del deposito accanto al litio, meno cifre ripetute.",
+          en: "Cleaner Orion scanner and journal: the losses key under the chart, the storage bar beside the lithium, fewer repeated figures.",
+          fr: "Scanner Orion et journal plus nets : la légende des pertes sous le graphique, la barre du stock à côté du lithium, moins de chiffres répétés.",
+          de: "Aufgeräumter Orion-Scanner und Tagebuch: die Verlust-Legende unter dem Diagramm, der Lagerbalken neben dem Lithium, weniger wiederholte Zahlen."
+        }]
+      ]
+    },
     {
       version: "1.33.0",
       date: "2026-12-22",
@@ -3617,10 +3717,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       const last2 = i === live.length - 1;
       const top = el(doc, "div", "top");
       if (live.length > 1) {
-        const track = el(doc, "span", "track");
-        track.setAttribute("aria-hidden", "true");
-        live.forEach((_, k) => track.append(el(doc, "i", k < i ? "done" : k === i ? "on" : "")));
-        top.append(track, el(doc, "span", "count", labels2.count(i + 1, live.length)));
+        const track2 = el(doc, "span", "track");
+        track2.setAttribute("aria-hidden", "true");
+        live.forEach((_, k) => track2.append(el(doc, "i", k < i ? "done" : k === i ? "on" : "")));
+        top.append(track2, el(doc, "span", "count", labels2.count(i + 1, live.length)));
       }
       const x = button3("x", "", () => finish2(false));
       x.setAttribute("aria-label", labels2.close);
@@ -3905,10 +4005,10 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     tab2.tabIndex = 0;
     tab2.title = t("news.title");
     const pic = el2(doc, "div", "fut-newsimg");
-    const mark = el2(doc, "img");
-    mark.src = `data:image/png;base64,${logo_mark_default}`;
-    mark.alt = "";
-    pic.append(mark);
+    const mark2 = el2(doc, "img");
+    mark2.src = `data:image/png;base64,${logo_mark_default}`;
+    mark2.alt = "";
+    pic.append(mark2);
     const badge = el2(doc, "div", "newMessagesCount", "1");
     badge.style.display = !seen2 || newerVersion(latest, seen2) ? "" : "none";
     badge.setAttribute("aria-label", t("news.unseen"));
@@ -4987,7 +5087,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · nessun costo",
     "orion.freeHint": "il litio reso copre il costo",
     "orion.unitX": "MSU per litio",
-    "orion.maxShort": "/ {v} max",
     "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
     "orion.blindHint": "Valore non ancora stimato: la carta dà solo navi e Future non ha ancora visto un riscatto di questo tipo. Riscattane uno e la stima arriva da quello che ricevi davvero.",
     "orion.paidHint": "Stima dai tuoi riscatti di questo tipo: {n} ondate, navi al costo di costruzione.",
@@ -5516,6 +5615,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.better": "funziona meglio di prima",
     "news.kindHint.fix": "un errore che non c'è più",
     "dsync.took": " · {secs} s, di cui rete {net} s · {size}",
+    "dsync.phases": ". Sul dispositivo: lettura {read}, scrittura {write}, impronte {hash}, cifratura {crypto}, unione {merge}; passo più lungo {longest} ({worst})",
+    "dsync.ph.read": "lettura",
+    "dsync.ph.write": "scrittura",
+    "dsync.ph.hash": "impronte",
+    "dsync.ph.crypto": "cifratura",
+    "dsync.ph.merge": "unione",
+    "dsync.boot": ". All'apertura: {n} dati ricevuti uniti in {ms}, passo più lungo {longest}",
     "dsync.accounts": "Universi",
     "dsync.accountsPick": "Scegli quali universi passano agli altri dispositivi. Quelli spenti restano solo qui.",
     "dsync.accountsHint": "La scelta vale su tutti i dispositivi. Un universo spento smette di passare, ma nessun dato viene cancellato. Quello che apri per la prima volta si aggiunge da solo.",
@@ -6534,7 +6640,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · no cost",
     "orion.freeHint": "the lithium back covers the cost",
     "orion.unitX": "MSU per lithium",
-    "orion.maxShort": "/ {v} max",
     "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.',
     "orion.blindHint": "Value not estimated yet: the card gives only ships and Future has not seen a redemption of this type. Redeem one and the estimate comes from what you really receive.",
     "orion.paidHint": "Estimate from your redemptions of this type: {n} waves, ships at their build cost.",
@@ -7063,6 +7168,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.better": "works better than before",
     "news.kindHint.fix": "a bug that is gone",
     "dsync.took": " · {secs} s, network {net} s · {size}",
+    "dsync.phases": ". On this device: reading {read}, writing {write}, fingerprints {hash}, encryption {crypto}, merging {merge}; longest step {longest} ({worst})",
+    "dsync.ph.read": "reading",
+    "dsync.ph.write": "writing",
+    "dsync.ph.hash": "fingerprints",
+    "dsync.ph.crypto": "encryption",
+    "dsync.ph.merge": "merging",
+    "dsync.boot": ". On opening: {n} received values joined in {ms}, longest step {longest}",
     "dsync.accounts": "Universes",
     "dsync.accountsPick": "Choose which universes go to your other devices. Those turned off stay here only.",
     "dsync.accountsHint": "The choice applies on every device. A universe turned off stops going across, but no data is deleted. One you open for the first time is added by itself.",
@@ -8081,7 +8193,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · sans coût",
     "orion.freeHint": "le lithium rendu couvre le coût",
     "orion.unitX": "MSU par lithium",
-    "orion.maxShort": "/ {v} max",
     "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
     "orion.blindHint": "Valeur pas encore estimée : la carte ne donne que des vaisseaux et Future n'a vu aucun rachat de ce type. Rachètes-en un et l'estimation viendra de ce que tu reçois vraiment.",
     "orion.paidHint": "Estimation d'après tes rachats de ce type : {n} vagues, vaisseaux au coût de construction.",
@@ -8610,6 +8721,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.better": "marche mieux qu'avant",
     "news.kindHint.fix": "un bug corrigé",
     "dsync.took": " · {secs} s, dont réseau {net} s · {size}",
+    "dsync.phases": ". Sur l'appareil : lecture {read}, écriture {write}, empreintes {hash}, chiffrement {crypto}, fusion {merge} ; étape la plus longue {longest} ({worst})",
+    "dsync.ph.read": "lecture",
+    "dsync.ph.write": "écriture",
+    "dsync.ph.hash": "empreintes",
+    "dsync.ph.crypto": "chiffrement",
+    "dsync.ph.merge": "fusion",
+    "dsync.boot": ". À l'ouverture : {n} données reçues jointes en {ms}, étape la plus longue {longest}",
     "dsync.accounts": "Univers",
     "dsync.accountsPick": "Choisis les univers qui passent à tes autres appareils. Ceux désactivés restent seulement ici.",
     "dsync.accountsHint": "Le choix vaut sur tous les appareils. Un univers désactivé ne passe plus, mais aucune donnée n’est supprimée. Celui que tu ouvres pour la première fois s’ajoute tout seul.",
@@ -9628,7 +9746,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · ohne Kosten",
     "orion.freeHint": "das Lithium zurück deckt die Kosten",
     "orion.unitX": "MSU pro Lithium",
-    "orion.maxShort": "/ {v} max",
     "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} (der beste im Scanner gesehene Typ; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
     "orion.blindHint": "Wert noch nicht geschätzt: Die Karte gibt nur Schiffe und Future hat noch keine Einlösung dieses Typs gesehen. Löse eine ein, dann kommt die Schätzung aus dem, was du wirklich erhältst.",
     "orion.paidHint": "Schätzung aus deinen Einlösungen dieses Typs: {n} Wellen, Schiffe zu Baukosten.",
@@ -10157,6 +10274,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kindHint.better": "funktioniert besser als vorher",
     "news.kindHint.fix": "ein Fehler, der weg ist",
     "dsync.took": " · {secs} s, davon Netz {net} s · {size}",
+    "dsync.phases": ". Auf dem Gerät: Lesen {read}, Schreiben {write}, Prüfsummen {hash}, Verschlüsselung {crypto}, Zusammenführen {merge}; längster Schritt {longest} ({worst})",
+    "dsync.ph.read": "Lesen",
+    "dsync.ph.write": "Schreiben",
+    "dsync.ph.hash": "Prüfsummen",
+    "dsync.ph.crypto": "Verschlüsselung",
+    "dsync.ph.merge": "Zusammenführen",
+    "dsync.boot": ". Beim Öffnen: {n} empfangene Daten in {ms} zusammengeführt, längster Schritt {longest}",
     "dsync.accounts": "Universen",
     "dsync.accountsPick": "Wähle, welche Universen auf deine anderen Geräte gehen. Ausgeschaltete bleiben nur hier.",
     "dsync.accountsHint": "Die Wahl gilt auf allen Geräten. Ein ausgeschaltetes Universum geht nicht mehr hinüber, aber keine Daten werden gelöscht. Eines, das du zum ersten Mal öffnest, kommt von selbst dazu.",
@@ -11232,9 +11356,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return { marks: { ...m, players }, added, notes: notes2, differ };
   }
   function notePlayer(m, id, note) {
-    const mark = m.players[String(id)];
-    if (!mark) return m;
-    const next = { ...mark };
+    const mark2 = m.players[String(id)];
+    if (!mark2) return m;
+    const next = { ...mark2 };
     const text = note.trim().slice(0, NOTE_MAX);
     if (text) next.note = text;
     else delete next.note;
@@ -11244,11 +11368,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     let next = null;
     for (const [id, name] of seen2) {
       if (!id || !name) continue;
-      const mark = (next ?? m).players[String(id)];
+      const mark2 = (next ?? m).players[String(id)];
       const recentAt = (next ?? m).recent.findIndex((r) => r.id === id && r.name !== name);
-      if (mark && mark.name !== name) {
+      if (mark2 && mark2.name !== name) {
         next ?? (next = { ...m, players: { ...m.players }, recent: [...m.recent] });
-        next.players[String(id)] = { ...mark, name };
+        next.players[String(id)] = { ...mark2, name };
       }
       if (recentAt >= 0) {
         next ?? (next = { ...m, players: { ...m.players }, recent: [...m.recent] });
@@ -12981,13 +13105,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const where = h(doc, "span", "where");
       where.append(coordsButton(doc, t, p.coords, p.fresh));
       if (isHome) {
-        const mark = icon(doc, "home", 12, "home");
-        mark.setAttribute("role", "img");
-        mark.setAttribute("aria-label", t("marks.home"));
+        const mark2 = icon(doc, "home", 12, "home");
+        mark2.setAttribute("role", "img");
+        mark2.setAttribute("aria-label", t("marks.home"));
         const tip = doc.createElementNS("http://www.w3.org/2000/svg", "title");
         tip.textContent = t("marks.home");
-        mark.append(tip);
-        where.append(mark);
+        mark2.append(tip);
+        where.append(mark2);
       }
       const pn = h(doc, "span", "pn", p.name);
       pn.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
@@ -13850,7 +13974,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
 .och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
-.otypes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(90px, 200px) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
+.otypes { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(120px, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
 .otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .otypes .oc { color: var(--muted); white-space: nowrap; }
 .otypes .obar { display: flex; align-items: center; gap: 8px; }
@@ -14078,11 +14202,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       for (const r of types) {
         const n = balance(r.x);
         const bar = h2("span", "obar");
-        const track = h2("span");
+        const track2 = h2("span");
         const fill = h2("i");
         fill.style.width = `${Math.max(2, Math.round(rate(r.x) / top2 * 100))}%`;
-        track.append(fill);
-        bar.append(track, h2("b", "", `×${times(r.x, locale)}`));
+        track2.append(fill);
+        bar.append(track2, h2("b", "", `×${times(r.x, locale)}`));
         bar.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
         list.append(h2("span", "on", r.name), h2("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar, h2("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
       }
@@ -14623,8 +14747,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (row3.classList.contains("partnerInfo")) continue;
       const arrival = Number(row3.dataset.arrivalTime) * 1e3 - offset;
       if (!(arrival > 0)) continue;
-      const mark = row3.querySelector("td.countDown");
-      const tone = mark?.querySelector(".hostile, .friendly, .neutral") ?? mark;
+      const mark2 = row3.querySelector("td.countDown");
+      const tone = mark2?.querySelector(".hostile, .friendly, .neutral") ?? mark2;
       const side = tone?.classList.contains("hostile") ? "hostile" : tone?.classList.contains("friendly") ? "own" : "neutral";
       const id = Number(row3.id.replace("eventRow-", "")) || void 0;
       out.push({
@@ -16355,7 +16479,7 @@ td.spark-cell { width: 90px; }
   .hero-top > .hero-part { padding-left: 16px; }
   .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
 }
-@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
+@container (max-width: 640px) { .chart:not(.dense) .lbl { font-size: 10px; } .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }
 `;
@@ -16526,7 +16650,7 @@ td.spark-cell { width: 90px; }
     const showShared = store.get(SPY_SHARED_KEY, true);
     const tool = simTool(store.get(SIM_KEY, "osims"));
     const hl = highlights(store.get(SPY_HIGHLIGHT_KEY, null));
-    const mark = (c, v, metric) => {
+    const mark2 = (c, v, metric) => {
       const tier = tierFor(v, hl[metric]);
       if (tier) {
         c.classList.remove("warm");
@@ -16702,9 +16826,9 @@ td.spark-cell { width: 90px; }
             large: Math.ceil(r.lootRes / cap(203)).toLocaleString(locale),
             small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale)
           });
-          return mark(c, r.lootRes, "loot");
+          return mark2(c, r.lootRes, "loot");
         },
-        fleet: () => mark(value(e.fleetValue, t("msg.spy.fleet")), e.fleetValue, "fleet"),
+        fleet: () => mark2(value(e.fleetValue, t("msg.spy.fleet")), e.fleetValue, "fleet"),
         def: () => value(e.defValue, t("msg.spy.def"))
       };
       const value = (v, label) => {
@@ -16731,12 +16855,12 @@ td.spark-cell { width: 90px; }
         if (raid?.going && raid.going > 1) sword.append(el10("span", "fut-sp-raidn", String(raid.going)));
         acts.append(sword);
       } else if (raidState) {
-        const mark2 = el10("span", `fut-sp-ib fut-sp-attack ${raidState}`);
-        mark2.title = raidText;
-        mark2.setAttribute("role", "img");
-        mark2.setAttribute("aria-label", raidText);
-        mark2.append(icon(doc, "sword", 14));
-        acts.append(mark2);
+        const mark3 = el10("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        mark3.title = raidText;
+        mark3.setAttribute("role", "img");
+        mark3.setAttribute("aria-label", raidText);
+        mark3.append(icon(doc, "sword", 14));
+        acts.append(mark3);
       }
       if (e.apiKey) {
         const key2 = e.apiKey;
@@ -17111,12 +17235,12 @@ td.spark-cell { width: 90px; }
       acts,
       /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
       depletion(n) {
-        const meter = h3(doc, "span", "fut-depl");
-        meter.title = t("msg.depletion", { n });
-        meter.setAttribute("role", "img");
-        meter.setAttribute("aria-label", meter.title);
-        for (let i = 1; i <= 3; i++) meter.append(h3(doc, "i", i <= n ? "on" : ""));
-        box.append(meter);
+        const meter2 = h3(doc, "span", "fut-depl");
+        meter2.title = t("msg.depletion", { n });
+        meter2.setAttribute("role", "img");
+        meter2.setAttribute("aria-label", meter2.title);
+        for (let i = 1; i <= 3; i++) meter2.append(h3(doc, "i", i <= n ? "on" : ""));
+        box.append(meter2);
       }
     };
   }
@@ -19343,8 +19467,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     box.dataset.section = section3;
     box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
     const head = el6(doc, "summary", "fut-frulehead");
-    const mark = el6(doc, "span", "fut-fruleico");
-    mark.innerHTML = iconSvg(section3, 18);
+    const mark2 = el6(doc, "span", "fut-fruleico");
+    mark2.innerHTML = iconSvg(section3, 18);
     const inner = el6(doc, "div", "fut-frulebody");
     const copy = el6(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
     copy.type = "button";
@@ -19369,7 +19493,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       p.scrollIntoView?.({ block: "nearest" });
       if (e.detail === 0) p.querySelector("button")?.focus();
     });
-    head.append(iconEl(doc), mark, el6(doc, "h5", "", title), ruleBadge(o, section3), copy);
+    head.append(iconEl(doc), mark2, el6(doc, "h5", "", title), ruleBadge(o, section3), copy);
     inner.append(el6(doc, "p", "fut-fnote", hint), ...fields);
     box.append(head, inner);
     return box;
@@ -21830,7 +21954,11 @@ input.field { width: 190px; }
         const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
         const size = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
         const took = state.took === void 0 ? "" : t("dsync.took", { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
-        const desc = state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t("dsync.lastNever");
+        const dur = (ms) => ms < 1e3 ? `${Math.round(ms)} ms` : `${secs(ms)} s`;
+        const ph = state.phases;
+        const phases = ph && !state.error ? t("dsync.phases", { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : "" }) : "";
+        const boot = state.boot && state.boot.n ? t("dsync.boot", { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : "";
+        const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
         rows.push(row3(t("dsync.last"), desc, last2));
         const leave = el10("span", "control");
         button3(leave, t("dsync.leaveBtn"), () => {
@@ -23499,9 +23627,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const v = el8(doc, "span", "fut-peek-v");
     v.append(icon(doc, "fleet", 12));
     if (moon) {
-      const mark = el8(doc, "span", "fut-peek-moonmark");
-      mark.innerHTML = MOON_MARK;
-      v.append(mark);
+      const mark2 = el8(doc, "span", "fut-peek-moonmark");
+      mark2.innerHTML = MOON_MARK;
+      v.append(mark2);
     }
     v.append(formatUnits(value, o.locale));
     peek.append(v);
@@ -23655,14 +23783,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   var PLAN_ICON = '<path d="M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"/><path d="M9 4.8h12v2.4H9zM9 10.8h12v2.4H9zM9 16.8h12v2.4H9z" opacity=".7"/>';
   var TIP_ID = "fut-plan-tip";
-  function planBadge(doc, mark, o, where) {
-    if (!mark) return null;
-    const b = el8(doc, "span", `fut-plan fut-plan-${mark.state}`);
-    b.textContent = String(mark.items.length);
+  function planBadge(doc, mark2, o, where) {
+    if (!mark2) return null;
+    const b = el8(doc, "span", `fut-plan fut-plan-${mark2.state}`);
+    b.textContent = String(mark2.items.length);
     b.tabIndex = 0;
     b.setAttribute("role", "button");
-    b.setAttribute("aria-label", `${o.t("plan.title")}: ${where.name} [${where.coords}] · ${mark.items.join(", ")}`);
-    const show3 = () => showPlanTip(doc, b, mark, o, where);
+    b.setAttribute("aria-label", `${o.t("plan.title")}: ${where.name} [${where.coords}] · ${mark2.items.join(", ")}`);
+    const show3 = () => showPlanTip(doc, b, mark2, o, where);
     const hide = () => doc.getElementById(TIP_ID)?.remove();
     b.addEventListener("mouseenter", show3);
     b.addEventListener("focus", show3);
@@ -23681,9 +23809,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     });
     return b;
   }
-  function showPlanTip(doc, anchor, mark, o, where) {
+  function showPlanTip(doc, anchor, mark2, o, where) {
     doc.getElementById(TIP_ID)?.remove();
-    const tip = el8(doc, "div", `fut-plan-tip fut-plan-${mark.state}`);
+    const tip = el8(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
     const head = el8(doc, "div", "fut-pt-head");
@@ -23692,7 +23820,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
     title.append(doc.createTextNode(o.t("plan.title")));
     const list = el8(doc, "ul", "fut-pt-items");
-    for (const i of mark.items) list.append(el8(doc, "li", "", i));
+    for (const i of mark2.items) list.append(el8(doc, "li", "", i));
     const time = (ms) => new Date(ms).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" });
     const resRow = (r) => {
       const row3 = el8(doc, "div", "fut-pt-res");
@@ -23707,17 +23835,17 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     };
     const status = el8(doc, "div", "fut-pt-status");
     const say = (text) => status.append(el8(doc, "div", "fut-pt-say", text));
-    const sent = mark.pending.metal + mark.pending.crystal + mark.pending.deuterium > 0;
-    const sentText = mark.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark.pending.arriveAt) }) : o.t("plan.sentArrived");
-    if (mark.state === "ready") say(o.t("plan.readyHere"));
-    else if (mark.state === "unknown") say(o.t("plan.unknownHere"));
-    else if (mark.state === "missing") {
+    const sent = mark2.pending.metal + mark2.pending.crystal + mark2.pending.deuterium > 0;
+    const sentText = mark2.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark2.pending.arriveAt) }) : o.t("plan.sentArrived");
+    if (mark2.state === "ready") say(o.t("plan.readyHere"));
+    else if (mark2.state === "unknown") say(o.t("plan.unknownHere"));
+    else if (mark2.state === "missing") {
       say(o.t("plan.missingHere"));
-      status.append(resRow(mark.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
+      status.append(resRow(mark2.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
     }
-    if (mark.state !== "ready" && mark.state !== "unknown" && sent) {
+    if (mark2.state !== "ready" && mark2.state !== "unknown" && sent) {
       const line = el8(doc, "div", "fut-pt-say fut-pt-sent", sentText);
-      status.append(line, resRow(mark.pending));
+      status.append(line, resRow(mark2.pending));
     }
     tip.append(head, title, list, status);
     doc.body.append(tip);
@@ -23900,9 +24028,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     groups.forEach((own, i) => {
       if (!own.length) return;
       if (i === 1) {
-        const mark = el8(doc, "span", "fut-fl-moon");
-        mark.innerHTML = MOON_MARK;
-        line.append(mark);
+        const mark2 = el8(doc, "span", "fut-fl-moon");
+        mark2.innerHTML = MOON_MARK;
+        line.append(mark2);
         lines.push(o.t("flights.moon"));
       }
       for (const f of [...own].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
@@ -25121,14 +25249,14 @@ td.pos { color: var(--ok); }
       value.append(h4("small", "", `/${t("dash.dayShort")}`));
       if (gainHour > 0) value.append(h4("small", "next", `→ +${fmt(gainHour * 24)}`));
       top.append(name, value);
-      const track = h4("div", "track");
-      track.setAttribute("role", "img");
+      const track2 = h4("div", "track");
+      track2.setAttribute("role", "img");
       const here = cellOf(perHour * 24);
       const ghost = gainHour > 0 ? cellOf((perHour + gainHour) * 24) : -1;
-      track.setAttribute("aria-label", `${label}: +${fmt(perHour * 24)}/${t("dash.dayShort")}`);
-      if (gainHour > 0) track.title = t("dash.nextRung", { value: `+${fmt(gainHour * 24)}` });
-      for (let i = 0; i < CELLS; i++) track.append(h4("i", i < here ? "f" : i === here ? "me" : i === ghost && ghost > here ? "gh" : ""));
-      line.append(top, track);
+      track2.setAttribute("aria-label", `${label}: +${fmt(perHour * 24)}/${t("dash.dayShort")}`);
+      if (gainHour > 0) track2.title = t("dash.nextRung", { value: `+${fmt(gainHour * 24)}` });
+      for (let i = 0; i < CELLS; i++) track2.append(h4("i", i < here ? "f" : i === here ? "me" : i === ghost && ghost > here ? "gh" : ""));
+      line.append(top, track2);
       prod.append(line);
     };
     bar(t("res.metal"), sum.perHour.metal, nextGain?.metal ?? 0, "m");
@@ -26127,8 +26255,8 @@ td.pos { color: var(--ok); }
       const n = Number((tr.querySelector("td.value")?.textContent ?? "").replace(/\D/g, "")) || 0;
       if (id && n) ships[String(id)] = (ships[String(id)] ?? 0) + n;
     }
-    const mark = row3.querySelector(".countDown span")?.className ?? "";
-    const side = /friendly/.test(mark) ? "own" : /hostile/.test(mark) ? "hostile" : "neutral";
+    const mark2 = row3.querySelector(".countDown span")?.className ?? "";
+    const side = /friendly/.test(mark2) ? "own" : /hostile/.test(mark2) ? "hostile" : "neutral";
     return { origin, destination, ships, cargo: parseFleetTooltip(html, doc).cargo, side, destMoon: !!row3.querySelector(".destFleet figure.moon") };
   }
   function rowSimLink(o, row3) {
@@ -27477,10 +27605,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.navigate(repeatUrl(o.href, source, { mode: "plan", first: source, dest: target }));
     };
     const sentMark = (p) => {
-      const mark = h5("span", "sent");
-      mark.append(icon(doc, "fleet", 12));
-      mark.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
-      return mark;
+      const mark2 = h5("span", "sent");
+      mark2.append(icon(doc, "fleet", 12));
+      mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
+      return mark2;
     };
     const copyTargets = (bodyId) => {
       const moon = o.entries.some((e) => e.moonId === bodyId) || byId.get(bodyId)?.type === "moon";
@@ -27590,9 +27718,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         caret.setAttribute("aria-expanded", String(open2));
         caret.title = t(open2 ? "plan.collapse" : "plan.expand");
         caret.setAttribute("aria-label", caret.title);
-        const mark = icon(doc, "chevron", 13);
-        if (open2) mark.style.transform = "rotate(180deg)";
-        caret.append(mark);
+        const mark2 = icon(doc, "chevron", 13);
+        if (open2) mark2.style.transform = "rotate(180deg)";
+        caret.append(mark2);
         caret.addEventListener("click", () => {
           if (open2) opened.delete(bodyId);
           else opened.add(bodyId);
@@ -28095,7 +28223,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const m = valueMix(b.stats);
         return m.metal + m.crystal + m.deuterium + m.ships;
       }));
-      const losses = lossScale(chart, chartCard, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.lost"));
+      const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.lost"));
       for (const b of buckets) {
         const m = valueMix(b.stats);
         const tot = m.metal + m.crystal + m.deuterium + m.ships;
@@ -28123,6 +28251,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chart.append(col);
       }
       chartCard.append(chart);
+      if (losses.legend) chartCard.append(losses.legend);
       out.push(chartCard);
       const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
       const fs = picked2 ? picked2.stats : s;
@@ -28150,12 +28279,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const list = h6("div", "outs");
       for (const k of rows) {
         const n = fs.outcomes[k] ?? 0;
-        const track = h6("span", "track");
+        const track2 = h6("span", "track");
         const fill = h6("i");
         fill.style.width = `${n / top1 * 100}%`;
         fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
-        track.append(fill);
-        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", pct(n / total2)));
+        track2.append(fill);
+        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track2, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", pct(n / total2)));
       }
       if (rows.length) outs.append(list);
       const sizes = sizeLine(fs.sizes);
@@ -28294,7 +28423,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const chart = h6("div", `chart${buckets.length > 14 ? " dense" : ""}`);
       chart.style.setProperty("--n", String(buckets.length));
       const max = Math.max(1, ...buckets.map((b) => msu(b.stats.res)));
-      const losses = lossScale(chart, chartCard, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.raidLost"));
+      const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.raidLost"));
       for (const b of buckets) {
         const tot = msu(b.stats.res);
         const busy = b.stats.count || tot;
@@ -28323,6 +28452,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chart.append(col);
       }
       chartCard.append(chart);
+      if (losses.legend) chartCard.append(losses.legend);
       out.push(chartCard);
       const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
       const span = picked2 ? entries.filter((e) => e.at >= picked2.start && e.at < picked2.start + (single ? 36e5 : 864e5)) : entries;
@@ -28338,12 +28468,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const [g, sys] = x.coords.split(":");
         const link = h6("a", "o-l", `[${x.coords}]`);
         link.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${sys}`;
-        const track = h6("span", "track");
+        const track2 = h6("span", "track");
         const fill = h6("i");
         fill.style.width = `${x.msu / best * 100}%`;
         fill.style.background = "var(--m)";
-        track.append(fill);
-        list.append(link, track, h6("span", "o-n", `×${x.count.toLocaleString(locale)}`), h6("span", "o-p", `${fmt(x.msu)} MSU`));
+        track2.append(fill);
+        list.append(link, track2, h6("span", "o-n", `×${x.count.toLocaleString(locale)}`), h6("span", "o-p", `${fmt(x.msu)} MSU`));
       }
       if (targets.length) targetsCard.append(list);
       const lostCard = h6("div", "card");
@@ -28686,9 +28816,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     doc.addEventListener("keydown", keyHandler4, true);
     draw();
   }
-  function lossScale(chart, card, lost, maxUp, word) {
+  function lossScale(chart, lost, maxUp, word) {
     const maxDown = Math.max(0, ...lost);
-    if (!maxDown) return () => [];
+    if (!maxDown) return Object.assign(() => [], { legend: null });
     const up = maxUp > 0 ? maxUp / (maxUp + maxDown) : 0.15;
     chart.classList.add("signed");
     chart.style.setProperty("--up", up.toFixed(3));
@@ -28698,8 +28828,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const sw = document.createElement("i");
     sw.style.background = CHART_COLORS.down;
     legend.append(sw, `${word} (MSU)`);
-    card.append(legend);
-    return (value) => {
+    return Object.assign((value) => {
       const box = document.createElement("span");
       box.className = "loss";
       if (value > 0) {
@@ -28708,7 +28837,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         box.append(bar);
       }
       return [box];
-    };
+    }, { legend });
   }
 
   // src/data/highscore.ts
@@ -29342,10 +29471,9 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
 .fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
 .fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
-.fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
 .fut-or-meter { --g: var(--mute); display: inline-flex; align-self: center; width: 72px; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
 .fut-or-meter i { display: block; height: 100%; background: var(--g); }
-.fut-or-capbar { display: flex; height: 6px; margin-top: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
+.fut-or-capbar { display: inline-flex; align-self: center; width: 72px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--tile); overflow: hidden; }
 .fut-or-capbar i { display: block; height: 100%; }
 .fut-or-capbar .held { background: var(--mute); } .fut-or-capbar .free { background: var(--ok); } .fut-or-capbar .neg { background: var(--neg); }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
@@ -29684,16 +29812,14 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
             const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
             const hint = t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
             const g2 = grades.of(p.index);
-            const meter = h7(doc, "span", `fut-or-meter${g2 ? ` fut-or-g-${g2.grade}` : ""}`);
+            const meter2 = h7(doc, "span", `fut-or-meter${g2 ? ` fut-or-g-${g2.grade}` : ""}`);
             const fill = h7(doc, "i");
             fill.style.width = `${Math.max(2, Math.min(100, Math.round(p.index / best.x * 100)))}%`;
-            meter.append(fill);
-            meter.setAttribute("role", "img");
-            meter.setAttribute("aria-label", hint);
-            meter.title = hint;
-            const x = h7(doc, "span", "fut-or-max", t("orion.maxShort", { v: ratio(best.x) }));
-            x.title = hint;
-            val.append(x, h7(doc, "small", "", t("orion.unitX")), meter);
+            meter2.append(fill);
+            meter2.setAttribute("role", "img");
+            meter2.setAttribute("aria-label", hint);
+            meter2.title = hint;
+            val.append(h7(doc, "small", "", t("orion.unitX")), meter2);
           } else val.append(h7(doc, "small", "", t("orion.unitX")));
         }
         const g = whole.cost && !blind ? p.free ? { grade: "S", better: 0 } : grades.of(p.index) : null;
@@ -29965,12 +30091,13 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         });
         x.title = hint;
         kline.append(x);
+        return x;
       };
-      if (scans) k(scans.count ? "ok" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
-      k(`main ${free < 0 ? "neg" : "ok"}`, "orion.lnFree", { v: fmt(free) }, `${t("orion.kFree")}: ${t("orion.kFreeSub")}`);
+      if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
+      const freeK = k(`main ${free < 0 ? "neg" : "ok"}`, "orion.lnFree", { v: fmt(free) }, `${t("orion.kFree")}: ${t("orion.kFreeSub")}`);
       const one = sorted.length === 1 ? "One" : "";
       if (sorted.length) k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
-      k("", Number.isFinite(l.cap) ? "orion.lnBarCap" : "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      const stock2 = sorted.length || !Number.isFinite(l.cap) ? k("", Number.isFinite(l.cap) ? "orion.lnBarCap" : "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar")) : freeK;
       const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
       if (scanner && learnt < LEARN_GRADE) k("", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
       box.append(kline);
@@ -29987,7 +30114,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         bar.setAttribute("role", "img");
         bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
         bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
-        box.append(bar);
+        stock2.append(bar);
       }
       const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
@@ -30118,6 +30245,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
+    opened2.kv = markWrites(opened2.kv);
     await applyInbox(opened2.kv, BOOT_BUDGET).catch((e) => recordError("sync.inbox", e));
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);

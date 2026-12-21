@@ -360,7 +360,7 @@ export function openJournal(o: JournalOptions): void {
     const chart = h('div', `chart${buckets.length > 14 ? ' dense' : ''}`);
     chart.style.setProperty('--n', String(buckets.length));
     const max = Math.max(1, ...buckets.map((b) => { const m = valueMix(b.stats); return m.metal + m.crystal + m.deuterium + m.ships; }));
-    const losses = lossScale(chart, chartCard, buckets.map((b) => msu(b.stats.lostValue)), max, t('exp.lost'));
+    const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t('exp.lost'));
     for (const b of buckets) {
       const m = valueMix(b.stats);
       const tot = m.metal + m.crystal + m.deuterium + m.ships;
@@ -389,6 +389,7 @@ export function openJournal(o: JournalOptions): void {
       chart.append(col);
     }
     chartCard.append(chart);
+    if (losses.legend) chartCard.append(losses.legend);
     out.push(chartCard);
 
     // Outcomes and ships: of the column picked, or of the whole period.
@@ -576,7 +577,7 @@ export function openJournal(o: JournalOptions): void {
     const chart = h('div', `chart${buckets.length > 14 ? ' dense' : ''}`);
     chart.style.setProperty('--n', String(buckets.length));
     const max = Math.max(1, ...buckets.map((b) => msu(b.stats.res)));
-    const losses = lossScale(chart, chartCard, buckets.map((b) => msu(b.stats.lostValue)), max, t('exp.raidLost'));
+    const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t('exp.raidLost'));
     for (const b of buckets) {
       const tot = msu(b.stats.res);
       const busy = b.stats.count || tot;
@@ -605,6 +606,7 @@ export function openJournal(o: JournalOptions): void {
       chart.append(col);
     }
     chartCard.append(chart);
+    if (losses.legend) chartCard.append(losses.legend);
     out.push(chartCard);
 
     // Targets and losses: of the column picked, or of the whole period.
@@ -1004,9 +1006,11 @@ export function openJournal(o: JournalOptions): void {
  * so a day at a loss never looks like a gain. Nothing below the line when nothing was lost in the period.
  * The bar for one column, from its loss in MSU.
  */
-function lossScale(chart: HTMLElement, card: HTMLElement, lost: number[], maxUp: number, word: string): (msu: number) => HTMLElement[] {
+/** The column's part below the line, and the key to it (null without losses), to go under the chart. */
+type Losses = ((msu: number) => HTMLElement[]) & { legend: HTMLElement | null };
+function lossScale(chart: HTMLElement, lost: number[], maxUp: number, word: string): Losses {
   const maxDown = Math.max(0, ...lost);
-  if (!maxDown) return () => [];
+  if (!maxDown) return Object.assign(() => [], { legend: null });
   // One scale for both sides, so a loss reads as large as it was; only losses: a strip above for the totals.
   const up = maxUp > 0 ? maxUp / (maxUp + maxDown) : 0.15;
   chart.classList.add('signed');
@@ -1017,8 +1021,8 @@ function lossScale(chart: HTMLElement, card: HTMLElement, lost: number[], maxUp:
   const sw = document.createElement('i');
   sw.style.background = CHART_COLORS.down;
   legend.append(sw, `${word} (MSU)`);
-  card.append(legend);
-  return (value) => {
+  // Under the bars: a key to them, not a subtitle.
+  return Object.assign((value: number) => {
     const box = document.createElement('span');
     box.className = 'loss';
     if (value > 0) {
@@ -1027,5 +1031,5 @@ function lossScale(chart: HTMLElement, card: HTMLElement, lost: number[], maxUp:
       box.append(bar);
     }
     return [box];
-  };
+  }, { legend });
 }
