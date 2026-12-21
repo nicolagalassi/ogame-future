@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.30.1
+// @version      1.30.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -17486,6 +17486,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     return svg2;
   }
   var TOUCH_ID = "fut-touchbar";
+  var TOUCH_NOTE = "fut-tnote";
   var SEND = { fleet1: "#continueToFleet2", fleet2: "#sendFleet" };
   function touchWanted(doc, store) {
     const mode = store.get(TOUCH_KEY, "auto");
@@ -17530,24 +17531,24 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} .send:active { background: var(--accent-hi); color: var(--on-accent); }
 #${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
 .fut-touch-pad { height: 72px; }
-#${TOUCH_ID} .note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint("shade", 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${TOUCH_ID} .note .q { flex: 1 1 200px; }
-#${TOUCH_ID} .note .q b, #${TOUCH_ID} .note .q .l { display: block; }
-#${TOUCH_ID} .note .q .l { font-weight: 400; color: var(--text-2); }
-#${TOUCH_ID} .note button { width: auto; height: 38px; padding: 0 16px; }
-#${TOUCH_ID} .note button.yes { background: var(--accent); color: var(--on-accent); }
+#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
+#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
+#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
 `;
   var notes = /* @__PURE__ */ new WeakMap();
   function setTouchNote(doc, node) {
-    doc.getElementById(TOUCH_ID)?.querySelector(":scope > .note")?.remove();
+    doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
     if (!node) {
       notes.delete(doc);
       return !!doc.getElementById(TOUCH_ID);
     }
     const bar = doc.getElementById(TOUCH_ID);
     if (!bar) return false;
-    node.classList.add("note");
+    node.classList.add(TOUCH_NOTE);
     notes.set(doc, node);
     bar.append(node);
     return true;
@@ -21139,7 +21140,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function closeInvite(doc) {
     const host = doc.getElementById(INVITE_ID);
-    if (host?.classList.contains("note")) setTouchNote(doc, null);
+    if (host?.classList.contains(TOUCH_NOTE)) setTouchNote(doc, null);
     host?.remove();
   }
   var INVITE_CSS = `${CARD_CSS}

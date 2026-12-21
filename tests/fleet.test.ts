@@ -1535,8 +1535,10 @@ describe('speed question on a phone', () => {
     await Promise.resolve();
     doc.getElementById('speedPercentage')!.click();
     await new Promise((r) => setTimeout(r, 5));
-    const note = doc.querySelector<HTMLElement>('#fut-touchbar > .note')!;
+    const note = doc.querySelector<HTMLElement>('#fut-touchbar > .fut-tnote')!;
     expect(note.querySelector('.q')?.textContent).toContain('40');
+    // Never the game's own class «note» (#396): its rule puts it position: fixed at 80% of the page, under the bar's keys.
+    expect(doc.querySelectorAll('.note')).toHaveLength(0);
     expect(doc.querySelector<HTMLElement>('#fleet2 .fut-faskbar')!.hidden).toBe(true);
     note.querySelector<HTMLButtonElement>('button.yes')!.click();
     expect(note.querySelector('.q')?.textContent).toContain('fleet.speedAsk.done');
