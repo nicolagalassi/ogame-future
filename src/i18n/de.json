@@ -1519,5 +1519,10 @@
   "news.unseen": "Neues zu lesen",
   "news.kind.new": "Neu",
   "news.kind.better": "Verbessert",
-  "news.kind.fix": "Behoben"
+  "news.kind.fix": "Behoben",
+  "news.current": "deine Version",
+  "news.kindHint.new": "eine neue Funktion",
+  "news.kindHint.better": "funktioniert besser als vorher",
+  "news.kindHint.fix": "ein Fehler, der weg ist",
+  "dsync.took": " · {secs} s, davon Netz {net} s · {size}"
 }

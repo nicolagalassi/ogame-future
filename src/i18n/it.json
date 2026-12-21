@@ -1519,5 +1519,10 @@
   "news.unseen": "Novità da leggere",
   "news.kind.new": "Nuovo",
   "news.kind.better": "Migliorato",
-  "news.kind.fix": "Corretto"
+  "news.kind.fix": "Corretto",
+  "news.current": "la tua versione",
+  "news.kindHint.new": "una funzione in più",
+  "news.kindHint.better": "funziona meglio di prima",
+  "news.kindHint.fix": "un errore che non c'è più",
+  "dsync.took": " · {secs} s, di cui rete {net} s · {size}"
 }

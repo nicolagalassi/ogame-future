@@ -108,6 +108,9 @@ export const GAME_MISSION_TONES: Record<number, string> = {
   1: '#EF5F5F', 2: '#EF5F5F', 3: MISSION_TONES.transport, 4: MISSION_TONES.deploy, 5: '#E08A4A', 6: '#C3A8F5',
   7: '#5AE8EA', 8: '#3FCF6E', 9: '#FF6A4D', 10: '#97B0C3', 14: '#E86FC0', 15: MISSION_TONES.expedition, 16: MISSION_TONES.fleetsave, 17: '#7EACB5', 18: '#7EACB5',
 };
+/** The three kinds of change in the inbox's «Future» tab (modules/news): green what is new, blue what got better,
+ * violet what was fixed (orange would read as a warning). */
+export const NEWS_TONES = { new: STATE_COLORS.ok, better: MISSION_TONES.expedition, fix: MISSION_TONES.fleetsave };
 /** `--tone` for each kind, on the elements `sel(kind)` picks. */
 export const toneRules = (sel: (kind: keyof typeof MISSION_TONES) => string): string =>
   (Object.keys(MISSION_TONES) as (keyof typeof MISSION_TONES)[]).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join('\n');

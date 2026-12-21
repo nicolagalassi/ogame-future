@@ -108,7 +108,7 @@ export interface SettingsOptions {
   };
   /** Sync between the player's devices (data/device-sync); without it no section. */
   sync?: {
-    state: () => { code: string; ok?: number; error?: string; sent?: number; got?: number } | null;
+    state: () => { code: string; ok?: number; error?: string; sent?: number; got?: number; took?: number; net?: number; bytes?: number } | null;
     start: () => Promise<SyncResult>;
     join: (code: string) => Promise<SyncResult>;
     now: () => Promise<SyncResult>;
@@ -692,7 +692,10 @@ export function openSettings(o: SettingsOptions): void {
       const last = el('span', 'control');
       button(last, t('dsync.nowBtn'), () => run(sy.now));
       const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-      const desc = state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) : t('dsync.lastNever');
+      const secs = (ms: number) => (ms / 1000).toLocaleString(uiLang, { maximumFractionDigits: 1 });
+      const size = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
+      const took = state.took === undefined ? '' : t('dsync.took', { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
+      const desc = state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t('dsync.lastNever');
       rows.push(row(t('dsync.last'), desc, last));
       const leave = el('span', 'control');
       button(leave, t('dsync.leaveBtn'), () => {
