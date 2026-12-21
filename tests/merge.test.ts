@@ -140,6 +140,10 @@ describe('mergeStored', () => {
   it('merges the statistics keys and lets any other key take the incoming value', () => {
     expect(mergeStored(`${ns}:orion.mult`, { a: 1 }, { b: 2 })).toEqual({ a: 1, b: 2 });
     expect(mergeStored(`${ns}:orion.ignored`, { x: true }, { y: true })).toEqual({ x: true, y: true });
+    // Scanner offers for the rarity: each once, when it was first seen, whichever copy comes in.
+    const offers = mergeStored(`${ns}:orion.offers`, { a: ['A', 5], b: ['B', 9] }, { b: ['B', 7], c: ['C', 8] });
+    expect(offers).toEqual({ a: ['A', 5], b: ['B', 7], c: ['C', 8] });
+    expect(mergeStored(`${ns}:orion.offers`, { b: ['B', 7], c: ['C', 8] }, { a: ['A', 5], b: ['B', 9] })).toEqual(offers);
     expect(mergeStored(`${ns}:fleet.settings`, { a: 1 }, { a: 2 })).toEqual({ a: 2 });
     expect(mergeStored('not-future', { a: 1 }, 5)).toBe(5);
     // Nothing here yet, or a value of the wrong shape: the one with records stands.

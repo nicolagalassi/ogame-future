@@ -6,15 +6,16 @@
  *
  * The cards carry no type id, only the name in the server's language: a type is found by its exact name
  * (spaces and case aside), so "Incontro alieno" is not "Incontro alieno piccolo". All the Italian names
- * are the source's; the English ones are only those read on s808-en cards (2026-12-11). An unknown
- * name, a renamed mission or another language gives no rarity.
+ * are the source's; the English ones are only those read on s808-en cards (2026-12-11). These counts are
+ * only the start: the player's own scanner offers replace them as they come in (rarityModel), and a name
+ * the source does not know is learned the same way, in any language.
  */
 
 /** The tool the counts come from (a friend's, credited with a link on the Orion page: Nicola, 2026-12-11). */
 export const RARITY_SOURCE = { name: 'OGame Utilities', url: 'https://www.ogameutilities.it/Ogame-Orion/' } as const;
 
-export const OFFERS = 2_327;
-export const SCANS = 358;
+/** The offers the source counted (in 358 scans). */
+const SOURCE_OFFERS = 2_327;
 
 /** Offers per type, with its names: Italian first, then the English ones seen in game. */
 const TYPES: readonly [count: number, names: readonly string[]][] = [
@@ -45,34 +46,101 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
 ];
 
 const key = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
-const COUNTS = new Map(TYPES.flatMap(([count, names]) => names.map((n) => [key(n), count] as const)));
+/** A type's names (any language) → its row in TYPES. */
+const ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), String(i)] as const)));
 
-/**
- * Four levels, shown as pips on the cards instead of the bare odds (Nicola, 2026-12-11): 7 common types,
- * 11 uncommon, 4 rare, 2 very rare.
- */
+/** Four levels, shown as pips on the cards instead of the bare odds (Nicola, 2026-12-11). */
 export const RARITY_TIERS = ['common', 'uncommon', 'rare', 'veryRare'] as const;
 export type RarityTier = (typeof RARITY_TIERS)[number];
 
+/** How many pips of four a level fills: 1 common … 4 very rare. */
+export const pipsOf = (tier: RarityTier): number => RARITY_TIERS.indexOf(tier) + 1;
+
+// ---------- learned from the player's own scanner (Nicola, 2026-12-21) ----------
+
+/**
+ * The offers seen on the scanner, each once: «coords|name|level|cost» → [its type name, when first seen].
+ * The cards carry no id and are read again on every redraw: the key is what tells one offer from another.
+ */
+export type Offers = Record<string, [name: string, at: number]>;
+export const OFFERS_KEY = 'orion.offers';
+/**
+ * Offers to learn the odds: the source's own count is near 2,300. Counted in offers, not scans, since a scan
+ * shows more offers as the scanner level goes up. Below this the source's shares fill in what is missing.
+ */
+export const LEARN_OFFERS = 650;
+/** Only the latest offers count: the odds change with the scanner level. */
+export const OFFERS_WINDOW = 2_000;
+
+/** The offers on screen written down, each once; the oldest dropped past the window. Null when nothing is new. */
+export function noteOffers(offers: Offers, seen: readonly { key: string; name: string }[], now: number): Offers | null {
+  const add = seen.filter((o) => o.key && o.name && !offers[o.key]);
+  if (!add.length) return null;
+  return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, [o.name, now] as [string, number]])) });
+}
+
+/** The newest offers within the window. */
+function windowed(offers: Offers): Offers {
+  const all = Object.entries(offers);
+  if (all.length <= OFFERS_WINDOW) return offers;
+  return Object.fromEntries(all.sort((a, b) => b[1][1] - a[1][1] || (a[0] < b[0] ? -1 : 1)).slice(0, OFFERS_WINDOW));
+}
+
+/** Two devices' offers made one: each offer once, when it was first seen, the newest kept within the window. */
+export function mergeOffers(a: Offers, b: Offers): Offers {
+  const all: Offers = { ...a };
+  for (const [k, v] of Object.entries(b)) if (!all[k] || v[1] < all[k]![1]) all[k] = v;
+  return windowed(all);
+}
+
 export interface Rarity {
-  /** Offers of this type among those counted. */
+  /** Offers of this type the player saw. */
   count: number;
   /** About one offer in `oneIn` is of this type. */
   oneIn: number;
   tier: RarityTier;
 }
 
-/** By share of the offers: from 5% common, from 2% uncommon, from 0.5% rare, below that very rare. */
-export function tierOf(count: number): RarityTier {
-  const share = count / OFFERS;
-  return share >= 0.05 ? 'common' : share >= 0.02 ? 'uncommon' : share >= 0.005 ? 'rare' : 'veryRare';
+export interface RarityModel {
+  of(name: string): Rarity | null;
+  /** Offers of the player's counted (at most the window). */
+  own: number;
+  /** The source still fills in: fewer than LEARN_OFFERS of the player's. */
+  seeded: boolean;
 }
 
-/** How many pips of four a level fills: 1 common … 4 very rare. */
-export const pipsOf = (tier: RarityTier): number => RARITY_TIERS.indexOf(tier) + 1;
-
-/** The rarity of an anomaly type by its name on the card; null when the name is not a known type. */
-export function rarityOf(name: string): Rarity | null {
-  const count = COUNTS.get(key(name));
-  return count ? { count, oneIn: Math.round(OFFERS / count), tier: tierOf(count) } : null;
+/**
+ * Each type's share: the player's own offers, plus the source's shares for the offers still missing to
+ * LEARN_OFFERS. The levels have no fixed share: the types from the most offered down, the first half of the
+ * offers common, up to 80% uncommon, up to 95% rare, the rest very rare. Types offered alike share a level.
+ */
+export function rarityModel(offers: Offers): RarityModel {
+  const typeOf = (name: string) => ID.get(key(name)) ?? key(name);
+  const own = new Map<string, number>();
+  const list = Object.values(offers);
+  for (const [name] of list) own.set(typeOf(name), (own.get(typeOf(name)) ?? 0) + 1);
+  const fill = Math.max(0, LEARN_OFFERS - list.length);
+  const total = list.length + fill;
+  const eff = new Map(own);
+  if (fill) TYPES.forEach(([count], i) => eff.set(String(i), (eff.get(String(i)) ?? 0) + (count * fill) / SOURCE_OFFERS));
+  const tiers = new Map<string, RarityTier>();
+  let before = 0;
+  let last = -1;
+  let tier: RarityTier = 'common';
+  for (const [id, n] of [...eff].sort((a, b) => b[1] - a[1])) {
+    // Alike in count, alike in level: a single new offer does not split a tie across a boundary.
+    if (n !== last) tier = before < 0.5 * total ? 'common' : before < 0.8 * total ? 'uncommon' : before < 0.95 * total ? 'rare' : 'veryRare';
+    tiers.set(id, tier);
+    before += n;
+    last = n;
+  }
+  return {
+    own: list.length,
+    seeded: fill > 0,
+    of(name) {
+      const id = typeOf(name);
+      const n = eff.get(id);
+      return name.trim() && n ? { count: own.get(id) ?? 0, oneIn: Math.max(1, Math.round(total / n)), tier: tiers.get(id)! } : null;
+    },
+  };
 }
