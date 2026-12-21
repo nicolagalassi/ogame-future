@@ -1475,7 +1475,7 @@
   "touch.targets": "Ziele",
   "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
   "settings.section.sync": "Sync",
-  "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich, in den Universen, die du wählst: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+  "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
   "dsync.what": "Was synchronisiert wird",
   "dsync.create": "Neuer Code",
   "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
@@ -1527,14 +1527,15 @@
   "dsync.took": " · {secs} s, davon Netz {net} s · {size}",
   "dsync.accounts": "Universen",
   "dsync.accountsPick": "Wähle, welche Universen auf deine anderen Geräte gehen. Ausgeschaltete bleiben nur hier.",
-  "dsync.accountsHint": "Die Wahl gilt für alle Geräte. Ausgeschaltete bleiben, wo sie sind. Ein Universum, das du zum ersten Mal öffnest, kommt von selbst dazu.",
+  "dsync.accountsHint": "Die Wahl gilt auf allen Geräten. Ein ausgeschaltetes Universum geht nicht mehr hinüber, aber keine Daten werden gelöscht. Eines, das du zum ersten Mal öffnest, kommt von selbst dazu.",
   "dsync.accountOpen": "jetzt offen",
   "dsync.accountRecords": "Expeditionen und Raids: {n}",
-  "dsync.accountNone": "keine Expeditionen",
+  "dsync.accountNone": "keine Expeditionen oder Raids",
   "dsync.accountLast": "zuletzt aktiv {date}",
   "settings.dataAccounts": "Andere Universen auf diesem Gerät",
-  "settings.forgetHint": "Löscht alles, was Future hier von diesem Universum hat: Es wird nicht mehr synchronisiert, deine anderen Geräte behalten ihre Kopie.",
+  "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat. Deine anderen Geräte behalten ihre Kopie.",
   "settings.forgetDo": "Löschen",
   "settings.forgetYes": "Ja, löschen",
-  "settings.forgetDone": "{name}: {n} Daten von diesem Gerät gelöscht."
+  "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
+  "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar"
 }

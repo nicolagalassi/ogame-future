@@ -5184,7 +5184,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Bersagli",
     "movement.recallAt": "Rientro se la richiami adesso",
     "settings.section.sync": "Sincronizza",
-    "dsync.consent": "Tiene uguali i dati di Future sui tuoi dispositivi, negli universi che scegli: spedizioni, Orion, scanner, segni, piani e impostazioni.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
+    "dsync.consent": "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
     "dsync.what": "Cosa viene sincronizzato",
     "dsync.create": "Nuovo codice",
     "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
@@ -5236,16 +5236,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.took": " · {secs} s, di cui rete {net} s · {size}",
     "dsync.accounts": "Universi",
     "dsync.accountsPick": "Scegli quali universi passano agli altri dispositivi. Quelli spenti restano solo qui.",
-    "dsync.accountsHint": "Valgono per tutti i dispositivi. Quelli spenti restano dove sono. Un universo che apri per la prima volta si aggiunge da solo.",
+    "dsync.accountsHint": "La scelta vale su tutti i dispositivi. Un universo spento smette di passare, ma nessun dato viene cancellato. Quello che apri per la prima volta si aggiunge da solo.",
     "dsync.accountOpen": "aperto ora",
     "dsync.accountRecords": "spedizioni e raid: {n}",
-    "dsync.accountNone": "nessuna spedizione",
+    "dsync.accountNone": "nessuna spedizione né raid",
     "dsync.accountLast": "ultima attività {date}",
     "settings.dataAccounts": "Altri universi su questo dispositivo",
-    "settings.forgetHint": "Elimina tutto quello che Future tiene di questo universo qui: smette di sincronizzarsi e gli altri dispositivi tengono la loro copia.",
+    "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo. Gli altri dispositivi tengono la loro copia.",
     "settings.forgetDo": "Elimina",
     "settings.forgetYes": "Sì, elimina",
-    "settings.forgetDone": "{name}: eliminati {n} dati da questo dispositivo."
+    "settings.forgetDone": "{name} eliminato da questo dispositivo.",
+    "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera"
   };
 
   // src/i18n/en.json
@@ -6726,7 +6727,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Targets",
     "movement.recallAt": "Back home if recalled now",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Keeps Future's data the same on your devices, in the universes you choose: expeditions, Orion, scanner, marks, plans and settings.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
+    "dsync.consent": "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
     "dsync.what": "What is synced",
     "dsync.create": "New code",
     "dsync.createHint": "Make it here, then enter it on your other devices.",
@@ -6778,16 +6779,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.took": " · {secs} s, network {net} s · {size}",
     "dsync.accounts": "Universes",
     "dsync.accountsPick": "Choose which universes go to your other devices. Those turned off stay here only.",
-    "dsync.accountsHint": "They apply to every device. Those turned off stay where they are. A universe you open for the first time is added by itself.",
+    "dsync.accountsHint": "The choice applies on every device. A universe turned off stops going across, but no data is deleted. One you open for the first time is added by itself.",
     "dsync.accountOpen": "open now",
     "dsync.accountRecords": "expeditions and raids: {n}",
-    "dsync.accountNone": "no expeditions",
+    "dsync.accountNone": "no expeditions or raids",
     "dsync.accountLast": "last active {date}",
     "settings.dataAccounts": "Other universes on this device",
-    "settings.forgetHint": "Deletes everything Future keeps of this universe here: it stops syncing and your other devices keep their copy.",
+    "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device. Your other devices keep their copy.",
     "settings.forgetDo": "Delete",
     "settings.forgetYes": "Yes, delete",
-    "settings.forgetDone": "{name}: {n} items deleted from this device."
+    "settings.forgetDone": "{name} deleted from this device.",
+    "settings.forgetOnlyHere": "only on this device: cannot be recovered"
   };
 
   // src/i18n/fr.json
@@ -8268,7 +8270,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Cibles",
     "movement.recallAt": "Retour si rappelée maintenant",
     "settings.section.sync": "Synchro",
-    "dsync.consent": "Garde les données de Future identiques sur tes appareils, dans les univers que tu choisis : expéditions, Orion, scanner, marques, plans et réglages.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
+    "dsync.consent": "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
     "dsync.what": "Ce qui est synchronisé",
     "dsync.create": "Nouveau code",
     "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
@@ -8320,16 +8322,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.took": " · {secs} s, dont réseau {net} s · {size}",
     "dsync.accounts": "Univers",
     "dsync.accountsPick": "Choisis les univers qui passent à tes autres appareils. Ceux désactivés restent seulement ici.",
-    "dsync.accountsHint": "Ils valent pour tous les appareils. Ceux désactivés restent où ils sont. Un univers que tu ouvres pour la première fois s’ajoute tout seul.",
+    "dsync.accountsHint": "Le choix vaut sur tous les appareils. Un univers désactivé ne passe plus, mais aucune donnée n’est supprimée. Celui que tu ouvres pour la première fois s’ajoute tout seul.",
     "dsync.accountOpen": "ouvert maintenant",
     "dsync.accountRecords": "expéditions et raids : {n}",
-    "dsync.accountNone": "aucune expédition",
+    "dsync.accountNone": "aucune expédition ni raid",
     "dsync.accountLast": "dernière activité {date}",
     "settings.dataAccounts": "Autres univers sur cet appareil",
-    "settings.forgetHint": "Supprime tout ce que Future garde de cet univers ici : il n’est plus synchronisé et tes autres appareils gardent leur copie.",
+    "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil. Tes autres appareils gardent leur copie.",
     "settings.forgetDo": "Supprimer",
     "settings.forgetYes": "Oui, supprimer",
-    "settings.forgetDone": "{name} : {n} données supprimées de cet appareil."
+    "settings.forgetDone": "{name} supprimé de cet appareil.",
+    "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable"
   };
 
   // src/i18n/de.json
@@ -9810,7 +9813,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Ziele",
     "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich, in den Universen, die du wählst: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
     "dsync.what": "Was synchronisiert wird",
     "dsync.create": "Neuer Code",
     "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
@@ -9862,16 +9865,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "dsync.took": " · {secs} s, davon Netz {net} s · {size}",
     "dsync.accounts": "Universen",
     "dsync.accountsPick": "Wähle, welche Universen auf deine anderen Geräte gehen. Ausgeschaltete bleiben nur hier.",
-    "dsync.accountsHint": "Die Wahl gilt für alle Geräte. Ausgeschaltete bleiben, wo sie sind. Ein Universum, das du zum ersten Mal öffnest, kommt von selbst dazu.",
+    "dsync.accountsHint": "Die Wahl gilt auf allen Geräten. Ein ausgeschaltetes Universum geht nicht mehr hinüber, aber keine Daten werden gelöscht. Eines, das du zum ersten Mal öffnest, kommt von selbst dazu.",
     "dsync.accountOpen": "jetzt offen",
     "dsync.accountRecords": "Expeditionen und Raids: {n}",
-    "dsync.accountNone": "keine Expeditionen",
+    "dsync.accountNone": "keine Expeditionen oder Raids",
     "dsync.accountLast": "zuletzt aktiv {date}",
     "settings.dataAccounts": "Andere Universen auf diesem Gerät",
-    "settings.forgetHint": "Löscht alles, was Future hier von diesem Universum hat: Es wird nicht mehr synchronisiert, deine anderen Geräte behalten ihre Kopie.",
+    "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat. Deine anderen Geräte behalten ihre Kopie.",
     "settings.forgetDo": "Löschen",
     "settings.forgetYes": "Ja, löschen",
-    "settings.forgetDone": "{name}: {n} Daten von diesem Gerät gelöscht."
+    "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
+    "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar"
   };
 
   // src/core/i18n.ts
@@ -21343,6 +21347,7 @@ input.field { width: 190px; }
     let syncStatus = "";
     const RELOAD_AFTER = 1500;
     let syncBusy = false;
+    let syncAgain = false;
     let wipeAsk = false;
     let pickedForCode = null;
     const RECENT = 30 * 864e5;
@@ -21376,6 +21381,11 @@ input.field { width: 190px; }
           syncStatus = t("dsync.failed", { error: String(e) });
         }).finally(() => {
           syncBusy = false;
+          if (syncAgain) {
+            syncAgain = false;
+            run(sy.now);
+            return;
+          }
           draw();
         });
       };
@@ -21400,15 +21410,12 @@ input.field { width: 190px; }
               return;
             }
             sy.choose(a.id, on);
-            if (!syncBusy) run(sy.now);
+            if (syncBusy) syncAgain = true;
+            else run(sy.now);
           })));
         }
       };
       if (!state) {
-        accountRows();
-        const make = el10("span", "control");
-        button3(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
-        rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
         const join = el10("span", "control");
         const input = el10("input", "field fut-sync-code");
         input.type = "text";
@@ -21420,6 +21427,10 @@ input.field { width: 190px; }
         join.append(input);
         button3(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
         rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
+        accountRows();
+        const make = el10("span", "control");
+        button3(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
+        rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
       } else {
         const code = el10("span", "control");
         code.append(el10("span", "fut-ptre-key fut-sync-shown", state.code));
@@ -21445,7 +21456,6 @@ input.field { width: 190px; }
         const took = state.took === void 0 ? "" : t("dsync.took", { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
         const desc = state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t("dsync.lastNever");
         rows.push(row3(t("dsync.last"), desc, last2));
-        accountRows();
         const leave = el10("span", "control");
         button3(leave, t("dsync.leaveBtn"), () => {
           void sy.leave(false).then(() => {
@@ -21474,6 +21484,7 @@ input.field { width: 190px; }
           });
         }
         rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
+        accountRows();
       }
       const st = el10("div", "status", syncStatus);
       st.setAttribute("role", "status");
@@ -22010,7 +22021,8 @@ input.field { width: 190px; }
               if (forgetAsk === a.id) {
                 press(t("settings.forgetYes"), () => {
                   forgetAsk = null;
-                  status = t("settings.forgetDone", { n: sy.forget(a.id), name: a.name });
+                  sy.forget(a.id);
+                  status = t("settings.forgetDone", { name: a.name });
                   draw();
                 }, "confirm");
                 press(t("settings.resetNo"), () => {
@@ -22024,7 +22036,7 @@ input.field { width: 190px; }
                   draw();
                 });
               }
-              body.append(row3(a.name, accountDesc(a), box));
+              body.append(row3(a.name, a.synced ? accountDesc(a) : `${accountDesc(a)} · ${t("settings.forgetOnlyHere")}`, box));
             }
           }
           const errors = loggedErrors();

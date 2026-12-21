@@ -631,6 +631,8 @@ export function openSettings(o: SettingsOptions): void {
   /** Time to read the status before the page reloads with the data that came in. */
   const RELOAD_AFTER = 1500;
   let syncBusy = false;
+  /** An account switched while a sync was under way: one more sync takes it to the other devices. */
+  let syncAgain = false;
   let wipeAsk = false;
   /** The accounts picked for a new code: the open one and those played in the last month, until the player changes them. */
   let pickedForCode: Set<string> | null = null;
@@ -666,6 +668,11 @@ export function openSettings(o: SettingsOptions): void {
         if (r.ok && r.got) setTimeout(() => location.reload(), RELOAD_AFTER);
       }, (e: unknown) => { syncStatus = t('dsync.failed', { error: String(e) }); }).finally(() => {
         syncBusy = false;
+        if (syncAgain) {
+          syncAgain = false;
+          run(sy.now);
+          return;
+        }
         draw();
       });
     };
@@ -692,15 +699,12 @@ export function openSettings(o: SettingsOptions): void {
           }
           sy.choose(a.id, on);
           // The choice goes to the other devices at once; an account added brings its data here too.
-          if (!syncBusy) run(sy.now);
+          if (syncBusy) syncAgain = true;
+          else run(sy.now);
         })));
       }
     };
     if (!state) {
-      accountRows();
-      const make = el('span', 'control');
-      button(make, t('dsync.createBtn'), () => run(() => sy.start([...picks])));
-      rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
       const join = el('span', 'control');
       const input = el('input', 'field fut-sync-code');
       input.type = 'text';
@@ -712,6 +716,11 @@ export function openSettings(o: SettingsOptions): void {
       join.append(input);
       button(join, t('dsync.joinBtn'), () => run(() => sy.join(input.value)));
       rows.push(row(t('dsync.join'), t('dsync.joinHint'), join));
+      // A new code: the universes it takes, picked here, then the button.
+      accountRows();
+      const make = el('span', 'control');
+      button(make, t('dsync.createBtn'), () => run(() => sy.start([...picks])));
+      rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
     } else {
       const code = el('span', 'control');
       code.append(el('span', 'fut-ptre-key fut-sync-shown', state.code));
@@ -734,7 +743,6 @@ export function openSettings(o: SettingsOptions): void {
       const took = state.took === undefined ? '' : t('dsync.took', { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
       const desc = state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t('dsync.lastNever');
       rows.push(row(t('dsync.last'), desc, last));
-      accountRows();
       const leave = el('span', 'control');
       button(leave, t('dsync.leaveBtn'), () => {
         void sy.leave(false).then(() => { syncStatus = t('dsync.left'); }).finally(draw);
@@ -761,6 +769,7 @@ export function openSettings(o: SettingsOptions): void {
         });
       }
       rows.push(row(t('dsync.wipe'), t('dsync.wipeHint'), wipe));
+      accountRows();
     }
     const st = el('div', 'status', syncStatus);
     st.setAttribute('role', 'status');
@@ -1331,7 +1340,8 @@ export function openSettings(o: SettingsOptions): void {
             if (forgetAsk === a.id) {
               press(t('settings.forgetYes'), () => {
                 forgetAsk = null;
-                status = t('settings.forgetDone', { n: sy.forget(a.id), name: a.name });
+                sy.forget(a.id);
+                status = t('settings.forgetDone', { name: a.name });
                 draw();
               }, 'confirm');
               press(t('settings.resetNo'), () => {
@@ -1345,7 +1355,8 @@ export function openSettings(o: SettingsOptions): void {
                 draw();
               });
             }
-            body.append(row(a.name, accountDesc(a), box));
+            // Never synced: no other device has a copy to fall back on.
+            body.append(row(a.name, a.synced ? accountDesc(a) : `${accountDesc(a)} · ${t('settings.forgetOnlyHere')}`, box));
           }
         }
         // Future's errors on this device (core/errors), to paste into a bug report. COMPLIANCE (AGENTS.md §1.9):

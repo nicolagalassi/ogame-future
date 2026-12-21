@@ -1475,7 +1475,7 @@
   "touch.targets": "Bersagli",
   "movement.recallAt": "Rientro se la richiami adesso",
   "settings.section.sync": "Sincronizza",
-  "dsync.consent": "Tiene uguali i dati di Future sui tuoi dispositivi, negli universi che scegli: spedizioni, Orion, scanner, segni, piani e impostazioni.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
+  "dsync.consent": "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
   "dsync.what": "Cosa viene sincronizzato",
   "dsync.create": "Nuovo codice",
   "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
@@ -1527,14 +1527,15 @@
   "dsync.took": " · {secs} s, di cui rete {net} s · {size}",
   "dsync.accounts": "Universi",
   "dsync.accountsPick": "Scegli quali universi passano agli altri dispositivi. Quelli spenti restano solo qui.",
-  "dsync.accountsHint": "Valgono per tutti i dispositivi. Quelli spenti restano dove sono. Un universo che apri per la prima volta si aggiunge da solo.",
+  "dsync.accountsHint": "La scelta vale su tutti i dispositivi. Un universo spento smette di passare, ma nessun dato viene cancellato. Quello che apri per la prima volta si aggiunge da solo.",
   "dsync.accountOpen": "aperto ora",
   "dsync.accountRecords": "spedizioni e raid: {n}",
-  "dsync.accountNone": "nessuna spedizione",
+  "dsync.accountNone": "nessuna spedizione né raid",
   "dsync.accountLast": "ultima attività {date}",
   "settings.dataAccounts": "Altri universi su questo dispositivo",
-  "settings.forgetHint": "Elimina tutto quello che Future tiene di questo universo qui: smette di sincronizzarsi e gli altri dispositivi tengono la loro copia.",
+  "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo. Gli altri dispositivi tengono la loro copia.",
   "settings.forgetDo": "Elimina",
   "settings.forgetYes": "Sì, elimina",
-  "settings.forgetDone": "{name}: eliminati {n} dati da questo dispositivo."
+  "settings.forgetDone": "{name} eliminato da questo dispositivo.",
+  "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera"
 }

@@ -1475,7 +1475,7 @@
   "touch.targets": "Targets",
   "movement.recallAt": "Back home if recalled now",
   "settings.section.sync": "Sync",
-  "dsync.consent": "Keeps Future's data the same on your devices, in the universes you choose: expeditions, Orion, scanner, marks, plans and settings.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
+  "dsync.consent": "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
   "dsync.what": "What is synced",
   "dsync.create": "New code",
   "dsync.createHint": "Make it here, then enter it on your other devices.",
@@ -1527,14 +1527,15 @@
   "dsync.took": " · {secs} s, network {net} s · {size}",
   "dsync.accounts": "Universes",
   "dsync.accountsPick": "Choose which universes go to your other devices. Those turned off stay here only.",
-  "dsync.accountsHint": "They apply to every device. Those turned off stay where they are. A universe you open for the first time is added by itself.",
+  "dsync.accountsHint": "The choice applies on every device. A universe turned off stops going across, but no data is deleted. One you open for the first time is added by itself.",
   "dsync.accountOpen": "open now",
   "dsync.accountRecords": "expeditions and raids: {n}",
-  "dsync.accountNone": "no expeditions",
+  "dsync.accountNone": "no expeditions or raids",
   "dsync.accountLast": "last active {date}",
   "settings.dataAccounts": "Other universes on this device",
-  "settings.forgetHint": "Deletes everything Future keeps of this universe here: it stops syncing and your other devices keep their copy.",
+  "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device. Your other devices keep their copy.",
   "settings.forgetDo": "Delete",
   "settings.forgetYes": "Yes, delete",
-  "settings.forgetDone": "{name}: {n} items deleted from this device."
+  "settings.forgetDone": "{name} deleted from this device.",
+  "settings.forgetOnlyHere": "only on this device: cannot be recovered"
 }
