@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.32.3
+// @version      1.32.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1059,7 +1059,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock"];
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
@@ -2473,7 +2473,13 @@
     const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
     const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
     try {
-      if (!d.background) s = applyInbox(d.kv) ?? s;
+      if (!d.background) {
+        const kept = applyInbox(d.kv);
+        if (kept) {
+          s = kept.state;
+          total2.got += kept.got;
+        }
+      }
       const keys = await vaultKeys(state.code);
       let readOnly = state.joining;
       for (let round = 1; ; round++) {
@@ -2496,7 +2502,7 @@
     } catch (e) {
       const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
       d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
-      return { ok: false, sent: 0, got: 0, error };
+      return { ok: false, sent: 0, got: total2.got, error };
     } finally {
       d.kv.delete(LOCK_KEY);
     }
@@ -2533,6 +2539,7 @@
     deadline.throwIfAborted();
     if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
     if (answer.rev < s.since) {
+      d.kv.delete(INBOX_KEY);
       return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
     }
     const base3 = { ...s.base };
@@ -2560,6 +2567,10 @@
       const inbox = d.kv.get(INBOX_KEY, null) ?? {};
       for (const { it, name, value } of opened2) {
         if (!isSynced(name, keep) || inbox[name] && inbox[name].rev > it.rev) continue;
+        if (!inbox[name] && hashOf(d.kv.get(name, null)) === hashOf(value)) {
+          base3[name] = baseOf(name, value, it.rev);
+          continue;
+        }
         inbox[name] = { v: value, rev: it.rev };
         got++;
       }
@@ -2581,7 +2592,7 @@
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: false, pending: pending3, accounts: before };
+    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining : false, pending: pending3, accounts: before };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
   function joinReceived(kv, items, base3, joining, accounts) {
@@ -2610,11 +2621,12 @@
     const state = loadSyncState(kv);
     if (!state) return null;
     const base3 = { ...state.base };
-    const r = joinReceived(kv, Object.entries(inbox).map(([name, it]) => ({ name, value: it.v, rev: it.rev })), base3, false, loadAccounts(kv.get(ACCOUNTS_KEY, null)));
-    const next = { ...state, base: baseFor(base3, r.accounts), pending: state.pending || r.pending };
+    const r = joinReceived(kv, Object.entries(inbox).map(([name, it]) => ({ name, value: it.v, rev: it.rev })), base3, state.joining, loadAccounts(kv.get(ACCOUNTS_KEY, null)));
+    const next = { ...state, base: baseFor(base3, r.accounts), joining: false, pending: state.pending || r.pending };
     kv.set(SYNC_STATE_KEY, next);
-    return next;
+    return { state: next, got: r.got };
   }
+  var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
   async function findName(keys, k, base3) {
     for (const name of Object.keys(base3)) if (await hiddenName(keys, name) === k) return name;
     return void 0;
@@ -2623,6 +2635,7 @@
     const all2 = accountsHere(d.kv);
     const take = new Set(picked2 ?? all2);
     d.kv.set(ACCOUNTS_KEY, Object.fromEntries([.../* @__PURE__ */ new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
+    d.kv.delete(INBOX_KEY);
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
     return runSync(d, "user-sync");
   }
@@ -2664,6 +2677,7 @@
   async function joinSync(d, text) {
     const code = parseCode(text);
     if (!code) return { ok: false, sent: 0, got: 0, error: "code" };
+    d.kv.delete(INBOX_KEY);
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: true, at: 0 });
     return runSync(d, "user-sync");
   }
@@ -2675,6 +2689,7 @@
       if (!res.ok) return false;
     }
     d.kv.delete(SYNC_STATE_KEY);
+    d.kv.delete(INBOX_KEY);
     return true;
   }
 
@@ -2952,6 +2967,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.4",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Sincronizza: un nuovo codice o un altro collegamento non prende più dati arrivati per il codice precedente; «Sincronizza ora» ricarica la pagina anche per i dati arrivati prima.",
+        en: "Sync: a new code or another link no longer takes data received for the previous code; «Sync now» reloads the page also for data received earlier.",
+        fr: "Synchro : un nouveau code ou une autre liaison ne prend plus les données reçues pour le code précédent ; «Synchroniser» recharge la page aussi pour les données reçues avant.",
+        de: "Sync: Ein neuer Code oder eine andere Verbindung übernimmt keine Daten mehr, die für den vorigen Code kamen; «Jetzt synchronisieren» lädt die Seite auch für vorher angekommene Daten neu."
+      }]]
+    },
     {
       version: "1.32.3",
       date: "2026-12-21",
@@ -5280,7 +5305,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Bersagli",
     "movement.recallAt": "Rientro se la richiami adesso",
     "settings.section.sync": "Sincronizza",
-    "dsync.consent": "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza mentre la pagina carica, al massimo ogni 5 minuti, oppure quando premi «Sincronizza ora».",
+    "dsync.consent": "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
     "dsync.what": "Cosa viene sincronizzato",
     "dsync.create": "Nuovo codice",
     "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
@@ -6824,7 +6849,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Targets",
     "movement.recallAt": "Back home if recalled now",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs while a page loads, at most every 5 minutes, or when you press «Sync now».",
+    "dsync.consent": "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
     "dsync.what": "What is synced",
     "dsync.create": "New code",
     "dsync.createHint": "Make it here, then enter it on your other devices.",
@@ -8368,7 +8393,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Cibles",
     "movement.recallAt": "Retour si rappelée maintenant",
     "settings.section.sync": "Synchro",
-    "dsync.consent": "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d'une page, au plus toutes les 5 minutes, ou quand tu appuies sur « Synchroniser ».",
+    "dsync.consent": "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
     "dsync.what": "Ce qui est synchronisé",
     "dsync.create": "Nouveau code",
     "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
@@ -9912,7 +9937,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "touch.targets": "Ziele",
     "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
     "settings.section.sync": "Sync",
-    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren».",
     "dsync.what": "Was synchronisiert wird",
     "dsync.create": "Neuer Code",
     "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
@@ -29776,6 +29801,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
+    applyInbox(opened2.kv);
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
     const shared = new Store(opened2.kv, "future");
@@ -29822,7 +29848,6 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     let endSyncPass = null;
     const openAccount = namespace.slice("future:".length);
     const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
-    applyInbox(gm);
     rememberAccountName(gm, openAccount, [meta("ogame-universe-name"), meta("ogame-player-name")].filter(Boolean).join(" · "));
     followOpenAccount(gm, openAccount);
     try {
@@ -30434,7 +30459,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (endSyncPass) {
       const end = endSyncPass;
-      void runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load").catch((e) => recordError("sync", e)).finally(end);
+      const leave = () => releaseSyncLock(gm);
+      window.addEventListener("pagehide", leave);
+      void runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load").catch((e) => recordError("sync", e)).finally(() => {
+        window.removeEventListener("pagehide", leave);
+        end();
+      });
     }
   }
   var start = () => {

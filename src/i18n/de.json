@@ -1475,7 +1475,7 @@
   "touch.targets": "Ziele",
   "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
   "settings.section.sync": "Sync",
-  "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nSynchronisiert wird beim Laden einer Seite, höchstens alle 5 Minuten, oder wenn du «Jetzt synchronisieren» drückst.",
+  "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren».",
   "dsync.what": "Was synchronisiert wird",
   "dsync.create": "Neuer Code",
   "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",

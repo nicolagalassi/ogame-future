@@ -305,7 +305,8 @@ sopra cambia così (testo in inglese, da incollare nel thread):
 ```
 API USAGE (add)
 - Future's own sync server, future-sync.ovalue.net (Cloudflare Worker), only after the player makes or enters a sync code in
-  Settings › Sync: on page load at most every 5 minutes, or when the player presses "Sync now". Nothing else is ever sent there.
+  Settings › Sync: started by a page load at most every 5 minutes (it may finish after the page is drawn: one request
+  chain to the sync server only, never to the game, no timer), or when the player presses "Sync now". Nothing else is ever sent there.
 
 DATA HANDLING / PRIVACY (replace the second line)
 - Sends data to external servers: PTRE (team key) or OStats Sync if the player turns them on; and, if the player turns on sync
