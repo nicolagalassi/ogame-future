@@ -262,6 +262,8 @@ Install Tampermonkey, open https://greasyfork.org/scripts/609808-future and clic
 DATA HANDLING / PRIVACY
 - Stores user data locally: yes, in the browser (Tampermonkey's or the extension's storage).
 - Sends data to external servers: only if the player turns on PTRE (team key) or OStats Sync. No server of our own.
+  (Da 1.31.0 su `fixes`: sincronizzazione tra dispositivi su un server di Future, future-sync.ovalue.net, dati cifrati sul
+  dispositivo. Da dichiarare nella richiesta di toleration e qui prima che arrivi su main: Nicola, 2026-12-21.)
 - Analytics / telemetry: none.
 Privacy policy: https://github.com/nicolagalassi/ogame-future/blob/main/docs/PRIVACY.md
 
@@ -294,3 +296,30 @@ I confirm that this tool:
 CODE FREEZE DURING REVIEW
 From this submission on, the code on the main branch stays unchanged, so the version you review (1.30.1) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
 ```
+
+### Sincronizzazione tra dispositivi: cosa dichiarare (1.31.0, su `fixes`)
+
+Nicola, 2026-12-21: la sincronizzazione si costruisce su `fixes` e si dichiara dopo. Prima che arrivi su main, la richiesta
+sopra cambia così (testo in inglese, da incollare nel thread):
+
+```
+API USAGE (add)
+- Future's own sync server, future-sync.ovalue.net (Cloudflare Worker), only after the player makes or enters a sync code in
+  Settings › Sync: on page load at most every 5 minutes, or when the player presses "Sync now". Nothing else is ever sent there.
+
+DATA HANDLING / PRIVACY (replace the second line)
+- Sends data to external servers: PTRE (team key) or OStats Sync if the player turns them on; and, if the player turns on sync
+  between devices, Future's own sync server. What goes there (expeditions, Orion data, marks, plans, settings) is encrypted on
+  the device with a key made from the sync code, which never leaves the player's devices: the server stores unreadable data
+  with no name, email or game login. PTRE keys, OStats tokens and game cookies are never synced. "Delete from the server"
+  removes everything at once; a vault unused for a year is deleted by itself.
+
+GRAY AREAS (add)
+11. Sync between devices on Future's own server, off until the player makes a sync code; data encrypted on the device.
+```
+
+Da aggiornare nello stesso momento, perché oggi dicono «nessun server» o «i dati restano nel browser»: `README.md`
+(sezione dati), `docs/STORE-LISTING.md` (descrizioni e dichiarazione privacy), `site/content.mjs` («Your data stays in your
+browser», «I tuoi dati restano nel browser»), il testo `welcome.intro` in quattro lingue, e le dichiarazioni sui dati negli
+store (Chrome, Firefox, Greasy Fork). L'estensione non ha permessi di rete: la chiamata parte dalla pagina del gioco come le
+altre, il server risponde solo alle origini `https://s*-*.ogame.gameforge.com`.

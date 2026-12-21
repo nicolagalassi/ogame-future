@@ -15,7 +15,8 @@ const VERSION = 1;
  * the player save (removed in 0.3.223): it may still sit in their storage, so it stays out of backups too.
  */
 // 'ostatsSync.token': this device's OStats Sync token (data/ostats-sync), one per device, never copied to another.
-const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token'];
+// 'sync.state': the device sync's code (data/device-sync), which opens the player's synced data; 'sync.lock' is about this device.
+export const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token', 'sync.state', 'sync.lock'];
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`));
 /** About this device, not the account: Future's errors (core/errors) neither leave in a file nor arrive from one. */
 const deviceOnly = (key: string) => key === `${PREFIX}${ERRORS_KEY}`;

@@ -9,6 +9,8 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
+import { joinSync, leaveSync, loadSyncState, runSync, startSync, syncDue } from './data/device-sync';
+import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
 import { safely } from './core/safely';
@@ -175,6 +177,8 @@ async function bootstrap(): Promise<void> {
       isFleetDispatch(document) ? universeRanks({ guard, store, origin: location.origin }) : Promise.resolve(null),
       // Today's import/export offer, for the Merchant's colour in the menu: once per session.
       importExportOncePerSession({ guard, store, session: window.sessionStorage }),
+      // The player's other devices (Settings › Sync, after a code): at most every few minutes, before the page is drawn.
+      syncDue(gm, Date.now()) ? runSync({ guard, kv: gm }, 'page-load') : Promise.resolve(null),
     ]);
     // Started inside the page-load window (the guard checks it at the call), queued after the reads above and
     // not awaited: the menu is drawn without waiting for it and redrawn when it lands.
@@ -351,6 +355,13 @@ async function bootstrap(): Promise<void> {
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),
       onMailChange: () => refreshInbox?.(),
+      sync: {
+        state: () => loadSyncState(gm),
+        start: () => startSync({ guard, kv: gm }),
+        join: (code) => joinSync({ guard, kv: gm }, code),
+        now: () => runSync({ guard, kv: gm }, 'user-sync'),
+        leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),
+      },
       ostats: {
         available: guard.canReachOstatsSync,
         connected: () => osyncConnected(store),
@@ -751,6 +762,8 @@ async function bootstrap(): Promise<void> {
   if (isHighscorePage(document)) safely('highscore', () => watchHighscore({ doc: document, store, locale, t, guard }));
 
   // Inbox: a summary on each report; expedition reports go into the journal.
+  // Future's own tab after the inbox's: what changed in each version.
+  if (isMessagesPage(document)) safely('news', () => mountNewsTab({ doc: document, shared, t, locale, version: opened.version.split('+')[0] ?? '' }));
   if (isMessagesPage(document)) safely('messages', () => {
     const spy = {
       bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === 'moon' })),
