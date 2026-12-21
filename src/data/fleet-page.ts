@@ -47,8 +47,3 @@ export function readAvailableResources(doc: Document): Resources {
   const raw = (id: string) => Number(doc.getElementById(id)?.getAttribute('data-raw') ?? 0) || 0;
   return { metal: raw('resources_metal'), crystal: raw('resources_crystal'), deuterium: raw('resources_deuterium') };
 }
-
-export function isFleet2Visible(doc: Document): boolean {
-  const el = doc.getElementById('fleet2');
-  return !!el && el.style.display !== 'none';
-}

@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.33.2',
+    date: '2026-12-22',
+    items: [['better', {
+      it: 'Sul telefono un tocco su una cifra o una barra di Future mostra la sua spiegazione, che prima si vedeva solo col mouse.',
+      en: 'On a phone a tap on one of Future\'s figures or bars shows its explanation, which only a mouse could show before.',
+      fr: 'Sur téléphone, toucher un chiffre ou une barre de Future affiche son explication, qu\'on ne voyait avant qu\'à la souris.',
+      de: 'Auf dem Handy zeigt ein Tippen auf eine Zahl oder einen Balken von Future die Erklärung, die vorher nur mit der Maus zu sehen war.',
+    }]],
+  },
+  {
     version: '1.33.1',
     date: '2026-12-22',
     items: [

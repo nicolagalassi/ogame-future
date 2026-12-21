@@ -146,7 +146,6 @@ export function activeProfile(p: Required<FleetProfile>, s: Pick<FleetSettings, 
 
 /** The parts of a profile that are shown, switched and copied one by one. */
 export type ReserveSection = 'ships' | 'resources' | 'gate' | 'fleetsave';
-export const RESERVE_SECTIONS: ReserveSection[] = ['ships', 'resources', 'gate', 'fleetsave'];
 
 const positive = (ships: Record<string, number>) => Object.fromEntries(Object.entries(ships).filter(([, n]) => n > 0));
 
