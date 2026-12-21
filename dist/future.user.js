@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.27.0
+// @version      1.28.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1486,7 +1486,19 @@
   function noteOffers(offers, seen2, now) {
     const add = seen2.filter((o) => o.key && o.name && !offers[o.key]);
     if (!add.length) return null;
-    return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, [o.name, now]])) });
+    return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, o.x === void 0 ? [o.name, now] : [o.name, now, o.x]])) });
+  }
+  var LEARN_GRADE = 100;
+  function gradeModel(offers) {
+    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" ? [o[2]] : []);
+    return {
+      n: xs.length,
+      of(x) {
+        if (xs.length < LEARN_GRADE) return null;
+        const better = xs.filter((y) => y > x).length / xs.length;
+        return { grade: better < 0.1 ? "S" : better < 0.3 ? "A" : better < 0.7 ? "B" : "C", better };
+      }
+    };
   }
   function windowed(offers) {
     const all2 = Object.entries(offers);
@@ -1543,7 +1555,7 @@
     const net = cost - rewards.lithium;
     if (!cost) return { index: -1, net: 0, free: false, hours: 0, msu: value };
     if (net <= 0) return { index: 1e18 + value, net, free: true, hours: 0, msu: value };
-    return { index: perHour > 0 ? value * perHour / net : value * 1e6 / net, net, free: false, hours: perHour > 0 ? net / perHour : 0, msu: value };
+    return { index: value / net, net, free: false, hours: perHour > 0 ? net / perHour : 0, msu: value };
   }
   var SCANNER_TTL = 24 * HOUR;
   function pruneLedger(ledger, now) {
@@ -2005,16 +2017,17 @@
   var shipsFor = (capacity, perShip) => perShip > 0 ? Math.ceil(capacity / perShip) : 0;
   var SORT_KEY = "orion.sort";
   var FOLD_KEY = "orion.folded";
-  var SORTS = ["lithium", "rarity", "metal", "crystal", "deuterium", "ships", "artifacts", "experience"];
+  var SORTS = ["lithium", "hour", "rarity", "metal", "crystal", "deuterium", "ships", "artifacts", "experience"];
   var sortOf = (v) => SORTS.includes(v) ? v : "lithium";
   var amountOf = (r, k) => k === "metal" || k === "crystal" || k === "deuterium" ? r[k] : spanMid(r[k]);
-  function rankMetric(by, p, r, perHour, oneIn) {
+  function rankMetric(by, p, r, oneIn, hours = 0) {
     if (by === "lithium") return p.index >= 0 ? p.index : null;
     if (by === "rarity") return oneIn;
+    if (by === "hour") return hours > 0 && p.msu ? p.msu / hours : null;
     const amount = amountOf(r, by);
     if (!amount || p.index < 0) return null;
     if (p.free) return 1e18 + amount;
-    return perHour > 0 ? amount * perHour / p.net : amount * 1e6 / p.net;
+    return amount / p.net;
   }
   var byRank = (a, b) => (b.metric !== null ? 1 : 0) - (a.metric !== null ? 1 : 0) || (b.metric ?? 0) - (a.metric ?? 0) || b.index - a.index;
   function missionsTotal(list) {
@@ -3178,8 +3191,7 @@
     "orion.notCountedHint": "Ricompense non contate nel valore: la pagina dice solo quante, non quali",
     "orion.msuNoCost": "MSU · nessun costo",
     "orion.freeHint": "il litio reso copre il costo",
-    "orion.unitH": "MSU per ora di litio",
-    "orion.unitM": "MSU per 1M di litio",
+    "orion.unitX": "MSU per litio",
     "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
     "orion.totalCost": "costo totale {v}",
     "orion.boxTitle": "Litio",
@@ -3530,16 +3542,16 @@
     "orion.kind.ships": "Navi casuali",
     "orion.kind.artifacts": "Manufatti",
     "orion.kind.experience": "Esperienza FdV",
-    "orion.rankPerH": "{kind}: {v} per h di litio",
-    "orion.rankPerM": "{kind}: {v} per 1M di litio",
+    "orion.rankPer": "{kind}: {v} per litio",
     "orion.rankNone": "{kind}: 0",
     "orion.excluded": "esclusa",
     "orion.sortLabel": "Ordina",
     "orion.dataToggle": "Dati di Future sulle anomalie",
     "orion.hideData": "Nascondi i dati di Future (restano le missioni del gioco)",
     "orion.showData": "Mostra i dati di Future",
-    "orion.sortHint": "L'ordine delle anomalie e quale ha la cornice dorata. Le quantità contano per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo. Navi: il centro dell'intervallo.",
-    "orion.sort.lithium": "MSU per h di litio",
+    "orion.sortHint": "L'ordine delle anomalie e quale ha la cornice dorata. Le quantità contano per litio speso; chi non ha quella ricompensa va in fondo. Navi: il centro dell'intervallo.",
+    "orion.sort.lithium": "MSU per litio",
+    "orion.sort.hour": "MSU/h di missione",
     "orion.sort.rarity": "Rarità (le più rare prima)",
     "orion.rarity": "Rarità: {tier} ({n} su {of})",
     "orion.rarity.common": "comune",
@@ -3549,6 +3561,8 @@
     "orion.rarityHint": "Circa 1 offerta dello scanner su {n} è di questo tipo.",
     "orion.rarityLearning": "Imparata dalle tue scansioni: {n} offerte su {of}; fino ad allora completano i dati della community.",
     "orion.rarityLearned": "Imparata dalle tue ultime {n} offerte dello scanner.",
+    "orion.gradeHint": "Classe {g}: rende per litio più di {p} delle ultime {n} offerte viste nello scanner. S il 10% migliore, A fino al 30%, B fino al 70%, C il resto.",
+    "orion.gradeLearning": "Classe in apprendimento: {n} offerte su {of} viste nello scanner.",
     "orion.rarityFew": "Visto poche volte: la stima è incerta.",
     "orion.rarityUnknown": "rarità sconosciuta",
     "orion.rarityUnknownHint": "Il nome sulla carta non è un tipo di missione conosciuto: la missione è stata rinominata, oppure il tipo non è ancora noto in questa lingua.",
@@ -4651,8 +4665,7 @@
     "orion.notCountedHint": "Rewards not counted in the value: the page gives only how many, not which",
     "orion.msuNoCost": "MSU · no cost",
     "orion.freeHint": "the lithium back covers the cost",
-    "orion.unitH": "MSU per hour of lithium",
-    "orion.unitM": "MSU per 1M lithium",
+    "orion.unitX": "MSU per lithium",
     "orion.planNoProd": "not all {waves}: lithium production is stopped",
     "orion.totalCost": "total cost {v}",
     "orion.boxTitle": "Lithium",
@@ -5003,16 +5016,16 @@
     "orion.kind.ships": "Random ships",
     "orion.kind.artifacts": "Artefacts",
     "orion.kind.experience": "Lifeform XP",
-    "orion.rankPerH": "{kind}: {v} per h of lithium",
-    "orion.rankPerM": "{kind}: {v} per 1M lithium",
+    "orion.rankPer": "{kind}: {v} per lithium",
     "orion.rankNone": "{kind}: 0",
     "orion.excluded": "left out",
     "orion.sortLabel": "Sort",
     "orion.dataToggle": "Future's figures on the anomalies",
     "orion.hideData": "Hide Future's figures (the game's missions stay)",
     "orion.showData": "Show Future's figures",
-    "orion.sortHint": "The order of the anomalies and which one gets the gold frame. Amounts count per hour of lithium production spent; those without that reward go last. Ships: the middle of the range.",
-    "orion.sort.lithium": "MSU per h of lithium",
+    "orion.sortHint": "The order of the anomalies and which one gets the gold frame. Amounts count per lithium spent; those without that reward go last. Ships: the middle of the range.",
+    "orion.sort.lithium": "MSU per lithium",
+    "orion.sort.hour": "MSU/h of mission",
     "orion.sort.rarity": "Rarity (rarest first)",
     "orion.rarity": "Rarity: {tier} ({n} of {of})",
     "orion.rarity.common": "common",
@@ -5022,6 +5035,8 @@
     "orion.rarityHint": "About 1 scanner offer in {n} is of this type.",
     "orion.rarityLearning": "Learning from your scans: {n} offers of {of}; until then community data fills in.",
     "orion.rarityLearned": "Learned from your latest {n} scanner offers.",
+    "orion.gradeHint": "Grade {g}: worth more per lithium than {p} of the latest {n} offers seen on the scanner. S the best 10%, A up to 30%, B up to 70%, C the rest.",
+    "orion.gradeLearning": "Grade still learning: {n} of {of} offers seen on the scanner.",
     "orion.rarityFew": "Seen only a few times: the estimate is uncertain.",
     "orion.rarityUnknown": "rarity unknown",
     "orion.rarityUnknownHint": "The name on the card is not a known mission type: the mission was renamed, or the type is not known yet in this language.",
@@ -6124,8 +6139,7 @@
     "orion.notCountedHint": "Récompenses non comptées : la page dit combien, pas lesquelles",
     "orion.msuNoCost": "MSU · sans coût",
     "orion.freeHint": "le lithium rendu couvre le coût",
-    "orion.unitH": "MSU par heure de lithium",
-    "orion.unitM": "MSU par 1M de lithium",
+    "orion.unitX": "MSU par lithium",
     "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
     "orion.totalCost": "coût total {v}",
     "orion.boxTitle": "Lithium",
@@ -6476,16 +6490,16 @@
     "orion.kind.ships": "Vaisseaux aléatoires",
     "orion.kind.artifacts": "Artefacts",
     "orion.kind.experience": "XP formes de vie",
-    "orion.rankPerH": "{kind} : {v} par h de lithium",
-    "orion.rankPerM": "{kind} : {v} par 1M de lithium",
+    "orion.rankPer": "{kind} : {v} par lithium",
     "orion.rankNone": "{kind} : 0",
     "orion.excluded": "exclue",
     "orion.sortLabel": "Trier",
     "orion.dataToggle": "Données de Future sur les anomalies",
     "orion.hideData": "Masquer les données de Future (les missions du jeu restent)",
     "orion.showData": "Afficher les données de Future",
-    "orion.sortHint": "L'ordre des anomalies et celle qui a le cadre doré. Les quantités comptent par heure de production de lithium dépensée ; celles sans cette récompense passent en dernier. Vaisseaux : le milieu de la fourchette.",
-    "orion.sort.lithium": "MSU par h de lithium",
+    "orion.sortHint": "L'ordre des anomalies et celle qui a le cadre doré. Les quantités comptent par lithium dépensé ; celles sans cette récompense passent en dernier. Vaisseaux : le milieu de la fourchette.",
+    "orion.sort.lithium": "MSU par lithium",
+    "orion.sort.hour": "MSU/h de mission",
     "orion.sort.rarity": "Rareté (les plus rares d’abord)",
     "orion.rarity": "Rareté : {tier} ({n} sur {of})",
     "orion.rarity.common": "commune",
@@ -6495,6 +6509,8 @@
     "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type.",
     "orion.rarityLearning": "Apprentissage à partir de vos scans : {n} offres sur {of} ; d'ici là, les données de la communauté complètent.",
     "orion.rarityLearned": "Appris de vos {n} dernières offres du scanner.",
+    "orion.gradeHint": "Classe {g} : rapporte plus par lithium que {p} des {n} dernières offres vues au scanner. S les 10 % meilleures, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
+    "orion.gradeLearning": "Classe en apprentissage : {n} offres sur {of} vues au scanner.",
     "orion.rarityFew": "Vu peu de fois : l'estimation est incertaine.",
     "orion.rarityUnknown": "rareté inconnue",
     "orion.rarityUnknownHint": "Le nom sur la carte n’est pas un type de mission connu : la mission a été renommée, ou le type n’est pas encore connu dans cette langue.",
@@ -7597,8 +7613,7 @@
     "orion.notCountedHint": "Nicht gezählte Belohnungen: die Seite nennt nur die Anzahl, nicht welche",
     "orion.msuNoCost": "MSU · ohne Kosten",
     "orion.freeHint": "das Lithium zurück deckt die Kosten",
-    "orion.unitH": "MSU pro Stunde Lithium",
-    "orion.unitM": "MSU pro 1 Mio. Lithium",
+    "orion.unitX": "MSU pro Lithium",
     "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
     "orion.totalCost": "Gesamtkosten {v}",
     "orion.boxTitle": "Lithium",
@@ -7949,16 +7964,16 @@
     "orion.kind.ships": "Zufällige Schiffe",
     "orion.kind.artifacts": "Artefakte",
     "orion.kind.experience": "Lebensform-XP",
-    "orion.rankPerH": "{kind}: {v} pro h Lithium",
-    "orion.rankPerM": "{kind}: {v} pro 1M Lithium",
+    "orion.rankPer": "{kind}: {v} pro Lithium",
     "orion.rankNone": "{kind}: 0",
     "orion.excluded": "ausgenommen",
     "orion.sortLabel": "Sortieren",
     "orion.dataToggle": "Future-Daten zu den Anomalien",
     "orion.hideData": "Future-Daten ausblenden (die Missionen des Spiels bleiben)",
     "orion.showData": "Future-Daten einblenden",
-    "orion.sortHint": "Die Reihenfolge der Anomalien und welche den goldenen Rahmen bekommt. Mengen zählen pro Stunde Lithiumproduktion; ohne diese Belohnung ans Ende. Schiffe: die Mitte der Spanne.",
-    "orion.sort.lithium": "MSU pro h Lithium",
+    "orion.sortHint": "Die Reihenfolge der Anomalien und welche den goldenen Rahmen bekommt. Mengen zählen pro ausgegebenem Lithium; ohne diese Belohnung ans Ende. Schiffe: die Mitte der Spanne.",
+    "orion.sort.lithium": "MSU pro Lithium",
+    "orion.sort.hour": "MSU/h der Mission",
     "orion.sort.rarity": "Seltenheit (seltenste zuerst)",
     "orion.rarity": "Seltenheit: {tier} ({n} von {of})",
     "orion.rarity.common": "häufig",
@@ -7968,6 +7983,8 @@
     "orion.rarityHint": "Etwa 1 Scanner-Angebot von {n} ist von diesem Typ.",
     "orion.rarityLearning": "Lernt aus deinen Scans: {n} von {of} Angeboten; bis dahin ergänzen Community-Daten.",
     "orion.rarityLearned": "Gelernt aus deinen letzten {n} Scanner-Angeboten.",
+    "orion.gradeHint": "Klasse {g}: bringt pro Lithium mehr als {p} der letzten {n} Angebote im Scanner. S die besten 10 %, A bis 30 %, B bis 70 %, C der Rest.",
+    "orion.gradeLearning": "Klasse lernt noch: {n} von {of} Angeboten im Scanner gesehen.",
     "orion.rarityFew": "Nur selten gesehen: die Schätzung ist unsicher.",
     "orion.rarityUnknown": "Seltenheit unbekannt",
     "orion.rarityUnknownHint": "Der Name auf der Karte ist kein bekannter Missionstyp: Die Mission wurde umbenannt, oder der Typ ist in dieser Sprache noch nicht bekannt.",
@@ -27648,6 +27665,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-line b { color: var(--hi); font-weight: 700; }
 .fut-or-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.fut-or-dot + span { flex: 1 1 200px; min-width: 0; }
 .fut-or-line.short .fut-or-dot { background: var(--warn); }
 .fut-or-line.short { color: var(--warn); }
 .fut-or-line .fut-or-dim { color: var(--mute); }
@@ -27702,15 +27720,21 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
 .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
-.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
-.fut-or-compact .fut-or-val b { font-size: 16px; line-height: 20px; }
+.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
-.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
-.fut-or-facts > span { white-space: nowrap; }
-.fut-or-facts > span::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
-.fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
-.fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
-.fut-or-facts .fut-or-risk { color: var(--warn); }
+.fut-or-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); }
+.fut-or-facts > span { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); line-height: 18px; white-space: nowrap; }
+.fut-or-facts b { color: var(--hi); }
+.fut-or-facts > .fut-or-hour { background: ${tint("link", 16)}; }
+.fut-or-facts > .fut-or-hour b { color: var(--link); }
+.fut-or-facts > .fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-facts > .fut-or-rank.none { box-shadow: none; color: var(--dim); }
+.fut-or-g { --g: var(--mute); display: inline-flex; align-items: center; justify-content: center; align-self: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box;
+  border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--g) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 55%, transparent);
+  color: var(--g); font: 700 14px/1 Verdana, Arial, sans-serif; }
+.fut-or-g-S { --g: var(--accent); } .fut-or-g-A { --g: var(--ok); } .fut-or-g-B { --g: var(--link); }
+.fut-or-g.learn { --g: var(--dim); font-size: 10px; font-weight: 400; }
 .fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
 .fut-or-top > .fut-or-rank { font-weight: 700; }
 .fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
@@ -27718,11 +27742,12 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 .fut-or-pips i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.4; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
-.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "val facts rar"; }
+.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "g val facts rar"; align-items: center; column-gap: 10px; }
+.fut-or-compact > .fut-or-top > .fut-or-g { grid-area: g; }
 .fut-or-compact > .fut-or-top > .fut-or-val { grid-area: val; }
 .fut-or-compact > .fut-or-top > .fut-or-facts { grid-area: facts; }
 .fut-or-compact > .fut-or-top > .fut-or-rar { grid-area: rar; justify-self: end; }
-@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "val rar" "facts facts"; } }
+@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "g val rar" "facts facts facts"; } }
 .fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
 .fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
@@ -27734,7 +27759,6 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
 .fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
 .fut-or-chip small { margin-left: 2px; }
-.fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -12px; clip-path: inset(-4px -100vw -4px 12px); }
 .fut-or-chips > * { margin-left: 12px; }
 .fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
@@ -27786,6 +27810,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     const { doc, store, t, locale } = o;
     const win2 = pageWindow();
     const fmt = (n) => formatUnits(n, locale);
+    const ratio = (x) => x < 100 ? x.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(x);
+    const pct = (x) => x.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
     const words = rewardWords(win2);
     const sortBy = () => sortOf(store.get(SORT_KEY, "lithium"));
     const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
@@ -27970,17 +27996,15 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
       let learned = false;
-      const seen2 = [];
       if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
         const x = readScanCard(c);
         if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
-        if (x.coords && x.name) seen2.push({ key: `${x.coords}|${x.name}|${x.level}|${x.cost}`, name: x.name });
       }
       if (learned) store.set(MULT_KEY, mults);
-      const offers = store.get(OFFERS_KEY, {});
-      const noted = noteOffers(offers, seen2, Date.now());
-      if (noted) store.set(OFFERS_KEY, noted);
-      const rarity = rarityModel(noted ?? offers);
+      let offers = store.get(OFFERS_KEY, {});
+      let fresh = false;
+      let rarity = null;
+      let grades = null;
       const shipOf = kind.scanner ? null : matcher(store, locale, t);
       const scored = [];
       for (const card of Array.from(doc.querySelectorAll(kind.card))) {
@@ -27996,41 +28020,61 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         const est = extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const seen3 = ready && whole.rewards.other.length && !est ? ready : null;
-        const p = seen3 ? profit(whole.cost, { ...noRewards(), metal: seen3.whole, lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const seen2 = ready && whole.rewards.other.length && !est ? ready : null;
+        const p = seen2 ? profit(whole.cost, { ...noRewards(), metal: seen2.whole, lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
         const box = h7(doc, "div", "fut-or fut-or-compact");
         const top = h7(doc, "div", "fut-or-top");
         const val = h7(doc, "div", "fut-or-val");
         const facts = h7(doc, "div", "fut-or-facts");
+        if (s && s.coords && s.name) {
+          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 ? { x: p.index } : {} }], Date.now());
+          if (noted) {
+            offers = noted;
+            fresh = true;
+            rarity = null;
+            grades = null;
+          }
+        }
+        rarity ?? (rarity = rarityModel(offers));
+        grades ?? (grades = gradeModel(offers));
+        const by = sortBy();
+        const rar = rarity.of(data.name);
+        const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
         if (!whole.cost) val.append(h7(doc, "b", "", m && !msu(whole.rewards) ? "—" : fmt(p.msu)), h7(doc, "small", "", m && !msu(whole.rewards) ? t("orion.waitingShort") : t("orion.msuNoCost")));
         else if (p.free) {
           val.classList.add("free");
           val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
-        } else val.append(h7(doc, "b", "", fmt(p.index)), h7(doc, "small", "", t(perHour > 0 ? "orion.unitH" : "orion.unitM")));
-        const by = sortBy();
-        const rar = rarity.of(data.name);
-        const metric = rankMetric(by, p, whole.rewards, perHour, rar?.oneIn ?? null);
-        const fact = (text, cls = "") => facts.append(h7(doc, "span", cls, text));
+        } else val.append(h7(doc, "b", "", `×${ratio(p.index)}`), h7(doc, "small", "", t("orion.unitX")));
+        if (whole.cost) {
+          const g = p.free ? { grade: "S", better: 0 } : grades.of(p.index);
+          const badge = h7(doc, "span", `fut-or-g ${g ? `fut-or-g-${g.grade}` : "learn"}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
+          badge.title = g ? t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t("orion.gradeLearning", { n: grades.n, of: LEARN_GRADE });
+          top.append(badge);
+        }
+        const fact = (key2, vars, cls = "", title = "") => {
+          const x = rich(key2, vars);
+          if (cls) x.className = cls;
+          if (title) x.title = title;
+          facts.append(x);
+        };
         const extraNote = est ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : "";
-        const totalShown = !!whole.cost && !!p.msu;
-        if (totalShown) {
-          const projected = !!seen3 && !!m && whole.cost > m.cost;
-          const x = h7(doc, "span", "fut-or-total", t(projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuWhole", { v: fmt(p.msu) }));
-          x.title = [projected ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
-          facts.append(x);
-        } else if (est) {
-          const x = h7(doc, "span", "", t("orion.extraShort", { v: fmt(extraMsu) }));
-          x.title = extraNote;
-          facts.append(x);
-        }
-        if (by !== "lithium" && by !== "rarity" && !p.free) {
+        if (whole.cost && p.msu) {
+          const projected = !!seen2 && !!m && whole.cost > m.cost;
+          fact(
+            projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuWhole",
+            { v: fmt(p.msu) },
+            "fut-or-total",
+            [projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
+          );
+        } else if (est) fact("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
+        if (s && s.hours > 0 && p.msu) fact("orion.perMissionHour", { v: fmt(p.msu / s.hours) }, `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`);
+        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
           const kindName = t(`orion.kind.${by}`);
-          fact(metric === null ? t("orion.rankNone", { kind: kindName }) : t(perHour > 0 ? "orion.rankPerH" : "orion.rankPerM", { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? " none" : ""}`);
+          fact(metric === null ? "orion.rankNone" : "orion.rankPer", { v: metric === null ? "" : `×${ratio(metric)}`, kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
         }
-        if (s && s.hours > 0 && p.msu) fact(t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }));
         const hoursWithCost = !!m && !!m.totalCost;
-        if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact(t("orion.redeemHours", { h: hoursText(p.hours) }));
+        if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact("orion.redeemHours", { h: hoursText(p.hours) });
         val.title = `${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`;
         top.append(val, facts);
         const rank = by === "rarity" ? " fut-or-rank" : "";
@@ -28126,6 +28170,7 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
         else card.append(box);
         scored.push({ card, index: p.index, metric });
       }
+      if (fresh) store.set(OFFERS_KEY, offers);
       scored.sort(byRank);
       for (const { card } of scored) card.parentElement?.append(card);
       const shown3 = scored.filter((x) => isShown(x.card));

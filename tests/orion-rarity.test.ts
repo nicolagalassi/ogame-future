@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEARN_OFFERS, noteOffers, OFFERS_WINDOW, pipsOf, RARITY_TIERS, rarityModel, type Offers } from '../src/data/orion-rarity';
+import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_WINDOW, pipsOf, RARITY_TIERS, rarityModel, type Offers } from '../src/data/orion-rarity';
 
 /** `n` offers of each type, all different. */
 const offers = (list: [string, number][]): Offers =>
@@ -58,5 +58,26 @@ describe('orion rarity, learned from the scanner', () => {
     expect(next.new).toEqual(['B', 1e9]);
     // The oldest went.
     expect(next['A|0']).toBeUndefined();
+  });
+
+  it('grades an offer among the latest seen by its MSU per lithium, once enough are seen', () => {
+    // Offers worth ×1 … ×100, one each; one without a value (no cost) does not count.
+    const seen: Offers = Object.fromEntries(Array.from({ length: LEARN_GRADE }, (_, i) => [`k${i}`, ['A', i, i + 1] as [string, number, number]]));
+    const m = gradeModel({ ...seen, none: ['B', 0] });
+    expect(m.n).toBe(LEARN_GRADE);
+    // Better than all: S; the share of the offers worth more decides the rest.
+    expect(m.of(1000)).toEqual({ grade: 'S', better: 0 });
+    expect(m.of(91)!.grade).toBe('S');
+    expect(m.of(90)!.grade).toBe('A');
+    expect(m.of(71)!.grade).toBe('A');
+    expect(m.of(70)!.grade).toBe('B');
+    expect(m.of(31)!.grade).toBe('B');
+    expect(m.of(30)!.grade).toBe('C');
+    // Still learning: no grade.
+    const few = gradeModel(Object.fromEntries(Object.entries(seen).slice(1)));
+    expect(few.n).toBe(LEARN_GRADE - 1);
+    expect(few.of(1000)).toBeNull();
+    // The value is written with the offer, and only when there is one.
+    expect(noteOffers({}, [{ key: 'a', name: 'A', x: 28.9 }, { key: 'b', name: 'B' }], 5)).toEqual({ a: ['A', 5, 28.9], b: ['B', 5] });
   });
 });

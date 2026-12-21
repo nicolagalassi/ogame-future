@@ -38,22 +38,27 @@ describe('orion sort orders', () => {
     const b = rw({ metal: 1_000_000, crystal: 3_000_000 });
     const c = rw({ metal: 50_000_000 });
     const pa = profit(1_000_000, a, H), pb = profit(1_000_000, b, H), pc = profit(1_000_000, c, H);
-    expect(rankMetric('crystal', pa, a, H, 0)).toBe(100_000);
-    expect(rankMetric('crystal', pb, b, H, 0)).toBe(300_000);
-    expect(rankMetric('crystal', pc, c, H, 0)).toBeNull();
-    const cards = [{ id: 'a', metric: rankMetric('crystal', pa, a, H, 0), index: pa.index }, { id: 'b', metric: rankMetric('crystal', pb, b, H, 0), index: pb.index }, { id: 'c', metric: null, index: pc.index }];
+    // Per unit of lithium the redemption costs, whatever the production (Nicola, 2026-12-21).
+    expect(rankMetric('crystal', pa, a, 0)).toBe(1);
+    expect(rankMetric('crystal', pb, b, 0)).toBe(3);
+    expect(rankMetric('crystal', pc, c, 0)).toBeNull();
+    const cards = [{ id: 'a', metric: rankMetric('crystal', pa, a, 0), index: pa.index }, { id: 'b', metric: rankMetric('crystal', pb, b, 0), index: pb.index }, { id: 'c', metric: null, index: pc.index }];
     expect(cards.sort(byRank).map((x) => x.id)).toEqual(['b', 'a', 'c']);
     // Ships: the middle of the range. A free redemption comes first.
     const ships = rw({ ships: { min: 100, max: 300 } });
-    expect(rankMetric('ships', profit(1_000_000, ships, H), ships, H, 0)).toBe(20);
+    expect(rankMetric('ships', profit(1_000_000, ships, H), ships, 0)).toBe(0.0002);
     const free = rw({ crystal: 1, lithium: 2_000_000 });
-    expect(rankMetric('crystal', profit(1_000_000, free, H), free, H, 0)).toBeGreaterThan(1e17);
+    expect(rankMetric('crystal', profit(1_000_000, free, H), free, 0)).toBeGreaterThan(1e17);
     // Rarity: the rarer (one offer in more), the higher; a type of unknown rarity has none.
-    expect(rankMetric('rarity', pa, a, H, 63)).toBe(63);
-    expect(rankMetric('rarity', pa, a, H, null)).toBeNull();
-    // Per 1M lithium without production; the main index unchanged.
-    expect(rankMetric('crystal', profit(1_000_000, b, 0), b, 0, 0)).toBe(3_000_000);
-    expect(rankMetric('lithium', pa, a, H, 0)).toBe(pa.index);
+    expect(rankMetric('rarity', pa, a, 63)).toBe(63);
+    expect(rankMetric('rarity', pa, a, null)).toBeNull();
+    // The production does not change the figures: the main index is MSU per lithium.
+    expect(rankMetric('crystal', profit(1_000_000, b, 0), b, 0)).toBe(3);
+    expect(rankMetric('lithium', pa, a, 0)).toBe(pa.index);
+    expect(pa.index).toBe(9 + 1.5);
+    // MSU per hour of the mission: back as an order of its own; a card without its length has none.
+    expect(rankMetric('hour', pa, a, 0, 4)).toBe(pa.msu / 4);
+    expect(rankMetric('hour', pa, a, 0, 0)).toBeNull();
     expect(sortOf('nonsense')).toBe('lithium');
     expect(sortOf('artifacts')).toBe('artifacts');
     // MSU per hour of mission is gone (2026-12-11): a saved pick falls back to the main order.
@@ -102,6 +107,22 @@ describe('orion page: total and order', () => {
     expect(keys()).toHaveLength(2);
     // No note under the lithium box (Nicola, 2026-12-21).
     expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('Nessuna anomalia in corso in memoria');
+    // Each card: its grade (still learning: how many offers seen), ×MSU per lithium big, the rest as badges.
+    const card = (n: number) => document.querySelectorAll('.scannerResultCard')[n]!;
+    const g = card(0).querySelector('.fut-or-g')!;
+    expect(g.className).toBe('fut-or-g learn');
+    expect(g.textContent).toBe('2/100');
+    expect(card(0).querySelector('.fut-or-val')!.textContent).toBe('×6MSU per litio');
+    expect([...card(0).querySelectorAll('.fut-or-facts > span')].map((x) => x.textContent)).toEqual(['≈943k MSU in tutto', '≈472k MSU/h di missione']);
+    expect(card(0).querySelector('.fut-or-hour b')!.textContent).toBe('472k');
+    // Enough offers seen, all worth less: the best grade, the share in its tooltip.
+    store.set('orion.offers', Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, ['A', i, 1]])));
+    select.value = 'hour';
+    select.dispatchEvent(new Event('change'));
+    expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-S');
+    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio più di 100%');
+    // Ordered by MSU per hour of the mission: that badge framed.
+    expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
   });
 
   it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {
@@ -149,7 +170,7 @@ describe('orion page: total and order', () => {
     select.dispatchEvent(new Event('change'));
     expect(store.get(SORT_KEY, '')).toBe('crystal');
     expect(names()).toEqual(['Incontro alieno', 'Missione Caos']);
-    expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: 2,9M per 1M di litio');
+    expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: ×2,9 per litio');
     // The mission's whole MSU next to the rate.
     expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera');
     expect(document.querySelector('.anomalyMission')!.classList.contains('fut-or-card')).toBe(true);
