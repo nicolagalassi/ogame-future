@@ -1,6 +1,6 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 700 000 byte
+Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 800 000 byte (alzato il 2026-12-21)
 (`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
 riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
 Informativa privacy: `docs/PRIVACY.md`.
@@ -34,6 +34,8 @@ Informativa privacy: `docs/PRIVACY.md`.
    **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
    Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
    La richiesta sul forum: col modulo sotto, alla 1.19.5. **Da quel momento main è congelato** (sezione sotto).
+   **2026-12-21: il thread è andato perso** con un aggiornamento del forum (anche gli ultimi messaggi di Nicola). La
+   richiesta si rifà da capo alla versione di `fixes` portata su main (1.30.1), con il modulo sotto già aggiornato.
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
    è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -191,7 +193,7 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.19.5
+Current Version: 1.30.1
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
@@ -216,9 +218,10 @@ COMPLETE FEATURE LIST
 - Dashboard: production, storage, queues, mines, facilities, lifeforms, ships, defences; best investments by payback; history; scrap merchant values.
 - Construction plan: "Plan" button on buildings and research; per-planet list of what is missing, with a button that prepares a transport of the missing resources.
 - Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and reserves; jump gate helper; "Repeat" (see gray areas). The player always presses Send.
-- Inbox: report summaries, spy table (with delete, see gray areas), expedition and raid journal with daily totals.
-- Galaxy: system summary, player marks, a player card on player names, target list.
-- Project Orion: anomaly profitability, lithium planning, archive.
+- Inbox: report summaries, spy table (with delete, see gray areas), expedition and raid journal with daily totals and an in-depth page per outcome.
+- Galaxy: system summary, player marks, a player card on player names, target list, debris field contents (see gray areas).
+- Project Orion: anomaly value per lithium spent, how rare each anomaly type is (learned from the player's own scanner offers), lithium planning, archive.
+- Diagnostics: Future's latest errors kept on the device, copied by the player for a bug report; nothing is sent.
 - Settings, backup/restore to a file, a guided tour, a touch bar for phones, themes.
 - Optional, off by default: PTRE (with the player's team key) and OStats Sync (userscript only, after the player connects their OStats account).
 
@@ -256,9 +259,10 @@ GRAY AREAS (for your approval)
 7. Player card replaces the game's tooltip on names in the galaxy (game actions kept).
 8. PTRE with team key; "Send while you play" off by default.
 9. OStats Sync after the player connects their account.
+10. Galaxy: a click on the debris field's value presses the game's own "Recycle" link of that tooltip without opening it; one click, one send of the game's recyclers (OGLight does the same).
 
 CHANGELOG
-Version 1.19.5: first version submitted for toleration.
+Version 1.30.1. A first request was posted at 1.19.5 (2026-12-08); that thread was lost in a forum update, so this request replaces it with the current version. Changes since 1.19.5: new message cards, expedition journal by rarity with an in-depth page, Orion anomaly values and rarity learned from the player's scanner, fleet page layout, debris field in the galaxy (gray area 10), a local error log in Settings. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -269,5 +273,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.19.5) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.30.1) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
 ```
