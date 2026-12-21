@@ -11,7 +11,7 @@ import type { Store } from '../../core/storage';
 import type { T } from '../../core/i18n';
 import { icon, type IconName } from '../../core/icons';
 import { followViewport, ZOOMED_OUT } from '../../core/viewport';
-import { setTouchNote } from '../shortcuts';
+import { setTouchNote, TOUCH_NOTE } from '../shortcuts';
 import { CARD_CSS, liveSteps, startTour, tourOpen, type TourLabels, type TourStep } from '../../core/tour';
 import { DONATE_URL } from '../welcome';
 
@@ -149,7 +149,7 @@ export function startGuide(d: GuideDeps, id: GuideId, only?: number[]): void {
 export function closeInvite(doc: Document): void {
   const host = doc.getElementById(INVITE_ID);
   // Riding on the touch bar: taken off it, or the bar would put it back when it redraws.
-  if (host?.classList.contains('note')) setTouchNote(doc, null);
+  if (host?.classList.contains(TOUCH_NOTE)) setTouchNote(doc, null);
   host?.remove();
 }
 
