@@ -1,0 +1,207 @@
+# Rilascio: da `fixes` a main
+
+Da usare quando Nicola decide di portare `fixes` su main. È una lista da spuntare, non da ricordare a memoria. Le prove a
+mano coprono quello che i test non vedono: l'aspetto, il telefono, le pagine vere con i dati del proprio account.
+Per un bug che blocca il gioco si può saltare la parte delle prove a mano, ma non i controlli automatici né le decisioni.
+
+## 1. Decisioni prima del merge (Nicola)
+
+- [ ] **Il via libera.** Main è congelato dalla 1.19.5 (`docs/PUBLISHING.md`, «Main congelato»): si unisce dopo la
+      risposta dei ToolDev, oppure prima, per un bug grave, avvisando nel thread.
+- [ ] **Cosa vedono di nuovo i ToolDev.** Nella richiesta sul forum c'è scritto «Any bug fixes will be made on a separate
+      branch». Su `fixes` però ci sono anche funzioni nuove (vedi le note di rilascio sotto). Prima di unire, nel thread va
+      scritto l'elenco delle novità. Va chiesta l'approvazione per l'**area grigia nata dopo la 1.19.5**: in galassia, il
+      clic sul valore del campo detriti preme il «Ricicla» del gioco senza aprire la sua scheda (`src/modules/galaxy/index.ts`,
+      regola 18 in `docs/OGLIGHT-RULES.md`). Per trovare altre aree grigie: `git grep -n "GRAY AREA" origin/main origin/fixes -- src`.
+- [ ] **Il tetto di `dist`** (1 800 000 byte dal 2026-12-21; `npm run check` lo misura). Il limite esterno vero è Greasy Fork: 2 MB, e lì
+      non si può minificare per starci. Dalla 1.21.7 i commenti di design del CSS escono dallo script (Nicola, 2026-12-11):
+      alla 1.22.0 lo script pesa 1 667 109 byte.
+
+## 2. Controlli automatici
+
+- [ ] `git fetch origin` e branch `fixes` aggiornato; `npm run check` verde.
+- [ ] La versione di `fixes` è più alta di quella di main: Tampermonkey aggiorna solo se cresce.
+- [ ] `gh issue list --label blocca` non ha issue aperte; quelle `fastidio` aperte sono una scelta e non una dimenticanza.
+- [ ] `gh issue list --label "da verificare"`: ogni issue è chiusa, oppure è scritto perché resta aperta.
+
+## 3. Prove a mano
+
+Con il browser di prova (`npm run dev`, s808) e con `dist/future.user.js` di `fixes`. Ogni pagina va vista due volte:
+PC (finestra larga) e telefono (390 px, tocco). Per ognuna: Future compare, i numeri sono quelli del gioco, niente si
+sovrappone o esce dal riquadro. In Impostazioni › Dati › Diagnostica (quando c'è) non compare niente; senza Diagnostica,
+la console non ha righe `[Future]`.
+
+- [ ] **Panoramica**: menu pianeti (età dei dati, coordinate, lune), cruscotto, promemoria, fine delle code.
+- [ ] **Approvvigionamento, impianti, ricerca, forme di vita**: costi e tempi accanto al gioco; nella ricerca il numero dei
+      laboratori non si ripete e i pacchetti restano in vista.
+- [ ] **Flotta, pagina 1**
+  - [ ] Barra delle azioni.
+  - [ ] Navi su due righe: da combattimento cinque per riga, civili tre per riga.
+  - [ ] Metallo, cristallo e deuterio in colonna, «Tutto» e la gomma accanto al deuterio.
+  - [ ] Cargo che mancano in rosso, con il numero breve sopra 100 000.
+  - [ ] Un pianeta senza navi: la barra c'è comunque, e c'è Salta.
+  - [ ] Trasporto: la casella Sonda c'è solo in un universo con le sonde da carico.
+  - [ ] Spedizione con poca stiva: anello rosso e targhetta «mancano N».
+- [ ] **Flotta, pagina 2**: l'etichetta della riserva risorse sta sull'immagine e non manda a capo i pulsanti del gioco;
+      con poca stiva c'è la riga rossa sopra «Invia flotta».
+- [ ] **Impostazioni › Riserve e Fleetsave**: interruttori, lista per corpo (pianeti e lune), editor di un corpo, copia
+      su altri corpi.
+- [ ] **Galassia**
+  - [ ] Righe, schede del giocatore, segni.
+  - [ ] Campo detriti: al passaggio del mouse il riquadro con le risorse e «Clic: Ricicla»; il clic solo con delle
+        riciclatrici sul pianeta.
+  - [ ] Sul telefono, nella barra touch: Flotta, Bersagli e le frecce, tutto su una riga con l'ingranaggio.
+- [ ] **Posta**
+  - [ ] Schede nella forma «Bilancio».
+  - [ ] «Appena lette».
+  - [ ] Icone dei messaggi.
+  - [ ] «Tua quota» nei raid e ricicli fatti con altri.
+  - [ ] Tabella spie con più pagine.
+  - [ ] Tasto API del gioco ancora presente nei rapporti di raccolta detriti.
+- [ ] **Movimento flotte e lista eventi**: colori delle missioni, ora di rientro accanto al richiamo, campanelle (#322).
+- [ ] **Orion**
+  - [ ] L'occhio mostra e nasconde i dati di Future.
+  - [ ] MSU delle missioni in corso e di quelle completate.
+  - [ ] Rarità su schede dello scanner e missioni; «Ordina › Rarità»; niente «se esce basso» né «esiti bassi».
+  - [ ] Riquadro del litio.
+- [ ] **Diario**: raid subiti e unità perse, anomalie ricavate dai messaggi, esperienza delle forme di vita delle anomalie.
+- [ ] **Mercante, classifica, profilo giocatore, impero**: Future compare e non copre i controlli del gioco.
+- [ ] **Aggiornamento**: con la versione di main installata in Tampermonkey, si installa quella nuova sopra. Le impostazioni
+      e il diario restano.
+- [ ] **Estensione**: `npm run build:extension`, poi l'estensione caricata senza pacchetto in Chrome e in Firefox. Una
+      pagina con Future, le Impostazioni, nessun errore nella console dell'estensione.
+
+## 4. Merge e dopo
+
+- [ ] PR da `fixes` verso main, con le note di rilascio qui sotto nel testo; merge.
+- [ ] Issue chiuse a mano: `Closes #N` chiude un'issue solo quando la PR va sul branch predefinito (main). Per le PR
+      unite su `fixes` le issue si chiudono a mano, con il link alla PR.
+- [ ] Modelli delle issue e CLAUDE.md: GitHub legge `.github/ISSUE_TEMPLATE/` solo da main. Fino a questo merge il
+      modello «Bug» non compare quando si apre un'issue.
+- [ ] Prima del merge: le note qui sotto aggiornate. AMO le riceve da sole con la versione nuova (`.github/workflows/firefox.yml`,
+      se `AMO_PUBLISH` è acceso); si controlla il run nella pagina Actions.
+- [ ] Chrome Web Store: versione nuova a mano, con lo zip del run e le note in inglese qui sotto.
+- [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
+- [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
+
+## Note di rilascio: dalla 1.19.5 alla 1.30.1
+
+### Italiano
+
+**Interfaccia**
+- Meno scritte inutili per giocare: via i sottotitoli del diario, di Orion e delle Impostazioni, la nota sotto il Totale
+  e le frasi «l'invio resta un tuo clic», «le modifiche valgono subito», «solo calcolo». Nella plancia, sopra le
+  forme di vita resta solo la nota sulle ricerche in corsivo.
+
+**Invio flotta**
+- Metallo, cristallo e deuterio stanno in colonna; «Tutto» è un'icona, accanto al deuterio con la gomma. I campi hanno
+  i colori del gioco e, sul telefono, l'altezza giusta per il dito.
+- Le navi occupano due righe: da combattimento cinque per riga, civili tre per riga. La pagina è più corta.
+- Una nave da carico che qui manca o non basta mostra in rosso quante ne servirebbero; sopra 100 000 il numero è in
+  forma breve (829,8k).
+- Su un pianeta senza navi c'è comunque tutta la barra, con Salta per passare al corpo dopo.
+- Trasporto e Schiera: negli universi dove le sonde spia hanno la stiva, tra le navi da carico c'è anche la Sonda.
+- Spedizione con poca stiva: la casella Stiva, i cargo e la nave della spedizione si colorano di rosso, con quanti cargo
+  mancano. A pagina 2 una riga lo ripete sopra «Invia flotta». È solo un avviso: l'invio resta libero.
+- A pagina 2 l'etichetta della riserva risorse non manda più a capo i pulsanti del gioco.
+- Fleetsave: lo spionaggio non è più tra le missioni. Dove il gioco ha la missione nuova «Viaggio» (per ora s808), il
+  fleetsave la offre per prima e va sempre verso la posizione 16, pianeta; un fleetsave salvato con lo spionaggio parte
+  con «Viaggio».
+
+**Posta**
+- Schede dei messaggi nuove: il valore in grande a sinistra, accanto il contenuto con i simboli, schede più basse, colori
+  delle missioni e un'icona per ogni tipo di messaggio.
+- «Appena lette» nella stessa forma, con i manufatti raccolti.
+- Raid e ricicli fatti con altri giocatori: con «Tua quota» il diario conta solo la tua parte.
+- Tabella spie: i report che il gioco non ha più escono anche quando la posta è aperta a pagina 1.
+- Il tasto API del gioco nei rapporti di raccolta detriti non sparisce più.
+
+**Galassia**
+- Il valore del campo detriti mostra le risorse, le riciclatrici necessarie e, con un clic, preme il «Ricicla» del gioco.
+- Sul telefono il tasto Flotta è tornato nella barra touch.
+
+**Diario e Orion**
+- Spedizioni: le taglie dei rapporti si chiamano come rarità, Comune, Rara ed Epica (prima normale, grande, enorme), e
+  nel diario ognuna ha la sua percentuale sulle spedizioni che ne hanno una.
+- Diario, «Approfondimenti» (dal riquadro Esiti): ogni esito diviso in comuni, rare ed epiche con la loro quota, le
+  risorse per tipo (metallo, cristallo, deuterio), quanto porta in media un ritrovamento per rarità e gli item
+  trovati. Dai rapporti già salvati: niente di nuovo da raccogliere. Anticipi e ritardi stanno in una riga, pirati e
+  alieni in un'altra, ognuno diviso sotto; ogni esito è un blocco separato, il totale chiude la tabella in evidenza.
+  Mercante, buco nero e «Niente», che il gioco non classifica per rarità, hanno la loro riga con il solo numero, e il
+  totale conta tutte le spedizioni (#376). Nella colonna Totale ogni esito ha anche la sua quota su tutte le
+  spedizioni del periodo (per esempio quante finiscono in un buco nero). In italiano «Oggetto» diventa «Item».
+- Il diario conta anche i raid subiti e le unità perse in difesa.
+- Le anomalie mai aperte nella pagina Orion si ricavano dai messaggi.
+- Orion, «Missioni in corso»: le anomalie spente con l'interruttore nella lista del litio non contano più nel guadagno
+  né nel litio speso; il riquadro dice quante sono escluse (#371).
+- Nei rapporti delle anomalie si legge l'esperienza delle forme di vita (per specie).
+- Orion: un occhio mostra o nasconde i dati di Future; l'MSU c'è anche per le missioni in corso con navi casuali e per
+  quelle completate.
+- Orion: ogni scheda dice quanto è raro il suo tipo di missione (comune, rara, rarissima, «1 su N» offerte dello
+  scanner), e «Ordina» ha la scelta «Rarità». Tolti «MSU per h di missione» dal menu e «se esce basso» dalle schede.
+  Nomi riconosciuti: tutti in italiano, quattro in inglese.
+- Orion, missioni in corso: il riquadro di Future sta in tre righe. In alto valore, totale e rarità; sotto «Intera»
+  (ricompense previste, costo in litio e le ore di produzione che vale) e «Ora» (MSU e litio di quello che si riscatta
+  adesso, con le navi come immagini del gioco e il loro numero).
+- Orion, riepilogo delle missioni in corso nello stesso stile: titolo e MSU totali su una riga, sotto le ricompense e il
+  costo in litio con le ore di produzione; le note nel suggerimento del totale.
+- Orion, riquadro del litio: al posto delle tre tessere una riga sola («86,3M di litio libero · 2,7M da tenere per 1
+  anomalie · 89,0M in cassa su 302M», sullo Scanner prima le scansioni possibili); le spiegazioni nei suggerimenti.
+- Orion, rarità delle missioni: quattro rombi colorati al posto di «rara · 1 su 43» (comune, non comune, rara,
+  rarissima); la probabilità esatta resta nel suggerimento, con un avviso dove i casi contati sono pochi.
+- Orion, la rarità si impara dal tuo scanner: ogni offerta vista conta una volta, le ultime 2.000. Finché non ne hai
+  viste 650 (contate in offerte, non in scansioni, che crescono con il livello dello scanner) completano i dati della
+  community; i quattro livelli non hanno quote fisse ma seguono le offerte (la metà più offerta comune, fino all'80%
+  non comune, fino al 95% rara, il resto rarissima). Anche i tipi con un nome sconosciuto hanno la loro rarità. Sotto
+  il riquadro del litio non ci sono più le due note: il credito resta nel suggerimento finché i dati contano.
+- Orion, la valutazione rifatta: il numero grande è «×28,9 MSU per litio» (quanti MSU rende ogni unità di litio,
+  lo stesso ordine di prima ma senza dipendere dalla produzione). Davanti una classe colorata, S, A, B o C, imparata
+  dalle offerte viste nello scanner (S il 10% migliore, A fino al 30%, B fino al 70%; servono 100 offerte, prima
+  mostra a che punto è). MSU in tutto, MSU/h di missione e ore di produzione del riscatto sono badge, e si può
+  ordinare anche per MSU/h di missione (solo nello Scanner, l'unica pagina che dà la durata). Ordinando per navi,
+  manufatti o esperienza la cifra è per 1M di litio («276 per 1M di litio»). Sul telefono il pallino della riga
+  «lancio ora» non resta più da solo.
+- Orion, accanto al × il massimo teorico, «×23,6 / 31 max»: il tipo migliore visto nello scanner con 10 ondate
+  (livello e stelle non cambiano il rapporto). Il suggerimento dice da quale tipo viene e quanto rende la carta
+  rispetto al massimo. Se una carta lo supera (navi al costo di costruzione, litio reso) il massimo non compare.
+- Orion, le carte che danno solo navi (Squadrone, Pattuglia e Armada di caccia, sempre caccia leggeri): prima dicevano
+  «×0». Ora il valore viene da quello che quel tipo ti ha dato davvero nelle ondate riscattate, navi al costo di
+  costruzione («Stima dai tuoi riscatti di questo tipo: N ondate»). Finché non ne hai riscattata nessuna la carta dice
+  «×?» e resta fuori dalla classe; gli «×0» già contati non pesano più sulla classe delle altre.
+  Dalla 1.30.1 la stima usa le navi dei rapporti di ricompensa nella posta, unite al litio pagato come nel Diario:
+  prima restava «×?» anche dopo un riscatto (#384).
+- Orion, ritocchi: «per 1 anomalia» al singolare; sul telefono nessuna riga comincia più con «·» o con la lineetta
+  del costo; spaziature uniformi e il credito della rarità più leggibile.
+- Diario spedizioni: due spedizioni dello stesso giro che non portano niente (nessun risultato, ritardo, anticipo),
+  arrivate nello stesso secondo nello stesso punto, ora contano due volte e non una. Quelle perse rientrano
+  riaprendo la scheda Spedizioni, se i rapporti sono ancora nella posta.
+- Orion: le anomalie già riscattate non restano più nel conto del litio quando la Panoramica delle missioni è vuota.
+
+**Impostazioni**
+- Nuova sezione Dati › Diagnostica: gli ultimi errori di Future restano su questo dispositivo, e «Copia» li mette negli
+  appunti per una segnalazione. Niente parte da solo; gli indirizzi sono ridotti al nome del file.
+- Team: il gestore delle password non scrive più l'email nella ricerca delle Impostazioni quando si apre la scheda.
+
+**Altro**
+- Lo script è più leggero di 36 KB: le note di design dentro gli stili restano nel sorgente.
+- Mercante: l'offerta di import/export si rilegge durante gli eventi, invece di restare spenta fino alla sessione dopo.
+- Ricerca, edifici e cantiere: i Pacchetti Metallo si vedono sempre. Quando i chip non entrano, la tabella si
+  stringe, e se non basta il riquadro si allunga; la parte mancante è scritta corta, «12 pacchetti · -5» (#373).
+- Ricerca: la durata sta accanto ai costi, nello spazio libero sopra il pulsante (tempo, Σ dei livelli scelti, fine).
+  Le fini oltre un mese mostrano solo il giorno, «→ 1 mag 2027».
+- Ricerca: il numero dei laboratori non si ripete più.
+- Canale di prova per chi vuole le correzioni prima degli altri: `dist/future-test.user.js` sul branch `fixes`.
+
+### English (stores)
+
+Interface: fewer texts that add nothing to playing (subtitles of the journal, Orion and Settings, the note under the Total, reminders such as "sending stays your click").
+
+```text
+Fleet: metal, crystal and deuterium in one column; ships on two rows; missing cargo ships shown in red, short numbers above 100,000; the full bar also on a body without ships; in universes where espionage probes have a hold, the probe is one of the cargo ships for Transport and Deploy; a red warning when an expedition's cargo space is short (the send stays free); the resource reserve label no longer pushes the game's buttons onto a new line.
+Messages: new message cards (value first, mission colours, an icon per message type), "Just read" in the same style, your share of raids and recycling done with others, spy table cleanup from page 1, the game's API button kept on debris reports.
+Galaxy: the debris field shows its resources and recyclers; a click presses the game's own "Recycle". The Fleet button is back on the touch bar.
+Journal and Orion: expedition sizes named as rarities (Common, Rare, Epic) with their share in the journal, an "In depth" page (each outcome by rarity, resources by kind, early and late returns together, pirates and aliens together, trader, black hole and nothing counted without a rarity, the average find, items found), raids suffered, anomalies counted from messages, lifeform experience from anomaly rewards, show/hide Future's data on Orion, MSU for missions in progress and completed, how rare each anomaly type is, learned from your own scanner offers (with a "rarity" sort), each offer valued as MSU per lithium («×28.9») with a coloured S/A/B/C grade learned from the offers you have seen, the other figures as badges, and a sort by MSU per mission hour, a compact three-row box on missions in progress; anomalies already collected no longer stay in the lithium planning when the missions overview is empty. Missions switched off in the lithium list stay out of the missions-in-progress total and lithium spent. Next to each offer's value, the theoretical best («×23.6 / 31 max»: the best type seen in the scanner, with 10 waves). Offers that give only ships (fighter squadrons, patrols, armadas) are valued from what that type gave you in waves already collected, instead of «×0». In the journal's in-depth page, the Total column shows each outcome's share of all expeditions.
+Settings: a new Data › Diagnostics section keeps Future's latest errors on this device; "Copy" puts them on the clipboard for a bug report. Nothing is sent. Opening the Team tab no longer makes a password manager type an email into the settings search.
+Other: the script is 36 KB lighter; the merchant's import/export offer is read again during events; research no longer repeats the lab count; the Metal Packages on research, building and shipyard panels are always in sight (the cost table tightens when the chips need room), the missing part written short; on research the build time sits beside the costs, and ends more than a month away show the day only.
+Fleetsave: espionage is no longer offered; where the game has the new Travel mission, the fleetsave uses it (position 16), also for one saved with espionage.
+```

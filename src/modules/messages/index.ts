@@ -4,7 +4,8 @@
  * Expedition reports also go into the expedition journal. Reads the page only: no network,
  * no game action (the game's own buttons, probe included, stay as they are).
  */
-import { icon } from '../../core/icons';
+import { icon, type IconName } from '../../core/icons';
+import { OUTCOME_ICON, SELF_EVIDENT } from './outcomes';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
@@ -13,7 +14,7 @@ import { readMessage, type ExpeditionMessage, type ParsedMessage, type Res, type
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import type { T } from '../../core/i18n';
-import { dedupe, JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
+import { JOURNAL_KEY, record, recordCombat, recordDebris, recordHarvest, recordRaid, recordSuffered, setRaidShare, trim, unitsValue, msu, type Journal, type JournalEntry } from '../../engines/expeditions';
 import { byReport, dropDeleted, rememberSpies, SPY_BOARD_KEY, SPY_DISMISSED_KEY, type InboxSlice, type SpyBoard, type SpyDismissed, type Universe } from '../../engines/raids';
 import { MESSAGES_CSS } from './style';
 import { mountSpyPanel, universeOf, type SpyContext } from './spy-table';
@@ -60,15 +61,18 @@ export function foreignTool(msg: Element): boolean {
 }
 
 /**
- * The Espionage tab's page as `dropDeleted` needs it: null outside the tab, while it loads, or when the game sorts
- * it by another column than the age (its default; a page is then not a span of time).
+ * The Espionage tab's page (or the alliance's shared reports', `shared`) as `dropDeleted` needs it: null outside the
+ * tab, while it loads, or when the game sorts it by another column than the age (its default; a page is then not a
+ * span of time).
  */
 export function espionageSlice(doc: Document): InboxSlice | null {
-  if (!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]')) return null;
+  const tab = (id: string) => !!doc.querySelector(`[data-subtab-id="${id}"].active, [data-subtab-id="${id}"][aria-selected="true"]`);
+  const shared = tab('11');
+  if (!shared && !tab('20')) return null;
   if (doc.querySelector('#messagesTrashcanBtns button[disabled]')) return null;
   const holder = doc.querySelector('#messages .messagesHolder');
   if (!holder) return null;
-  if (holder.querySelector(':scope > .noEntry')) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true };
+  if (holder.querySelector(':scope > .noEntry')) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
   if (!doc.querySelector('#filteredHeaderCell_reportAge.sortBy')) return null;
   // Ascending age = newest first, the game's default and the only order seen in game (2026-12-08): pages split
   // the list by time there. The other order is not known to do the same.
@@ -85,7 +89,8 @@ export function espionageSlice(doc: Document): InboxSlice | null {
     if (at > 0) [min, max] = [Math.min(min, at), Math.max(max, at)];
   }
   if (!ids.size || max < 0) return null;
-  return { ids, min, max, newestEnd: current === 1, oldestEnd: current === total };
+  // A page before the last is full: the pages after it hold at most as many messages each.
+  return { ids, min, max, newestEnd: current === 1, oldestEnd: current === total, olderSlots: (total - current) * ids.size, shared };
 }
 
 /**
@@ -201,8 +206,10 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
     box,
     body,
     /** The outcome pill; `size` 0 huge, 1 big, 2 normal (brighter = bigger find). */
-    pill(text: string, tone: string, title?: string, size = -1) {
-      const p = h(doc, 'span', `fut-pill fut-out-${tone}${size >= 0 ? ` fut-size-${size}` : ''}`, text);
+    /** The report's word in its colour; with `ico`, a drawn symbol (core/icons) in place of the dot. */
+    pill(text: string, tone: string, title?: string, ico?: IconName) {
+      const p = h(doc, 'span', `fut-pill fut-out-${tone}${ico ? ' fut-pill-ico' : ''}`, text);
+      if (ico) p.prepend(icon(doc, ico, 14, 'fut-out-ico'));
       if (title) p.title = title;
       pillCell.append(p);
       return p;
@@ -269,14 +276,14 @@ export function summaryLine(doc: Document, cls: string, o: Pick<SummaryContext, 
       acts.append(apiButton(doc, key, t));
     },
     acts,
-    /** Depletion of the expedition spot, as three ticks, over the value (call it after `value`). */
+    /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
     depletion(n: number) {
       const meter = h(doc, 'span', 'fut-depl');
       meter.title = t('msg.depletion', { n });
       meter.setAttribute('role', 'img');
       meter.setAttribute('aria-label', meter.title);
       for (let i = 1; i <= 3; i++) meter.append(h(doc, 'i', i <= n ? 'on' : ''));
-      value.prepend(meter);
+      box.append(meter);
     },
   };
 }
@@ -325,8 +332,10 @@ export function apiButton(doc: Document, key: string, t: T): HTMLButtonElement {
   return b;
 }
 
-/** Expedition outcomes the found things already make plain: no pill for these. */
-const SELF_EVIDENT = new Set(['resource', 'darkmatter', 'ship', 'artefact', 'lifeform']);
+/** The game's mission behind each cargo report, for its colour. */
+const CARGO_MISSION = { transport: 3, deploy: 4, recycle: 8 } as const;
+/** …and its symbol: a delivery, a station's flag, home, the recycling arrows. */
+const CARGO_ICON = { transport: 'deliver', deploy: 'flag', return: 'home', recycle: 'recycle' } as const satisfies Record<string, IconName>;
 
 /** Summary line for one report, or null when there is nothing worth showing. */
 export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): HTMLElement | null {
@@ -346,7 +355,8 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       // The pill only where the line does not already say it: resources, ships, dark matter, artefacts
       // and lifeform XP show themselves; delay, early return, nothing, item, trader, pirates… need the word.
       if (m.kind === 'discovery' || !SELF_EVIDENT.has(m.result)) {
-        const p = line.pill(label, m.result, [m.kind === 'discovery' ? t('msg.discovery') : '', full, sizeName].filter(Boolean).join(' · '));
+        // A drawn symbol per outcome instead of the dot: aliens, pirates, an item… told apart by shape, not only by colour.
+        const p = line.pill(label, m.result, [m.kind === 'discovery' ? t('msg.discovery') : '', full, sizeName].filter(Boolean).join(' · '), OUTCOME_ICON[m.result] ?? 'help');
         // What happened, in a few words, beside the outcome (the item's own name for an item).
         const sayKey = `msg.say.${m.result}`;
         const say = m.item ?? (t(sayKey) === sayKey ? '' : t(sayKey));
@@ -370,11 +380,12 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     }
     case 'anomaly': {
       // Project Orion: what the anomaly paid out (the journal's Orion tab counts it).
-      line.pill(t('msg.anomaly'), 'resource', m.coords ? `[${m.coords}]` : undefined);
+      line.pill(t('msg.anomaly'), 'mission-14', m.coords ? `[${m.coords}]` : undefined, 'orbit');
       line.res(m.res, 1, '+');
       line.ships(m.ships, 'found');
       if (m.res.lithium) line.note(`${t('msg.lithium')} ${m.res.lithium.toLocaleString(locale)}`, 'muted');
       for (const text of m.other) line.note(text, 'item');
+      if (m.lfXp) line.note(t('msg.lfXp', { n: m.lfXp.toLocaleString(locale) }), 'lf');
       line.value(msu(m.res) + msu(unitsValue(m.ships)));
       return line.box;
     }
@@ -388,7 +399,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
           a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           who.append(a);
         }
-        line.pill(t('msg.spy.counterPill'), 'alien').append(who);
+        line.pill(t('msg.spy.counterPill'), 'alien', undefined, 'eye').append(who);
         line.box.classList.add('fut-msg-one');
         return line.box;
       }
@@ -399,7 +410,8 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     case 'deploy':
     case 'return':
     case 'recycle': {
-      line.pill(t(`msg.${m.kind}`), m.kind === 'recycle' ? 'resource' : m.kind === 'transport' ? 'trader' : 'early');
+      // The mission's own colour, as in the fleet movements (core/sheet GAME_MISSION_TONES); a return is grey.
+      line.pill(t(`msg.${m.kind}`), m.kind === 'return' ? 'return' : `mission-${CARGO_MISSION[m.kind]}`, undefined, CARGO_ICON[m.kind]);
       if (m.from && m.to) {
         const place = (p: { name: string; coords: string; moon: boolean }) => {
           const s = h(doc, 'span', 'fut-place', p.name ? `${p.name} ` : '');
@@ -423,7 +435,7 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
     case 'combat': {
       // Under the game's own report (it stays first, as OGLight leaves it): one row per thing, resource by
       // resource: what the player lost (the cost of the units), what was plundered, the debris field.
-      const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing');
+      const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === 'won' ? 'resource' : m.winner === 'lost' ? 'late' : 'nothing', undefined, 'blade');
       const role = t(m.attacker ? 'msg.combat.asAttacker' : 'msg.combat.asDefender');
       p.append(h(doc, 'span', 'fut-say', m.foe ? t('msg.combat.against', { role, foe: m.foe }) : role));
       const unitList = (u: Record<number, number>) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(', ');
@@ -456,6 +468,43 @@ export function summaryFor(doc: Document, m: ParsedMessage, o: SummaryContext): 
       return line.box;
     }
   }
+}
+
+/**
+ * «Your share: [100] %» on a raid's or harvest's card: what the player types is kept on the journal's entry
+ * (engines/expeditions setRaidShare), and the journal counts only that part of the loot or the debris.
+ */
+function shareControl(doc: Document, store: Store, t: SummaryContext['t'], locale: string, id: string, whole: number, pct: number, now?: () => number): HTMLElement {
+  const wrap = h(doc, 'label', 'fut-share');
+  wrap.title = t('msg.shareHint');
+  const input = h(doc, 'input');
+  // Text, not number: the browser's spin arrows (and the game's input styles) left no room for «100».
+  input.type = 'text';
+  input.inputMode = 'numeric';
+  input.maxLength = 3;
+  input.className = 'fut-share-in';
+  input.setAttribute('aria-label', t('msg.share'));
+  input.value = String(pct);
+  const part = h(doc, 'span', 'fut-share-v');
+  const show = (p: number) => {
+    part.textContent = p < 100 ? t('msg.sharePart', { v: formatUnits((whole * p) / 100, locale) }) : '';
+    wrap.classList.toggle('on', p < 100);
+  };
+  let kept = pct;
+  input.addEventListener('change', () => {
+    // Only digits count; nothing typed (or only letters) leaves the share as it was.
+    const digits = input.value.replace(/\D/g, '');
+    const p = digits ? Math.min(100, Number(digits)) : kept;
+    kept = p;
+    input.value = String(p);
+    store.set(JOURNAL_KEY, setRaidShare(store.get<Journal>(JOURNAL_KEY, {}), id, p, now?.() ?? Date.now()));
+    show(p);
+  });
+  // The card's own clicks (open or fold the report) stay out of it.
+  wrap.addEventListener('click', (e) => e.stopPropagation());
+  wrap.append(h(doc, 'span', '', t('msg.share')), input, h(doc, 'span', '', '%'), part);
+  show(pct);
+  return wrap;
 }
 
 /** Where the summary goes: right under the report's header, in both of the game's views. */
@@ -601,9 +650,10 @@ export function processMessages(o: MessagesOptions): number {
       if (text) text.after(box);
       else place(msg, box);
       // Card view: the actions join the game's footer row (favourite, share…), one row of buttons.
+      // Only where the game put buttons there: an empty footer would hold ours on a row of their own.
       const footer = msg.querySelector(':scope > message-footer > message-footer-actions');
       const acts = box.querySelector('.fut-msg-acts');
-      if (footer && acts) footer.after(acts);
+      if (footer?.children.length && acts) footer.after(acts);
       // Big and huge finds tint the whole message, not only our line.
       const rar = box.className.match(/fut-rar-([01])/);
       if (rar) msg.classList.add('fut-msgrar', `fut-msgrar-${rar[1]}`);
@@ -655,14 +705,22 @@ export function processMessages(o: MessagesOptions): number {
         archiveChanged = true;
       }
     }
-    // The player's own attacks and the debris harvested elsewhere than at an expedition: the journal's Raid
-    // tab (Nicola). Orion anomalies have their own tab; position 16 belongs to the expeditions.
+    // The player's own attacks, the raids on them and the debris harvested elsewhere than at an expedition:
+    // the journal's Raid tab (Nicola). Orion anomalies have their own tab; position 16 belongs to the expeditions.
     const pos = parsed.kind === 'combat' || parsed.kind === 'recycle' ? parsed.coords?.replace(/[[\]]/g, '').split(':')[2] : undefined;
-    if (pos && pos !== '16' && ((parsed.kind === 'combat' && parsed.attacker && parsed.place?.type !== 'anomaly') || parsed.kind === 'recycle')) {
+    if (pos && pos !== '16' && ((parsed.kind === 'combat' && parsed.place?.type !== 'anomaly') || parsed.kind === 'recycle')) {
       journal ??= store.get<Journal>(JOURNAL_KEY, {});
-      const r: { journal: Journal; added: number } = parsed.kind === 'combat' ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords) : recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords);
+      const r: { journal: Journal; added: number } =
+        parsed.kind !== 'combat' ? recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords)
+        : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords)
+        : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords);
       journal = r.journal;
       added += r.added;
+      // A raid or harvest done with others (ACS): the player says their part, and only that counts.
+      const e = journal[parsed.id];
+      const whole = msu(parsed.kind === 'combat' ? parsed.loot : parsed.res);
+      const at = box?.querySelector('.fut-msg-body');
+      if (at && e?.kind === 'raid' && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed.id, whole, e.share?.pct ?? 100, o.now));
     }
     // Pirates and aliens: the losses are in the combat report at position 16.
     if (parsed.kind === 'combat' && parsed.coords?.split(':')[2] === '16' && Object.keys(parsed.lost).length) {
@@ -675,12 +733,6 @@ export function processMessages(o: MessagesOptions): number {
   }
   if (expeditions.length) {
     journal ??= store.get<Journal>(JOURNAL_KEY, {});
-    // Reports recorded twice under different ids by older versions: once is enough.
-    const clean = dedupe(journal);
-    if (clean.removed) {
-      journal = clean.journal;
-      store.set(JOURNAL_KEY, journal);
-    }
     const before = journal;
     const r = record(journal, expeditions);
     journal = r.journal;

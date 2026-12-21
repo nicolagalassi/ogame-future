@@ -233,6 +233,10 @@ const TOUCH_CSS = `
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
 #${TOUCH_ID} .keys::-webkit-scrollbar { display: none; }
 #${TOUCH_ID} .sep { flex: none; width: 2px; align-self: stretch; margin: 0 6px; background: var(--line-strong); }
+/* Galaxy view, Flotta, Bersagli and its four arrows on a 390px phone with the gear: Flotta and Bersagli side by
+   side (both take you somewhere) and the arrows 40px wide, still 46px tall, so the last one is not under the fade. */
+#${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
+#${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
 #${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
   width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
   font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -329,6 +333,7 @@ export function mountTouchBar(doc: Document, store: Store, t: (k: string) => str
   bar.id = TOUCH_ID;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', t('touch.bar'));
+  if (runs.has('galaxy.left')) bar.dataset.view = 'galaxy';
   const keys = doc.createElement('div');
   keys.className = 'keys';
   const map = keymap(store);
@@ -338,8 +343,9 @@ export function mountTouchBar(doc: Document, store: Store, t: (k: string) => str
     if (!run || def.keysOnly) continue;
     // Fleet page on a phone: the four fleet actions need the room; the planet arrows stay keyboard keys there.
     // Galaxy view: its own four arrows move through systems and galaxies; the planet arrows, drawn the same,
-    // would be mistaken for them and push the last one off the bar.
-    if (def.group === 'planet' && (doc.getElementById('fleetdispatchcomponent') || runs.has('galaxy.left'))) continue;
+    // would be mistaken for them and push the last one off the bar. Flotta stays (Nicola, 2026-12-09: it was gone there).
+    const planetArrow = def.id === 'planet.prev' || def.id === 'planet.next';
+    if (def.group === 'planet' && (doc.getElementById('fleetdispatchcomponent') || (planetArrow && runs.has('galaxy.left')))) continue;
     // Bersagli opens the galaxy: on the fleet page it took the room of the fleet keys (Salta fell off on a phone).
     if (def.group === 'targets' && doc.getElementById('fleetdispatchcomponent')) continue;
     if (group && group !== def.group) {

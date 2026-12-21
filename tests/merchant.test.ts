@@ -46,6 +46,36 @@ describe('import/export offer', () => {
     expect(s2.getItem('x:importexport.read')).toBe('1');
   });
 
+  it('a used-up offer is read again at a page load 10 minutes after the last try (an event renews it every 8 hours)', async () => {
+    let answer = '{"hasBought":"true","gotItem":"true"}';
+    const fetchImpl = vi.fn(async () => new Response(answer));
+    const guard = new NetworkGuard(fetchImpl, 'https://s1-it.ogame.gameforge.com');
+    const store = new Store(new MemoryStore(), 'ev');
+    const session = new Session();
+    const min = 60_000;
+    expect(await importExportOncePerSession({ guard, store, session, now: () => 0 })).toEqual({ available: false, at: 0 });
+    // Within 10 minutes: no new call.
+    expect(await importExportOncePerSession({ guard, store, session, now: () => 9 * min })).toEqual({ available: false, at: 0 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    // After 10 minutes, at a page load: asked again, and the new offer lights the Merchant.
+    answer = '{"hasBought":"false","gotItem":"false"}';
+    guard.closePageLoadWindow();
+    const g2 = new NetworkGuard(fetchImpl, 'https://s1-it.ogame.gameforge.com');
+    expect(await importExportOncePerSession({ guard: g2, store, session, now: () => 10 * min })).toEqual({ available: true, at: 10 * min });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(g2.log.every((e) => e.reason === 'page-load' && e.allowed && !e.url.includes('cp='))).toBe(true);
+    // A waiting offer is not asked again, however long ago it was read.
+    const g3 = new NetworkGuard(fetchImpl, 'https://s1-it.ogame.gameforge.com');
+    expect(await importExportOncePerSession({ guard: g3, store, session, now: () => 600 * min })).toEqual({ available: true, at: 10 * min });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    // A failed read is not retried at once: 10 minutes after the try, not after the last answer.
+    store.set(IMPORT_EXPORT_KEY, { available: false, at: 0 });
+    const down = vi.fn(async () => { throw new Error('down'); });
+    await expect(importExportOncePerSession({ guard: new NetworkGuard(down, 'https://s1-it.ogame.gameforge.com'), store, session, now: () => 700 * min })).rejects.toThrow();
+    expect(await importExportOncePerSession({ guard: new NetworkGuard(down, 'https://s1-it.ogame.gameforge.com'), store, session, now: () => 705 * min })).toEqual({ available: false, at: 0 });
+    expect(down).toHaveBeenCalledTimes(1);
+  });
+
   it('the Merchant label is coloured through a class on body; the menu item itself is never written to', () => {
     document.head.innerHTML = '';
     document.body.innerHTML = '<ul id="menuTable"><li><a class="menubutton" data-ipi-hint="ipiToolbarTrader" href="#"><span class="textlabel">Mercante</span></a></li></ul>';

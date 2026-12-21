@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, type Rewards } from '../src/engines/orion';
+import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, FOLD_KEY, IGNORED_KEY, type Rewards } from '../src/engines/orion';
 import { parseSpan, readMissionCard, readRewards, rewardWords } from '../src/data/orion';
 import { watchOrion } from '../src/modules/orion';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -38,23 +38,32 @@ describe('orion sort orders', () => {
     const b = rw({ metal: 1_000_000, crystal: 3_000_000 });
     const c = rw({ metal: 50_000_000 });
     const pa = profit(1_000_000, a, H), pb = profit(1_000_000, b, H), pc = profit(1_000_000, c, H);
-    expect(rankMetric('crystal', pa, a, H, 0)).toBe(100_000);
-    expect(rankMetric('crystal', pb, b, H, 0)).toBe(300_000);
-    expect(rankMetric('crystal', pc, c, H, 0)).toBeNull();
-    const cards = [{ id: 'a', metric: rankMetric('crystal', pa, a, H, 0), index: pa.index }, { id: 'b', metric: rankMetric('crystal', pb, b, H, 0), index: pb.index }, { id: 'c', metric: null, index: pc.index }];
+    // Per unit of lithium the redemption costs, whatever the production (Nicola, 2026-12-21).
+    expect(rankMetric('crystal', pa, a, 0)).toBe(1);
+    expect(rankMetric('crystal', pb, b, 0)).toBe(3);
+    expect(rankMetric('crystal', pc, c, 0)).toBeNull();
+    const cards = [{ id: 'a', metric: rankMetric('crystal', pa, a, 0), index: pa.index }, { id: 'b', metric: rankMetric('crystal', pb, b, 0), index: pb.index }, { id: 'c', metric: null, index: pc.index }];
     expect(cards.sort(byRank).map((x) => x.id)).toEqual(['b', 'a', 'c']);
     // Ships: the middle of the range. A free redemption comes first.
     const ships = rw({ ships: { min: 100, max: 300 } });
-    expect(rankMetric('ships', profit(1_000_000, ships, H), ships, H, 0)).toBe(20);
+    expect(rankMetric('ships', profit(1_000_000, ships, H), ships, 0)).toBe(0.0002);
     const free = rw({ crystal: 1, lithium: 2_000_000 });
-    expect(rankMetric('crystal', profit(1_000_000, free, H), free, H, 0)).toBeGreaterThan(1e17);
-    // Per hour of mission; per 1M lithium without production; the main index unchanged.
-    expect(rankMetric('mission', pa, a, H, 2)).toBe(5_250_000);
-    expect(rankMetric('mission', pa, a, H, 0)).toBeNull();
-    expect(rankMetric('crystal', profit(1_000_000, b, 0), b, 0, 0)).toBe(3_000_000);
-    expect(rankMetric('lithium', pa, a, H, 0)).toBe(pa.index);
+    expect(rankMetric('crystal', profit(1_000_000, free, H), free, 0)).toBeGreaterThan(1e17);
+    // Rarity: the rarer (one offer in more), the higher; a type of unknown rarity has none.
+    expect(rankMetric('rarity', pa, a, 63)).toBe(63);
+    expect(rankMetric('rarity', pa, a, null)).toBeNull();
+    // The production does not change the figures: the main index is MSU per lithium.
+    expect(rankMetric('crystal', profit(1_000_000, b, 0), b, 0)).toBe(3);
+    expect(rankMetric('lithium', pa, a, 0)).toBe(pa.index);
+    expect(pa.index).toBe(9 + 1.5);
+    // MSU per hour of the mission: back as an order of its own; a card without its length has none.
+    expect(rankMetric('hour', pa, a, 0, 4)).toBe(pa.msu / 4);
+    expect(rankMetric('hour', pa, a, 0, 0)).toBeNull();
     expect(sortOf('nonsense')).toBe('lithium');
     expect(sortOf('artifacts')).toBe('artifacts');
+    // MSU per hour of mission is gone (2026-12-11): a saved pick falls back to the main order.
+    expect(sortOf('mission')).toBe('lithium');
+    expect(sortOf('rarity')).toBe('rarity');
   });
 
   it('adds the missions under way up; the ships of an unknown type are counted as not valued', () => {
@@ -77,25 +86,128 @@ describe('orion page: total and order', () => {
     <div class="missionDetailsRow"><span class="cell possibleRewardsCell"><span class="possibleRewardsList">${rewards}</span></span></div></div>
     <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell rewardsCell"><span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span></span></div></div></div>`;
 
+  it('counts each scanner offer once for the rarity, however often the page is drawn', () => {
+    const scan = (name: string, coords: string, level: number) => `<div class="scannerResultCard"><div class="scannerResultName">${name}</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">${level}</div><div class="cell"><a>[${coords}]</a></div><div class="cell">2h</div><div class="cell">3</div><div class="cell">20.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="158.095"><lithium-icon></lithium-icon>158K</div></div></div>
+      <div class="scannerResultRewardsList">${METAL('943.352')}</div></div>`;
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan('Covo dei pirati', '1:2:3', 300)}${scan('Missione nuova', '1:2:4', 310)}</div>`;
+    const store = new Store(new MemoryStore(), 't-learn');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const keys = () => Object.keys(store.get<Record<string, unknown>>('orion.offers', {})).sort();
+    expect(keys()).toEqual(['1:2:3|Covo dei pirati|300|158095', '1:2:4|Missione nuova|310|158095']);
+    // A name the source does not know has a rarity as soon as it is seen.
+    const title = (n: number) => document.querySelectorAll('.scannerResultCard')[n]!.querySelector('.fut-or-rar')?.getAttribute('title') ?? '';
+    expect(title(1)).toContain('Imparata dalle tue scansioni: 2 offerte su 650');
+    // Drawn again (a new order): the same two offers, not four.
+    const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    select.value = 'rarity';
+    select.dispatchEvent(new Event('change'));
+    expect(keys()).toHaveLength(2);
+    // No note under the lithium box (Nicola, 2026-12-21).
+    expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('Nessuna anomalia in corso in memoria');
+    // Each card: its grade (still learning: how many offers seen), ×MSU per lithium big, the rest as badges.
+    const card = (n: number) => document.querySelectorAll('.scannerResultCard')[n]!;
+    const g = card(0).querySelector('.fut-or-g')!;
+    expect(g.className).toBe('fut-or-g learn');
+    expect(g.textContent).toBe('2/100');
+    // The theoretical best beside it: the best type learned from these cards (all resources), at 10 waves.
+    expect(card(0).querySelector('.fut-or-val')!.textContent).toBe('×6/ 6,8 maxMSU per litio');
+    expect(card(0).querySelector('.fut-or-max')!.getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
+    expect([...card(0).querySelectorAll('.fut-or-facts > span')].map((x) => x.textContent)).toEqual(['≈943k MSU in tutto', '≈472k MSU/h di missione']);
+    expect(card(0).querySelector('.fut-or-hour b')!.textContent).toBe('472k');
+    // Enough offers seen, all worth less: the best grade, the share in its tooltip.
+    store.set('orion.offers', Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, ['A', i, 1]])));
+    select.value = 'hour';
+    select.dispatchEvent(new Event('change'));
+    expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-S');
+    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio almeno quanto 100%');
+    // Ordered by MSU per hour of the mission: that badge framed.
+    expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
+  });
+
+  it('values a card with ships only from what its type paid in your collected waves; «×?» and no grade before any', () => {
+    // A hunting squadron: light fighters only, in a random number (Nicola, 2026-12-21).
+    const scan = `<div class="scannerResultCard"><div class="scannerResultName">Squadrone di caccia</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">700</div><div class="cell"><a>[1:2:5]</a></div><div class="cell">5h</div><div class="cell">3</div><div class="cell">3.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="158.095"><lithium-icon></lithium-icon>158K</div></div></div>
+      <div class="scannerResultRewardsList">${SHIPS}</div></div>`;
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
+    const store = new Store(new MemoryStore(), 't-paid');
+    const opts = { doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never;
+    watchOrion(opts);
+    const val = () => document.querySelector('.fut-or-val')!;
+    expect(val().textContent).toBe('×?MSU per litio');
+    expect(val().getAttribute('title')).toContain('non ancora stimato');
+    expect(document.querySelector('.fut-or-g')).toBeNull();
+    // Noted for the rarity, without a value for the grades.
+    expect(Object.values(store.get<Record<string, unknown[]>>('orion.offers', {}))[0]).toHaveLength(2);
+    // Two waves of the same type collected: 1.000 light fighters each (4.500 MSU apiece at build cost) for 1M of lithium.
+    const wave = { at: 1, wave: 1, waves: 3, cost: 1_000_000, lithium: 0, metal: 0, crystal: 0, deuterium: 0, other: [], ships: { 204: 1_000 } };
+    const entry = { id: 'h1', name: 'Squadrone di caccia', coords: '1:2:9', level: 700, stars: 5, mode: '', kind: 'Battaglia', spawnedAt: 0, wave: 2, waves: 3, firstSeen: 0, lastSeen: 0, status: 'running', endedAt: 0, collections: [wave, { ...wave, wave: 2 }] };
+    store.set('orion.archive', { entries: { h1: entry } });
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
+    watchOrion(opts);
+    expect(val().textContent).toMatch(/^×4,5/);
+    expect(val().getAttribute('title')).toMatch(/^Stima dai tuoi riscatti di questo tipo: 2 ondate/);
+    expect(document.querySelector('.fut-or-g')).not.toBeNull();
+  });
+
+  it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}
+      ${mission('2', 'Incontro alieno', '3:259:7', `${METAL('15.000.000')}${CRYSTAL('18.000.000')}`, '6.300.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't-ign');
+    store.set(IGNORED_KEY, { '3:256:10': true });
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const sum = document.querySelector('.fut-or-sum')!;
+    expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (1)');
+    expect([...sum.querySelectorAll('.fut-or-chips > .fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
+    // It says how many are left out, so the count matches the cards below.
+    expect(sum.querySelector('.fut-or-off')!.textContent).toBe('1 esclusa');
+  });
+
   it('sums the missions on the missions tab and orders the cards by the pick', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
       ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}${SHIPS}`, '14.700.000')}
       ${mission('2', 'Incontro alieno', '3:259:7', `${METAL('15.000.000')}${CRYSTAL('18.000.000')}`, '6.300.000')}</div>`;
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    // The lithium in one line, not in tiles: each figure in bold before its words, the free lithium first.
+    const kline = document.querySelector('.fut-or-box .fut-or-kline')!;
+    expect([...kline.querySelectorAll('.fut-or-k')].map((x) => [x.querySelector('b')!.textContent, x.textContent])).toEqual([
+      ['-13,7M', '-13,7M di litio libero'],
+      ['21,0M', '21,0M da tenere per 2 anomalie'],
+      ['7,3M', '7,3M in cassa'],
+    ]);
+    // Short of lithium for the missions: the free figure in red.
+    expect(kline.querySelector('.fut-or-k')!.classList.contains('neg')).toBe(true);
+    expect(document.querySelector('.fut-or-kpis, .fut-or-kpi')).toBeNull();
     const sum = document.querySelector('.fut-or-sum')!;
-    expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (2) · tutte le ondate');
-    expect([...sum.querySelectorAll('.fut-or-t > span')].map((x) => x.textContent)).toEqual(['197M', '28,0M', '2,3k–5,8k', '−21,0M']);
+    expect(sum.querySelector('.fut-or-cap')!.textContent).toBe('Missioni in corso (2)');
+    // As the mission cards (#342): title and total on one line, the rewards and the cost as chips under them.
+    expect(sum.querySelector('.fut-or-top .fut-or-val')!.textContent).toBe('≈239MMSU in tutto');
+    expect([...sum.querySelectorAll('.fut-or-chips > .fut-or-chip')].map((x) => x.textContent)).toEqual(['197M', '28,0M', '2,3k–5,8kNavi casuali', '−21,0M']);
+    expect(sum.querySelector('.fut-or-t, .fut-or-tiles')).toBeNull();
     // The ships of a type Future has not learned yet stay out of the MSU, and it says so.
     expect(sum.querySelector('.fut-or-risk')!.textContent).toBe('1 con navi non stimate');
     const names = () => [...document.querySelectorAll('.anomalyMission .missionNameText')].map((x) => x.textContent);
     expect(names()).toEqual(['Missione Caos', 'Incontro alieno']);
     const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
-    select.value = 'crystal';
+    // No MSU per hour of mission here: the missions tab does not give a mission's length.
+    expect([...select.options].map((x) => x.value)).not.toContain('hour');
+    // Ships come by the piece: per 1M lithium, not «×0».
+    select.value = 'ships';
     select.dispatchEvent(new Event('change'));
+    expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Navi casuali: 276 per 1M di litio');
+    const sel = () => document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    sel().value = 'crystal';
+    sel().dispatchEvent(new Event('change'));
     expect(store.get(SORT_KEY, '')).toBe('crystal');
     expect(names()).toEqual(['Incontro alieno', 'Missione Caos']);
-    expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: 2,9M per 1M di litio');
+    expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: ×2,9 per litio');
     // The mission's whole MSU next to the rate.
     expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera');
     expect(document.querySelector('.anomalyMission')!.classList.contains('fut-or-card')).toBe(true);
@@ -104,8 +216,70 @@ describe('orion page: total and order', () => {
     expect(readMissionCard(document.querySelector('.anomalyMission')!).possible.ships).toBeUndefined();
     // The missions tab lists the missions itself: no lithium rows with switches there, and none on the cards.
     expect(document.querySelector('.fut-or-row, .fut-or-sw')).toBeNull();
+    // The eye: the box down to its head, the free lithium in it, no missions total; kept across redraws.
+    document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
+    expect(store.get(FOLD_KEY, false)).toBe(true);
+    expect(document.querySelector('.fut-or-box')!.classList.contains('folded')).toBe(true);
+    expect(document.querySelector('.fut-or-kline, .fut-or-sum')).toBeNull();
+    expect(document.querySelector('.fut-or-free')!.textContent).toContain('Litio libero');
+    expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-pressed')).toBe('true');
+    // The figures on the cards go too (hidden by the page's attribute, still drawn for when they come back).
+    expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(true);
+    expect(document.querySelector('.anomalyMission .fut-or-compact')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('.fut-or-fold')!.click();
+    expect(document.querySelector('.fut-or-sum')).not.toBeNull();
+    expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(false);
     // Compact: the possible rewards as chips, the redemption cost with them.
     expect([...document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent)).toEqual(['15,0M', '18,0M', '−6,3M']);
+  });
+
+  it('says «1 anomalia», not «1 anomalie», with one mission under way', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const held = [...document.querySelectorAll('.fut-or-kline .fut-or-k')].find((x) => x.textContent!.includes('da tenere'))!;
+    expect(held.textContent).toBe('14,7M da tenere per 1 anomalia');
+    expect(held.getAttribute('title')).toBe('Da tenere: per 1 anomalia in corso');
+  });
+
+  it('shows each type\'s rarity on its card and orders the cards rarest first; a renamed mission has none', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Incontro alieno', '3:259:7', METAL('15.000.000'), '6.300.000')}
+      ${mission('2', 'La mia missione', '3:259:8', METAL('99.000.000'), '1.000.000')}
+      ${mission('3', 'Covo dei pirati', '3:256:10', METAL('1.000.000'), '6.300.000')}</div>`;
+    const store = new Store(new MemoryStore(), 't');
+    store.set(SORT_KEY, 'mission');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const names = () => [...document.querySelectorAll('.anomalyMission .missionNameText')].map((x) => x.textContent);
+    const rar = (n: number) => document.querySelectorAll('.anomalyMission')[n]!.querySelector('.fut-or-rar');
+    // The old pick is gone from the menu: the main order, and the rarity at the end of each card's line.
+    const select = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+    expect(select.value).toBe('lithium');
+    expect([...select.options].map((o) => o.value)).not.toContain('mission');
+    expect(names()).toEqual(['La mia missione', 'Incontro alieno', 'Covo dei pirati']);
+    expect(rar(0)).toBeNull();
+    // Four pips, as many filled as the type is rare; no odds on the card, they are in the tooltip.
+    const pips = (n: number) => [...rar(n)!.querySelectorAll('i')].map((i) => (i.classList.contains('on') ? '◆' : '◇')).join('');
+    expect(rar(1)!.textContent).toBe('');
+    expect(pips(1)).toBe('◆◇◇◇');
+    expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
+    expect(rar(1)!.getAttribute('aria-label')).toBe('Rarità: comune (1 su 4)');
+    expect(rar(1)!.getAttribute('title')).not.toContain('Pochi casi');
+    expect(pips(2)).toBe('◆◆◆◇');
+    expect(rar(2)!.classList.contains('fut-or-rar-rare')).toBe(true);
+    // Nothing learned yet on this device: the source's shares, credited in the tooltip (issue: rarity learned, 2026-12-21).
+    expect(rar(2)!.getAttribute('title')).toBe('Rarità: rara (3 su 4)\nCirca 1 offerta dello scanner su 63 è di questo tipo.\nImparata dalle tue scansioni: 0 offerte su 650; fino ad allora completano i dati della community.\nVisto poche volte: la stima è incerta.\nRarità dei tipi di missione: dati della «Simulazione scansioni» di OGame Utilities (https://www.ogameutilities.it/Ogame-Orion/)');
+    // No note under the lithium box any more: the credit is in the tooltip only.
+    expect(document.querySelector('.fut-or-box .fut-or-credit')).toBeNull();
+    // Rarest first; the renamed mission last, saying why.
+    select.value = 'rarity';
+    select.dispatchEvent(new Event('change'));
+    expect(names()).toEqual(['Covo dei pirati', 'Incontro alieno', 'La mia missione']);
+    expect(rar(0)!.classList.contains('fut-or-rank')).toBe(true);
+    expect(document.querySelectorAll('.anomalyMission')[2]!.querySelector('.fut-or-rank')!.textContent).toBe('rarità sconosciuta');
+    // No more "if it comes out low" line on a combat card.
+    expect(document.body.textContent).not.toContain('se esce basso');
   });
 
   it('does not redraw under the open sort menu: it waits for the menu to close', async () => {
@@ -123,4 +297,65 @@ describe('orion page: total and order', () => {
     expect(select.isConnected).toBe(false);
     expect(document.querySelector('.fut-or-sort select')).not.toBeNull();
   });
+
+  it('values a mission with ships of an unknown type from what its done waves left: ships at build cost, carried to the whole mission', () => {
+    // As on Nicola's card (2026-12-09): wave 4 of 9, random ships possible, light fighters and small cargos ready.
+    const ready = `${line('<technology-icon class="fighterLight tooltip"></technology-icon>', 'Caccia Leggero', '39.797')}${line('<technology-icon class="transporterSmall tooltip"></technology-icon>', 'Cargo Leggero', '3.716')}${line('', 'Manufatti', '156')}${line('', 'Reliquie', '3')}`;
+    document.body.innerHTML = `<div id="orioncomponent"><script>var lithiumProduction = 1000000;</script></div><span id="lithiumAmount">1.000.000</span><div class="orionTabContentWrapper anomalyMissions">${mission('9', 'Squadrone di caccia', '7:337:15', SHIPS, '47.800.000')
+      .replace('<div class="missionActionBar"></div>', '<div class="missionActionBar"><div class="collectRewards"><span class="btnSub">Costi in Litio: 15.900.000</span></div></div>')
+      .replace('<span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span>', ready)}</div>`;
+    const store = new Store(new MemoryStore(), 't');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    // 39.797 × 4.500 + 3.716 × 5.000 = 197.666.500 MSU for 15,9M lithium; × 47,8 / 15,9 for the whole mission.
+    const total = document.querySelector('.anomalyMission .fut-or-total')!;
+    expect(total.textContent).toBe('≈594M MSU la missione intera (stima)');
+    expect(total.getAttribute('title')).toContain('198M MSU per 15,9M di litio');
+    expect(document.querySelector('.anomalyMission .fut-or-val b')!.textContent).not.toBe('0');
+    // Ready now: its MSU next to its lithium. The rolls are done: no low-roll figure.
+    expect(document.querySelector('.anomalyMission .fut-or-line')!.textContent).toContain('≈198M MSU');
+    // Two labelled rows under the value: the whole mission, then now; the ships ready as the game's pictures with their count.
+    const card = document.querySelector('.anomalyMission')!;
+    expect([...card.querySelectorAll('.fut-or-grid > .fut-or-lbl')].map((x) => x.textContent)).toEqual(['Intera', 'Ora']);
+    const now = card.querySelector('.fut-or-now')!;
+    expect(now.firstElementChild!.textContent).toBe('≈198M MSU');
+    expect([...now.querySelectorAll('.fut-or-ship')].map((x) => [x.querySelector('img')!.getAttribute('alt'), x.textContent])).toEqual([['Caccia Leggero', '39.797'], ['Cargo Leggero', '3.716']]);
+    // Artifacts and experience ready now as on the row above, with their symbol; what Future cannot count stays in the row (#340:
+    // with the game's own class «note» it was position: fixed, out of the box, the notes of several missions on top of each other).
+    expect(now.querySelector('.fut-or-artifacts')!.textContent).toBe('156Manufatti');
+    expect(now.querySelector('.fut-or-note')!.textContent).toBe('Reliquie 3');
+    expect(document.querySelectorAll('.note')).toHaveLength(0);
+    // The redemption's production hours with its lithium cost, not in the line above.
+    expect(card.querySelector('.fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M1d 23h di produzione');
+    expect(card.querySelector('.fut-or-facts')!.textContent).not.toContain('riscatto');
+    expect(document.querySelector('.anomalyMission .fut-or-risk')).toBeNull();
+    // The missions' total values it too: no mission left unvalued.
+    expect(document.querySelector('.fut-or-sum .fut-or-risk')).toBeNull();
+    expect(document.querySelector('.fut-or-sum .fut-or-val b')!.textContent).toBe('≈594M');
+    // Its lithium cost with the production hours it takes, as on the card.
+    expect(document.querySelector('.fut-or-sum .fut-or-chips .fut-or-li.neg')!.textContent).toBe('−47,8M1d 23h di produzione');
+  });
+
+  it('reads a completed mission: its rewards and the cost written under them, valued at the ships\' build cost', () => {
+    // Nicola's card (s284-it, 2026-12-09), as the game draws it.
+    const line = (attr: string, name: string, n: string) => `<span class="rewardLine"><technology-icon regular="" ${attr}="" class="tooltip" data-tooltip-title="${name}"></technology-icon><span class="rewardName">${name}</span><span class="rewardAmount">${n}</span></span>`;
+    document.body.innerHTML = `<span id="lithiumAmount">1.000.000</span><div class="orionTabContentWrapper anomalyMissions"><div class="orionTabContent">
+      <div class="anomalyMission pve" data-space-object-id="33640113"><div class="missionCompleted"><div class="missionCompletedHeader">Missione anomalia completata!</div>
+        <p class="missionCompletedHint">Hai delle ricompense non riscossi. Scompaiono tra: <span class="missionCountdown missionCompletedTimer" id="rewardTimer_33640113" data-seconds="2872">47m 34s</span></p>
+        <div class="rewardsCell missionCompletedRewards">${line('fighterlight', 'Caccia Leggero', '77.039')}${line('transportersmall', 'Cargo leggero', '11.232')}${line('fighterheavy', 'Caccia Pesante', '2.570')}${line('deathstar', 'Morte Nera', '1')}${line('cruiser', 'Incrociatore', '402')}</div>
+        <p class="missionCompletedCost">Costi in Litio: 37.166.059</p></div>
+        <div class="missionActionBar"><div class="actionCenter"><gradient-button><button class="custom_btn green collectRewards overlay"><span class="btnLabel">Raccogli le ricompense</span></button></gradient-button></div></div></div></div></div>`;
+    const card = document.querySelector('.anomalyMission')!;
+    expect(readMissionCard(card)).toMatchObject({ id: '33640113', cost: 37_166_059, totalCost: 0 });
+    const store = new Store(new MemoryStore(), 't');
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    // 77.039 × 4.500 + 11.232 × 5.000 + 2.570 × 12.000 + 1 × 14.000.000 + 402 × 36.500 = 462.348.500 MSU.
+    expect(card.querySelector('.fut-or-total')!.textContent).toBe('≈462M MSU la missione intera');
+    expect(card.querySelector('.fut-or-val b')!.textContent).not.toBe('—');
+    expect(card.querySelector('.fut-or-line')!.textContent).toContain('per 37,2M di litio');
+    expect(card.querySelector('.fut-or-line')!.textContent).toContain('≈462M MSU');
+    // Nothing expected is left on a completed card: no empty «Previste:» row, no «in attesa».
+    expect(card.querySelector('.fut-or-chips')).toBeNull();
+    expect(card.querySelector('.fut-or-wait')).toBeNull();
+  });
 });
+

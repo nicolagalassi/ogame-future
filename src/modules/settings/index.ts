@@ -8,6 +8,7 @@ import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
 import { detectLocale } from '../../core/i18n';
 import type { Store } from '../../core/storage';
+import { clearErrors, errorsReport, loggedErrors, loggedVersion } from '../../core/errors';
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
@@ -234,6 +235,7 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-intro p, .fut-ptre-errors p { margin: 0 0 6px; }
 .fut-ptre-intro a { color: var(--accent); }
 .fut-ptre-errors { margin-top: 4px; }
+.fut-diag pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.4 ui-monospace, monospace; }
 .fut-ptre-errors .bad { color: var(--warn); }
 .fut-ptre-errors b { display: block; margin-bottom: 4px; color: var(--text); font-size: 12px; }
 /* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
@@ -249,6 +251,7 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
+.secret { -webkit-text-security: disc; }
 @media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
@@ -300,6 +303,21 @@ export function openSettings(o: SettingsOptions): void {
     if (text !== undefined) n.textContent = text;
     return n;
   };
+  /**
+   * A key typed by the player (PTRE team key, OStats code): a text field masked by CSS, never type="password",
+   * which password managers take for a login and answer by filling the search with an email (issue 361).
+   * No capital, correction or spelling on phones: they would change the key.
+   */
+  const secretField = (label: string) => {
+    const input = el('input', 'field secret');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.spellcheck = false;
+    input.setAttribute('aria-label', label);
+    return input;
+  };
   const style = el('style');
   style.textContent = WINDOW_SHEET + CSS + (o.rules ? RULES_CSS : '');
   const backdrop = el('div', 'backdrop');
@@ -325,6 +343,8 @@ export function openSettings(o: SettingsOptions): void {
   let savePanel: HTMLElement | null = null;
   let menu = { ...o.menu.settings };
   let status = '';
+  /** The clipboard refused «Copy» in Diagnostics: the text is shown open, to select by hand. */
+  let diagOpen = false;
   /** OStats' own status line: the «Team» tab shows PTRE's and OStats' each under its own part. */
   let osyncStatus = '';
   /** A folded block (`<details>`): a summary line, the rest after a click. */
@@ -644,10 +664,7 @@ export function openSettings(o: SettingsOptions): void {
       box.append(open);
       rows.push(row(t('osync.account'), t('osync.offHint'), box));
       const pasteBox = el('span', 'control');
-      const input = el('input', 'field');
-      input.type = 'password';
-      input.autocomplete = 'off';
-      input.setAttribute('aria-label', t('osync.code'));
+      const input = secretField(t('osync.code'));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Enter') go.click();
@@ -713,11 +730,8 @@ export function openSettings(o: SettingsOptions): void {
       });
       box.append(shown, drop);
     } else {
-      const input = el('input', 'field');
-      input.type = 'password';
-      input.autocomplete = 'off';
+      const input = secretField(t('ptre.key'));
       input.placeholder = 'TM-XXXX-XXXX-XXXX-XXXX';
-      input.setAttribute('aria-label', t('ptre.key'));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Enter') save.click();
@@ -1127,6 +1141,27 @@ export function openSettings(o: SettingsOptions): void {
           row(t('settings.oglight'), t('settings.backupImportHint'), buttons([[t('settings.oglightImport'), pick(false)]])),
         );
         if (o.reset) body.append(group(t('settings.dataReset'), icon(doc, 'trash', 14)), ...resetRows(o.reset));
+        // Future's errors on this device (core/errors), to paste into a bug report. COMPLIANCE (AGENTS.md §1.9):
+        // nothing is sent, «Copy» only puts the text on the player's clipboard.
+        const errors = loggedErrors();
+        const report = errorsReport(navigator.userAgent, uiLang);
+        const diag = buttons([[t('settings.diagCopy'), () => {
+          // Built at the click: an error logged while the window is open goes in too. No clipboard, or a refusal:
+          // the text opens below, to select by hand.
+          const copy = navigator.clipboard?.writeText(errorsReport(navigator.userAgent, uiLang)) ?? Promise.reject(new Error('no clipboard'));
+          void copy.then(() => { status = t('settings.diagCopied'); }, () => { status = ''; diagOpen = true; }).finally(draw);
+        }], [t('exp.clear'), () => {
+          clearErrors();
+          status = '';
+          draw();
+        }]]);
+        // «Copy» always works: with no error it still gives the version and browser a bug report asks for.
+        diag.querySelectorAll('button')[1]!.disabled = !errors.length;
+        body.append(group(t('settings.diag'), icon(doc, 'warn', 14)), row(`Future ${loggedVersion()}`, errors.length ? t('settings.diagHint') : t('ptre.noErrors'), diag));
+        // The very text «Copy» gives: the player sees what would go into the report.
+        const list = fold(t('settings.diagCount', { n: errors.length }), diagOpen, 'fut-ptre-errors fut-diag');
+        list.append(el('pre', '', report));
+        body.append(list);
         const st = el('div', 'status', status);
         st.setAttribute('role', 'status');
         // The hidden file field last: between the rows it would split their box without a gap.
@@ -1140,7 +1175,7 @@ export function openSettings(o: SettingsOptions): void {
   // page only, so the search keeps its focus while typing and the page its scroll after a choice.
   const head = el('div', 'head');
   const titles = el('div', 'titles');
-  titles.append(el('h2', '', t('toolbar.settings')), el('span', 'sub', t('settings.sub')));
+  titles.append(el('h2', '', t('toolbar.settings')));
   const close = el('button', 'close');
   close.type = 'button';
   close.title = t('fleet.close');
@@ -1149,6 +1184,7 @@ export function openSettings(o: SettingsOptions): void {
   close.addEventListener('click', () => closeSettings(doc));
   const search = el('input', 'search');
   search.type = 'search';
+  search.autocomplete = 'off';
   search.placeholder = t('settings.search');
   search.setAttribute('aria-label', t('settings.search'));
   search.addEventListener('keydown', (e) => e.stopPropagation());

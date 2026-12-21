@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readMessage } from '../src/data/messages';
-import { addSources, byDay, dayTotals, sourceTotals, dedupe, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
+import { addSources, byDay, dayTotals, sourceTotals, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
 import { espionageSlice, processMessages, sharedByMe, watchMessages } from '../src/modules/messages';
 import { openJournal, closeJournal } from '../src/modules/messages/journal-view';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -75,6 +75,20 @@ describe('inbox reports', () => {
     expect(deploy?.kind).toBe('deploy');
     const rec = readMessage(msg('13', { messagetype: '32', coords: '6:109:7', debrisresources: '{"metal":0,"crystal":12000,"deuterium":0}', recycledresources: '{"metal":0,"crystal":3000,"deuterium":0}' }), OWN);
     expect(rec).toMatchObject({ kind: 'recycle', res: { crystal: 3000 }, left: { crystal: 9000 } });
+  });
+
+  it('cargo reports: each pill in its mission colour with its own symbol', () => {
+    document.body.innerHTML = '<div class="messagesHolder"></div>';
+    const holder = document.querySelector('.messagesHolder')!;
+    holder.append(
+      msg('20', { messagetype: '33', sourceplanetcoordinates: '6:109:7', targetplanetcoordinates: '5:185:2', cargo: '{"metal":1000,"crystal":0,"deuterium":0}' }),
+      msg('21', { messagetype: '32', coords: '6:109:7', debrisresources: '{"metal":0,"crystal":12000,"deuterium":0}', recycledresources: '{"metal":0,"crystal":3000,"deuterium":0}' }),
+    );
+    processMessages({ doc: document, store: new Store(new MemoryStore(), 'cargo-ico'), playerId: OWN, locale: 'it', t, now: () => 1793891482000 });
+    const pill = (id: string) => document.querySelector(`[data-msg-id="${id}"] .fut-pill`)!;
+    expect(pill('20').classList.contains('fut-out-mission-3')).toBe(true);
+    expect(pill('21').classList.contains('fut-out-mission-8')).toBe(true);
+    for (const id of ['20', '21']) expect(pill(id).querySelector(':scope > svg.fut-out-ico:first-child')).not.toBeNull();
   });
 
   it('reads spy reports and counter-espionage', () => {
@@ -163,15 +177,14 @@ describe('expedition journal', () => {
     expect(s.netMsu).toBe(1000 + 50000 - 18000);
   });
 
-  it('the same report under two ids counts once; debris at 16 adds resources, not expeditions', () => {
+  it('a report counts once by its message id, two expeditions alike in every figure twice; debris at 16 adds resources, not expeditions', () => {
     let j: Journal = {};
+    // Issue 351: two expeditions of one wave that brought nothing are alike in every figure, only their ids differ.
     j = record(j, [entry('a', day(5)), entry('b', day(5))]).journal;
-    expect(Object.keys(j)).toEqual(['a']);
-    // Old journals with doubles: cleaned, the oldest id stays.
-    const dirty: Journal = { '20': { ...entry('x', day(6)) }, '10': { ...entry('y', day(6)) }, '30': { ...entry('z', day(6), { at: day(6) + 1000 }) } };
-    const clean = dedupe(dirty);
-    expect(clean.removed).toBe(1);
-    expect(Object.keys(clean.journal).sort()).toEqual(['10', '30']);
+    expect(Object.keys(j)).toEqual(['a', 'b']);
+    // The same message read again (another pass, the page drawn twice): once.
+    expect(record(j, [entry('a', day(5))]).added).toBe(0);
+    j = { a: j.a! };
     j = recordDebris(j, 'd', day(5), { metal: 500, crystal: 2000, deuterium: 0 }, '1:1:16').journal;
     const s = periodStats(Object.values(j));
     expect(s.count).toBe(1);
@@ -319,6 +332,69 @@ describe('raids in the journal', () => {
     expect(root.querySelector('.chart')).not.toBeNull();
     closeJournal(document);
   });
+
+  it("records the raids on the player and counts only the player's share of a shared raid or harvest (Nicola)", () => {
+    const at = '1793891482';
+    const mine = [{ side: 'attacker', fleetId: 7, player: { id: OWN } }, { side: 'attacker', fleetId: 8, player: { id: 5, name: 'Ally' } }];
+    const result = { winner: 'attacker', loot: { resources: [{ resource: 'metal', amount: 400000 }] } };
+    const acs = msg('50', { messagetype: '25', timestamp: at, coords: '2:418:8', fleets: JSON.stringify(mine), combatrounds: JSON.stringify([{ fleets: [{ fleetId: 7, technologies: [{ technologyId: 204, destroyedTotal: 10 }] }] }]), result: JSON.stringify(result), defenderspaceobject: '{}' });
+    // Raided at home: the metal taken, a light fighter and the launchers the repairs did not bring back.
+    const them = [{ side: 'defender', fleetId: 9, player: { id: OWN } }, { side: 'attacker', fleetId: 3, player: { id: 6, name: 'Foe' } }];
+    const raided = msg('51', { messagetype: '25', timestamp: at, coords: '2:100:4', fleets: JSON.stringify(them), combatrounds: JSON.stringify([{ fleets: [{ fleetId: 9, technologies: [{ technologyId: 401, destroyedTotal: 100 }, { technologyId: 204, destroyedTotal: 1 }] }] }]), result: JSON.stringify({ winner: 'attacker', loot: { resources: [{ resource: 'metal', amount: 300000 }] }, repairedTechnologies: [{ technologyId: 401, amount: 70 }] }), defenderspaceobject: JSON.stringify({ owner: { id: OWN } }) });
+    // An enemy probe shot down over the player's planet: nothing lost, nothing taken, not a raid.
+    const probe = msg('52', { messagetype: '25', timestamp: at, coords: '2:100:4', fleets: JSON.stringify(them), combatrounds: JSON.stringify([{ fleets: [{ fleetId: 3, technologies: [{ technologyId: 210, destroyedTotal: 1 }] }] }]), result: JSON.stringify({ winner: 'defender' }), defenderspaceobject: JSON.stringify({ owner: { id: OWN } }) });
+    const harvest = msg('53', { messagetype: '32', timestamp: at, coords: '2:418:8', recycledresources: '{"metal":100000,"crystal":0,"deuterium":0}' });
+    document.body.innerHTML = '';
+    document.body.append(acs, raided, probe, harvest);
+    const store = new Store(new MemoryStore(), 'raid-share');
+    let clock = 1_000;
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => clock });
+    let journal = store.get<Journal>(JOURNAL_KEY, {});
+    expect(journal['51']).toMatchObject({ kind: 'raid', suffered: true, res: { metal: -300000 }, lost: { 401: 30, 204: 1 } });
+    expect(journal['52']).toBeUndefined();
+    // The share: on the raid's card and the harvest's, not on the raid suffered.
+    expect(raided.querySelector('.fut-share')).toBeNull();
+    const share = (m: HTMLElement, v: string) => {
+      const input = m.querySelector<HTMLInputElement>('.fut-share input')!;
+      expect(input.value).toBe('100');
+      input.value = v;
+      input.dispatchEvent(new Event('change'));
+      return input;
+    };
+    const half = share(acs, '50');
+    expect(acs.querySelector('.fut-share')!.classList.contains('on')).toBe(true);
+    expect(acs.querySelector('.fut-share-v')!.textContent).toBe('= 200k MSU');
+    clock = 2_000;
+    expect(share(harvest, '250').value).toBe('100'); // typed past 100: all of it
+    const typed = harvest.querySelector<HTMLInputElement>('.fut-share input')!;
+    typed.value = 'abc';
+    typed.dispatchEvent(new Event('change'));
+    expect(typed.value).toBe('100'); // nothing that counts: as it was
+    expect(typed.type).toBe('text');
+    expect(typed.inputMode).toBe('numeric');
+    journal = store.get<Journal>(JOURNAL_KEY, {});
+    expect(journal['50']!.share).toEqual({ pct: 50, at: 1_000 });
+    expect(journal['53']!.share).toEqual({ pct: 100, at: 2_000 });
+    expect(half.closest('.fut-share')!.getAttribute('title')).toContain('ACS');
+    const r = raidStats(Object.values(journal));
+    expect(r).toMatchObject({ count: 1, suffered: 1, res: { metal: 200000 + 100000 }, taken: { metal: 300000 } });
+    // The Raid tab: what the raids suffered took, apart; the average of the player's own raids without it.
+    openJournal({ doc: document, store, now: Number(at) * 1000 + 3600_000, locale: 'it', t, kind: 'raid' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    expect(root.querySelector('.hero')!.textContent).toContain('Raid subiti');
+    expect(root.querySelector('.hero')!.textContent).toContain('attacchi: 1');
+    expect(root.querySelector('.hero .hero-sub')!.textContent).toMatch(/1 raid · [\d,.]+k? a raid/);
+    expect(root.querySelector('.ships.lost')!.textContent).toContain('Lanciamissili');
+    closeJournal(document);
+    // The page drawn again: the card shows the share kept.
+    document.body.innerHTML = '';
+    const again = acs.cloneNode(true) as HTMLElement;
+    again.removeAttribute('data-fut-done');
+    again.querySelectorAll('.fut-msg').forEach((n) => n.remove());
+    document.body.append(again);
+    processMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(again.querySelector<HTMLInputElement>('.fut-share input')!.value).toBe('50');
+  });
 });
 
 describe('reports shared by the alliance', () => {
@@ -383,7 +459,8 @@ describe('reports shared by the alliance', () => {
     holder.querySelectorAll('.msg').forEach((m) => m.removeAttribute('data-fut-done'));
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(Object.keys(store.get(SPY_BOARD_KEY, {})).sort()).toEqual(['1', '3']);
-    expect(espionageSlice(document)).toMatchObject({ min: 1_000_000, max: 3_000_000, newestEnd: true, oldestEnd: false });
+    // Page 1 of 2 with two messages: the page after holds two at most.
+    expect(espionageSlice(document)).toMatchObject({ min: 1_000_000, max: 3_000_000, newestEnd: true, oldestEnd: false, olderSlots: 2, shared: false });
     // Sorted by another column, or a page still loading: nothing can be told.
     page(1, 2, 'ascending', 'coordinates').append(msg('3', spyAt('1:1:3', 3000)));
     expect(espionageSlice(document)).toBeNull();
@@ -396,9 +473,29 @@ describe('reports shared by the alliance', () => {
     page(3, 3).append(msg('1', spyAt('1:1:1', 1000)));
     expect(espionageSlice(document)).toMatchObject({ oldestEnd: true, newestEnd: false });
     // The tab emptied ("delete all"): every own report goes.
+    // The alliance's shared reports: a slice of their own.
+    page(1, 1).append(msg('9', spyAt('1:1:9', 1000)));
+    document.querySelector('[data-subtab-id="20"]')!.setAttribute('data-subtab-id', '11');
+    expect(espionageSlice(document)).toMatchObject({ shared: true, oldestEnd: true, olderSlots: 0 });
     page(1, 1).innerHTML = '<div class="noEntry">Al momento questo tab non contiene messaggi</div>';
     processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 4_000_000 });
     expect(store.get(SPY_BOARD_KEY, {})).toEqual({});
+  });
+
+  it('records two expeditions of one wave with nothing found, same second and spot, as two (issue 351)', () => {
+    // As on s808 (2026-12-11): reports 6183185 and 6183187, every raw attribute alike but the message id.
+    const same = { messagetype: '41', timestamp: '1796887787', date: '1796887787', coords: '9:245:16', depletion: '0', size: '0', expeditionresult: 'nothing' };
+    const store = new Store(new MemoryStore(), 'samesecond');
+    // The journal already holds the one read before: it stays, and the other one joins it.
+    store.set(JOURNAL_KEY, record({}, [readMessage(msg('6183187', same), OWN) as never]).journal);
+    document.body.innerHTML = '<div class="innerTabItem active" data-subtab-id="22"></div>';
+    document.body.append(msg('6183187', same), msg('6183185', same));
+    watchMessages({ doc: document, store, playerId: OWN, locale: 'it', t });
+    expect(Object.keys(store.get<Journal>(JOURNAL_KEY, {})).sort()).toEqual(['6183185', '6183187']);
+    // The journal window does not take one of them out when it draws.
+    openJournal({ doc: document, store, now: 1796887787000 + 3600_000, locale: 'it', t });
+    expect(Object.keys(store.get<Journal>(JOURNAL_KEY, {})).sort()).toEqual(['6183185', '6183187']);
+    closeJournal(document);
   });
 
   it('leave the spy table when deleted with the game delete button', async () => {
@@ -476,6 +573,11 @@ describe('card view', () => {
     const line = el.querySelector('.msgHead + .fut-msg.fut-msg-b')!;
     expect(line).not.toBeNull();
     expect(line.querySelector('.fut-pill')?.textContent).toBe('Nientenon è stato trovato niente');
+    // The outcome carries a drawn symbol (not the dot), first in the pill.
+    expect(line.querySelector('.fut-pill.fut-pill-ico > svg.fut-out-ico:first-child')).not.toBeNull();
+    // The game's footer has no buttons of its own here: Future's stay in the card, beside the content.
+    expect(line.querySelector(':scope > .fut-msg-acts .fut-msg-more')).not.toBeNull();
+    expect(el.querySelector('message-footer > .fut-msg-acts')).toBeNull();
     expect(el.classList.contains('fut-msg-folded')).toBe(true);
     // A find that speaks for itself (resources): a tile, no outcome word, no size word.
     const res = msg('52', { ...deut, size: '0', timestamp: '1793891490' });
@@ -485,7 +587,7 @@ describe('card view', () => {
     expect(res.querySelector('.fut-pill')).toBeNull();
     expect(res.querySelector('.fut-msg-b .fut-r svg')).not.toBeNull();
     expect(res.querySelector('.fut-msg-val')?.textContent).toContain('MSU');
-    expect(res.querySelector('.fut-msg')?.textContent).not.toMatch(/enorme/);
+    expect(res.querySelector('.fut-msg')?.textContent).not.toMatch(/epica/i);
   });
 });
 
@@ -522,6 +624,68 @@ describe('journal as a statement', () => {
     expect(root.querySelector('.col.on')).not.toBeNull();
     root.querySelector<HTMLButtonElement>('.card-head .act')!.click();
     expect(outs()).toEqual(['Risorse', 'Ritardo', 'Niente']);
+    closeJournal(document);
+  });
+
+  it('names the sizes as rarities, each with its share of the expeditions that have one', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'jr-rar');
+    const now = at(11, 22);
+    const sized = (when: number, size: number, result = 'resource') => ({ ...(entry(when, { metal: 1 }, result) as object), size }) as never;
+    // Three common, one rare; «Niente» has no size and stays out of the shares.
+    store.set(JOURNAL_KEY, { a: sized(at(11, 9), 2), b: sized(at(11, 10), 2), c: sized(at(11, 11), 2), d: sized(at(11, 12), 1), e: sized(at(11, 13), -1, 'nothing') });
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now, locale: 'it', t });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const sizes = [...root.querySelectorAll('.sizes .sz')].map((n) => n.textContent);
+    expect(sizes).toEqual(['Comune 375,0%', 'Rara 125,0%', 'Epica 00,0%']);
+    closeJournal(document);
+  });
+
+  it('opens the in-depth page: rarity by outcome, resources by kind, the average find, and back', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'jr-deep');
+    const now = at(11, 22);
+    const sized = (when: number, size: number, r: Record<string, number>, result = 'resource') => ({ ...(entry(when, r, result) as object), size }) as never;
+    store.set(JOURNAL_KEY, { a: sized(at(11, 9), 2, { metal: 100 }), b: sized(at(11, 10), 1, { metal: 900 }), c: sized(at(11, 11), 2, { crystal: 50 }), d: sized(at(11, 12), 2, {}, 'late'), e: sized(at(11, 13), 1, {}, 'alien'), f: sized(at(11, 14), -1, {}, 'trader'), g: sized(at(11, 15), -1, {}, 'blackhole'), h: sized(at(11, 16), -1, {}, 'nothing') });
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now, locale: 'it', t });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const button = (label: string) => [...root.querySelectorAll<HTMLButtonElement>('.act')].find((b) => b.textContent === label)!;
+    button('Approfondimenti').click();
+    expect(root.querySelector('.hero')).toBeNull();
+    // The keyboard goes on from the way back, then from the button again.
+    expect(root.activeElement?.textContent).toBe('Torna al diario');
+    const rows = [...root.querySelectorAll('.deep table')[0]!.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
+    expect(rows).toEqual([
+      ['Esito', 'Comune', 'Rara', 'Epica', 'Totale'],
+      // The total of each row with its share of every expedition of the period (Nicola, 2026-12-21).
+      ['Risorse', '266,7%', '133,3%', '—', '337,5%'],
+      ['Metallo', '150,0%', '150,0%', '—', '225,0%'],
+      ['Cristallo', '1100,0%', '—', '—', '112,5%'],
+      // Early and late returns in one row, pirates and aliens in another, each kept below it.
+      // The trader, a black hole and «Niente» have no rarity: only how many (issue 376).
+      ['Mercante', '—', '—', '—', '112,5%'],
+      ['Anticipi e ritardi', '1100,0%', '—', '—', '112,5%'],
+      ['Ritardo', '1100,0%', '—', '—', '112,5%'],
+      ['Pirati e alieni', '—', '1100,0%', '—', '112,5%'],
+      ['Alieni', '—', '1100,0%', '—', '112,5%'],
+      ['Buco nero', '—', '—', '—', '112,5%'],
+      ['Niente', '—', '—', '—', '112,5%'],
+      // The shares stay those of the expeditions with a rarity; the count is every expedition.
+      ['Totale', '360,0%', '240,0%', '—', '8100,0%'],
+    ]);
+    // Each outcome is a block of its own, what it splits into marked as such, the total apart.
+    const table = root.querySelector('.deep table')!;
+    expect(table.querySelectorAll('tbody').length).toBe(7);
+    expect([...table.querySelectorAll('tr.sub')].map((tr) => tr.firstElementChild!.textContent!.trim())).toEqual(['Metallo', 'Cristallo', 'Ritardo', 'Alieni']);
+    expect(table.querySelector('tbody.sum tr.sum')?.firstElementChild?.textContent).toBe('Totale');
+    // What a metal find brings: 100 when common, 900 when rare.
+    const avg = [...root.querySelectorAll('.deep table')[1]!.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent!.trim()));
+    expect(avg[1]).toEqual(['Metallo', '100', '900', '—', '500']);
+    button('Torna al diario').click();
+    expect(root.querySelector('.hero')).not.toBeNull();
+    expect(root.activeElement?.textContent).toBe('Approfondimenti');
     closeJournal(document);
   });
 });
@@ -580,11 +744,11 @@ describe('journal: the day\'s total of every source', () => {
     // The total by resource under the net, one tile each: metal in the red (the fighter lost), crystal and deuterium.
     expect([...root.querySelectorAll('.hero .res-tile b')].map((b) => b.textContent)).toEqual(['−2,0k', '1,0k', '100']);
     expect(root.querySelector('.hero .res-tile b')!.classList.contains('neg')).toBe(true);
-    // The net and its parts on one grid row; artefacts set apart (no MSU); the note under the tiles.
+    // The net and its parts on one grid row; artefacts set apart (no MSU); no note under the tiles (the columns say it).
     expect(root.querySelector<HTMLElement>('.total-top')!.style.getPropertyValue('--n')).toBe('3');
     expect([...root.querySelectorAll('.total-parts .hero-k')].map((x) => x.textContent)).toEqual(['Spedizioni', 'Raid', 'Artefatti']);
     expect(root.querySelector('.total-parts .hero-part:last-child')!.classList.contains('apart')).toBe(true);
-    expect(root.querySelector('.hero > :last-child')!.className).toBe('hero-foot');
+    expect(root.querySelector('.hero-foot')).toBeNull();
     // Artefacts in the table: neutral ink, a dash on a day without any.
     const rowsArt = () => [...root.querySelectorAll('table.totals tr')].slice(1).map((r) => r.children[3]!.textContent);
     expect(rowsArt()).toEqual(['3', '—', '3']);
@@ -599,6 +763,29 @@ describe('journal: the day\'s total of every source', () => {
 });
 
 describe('"just read" panel', () => {
+  it('discoveries read: the artefacts they brought, and the outcomes the finds do not show with their symbol', async () => {
+    const { showFreshExpeditions } = await import('../src/modules/messages/exp-fresh');
+    document.body.innerHTML = '<div data-subtab-id="22" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'fresh-art');
+    const disc = (artefacts: number) => ({
+      kind: 'discovery' as const, at: 1, result: 'artefact' as const, size: -1, depletion: 0,
+      res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 }, ships: {}, lost: {}, item: null, lfXp: 0, lifeform: 0, artefacts, coords: null,
+    });
+    const nothing = { ...disc(0), kind: 'expedition' as const, result: 'nothing' as const };
+    showFreshExpeditions({ doc: document, store, locale: 'it', t }, [disc(5), disc(138), nothing, nothing]);
+    const panel = document.getElementById('fut-expfresh')!;
+    // Printed figures (no tiles): only what came in, the artefacts as a count with their symbol.
+    expect(panel.querySelector('.fut-fresh-figs .fut-r-art')!.textContent).toBe('143');
+    expect(panel.querySelector('.fut-fresh-figs .fut-r-art svg')).not.toBeNull();
+    expect(panel.querySelector('.fut-fresh-figs .fut-r-m')).toBeNull();
+    // Two expeditions that found nothing: the outcome's symbol and how many; artefacts say themselves.
+    expect(panel.querySelector('.fut-fresh-outs .fut-out-nothing')!.textContent).toBe('2');
+    expect(panel.querySelector('.fut-fresh-outs .fut-out-nothing svg.fut-out-ico')).not.toBeNull();
+    expect(panel.querySelector('.fut-fresh-outs .fut-out-artefact')).toBeNull();
+    // Nothing worth MSU: a dash in the value column.
+    expect(panel.querySelector('.fut-fresh-val b')!.textContent).toBe('—');
+  });
+
   it('shows what the reports just read brought, adds a later batch, and goes away at the end of the countdown', () => {
     const now = () => 1793891482000 + 3600_000;
     document.body.innerHTML = '<div data-subtab-id="22" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
@@ -610,7 +797,9 @@ describe('"just read" panel', () => {
     const panel = document.getElementById('fut-expfresh')!;
     expect(panel.nextElementSibling).toBe(holder);
     expect(panel.textContent).toContain('1 spedizioni');
-    expect(panel.querySelectorAll('.fut-fresh-tile')).toHaveLength(4);
+    // The net first, then the ships found (the report's two), printed.
+    expect(panel.querySelector('.fut-fresh-body > .fut-fresh-val:first-child b')!.textContent).toMatch(/^\+/);
+    expect(panel.querySelectorAll('.fut-fresh-ship')).toHaveLength(2);
     // No "today" recap any more.
     expect(document.getElementById('fut-exprecap')).toBeNull();
     // Nothing new: the panel stays as it is.

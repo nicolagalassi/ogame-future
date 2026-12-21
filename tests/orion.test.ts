@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
-  budgetOf, iasProduction, learnMult, rollOf, waveBonus, type Mults,
-  balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, settle, shipMatcher, syncArchive, syncLedger, dueList,
+  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, paidRates, waveBonus, type Mults,
+  balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
 import { durationHours, parseGameDate, readCollectDialog, readMissionCard, readScanCard, readWaveFleet } from '../src/data/orion';
@@ -14,17 +14,17 @@ const rec = (coords: string, cost: number, endH: number, lithium = 0): LedgerRec
 const rw = (r: Partial<Rewards>): Rewards => ({ ...noRewards(), ...r });
 
 describe('orion profitability', () => {
-  it('ranks by MSU per hour of lithium production; free ones first', () => {
+  it('ranks by MSU per lithium («×6»); free ones first', () => {
     const p = profit(1_000_000, rw({ metal: 3_000_000, crystal: 2_000_000 }), 100_000);
     expect(p.msu).toBe(6_000_000);
-    expect(p.index).toBe(600_000);
+    expect(p.index).toBe(6);
     expect(p.hours).toBe(10);
     const free = profit(1_000, rw({ metal: 10, lithium: 2_000 }), 100);
     expect(free.free).toBe(true);
     expect(free.index).toBeGreaterThan(p.index);
     expect(profit(0, rw({ metal: 5 }), 100).index).toBe(-1);
-    // Without the production, per million lithium: same order.
-    expect(profit(1_000_000, rw({ metal: 3_000_000 }), 0).index).toBe(3_000_000);
+    // Without the production the same figure; only the hours are unknown.
+    expect(profit(1_000_000, rw({ metal: 3_000_000 }), 0)).toMatchObject({ index: 3, hours: 0 });
   });
 });
 
@@ -115,6 +115,20 @@ describe('orion archive', () => {
     expect(settle({ A: { ...pending.A!, via: 'card' } }, archive, new Map(), () => true, NOW).pending).toEqual({});
   });
 
+  it('writes a combat collection as it came, with no roll; a roll saved by an older version is not counted', () => {
+    const archive: Archive = syncArchive(emptyArchive(), [seen('A')], NOW);
+    const pending: PendingMap = { A: { at: NOW, via: 'dialog', cost: 500, rewards: rw({ metal: 375 }), before: rw({ metal: 375 }), cardCost: 500, cardValue: 375, wave: 2, waves: 2 } };
+    const c = settle(pending, archive, new Map([['A', { cost: 0, value: 0, rewards: rw({}) }]]), () => false, NOW + 1_000).archive.entries.A!.collections[0]!;
+    expect(c).toMatchObject({ cost: 500, metal: 375 });
+    expect(c).not.toHaveProperty('roll');
+    const old = { at: NOW, wave: 1, waves: 1, cost: 10, lithium: 0, metal: 375, crystal: 0, deuterium: 0, other: [], roll: 'low' };
+    const a: Archive = { ...archive, entries: { A: { ...archive.entries.A!, collections: [old] } } };
+    const t = orionTotals(orionEvents(a, new Set(), NOW), shipMatcher([]));
+    expect(t.collections).toBe(1);
+    expect(t).not.toHaveProperty('lowRolls');
+    expect(t).not.toHaveProperty('rolled');
+  });
+
   it('notes fuel to anomalies and battles at them, sums a period', () => {
     let a: Archive = syncArchive(emptyArchive(), [seen('A', '5:100:8')], NOW);
     expect(noteFuel(a, { at: NOW, coords: '1:1:1', type: 1, mission: 3, deut: 100 })).toBeNull();
@@ -167,10 +181,37 @@ describe('orion reward model (s808, General)', () => {
     expect(b.extra).toBeCloseTo(b.budget - 2_627_910, 0);
   });
 
-  it('tells a low roll from a whole one, and the scanner production', () => {
-    expect(rollOf(375, 1_000, 2, 2)).toBe('low');
-    expect(rollOf(500, 1_000, 1, 2)).toBe('high');
-    expect(rollOf(700, 1_000, 2, 2)).toBeUndefined();
+  it('gives the best MSU per lithium the types learned can reach: the best k at the most waves', () => {
+    expect(maxRatio({})).toBeNull();
+    const best = maxRatio({ 'Consegna: Metallo|pve': 0.306 * 13 * 1.5, 'Incontro alieno medio|pvp': 0.306 * 13 * 4, 'Senza modo|': 1 })!;
+    expect(best).toMatchObject({ name: 'Incontro alieno medio', mode: 'pvp' });
+    // 10 waves: +17.6%.
+    expect(MAX_WAVES).toBe(10);
+    expect(best.x).toBeCloseTo(0.306 * 13 * 4 * (1 + 9 / 51), 6);
+  });
+
+  it('learns what each type paid per lithium from the waves whose ships were read, before the wave bonus', () => {
+    const c = { at: 1, wave: 1, waves: 10, cost: 2_000_000, lithium: 0, metal: 1_000_000, crystal: 0, deuterium: 0, other: [] };
+    const e = (id: string, name: string, collections: object[]) => ({ id, name, coords: '1:1:1', level: 1, stars: 1, mode: 'PvP', kind: '', spawnedAt: 0, wave: 1, waves: 10, firstSeen: 0, lastSeen: 0, status: 'collected', endedAt: 0, collections });
+    const archive = { entries: {
+      a: e('a', 'Squadrone di caccia', [{ ...c, ships: { 204: 1_000 } }, c]),
+      b: e('b', '', [{ ...c, ships: { 204: 1 } }]),
+    }, fuel: [], battles: {}, rewards: {} } as unknown as Archive;
+    // 1M of metal and 1.000 light fighters (4.500 MSU each); the wave without its ships read is left out, and the one with no name.
+    expect(paidRates(archive, 0)).toEqual({ 'Squadrone di caccia|pvp': { k: 5_500_000 / (2_000_000 * waveBonus(10)), n: 1 } });
+  });
+
+  it('learns what a type paid from the claims joined to their reward reports, as the journal counts them (#384)', () => {
+    // The claim noted at its button (lithium paid, no ships) and the game's reward report (the ships) a minute later.
+    const at = 1_000_000_000;
+    const note = { at, wave: 1, waves: 2, cost: 1_000_000, lithium: 0, metal: 0, crystal: 0, deuterium: 0, other: [], note: true };
+    const entry = { id: 'h', name: 'Squadrone di caccia', coords: '1:2:3', level: 700, stars: 5, mode: 'PvP', kind: '', spawnedAt: at - 3_600_000, wave: 1, waves: 2, located: true, firstSeen: at - 3_600_000, lastSeen: at, status: 'running', endedAt: 0, collections: [note] };
+    const report = { at: at + 60_000, coords: '1:2:3', lithium: 0, metal: 0, crystal: 0, deuterium: 0, ships: { 204: 1_000 }, other: [] };
+    const archive = { entries: { h: entry }, fuel: [], battles: {}, rewards: { m1: report } } as unknown as Archive;
+    expect(paidRates(archive, at + 120_000)).toEqual({ 'Squadrone di caccia|pvp': { k: 4_500_000 / (1_000_000 * waveBonus(2)), n: 1 } });
+  });
+
+  it('gives the scanner production', () => {
     // Community table "new" (economy 10, shifted by one row): level 1 → 168, 9 → 3.259, 50 → 901.561 at row 51.
     expect(iasProduction(1, 10)).toBe(168);
     expect(iasProduction(9, 10)).toBe(3_259);
@@ -239,3 +280,18 @@ describe('orion deliveries', () => {
     expect(shipsFor(1, 0)).toBe(0);
   });
 });
+
+describe('orion: a mission valued from its done waves', () => {
+  const shipOf = shipMatcher([[204, 'Caccia Leggero'], [206, 'Incrociatore']]);
+  it('values the ships ready at build cost, with the resources, and carries them to the whole mission', () => {
+    const now = rw({ metal: 1_000, other: ['Caccia Leggero 10', 'Manufatti 3'] });
+    // 10 × (3.000 + 1.000 × 1,5) + 1.000 = 46.000 for 100 lithium; the whole costs 300.
+    expect(fromWaves(now, 100, 300, shipOf)).toEqual({ now: 46_000, whole: 138_000 });
+    // A completed mission: what is waiting is the whole.
+    expect(fromWaves(rw({ other: ['Caccia Leggero 28.238', 'Incrociatore 1.091'] }), 18_717_723, 0, shipOf)!.whole).toBe(28_238 * 4_500 + 1_091 * (20_000 + 7_000 * 1.5 + 2_000 * 3));
+    // Nothing with a cost, or nothing valued: no figure.
+    expect(fromWaves(now, 0, 300, shipOf)).toBeNull();
+    expect(fromWaves(rw({ other: ['Manufatti 3'] }), 100, 300, shipOf)).toBeNull();
+  });
+});
+

@@ -4,7 +4,8 @@
  * "Avanti" opens page 2 already filled. Nothing here sends anything: sending stays the
  * game's own button, pressed by the player.
  */
-import { GENERAL_CLASS } from '../engines/fleet';
+import { GENERAL_CLASS, TRAVEL_KEY, TRAVEL_MISSION } from '../engines/fleet';
+import type { Store } from '../core/storage';
 
 export interface DispatcherShip {
   id: number;
@@ -27,6 +28,8 @@ export interface FleetDispatcher {
   shipsOnPlanet: DispatcherShip[];
   shipsToSend: DispatcherShip[];
   mission: number;
+  /** The game's names of the missions it has, by number (Travel, 16, only where it exists). */
+  orderNames?: Record<string, string>;
   /** 1..10 (10 = 100 %), or 0.5..10 in halves when `useHalfSteps`. */
   speedPercent: number;
   /** The game's own flag for the General: its speed bar goes in steps of 5 % (speedPercent in halves). */
@@ -82,6 +85,19 @@ export function pageWindow(): PageWindow {
 
 export function getDispatcher(win: PageWindow = pageWindow()): FleetDispatcher | null {
   return win.fleetDispatcher ?? null;
+}
+
+/**
+ * Whether the game offers Travel: its own mission list on the fleet page (kept, only when it changes, for the
+ * settings window opened elsewhere), else what that page said last.
+ */
+export function travelOffered(store: Store, fd: FleetDispatcher | null = getDispatcher()): boolean {
+  if (fd?.orderNames) {
+    const has = String(TRAVEL_MISSION) in fd.orderNames;
+    if (store.get<boolean>(TRAVEL_KEY, false) !== has) store.set(TRAVEL_KEY, has);
+    return has;
+  }
+  return store.get<boolean>(TRAVEL_KEY, false);
 }
 
 /**

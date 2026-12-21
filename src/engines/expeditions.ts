@@ -22,55 +22,33 @@ export type JournalEntry = Omit<ExpeditionMessage, 'id' | 'kind'> & {
   debris?: boolean;
   /** A whole day from OGLight's statistics: how many reports it stands for, and their outcomes. */
   summary?: { count: number; outcomes: Partial<Record<Outcome, number>> };
+  /** A raid suffered (combat report, defender side): `res` is what was taken, as negative amounts, `lost` the
+   *  units lost after the repairs. Not a raid of the player's: out of the count, the average and the targets. */
+  suffered?: boolean;
+  /** The player's part of a shared raid or harvest (ACS), in percent, and when it was set: the later setting
+   *  wins when two devices' journals join. Only the loot or the debris: the losses are the player's own already. */
+  share?: { pct: number; at: number };
 };
 export type Journal = Record<string, JournalEntry>;
 
 export type Res4 = { metal: number; crystal: number; deuterium: number; darkMatter: number };
 const ZERO = (): Res4 => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0 });
 
-/** Adds new reports; a report already in the journal is not counted twice. */
+/**
+ * Adds new reports; a report already in the journal is not counted twice. A report is its message id, the game's
+ * own and unique: two expeditions of one wave that brought nothing arrive in the same second at the same spot
+ * with every figure alike, so their content does not tell them apart (issue 351).
+ */
 export function record(journal: Journal, messages: ExpeditionMessage[]): { journal: Journal; added: number } {
   let added = 0;
   let next = journal;
-  const seen = new Set(Object.values(journal).map(signature).filter(Boolean));
   for (const { id, ...entry } of messages) {
     if (next[id]) continue;
-    // The same report under another id (e.g. a copy in another inbox tab) is the same expedition.
-    const sig = signature(entry);
-    if (sig && seen.has(sig)) continue;
-    if (sig) seen.add(sig);
     if (next === journal) next = { ...journal };
     next[id] = entry;
     added++;
   }
   return { journal: next, added };
-}
-
-/**
- * What makes a report one expedition: arrival second, spot, outcome and everything it brought.
- * Two different expeditions match on all of it practically never. Summaries, combat and debris: none.
- */
-export function signature(e: JournalEntry): string {
-  if (e.summary || e.combat || e.debris || e.kind !== 'expedition') return '';
-  const units = (u: Record<number, number>) => Object.entries(u).sort(([a], [b]) => Number(a) - Number(b)).map(([k, v]) => `${k}:${v}`).join(',');
-  return [e.at, e.coords ?? '', e.result, e.size, e.res.metal, e.res.crystal, e.res.deuterium, e.res.darkMatter, units(e.ships), units(e.lost), e.item ?? ''].join('|');
-}
-
-/** Drops reports recorded twice under different ids (the oldest id stays). */
-export function dedupe(journal: Journal): { journal: Journal; removed: number } {
-  const seen = new Set<string>();
-  let removed = 0;
-  const next: Journal = {};
-  for (const [id, e] of Object.entries(journal).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))) {
-    const sig = signature(e);
-    if (sig && seen.has(sig)) {
-      removed++;
-      continue;
-    }
-    if (sig) seen.add(sig);
-    next[id] = e;
-  }
-  return { journal: removed ? next : journal, removed };
 }
 
 /** Debris the expedition's pathfinders harvested at position 16: their resources count with the expeditions. */
@@ -129,6 +107,32 @@ export function recordRaid(journal: Journal, id: string, at: number, loot: { met
   const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
   if (journal[id] || onlyProbes) return { journal, added: 0 };
   return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
+}
+
+/**
+ * A raid on the player (combat report, defender side): what was taken (`loot`, negative) and the units lost.
+ * Kept only when it cost something: an enemy probe shot down is not a raid.
+ */
+export function recordSuffered(journal: Journal, id: string, at: number, loot: { metal: number; crystal: number; deuterium: number }, lost: Record<number, number>, coords: string | null): { journal: Journal; added: number } {
+  const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
+  if (journal[id] || (!Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0)) return { journal, added: 0 };
+  return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
+}
+
+/** The player's part of a raid or harvest, 0 to 1 (all of it unless they set a share). */
+export const raidShare = (e: JournalEntry): number => (e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1);
+
+/** A raid's or harvest's resources counted for the player: their share of them. */
+export function raidRes(e: JournalEntry): { metal: number; crystal: number; deuterium: number } {
+  const k = raidShare(e);
+  return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
+}
+
+/** Sets the player's share (percent) of one raid or harvest; the journal as it was when there is none to set. */
+export function setRaidShare(journal: Journal, id: string, pct: number, at: number): Journal {
+  const e = journal[id];
+  if (!e || e.kind !== 'raid' || e.suffered || !Number.isFinite(pct)) return journal;
+  return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
 }
 
 /** Debris the player's recyclers harvested away from expeditions: it counts with the raids, not as one more raid. */
@@ -238,6 +242,70 @@ export function periodStats(entries: JournalEntry[]): PeriodStats {
   return s;
 }
 
+/** Common, rare, epic: indexed by the report's size (2 normal, 1 big, 0 huge). */
+export type BySize = [number, number, number];
+/** One row of the breakdown: finds by rarity, what they brought in total (to average), and those with no size. */
+export interface RarityRow {
+  n: BySize;
+  /** Resources: that resource's amount; dark matter: its amount; ships: their value in MSU; 0 for the rest. */
+  value: BySize;
+  unsized: number;
+}
+export interface Breakdown {
+  /** Only outcomes the game gives a size to (not «Niente», trader, black hole). */
+  outcomes: Partial<Record<Outcome, RarityRow>>;
+  /** The outcomes with no size («Niente», trader, black hole): how many, no rarity to split them by. */
+  plain: Partial<Record<Outcome, number>>;
+  /** Resource finds by the resource found: an expedition brings one kind. */
+  res: Record<'metal' | 'crystal' | 'deuterium', RarityRow>;
+  /** Items by name, most found first. */
+  items: [string, number][];
+  /** Expeditions left out of the rarities: a report of a sized outcome with no size, a day imported as one figure. */
+  unsized: number;
+}
+
+const UNSIZED: ReadonlySet<Outcome> = new Set(['nothing', 'trader', 'blackhole', 'lifeform', 'unknown']);
+const row = (): RarityRow => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
+
+/**
+ * Expeditions by rarity, for the journal's «In depth» page: each outcome split into common, rare and epic, resources by
+ * kind, with what a find brought on average. From the reports already kept: nothing new is stored.
+ */
+export function breakdown(entries: JournalEntry[]): Breakdown {
+  const b: Breakdown = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
+  const items = new Map<string, number>();
+  for (const e of entries) {
+    if (e.kind !== 'expedition' || e.combat || e.debris) continue;
+    if (e.summary) {
+      b.unsized += e.summary.count;
+      continue;
+    }
+    if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
+    if (UNSIZED.has(e.result)) {
+      b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
+      continue;
+    }
+    const r = (b.outcomes[e.result] ??= row());
+    const kind = e.result === 'resource' ? (['metal', 'crystal', 'deuterium'] as const).reduce((a, k) => (e.res[k] > e.res[a] ? k : a)) : null;
+    const value = kind ? e.res[kind] : e.result === 'darkmatter' ? e.res.darkMatter : e.result === 'ship' ? msu(unitsValue(e.ships)) : 0;
+    const size = e.size;
+    if (size !== 0 && size !== 1 && size !== 2) {
+      r.unsized++;
+      if (kind) b.res[kind].unsized++;
+      b.unsized++;
+      continue;
+    }
+    r.n[size]++;
+    if (!kind) r.value[size] += value;
+    else {
+      b.res[kind].n[size]++;
+      b.res[kind].value[size] += value;
+    }
+  }
+  b.items = [...items.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  return b;
+}
+
 /** Local midnight of the day `at` falls in. */
 export function dayStart(at: number): number {
   const d = new Date(at);
@@ -336,10 +404,10 @@ export function raidDays(entries: JournalEntry[], last: number, n: number): Raid
 export function raidTargets(entries: JournalEntry[]): { coords: string; count: number; msu: number }[] {
   const by = new Map<string, { coords: string; count: number; msu: number }>();
   for (const e of entries) {
-    if (e.kind !== 'raid' || e.debris || e.summary || !e.coords) continue;
+    if (e.kind !== 'raid' || e.debris || e.summary || e.suffered || !e.coords) continue;
     const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
     t.count++;
-    t.msu += msu(e.res);
+    t.msu += msu(raidRes(e));
     by.set(e.coords, t);
   }
   return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
@@ -389,11 +457,11 @@ function sumSources(list: JournalEntry[], orion: OrionValue[]): SourceTotals {
     o.msu += v.msu;
     for (const k of RES3) o.res[k] += v.res[k];
   }
-  const raidRes = { metal: 0, crystal: 0, deuterium: 0 };
-  for (const k of RES3) raidRes[k] = raid.res[k] - raid.lostValue[k];
+  const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
+  for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
   return {
     expedition: { msu: exp.netMsu, res: netRes(exp) },
-    raid: { msu: raid.netMsu, res: raidRes },
+    raid: { msu: raid.netMsu, res: raidNet },
     orion: o,
     artefacts: periodStats(list.filter((e) => e.kind === 'discovery')).artefacts,
     count: exp.count,
@@ -446,7 +514,10 @@ export function dayTotals(entries: JournalEntry[], orion: OrionValue[], [from, t
   return { days, sum };
 }
 
-/** Raids: how many, loot and harvested debris together (`debris` = the harvested part), ships lost. */
+/**
+ * Raids: how many, loot and harvested debris together (`debris` = the harvested part), each at the player's
+ * share; units lost (in raids made and suffered); the raids suffered and what they took.
+ */
 export interface RaidStats {
   count: number;
   res: Res4;
@@ -454,21 +525,29 @@ export interface RaidStats {
   lost: Record<number, number>;
   lostValue: Res4;
   netMsu: number;
+  suffered: number;
+  /** Resources taken by the raids suffered (positive amounts). */
+  taken: Res4;
+  /** What the raids suffered cost in units, MSU (part of `lostValue`). */
+  sufferedLost: number;
 }
 
 export function raidStats(entries: JournalEntry[]): RaidStats {
-  const s: RaidStats = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0 };
+  const s: RaidStats = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
   for (const e of entries) {
     if (e.kind !== 'raid') continue;
-    if (!e.debris) s.count += e.summary?.count ?? 1;
-    for (const r of e.debris ? [s.res, s.debris] : [s.res]) {
-      r.metal += e.res.metal;
-      r.crystal += e.res.crystal;
-      r.deuterium += e.res.deuterium;
+    if (e.suffered) {
+      s.suffered++;
+      for (const k of RES3) s.taken[k] -= e.res[k];
+      s.sufferedLost += msu(unitsValue(e.lost));
+    } else {
+      if (!e.debris) s.count += e.summary?.count ?? 1;
+      const got = raidRes(e);
+      for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
     }
     for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
   }
   s.lostValue = unitsValue(s.lost);
-  s.netMsu = msu(s.res) - msu(s.lostValue);
+  s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
   return s;
 }

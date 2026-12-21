@@ -1,14 +1,20 @@
 /** Inbox summaries (global classes, all prefixed) and expedition journal (Shadow DOM). */
-import { HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 
 /**
  * Pills: tinted outline by default; a bigger find fills the pill (size 1 tinted, size 0 solid),
  * so the brighter the pill, the bigger the find.
  */
 
-const outcomeCss = Object.entries(OUTCOME_COLORS)
-  .map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`)
-  .join('\n');
+/** Figures in the board's display face (DESIGN.md, Printed Once Rule). */
+const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;
+
+const outcomeCss = [
+  ...Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`),
+  // Transport, deploy, recycling, Orion: the mission's colour, the same as in the fleet movements.
+  ...Object.entries(GAME_MISSION_TONES).map(([k, c]) => `.fut-out-mission-${k} { --tone: ${c}; }`),
+  '.fut-out-return { --tone: var(--mute); }',
+].join('\n');
 
 /*
  * One grammar for every report and for today's recap, in the game's own type (Verdana) with
@@ -16,7 +22,7 @@ const outcomeCss = Object.entries(OUTCOME_COLORS)
  */
 export const MESSAGES_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-total, .fut-fresh-close, .fut-fresh-res, .fut-fresh-name, .fut-fresh-tile, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
+.fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-close, .fut-fresh-body, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 /* One set of tokens for the summaries, the "just read" panel and the spy table. Text tokens keep
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
@@ -36,26 +42,30 @@ export const MESSAGES_CSS = `
 .fut-fresh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .fut-fresh-head > b { font-size: 12px; color: var(--hi); }
 .fut-fresh-count { color: var(--mute); }
-.fut-rar-chip { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); border: 1px solid color-mix(in srgb, var(--rar) 60%, transparent);
-  background: color-mix(in srgb, var(--rar) 14%, transparent); color: var(--rar); font-weight: 700; white-space: nowrap; }
-.fut-fresh-total { margin-left: auto; display: flex; align-items: baseline; gap: 4px; }
-.fut-fresh-total b { font-size: 15px; color: var(--hi); }
-.fut-fresh-total.fut-neg b { color: var(--neg); }
-.fut-fresh-total small { color: var(--mute); font-size: 11px; }
-.fut-fresh-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; }
+/* Big and huge finds: a word in the rarity's colour, as the value on their cards (no box). */
+.fut-rar-chip { color: var(--rar); font-weight: 700; white-space: nowrap; }
+.fut-fresh-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer; }
 .fut-fresh-close:hover, .fut-fresh-close:focus-visible { color: var(--hi); background: ${tint('tile', 14)}; outline: none; }
 .fut-fresh-close:focus-visible { outline: 2px solid var(--accent); }
-.fut-fresh-res { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.fut-fresh-name { display: inline-flex; align-items: center; gap: 4px; }
-.fut-fresh-name .fut-res-ico { color: var(--dot); }
-.fut-fresh-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 7px 9px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 7)}; }
-.fut-fresh-name { display: flex; align-items: center; gap: 5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fut-fresh-tile b { font-size: 16px; line-height: 1.2; color: var(--dot); white-space: nowrap; }
-.fut-fresh-tile.zero b { color: var(--dim); }
-.fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
-.fut-fresh-ship { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--ship); }
+.fut-r-art { --dot: ${OUTCOME_COLORS.artefact}; }
+/* The net on the left, what came in beside it, as on the report cards. */
+.fut-fresh-body { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: start; gap: 4px 14px; }
+.fut-fresh-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; align-self: stretch; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint('tile', 14)}; }
+.fut-fresh-val b { font: ${figure(22, 26)}; color: var(--hi); }
+.fut-fresh-val.fut-neg b { color: var(--neg); }
+.fut-fresh-val b.fut-dash { color: var(--mute); }
+.fut-fresh-val small { font-size: 11px; color: var(--mute); }
+.fut-fresh-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fut-fresh-figs, .fut-fresh-outs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.fut-fresh .fut-r { gap: 5px; font: ${figure(15, 20)}; color: var(--dot); }
+.fut-fresh .fut-r .fut-res-ico, .fut-fresh .fut-r svg { flex: none; color: var(--dot); }
+.fut-fresh .fut-r.fut-lf { color: ${OUTCOME_COLORS.lifeform}; }
+.fut-fresh-out { --tone: var(--muted); display: inline-flex; align-items: center; gap: 5px; color: color-mix(in srgb, var(--tone) 85%, ${themed('glare')}); font: ${figure(15, 20)}; }
+.fut-fresh-out .fut-out-ico { color: var(--tone); }
+.fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.fut-fresh-ship { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--ship); font: ${figure(15, 20)}; }
+.fut-fresh-ship .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
-@media (max-width: 640px) { .fut-fresh-res { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
    fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
    and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
@@ -67,59 +77,75 @@ export const MESSAGES_CSS = `
 .msg.fut-carded .msgTitle, .msg.fut-carded .msgTitle .middlemark { color: var(--hi) !important; font-weight: 700; }
 .msg.fut-carded .msgTitle a { color: var(--link) !important; }
 .msg.fut-carded .msgDate { color: var(--mute) !important; }
-/* Future's API button replaces the game's (whose tooltip only shows the key to select). */
-.msg:is(.fut-carded, .fut-cr) gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+/* Future's API button replaces the game's (whose tooltip only shows the key to select), only where Future drew one:
+   a recycling report has none of its own, and the game's stayed hidden (Nicola, 2026-12-09). There a click on the
+   game's button copies the key all the same (copyApiOnClick). */
+.msg:is(.fut-carded, .fut-cr):has(.fut-api) gradient-button:has(> .msgApiKeyBtn), .detail_msg:has(.fut-detail-acts) gradient-button:has(> .msgApiKeyBtn) { display: none !important; }
+/* The game's footer with nothing in it (transport, return, recycling without a key): no empty row. */
+.msg:is(.fut-carded, .fut-cr) message-footer:not(:has(message-footer-actions > *)):not(:has(> :not(message-footer-actions))) { display: none !important; }
 .msg:is(.fut-carded, .fut-cr) message-footer { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box !important; width: auto !important; }
-.fut-msg.fut-msg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 14px; margin: 6px 0 2px; padding: 0 12px; background: none; cursor: default; }
-.fut-msg-b > .fut-msg-pillcell { grid-row: 1; grid-column: 1; }
-.fut-msg-b > .fut-msg-body { grid-row: 2; grid-column: 1; gap: 6px; }
-.fut-msg-b > .fut-msg-val { grid-row: 1 / 3; grid-column: 2; }
-.fut-msg-b > .fut-msg-acts { grid-row: 3; grid-column: 1 / -1; }
+.fut-msg.fut-msg-b { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: start; gap: 4px 14px; margin: 2px 0 8px; padding: 0 12px; background: none; cursor: default; }
+/* The balance first (Nicola, alternative C): the value in a column on the left, what the report holds beside it. */
+.fut-msg-b > .fut-msg-val { grid-row: 1 / span 2; grid-column: 1; }
+.fut-msg-b > .fut-msg-pillcell, .fut-msg-b > .fut-msg-body { grid-column: 2; }
+/* Future's buttons, when the report has no footer row of the game's to join: beside the content, not on a row of their own. */
+.fut-msg-b > .fut-msg-acts { grid-column: 3; grid-row: 2; align-self: end; }
 .fut-msg-b .fut-msg-pillcell:empty, .fut-msg-b .fut-msg-body:empty { display: none; }
 /* Outcome: a coloured word, what happened beside it in grey. */
 .fut-pill { --tone: var(--muted); display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; color: color-mix(in srgb, var(--tone) 85%, ${themed('glare')}); font-size: 12px; font-weight: 700; }
 .fut-pill::before { content: ""; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+/* Expeditions: a drawn symbol per outcome instead of the dot. */
+.fut-pill.fut-pill-ico::before { content: none; }
+.fut-pill .fut-out-ico { flex: none; align-self: center; color: var(--tone); }
 .fut-say { font-size: 11px; font-weight: 400; color: var(--mute); }
 /* Tiles: symbol and amount, the name under them (data-l). */
-.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note { display: inline-grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 1px 5px;
-  box-sizing: border-box; min-width: 72px; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 8)}; font-size: 13px; line-height: 16px; font-weight: 700; white-space: nowrap; }
-.fut-msg-b [data-l]::after { content: attr(data-l); grid-column: 1 / -1; max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 13px; font-weight: 400; color: var(--mute); }
+/* Figures printed on the card, not boxed: symbol and amount (the name is in the tooltip). */
+.fut-msg-b .fut-r, .fut-msg-b .fut-u, .fut-msg-b .fut-note { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0; font: ${figure(15, 20)}; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fut-msg-b .fut-r { color: var(--dot); }
 .fut-msg-b .fut-u { color: var(--ship); }
 .fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg, .fut-msg-b .fut-note.fut-neg { color: var(--neg); }
 .fut-msg-b .fut-note.fut-foe { color: var(--loot); }
-.fut-msg-b .fut-note.fut-muted { color: var(--txt); }
+.fut-msg-b .fut-note.fut-muted { color: var(--mute); font: 400 12px/20px ${themed('body')}; }
 .fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
-.fut-msg-b .fut-msg-icon { width: 20px; height: 20px; }
+.fut-msg-b .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .fut-msg-b .fut-route { flex-basis: 100%; }
+/* One line (counter-espionage): no value, the line takes the whole card. */
+.fut-msg-b.fut-msg-one { grid-template-columns: minmax(0, 1fr) auto; }
+.fut-msg-b.fut-msg-one > .fut-msg-val { display: none; }
+.fut-msg-b.fut-msg-one > .fut-msg-pillcell { grid-column: 1; }
 /* A combat, under the game's report: a row per thing (losses, loot, debris), resource by resource. */
-.fut-cr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-basis: 100%; }
+.fut-cr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; flex-basis: 100%; }
 .fut-cr-name { min-width: 70px; color: var(--mute); }
 .fut-msg-b .fut-msg-val b.fut-zero { color: var(--mute); }
-.fut-msg-b .fut-cr-row .fut-r { min-width: 96px; padding: 4px 9px; }
-.fut-cr-row [data-l]::after { content: none; }
 .fut-cr-foe { flex-basis: 100%; color: var(--mute); }
+/* The player's share of a raid or harvest done with others (ACS): only that part counts in the journal. */
+.fut-share { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; color: var(--mute); font: 11px Verdana, Arial, sans-serif; cursor: default; }
+.fut-share input.fut-share-in { width: 48px !important; min-width: 48px; height: 24px !important; box-sizing: border-box !important; margin: 0 !important; padding: 0 8px !important;
+  border: 1px solid var(--line, ${themed('line-strong')}); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('shade', 35)}; color: var(--txt, ${themed('on-band')});
+  font: 700 12px/22px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums; text-align: right; text-indent: 0; letter-spacing: 0; }
+.fut-share input:focus-visible { outline: 2px solid ${themed('accent')}; outline-offset: 1px; }
+.fut-share.on { color: var(--txt, ${themed('on-band')}); }
+.fut-share.on input { border-color: ${themed('accent')}; }
+.fut-share-v { color: ${themed('accent')}; font-weight: 700; }
+@media (pointer: coarse) { .fut-share input.fut-share-in { font-size: 16px !important; line-height: 28px !important; height: 30px !important; width: 60px !important; } }
 .fut-msg-val .fut-cr-with { color: var(--mute); }
 .msg.fut-cr > .fut-msg { margin: 8px 0 4px; }
 .fut-msg.fut-msg-one { margin: 2px 0 6px; }
 .fut-msg-one .fut-say { color: var(--txt); font-weight: 700; }
-.fut-msg-b .fut-msg-val { flex-direction: column; align-items: flex-end; justify-content: center; gap: 0; min-width: 76px; min-height: 100%; padding-left: 14px; border-left: 1px solid ${tint('tile', 14)}; }
-.fut-msg-b .fut-msg-val .fut-depl { margin: 0 0 5px; padding: 0; }
-.fut-msg-b .fut-dash { display: none; }
-.fut-msg-b .fut-msg-val:not(:has(b)):not(:has(.fut-depl)) { display: none; }
-.fut-msg-b .fut-msg-val:not(:has(b)) { border-left: 0; }
-.fut-msg-b .fut-msg-val b { font-size: 18px; line-height: 22px; }
-.fut-msg-b .fut-msg-val small { font-size: 11px; }
-.msg.fut-msgrar .fut-msg-b .fut-r, .msg.fut-msgrar .fut-msg-b .fut-u { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 55%, transparent); }
-.msg.fut-msgrar-0 .fut-msg-b .fut-msg-val b { font-size: 20px; }
+.fut-msg-b .fut-msg-val { justify-self: stretch; align-self: stretch; flex-flow: row wrap; align-items: baseline; align-content: flex-start; justify-content: flex-start; gap: 0 4px; min-width: 0; padding-right: 14px; box-shadow: inset -1px 0 0 ${tint('tile', 14)}; white-space: normal; }
+.fut-msg-b > .fut-depl { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; margin: 0; padding: 0; }
+.fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font: ${figure(22, 26)}; }
+.fut-msg-b .fut-dash { color: var(--mute); }
+.fut-msg-b .fut-msg-val small { font-size: 11px; line-height: 14px; }
+.fut-msg-b .fut-msg-val .fut-cr-with { flex-basis: 100%; margin-top: 2px; }
 /* Expedition size as game rarity: big (rare, blue) and huge (epic, purple) tint the whole card. */
 ${RARITY_COLORS.map((c, i) => `.fut-rar-${i}, .fut-msgrar-${i} { --rar: ${c}; }`).join(' ')}
 .fut-msg[class*="fut-rar-"] .fut-msg-val b { color: var(--rar); }
-.msg.fut-msgrar { background: color-mix(in srgb, var(--rar) 13%, #0E141C) !important; border-color: color-mix(in srgb, var(--rar) 70%, transparent) !important; }
-.msg.fut-msgrar-0 { background: color-mix(in srgb, var(--rar) 18%, #0E141C) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 35%, transparent) !important; }
+/* A printed top edge in the rarity's colour (DESIGN.md, Printed Edge Rule), the value in it too. */
+.msg.fut-msgrar { box-shadow: inset 0 3px 0 var(--rar) !important; }
 .msg.fut-msgrar .msgContent, .msg.fut-msgrar .messageContentWrapper { background: transparent !important; box-shadow: none !important; }
 ${outcomeCss}
-.fut-msg-body { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+.fut-msg-body { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-width: 0; }
 .fut-r { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .fut-r .fut-res-ico { flex: none; color: var(--dot); }
 .fut-r-m { --dot: ${RES_COLORS.metal}; } .fut-r-c { --dot: ${RES_COLORS.crystal}; } .fut-r-d { --dot: ${RES_COLORS.deuterium}; } .fut-r-f { --dot: ${RES_COLORS.food}; } .fut-r-dm { --dot: ${RES_COLORS.darkMatter}; }
@@ -163,7 +189,17 @@ ${outcomeCss}
 .fut-msg-link.fut-api-ok svg { color: currentColor; }
 .fut-msg-more[aria-expanded="true"] svg { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) { .fut-msg-link:hover { border-color: ${themed('line-hover')}; color: var(--hi, ${themed('glare')}) !important; } }
-@media (max-width: 640px) { .fut-msg.fut-msg-b { padding: 0 8px; } }
+/* A narrow report (phone, zoomed page): a narrower value column, each combat row's name on its own line. */
+.msg.fut-carded, .msg.fut-cr { container-type: inline-size; }
+@container (max-width: 460px) {
+  .fut-msg.fut-msg-b { grid-template-columns: 80px minmax(0, 1fr); gap: 4px 10px; padding: 0 8px; }
+  .fut-msg-b > .fut-msg-acts { grid-column: 1 / -1; grid-row: auto; }
+  .fut-msg-b .fut-msg-val { padding-right: 10px; }
+  .fut-msg-b .fut-msg-val b, .fut-msg-b .fut-dash { font-size: 19px; line-height: 24px; }
+  .fut-cr-name { flex-basis: 100%; }
+  .fut-msg-b > .fut-depl { grid-column: 2; }
+  .fut-msg-b:has(> .fut-depl) > .fut-msg-pillcell { padding-right: 22px; }
+}
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
@@ -304,8 +340,6 @@ td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line-so
 td:first-child { font-family: var(--body); color: var(--text-2); }
 .scroll { overflow-x: auto; }
 .sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.rar { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); font-size: 12px; font-weight: 700; color: var(--rar);
-  border: 1px solid color-mix(in srgb, var(--rar) 60%, transparent); background: color-mix(in srgb, var(--rar) 14%, transparent); }
 ${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(' ')}
 /* Ships found: compact, many per row; the count matters more than the picture. */
 .ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px 10px; }
@@ -380,10 +414,53 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .outs .o-n { text-align: right; font-family: var(--mono); color: var(--text); }
 .outs .o-p { text-align: right; font-family: var(--mono); color: var(--muted); font-size: 11px; }
 .sizes .sz { color: var(--rar); font-size: 12px; } .sizes .sz b { font-family: var(--mono); }
+/* The share beside each rarity: muted, as the outcomes' percentages above it. */
+.sizes .sz-p { margin-left: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .sizes { gap: 16px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 th .gi { vertical-align: -2px; }
 th .gi:has(svg) { color: var(--muted); }
 td.hi { color: var(--text); }
+/* Expeditions in depth: the rarity columns in their colours, each count with its share of the row under it. */
+/* In depth: two tables with the same columns (the name, then common, rare, epic and the total). Each outcome is a
+   block with a line above it; what it splits into hangs from it on a tree line, smaller; the total closes the table. */
+.deep table.rt { table-layout: fixed; }
+.deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
+.deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
+.deep .rt th:first-child { width: 34%; }
+.deep .rt td { padding: 7px 6px; font-size: 13px; color: var(--text); }
+.deep .rt td:first-child { font-weight: 500; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+.deep .rt td b { font-weight: 500; }
+.deep .rt td small { display: inline-block; min-width: 48px; text-align: right; font-size: 11px; color: var(--label); }
+.deep .rt td.nil, .deep .rt tr.sub td.nil { color: var(--faint); }
+/* A missing count: the dash stands where the count would, left of the share. */
+.deep .rt td.nil.pc { padding-right: 54px; }
+.deep .rt td .gi { vertical-align: -2px; }
+.deep .gi.r-metal { color: var(--m); } .deep .gi.r-crystal { color: var(--c); } .deep .gi.r-deuterium { color: var(--d); } .deep .gi.r-darkMatter { color: var(--dm); }
+.deep .rt td.hi { font-weight: 500; }
+.deep .rt tbody { border-top: 1px solid var(--line-strong); }
+.deep .rt tbody td { border-bottom: 0; }
+.deep .rt tr.sub td { padding-top: 3px; padding-bottom: 3px; font-size: 12px; color: var(--text-2); }
+.deep .rt tr.sub td:first-child { position: relative; padding-left: 30px; font-weight: 400; color: var(--text-2); }
+.deep .rt tr.sub td:first-child::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; border-left: 1px solid var(--line-hover); }
+.deep .rt tr.sub td:first-child::after { content: ""; position: absolute; left: 12px; top: 50%; width: 10px; border-top: 1px solid var(--line-hover); }
+.deep .rt tr.sub:last-child td { padding-bottom: 8px; }
+/* The last one has 5px more below it, so its middle sits 2.5px above the cell's. */
+.deep .rt tr.sub:last-child td:first-child::before { bottom: calc(50% + 2.5px); }
+.deep .rt tr.sub:last-child td:first-child::after { top: calc(50% - 2.5px); }
+.deep .rt tbody.sum { border-top: 2px solid var(--line-hover); }
+.deep .rt tr.sum td { padding: 9px 6px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.deep .rt tr.sum td b { font-weight: 600; }
+.deep .rt > tr td { border-bottom: 1px solid var(--line-soft); }
+/* Narrow: the share goes under its count, the name column a little narrower. */
+@container (max-width: 640px) {
+  .deep .rt th:first-child { width: 30%; }
+  .deep .rt td small { display: block; min-width: 0; }
+  .deep .rt td.nil.pc { padding-right: 6px; }
+  .deep .rt tr.sub td:first-child { padding-left: 20px; }
+  .deep .rt tr.sub td:first-child::before, .deep .rt tr.sub td:first-child::after { left: 6px; }
+  .deep .rt tr.sub td:first-child::after { width: 8px; }
+}
+.deep-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
 /* Totale tab: the net, then its sources in equal columns, each figure on the same baseline. */
 .total-top { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(var(--n) * 130px)); align-items: end; gap: 12px 28px; }
 .total-parts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
@@ -398,7 +475,6 @@ td.hi { color: var(--text); }
 .rt-k .gi { color: var(--rc); }
 .res-tile b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 22px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
 .res-tile b.neg { color: var(--bad); }
-.hero-foot { margin: 0; color: var(--muted); font-size: 12px; }
 table.totals td { font: var(--fut-t-display-stretch, condensed) 13px var(--display); font-variant-numeric: tabular-nums; }
 table.totals td:first-child { font: 12px var(--body); }
 table.totals td.art { color: var(--text-2); }

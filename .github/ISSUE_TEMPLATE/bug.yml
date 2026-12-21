@@ -1,0 +1,48 @@
+name: Bug
+description: Qualcosa di Future non funziona o si vede male
+labels: [bug]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Dove
+      description: La pagina del gioco o la finestra di Future (es. «Posta, scheda Spionaggio», «Flotta, pagina 2», «Impostazioni › Dati»).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa succede
+      description: Quello che vedi. Uno screenshot aiuta molto (trascinalo qui).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Cosa ti aspettavi
+  - type: textarea
+    id: steps
+    attributes:
+      label: Come rifarlo
+      description: I passi, se lo sai. «Succede sempre» o «è successo una volta» va bene lo stesso.
+  - type: dropdown
+    id: weight
+    attributes:
+      label: Quanto pesa
+      options:
+        - Blocca (una funzione non si usa)
+        - Dà fastidio (si usa, ma male)
+        - Estetica (si vede storto)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Dove giochi
+      description: PC o telefono, browser, Tampermonkey o estensione, versione di Future (in fondo a Impostazioni › Dati).
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostica
+      description: Impostazioni › Dati › Diagnostica › «Copia», poi incolla qui. Resta vuoto se Future non ha registrato errori.
+      render: text

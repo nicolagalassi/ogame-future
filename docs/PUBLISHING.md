@@ -1,6 +1,6 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 700 000 byte
+Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 800 000 byte (alzato il 2026-12-21)
 (`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
 riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
 Informativa privacy: `docs/PRIVACY.md`.
@@ -30,11 +30,15 @@ Informativa privacy: `docs/PRIVACY.md`.
    Nicola, 2026-12-08): le revisioni degli store corrono durante l'attesa. È un'eccezione ad AGENTS.md §5 per
    Future; se la toleration viene negata, le schede si ritirano.
    **2026-12-08: 1.19.2 inviata in revisione su Chrome Web Store (pubblicazione automatica spenta) e su AMO.**
+   **2026-12-11: approvata su AMO** (https://addons.mozilla.org/addon/future-for-ogame/). **Pubblicata anche sul Chrome
+   Web Store** (https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn; confermato da Nicola il 2026-12-21).
    **2026-12-08: lo userscript è anche su Greasy Fork** (https://greasyfork.org/scripts/609808-future, decisione di
    Nicola, prima della richiesta sul forum; Greasy Fork riscrive `@updateURL`/`@downloadURL` verso sé).
    La richiesta sul forum: col modulo sotto, alla 1.19.5. **Da quel momento main è congelato** (sezione sotto).
-4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): panoramica, flotta 1–2, galassia, posta,
-   classifica, Orion, telefono. Console senza `[Future]`.
+   **2026-12-21: il thread è andato perso** con un aggiornamento del forum (anche gli ultimi messaggi di Nicola). La
+   richiesta si rifà da capo alla versione di `fixes` portata su main (1.30.1), con il modulo sotto già aggiornato.
+4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
+   è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
    `@updateURL`/`@downloadURL` verso sé; OpenUserJS è una scelta aperta, `docs/STORE-LISTING.md`), stato aggiornato
    nel README; l'estensione negli store è già partita al passo 3.
@@ -100,6 +104,36 @@ l'icona intera, 32 e 16 un po' più strette sul simbolo perché si legga). Lo us
 4. Firefox per Android: dichiarato nel manifest (`gecko_android`), **mai provato**.
 5. Aggiornamenti: dagli store (nuova versione caricata a mano), non da `@updateURL`.
 
+## Firefox in automatico (AMO)
+
+Dal 2026-12-12 (decisione di Nicola: «non dover pubblicare manualmente su Firefox ogni volta»): ogni versione nuova
+su main va su AMO da sola, con `.github/workflows/firefox.yml`. Finché main è congelato non parte niente.
+
+- **Su ogni PR verso `fixes` o main** il workflow fa il controllo completo, gli zip (`npm run build:extension`,
+  `npm run package:extension`), le note per AMO e `web-ext lint`. Non invia niente: gli zip restano scaricabili dalla
+  pagina del run per 30 giorni.
+- **Su un push su main che cambia `version`** carica la versione su AMO, canale pubblico (`web-ext sign --channel
+  listed`), con il sorgente per il revisore. Non aspetta l'approvazione: la revisione di AMO continua da sola.
+- **Cosa arriva ad AMO:**
+  - le note di rilascio: la sezione «Note di rilascio» di `docs/RELEASE.md`, in italiano (la lingua principale della
+    scheda AMO) e in inglese (il blocco «English (stores)»), lette da `scripts/amo-metadata.mjs`. Prima del merge su
+    main vanno aggiornate: sono quelle che vedono i giocatori;
+  - le note per il revisore: il blocco di `docs/STORE-LISTING.md`, con la versione di Node e npm della build
+    (Node è fissato in `.node-version`, che va anche nel sorgente).
+  Non si toccano la descrizione né le altre parti della scheda.
+- **Interruttore.** Il caricamento parte solo se la variabile del repository `AMO_PUBLISH` vale `true`. Spenta, il
+  run si ferma dopo gli zip, senza errori.
+- **Chiave AMO.** In un ambiente GitHub `amo`, limitato al branch main, così una PR non la vede mai. Si crea su
+  https://addons.mozilla.org/developers/addon/api/key/ (JWT issuer e JWT secret) e si salva con
+  `gh secret set AMO_API_KEY --env amo` e `gh secret set AMO_API_SECRET --env amo`: il comando chiede il valore
+  senza mostrarlo e senza lasciarlo nella cronologia.
+- **Se il caricamento fallisce dopo l'invio:** AMO non accetta mai due volte lo stesso numero di versione. Non si
+  rilancia il run: si corregge e si esce con una versione nuova.
+- **A mano, se serve:** «Run workflow» sulla pagina Actions, sul branch main, carica la versione di main anche
+  senza un cambio di numero (sempre con l'interruttore acceso).
+- **Chrome Web Store:** per ora a mano. Lo zip è lo stesso del workflow. L'API del Chrome Web Store si aggiunge
+  dopo la prima approvazione.
+
 ## Aree grigie da far approvare
 
 L'eccezione «se OGLight lo fa, è permesso» è una regola interna di Nicola: i ToolDev giudicano da soli. Va detto
@@ -116,6 +150,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | 7 | Scheda giocatore al posto del tooltip del gioco sul nome in galassia (azioni del gioco copiate) | `player-card`, `galaxy` | OGLight (sostituisce il contenuto) |
 | 8 | PTRE con team key: invii su clic, «Invii mentre giochi» spento di default | `data/ptre.ts`, `docs/PTRE.md` | tabella di compatibilità PTRE di OGLight |
 | 9 | OStats Sync (solo userscript), dopo che il giocatore collega il suo account OStats: rapporti su clic, pianeti di un giocatore all'apertura della scheda (non prima di 2 minuti), note e ore su clic | `data/ostats-sync.ts`, `core/guard.ts` | OGLight si collega allo stesso servizio (dal commento in `guard.ts`), **non verificato** |
+| 10 | Galassia: un clic sul valore del campo detriti preme il «Ricicla» del gioco nella sua scheda, senza aprirla; un clic, un invio delle riciclatrici del gioco. **Nata dopo la richiesta (1.19.20, su `fixes`)**: va presentata ai ToolDev prima di unire su main (`docs/RELEASE.md`) | `galaxy/index.ts` (`value` in `decorate`) | OGLight 5.4.2 (`updateDebris`, verificato; regola 18 in `docs/OGLIGHT-RULES.md`) |
 
 ## Autoverifica §7
 
@@ -127,7 +162,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | `accountInfo` una volta per sessione, niente `cp=` in background | sì | `data/account-info.ts`; regola `cp=` in `constraints.mjs` |
 | Niente allarmi automatici | sì | `Notification` solo nei promemoria manuali (regola in `constraints.mjs`) |
 | Niente probe fuori da galassia/posta | sì | AGENTS.md §1.5.1, nessuna chiamata `miniFleet` |
-| Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7 |
+| Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7, 10 |
 | Niente imitazione premium | sì | nessuna coda di costruzione |
 | Monetizzazione intatta | da approvare | aree grigie 1, 2 |
 | Niente costi né pubblicità | sì | solo il link facoltativo a Ko-fi (§1.8: «an optional donation button» è permesso), nel benvenuto e in Impostazioni › Guida |
@@ -142,7 +177,15 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 Dalla richiesta sul forum (1.19.5, 2026-12-08) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
-bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main.
+bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
+(decisioni, prove a mano, note di rilascio) segue `docs/RELEASE.md`.
+
+**Canale di prova per i tester** (Nicola, 2026-12-09): la build scrive anche `dist/future-test.user.js`, lo stesso
+script con `@updateURL`/`@downloadURL` verso il branch `fixes`. Link da dare ai tester:
+`https://raw.githubusercontent.com/nicolagalassi/ogame-future/fixes/dist/future-test.user.js`. Stesso `@name` e
+`@namespace`: installato sopra la versione normale tiene i dati salvati, e da lì si aggiorna a ogni versione alzata su
+`fixes`. Per tornare al canale normale si reinstalla `dist/future.user.js` da main (Tampermonkey lo accetta solo quando
+la versione di main supera quella installata, oppure dopo aver tolto lo script).
 
 ## Richiesta di toleration (modulo del forum OGame Origin)
 
@@ -151,12 +194,12 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.19.5
+Current Version: 1.30.1
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
 License: MIT
-Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension for Chrome and Firefox: the store links will be posted here as soon as the extension is approved.
+Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension: Chrome Web Store https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn and Firefox https://addons.mozilla.org/addon/future-for-ogame/.
 
 TOOL CLASSIFICATION
 Userscript and Browser Extension (same source code).
@@ -176,9 +219,10 @@ COMPLETE FEATURE LIST
 - Dashboard: production, storage, queues, mines, facilities, lifeforms, ships, defences; best investments by payback; history; scrap merchant values.
 - Construction plan: "Plan" button on buildings and research; per-planet list of what is missing, with a button that prepares a transport of the missing resources.
 - Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and reserves; jump gate helper; "Repeat" (see gray areas). The player always presses Send.
-- Inbox: report summaries, spy table (with delete, see gray areas), expedition and raid journal with daily totals.
-- Galaxy: system summary, player marks, a player card on player names, target list.
-- Project Orion: anomaly profitability, lithium planning, archive.
+- Inbox: report summaries, spy table (with delete, see gray areas), expedition and raid journal with daily totals and an in-depth page per outcome.
+- Galaxy: system summary, player marks, a player card on player names, target list, debris field contents (see gray areas).
+- Project Orion: anomaly value per lithium spent, how rare each anomaly type is (learned from the player's own scanner offers), lithium planning, archive.
+- Diagnostics: Future's latest errors kept on the device, copied by the player for a bug report; nothing is sent.
 - Settings, backup/restore to a file, a guided tour, a touch bar for phones, themes.
 - Optional, off by default: PTRE (with the player's team key) and OStats Sync (userscript only, after the player connects their OStats account).
 
@@ -216,9 +260,10 @@ GRAY AREAS (for your approval)
 7. Player card replaces the game's tooltip on names in the galaxy (game actions kept).
 8. PTRE with team key; "Send while you play" off by default.
 9. OStats Sync after the player connects their account.
+10. Galaxy: a click on the debris field's value presses the game's own "Recycle" link of that tooltip without opening it; one click, one send of the game's recyclers (OGLight does the same).
 
 CHANGELOG
-Version 1.19.5: first version submitted for toleration.
+Version 1.30.1. A first request was posted at 1.19.5 (2026-12-08); that thread was lost in a forum update, so this request replaces it with the current version. Changes since 1.19.5: new message cards, expedition journal by rarity with an in-depth page, Orion anomaly values and rarity learned from the player's scanner, fleet page layout, debris field in the galaxy (gray area 10), a local error log in Settings. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -229,5 +274,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.19.5) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.30.1) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
 ```

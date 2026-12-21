@@ -36,6 +36,16 @@ describe('backup', () => {
     expect(kv.keys()).toEqual(['future:x:1:a']);
   });
 
+  it('leaves out the error log: it is about this device, not the account', () => {
+    const kv = new MemoryStore();
+    kv.set('future:errors', [{ message: 'boom' }]);
+    kv.set('future:s1-it:7:exp.journal', { a: 1 });
+    expect(Object.keys(exportBackup(kv, 0).data)).toEqual(['future:s1-it:7:exp.journal']);
+    const other = new MemoryStore();
+    expect(importBackup(other, JSON.stringify({ app: 'future', version: 1, at: 0, data: { 'future:errors': [{ message: 'theirs' }], 'future:x:1:a': 2 } }))).toBe(1);
+    expect(other.keys()).toEqual(['future:x:1:a']);
+  });
+
   it('names the file by date', () => {
     expect(backupFileName(Date.UTC(2026, 10, 6))).toBe('future-backup-2026-11-06.json');
   });

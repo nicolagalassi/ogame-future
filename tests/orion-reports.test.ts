@@ -64,7 +64,25 @@ describe('anomaly reward report (message 76)', () => {
       ships: { 202: 98, 204: 10_382, 213: 165, 215: 888, 218: 572 },
       // A tile it does not know is kept as read.
       other: ['Cosa nuova 3'],
+      lfXp: 0,
     });
+  });
+
+  it("reads the lifeform experience the game writes under the loot: one species' gain, the same for all, not their sum (Nicola)", () => {
+    // The game's lines, as on s808 (Nicola, 2026-12-10): one per species, the gain in an «undermark» span.
+    const xp = (n: number, name: string, total: string) => `<div class="technology-row">
+      <div class="lifeform-item-icon small lifeform${n} tooltip" data-tooltip-title="${name}\n"></div>
+      <span>Esperienza: ${total}<span class="undermark">+13.074</span></span>
+    </div>`;
+    const html = REWARD_HTML.replace('</div>\n  <message-footer', `<div class="loot-row lf-box">${xp(1, 'Umani', '2.020.675')}${xp(2, 'Rock`tal', '1.832.468')}${xp(3, 'Mecha', '1.926.250')}${xp(4, 'Kaelesh', '1.710.602')}</div></div>\n  <message-footer`);
+    expect(html).toContain('lf-box');
+    expect((readMessage(rewardEl(html), OWN) as { lfXp: number }).lfXp).toBe(13_074);
+    // In the game the page around the message carries Future's classes (Nicola, 2026-12-10: no XP shown).
+    document.body.innerHTML = '<div class="fut-page"><div class="fut-list"></div></div>';
+    document.querySelector('.fut-list')!.append(rewardEl(html));
+    processMessages({ doc: document, store: new Store(new MemoryStore(), 'orion-xp'), playerId: OWN, locale: 'it', t });
+    expect(document.querySelector('.fut-msg-anomaly')!.textContent).toContain('+13.074 XP');
+    expect(document.querySelector('.fut-msg-anomaly')!.textContent).not.toContain('52.296');
   });
 
   it('the inbox keeps it in the Orion archive once, by message id', () => {
@@ -120,9 +138,9 @@ describe('Orion collections from the reports', () => {
     expect(orionEvents(a, new Set(), AT)).toMatchObject([{ c: { metal: 7, cost: 4 } }]);
   });
 
-  it('a report of an anomaly this device never saw counts under no anomaly', () => {
+  it('a report of an anomaly this device never saw counts under an anomaly known from the inbox', () => {
     const a = noteReward(emptyArchive(), 'r1', report({ coords: '9:9:9' }))!;
-    expect(orionEvents(a, new Set(), AT)).toMatchObject([{ kind: 'collect', entry: '', c: { metal: 1_000 } }]);
+    expect(orionEvents(a, new Set(), AT)).toMatchObject([{ kind: 'collect', entry: expect.stringMatching(/^inbox:9:9:9:/), c: { metal: 1_000 } }]);
   });
 
   it('an anomaly that left the list with only a report is collected, not expired', () => {

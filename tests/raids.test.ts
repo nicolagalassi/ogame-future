@@ -68,6 +68,30 @@ describe('spy board', () => {
     expect(Object.keys(empty)).toEqual(['ally']);
   });
 
+  it('page 1 of several: older reports beyond what the next pages can hold are gone, oldest first', () => {
+    const board: SpyBoard = {};
+    rememberSpies(board, [100, 200, 300, 400, 500, 600].map((at) => spy({ id: String(at), coords: `1:1:${at / 100}`, at })), 700);
+    rememberSpies(board, [spy({ id: 'ally', coords: '2:2:2', at: 100 })], 700, true);
+    // Page 1 of 2 shows 600 and 500 (two per page): one more page, two messages at most, so of 100–400 only the
+    // two newest can still be in the game.
+    expect(dropDeleted(board, { ids: new Set(['600', '500']), min: 500, max: 600, oldestEnd: false, newestEnd: true, olderSlots: 2 })).toBe(2);
+    expect(Object.keys(board).sort()).toEqual(['300', '400', '500', '600', 'ally']);
+    // Room for all of them: nothing goes.
+    expect(dropDeleted(board, { ids: new Set(['600', '500']), min: 500, max: 600, oldestEnd: false, newestEnd: true, olderSlots: 4 })).toBe(0);
+  });
+
+  it('the alliance shared reports leave from their own tab, the player own stay', () => {
+    const board: SpyBoard = {};
+    rememberSpies(board, [spy({ id: 'own', coords: '1:1:1', at: 100 })], 700);
+    rememberSpies(board, [100, 200, 300].map((at) => spy({ id: `a${at}`, coords: `2:2:${at / 100}`, at })), 700, true);
+    // The shared tab, one page with a200 only: a100 and a300 are gone there; the player's report is not in that tab.
+    expect(dropDeleted(board, { ids: new Set(['a200']), min: 200, max: 200, oldestEnd: true, newestEnd: true, shared: true })).toBe(2);
+    expect(Object.keys(board).sort()).toEqual(['a200', 'own']);
+    // The shared tab emptied: the shared ones go, the player's stays.
+    dropDeleted(board, { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared: true });
+    expect(Object.keys(board)).toEqual(['own']);
+  });
+
   it('keeps a report shared with the alliance once, as the player own (same API key, another message id)', () => {
     const board: SpyBoard = {};
     // Own first, then its copy from the shared tab: the copy adds nothing.

@@ -345,6 +345,35 @@ con «con i detriti». API e Convertitore stanno nella riga del piè di pagina.
     missioni. Il menu «Ordina» non viene ridisegnato mentre ha il focus: il ridisegno parte al blur. Le anomalie in
     attesa di riconciliazione (`PENDING_KEY`, `discovered`) rendono `outOfDate()` vero a ogni mutazione, cioè a ogni
     secondo dei conti alla rovescia del gioco, e prima chiudevano la tendina aperta.
+    **1.24.6** (#351): il diario riconosce un rapporto solo dal numero del messaggio. Via `signature`/`dedupe`
+    (0.3.64): due «nessun risultato» di s808 (6183185, 6183187) avevano gli stessi sette dati grezzi e uno spariva,
+    anche a ogni apertura del diario e nell'unione dei backup. I doppioni di allora erano i rapporti condivisi, esclusi
+    dalla 0.3.67. Il ritardo viola mancante dell'amico di Nicola ha dimensione diversa: altra causa, da verificare.
+    **1.24.5** (#349, revisione con impeccable, unslop, Emil): `orion.lnHeldOne`/`kHeldSubOne` per una sola
+    anomalia; `.fut-or-kline` e `.fut-or-chips` con il separatore nel margine tagliato a inizio riga (come
+    `.fut-or-facts`), il divisore del costo come `::before` nel margine; spaziature sulla griglia di 4/6 px, nella
+    riga del litio grassetto solo per il litio libero e le scansioni, credito a 11px, pressione sull'occhio.
+    **1.24.4** (Nicola, 2026-12-11): rarità in quattro livelli (`RARITY_TIERS`: common ≥5%, uncommon ≥2%, rare ≥0,5%,
+    veryRare; 7/11/4/2 tipi) mostrati come rombi `.fut-or-pips` (`pipsOf`: 1–4 pieni), grigio/blu/viola come le
+    rarità del gioco e oro sopra; «1 su N» solo nel suggerimento, con `orion.rarityFew` per rara e rarissima.
+    **1.24.3** (Nicola, 2026-12-11): il riquadro del litio senza tessere (`.fut-or-kpis` via): una riga `.fut-or-kline`
+    di `.fut-or-k`, cifra principale in grassetto ({v} nei testi `orion.ln*`), il litio libero più grande, rosso se
+    negativo; scansioni possibili in testa sullo Scanner. Testi delle tessere nel suggerimento di ogni voce.
+    **1.24.1** (#342): riepilogo «Missioni in corso» (`missionsBox`) come le schede: `.fut-or-top` con titolo, ≈MSU e
+    l'avviso delle navi non stimate (resta visibile: il totale è incompleto), poi `.fut-or-chips` con il costo e le ore
+    di produzione al netto del litio reso. Via `tile`/`rewardTiles` e gli stili `.fut-or-t`, non più usati.
+    **1.24.0** (Nicola, 2026-12-11), flotta: la missione 16 «Viaggio» / Travel (s808: «Fly your fleet to the coordinates
+    and back again without any events», solo verso posizione 16, pianeta) prende il posto dello spionaggio nel fleetsave.
+    `FLEETSAVE_MISSIONS` senza 6; `travelOffered` legge `fleetDispatcher.orderNames` sulla pagina flotta e lo ricorda in
+    `fleet.travel` (per universo) per le impostazioni aperte altrove; dove manca, Viaggio non è offerto. `liveFleetsave`:
+    un fleetsave salvato con lo spionaggio parte con Viaggio dove c'è (dati salvati non riscritti, cambiano solo se il
+    giocatore modifica il fleetsave). Provato su s808: pagina 2 con Travel su [1:473:16], nessun invio.
+    **1.23.1** (Nicola, 2026-12-11): riquadro delle missioni compatto in tre righe (`.fut-or-top`, poi `.fut-or-grid` con le
+    etichette «Intera» / «Ora»): rarità a destra della prima riga, ore di riscatto accanto al costo in litio, stima delle
+    altre ricompense nel suggerimento del totale, navi pronte come immagini (`shipIcon`) con il numero.
+    **1.23.0** (Nicola, 2026-12-11): via «MSU per h di missione» dal menu «Ordina» (una scelta salvata torna a «MSU per h
+    di litio») e via «se esce basso» da schede e Diario («non è mai successo»). Nuova rarità del tipo su ogni scheda
+    (comune / rara / rarissima, «1 su N» offerte) e scelta «Rarità» nel menu: dati e limiti in `docs/ORION-NOTES.md`.
     **0.3.236** (Nicola, 2026-12-04): menu «Ordina» nel riquadro Litio (`orion.sort`). Le opzioni sono MSU per h di litio
     (predefinito), MSU per h di missione, oppure più metallo, cristallo, deuterio, navi, manufatti o esperienza FdV. Questi ultimi
     contano la quantità per ora di produzione di litio spesa; chi non ha quella ricompensa va in fondo, le navi contano

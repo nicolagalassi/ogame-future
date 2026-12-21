@@ -255,7 +255,7 @@ describe('expedition share calculator', () => {
     const store = new Store(new MemoryStore(), 'x');
     const w = open(store);
     w.tab('Team').click();
-    const input = () => w.root.querySelector<HTMLInputElement>('input[type="password"]')!;
+    const input = () => w.root.querySelector<HTMLInputElement>('input[aria-label="Team key"]')!;
     input().value = 'not a key';
     w.seg('Salva', 'Team key').click();
     expect(w.root.querySelector('.status')!.textContent).toMatch(/^Non è una team key/);
@@ -268,6 +268,23 @@ describe('expedition share calculator', () => {
     expect(w.root.textContent).not.toContain('AAAA');
     w.seg('Rimuovi', 'Team key').click();
     expect(store.get('ptre.teamKey', null)).toBeNull();
+  });
+
+  it('Team: no password field, so a password manager never fills the search with an email (issue 361)', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    const w = open(store, { ostats: { available: true, connected: () => false, connectUrl: 'https://sync.ostats.eu/connect?x', connect: vi.fn(async () => ({ ok: false, message: '' })), disconnect: vi.fn(async () => {}) } });
+    w.tab('Team').click();
+    // Managers take a password field for a login and fill the text field before it (the search) as the user name;
+    // autocomplete="off" on a password field is ignored. The keys are text fields, masked by CSS.
+    expect(w.root.querySelectorAll('input[type="password"]')).toHaveLength(0);
+    for (const label of ['Team key', 'Codice di collegamento']) {
+      const field = w.root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+      expect(field.type).toBe('text');
+      expect(field.classList.contains('secret')).toBe(true);
+      expect([field.autocomplete, field.getAttribute('autocapitalize'), field.getAttribute('autocorrect'), field.spellcheck]).toEqual(['off', 'off', 'off', false]);
+    }
+    expect(w.root.querySelector<HTMLInputElement>('input.search')!.autocomplete).toBe('off');
+    expect(w.root.querySelector('style')!.textContent).toContain('.secret { -webkit-text-security: disc; }');
   });
 
   it('PTRE and OStats share the «Team» tab: an old saved tab opens it, a leftover OStats key is never shown', () => {

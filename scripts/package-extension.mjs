@@ -15,6 +15,6 @@ if (execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim())
 const pkgZip = `dist/future-for-ogame-${version}.zip`;
 const srcZip = `dist/future-for-ogame-${version}-source.zip`;
 rmSync(pkgZip, { force: true });
-execFileSync('npx', ['--yes', 'web-ext', 'build', '-s', 'dist/extension', '-a', 'dist', '-n', `future-for-ogame-${version}.zip`, '--overwrite-dest'], { stdio: 'inherit' });
+execFileSync('npx', ['--yes', 'web-ext@10.10.0', 'build', '-s', 'dist/extension', '-a', 'dist', '-n', `future-for-ogame-${version}.zip`, '--overwrite-dest'], { stdio: 'inherit' });
 execFileSync('git', ['archive', '--format=zip', '-o', srcZip, 'HEAD']);
 console.log(`store package → ${pkgZip}\nAMO source → ${srcZip}`);

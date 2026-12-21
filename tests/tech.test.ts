@@ -241,10 +241,50 @@ describe('tech panel', () => {
     expect(document.querySelector('.fut-tp-pack')).toBeNull();
     // Beside the total, the part still missing on the planet: half of it here; none with nothing read.
     renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => ({ metal: raw.metal / 2, crystal: raw.crystal / 2, deuterium: 0 }) }, readTechDetails(document)!);
-    expect(pack().textContent).toBe('4,0 pacchetti · ne mancano 2,0');
+    // Short, as the ledger's «Mancano» column: the missing part after a minus, in its colour (issue 373).
+    expect(pack().textContent).toBe('4,0 pacchetti · -2,0');
+    expect(pack().querySelector('.fut-tp-pack-gap')!.textContent).toBe('-2,0');
     expect(pack().getAttribute('title')).toContain('Mancano ');
+    // A tiny gap: «<0,1», no minus in front of it.
+    renderTechPanel({ ...o, metalPerDay: () => value * 100, have: () => ({ metal: raw.metal / 2, crystal: raw.crystal, deuterium: 0 }) }, readTechDetails(document)!);
+    expect(pack().querySelector('.fut-tp-pack-gap')!.textContent).toBe('<0,1');
     renderTechPanel({ ...o, metalPerDay: () => value / 4, have: () => null }, readTechDetails(document)!);
     expect(pack().textContent).toBe('4,0 pacchetti');
+  });
+
+  it('chips that wrap past the panel stay in sight: the ledger tightens, then the panel grows (issue 373)', () => {
+    const raw = rawCost(1, 31);
+    const html = techPage({ id: 1, built: 30, shown: { metal: raw.metal, crystal: raw.crystal } });
+    const { o } = setup(html);
+    document.getElementById('technologydetails_content')!.innerHTML = html;
+    const root = () => document.getElementById('technologydetails')!;
+    // jsdom has no layout: the game's box ends at 348, the chips' foot as the case needs.
+    let loose = 375;
+    let tight = 346;
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const bottom = this.classList.contains('content') ? 348 : this.classList.contains('fut-tp-chips') ? (this.parentElement!.classList.contains('fut-tp-tight') ? tight : loose) : 0;
+      return { bottom, top: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      const box = renderTechPanel(o, readTechDetails(document)!)!;
+      // A third row of chips: the tighter ledger makes room, the panel keeps its size.
+      expect(box.classList.contains('fut-tp-tight')).toBe(true);
+      expect(root().style.getPropertyValue('--fut-tp-spill')).toBe('');
+      // Still too many: the panel grows by what is left, the game's description moves down as much.
+      tight = 380;
+      btn(2).click();
+      expect(box.classList.contains('fut-tp-tight')).toBe(true);
+      expect(root().style.getPropertyValue('--fut-tp-spill')).toBe('32px');
+      expect(root().classList.contains('fut-tp-spill')).toBe(true);
+      // Back to two rows: everything as it was.
+      loose = 340;
+      btn(0).click();
+      expect(box.classList.contains('fut-tp-tight')).toBe(false);
+      expect(root().style.getPropertyValue('--fut-tp-spill')).toBe('');
+      expect(root().classList.contains('fut-tp-spill')).toBe(false);
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it('shows the Sensor Phalanx range now and at the level picked, the planned levels in the tooltip', () => {
@@ -277,11 +317,23 @@ describe('tech panel', () => {
       const { o } = setup(html);
       document.getElementById('technologydetails_content')!.innerHTML = html;
       renderTechPanel(o, readTechDetails(document)!);
-      const time = () => document.querySelector('.fut-tp-chips .fut-tp-chip')!;
-      expect(time().textContent).toBe('2h → 14:00');
+      // Beside the costs, in the free room over the game's button: no longer among the chips.
+      const time = () => document.querySelector('.fut-tp .fut-tp-when')!;
+      const lines = () => [...time().children].map((c) => c.textContent);
+      expect(document.querySelector('.fut-tp-chips .fut-tp-when')).toBeNull();
+      expect(lines()).toEqual(['2h', '→ 14:00']);
       expect(time().getAttribute('title')).toContain('Fine se avviata adesso');
       btn(2).click();
-      expect(time().textContent).toMatch(/^\S.* · Σ .* → \d\d:\d\d$/);
+      expect(lines()).toHaveLength(3);
+      expect(lines()[1]).toMatch(/^Σ \S/);
+      expect(lines()[2]).toMatch(/^→ \d\d:\d\d$/);
+      // A building: the game's demolish button holds that room, the time stays the first chip.
+      document.querySelector('.information')!.insertAdjacentHTML('beforeend', '<button class="downgrade"></button>');
+      renderTechPanel(o, readTechDetails(document)!);
+      expect(document.querySelector('.fut-tp-when')).toBeNull();
+      const chip = document.querySelector('.fut-tp-chips .fut-tp-chip')!;
+      expect(chip.textContent).toBe('2h → 14:00');
+      expect(chip.getAttribute('title')).toContain('Fine se avviata adesso');
     } finally {
       vi.useRealTimers();
     }
@@ -831,6 +883,25 @@ describe('research network', () => {
     const lab = box.querySelector('.fut-tp-lab')!;
     expect(lab.textContent).toBe('Rete 51 · 3 lab');
     expect(lab.getAttribute('title')).toContain('51 = qui 18 + 17 + 16');
+  });
+
+  it('drops the game\'s bare lab figure when the network chip says the same total, keeps the others', () => {
+    const raw = rawCost(122, 11);
+    // As on Astrofisica (Nicola, 2026-12-09): «Sconosciuto» (possible start) and the game's lab levels, 154.
+    const info = '<li class="possible_build_start"><strong>Inizio:</strong><span class="value">Sconosciuto</span></li><li class="research_laboratory_levels_sum"><strong>Livelli lab:</strong><span class="value">51</span></li>';
+    const html = techPage({ id: 122, built: 10, shown: { metal: raw.metal, crystal: raw.crystal, deuterium: raw.deuterium }, info });
+    document.getElementById('technologydetails_content')!.innerHTML = html;
+    const labs = () => ({ here: 18, others: [17, 16, 2], irn: 2 });
+    const store = new Store(new MemoryStore(), 'lab2');
+    const chips = (box: HTMLElement) => [...box.querySelectorAll('.fut-tp-chip')].map((c) => c.textContent);
+    const box = renderTechPanel({ doc: document, store, bodyId: 10, t, locale: 'it', have: () => null, energy: (): number | null => null, maxTemp: null, labs }, readTechDetails(document)!)!;
+    expect(chips(box)).toContain('Sconosciuto');
+    expect(chips(box)).not.toContain('51');
+    expect(chips(box)).toContain('Rete 51 · 3 lab');
+    // A different figure from the game stays: it says something the network chip does not.
+    const html60 = techPage({ id: 122, built: 10, shown: { metal: raw.metal, crystal: raw.crystal, deuterium: raw.deuterium }, info: info.replace('>51<', '>60<') });
+    document.getElementById('technologydetails_content')!.innerHTML = html60;
+    expect(chips(renderTechPanel({ doc: document, store, bodyId: 10, t, locale: 'it', have: () => null, energy: (): number | null => null, maxTemp: null, labs }, readTechDetails(document)!)!)).toContain('60');
   });
 });
 
