@@ -18,6 +18,11 @@ describe('tap tips: on a phone, a tap shows what a title explains', () => {
     const stop = watchTapTips(document);
     tap(document.querySelector('.fut-or-meter i')!);
     expect(document.getElementById(TAP_TIP_ID)!.textContent).toBe('Questa rende il 88% del massimo');
+    // A second tap on it only closes it.
+    tap(document.querySelector('.fut-or-meter')!);
+    expect(document.getElementById(TAP_TIP_ID)).toBeNull();
+    tap(document.querySelector('.fut-or-meter')!);
+    expect(document.getElementById(TAP_TIP_ID)).not.toBeNull();
     // The next tap takes it away; a button does what it does, without a bubble.
     tap(document.querySelector('button')!);
     expect(document.getElementById(TAP_TIP_ID)).toBeNull();

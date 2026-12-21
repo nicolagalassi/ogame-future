@@ -12,7 +12,7 @@ export type ViewportFit = 'bottom' | 'top' | 'cover';
 export const ZOOMED_OUT = 0.95;
 /** A fitted window is drawn this much larger than the phone's own CSS pixels: its 11–13px text, sized for a
  *  computer screen, reads at 13–15px on a phone (Nicola: everything readable without squinting). */
-const PHONE_TEXT = 1.15;
+export const PHONE_TEXT = 1.15;
 
 export function placeOnViewport(el: HTMLElement, vv: VisualViewport, fit: ViewportFit): void {
   const s = vv.scale || 1;

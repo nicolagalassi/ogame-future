@@ -1375,6 +1375,65 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;
 
+  // src/core/viewport.ts
+  var ZOOMED_OUT = 0.95;
+  var PHONE_TEXT = 1.15;
+  function placeOnViewport(el4, vv, fit) {
+    const s = vv.scale || 1;
+    if (fit === "bottom") {
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+      return;
+    }
+    if (fit === "top") {
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+      return;
+    }
+    if (s >= ZOOMED_OUT) {
+      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
+      return;
+    }
+    Object.assign(el4.style, {
+      inset: "auto",
+      left: `${vv.offsetLeft}px`,
+      top: `${vv.offsetTop}px`,
+      width: `${vv.width * s / PHONE_TEXT}px`,
+      height: `${vv.height * s / PHONE_TEXT}px`,
+      transformOrigin: "0 0",
+      transform: `scale(${PHONE_TEXT / s})`
+    });
+  }
+  function followViewport(doc, el4, fit) {
+    const vv = doc.defaultView?.visualViewport;
+    if (!vv) {
+      if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
+      if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
+      return;
+    }
+    const place3 = () => {
+      if (!el4.isConnected) {
+        vv.removeEventListener("resize", place3);
+        vv.removeEventListener("scroll", place3);
+        return;
+      }
+      placeOnViewport(el4, vv, fit);
+    };
+    placeOnViewport(el4, vv, fit);
+    vv.addEventListener("resize", place3);
+    vv.addEventListener("scroll", place3);
+  }
+  function revealActiveTabs(root) {
+    for (const strip of root.querySelectorAll(".tabs")) {
+      if (strip.scrollWidth <= strip.clientWidth) continue;
+      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
+      if (!tab2) continue;
+      const s = strip.getBoundingClientRect();
+      const r = tab2.getBoundingClientRect();
+      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
+      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
+      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
+    }
+  }
+
   // src/core/tap-tip.ts
   var TAP_TIP_ID = "fut-taptip";
   var ours = (n) => n instanceof ShadowRoot && n.host.id.startsWith("fut") || n instanceof Element && (n.id.startsWith("fut") || [...n.classList].some((c) => c.startsWith("fut-")));
@@ -1393,27 +1452,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function watchTapTips(doc) {
     const view2 = doc.defaultView;
     if (!view2?.matchMedia("(pointer: coarse)").matches) return () => void 0;
-    const hide = () => doc.getElementById(TAP_TIP_ID)?.remove();
+    let owner = null;
+    const hide = () => {
+      doc.getElementById(TAP_TIP_ID)?.remove();
+      owner = null;
+    };
     const onTap = (e) => {
-      hide();
       const at = tipTarget(e.composedPath());
-      if (!at) return;
-      const box = at.getBoundingClientRect();
+      const again = at !== null && at === owner;
+      hide();
+      if (!at || again) return;
+      owner = at;
+      const vv = view2.visualViewport;
+      const s = vv?.scale || 1;
+      const k = s < ZOOMED_OUT ? PHONE_TEXT / s : 1;
+      const area = { left: vv?.offsetLeft ?? 0, top: vv?.offsetTop ?? 0, width: vv?.width ?? view2.innerWidth, height: vv?.height ?? view2.innerHeight };
+      const margin = 8 / s;
       const tip = doc.createElement("div");
       tip.id = TAP_TIP_ID;
-      tip.setAttribute("role", "tooltip");
+      tip.setAttribute("aria-hidden", "true");
       tip.textContent = at.getAttribute("title");
-      const width = Math.min(320, view2.innerWidth - 16);
-      const left = Math.max(8, Math.min(box.left + box.width / 2 - width / 2, view2.innerWidth - width - 8));
-      const below = box.bottom + 8 < view2.innerHeight - 120;
       tip.style.cssText = [
         "position:fixed",
-        `left:${left}px`,
-        `width:${width}px`,
-        below ? `top:${box.bottom + 6}px` : `bottom:${view2.innerHeight - box.top + 6}px`,
+        "left:0",
+        "top:0",
+        "width:max-content",
+        `max-width:${Math.min(320, (area.width - 2 * margin) / k)}px`,
         "z-index:2147483646",
         "box-sizing:border-box",
-        "padding:8px 10px",
+        "padding:8px 12px",
         "white-space:pre-line",
         "pointer-events:none",
         `background:${themed("raised")}`,
@@ -1421,16 +1488,33 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         `border:1px solid ${themed("line-strong")}`,
         "border-radius:calc(6px * var(--fut-t-round, 1))",
         "box-shadow:0 8px 24px rgba(0,0,0,0.5)",
-        `font:13px/1.4 ${themed("body")}`
+        `font:13px/1.4 ${themed("body")}`,
+        "transform-origin:0 0",
+        `transform:scale(${k})`
       ].join(";");
       doc.body.append(tip);
+      const box = at.getBoundingClientRect();
+      const w = tip.offsetWidth * k;
+      const h5 = tip.offsetHeight * k;
+      const gap = 6 / s;
+      const below = box.bottom + gap + h5 <= area.top + area.height - margin;
+      const left = Math.max(area.left + margin, Math.min(box.left + box.width / 2 - w / 2, area.left + area.width - w - margin));
+      tip.style.left = `${left}px`;
+      tip.style.top = `${below ? box.bottom + gap : Math.max(area.top + margin, box.top - gap - h5)}px`;
+      const still = view2.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const from = still ? `scale(${k})` : `translateY(${(below ? -4 : 4) / s}px) scale(${k})`;
+      tip.animate?.([{ opacity: 0, transform: from }, { opacity: 1, transform: `scale(${k})` }], { duration: 140, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
     };
     doc.addEventListener("click", onTap, true);
     view2.addEventListener("scroll", hide, { capture: true, passive: true });
+    view2.visualViewport?.addEventListener("resize", hide);
+    view2.visualViewport?.addEventListener("scroll", hide);
     return () => {
       hide();
       doc.removeEventListener("click", onTap, true);
       view2.removeEventListener("scroll", hide, { capture: true });
+      view2.visualViewport?.removeEventListener("resize", hide);
+      view2.visualViewport?.removeEventListener("scroll", hide);
     };
   }
 
@@ -3527,65 +3611,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     svg2.setAttribute("class", cls);
     svg2.innerHTML = PATHS[name];
     return svg2;
-  }
-
-  // src/core/viewport.ts
-  var ZOOMED_OUT = 0.95;
-  var PHONE_TEXT = 1.15;
-  function placeOnViewport(el4, vv, fit) {
-    const s = vv.scale || 1;
-    if (fit === "bottom") {
-      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
-      return;
-    }
-    if (fit === "top") {
-      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
-      return;
-    }
-    if (s >= ZOOMED_OUT) {
-      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
-      return;
-    }
-    Object.assign(el4.style, {
-      inset: "auto",
-      left: `${vv.offsetLeft}px`,
-      top: `${vv.offsetTop}px`,
-      width: `${vv.width * s / PHONE_TEXT}px`,
-      height: `${vv.height * s / PHONE_TEXT}px`,
-      transformOrigin: "0 0",
-      transform: `scale(${PHONE_TEXT / s})`
-    });
-  }
-  function followViewport(doc, el4, fit) {
-    const vv = doc.defaultView?.visualViewport;
-    if (!vv) {
-      if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
-      if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
-      return;
-    }
-    const place3 = () => {
-      if (!el4.isConnected) {
-        vv.removeEventListener("resize", place3);
-        vv.removeEventListener("scroll", place3);
-        return;
-      }
-      placeOnViewport(el4, vv, fit);
-    };
-    placeOnViewport(el4, vv, fit);
-    vv.addEventListener("resize", place3);
-    vv.addEventListener("scroll", place3);
-  }
-  function revealActiveTabs(root) {
-    for (const strip of root.querySelectorAll(".tabs")) {
-      if (strip.scrollWidth <= strip.clientWidth) continue;
-      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
-      if (!tab2) continue;
-      const s = strip.getBoundingClientRect();
-      const r = tab2.getBoundingClientRect();
-      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
-      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
-      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
-    }
   }
 
   // src/core/dom.ts
