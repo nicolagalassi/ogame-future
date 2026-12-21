@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.32.2
+// @version      1.32.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -421,6 +421,8 @@
       this.now = now;
       this.crossSite = crossSite;
       this.pageLoadOpen = true;
+      /** The device sync started by this page load and still under way (openSyncPass). */
+      this.syncPass = false;
       this.log = [];
       this.sessionQueue = Promise.resolve();
     }
@@ -434,6 +436,20 @@
     }
     get isPageLoadOpen() {
       return this.pageLoadOpen;
+    }
+    /**
+     * The device sync this page load starts, let finish after the page is drawn: only its own calls to Future's
+     * sync server (never the game's, which would show activity), only while it runs, at most one per page.
+     * Opened while the page loads; the returned function ends it.
+     * COMPLIANCE (AGENTS.md §4): triggered by the page load, once, never by a timer or a loop; the sync server is
+     * not the game, so no activity reaches the galaxy view.
+     */
+    openSyncPass() {
+      if (!this.pageLoadOpen || this.syncPass) throw new GuardError("Sync pass refused: only one, and only while the page loads.");
+      this.syncPass = true;
+      return () => {
+        this.syncPass = false;
+      };
     }
     async request(url, reason, init = {}) {
       const refusal = this.check(url, reason, init.method ?? "GET");
@@ -455,7 +471,7 @@
       return run;
     }
     check(url, reason, method = "GET") {
-      if (reason === "page-load" && !this.pageLoadOpen) {
+      if (reason === "page-load" && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
         return "Background call refused: the page has finished loading (AGENTS.md §4).";
       }
       if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url)) {
@@ -2342,6 +2358,7 @@
   // src/data/device-sync.ts
   var SYNC_STATE_KEY = "future:sync.state";
   var LOCK_KEY = "future:sync.lock";
+  var INBOX_KEY = "future:sync.inbox";
   var SYNC_EVERY = 5 * 6e4;
   var LOCK_FOR = 6e4;
   var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -2442,6 +2459,7 @@
   }
   var LOAD_WAIT = 4e3;
   var CLICK_WAIT = 3e4;
+  var BACKGROUND_WAIT = 3e4;
   var ROUNDS = 3;
   async function runSync(d, reason) {
     const now = d.now ?? Date.now;
@@ -2453,8 +2471,9 @@
     const t0 = performance.now();
     let s = state;
     const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
-    const deadline = AbortSignal.timeout(d.wait ?? (reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
+    const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
     try {
+      if (!d.background) s = applyInbox(d.kv) ?? s;
       const keys = await vaultKeys(state.code);
       let readOnly = state.joining;
       for (let round = 1; ; round++) {
@@ -2468,7 +2487,7 @@
           d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: void 0 });
           return { ok: true, sent: 0, got: 0 };
         }
-        if (round >= ROUNDS || !(readOnly || r.again)) break;
+        if (round >= ROUNDS || d.background || !(readOnly || r.again)) break;
         readOnly = false;
       }
       const took = Math.round(performance.now() - t0);
@@ -2534,19 +2553,23 @@
     let again = false;
     let got = 0;
     const answered = new Set(answer.items.map((it) => it.k));
-    for (const { it, name, value } of opened2) {
-      if (!isSynced(name, accounts)) continue;
-      const mine = d.kv.get(name, null);
-      const settled = settle2(name, mine, value, it.rev, base3[name], s.joining);
-      if (settled.write !== void 0 && hashOf(settled.write) !== hashOf(mine)) {
-        if (settled.write === null) d.kv.delete(name);
-        else d.kv.set(name, settled.write);
+    if (d.background) {
+      const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
+      const keep = { ...accounts };
+      for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
+      const inbox = d.kv.get(INBOX_KEY, null) ?? {};
+      for (const { it, name, value } of opened2) {
+        if (!isSynced(name, keep) || inbox[name] && inbox[name].rev > it.rev) continue;
+        inbox[name] = { v: value, rev: it.rev };
         got++;
       }
-      base3[name] = settled.base;
-      pending3 || (pending3 = settled.pending);
-      again || (again = settled.pending);
-      if (name === ACCOUNTS_KEY) accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
+      if (got) d.kv.set(INBOX_KEY, inbox);
+    } else {
+      const r = joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
+      got = r.got;
+      pending3 = r.pending;
+      again = r.pending;
+      accounts = r.accounts;
     }
     if (d.open && accounts[d.open] === void 0) {
       chooseAccount(d.kv, d.open, true);
@@ -2560,6 +2583,37 @@
     }
     const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: false, pending: pending3, accounts: before };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
+  }
+  function joinReceived(kv, items, base3, joining, accounts) {
+    let pending3 = false;
+    let got = 0;
+    const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+    for (const { name, value, rev } of ordered) {
+      if (!isSynced(name, accounts)) continue;
+      const mine = kv.get(name, null);
+      const settled = settle2(name, mine, value, rev, base3[name], joining);
+      if (settled.write !== void 0 && hashOf(settled.write) !== hashOf(mine)) {
+        if (settled.write === null) kv.delete(name);
+        else kv.set(name, settled.write);
+        got++;
+      }
+      base3[name] = settled.base;
+      pending3 || (pending3 = settled.pending);
+      if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    }
+    return { got, pending: pending3, accounts };
+  }
+  function applyInbox(kv) {
+    const inbox = kv.get(INBOX_KEY, null);
+    if (!inbox) return null;
+    kv.delete(INBOX_KEY);
+    const state = loadSyncState(kv);
+    if (!state) return null;
+    const base3 = { ...state.base };
+    const r = joinReceived(kv, Object.entries(inbox).map(([name, it]) => ({ name, value: it.v, rev: it.rev })), base3, false, loadAccounts(kv.get(ACCOUNTS_KEY, null)));
+    const next = { ...state, base: baseFor(base3, r.accounts), pending: state.pending || r.pending };
+    kv.set(SYNC_STATE_KEY, next);
+    return next;
   }
   async function findName(keys, k, base3) {
     for (const name of Object.keys(base3)) if (await hiddenName(keys, name) === k) return name;
@@ -2898,6 +2952,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.3",
+      date: "2026-12-21",
+      items: [["better", {
+        it: "Sincronizza: Future compare subito, la sincronizzazione lavora dopo senza fermare la pagina; quello che arriva dagli altri dispositivi si vede dalla pagina successiva.",
+        en: "Sync: Future shows up at once, the sync works afterwards without holding the page; what comes from your other devices shows from the next page.",
+        fr: "Synchro : Future s’affiche tout de suite, la synchro travaille ensuite sans bloquer la page ; ce qui arrive des autres appareils se voit à la page suivante.",
+        de: "Sync: Future erscheint sofort, der Sync läuft danach, ohne die Seite aufzuhalten; was von anderen Geräten kommt, zeigt sich ab der nächsten Seite."
+      }]]
+    },
     {
       version: "1.32.2",
       date: "2026-12-21",
@@ -29755,8 +29819,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     store.set(PLANET_MOVES_KEY, moves);
     const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
     let eventsLoad = Promise.resolve();
+    let endSyncPass = null;
     const openAccount = namespace.slice("future:".length);
     const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
+    applyInbox(gm);
     rememberAccountName(gm, openAccount, [meta("ogame-universe-name"), meta("ogame-player-name")].filter(Boolean).join(" · "));
     followOpenAccount(gm, openAccount);
     try {
@@ -29771,9 +29837,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         // only on the fleet page, public API, cached an hour.
         isFleetDispatch(document) ? universeRanks({ guard, store, origin: location.origin }) : Promise.resolve(null),
         // Today's import/export offer, for the Merchant's colour in the menu: once per session.
-        importExportOncePerSession({ guard, store, session: window.sessionStorage }),
-        // The player's other devices (Settings › Sync, after a code): at most every few minutes, before the page is drawn.
-        syncDue(gm, Date.now()) ? runSync({ guard, kv: gm, open: openAccount }, "page-load") : Promise.resolve(null)
+        importExportOncePerSession({ guard, store, session: window.sessionStorage })
       ]);
       eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => recordError("load.events", e));
       const [account, queue, lf, , , importExport] = await boot;
@@ -29786,6 +29850,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       if (queue.status === "fulfilled") queues = queue.value;
       else recordError("load.queues", queue.reason);
     } finally {
+      endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
       guard.closePageLoadWindow();
     }
     const bodyId = currentBodyId(document);
@@ -30367,6 +30432,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: invites });
       } else invites();
     });
+    if (endSyncPass) {
+      const end = endSyncPass;
+      void runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load").catch((e) => recordError("sync", e)).finally(end);
+    }
   }
   var start = () => {
     const root = document.documentElement;
