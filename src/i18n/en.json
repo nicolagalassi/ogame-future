@@ -997,6 +997,8 @@
   "orion.msuNoCost": "MSU · no cost",
   "orion.freeHint": "the lithium back covers the cost",
   "orion.unitX": "MSU per lithium",
+  "orion.maxShort": "/ {v} max",
+  "orion.maxHint": "Theoretical best per lithium: ×{v}, from \"{name}\" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.",
   "orion.planNoProd": "not all {waves}: lithium production is stopped",
   "orion.totalCost": "total cost {v}",
   "orion.boxTitle": "Lithium",

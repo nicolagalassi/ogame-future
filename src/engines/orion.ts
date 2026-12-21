@@ -859,6 +859,21 @@ export function learnMult(mults: Mults, name: string, mode: string, cost: number
   return true;
 }
 
+/** The most waves an anomaly has: its wave bonus is then at its highest (+17.6%). */
+export const MAX_WAVES = 10;
+
+/**
+ * The best MSU per lithium the types learned can give (Nicola, 2026-12-21: «il massimo × ottenibile teorico»): the
+ * best k, at the most waves. Level and stars do not change it. Null before any type is learned.
+ */
+export function maxRatio(mults: Mults): { x: number; name: string; mode: string } | null {
+  let best: [string, number] | null = null;
+  for (const e of Object.entries(mults)) if (e[1] > 0 && (!best || e[1] > best[1])) best = e;
+  if (!best) return null;
+  const at = best[0].lastIndexOf('|');
+  return { x: best[1] * waveBonus(MAX_WAVES), name: best[0].slice(0, at), mode: best[0].slice(at + 1) };
+}
+
 /**
  * Community figure: a ship reward is worth 0.75 of the MSU the same budget would give in resources.
  * (Another guide says 75% of the ships' build cost: the archive values ships really received at

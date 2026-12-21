@@ -84,7 +84,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.19.5 alla 1.28.2
+## Note di rilascio: dalla 1.19.5 alla 1.29.0
 
 ### Italiano
 
@@ -161,6 +161,9 @@ la console non ha righe `[Future]`.
   ordinare anche per MSU/h di missione (solo nello Scanner, l'unica pagina che dà la durata). Ordinando per navi,
   manufatti o esperienza la cifra è per 1M di litio («276 per 1M di litio»). Sul telefono il pallino della riga
   «lancio ora» non resta più da solo.
+- Orion, accanto al × il massimo teorico, «×23,6 / 31 max»: il tipo migliore visto nello scanner con 10 ondate
+  (livello e stelle non cambiano il rapporto). Il suggerimento dice da quale tipo viene e quanto rende la carta
+  rispetto al massimo. Se una carta lo supera (navi al costo di costruzione, litio reso) il massimo non compare.
 - Orion, ritocchi: «per 1 anomalia» al singolare; sul telefono nessuna riga comincia più con «·» o con la lineetta
   del costo; spaziature uniformi e il credito della rarità più leggibile.
 - Diario spedizioni: due spedizioni dello stesso giro che non portano niente (nessun risultato, ritardo, anticipo),
