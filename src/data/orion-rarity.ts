@@ -59,10 +59,11 @@ export const pipsOf = (tier: RarityTier): number => RARITY_TIERS.indexOf(tier) +
 // ---------- learned from the player's own scanner (Nicola, 2026-12-21) ----------
 
 /**
- * The offers seen on the scanner, each once: «coords|name|level|cost» → [its type name, when first seen].
- * The cards carry no id and are read again on every redraw: the key is what tells one offer from another.
+ * The offers seen on the scanner, each once: «coords|name|level|cost» → [its type name, when first seen, its MSU
+ * per lithium when it had a cost]. The cards carry no id and are read again on every redraw: the key is what
+ * tells one offer from another.
  */
-export type Offers = Record<string, [name: string, at: number]>;
+export type Offers = Record<string, [name: string, at: number, x?: number]>;
 export const OFFERS_KEY = 'orion.offers';
 /**
  * Offers to learn the odds: the source's own count is near 2,300. Counted in offers, not scans, since a scan
@@ -73,10 +74,38 @@ export const LEARN_OFFERS = 650;
 export const OFFERS_WINDOW = 2_000;
 
 /** The offers on screen written down, each once; the oldest dropped past the window. Null when nothing is new. */
-export function noteOffers(offers: Offers, seen: readonly { key: string; name: string }[], now: number): Offers | null {
+export function noteOffers(offers: Offers, seen: readonly { key: string; name: string; x?: number }[], now: number): Offers | null {
   const add = seen.filter((o) => o.key && o.name && !offers[o.key]);
   if (!add.length) return null;
-  return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, [o.name, now] as [string, number]])) });
+  return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, o.x === undefined ? [o.name, now] : [o.name, now, o.x]])) });
+}
+
+// ---------- the grade: how good an offer is among those seen ----------
+
+/** S the best tenth of the offers seen, A up to 30%, B up to 70%, C the rest (Nicola, 2026-12-21). */
+export const GRADES = ['S', 'A', 'B', 'C'] as const;
+export type Grade = (typeof GRADES)[number];
+/** Offers with a value needed before a grade means anything. */
+export const LEARN_GRADE = 100;
+
+export interface GradeModel {
+  /** Offers with a value counted. */
+  n: number;
+  /** The grade of an offer worth `x` MSU per lithium, with the share of the offers seen worth more; null while learning. */
+  of(x: number): { grade: Grade; better: number } | null;
+}
+
+/** How an offer's MSU per lithium ranks among the latest offers seen on the scanner. */
+export function gradeModel(offers: Offers): GradeModel {
+  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' ? [o[2]] : []));
+  return {
+    n: xs.length,
+    of(x) {
+      if (xs.length < LEARN_GRADE) return null;
+      const better = xs.filter((y) => y > x).length / xs.length;
+      return { grade: better < 0.1 ? 'S' : better < 0.3 ? 'A' : better < 0.7 ? 'B' : 'C', better };
+    },
+  };
 }
 
 /** The newest offers within the window. */

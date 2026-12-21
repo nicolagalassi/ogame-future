@@ -28,7 +28,7 @@ import {
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type Offers } from '../../data/orion-rarity';
+import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -72,6 +72,8 @@ const CSS = `
 .fut-or-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-line b { color: var(--hi); font-weight: 700; }
 .fut-or-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+/* The text after the dot keeps to its line: on a phone the dot no longer stands alone above it. */
+.fut-or-dot + span { flex: 1 1 200px; min-width: 0; }
 .fut-or-line.short .fut-or-dot { background: var(--warn); }
 .fut-or-line.short { color: var(--warn); }
 .fut-or-line .fut-or-dim { color: var(--mute); }
@@ -134,17 +136,24 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 /* A card, compact (many missions at a glance): value and facts on one line, the mission's rewards in chips under it. */
 .fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
 .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
-.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
-.fut-or-compact .fut-or-val b { font-size: 16px; line-height: 20px; }
+.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
+.fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
 .fut-or-compact .fut-or-val small { font-size: 11px; }
-/* Every fact whole, after a dot of a fixed width; the facts start one dot further left and that strip is cut off,
-   so no line, the first or a wrapped one, starts with a dot (issue 344). */
-.fut-or-facts { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
-.fut-or-facts > span { white-space: nowrap; }
-.fut-or-facts > span::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
-.fut-or-facts .fut-or-rank { color: var(--hi); font-weight: 700; }
-.fut-or-facts .fut-or-rank.none { color: var(--dim); font-weight: 400; }
-.fut-or-facts .fut-or-risk { color: var(--warn); }
+/* The other figures as badges (Nicola, 2026-12-21): each whole, its value in bold, so a wrapped line reads as well
+   as the first. The hour of mission in blue; the figure the cards are ordered by framed in gold. */
+.fut-or-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); }
+.fut-or-facts > span { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); line-height: 18px; white-space: nowrap; }
+.fut-or-facts b { color: var(--hi); }
+.fut-or-facts > .fut-or-hour { background: ${tint('link', 16)}; }
+.fut-or-facts > .fut-or-hour b { color: var(--link); }
+.fut-or-facts > .fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-facts > .fut-or-rank.none { box-shadow: none; color: var(--dim); }
+/* The grade, a coloured letter in its own square: S gold, A green, B blue, C grey; while learning, how many seen. */
+.fut-or-g { --g: var(--mute); display: inline-flex; align-items: center; justify-content: center; align-self: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box;
+  border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--g) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 55%, transparent);
+  color: var(--g); font: 700 14px/1 Verdana, Arial, sans-serif; }
+.fut-or-g-S { --g: var(--accent); } .fut-or-g-A { --g: var(--ok); } .fut-or-g-B { --g: var(--link); }
+.fut-or-g.learn { --g: var(--dim); font-size: 10px; font-weight: 400; }
 /* The rarity closes the value's line, on the right: four pips, as many filled as the type is rare, in the colour
    of its level (grey, blue, purple as the game's rarities, gold above them); the odds in the tooltip. */
 .fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
@@ -156,11 +165,12 @@ html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
 /* A card's value line in three columns (issue 344): the facts wrap fact by fact between the value and the rarity,
    which stays on the value's line however long they are. Narrow: the facts go under the value. */
-.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "val facts rar"; }
+.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "g val facts rar"; align-items: center; column-gap: 10px; }
+.fut-or-compact > .fut-or-top > .fut-or-g { grid-area: g; }
 .fut-or-compact > .fut-or-top > .fut-or-val { grid-area: val; }
 .fut-or-compact > .fut-or-top > .fut-or-facts { grid-area: facts; }
 .fut-or-compact > .fut-or-top > .fut-or-rar { grid-area: rar; justify-self: end; }
-@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "val rar" "facts facts"; } }
+@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "g val rar" "facts facts facts"; } }
 /* A mission: under the value, two rows with their label in a narrow column (the whole mission, then now). */
 .fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
@@ -174,7 +184,6 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
 .fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
 .fut-or-chip small { margin-left: 2px; }
-.fut-or-facts .fut-or-total { color: var(--hi); font-weight: 700; }
 .fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -12px; clip-path: inset(-4px -100vw -4px 12px); }
 /* The gap before each chip is its own margin, cut off at the start of a line (as the facts' dots): so the cost's
    divider, drawn in that gap, never starts a wrapped line. */
@@ -237,6 +246,9 @@ export function watchOrion(o: OrionOptions): void {
   const { doc, store, t, locale } = o;
   const win = pageWindow() as Window & { lithiumProduction?: unknown; scannerLoca?: Record<string, string> };
   const fmt = (n: number) => formatUnits(n, locale);
+  /** MSU per lithium: one decimal while small («×28,9»), the usual short units above. */
+  const ratio = (x: number) => (x < 100 ? x.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(x));
+  const pct = (x: number) => x.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 });
   /** The game's own names for artifacts and lifeform experience (scanner localisation), to tell them apart. */
   const words = rewardWords(win);
   const sortBy = (): SortBy => sortOf(store.get<string>(SORT_KEY, 'lithium'));
@@ -458,18 +470,17 @@ export function watchOrion(o: OrionOptions): void {
     // whose rewards are all resources: it values the others (ships…) on the cards that have them.
     const mults = { ...store.get<Mults>(MULT_KEY, {}) };
     let learned = false;
-    // Each offer on the scanner counted once for the rarity, before the cards are drawn with it.
-    const seen: { key: string; name: string }[] = [];
     if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
       const x = readScanCard(c);
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
-      if (x.coords && x.name) seen.push({ key: `${x.coords}|${x.name}|${x.level}|${x.cost}`, name: x.name });
     }
     if (learned) store.set(MULT_KEY, mults);
-    const offers = store.get<Offers>(OFFERS_KEY, {});
-    const noted = noteOffers(offers, seen, Date.now());
-    if (noted) store.set(OFFERS_KEY, noted);
-    const rarity = rarityModel(noted ?? offers);
+    // Each offer on the scanner counted once, with its MSU per lithium, before its card is drawn: the rarity of its
+    // type and its grade among the offers seen are learned from them.
+    let offers = store.get<Offers>(OFFERS_KEY, {});
+    let fresh = false;
+    let rarity: RarityModel | null = null;
+    let grades: GradeModel | null = null;
     const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
     for (const card of Array.from(doc.querySelectorAll(kind.card))) {
@@ -503,40 +514,56 @@ export function watchOrion(o: OrionOptions): void {
       const top = h(doc, 'div', 'fut-or-top');
       const val = h(doc, 'div', 'fut-or-val');
       const facts = h(doc, 'div', 'fut-or-facts');
+      if (s && s.coords && s.name) {
+        const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...(p.index >= 0 ? { x: p.index } : {}) }], Date.now());
+        if (noted) {
+          offers = noted;
+          fresh = true;
+          rarity = null;
+          grades = null;
+        }
+      }
+      rarity ??= rarityModel(offers);
+      grades ??= gradeModel(offers);
+      const by = sortBy();
+      const rar = rarity.of(data.name);
+      const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
       if (!whole.cost) val.append(h(doc, 'b', '', m && !msu(whole.rewards) ? '—' : fmt(p.msu)), h(doc, 'small', '', m && !msu(whole.rewards) ? t('orion.waitingShort') : t('orion.msuNoCost')));
       else if (p.free) {
         val.classList.add('free');
         val.append(h(doc, 'b', '', t('orion.freeWord')), h(doc, 'small', '', t('orion.freeHint')));
-      } else val.append(h(doc, 'b', '', fmt(p.index)), h(doc, 'small', '', t(perHour > 0 ? 'orion.unitH' : 'orion.unitM')));
-      const by = sortBy();
-      const rar = rarity.of(data.name);
-      const metric = rankMetric(by, p, whole.rewards, perHour, rar?.oneIn ?? null);
-      const fact = (text: string, cls = '') => facts.append(h(doc, 'span', cls, text));
+      } else val.append(h(doc, 'b', '', `×${ratio(p.index)}`), h(doc, 'small', '', t('orion.unitX')));
+      // The grade first: how this offer ranks among the latest seen on the scanner, by MSU per lithium; free is the best.
+      if (whole.cost) {
+        const g = p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index);
+        const badge = h(doc, 'span', `fut-or-g ${g ? `fut-or-g-${g.grade}` : 'learn'}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
+        badge.title = g ? t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t('orion.gradeLearning', { n: grades.n, of: LEARN_GRADE });
+        top.append(badge);
+      }
+      // The other figures as badges, their value in bold: whole MSU, per hour of the mission, hours of production.
+      const fact = (key: string, vars: Record<string, string>, cls = '', title = '') => {
+        const x = rich(key, vars);
+        if (cls) x.className = cls;
+        if (title) x.title = title;
+        facts.append(x);
+      };
       // The other rewards' estimate, said where the figure it is part of is: the whole card's MSU.
       const extraNote = est ? t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : '';
-      // The whole card's MSU (the other rewards' estimate included), when the big figure is a rate.
-      const totalShown = !!whole.cost && !!p.msu;
-      if (totalShown) {
+      if (whole.cost && p.msu) {
         const projected = !!seen && !!m && whole.cost > m.cost;
-        const x = h(doc, 'span', 'fut-or-total', t(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }));
-        x.title = [projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n');
-        facts.append(x);
-      } else if (est) {
-        const x = h(doc, 'span', '', t('orion.extraShort', { v: fmt(extraMsu) }));
-        x.title = extraNote;
-        facts.append(x);
-      }
-      // The figure the cards are ordered by, when it is not the main one or the rarity: what put this card here.
-      if (by !== 'lithium' && by !== 'rarity' && !p.free) {
+        fact(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }, 'fut-or-total',
+          [projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
+      } else if (est) fact('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
+      // Per hour of the mission itself (the scanner card gives its length): the other way to choose, with the same weight.
+      if (s && s.hours > 0 && p.msu) fact('orion.perMissionHour', { v: fmt(p.msu / s.hours) }, `fut-or-hour${by === 'hour' ? ' fut-or-rank' : ''}`);
+      // The figure the cards are ordered by, when it is not one already shown: what put this card here.
+      if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
         const kindName = t(`orion.kind.${by}`);
-        fact(metric === null ? t('orion.rankNone', { kind: kindName })
-          : t(perHour > 0 ? 'orion.rankPerH' : 'orion.rankPerM', { v: fmt(metric), kind: kindName }), `fut-or-rank${metric === null ? ' none' : ''}`);
+        fact(metric === null ? 'orion.rankNone' : 'orion.rankPer', { v: metric === null ? '' : `×${ratio(metric)}`, kind: kindName }, `fut-or-rank${metric === null ? ' none' : ''}`);
       }
-      // Per hour of the mission itself (the scanner card gives its length): the other way to choose.
-      if (s && s.hours > 0 && p.msu) fact(t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }));
       // On a mission the redemption's hours go with its lithium cost, in the row of the whole mission.
       const hoursWithCost = !!m && !!m.totalCost;
-      if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact(t('orion.redeemHours', { h: hoursText(p.hours) }));
+      if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact('orion.redeemHours', { h: hoursText(p.hours) });
       val.title = `${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`;
       top.append(val, facts);
       // How often the scanner offers this type (data/orion-rarity.ts), in the game's rarity colours, at the
@@ -641,6 +668,7 @@ export function watchOrion(o: OrionOptions): void {
       else card.append(box);
       scored.push({ card, index: p.index, metric });
     }
+    if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
     // The order the player picked (MSU per hour of lithium unless changed); the gold frame follows it.

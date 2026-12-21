@@ -54,7 +54,7 @@ export const noRewards = (): Rewards => ({ metal: 0, crystal: 0, deuterium: 0, l
 // ---------- profitability ----------
 
 export interface Profit {
-  /** Ranking value: MSU per hour of lithium production (per 1M lithium without the production); -1 without a cost. */
+  /** Ranking value: MSU per unit of lithium the redemption really costs (×); -1 without a cost. */
   index: number;
   /** Lithium the redemption really costs: the cost minus the lithium it gives back. */
   net: number;
@@ -66,15 +66,17 @@ export interface Profit {
 }
 
 /**
- * The index: the rewards in MSU per hour of the player's lithium production the redemption costs.
- * The scan cost is left out: it is already paid when the results are on screen.
+ * The index: the rewards in MSU per unit of lithium the redemption costs, «×29» (Nicola, 2026-12-21: the same
+ * order as per hour of production, but a figure that does not change with the production). The hours of
+ * production the redemption takes stay apart. The scan cost is left out: it is already paid when the results
+ * are on screen.
  */
 export function profit(cost: number, rewards: Rewards, perHour: number): Profit {
   const value = msu(rewards);
   const net = cost - rewards.lithium;
   if (!cost) return { index: -1, net: 0, free: false, hours: 0, msu: value };
   if (net <= 0) return { index: 1e18 + value, net, free: true, hours: 0, msu: value };
-  return { index: perHour > 0 ? (value * perHour) / net : (value * 1e6) / net, net, free: false, hours: perHour > 0 ? net / perHour : 0, msu: value };
+  return { index: value / net, net, free: false, hours: perHour > 0 ? net / perHour : 0, msu: value };
 }
 
 // ---------- the anomalies under way (ledger) ----------
@@ -919,25 +921,26 @@ export const FOLD_KEY = 'orion.folded';
  * lithium: MSU per hour of lithium production (the default); rarity: the rarest type first (data/orion-rarity.ts);
  * else that reward per hour of lithium. A saved 'mission' (MSU per hour of mission, gone 2026-12-11) falls back to lithium.
  */
-export type SortBy = 'lithium' | 'rarity' | 'metal' | 'crystal' | 'deuterium' | RewardKind;
-export const SORTS: readonly SortBy[] = ['lithium', 'rarity', 'metal', 'crystal', 'deuterium', 'ships', 'artifacts', 'experience'];
+export type SortBy = 'lithium' | 'hour' | 'rarity' | 'metal' | 'crystal' | 'deuterium' | RewardKind;
+export const SORTS: readonly SortBy[] = ['lithium', 'hour', 'rarity', 'metal', 'crystal', 'deuterium', 'ships', 'artifacts', 'experience'];
 export const sortOf = (v: unknown): SortBy => (SORTS.includes(v as SortBy) ? (v as SortBy) : 'lithium');
 
 /** How much of one kind a list of rewards holds (a range counts as its middle). */
-export const amountOf = (r: Rewards, k: Exclude<SortBy, 'lithium' | 'rarity'>): number => (k === 'metal' || k === 'crystal' || k === 'deuterium' ? r[k] : spanMid(r[k]));
+export const amountOf = (r: Rewards, k: Exclude<SortBy, 'lithium' | 'hour' | 'rarity'>): number => (k === 'metal' || k === 'crystal' || k === 'deuterium' ? r[k] : spanMid(r[k]));
 
 /**
- * The figure a card is ranked by, null when it has none (no such reward, no cost, a type of unknown rarity): those go
- * after the others. A kind is ranked like the main index: per hour of lithium production the redemption
- * costs (per 1M lithium without production); one whose lithium back covers the cost comes first.
+ * The figure a card is ranked by, null when it has none (no such reward, no cost, a type of unknown rarity, no
+ * length): those go after the others. A kind is ranked like the main index, per unit of lithium the redemption
+ * costs; one whose lithium back covers the cost comes first. `hour`: MSU per hour of the mission (`hours` long).
  */
-export function rankMetric(by: SortBy, p: Profit, r: Rewards, perHour: number, oneIn: number | null): number | null {
+export function rankMetric(by: SortBy, p: Profit, r: Rewards, oneIn: number | null, hours = 0): number | null {
   if (by === 'lithium') return p.index >= 0 ? p.index : null;
   if (by === 'rarity') return oneIn;
+  if (by === 'hour') return hours > 0 && p.msu ? p.msu / hours : null;
   const amount = amountOf(r, by);
   if (!amount || p.index < 0) return null;
   if (p.free) return 1e18 + amount;
-  return perHour > 0 ? (amount * perHour) / p.net : (amount * 1e6) / p.net;
+  return amount / p.net;
 }
 
 /** Best first: the cards with the figure, highest first; the rest after, by the main index. */

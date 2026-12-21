@@ -14,17 +14,17 @@ const rec = (coords: string, cost: number, endH: number, lithium = 0): LedgerRec
 const rw = (r: Partial<Rewards>): Rewards => ({ ...noRewards(), ...r });
 
 describe('orion profitability', () => {
-  it('ranks by MSU per hour of lithium production; free ones first', () => {
+  it('ranks by MSU per lithium («×6»); free ones first', () => {
     const p = profit(1_000_000, rw({ metal: 3_000_000, crystal: 2_000_000 }), 100_000);
     expect(p.msu).toBe(6_000_000);
-    expect(p.index).toBe(600_000);
+    expect(p.index).toBe(6);
     expect(p.hours).toBe(10);
     const free = profit(1_000, rw({ metal: 10, lithium: 2_000 }), 100);
     expect(free.free).toBe(true);
     expect(free.index).toBeGreaterThan(p.index);
     expect(profit(0, rw({ metal: 5 }), 100).index).toBe(-1);
-    // Without the production, per million lithium: same order.
-    expect(profit(1_000_000, rw({ metal: 3_000_000 }), 0).index).toBe(3_000_000);
+    // Without the production the same figure; only the hours are unknown.
+    expect(profit(1_000_000, rw({ metal: 3_000_000 }), 0)).toMatchObject({ index: 3, hours: 0 });
   });
 });
 
