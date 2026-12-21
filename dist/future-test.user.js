@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.31.0
+// @version      1.31.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2650,6 +2650,7 @@
     17: "#7EACB5",
     18: "#7EACB5"
   };
+  var NEWS_TONES = { new: STATE_COLORS.ok, better: MISSION_TONES.expedition, fix: MISSION_TONES.fleetsave };
   var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
   var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
   --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
@@ -2792,6 +2793,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.31.1",
+      date: "2026-12-21",
+      items: [["better", {
+        it: "Scheda Future nella posta: sta nell'area dei messaggi del gioco, con l'icona in cornice come le altre e un colore per ogni tipo di novità.",
+        en: "Future tab in the inbox: it sits in the game's message area, its icon framed like the others, with a colour for each kind of change.",
+        fr: "Onglet Future dans la messagerie : il s'affiche dans la zone des messages du jeu, son icône encadrée comme les autres, avec une couleur par type de nouveauté.",
+        de: "Future-Tab im Postfach: Er steht im Nachrichtenbereich des Spiels, das Symbol gerahmt wie die anderen, mit einer Farbe für jede Art von Änderung."
+      }]]
+    },
     {
       version: "1.31.0",
       date: "2026-12-21",
@@ -3388,19 +3399,27 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var TAB = "fut-newstab";
   var PANEL = "fut-news";
   var SITE_URL = "https://future.ovalue.net/";
+  var KINDS = ["new", "better", "fix"];
+  var toneRules2 = () => KINDS.map((k) => `--tone-${k}: ${NEWS_TONES[k]};`).join(" ");
   var CSS3 = `
-.${TAB} { cursor: pointer; }
-.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; margin: 7px 0 0; }
-.${TAB} .fut-newsimg img { width: 40px; height: 40px; border-radius: calc(6px * var(--fut-t-round, 1)); opacity: 0.8; transition: opacity 150ms ease-out; }
-.${TAB}:hover .fut-newsimg img, .${TAB}.marker .fut-newsimg img { opacity: 1; }
-.${TAB}:focus-visible { outline: 1px solid var(--accent, currentColor); outline-offset: -2px; }
-#${PANEL} { ${WINDOW_TOKENS} margin: 8px 6px 6px; color: var(--text-2); font: 12px/1.5 var(--body); }
-#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); }
-#${PANEL} .head img { width: 36px; height: 36px; border-radius: calc(6px * var(--fut-t-round, 1)); }
+.${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
+.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 54px; height: 54px; margin: 7px 0 0;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--on-band) 20%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
+  filter: brightness(0.82); transition: filter 150ms ease-out; }
+.${TAB} .fut-newsimg img { width: 38px; height: 38px; }
+.${TAB}.marker .fut-newsimg { filter: none; }
+@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: none; } }
+.${TAB}:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+#messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
+#${PANEL} { ${WINDOW_TOKENS} ${toneRules2()} padding: 10px 12px 4px; color: var(--on-band); font: 12px/1.55 Verdana, Arial, sans-serif; }
+#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
+#${PANEL} .head img { width: 34px; height: 34px; }
 #${PANEL} .head .who { flex: 1 1 200px; }
-#${PANEL} .head b { display: block; color: var(--text); font: var(--fut-t-display-weight, 600) 15px/1.3 var(--display); }
+#${PANEL} .head b { display: block; color: var(--text); font-size: 14px; }
+#${PANEL} .head span { color: var(--label); font-size: 11px; }
 #${PANEL} .head .links { display: flex; gap: 8px; }
-#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
+#${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
 #${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
 #${PANEL} .head a:active { transform: scale(0.97); }
 #${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -3408,14 +3427,21 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
   #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
 }
-@media (prefers-reduced-motion: reduce) { #${PANEL} .head a { transition: none; } #${PANEL} .head a:active { transform: none; } }
-#${PANEL} section { padding: 12px 12px 4px; }
-#${PANEL} section + section { border-top: 1px solid var(--line); }
-#${PANEL} h4 { margin: 0 0 6px; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${PANEL} h4 span { margin-left: 8px; color: var(--muted); font: 12px var(--body); }
+@media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
+#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 2px; color: var(--label); font-size: 11px; }
+#${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
+#${PANEL} section { padding: 12px 0 4px; }
+#${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
+#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--text); font-size: 13px; font-weight: 700; }
+#${PANEL} h4 .date { color: var(--label); font-size: 11px; font-weight: 400; }
+#${PANEL} h4 .now { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 10px; line-height: 17px; }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
-#${PANEL} li { display: grid; grid-template-columns: 80px minmax(0, 72ch); column-gap: 8px; margin: 0 0 8px; }
-#${PANEL} .kind { color: var(--label); font-weight: 700; }
+#${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
+#${PANEL} .kind.new, #${PANEL} .legend .new { --tone: var(--tone-new); }
+#${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
+#${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
+#${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: var(--tone); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
 `;
   function el2(doc, tag, cls = "", text) {
     const e = doc.createElement(tag);
@@ -3442,11 +3468,18 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       links.append(a);
     }
     head.append(img, who, links);
-    box.append(head);
+    const legend = el2(doc, "div", "legend");
+    for (const k of KINDS) {
+      const item = el2(doc, "span");
+      item.append(el2(doc, "span", `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
+      legend.append(item);
+    }
+    box.append(head, legend);
     for (const entry of NEWS) {
       const sec = el2(doc, "section");
       const h8 = el2(doc, "h4", "", t("news.version", { version: entry.version }));
-      h8.append(el2(doc, "span", "", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      h8.append(el2(doc, "span", "date", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      if (entry.version === d.version) h8.append(el2(doc, "span", "now", t("news.current")));
       const list = el2(doc, "ul");
       for (const [kind, text] of entry.items) {
         const li = el2(doc, "li");
@@ -3474,10 +3507,10 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     tab2.tabIndex = 0;
     tab2.title = t("news.title");
     const pic = el2(doc, "div", "fut-newsimg");
-    const img = el2(doc, "img");
-    img.src = `data:image/png;base64,${logo_mark_default}`;
-    img.alt = "";
-    pic.append(img);
+    const mark = el2(doc, "img");
+    mark.src = `data:image/png;base64,${logo_mark_default}`;
+    mark.alt = "";
+    pic.append(mark);
     const badge = el2(doc, "div", "newMessagesCount", "1");
     badge.style.display = !seen2 || newerVersion(latest, seen2) ? "" : "none";
     badge.setAttribute("aria-label", t("news.unseen"));
@@ -3486,16 +3519,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     const close = () => {
       doc.getElementById(PANEL)?.remove();
       tab2.classList.remove("marker");
-      const c = content();
-      if (c) c.style.display = "";
+      content()?.classList.remove(`${PANEL}-on`);
     };
     const open2 = () => {
       if (doc.getElementById(PANEL)) return;
       for (const other of tabs.querySelectorAll(".singleTab.marker")) other.classList.remove("marker");
       tab2.classList.add("marker");
       const c = content();
-      if (c) c.style.display = "none";
-      tabs.after(panel(d));
+      if (c) {
+        c.classList.add(`${PANEL}-on`);
+        c.append(panel(d));
+      } else tabs.after(panel(d));
       d.shared.set(NEWS_SEEN_KEY, latest);
       badge.style.display = "none";
     };
@@ -5075,7 +5109,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.unseen": "Novità da leggere",
     "news.kind.new": "Nuovo",
     "news.kind.better": "Migliorato",
-    "news.kind.fix": "Corretto"
+    "news.kind.fix": "Corretto",
+    "news.current": "la tua versione",
+    "news.kindHint.new": "una funzione in più",
+    "news.kindHint.better": "funziona meglio di prima",
+    "news.kindHint.fix": "un errore che non c'è più"
   };
 
   // src/i18n/en.json
@@ -6600,7 +6638,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.unseen": "News to read",
     "news.kind.new": "New",
     "news.kind.better": "Improved",
-    "news.kind.fix": "Fixed"
+    "news.kind.fix": "Fixed",
+    "news.current": "your version",
+    "news.kindHint.new": "something you can do now",
+    "news.kindHint.better": "works better than before",
+    "news.kindHint.fix": "a bug that is gone"
   };
 
   // src/i18n/fr.json
@@ -8125,7 +8167,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.unseen": "Nouveautés à lire",
     "news.kind.new": "Nouveau",
     "news.kind.better": "Amélioré",
-    "news.kind.fix": "Corrigé"
+    "news.kind.fix": "Corrigé",
+    "news.current": "ta version",
+    "news.kindHint.new": "une fonction en plus",
+    "news.kindHint.better": "marche mieux qu'avant",
+    "news.kindHint.fix": "un bug corrigé"
   };
 
   // src/i18n/de.json
@@ -9650,7 +9696,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.unseen": "Neues zu lesen",
     "news.kind.new": "Neu",
     "news.kind.better": "Verbessert",
-    "news.kind.fix": "Behoben"
+    "news.kind.fix": "Behoben",
+    "news.current": "deine Version",
+    "news.kindHint.new": "eine neue Funktion",
+    "news.kindHint.better": "funktioniert besser als vorher",
+    "news.kindHint.fix": "ein Fehler, der weg ist"
   };
 
   // src/core/i18n.ts
@@ -28902,7 +28952,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
     const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
     const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
-    const KINDS = [
+    const KINDS2 = [
       { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
       { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
     ];
@@ -29303,7 +29353,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       commitDiscovered();
       const l = lithium();
       const records2 = live();
-      rendered = KINDS.flatMap((k) => renderKind(k, l, records2));
+      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
       renderBox(l, records2);
     };
     const outOfDate = () => {
@@ -29313,7 +29363,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
       if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
       const shown3 = [];
-      for (const k of KINDS)
+      for (const k of KINDS2)
         for (const card of Array.from(doc.querySelectorAll(k.card))) {
           if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
           if (isShown(card)) shown3.push(card);

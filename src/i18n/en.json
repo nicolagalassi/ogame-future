@@ -1519,5 +1519,9 @@
   "news.unseen": "News to read",
   "news.kind.new": "New",
   "news.kind.better": "Improved",
-  "news.kind.fix": "Fixed"
+  "news.kind.fix": "Fixed",
+  "news.current": "your version",
+  "news.kindHint.new": "something you can do now",
+  "news.kindHint.better": "works better than before",
+  "news.kindHint.fix": "a bug that is gone"
 }

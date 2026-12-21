@@ -7,7 +7,7 @@
  */
 import logo from '../../assets/logo-mark.png';
 import type { Locale, T } from '../../core/i18n';
-import { WINDOW_TOKENS } from '../../core/sheet';
+import { NEWS_TONES, WINDOW_TOKENS } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { NEWS, newerVersion } from '../../data/news';
 import { DONATE_URL } from '../welcome';
@@ -17,6 +17,8 @@ export const NEWS_SEEN_KEY = 'news.seen';
 const TAB = 'fut-newstab';
 const PANEL = 'fut-news';
 const SITE_URL = 'https://future.ovalue.net/';
+const KINDS = ['new', 'better', 'fix'] as const;
+const toneRules = () => KINDS.map((k) => `--tone-${k}: ${NEWS_TONES[k]};`).join(' ');
 
 export interface NewsDeps {
   doc: Document;
@@ -29,18 +31,26 @@ export interface NewsDeps {
 }
 
 const CSS = `
-.${TAB} { cursor: pointer; }
-.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; margin: 7px 0 0; }
-.${TAB} .fut-newsimg img { width: 40px; height: 40px; border-radius: calc(6px * var(--fut-t-round, 1)); opacity: 0.8; transition: opacity 150ms ease-out; }
-.${TAB}:hover .fut-newsimg img, .${TAB}.marker .fut-newsimg img { opacity: 1; }
-.${TAB}:focus-visible { outline: 1px solid var(--accent, currentColor); outline-offset: -2px; }
-#${PANEL} { ${WINDOW_TOKENS} margin: 8px 6px 6px; color: var(--text-2); font: 12px/1.5 var(--body); }
-#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised); }
-#${PANEL} .head img { width: 36px; height: 36px; border-radius: calc(6px * var(--fut-t-round, 1)); }
+.${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
+/* Our own frame in the tones of the game's tab icons: a blue tile with a dark edge and a light bevel. */
+.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 54px; height: 54px; margin: 7px 0 0;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--on-band) 20%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
+  filter: brightness(0.82); transition: filter 150ms ease-out; }
+.${TAB} .fut-newsimg img { width: 38px; height: 38px; }
+.${TAB}.marker .fut-newsimg { filter: none; }
+@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: none; } }
+.${TAB}:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+/* Inside the game's message area, on its background and in its type; the game's own content waits hidden. */
+#messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
+#${PANEL} { ${WINDOW_TOKENS} ${toneRules()} padding: 10px 12px 4px; color: var(--on-band); font: 12px/1.55 Verdana, Arial, sans-serif; }
+#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
+#${PANEL} .head img { width: 34px; height: 34px; }
 #${PANEL} .head .who { flex: 1 1 200px; }
-#${PANEL} .head b { display: block; color: var(--text); font: var(--fut-t-display-weight, 600) 15px/1.3 var(--display); }
+#${PANEL} .head b { display: block; color: var(--text); font-size: 14px; }
+#${PANEL} .head span { color: var(--label); font-size: 11px; }
 #${PANEL} .head .links { display: flex; gap: 8px; }
-#${PANEL} .head a { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line-strong); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
+#${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
 #${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
 #${PANEL} .head a:active { transform: scale(0.97); }
 #${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -48,14 +58,22 @@ const CSS = `
   #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
   #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
 }
-@media (prefers-reduced-motion: reduce) { #${PANEL} .head a { transition: none; } #${PANEL} .head a:active { transform: none; } }
-#${PANEL} section { padding: 12px 12px 4px; }
-#${PANEL} section + section { border-top: 1px solid var(--line); }
-#${PANEL} h4 { margin: 0 0 6px; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${PANEL} h4 span { margin-left: 8px; color: var(--muted); font: 12px var(--body); }
+@media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
+#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 2px; color: var(--label); font-size: 11px; }
+#${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
+#${PANEL} section { padding: 12px 0 4px; }
+#${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
+#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--text); font-size: 13px; font-weight: 700; }
+#${PANEL} h4 .date { color: var(--label); font-size: 11px; font-weight: 400; }
+#${PANEL} h4 .now { padding: 0 7px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 10px; line-height: 17px; }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
-#${PANEL} li { display: grid; grid-template-columns: 80px minmax(0, 72ch); column-gap: 8px; margin: 0 0 8px; }
-#${PANEL} .kind { color: var(--label); font-weight: 700; }
+#${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
+/* Each kind its colour, on a chip that reads before the text does. */
+#${PANEL} .kind.new, #${PANEL} .legend .new { --tone: var(--tone-new); }
+#${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
+#${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
+#${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: var(--tone); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -84,11 +102,19 @@ function panel(d: NewsDeps): HTMLElement {
     links.append(a);
   }
   head.append(img, who, links);
-  box.append(head);
+  // What the colours mean, once, above the list.
+  const legend = el(doc, 'div', 'legend');
+  for (const k of KINDS) {
+    const item = el(doc, 'span');
+    item.append(el(doc, 'span', `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
+    legend.append(item);
+  }
+  box.append(head, legend);
   for (const entry of NEWS) {
     const sec = el(doc, 'section');
     const h = el(doc, 'h4', '', t('news.version', { version: entry.version }));
-    h.append(el(doc, 'span', '', new Date(`${entry.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })));
+    h.append(el(doc, 'span', 'date', new Date(`${entry.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })));
+    if (entry.version === d.version) h.append(el(doc, 'span', 'now', t('news.current')));
     const list = el(doc, 'ul');
     for (const [kind, text] of entry.items) {
       const li = el(doc, 'li');
@@ -118,10 +144,10 @@ export function mountNewsTab(d: NewsDeps): void {
   tab.tabIndex = 0;
   tab.title = t('news.title');
   const pic = el(doc, 'div', 'fut-newsimg');
-  const img = el(doc, 'img');
-  img.src = `data:image/png;base64,${logo}`;
-  img.alt = '';
-  pic.append(img);
+  const mark = el(doc, 'img');
+  mark.src = `data:image/png;base64,${logo}`;
+  mark.alt = '';
+  pic.append(mark);
   const badge = el(doc, 'div', 'newMessagesCount', '1');
   badge.style.display = !seen || newerVersion(latest, seen) ? '' : 'none';
   badge.setAttribute('aria-label', t('news.unseen'));
@@ -131,16 +157,18 @@ export function mountNewsTab(d: NewsDeps): void {
   const close = () => {
     doc.getElementById(PANEL)?.remove();
     tab.classList.remove('marker');
-    const c = content();
-    if (c) c.style.display = '';
+    content()?.classList.remove(`${PANEL}-on`);
   };
   const open = () => {
     if (doc.getElementById(PANEL)) return;
     for (const other of tabs.querySelectorAll('.singleTab.marker')) other.classList.remove('marker');
     tab.classList.add('marker');
+    // In the game's message area, so it sits on the game's own background; the game's content stays, hidden.
     const c = content();
-    if (c) c.style.display = 'none';
-    tabs.after(panel(d));
+    if (c) {
+      c.classList.add(`${PANEL}-on`);
+      c.append(panel(d));
+    } else tabs.after(panel(d));
     d.shared.set(NEWS_SEEN_KEY, latest);
     badge.style.display = 'none';
   };

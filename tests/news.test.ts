@@ -13,7 +13,7 @@ describe('Future tab in the inbox', () => {
   it('sits after the game\'s tabs, opens the news in place of the messages, and steps aside for a game tab', () => {
     document.body.innerHTML = INBOX;
     const shared = new Store(new MemoryStore(), 'future');
-    const d = { doc: document, shared, t: translator('it'), locale: 'it' as const, version: '1.31.0' };
+    const d = { doc: document, shared, t: translator('it'), locale: 'it' as const, version: '1.31.1' };
     mountNewsTab(d);
     mountNewsTab(d);
     const tabs = [...document.querySelectorAll<HTMLElement>('.mainTabs .singleTab')];
@@ -28,17 +28,23 @@ describe('Future tab in the inbox', () => {
     expect(gameSaw).toBe(0);
     expect(future.classList.contains('marker')).toBe(true);
     expect(tabs[0]!.classList.contains('marker')).toBe(false);
-    expect(document.querySelector<HTMLElement>('.messageContent')!.style.display).toBe('none');
+    // In the game's message area, its own content hidden behind a class.
     const panel = document.getElementById('fut-news')!;
+    expect(panel.parentElement!.classList.contains('messageContent')).toBe(true);
+    expect(panel.parentElement!.classList.contains('fut-news-on')).toBe(true);
+    expect(document.getElementById('messages')).not.toBeNull();
     expect(panel.querySelectorAll('section')).toHaveLength(NEWS.length);
     expect(panel.querySelector('section h4')!.textContent).toContain(`Versione ${NEWS[0]!.version}`);
-    expect(panel.querySelector('.kind')!.textContent).toBe('Nuovo');
+    expect(panel.querySelector('section .kind')!.textContent).toBe('Migliorato');
+    // The version running is marked.
+    expect(panel.querySelector('section h4 .now')).not.toBeNull();
+    expect([...panel.querySelectorAll('.legend .kind')].map((k) => k.textContent)).toEqual(['Nuovo', 'Migliorato', 'Corretto']);
     expect(shared.get(NEWS_SEEN_KEY, '')).toBe(NEWS[0]!.version);
     expect(future.querySelector<HTMLElement>('.newMessagesCount')!.style.display).toBe('none');
 
     tabs[1]!.click();
     expect(document.getElementById('fut-news')).toBeNull();
-    expect(document.querySelector<HTMLElement>('.messageContent')!.style.display).toBe('');
+    expect(document.querySelector('.messageContent')!.classList.contains('fut-news-on')).toBe(false);
     expect(future.classList.contains('marker')).toBe(false);
   });
 

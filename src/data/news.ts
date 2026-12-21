@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.31.1',
+    date: '2026-12-21',
+    items: [['better', {
+      it: 'Scheda Future nella posta: sta nell\'area dei messaggi del gioco, con l\'icona in cornice come le altre e un colore per ogni tipo di novità.',
+      en: 'Future tab in the inbox: it sits in the game\'s message area, its icon framed like the others, with a colour for each kind of change.',
+      fr: 'Onglet Future dans la messagerie : il s\'affiche dans la zone des messages du jeu, son icône encadrée comme les autres, avec une couleur par type de nouveauté.',
+      de: 'Future-Tab im Postfach: Er steht im Nachrichtenbereich des Spiels, das Symbol gerahmt wie die anderen, mit einer Farbe für jede Art von Änderung.',
+    }]],
+  },
+  {
     version: '1.31.0',
     date: '2026-12-21',
     items: [

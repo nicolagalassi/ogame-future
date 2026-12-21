@@ -1519,5 +1519,9 @@
   "news.unseen": "Nouveautés à lire",
   "news.kind.new": "Nouveau",
   "news.kind.better": "Amélioré",
-  "news.kind.fix": "Corrigé"
+  "news.kind.fix": "Corrigé",
+  "news.current": "ta version",
+  "news.kindHint.new": "une fonction en plus",
+  "news.kindHint.better": "marche mieux qu'avant",
+  "news.kindHint.fix": "un bug corrigé"
 }
