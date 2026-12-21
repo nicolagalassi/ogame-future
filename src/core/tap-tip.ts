@@ -11,22 +11,27 @@ import { PHONE_TEXT, ZOOMED_OUT } from './viewport';
 
 export const TAP_TIP_ID = 'fut-taptip';
 
-/** Something of Future's: its own classes and ids, or the shadow root of one of its windows. */
-const ours = (n: EventTarget): boolean =>
-  (n instanceof ShadowRoot && n.host.id.startsWith('fut')) ||
-  (n instanceof Element && (n.id.startsWith('fut') || [...n.classList].some((c) => c.startsWith('fut-'))));
+/**
+ * Made by Future: inside one of its windows (a shadow root of its own), or carrying its own class or id.
+ * Not an ancestor's: Future marks some of the game's containers too (a message it decorates), and the
+ * game's elements inside them keep their own tooltips.
+ */
+const ours = (n: Element): boolean => {
+  const root = n.getRootNode();
+  if (root instanceof ShadowRoot && root.host.id.startsWith('fut')) return true;
+  return n.id.startsWith('fut') || [...n.classList].some((c) => c.startsWith('fut-'));
+};
 
 const ACTS = 'a, button, input, select, textarea, label, summary, [role=button], [role=tab], [contenteditable]';
 
 /** The element whose title a tap shows, or null: the first with a title from the tapped one up, if no part of the way acts. */
 export function tipTarget(path: EventTarget[]): Element | null {
-  if (!path.some(ours)) return null;
   for (const n of path) {
     if (!(n instanceof Element)) continue;
     if (n.matches(ACTS)) return null;
     const view = n.ownerDocument.defaultView;
     if (view && view.getComputedStyle(n).cursor === 'pointer') return null;
-    if (n.getAttribute('title')) return n;
+    if (n.getAttribute('title')) return ours(n) ? n : null;
   }
   return null;
 }

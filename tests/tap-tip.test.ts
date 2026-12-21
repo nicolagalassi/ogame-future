@@ -14,7 +14,8 @@ describe('tap tips: on a phone, a tap shows what a title explains', () => {
     document.body.innerHTML = `
       <div class="fut-or-val"><span class="fut-or-meter" title="Questa rende il 88% del massimo"><i></i></span>
         <button class="fut-x" title="Copia">C</button></div>
-      <div class="game" title="del gioco"><span id="g">x</span></div>`;
+      <div class="game" title="del gioco"><span id="g">x</span></div>
+      <div class="msg fut-carded"><span id="gm" title="tooltip del gioco">y</span></div>`;
     const stop = watchTapTips(document);
     tap(document.querySelector('.fut-or-meter i')!);
     expect(document.getElementById(TAP_TIP_ID)!.textContent).toBe('Questa rende il 88% del massimo');
@@ -27,6 +28,9 @@ describe('tap tips: on a phone, a tap shows what a title explains', () => {
     tap(document.querySelector('button')!);
     expect(document.getElementById(TAP_TIP_ID)).toBeNull();
     tap(document.getElementById('g')!);
+    expect(document.getElementById(TAP_TIP_ID)).toBeNull();
+    // A game element inside a message Future decorates keeps the game's own tooltip.
+    tap(document.getElementById('gm')!);
     expect(document.getElementById(TAP_TIP_ID)).toBeNull();
     stop();
   });

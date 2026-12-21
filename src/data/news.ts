@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.33.3',
+    date: '2026-12-22',
+    items: [['fix', {
+      it: 'Sul telefono il fumetto al tocco si apre solo sulle parti di Future, non più sugli elementi del gioco nei messaggi.',
+      en: 'On a phone the tap bubble opens only on Future\'s own parts, no longer on the game\'s elements in messages.',
+      fr: 'Sur téléphone, la bulle au toucher ne s\'ouvre que sur les éléments de Future, plus sur ceux du jeu dans les messages.',
+      de: 'Auf dem Handy öffnet sich die Tipp-Blase nur noch bei Teilen von Future, nicht mehr bei Elementen des Spiels in Nachrichten.',
+    }]],
+  },
+  {
     version: '1.33.2',
     date: '2026-12-22',
     items: [['better', {

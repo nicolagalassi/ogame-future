@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.33.2
+// @version      1.33.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1436,16 +1436,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/core/tap-tip.ts
   var TAP_TIP_ID = "fut-taptip";
-  var ours = (n) => n instanceof ShadowRoot && n.host.id.startsWith("fut") || n instanceof Element && (n.id.startsWith("fut") || [...n.classList].some((c) => c.startsWith("fut-")));
+  var ours = (n) => {
+    const root = n.getRootNode();
+    if (root instanceof ShadowRoot && root.host.id.startsWith("fut")) return true;
+    return n.id.startsWith("fut") || [...n.classList].some((c) => c.startsWith("fut-"));
+  };
   var ACTS = "a, button, input, select, textarea, label, summary, [role=button], [role=tab], [contenteditable]";
   function tipTarget(path) {
-    if (!path.some(ours)) return null;
     for (const n of path) {
       if (!(n instanceof Element)) continue;
       if (n.matches(ACTS)) return null;
       const view2 = n.ownerDocument.defaultView;
       if (view2 && view2.getComputedStyle(n).cursor === "pointer") return null;
-      if (n.getAttribute("title")) return n;
+      if (n.getAttribute("title")) return ours(n) ? n : null;
     }
     return null;
   }
@@ -3306,6 +3309,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.33.3",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Sul telefono il fumetto al tocco si apre solo sulle parti di Future, non più sugli elementi del gioco nei messaggi.",
+        en: "On a phone the tap bubble opens only on Future's own parts, no longer on the game's elements in messages.",
+        fr: "Sur téléphone, la bulle au toucher ne s'ouvre que sur les éléments de Future, plus sur ceux du jeu dans les messages.",
+        de: "Auf dem Handy öffnet sich die Tipp-Blase nur noch bei Teilen von Future, nicht mehr bei Elementen des Spiels in Nachrichten."
+      }]]
+    },
     {
       version: "1.33.2",
       date: "2026-12-22",
