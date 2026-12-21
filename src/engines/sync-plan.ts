@@ -80,10 +80,26 @@ export function isSynced(name: string, accounts?: Accounts): boolean {
 export const baseFor = (base: Base, accounts: Accounts): Base =>
   Object.fromEntries(Object.entries(base).filter(([name]) => isSynced(name, accounts)));
 
+/** While a sync runs, each value's hash is worked out once: the values it reads are its own copies, never changed. */
+let memo: WeakMap<object, string> | null = null;
+let memoUsers = 0;
+export function memoHashes(on: boolean): void {
+  memoUsers = Math.max(0, memoUsers + (on ? 1 : -1));
+  if (!memoUsers) memo = null;
+  else memo ??= new WeakMap();
+}
+
 /** A short hash of a value's JSON (cyrb53): enough to tell a changed value, never sent anywhere. */
 export function hashOf(value: unknown): string {
   if (value === undefined || value === null) return DELETED;
-  const s = JSON.stringify(value);
+  const known = memo && typeof value === 'object' ? memo.get(value) : undefined;
+  if (known) return known;
+  const h = hashText(JSON.stringify(value));
+  if (memo && typeof value === 'object') memo.set(value, h);
+  return h;
+}
+
+function hashText(s: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) {

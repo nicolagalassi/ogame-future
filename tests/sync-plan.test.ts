@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SECRETS } from '../src/core/backup';
-import { baseOf, DELETED, hashOf, idsOf, isSynced, plan, settle, shortName, type Base } from '../src/engines/sync-plan';
+import { baseOf, DELETED, hashOf, idsOf, isSynced, memoHashes, plan, settle, shortName, type Base } from '../src/engines/sync-plan';
 
 const NS = 'future:s1-it.ogame.gameforge.com:42:';
 const JOURNAL = `${NS}exp.journal`;
@@ -113,5 +113,25 @@ describe('device sync: what comes back', () => {
     expect(settle(JOURNAL, { r1: exp(1), r2: exp(2) }, null, 2, base, false)).toEqual({ write: undefined, base: { h: DELETED, rev: 2 }, pending: true });
     // Deleted here while the other device logged more: its records come back.
     expect(settle(JOURNAL, null, { r1: exp(1), r2: exp(2) }, 2, base, false).write).toEqual({ r1: exp(1), r2: exp(2) });
+  });
+});
+
+describe('device sync: hashes', () => {
+  it('a value is hashed once while a sync runs, and never remembered outside it', () => {
+    const v: Record<string, number> = { a: 1 };
+    const first = hashOf(v);
+    v.a = 2;
+    expect(hashOf(v)).not.toBe(first);
+    memoHashes(true);
+    const during = hashOf(v);
+    v.a = 3;
+    // Inside a sync the value is its own copy: the hash worked out once stands.
+    expect(hashOf(v)).toBe(during);
+    memoHashes(true);
+    memoHashes(false);
+    expect(hashOf(v)).toBe(during);
+    memoHashes(false);
+    expect(hashOf(v)).not.toBe(during);
+    expect(hashOf({ a: 3 })).toBe(hashOf(v));
   });
 });

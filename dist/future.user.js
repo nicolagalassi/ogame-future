@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.32.4
+// @version      1.32.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -788,10 +788,10 @@
     }
   }
   function units(kind, value, list) {
-    const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
-    if (value < 0) return { [hidden]: true };
-    if (list) return { [kind]: list, [hidden]: false };
-    return value === 0 ? { [kind]: {}, [hidden]: false } : {};
+    const hidden2 = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
+    if (value < 0) return { [hidden2]: true };
+    if (list) return { [kind]: list, [hidden2]: false };
+    return value === 0 ? { [kind]: {}, [hidden2]: false } : {};
   }
   function spyEvent(universe, e) {
     const res = e.res.metal + e.res.crystal + e.res.deuterium;
@@ -1060,7 +1060,7 @@
   var PREFIX = "future:";
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
-  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`));
+  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:");
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
     const data = {};
@@ -2259,9 +2259,22 @@
     return !account || accounts[account] === true;
   }
   var baseFor = (base3, accounts) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts)));
+  var memo = null;
+  var memoUsers = 0;
+  function memoHashes(on) {
+    memoUsers = Math.max(0, memoUsers + (on ? 1 : -1));
+    if (!memoUsers) memo = null;
+    else memo ?? (memo = /* @__PURE__ */ new WeakMap());
+  }
   function hashOf(value) {
     if (value === void 0 || value === null) return DELETED;
-    const s = JSON.stringify(value);
+    const known = memo && typeof value === "object" ? memo.get(value) : void 0;
+    if (known) return known;
+    const h8 = hashText(JSON.stringify(value));
+    if (memo && typeof value === "object") memo.set(value, h8);
+    return h8;
+  }
+  function hashText(s) {
     let h1 = 3735928559;
     let h22 = 1103547991;
     for (let i = 0; i < s.length; i++) {
@@ -2358,7 +2371,26 @@
   // src/data/device-sync.ts
   var SYNC_STATE_KEY = "future:sync.state";
   var LOCK_KEY = "future:sync.lock";
-  var INBOX_KEY = "future:sync.inbox";
+  var INBOX_PREFIX = "future:sync.inbox:";
+  var OLD_INBOX = "future:sync.inbox";
+  var inboxNames = (kv) => kv.keys().filter((k) => k.startsWith(INBOX_PREFIX)).map((k) => k.slice(INBOX_PREFIX.length));
+  function clearInbox(kv) {
+    kv.delete(OLD_INBOX);
+    for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
+  }
+  var sliceFrom = 0;
+  async function breathe() {
+    if (performance.now() - sliceFrom < 12) return;
+    await new Promise((done) => {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => {
+        c.port1.close();
+        done();
+      };
+      c.port2.postMessage(0);
+    });
+    sliceFrom = performance.now();
+  }
   var SYNC_EVERY = 5 * 6e4;
   var LOCK_FOR = 6e4;
   var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -2412,7 +2444,12 @@
     for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
     return btoa(s);
   }
-  var fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  function fromBase64(s) {
+    const text = atob(s);
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+    return out;
+  }
   async function through(bytes, stream) {
     const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
     return new Uint8Array(await out.arrayBuffer());
@@ -2462,6 +2499,21 @@
   var BACKGROUND_WAIT = 3e4;
   var ROUNDS = 3;
   async function runSync(d, reason) {
+    while (running) await running.catch(() => void 0);
+    const run = syncOnce(d, reason);
+    running = run;
+    try {
+      return await run;
+    } finally {
+      if (running === run) running = null;
+    }
+  }
+  var running = null;
+  async function settled() {
+    while (running) await running.catch(() => void 0);
+  }
+  var stillOn = (kv, code) => loadSyncState(kv)?.code === code;
+  async function syncOnce(d, reason) {
     const now = d.now ?? Date.now;
     const state = loadSyncState(d.kv);
     if (!state) return { ok: false, sent: 0, got: 0, error: "off" };
@@ -2472,9 +2524,10 @@
     let s = state;
     const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
     const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
+    memoHashes(true);
     try {
       if (!d.background) {
-        const kept = applyInbox(d.kv);
+        const kept = await applyInbox(d.kv);
         if (kept) {
           s = kept.state;
           total2.got += kept.got;
@@ -2489,6 +2542,7 @@
         total2.net += r.net;
         total2.bytes += r.bytes;
         s = r.state;
+        if (!stillOn(d.kv, state.code)) return { ok: false, sent: 0, got: 0, error: "off" };
         if (r.wiped) {
           d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: void 0 });
           return { ok: true, sent: 0, got: 0 };
@@ -2501,9 +2555,10 @@
       return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
       const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
-      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
+      if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
       return { ok: false, sent: 0, got: total2.got, error };
     } finally {
+      memoHashes(false);
       d.kv.delete(LOCK_KEY);
     }
   }
@@ -2513,7 +2568,13 @@
     const followed = new Set(s.accounts ?? []);
     const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
     const local = /* @__PURE__ */ new Map();
-    for (const name of d.kv.keys()) if (isSynced(name, accounts)) local.set(name, d.kv.get(name, null));
+    for (const name of d.kv.keys()) {
+      if (!isSynced(name, accounts)) continue;
+      const value = d.kv.get(name, null);
+      local.set(name, value);
+      if (!readOnly) hashOf(value);
+      await breathe();
+    }
     const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts);
     const names = /* @__PURE__ */ new Map();
     const items = [];
@@ -2539,7 +2600,7 @@
     deadline.throwIfAborted();
     if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
     if (answer.rev < s.since) {
-      d.kv.delete(INBOX_KEY);
+      clearInbox(d.kv);
       return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
     }
     const base3 = { ...s.base };
@@ -2550,7 +2611,7 @@
     const opened2 = [];
     for (const it of answer.items) {
       const o = it.v === null ? null : await unseal(keys, it.v);
-      const name = o?.n ?? names.get(it.k) ?? await findName(keys, it.k, base3);
+      const name = o?.n ?? names.get(it.k) ?? (await knownNames(keys, base3)).get(it.k);
       if (name === void 0 || o && await hiddenName(keys, name) !== it.k) continue;
       opened2.push({ it, name, value: o ? o.v : null });
     }
@@ -2564,19 +2625,19 @@
       const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
       const keep = { ...accounts };
       for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
-      const inbox = d.kv.get(INBOX_KEY, null) ?? {};
       for (const { it, name, value } of opened2) {
-        if (!isSynced(name, keep) || inbox[name] && inbox[name].rev > it.rev) continue;
-        if (!inbox[name] && hashOf(d.kv.get(name, null)) === hashOf(value)) {
+        await breathe();
+        const waiting = d.kv.get(INBOX_PREFIX + name, null);
+        if (!isSynced(name, keep) || waiting && waiting.rev > it.rev) continue;
+        if (!waiting && hashOf(d.kv.get(name, null)) === hashOf(value)) {
           base3[name] = baseOf(name, value, it.rev);
           continue;
         }
-        inbox[name] = { v: value, rev: it.rev };
+        d.kv.set(INBOX_PREFIX + name, { v: value, rev: it.rev });
         got++;
       }
-      if (got) d.kv.set(INBOX_KEY, inbox);
     } else {
-      const r = joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
+      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
       got = r.got;
       pending3 = r.pending;
       again = r.pending;
@@ -2592,50 +2653,93 @@
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining : false, pending: pending3, accounts: before };
+    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || d.background && s.joining, accounts: before };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
-  function joinReceived(kv, items, base3, joining, accounts) {
+  async function joinReceived(kv, items, base3, joining, accounts) {
     let pending3 = false;
     let got = 0;
     const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
     for (const { name, value, rev } of ordered) {
       if (!isSynced(name, accounts)) continue;
+      await breathe();
       const mine = kv.get(name, null);
-      const settled = settle2(name, mine, value, rev, base3[name], joining);
-      if (settled.write !== void 0 && hashOf(settled.write) !== hashOf(mine)) {
-        if (settled.write === null) kv.delete(name);
-        else kv.set(name, settled.write);
+      const settled2 = settle2(name, mine, value, rev, base3[name], joining);
+      if (settled2.write !== void 0 && hashOf(settled2.write) !== hashOf(mine)) {
+        if (settled2.write === null) kv.delete(name);
+        else kv.set(name, settled2.write);
         got++;
       }
-      base3[name] = settled.base;
-      pending3 || (pending3 = settled.pending);
+      base3[name] = settled2.base;
+      pending3 || (pending3 = settled2.pending);
       if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
     }
     return { got, pending: pending3, accounts };
   }
-  function applyInbox(kv) {
-    const inbox = kv.get(INBOX_KEY, null);
-    if (!inbox) return null;
-    kv.delete(INBOX_KEY);
+  var BOOT_BUDGET = 40;
+  async function applyInbox(kv, budget = Infinity) {
+    const old = kv.get(OLD_INBOX, null);
+    if (old) {
+      for (const [name, it] of Object.entries(old)) kv.set(INBOX_PREFIX + name, it);
+      kv.delete(OLD_INBOX);
+    }
+    const names = inboxNames(kv).sort((a, b) => Number(b === ACCOUNTS_KEY) - Number(a === ACCOUNTS_KEY));
+    if (!names.length) return null;
     const state = loadSyncState(kv);
-    if (!state) return null;
+    if (!state) {
+      clearInbox(kv);
+      return null;
+    }
+    const t0 = performance.now();
     const base3 = { ...state.base };
-    const r = joinReceived(kv, Object.entries(inbox).map(([name, it]) => ({ name, value: it.v, rev: it.rev })), base3, state.joining, loadAccounts(kv.get(ACCOUNTS_KEY, null)));
-    const next = { ...state, base: baseFor(base3, r.accounts), joining: false, pending: state.pending || r.pending };
+    let accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    let got = 0;
+    let pending3 = false;
+    let done = 0;
+    let unreadable = false;
+    memoHashes(true);
+    try {
+      for (const name of names) {
+        if (done && performance.now() - t0 > budget) break;
+        const it = kv.get(INBOX_PREFIX + name, null);
+        kv.delete(INBOX_PREFIX + name);
+        done++;
+        if (!it) continue;
+        try {
+          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base3, state.joining, accounts);
+          got += r.got;
+          pending3 || (pending3 = r.pending);
+          accounts = r.accounts;
+        } catch (e) {
+          recordError("sync.inbox", e);
+          unreadable = true;
+        }
+      }
+    } finally {
+      memoHashes(false);
+    }
+    const left = names.length - done;
+    const next = { ...state, ...unreadable ? { since: 0 } : {}, base: baseFor(base3, accounts), joining: left > 0 && state.joining, pending: state.pending || pending3 || left > 0 };
     kv.set(SYNC_STATE_KEY, next);
-    return { state: next, got: r.got };
+    return { state: next, got, left };
   }
   var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
-  async function findName(keys, k, base3) {
-    for (const name of Object.keys(base3)) if (await hiddenName(keys, name) === k) return name;
-    return void 0;
+  var hidden = /* @__PURE__ */ new WeakMap();
+  async function knownNames(keys, base3) {
+    let known = hidden.get(base3);
+    if (!known) {
+      known = /* @__PURE__ */ new Map();
+      for (const name of Object.keys(base3)) known.set(await hiddenName(keys, name), name);
+      hidden.set(base3, known);
+    }
+    return known;
   }
   async function startSync(d, picked2, code = newCode()) {
+    await settled();
     const all2 = accountsHere(d.kv);
     const take = new Set(picked2 ?? all2);
     d.kv.set(ACCOUNTS_KEY, Object.fromEntries([.../* @__PURE__ */ new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
-    d.kv.delete(INBOX_KEY);
+    clearInbox(d.kv);
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
     return runSync(d, "user-sync");
   }
@@ -2677,11 +2781,13 @@
   async function joinSync(d, text) {
     const code = parseCode(text);
     if (!code) return { ok: false, sent: 0, got: 0, error: "code" };
-    d.kv.delete(INBOX_KEY);
+    await settled();
+    clearInbox(d.kv);
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: true, at: 0 });
     return runSync(d, "user-sync");
   }
   async function leaveSync(d, wipe) {
+    await settled();
     const state = loadSyncState(d.kv);
     if (state && wipe) {
       const keys = await vaultKeys(state.code);
@@ -2689,7 +2795,7 @@
       if (!res.ok) return false;
     }
     d.kv.delete(SYNC_STATE_KEY);
-    d.kv.delete(INBOX_KEY);
+    clearInbox(d.kv);
     return true;
   }
 
@@ -2967,6 +3073,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.5",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Sincronizza: la prima sincronizzazione con molti dati non blocca più il gioco; lavora a pezzi lasciando la pagina libera, e quello che arriva entra un po' per volta nei caricamenti successivi.",
+        en: "Sync: the first sync with lots of data no longer freezes the game; it works in pieces, leaving the page free, and what comes in goes in a little at a time over the next page loads.",
+        fr: "Synchro : la première synchro avec beaucoup de données ne bloque plus le jeu ; elle travaille par morceaux en laissant la page libre, et ce qui arrive entre peu à peu aux chargements suivants.",
+        de: "Sync: Der erste Sync mit vielen Daten friert das Spiel nicht mehr ein; er arbeitet in Stücken und lässt die Seite frei, und was ankommt, fließt nach und nach bei den nächsten Seitenaufrufen ein."
+      }]]
+    },
     {
       version: "1.32.4",
       date: "2026-12-21",
@@ -17629,7 +17745,7 @@ ${key2}`;
   function releaseQueued(queued2, o) {
     let changed = false;
     const next = {};
-    const running = (key2, kind, at) => {
+    const running2 = (key2, kind, at) => {
       const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
       return lists.flat().filter((r) => r.kind === kind && r.end > at);
     };
@@ -17639,7 +17755,7 @@ ${key2}`;
         if (built !== void 0 && built >= q2.level) return changed = true, false;
         const snap = o.queues;
         if (!snap || snap.at <= q2.queuedAt) return true;
-        const now = running(key2, q2.kind, snap.at);
+        const now = running2(key2, q2.kind, snap.at);
         if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
         return true;
       });
@@ -26472,8 +26588,8 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
       const level2 = (listLevel ?? details.panelLevel ?? 0) + 1;
       return { level: level2, discount: 0, shown: level2 };
     }
-    const running = listLevel !== void 0 && built !== void 0 && listLevel > built;
-    return { level: running ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
+    const running2 = listLevel !== void 0 && built !== void 0 && listLevel > built;
+    return { level: running2 ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
   }
   function button2(doc, cls, html, title, onClick) {
     const b = el9(doc, "button", cls);
@@ -29801,7 +29917,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
-    applyInbox(opened2.kv);
+    await applyInbox(opened2.kv, BOOT_BUDGET).catch((e) => recordError("sync.inbox", e));
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
     const shared = new Store(opened2.kv, "future");

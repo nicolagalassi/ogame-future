@@ -16,7 +16,8 @@
  */
 import { DEVICE_SYNC_BASE, type CallReason, type NetworkGuard } from '../core/guard';
 import type { KeyValueStore } from '../core/storage';
-import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, hashOf, isSynced, loadAccounts, plan, settle, type Accounts, type Base } from '../engines/sync-plan';
+import { recordError } from '../core/errors';
+import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, hashOf, isSynced, loadAccounts, memoHashes, plan, settle, type Accounts, type Base } from '../engines/sync-plan';
 
 /** The sync's own state on this device (never synced, never in a backup: it holds the code). */
 export const SYNC_STATE_KEY = 'future:sync.state';
@@ -26,9 +27,34 @@ const LOCK_KEY = 'future:sync.lock';
  * before anything of Future reads them (applyInbox). A module open on the page holds its own copies and would
  * write them back over values changed under it.
  */
-export const INBOX_KEY = 'future:sync.inbox';
-interface Inbox {
-  [name: string]: { v: unknown; rev: number };
+export const INBOX_PREFIX = 'future:sync.inbox:';
+/** One key for everything kept aside (1.32.3–1.32.4): read once and split into one key per value. */
+const OLD_INBOX = 'future:sync.inbox';
+interface Kept {
+  v: unknown;
+  rev: number;
+}
+/** The stored keys whose values from the other devices wait to be joined here. */
+export const inboxNames = (kv: KeyValueStore): string[] =>
+  kv.keys().filter((k) => k.startsWith(INBOX_PREFIX)).map((k) => k.slice(INBOX_PREFIX.length));
+/** What was kept aside belongs to its vault: dropped when the vault changes. */
+function clearInbox(kv: KeyValueStore): void {
+  kv.delete(OLD_INBOX);
+  for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
+}
+/** A pause for the page between two pieces of work, so a long sync never freezes the game (not a timer). */
+let sliceFrom = 0;
+async function breathe(): Promise<void> {
+  if (performance.now() - sliceFrom < 12) return;
+  await new Promise<void>((done) => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => {
+      c.port1.close();
+      done();
+    };
+    c.port2.postMessage(0);
+  });
+  sliceFrom = performance.now();
 }
 /** A page load syncs when the last sync is older than this, or when something is still to send. */
 export const SYNC_EVERY = 5 * 60_000;
@@ -68,7 +94,7 @@ export interface SyncDeps {
   /** The sync's time (ms) instead of LOAD_WAIT / CLICK_WAIT (tests). */
   wait?: number;
   /**
-   * After the page is drawn: what comes in is kept aside for the next page load (INBOX_KEY), nothing of
+   * After the page is drawn: what comes in is kept aside for the next page load (INBOX_PREFIX), nothing of
    * Future's keys is written, so nothing the player sees changes under them.
    */
   background?: boolean;
@@ -140,7 +166,12 @@ function toBase64(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
-const fromBase64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function fromBase64(s: string): Uint8Array {
+  const text = atob(s);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+  return out;
+}
 
 async function through(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const out = new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream));
@@ -244,6 +275,28 @@ const ROUNDS = 3;
  * after the page is drawn), 'user-sync' from the player's click.
  */
 export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-load' | 'user-sync'>): Promise<SyncOutcome> {
+  // This tab's own sync still running (the page load's, in the background): this one waits its turn.
+  while (running) await running.catch(() => undefined);
+  const run = syncOnce(d, reason);
+  running = run;
+  try {
+    return await run;
+  } finally {
+    if (running === run) running = null;
+  }
+}
+
+/** This tab's sync under way, if any. */
+let running: Promise<unknown> | null = null;
+/** Once this tab's sync is over (a click that changes the sync waits for it, never writes under it). */
+async function settled(): Promise<void> {
+  while (running) await running.catch(() => undefined);
+}
+
+/** The state this sync started from is still the one stored: not turned off or onto another code meanwhile. */
+const stillOn = (kv: KeyValueStore, code: string): boolean => loadSyncState(kv)?.code === code;
+
+async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | 'user-sync'>): Promise<SyncOutcome> {
   const now = d.now ?? Date.now;
   const state = loadSyncState(d.kv);
   if (!state) return { ok: false, sent: 0, got: 0, error: 'off' };
@@ -255,11 +308,12 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
   let s = state;
   const total = { sent: 0, got: 0, net: 0, bytes: 0 };
   const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === 'page-load' ? LOAD_WAIT : CLICK_WAIT));
+  memoHashes(true);
   try {
     // Written at once (a click, which reloads the page after): what an earlier sync kept aside goes in first,
     // and counts as received, so the page reloads with it.
     if (!d.background) {
-      const kept = applyInbox(d.kv);
+      const kept = await applyInbox(d.kv);
       if (kept) {
         s = kept.state;
         total.got += kept.got;
@@ -275,6 +329,8 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
       total.net += r.net;
       total.bytes += r.bytes;
       s = r.state;
+      // Turned off or onto another code meanwhile (another tab): nothing of this sync is kept.
+      if (!stillOn(d.kv, state.code)) return { ok: false, sent: 0, got: 0, error: 'off' };
       if (r.wiped) {
         d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: undefined } satisfies SyncState);
         return { ok: true, sent: 0, got: 0 };
@@ -288,10 +344,11 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
   } catch (e) {
     // Out of time: what a finished request brought is kept (s), the rest goes on a later sync.
     const error = deadline.aborted ? 'timeout' : e instanceof Error ? e.message : String(e);
-    d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error } satisfies SyncState);
+    if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error } satisfies SyncState);
     // What was kept aside and is now written still reloads the page.
     return { ok: false, sent: 0, got: total.got, error };
   } finally {
+    memoHashes(false);
     d.kv.delete(LOCK_KEY);
   }
 }
@@ -317,7 +374,14 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   // An account chosen since the last sync: its keys were never read, so everything is read again from the start.
   const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
   const local = new Map<string, unknown>();
-  for (const name of d.kv.keys()) if (isSynced(name, accounts)) local.set(name, d.kv.get<unknown>(name, null));
+  for (const name of d.kv.keys()) {
+    if (!isSynced(name, accounts)) continue;
+    const value = d.kv.get<unknown>(name, null);
+    local.set(name, value);
+    // Worked out here a piece at a time (remembered for the plan), so the page never waits for all of them.
+    if (!readOnly) hashOf(value);
+    await breathe();
+  }
   const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts);
   const names = new Map<string, string>();
   const items = [];
@@ -344,7 +408,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   deadline.throwIfAborted();
   if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error('bad answer');
   if (answer.rev < s.since) {
-    d.kv.delete(INBOX_KEY);
+    clearInbox(d.kv);
     return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
   }
   const base: Base = { ...s.base };
@@ -357,7 +421,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   for (const it of answer.items) {
     const o = it.v === null ? null : await unseal(keys, it.v);
     // A deletion carries no name: it is known only for a key this device has sent or seen.
-    const name = o?.n ?? names.get(it.k) ?? (await findName(keys, it.k, base));
+    const name = o?.n ?? names.get(it.k) ?? (await knownNames(keys, base)).get(it.k);
     if (name === undefined || (o && (await hiddenName(keys, name)) !== it.k)) continue;
     opened.push({ it, name, value: o ? o.v : null });
   }
@@ -372,20 +436,20 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     const incoming = opened.find((o) => o.name === ACCOUNTS_KEY);
     const keep: Accounts = { ...accounts };
     for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
-    const inbox = d.kv.get<Inbox | null>(INBOX_KEY, null) ?? {};
     for (const { it, name, value } of opened) {
-      if (!isSynced(name, keep) || (inbox[name] && inbox[name].rev > it.rev)) continue;
+      await breathe();
+      const waiting = d.kv.get<Kept | null>(INBOX_PREFIX + name, null);
+      if (!isSynced(name, keep) || (waiting && waiting.rev > it.rev)) continue;
       // Already the same here (an account read again from the start): only its revision is taken.
-      if (!inbox[name] && hashOf(d.kv.get<unknown>(name, null)) === hashOf(value)) {
+      if (!waiting && hashOf(d.kv.get<unknown>(name, null)) === hashOf(value)) {
         base[name] = baseOf(name, value, it.rev);
         continue;
       }
-      inbox[name] = { v: value, rev: it.rev };
+      d.kv.set(INBOX_PREFIX + name, { v: value, rev: it.rev } satisfies Kept);
       got++;
     }
-    if (got) d.kv.set(INBOX_KEY, inbox);
   } else {
-    const r = joinReceived(d.kv, opened.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base, s.joining, accounts);
+    const r = await joinReceived(d.kv, opened.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base, s.joining, accounts);
     got = r.got;
     pending = r.pending;
     again = r.pending;
@@ -405,7 +469,8 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     pending = true;
   }
   // In the background a join not finished stays one until what it received is joined (applyInbox).
-  const state: SyncState = { ...s, since: answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining : false, pending, accounts: before };
+  // With nothing kept aside it is over: the next sync sends this device's data.
+  const state: SyncState = { ...s, since: answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || (d.background && s.joining), accounts: before };
   return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
 }
 
@@ -413,12 +478,13 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
  * Values of the other devices joined with this device's, the choice of accounts first (it decides which of the
  * others this device takes). Writes the keys and the base; how many keys changed.
  */
-function joinReceived(kv: KeyValueStore, items: { name: string; value: unknown; rev: number }[], base: Base, joining: boolean, accounts: Accounts) {
+async function joinReceived(kv: KeyValueStore, items: { name: string; value: unknown; rev: number }[], base: Base, joining: boolean, accounts: Accounts) {
   let pending = false;
   let got = 0;
   const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
   for (const { name, value, rev } of ordered) {
     if (!isSynced(name, accounts)) continue;
+    await breathe();
     // Read again now: the player may have changed it while the sync was under way.
     const mine = kv.get<unknown>(name, null);
     const settled = settle(name, mine, value, rev, base[name], joining);
@@ -435,31 +501,76 @@ function joinReceived(kv: KeyValueStore, items: { name: string; value: unknown; 
   return { got, pending, accounts };
 }
 
+/** Joined on a page load before Future draws: past this, what is left waits for the next page. */
+export const BOOT_BUDGET = 40;
+
 /**
  * What a sync in the background kept aside, joined into Future's keys: on page load, before anything of Future
- * reads them. No network. The new sync state, or null when nothing waited.
+ * reads them. No network. `budget` (ms): on a page load the rest waits for the next one, at least one value
+ * joined each time; a click joins everything. The new sync state, or null when nothing waited.
  */
-export function applyInbox(kv: KeyValueStore): { state: SyncState; got: number } | null {
-  const inbox = kv.get<Inbox | null>(INBOX_KEY, null);
-  if (!inbox) return null;
-  kv.delete(INBOX_KEY);
+export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<{ state: SyncState; got: number; left: number } | null> {
+  const old = kv.get<Record<string, Kept> | null>(OLD_INBOX, null);
+  if (old) {
+    for (const [name, it] of Object.entries(old)) kv.set(INBOX_PREFIX + name, it);
+    kv.delete(OLD_INBOX);
+  }
+  const names = inboxNames(kv).sort((a, b) => Number(b === ACCOUNTS_KEY) - Number(a === ACCOUNTS_KEY));
+  if (!names.length) return null;
   const state = loadSyncState(kv);
-  if (!state) return null;
+  if (!state) {
+    clearInbox(kv);
+    return null;
+  }
+  const t0 = performance.now();
   const base: Base = { ...state.base };
-  // A join whose click did not finish: the settings already shared still win.
-  const r = joinReceived(kv, Object.entries(inbox).map(([name, it]) => ({ name, value: it.v, rev: it.rev })), base, state.joining, loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null)));
-  const next: SyncState = { ...state, base: baseFor(base, r.accounts), joining: false, pending: state.pending || r.pending };
+  let accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
+  let got = 0;
+  let pending = false;
+  let done = 0;
+  let unreadable = false;
+  memoHashes(true);
+  try {
+    for (const name of names) {
+      if (done && performance.now() - t0 > budget) break;
+      const it = kv.get<Kept | null>(INBOX_PREFIX + name, null);
+      kv.delete(INBOX_PREFIX + name);
+      done++;
+      if (!it) continue;
+      try {
+        // A join whose click did not finish: the settings already shared still win.
+        const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base, state.joining, accounts);
+        got += r.got;
+        pending ||= r.pending;
+        accounts = r.accounts;
+      } catch (e) {
+        // Never in the way of the page: the value is dropped, and the vault read again from the start.
+        recordError('sync.inbox', e);
+        unreadable = true;
+      }
+    }
+  } finally {
+    memoHashes(false);
+  }
+  const left = names.length - done;
+  const next: SyncState = { ...state, ...(unreadable ? { since: 0 } : {}), base: baseFor(base, accounts), joining: left > 0 && state.joining, pending: state.pending || pending || left > 0 };
   kv.set(SYNC_STATE_KEY, next);
-  return { state: next, got: r.got };
+  return { state: next, got, left };
 }
 
 /** The tab's sync lock let go (the page is left while its sync runs): the next page syncs without waiting a minute. */
 export const releaseSyncLock = (kv: KeyValueStore): void => kv.delete(LOCK_KEY);
 
-/** The stored key a hidden name stands for, among those this device has synced before. */
-async function findName(keys: VaultKeys, k: string, base: Base): Promise<string | undefined> {
-  for (const name of Object.keys(base)) if ((await hiddenName(keys, name)) === k) return name;
-  return undefined;
+/** The stored keys this device has synced before, by hidden name: worked out once per vault and base. */
+const hidden = new WeakMap<Base, Map<string, string>>();
+async function knownNames(keys: VaultKeys, base: Base): Promise<Map<string, string>> {
+  let known = hidden.get(base);
+  if (!known) {
+    known = new Map();
+    for (const name of Object.keys(base)) known.set(await hiddenName(keys, name), name);
+    hidden.set(base, known);
+  }
+  return known;
 }
 
 /**
@@ -468,11 +579,12 @@ async function findName(keys: VaultKeys, k: string, base: Base): Promise<string 
  * so no device adds them on its own.
  */
 export async function startSync(d: SyncDeps, picked?: string[], code = newCode()): Promise<SyncOutcome> {
+  await settled();
   const all = accountsHere(d.kv);
   const take = new Set(picked ?? all);
   d.kv.set(ACCOUNTS_KEY, Object.fromEntries([...new Set([...all, ...take])].map((a) => [a, take.has(a)])) satisfies Accounts);
   // What another vault sent and was kept aside belongs to that vault: never joined into this one.
-  d.kv.delete(INBOX_KEY);
+  clearInbox(d.kv);
   d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 } satisfies SyncState);
   return runSync(d, 'user-sync');
 }
@@ -550,13 +662,15 @@ export function forgetAccount(kv: KeyValueStore, account: string): number {
 export async function joinSync(d: SyncDeps, text: string): Promise<SyncOutcome> {
   const code = parseCode(text);
   if (!code) return { ok: false, sent: 0, got: 0, error: 'code' };
-  d.kv.delete(INBOX_KEY);
+  await settled();
+  clearInbox(d.kv);
   d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: true, at: 0 } satisfies SyncState);
   return runSync(d, 'user-sync');
 }
 
 /** Sync off on this device; `wipe`: the vault is deleted from the server too (every device stops syncing). */
 export async function leaveSync(d: SyncDeps, wipe: boolean): Promise<boolean> {
+  await settled();
   const state = loadSyncState(d.kv);
   if (state && wipe) {
     const keys = await vaultKeys(state.code);
@@ -564,6 +678,6 @@ export async function leaveSync(d: SyncDeps, wipe: boolean): Promise<boolean> {
     if (!res.ok) return false;
   }
   d.kv.delete(SYNC_STATE_KEY);
-  d.kv.delete(INBOX_KEY);
+  clearInbox(d.kv);
   return true;
 }
