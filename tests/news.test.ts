@@ -13,7 +13,7 @@ describe('Future tab in the inbox', () => {
   it('sits after the game\'s tabs, opens the news in place of the messages, and steps aside for a game tab', () => {
     document.body.innerHTML = INBOX;
     const shared = new Store(new MemoryStore(), 'future');
-    const d = { doc: document, shared, t: translator('it'), locale: 'it' as const, version: '1.32.1' };
+    const d = { doc: document, shared, t: translator('it'), locale: 'it' as const, version: '1.32.2' };
     mountNewsTab(d);
     mountNewsTab(d);
     const tabs = [...document.querySelectorAll<HTMLElement>('.mainTabs .singleTab')];

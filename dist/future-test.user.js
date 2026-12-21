@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.32.1
+// @version      1.32.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2440,6 +2440,8 @@
     const s = loadSyncState(kv);
     return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
   }
+  var LOAD_WAIT = 4e3;
+  var CLICK_WAIT = 3e4;
   var ROUNDS = 3;
   async function runSync(d, reason) {
     const now = d.now ?? Date.now;
@@ -2451,11 +2453,12 @@
     const t0 = performance.now();
     let s = state;
     const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
+    const deadline = AbortSignal.timeout(d.wait ?? (reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
     try {
       const keys = await vaultKeys(state.code);
       let readOnly = state.joining;
       for (let round = 1; ; round++) {
-        const r = await syncRound(d, keys, s, reason, readOnly);
+        const r = await syncRound(d, keys, s, reason, readOnly, deadline);
         total2.sent += r.sent;
         total2.got += r.got;
         total2.net += r.net;
@@ -2472,7 +2475,7 @@
       d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, error: void 0 });
       return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
-      const error = e instanceof Error ? e.message : String(e);
+      const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
       d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
       return { ok: false, sent: 0, got: 0, error };
     } finally {
@@ -2480,7 +2483,7 @@
     }
   }
   var chosen = (accounts) => Object.keys(accounts).filter((a) => accounts[a]).sort();
-  async function syncRound(d, keys, s, reason, readOnly) {
+  async function syncRound(d, keys, s, reason, readOnly, deadline) {
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed = new Set(s.accounts ?? []);
     const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
@@ -2500,13 +2503,15 @@
       method: "POST",
       // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body
+      body,
+      signal: deadline
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     const net = Math.round(performance.now() - tNet);
     const bytes = body.length + text.length;
     const answer = JSON.parse(text);
+    deadline.throwIfAborted();
     if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
     if (answer.rev < s.since) {
       return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
@@ -2893,6 +2898,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.32.2",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Sincronizza: se il server non risponde, Future si carica lo stesso dopo pochi secondi invece di restare fermo; si riprova più tardi.",
+        en: "Sync: if the server does not answer, Future loads anyway after a few seconds instead of waiting; it tries again later.",
+        fr: "Synchro : si le serveur ne répond pas, Future se charge quand même après quelques secondes au lieu d’attendre ; nouvel essai plus tard.",
+        de: "Sync: Antwortet der Server nicht, lädt Future nach wenigen Sekunden trotzdem, statt zu warten; später neuer Versuch."
+      }]]
+    },
     {
       version: "1.32.1",
       date: "2026-12-21",
@@ -5263,7 +5278,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.forgetDo": "Elimina",
     "settings.forgetYes": "Sì, elimina",
     "settings.forgetDone": "{name} eliminato da questo dispositivo.",
-    "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera"
+    "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera",
+    "dsync.timeout": "Il server non ha risposto in tempo: riprovo più tardi, Future intanto funziona."
   };
 
   // src/i18n/en.json
@@ -6806,7 +6822,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.forgetDo": "Delete",
     "settings.forgetYes": "Yes, delete",
     "settings.forgetDone": "{name} deleted from this device.",
-    "settings.forgetOnlyHere": "only on this device: cannot be recovered"
+    "settings.forgetOnlyHere": "only on this device: cannot be recovered",
+    "dsync.timeout": "The server did not answer in time: trying again later, Future keeps working meanwhile."
   };
 
   // src/i18n/fr.json
@@ -8349,7 +8366,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.forgetDo": "Supprimer",
     "settings.forgetYes": "Oui, supprimer",
     "settings.forgetDone": "{name} supprimé de cet appareil.",
-    "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable"
+    "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable",
+    "dsync.timeout": "Le serveur n’a pas répondu à temps : nouvel essai plus tard, Future fonctionne en attendant."
   };
 
   // src/i18n/de.json
@@ -9892,7 +9910,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.forgetDo": "Löschen",
     "settings.forgetYes": "Ja, löschen",
     "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
-    "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar"
+    "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar",
+    "dsync.timeout": "Der Server hat nicht rechtzeitig geantwortet: später neuer Versuch, Future läuft inzwischen weiter."
   };
 
   // src/core/i18n.ts
@@ -12294,13 +12313,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (last && isSideOpen(last.doc)) openSide(last, {});
   }
   var loadingSince = 0;
-  var LOAD_WAIT = 3e3;
+  var LOAD_WAIT2 = 3e3;
   function galaxyDrawn() {
     loadingSince = 0;
     refreshSide();
   }
   function nextInSide(doc, now = Date.now()) {
-    if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
+    if (loadingSince && now - loadingSince < LOAD_WAIT2) return true;
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
     const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
     const target = nextCoords(all2, shownSystem(doc));
@@ -21385,6 +21404,7 @@ input.field { width: 190px; }
         if (r.ok) return t(r.got ? "dsync.doneReload" : "dsync.done", { sent: r.sent, got: r.got });
         if (r.error === "code") return t("dsync.badCode");
         if (r.error === "busy") return t("dsync.otherTab");
+        if (r.error === "timeout") return t("dsync.timeout");
         return t("dsync.failed", { error: r.error ?? "" });
       };
       const run = (job) => {
@@ -21471,7 +21491,7 @@ input.field { width: 190px; }
         const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
         const size = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
         const took = state.took === void 0 ? "" : t("dsync.took", { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
-        const desc = state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t("dsync.lastNever");
+        const desc = state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took : t("dsync.lastNever");
         rows.push(row3(t("dsync.last"), desc, last2));
         const leave = el10("span", "control");
         button3(leave, t("dsync.leaveBtn"), () => {

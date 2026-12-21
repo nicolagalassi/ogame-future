@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.32.2',
+    date: '2026-12-21',
+    items: [['fix', {
+      it: 'Sincronizza: se il server non risponde, Future si carica lo stesso dopo pochi secondi invece di restare fermo; si riprova più tardi.',
+      en: 'Sync: if the server does not answer, Future loads anyway after a few seconds instead of waiting; it tries again later.',
+      fr: 'Synchro : si le serveur ne répond pas, Future se charge quand même après quelques secondes au lieu d’attendre ; nouvel essai plus tard.',
+      de: 'Sync: Antwortet der Server nicht, lädt Future nach wenigen Sekunden trotzdem, statt zu warten; später neuer Versuch.',
+    }]],
+  },
+  {
     version: '1.32.1',
     date: '2026-12-21',
     items: [['fix', {

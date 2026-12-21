@@ -1537,5 +1537,6 @@
   "settings.forgetDo": "Elimina",
   "settings.forgetYes": "Sì, elimina",
   "settings.forgetDone": "{name} eliminato da questo dispositivo.",
-  "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera"
+  "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera",
+  "dsync.timeout": "Il server non ha risposto in tempo: riprovo più tardi, Future intanto funziona."
 }
