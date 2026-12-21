@@ -1,5 +1,5 @@
 /** Inbox summaries (global classes, all prefixed) and expedition journal (Shadow DOM). */
-import { GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { CHART_COLORS, GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 
 /**
  * Pills: tinted outline by default; a bigger find fills the pill (size 1 tinted, size 0 solid),
@@ -401,6 +401,13 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .col.on .stack { box-shadow: 0 0 0 2px var(--accent); }
+.chart.signed .area { flex: var(--up) 1 0; border-bottom-color: var(--muted); }
+.col .loss { flex: var(--down) 1 0; display: flex; align-items: flex-start; min-height: 0; margin-top: -4px; }
+.col .loss i { display: block; width: 100%; background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
+.col.on .loss i { box-shadow: 0 0 0 2px var(--accent); }
+.col .tot.neg { color: var(--bad); }
+.chart-legend { display: flex; align-items: center; gap: 5px; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+.chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: calc(2px * var(--fut-t-round, 1)); }
 .col.on .lbl { color: var(--accent); font-weight: 700; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 5px 10px; font-size: 12px; }

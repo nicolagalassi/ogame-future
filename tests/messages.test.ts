@@ -177,6 +177,26 @@ describe('expedition journal', () => {
     expect(s.netMsu).toBe(1000 + 50000 - 18000);
   });
 
+  it('the day chart draws ships lost below the line: a day at a loss never looks like a gain', () => {
+    let j: Journal = {};
+    j = record(j, [entry('a', day(5)), entry('b', day(6))]).journal;
+    // Day 6: pirates took far more than the metal found.
+    j = recordCombat(j, 'c', day(6), { 204: 400 }, '1:1:16').journal;
+    const store = new Store(new MemoryStore(), 'test');
+    store.set(JOURNAL_KEY, j);
+    document.body.innerHTML = '';
+    openJournal({ doc: document, store, now: day(7), locale: 'it', t, kind: 'expedition' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const week = [...root.querySelectorAll<HTMLButtonElement>('.chart-tab, .period button')].find((b) => /7 giorni|Settimana/i.test(b.textContent ?? ''));
+    week?.click();
+    const cols = [...root.querySelectorAll('.chart .col')];
+    const lossCols = cols.filter((c) => c.querySelector('.loss i'));
+    expect(lossCols).toHaveLength(1);
+    expect(lossCols[0]!.querySelector('.tot')!.classList.contains('neg')).toBe(true);
+    expect(root.querySelector('.chart-legend')!.textContent).toContain('Navi perse');
+    closeJournal(document);
+  });
+
   it('a report counts once by its message id, two expeditions alike in every figure twice; debris at 16 adds resources, not expeditions', () => {
     let j: Journal = {};
     // Issue 351: two expeditions of one wave that brought nothing are alike in every figure, only their ids differ.
@@ -330,6 +350,8 @@ describe('raids in the journal', () => {
     expect(root.querySelector('.outs a.o-l')!.textContent).toBe('[2:418:8]');
     expect(root.querySelector('.ships.lost')).not.toBeNull();
     expect(root.querySelector('.chart')).not.toBeNull();
+    // The ships lost under the line, in the column of their day.
+    expect(root.querySelector('.chart .loss i')).not.toBeNull();
     closeJournal(document);
   });
 
