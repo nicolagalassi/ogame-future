@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.3
+// @version      1.35.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2231,7 +2231,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!(r.metal + r.crystal + r.deuterium + r.lithium) && !Object.keys(r.ships).length && !r.other.length) return null;
     return { ...archive, rewards: { ...archive.rewards, [id]: r } };
   }
-  var PAIR_WINDOW = 15 * 6e4;
+  var PAIR_WINDOW = 6 * HOUR;
+  var PAIR_EARLY = 2 * 6e4;
   function reportEntry(located, r, now) {
     return matchEntry(located, r.coords, r.at, now)?.id ?? "";
   }
@@ -2284,7 +2285,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const used = /* @__PURE__ */ new Set();
     const out = e.collections.filter((c) => !c.note);
     for (const r of [...reports].sort((a, b) => a.at - b.at)) {
-      const note = notes2.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
+      const note = notes2.filter((c) => !used.has(c) && c.at <= r.at + PAIR_EARLY && r.at - c.at <= PAIR_WINDOW).sort((a, b) => a.at - b.at)[0];
       if (note) used.add(note);
       const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
       out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships });
@@ -3311,6 +3312,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.4",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Diario Orion: il litio pagato per riscattare torna nel conto, anche per i riscatti passati. Il resoconto arriva quando le ricompense raggiungono il pianeta, mezz'ora dopo, e Future non lo abbinava più al riscatto: mancavano la resa e il bilancio era troppo alto.",
+        en: "Orion journal: the lithium paid to claim is counted again, past claims included. The report comes when the rewards reach the planet, half an hour later, and Future no longer matched it to the claim: the yield was missing and the balance too high.",
+        fr: "Journal Orion : le lithium payé pour réclamer est de nouveau compté, réclamations passées comprises. Le rapport arrive quand les récompenses atteignent la planète, une demi-heure plus tard, et Future ne le reliait plus à la réclamation : le rendement manquait et le bilan était trop haut.",
+        de: "Orion-Tagebuch: Das zum Einlösen gezahlte Lithium wird wieder gezählt, auch für frühere Einlösungen. Der Bericht kommt, wenn die Belohnungen den Planeten erreichen, eine halbe Stunde später, und Future ordnete ihn der Einlösung nicht mehr zu: Der Ertrag fehlte und die Bilanz war zu hoch."
+      }]]
+    },
     {
       version: "1.35.3",
       date: "2026-12-22",

@@ -567,8 +567,13 @@ export function noteReward(archive: Archive, id: string, r: RewardReport): Archi
   return { ...archive, rewards: { ...archive.rewards, [id]: r } };
 }
 
-/** A claim noted at its button and its report are the same payout when this close in time. */
-export const PAIR_WINDOW = 15 * 60_000;
+/**
+ * How long after its claim the reward report may come: it lands when the rewards reach the planet, 22-32 min
+ * later in Nicola's universes (2026-12-22, issue 426), longer from far away.
+ */
+export const PAIR_WINDOW = 6 * HOUR;
+/** A report a little before its claim: the clocks of the device and of the server differ a little. */
+const PAIR_EARLY = 2 * 60_000;
 
 /** The anomaly each report belongs to (by coordinates and time; '' when this device never saw it). */
 function reportEntry(located: Entry[], r: RewardReport, now: number): string {
@@ -619,7 +624,9 @@ export function reportedEntries(archive: Archive, now: number): Set<string> {
 
 /**
  * The collections of an anomaly as they count: each reward report, with the lithium paid and the waves of
- * the claim noted at its button nearest in time (each note used once); notes without a report wait for it;
+ * the claim noted at its button. In order, oldest first: a report takes the oldest note not yet used that was
+ * made before it, within PAIR_WINDOW (the rewards fly home, so each report comes some time after its claim,
+ * and the claims of one anomaly come home in the order they were made). Notes without a report wait for it;
  * collections written before the reports were read count as written.
  */
 function collectionsOf(e: Entry, reports: RewardReport[]): Collection[] {
@@ -627,7 +634,7 @@ function collectionsOf(e: Entry, reports: RewardReport[]): Collection[] {
   const used = new Set<Collection>();
   const out: Collection[] = e.collections.filter((c) => !c.note);
   for (const r of [...reports].sort((a, b) => a.at - b.at)) {
-    const note = notes.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
+    const note = notes.filter((c) => !used.has(c) && c.at <= r.at + PAIR_EARLY && r.at - c.at <= PAIR_WINDOW).sort((a, b) => a.at - b.at)[0];
     if (note) used.add(note);
     const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
     out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships });
