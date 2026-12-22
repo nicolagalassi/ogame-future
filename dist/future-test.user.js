@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.4
+// @version      1.35.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3312,6 +3312,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.5",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Scanner Orion: con ricompense lunghe la riga resta una sola. Le cifre del gioco non si sovrappongono più, e se manca spazio «Puoi lanciarla» diventa solo la spunta verde.",
+        en: "Orion scanner: with long rewards the row stays on one line. The game's figures no longer overlap, and with no room «You can launch it» becomes the green tick alone.",
+        fr: "Scanner Orion : avec de longues récompenses la ligne reste sur une seule ligne. Les chiffres du jeu ne se chevauchent plus, et faute de place « Vous pouvez la lancer » devient la coche verte seule.",
+        de: "Orion-Scanner: Bei langen Belohnungen bleibt die Zeile einzeilig. Die Zahlen des Spiels überlappen sich nicht mehr, und ohne Platz wird «Kann gestartet werden» zum grünen Haken allein."
+      }]]
+    },
     {
       version: "1.35.4",
       date: "2026-12-22",
@@ -29708,6 +29718,11 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 
 .scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
 .fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+.scannerResultCard.fut-or-card .scannerResultRewardsList, .anomalyMission.fut-or-card .possibleRewardsCell { flex-shrink: 0; }
+.fut-or-go .fut-or-goshort { display: none; }
+.fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
+.fut-or-tight .fut-or-go { padding-left: 0; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
@@ -30071,6 +30086,19 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     ];
     let rendered = [];
     let board = [];
+    const fitRows = (groups) => {
+      for (const p of groups) p.classList.remove("fut-or-tight");
+      const wrapped = groups.filter((p) => {
+        const prev = p.previousElementSibling;
+        return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2;
+      });
+      for (const p of wrapped) p.classList.add("fut-or-tight");
+    };
+    let refit = 0;
+    doc.defaultView?.addEventListener("resize", () => {
+      clearTimeout(refit);
+      refit = doc.defaultView.setTimeout(() => fitRows(Array.from(doc.querySelectorAll(".fut-or-card .fut-or-pills:not(.fut-or-now)"))), 200);
+    });
     const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
@@ -30089,6 +30117,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       const shipOf = kind.scanner ? null : matcher(store, locale, t);
       const scored = [];
       const boardRows = [];
+      const placed = [];
       for (const card of Array.from(doc.querySelectorAll(kind.card))) {
         card.setAttribute("data-fut-or", fingerprint(card, kind.rewards));
         card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
@@ -30242,7 +30271,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           go.append(el(doc, "i", "fut-or-dot"));
           go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
           if (all2) go.append(el(doc, "strong", "", t("orion.goYes")));
-          else go.append(rich("orion.goSome", { covered: plan2.covered, waves: plan2.waves }));
+          else {
+            go.append(rich("orion.goSome", { covered: plan2.covered, waves: plan2.waves }));
+            const short = el(doc, "strong", "fut-or-goshort", `${plan2.covered}/${plan2.waves}`);
+            short.setAttribute("aria-hidden", "true");
+            go.append(short);
+          }
           const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
           go.title = [
             // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
@@ -30285,10 +30319,12 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
           const home = card.querySelector(kind.scanner ? ".scannerResultRewards, .scannerResultRewardsList" : ".possibleRewardsList, .possibleRewardsCell");
           if (home) home.append(pills);
           else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
+          placed.push(pills);
         }
         boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
+      fitRows(placed);
       if (fresh) store.set(OFFERS_KEY, offers);
       scored.sort(byRank);
       for (const { card } of scored) card.parentElement?.append(card);

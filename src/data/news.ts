@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.5',
+    date: '2026-12-22',
+    items: [['fix', {
+      it: 'Scanner Orion: con ricompense lunghe la riga resta una sola. Le cifre del gioco non si sovrappongono più, e se manca spazio «Puoi lanciarla» diventa solo la spunta verde.',
+      en: 'Orion scanner: with long rewards the row stays on one line. The game\'s figures no longer overlap, and with no room «You can launch it» becomes the green tick alone.',
+      fr: 'Scanner Orion : avec de longues récompenses la ligne reste sur une seule ligne. Les chiffres du jeu ne se chevauchent plus, et faute de place « Vous pouvez la lancer » devient la coche verte seule.',
+      de: 'Orion-Scanner: Bei langen Belohnungen bleibt die Zeile einzeilig. Die Zahlen des Spiels überlappen sich nicht mehr, und ohne Platz wird «Kann gestartet werden» zum grünen Haken allein.',
+    }]],
+  },
+  {
     version: '1.35.4',
     date: '2026-12-22',
     items: [['fix', {

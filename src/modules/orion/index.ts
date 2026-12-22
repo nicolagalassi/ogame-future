@@ -104,6 +104,14 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 /* ---------- the figures, in the rewards row ---------- */
 .scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
 .fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+/* The game's rewards keep their width: squeezed, its figures ran over each other (Nicola, 2026-12-22). */
+.scannerResultCard.fut-or-card .scannerResultRewardsList, .anomalyMission.fut-or-card .possibleRewardsCell { flex-shrink: 0; }
+/* No room on one line: the tick alone says «You can launch it», a short-paid one only «2/6»; the words stay for
+   screen readers and in the tooltip. */
+.fut-or-go .fut-or-goshort { display: none; }
+.fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
+.fut-or-tight .fut-or-go { padding-left: 0; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
@@ -549,6 +557,21 @@ export function watchOrion(o: OrionOptions): void {
   /** The scanner's offers in their order, for the ranking board in the lithium box. */
   let board: BoardRow[] = [];
 
+  /**
+   * One line in the rewards row: where Future's figures went under the game's rewards, their shorter form (Nicola,
+   * 2026-12-22). The full form back first, then all the reads, then the writes: the page is laid out twice at most.
+   */
+  const fitRows = (groups: HTMLElement[]) => {
+    for (const p of groups) p.classList.remove('fut-or-tight');
+    const wrapped = groups.filter((p) => { const prev = p.previousElementSibling as HTMLElement | null; return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2; });
+    for (const p of wrapped) p.classList.add('fut-or-tight');
+  };
+  // A window made narrower or wider, or zoomed: fitted again once it settles.
+  let refit = 0;
+  doc.defaultView?.addEventListener('resize', () => {
+    clearTimeout(refit);
+    refit = doc.defaultView!.setTimeout(() => fitRows(Array.from(doc.querySelectorAll<HTMLElement>('.fut-or-card .fut-or-pills:not(.fut-or-now)'))), 200);
+  });
   const renderKind = (kind: (typeof KINDS)[number], l: Lithium | null, records: LedgerRecord[]): Element[] => {
     const perHour = l?.perHour ?? 0;
     // Each mission type's k (MSU per lithium before the wave bonus), learned from the scanner cards
@@ -573,6 +596,7 @@ export function watchOrion(o: OrionOptions): void {
     const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
     const boardRows: BoardRow[] = [];
+    const placed: HTMLElement[] = [];
     for (const card of Array.from(doc.querySelectorAll(kind.card))) {
       card.setAttribute('data-fut-or', fingerprint(card, kind.rewards));
       card.querySelectorAll('.fut-or-x').forEach((n) => n.remove());
@@ -754,7 +778,12 @@ export function watchOrion(o: OrionOptions): void {
         go.append(h(doc, 'i', 'fut-or-dot'));
         go.firstElementChild!.append(icon(doc, all ? 'check' : 'warn', 11));
         if (all) go.append(h(doc, 'strong', '', t('orion.goYes')));
-        else go.append(rich('orion.goSome', { covered: plan.covered, waves: plan.waves }));
+        else {
+          go.append(rich('orion.goSome', { covered: plan.covered, waves: plan.waves }));
+          const short = h(doc, 'strong', 'fut-or-goshort', `${plan.covered}/${plan.waves}`);
+          short.setAttribute('aria-hidden', 'true');
+          go.append(short);
+        }
         const held = plan.reserved > 0 ? t('orion.held', { v: fmt(plan.reserved), n: plan.due.length }) : '';
         go.title = [
           // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
@@ -797,11 +826,13 @@ export function watchOrion(o: OrionOptions): void {
         const home = card.querySelector(kind.scanner ? '.scannerResultRewards, .scannerResultRewardsList' : '.possibleRewardsList, .possibleRewardsCell');
         if (home) home.append(pills);
         else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
+        placed.push(pills);
       }
       // For the ranking board: what the card is, in short.
       boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
       scored.push({ card, index: p.index, metric });
     }
+    fitRows(placed);
     if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
