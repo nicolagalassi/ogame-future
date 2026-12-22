@@ -23,7 +23,7 @@ import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dis
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -112,6 +112,13 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
 .fut-or-tight .fut-or-go { padding-left: 0; }
+/* Still no room: the total over its hourly figure, figures and units each in a column, in the row's height. */
+.fut-or-tighter .fut-or-total { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 3px; align-items: baseline; padding: 0 8px; line-height: 11px; min-height: 0; margin-block: -3px; font-size: 11px; }
+.fut-or-tighter .fut-or-total b { font-size: 11px; justify-self: end; }
+.fut-or-tighter .fut-or-hour > b { grid-column: 2; }
+.fut-or-tighter .fut-or-total .fut-or-sep { display: none; }
+.fut-or-tighter .fut-or-tot, .fut-or-tighter .fut-or-hour { display: contents; }
+.fut-or-tighter .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
@@ -558,13 +565,17 @@ export function watchOrion(o: OrionOptions): void {
   let board: BoardRow[] = [];
 
   /**
-   * One line in the rewards row: where Future's figures went under the game's rewards, their shorter form (Nicola,
-   * 2026-12-22). The full form back first, then all the reads, then the writes: the page is laid out twice at most.
+   * One line in the rewards row: where Future's figures went under the game's rewards, their shorter form, then the
+   * shortest (Nicola, 2026-12-22). The full form back first, then all the reads, then the writes, for each step.
    */
   const fitRows = (groups: HTMLElement[]) => {
-    for (const p of groups) p.classList.remove('fut-or-tight');
-    const wrapped = groups.filter((p) => { const prev = p.previousElementSibling as HTMLElement | null; return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2; });
+    const under = (p: HTMLElement) => { const prev = p.previousElementSibling as HTMLElement | null; return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2; };
+    for (const p of groups) p.classList.remove('fut-or-tight', 'fut-or-tighter');
+    const wrapped = groups.filter(under);
     for (const p of wrapped) p.classList.add('fut-or-tight');
+    // Then, on a narrower card, the total over its hourly figure.
+    const still = wrapped.filter(under);
+    for (const p of still) p.classList.add('fut-or-tighter');
   };
   // A window made narrower or wider, or zoomed: fitted again once it settles.
   let refit = 0;
@@ -583,10 +594,12 @@ export function watchOrion(o: OrionOptions): void {
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
     }
     if (learned) store.set(MULT_KEY, mults);
-    // The best MSU per lithium the types seen can give: the reference each card's × is read against.
-    const best = maxRatio(mults);
-    // What each type really paid per lithium in the waves collected: values the cards with ships only.
+    // What each type really paid per lithium in the claims collected: from TRUST_CLAIMS on it values the cards whose
+    // rewards are not all resources, before what the offers promise (Nicola, 2026-12-22); below, the ships-only ones.
     const rates = paidRates(loadArch(), Date.now());
+    // The best MSU per lithium the types can give, promised or paid: the reference each card's × is read against.
+    const best = maxRatio(trustedMults(mults, rates));
+    const bestReal = best ? rates[multKey(best.name, best.mode)] : undefined;
     // Each offer on the scanner counted once, with its MSU per lithium, before its card is drawn: the rarity of its
     // type and its grade among the offers seen are learned from them.
     let offers = store.get<Offers>(OFFERS_KEY, {});
@@ -610,15 +623,19 @@ export function watchOrion(o: OrionOptions): void {
       const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
       // Rewards that are not resources: their share of the card's budget, at the ship rate (an estimate).
       const waves = s ? s.waves : m?.total ?? 0;
-      const est = extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
+      const typeKey = multKey(data.name, data.mode);
+      // Rewards not all resources and enough claims of this type: what it really paid is its value, not the offers'
+      // estimate. Resources alone are exact on the card.
+      const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : undefined;
+      const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
       const extraMsu = est ? est.extra * SHIP_RATE : 0;
       // What the done waves left on the card (ships at their build cost), for the lithium it costs now.
       const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
       // The possible rewards cannot be valued (ships of a type not learned yet): the whole mission at the
       // MSU per lithium of what is ready.
-      const seen = ready && whole.rewards.other.length && !est ? ready : null;
+      const seen = !real && ready && whole.rewards.other.length && !est ? ready : null;
       // Still nothing (ships only, no budget, no wave done): what this type paid per lithium in your collected waves.
-      const paid = !est && !seen && whole.rewards.other.length ? rates[multKey(data.name, data.mode)] : undefined;
+      const paid = real ?? (!est && !seen && whole.rewards.other.length ? rates[typeKey] : undefined);
       // Not even that: its value is unknown, «×?», not «×0», and it stays out of the grades.
       const blind = !!whole.cost && !est && !seen && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
       const p = seen || paid
@@ -688,7 +705,8 @@ export function watchOrion(o: OrionOptions): void {
       // How far from the best an anomaly can give: the tag's colour while the grades are learning, said in words here.
       if (best && share !== null) {
         const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2]!.toUpperCase()}` : '';
-        tip.push(t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share) }));
+        const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t('orion.maxFromPaid', { n: bestReal.n }) : t('orion.maxFromScan');
+        tip.push(t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
         tag.style.setProperty('--share', String(share));
       }
       if (g && !p.free) tip.push(t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
@@ -760,7 +778,10 @@ export function watchOrion(o: OrionOptions): void {
           const hour = rich('orion.perHourShort', { v: fmt(p.msu / s!.hours) });
           hour.className = `fut-or-hour${by === 'hour' ? ' fut-or-rank' : ''}`;
           hour.title = perMission;
-          total.append(h(doc, 'i', 'fut-or-sep'), hour);
+          // The total in a span of its own: on a narrow card it goes over the hourly figure (fut-or-tighter).
+          const sum = h(doc, 'span', 'fut-or-tot');
+          sum.append(...Array.from(total.childNodes));
+          total.append(sum, h(doc, 'i', 'fut-or-sep'), hour);
         }
       } else if (est) pill('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
       // The figure the cards are ordered by, when it is not one already shown: what put this card here.
@@ -882,10 +903,16 @@ export function watchOrion(o: OrionOptions): void {
     const read = all.filter((m) => !ignored[m.coords]);
     const off = all.length - read.length;
     if (!read.length) return null;
+    const rates = paidRates(loadArch(), Date.now());
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
-    const rates = paidRates(loadArch(), Date.now());
     const sum = missionsTotal(read.map((m) => {
+      // As on its card: not all resources and enough claims of the type, what it really paid; else the offers' budget.
+      const real = rates[multKey(m.name, m.mode)];
+      if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+        const whole = real.k * m.totalCost * waveBonus(m.total);
+        return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole - msu(m.possible)) };
+      }
       const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
       // Not learned: the whole mission at the MSU per lithium of what its done waves left (as on its card), else of
       // what its type paid in your collected waves.

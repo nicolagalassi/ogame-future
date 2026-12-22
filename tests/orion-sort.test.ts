@@ -113,9 +113,19 @@ describe('orion page: total and order', () => {
     expect(draw().classList.contains('fut-or-tight')).toBe(false);
     expect(document.querySelector('.fut-or-go strong')!.textContent).toBe('Puoi lanciarla');
     // The figures went under the game's rewards (Nicola, 2026-12-22): the short form, one line again.
-    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('fut-or-pills') ? 30 : 0; });
+    let room = 1;
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      const steps = Number(this.classList.contains('fut-or-tight')) + Number(this.classList.contains('fut-or-tighter'));
+      return this.classList.contains('fut-or-pills') && steps < room ? 30 : 0;
+    });
     const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
-    expect(draw().classList.contains('fut-or-tight')).toBe(true);
+    let pills = draw();
+    expect([pills.classList.contains('fut-or-tight'), pills.classList.contains('fut-or-tighter')]).toEqual([true, false]);
+    // A narrower card: the total over its hourly figure too.
+    room = 2;
+    pills = draw();
+    expect([pills.classList.contains('fut-or-tight'), pills.classList.contains('fut-or-tighter')]).toEqual([true, true]);
+    expect(pills.querySelector('.fut-or-total .fut-or-tot')!.textContent).toMatch(/MSU/);
     top.mockRestore();
     tall.mockRestore();
   });
@@ -204,9 +214,36 @@ describe('orion page: total and order', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
     watchOrion(opts);
     expect(val().textContent).toMatch(/^×4,5/);
-    expect(tip()).toMatch(/^Stima dai tuoi riscatti di questo tipo: 2 ondate/);
+    expect(tip()).toMatch(/^Valore dai tuoi 2 riscatti veri di questo tipo \(il riscatto tipico\)/);
     // Valued now, it counts for the grades (still learning: said in the box, no badge on the card).
     expect(document.querySelector('.fut-or-box')!.textContent).toMatch(/\d+\/100 offerte viste: poi le classi/);
+  });
+
+  it('values a type from its real claims once there are 3, before what its offers promise; the best follows (Nicola, 2026-12-22)', () => {
+    // Its offers taught 1 MSU per lithium; three claims of the type paid 5M per 1M (×5 before waves).
+    const scan = (rewards: string) => `<div class="scannerResultCard"><div class="scannerResultName">Missione Caos</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">600</div><div class="cell"><a>[1:2:5]</a></div><div class="cell">2h</div><div class="cell">1</div><div class="cell">3.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="2.000.000"><lithium-icon></lithium-icon>2M</div></div></div>
+      <div class="scannerResultRewardsList">${rewards}</div></div>`;
+    const draw = (claims: number, rewards = `${METAL('943.352')}${SHIPS}`) => {
+      const store = new Store(new MemoryStore(), `t-real-${claims}`);
+      store.set('orion.mult', { 'Missione Caos|': 1 });
+      const c = { at: 1, wave: 1, waves: 1, cost: 1_000_000, lithium: 0, metal: 5_000_000, crystal: 0, deuterium: 0, other: [], ships: {} };
+      store.set('orion.archive', { entries: { e: { id: 'e', name: 'Missione Caos', coords: '1:2:9', level: 600, stars: 4, mode: '', kind: 'Battaglia', spawnedAt: 0, wave: 1, waves: 1, firstSeen: 0, lastSeen: 0, status: 'collected', endedAt: 0, collections: Array.from({ length: claims }, () => c) } } });
+      document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan(rewards)}</div>`;
+      watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+      return document.querySelector('.fut-or-tag')!;
+    };
+    // Two claims: still the offers' estimate (943k of metal and the ships' share of a 2M budget, ≈ ×0,9).
+    expect(draw(2).querySelector('.fut-or-val b')!.textContent).toBe('×0,9');
+    // Three: what the type really paid, ×5 at its one wave; it is now the best type, said where it comes from.
+    const tag = draw(3);
+    expect(tag.querySelector('.fut-or-val b')!.textContent).toBe('×5');
+    expect(tag.getAttribute('title')).toContain('Valore dai tuoi 3 riscatti veri di questo tipo');
+    expect(tag.getAttribute('title')).toContain('dai tuoi 3 riscatti veri di questo tipo; livello e stelle non contano');
+    // Resources only are exact on the card: the claims do not change them.
+    expect(draw(3, METAL('943.352')).querySelector('.fut-or-val b')!.textContent).toBe('×0,5');
   });
 
   it('leaves the missions switched off in the lithium list out of the total and of the lithium spent (#371)', () => {

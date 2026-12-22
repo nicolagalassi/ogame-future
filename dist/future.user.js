@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.5
+// @version      1.35.6
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2460,16 +2460,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function paidRates(archive, now) {
     var _a;
-    const sum = {};
+    const ks = {};
     for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-      const x = sum[_a = multKey(e.name, e.mode)] ?? (sum[_a] = { v: 0, c: 0, n: 0 });
-      x.v += msu(ev.c) + unitsMsu(ev.c.ships);
-      x.c += ev.c.cost * waveBonus(e.waves);
-      x.n++;
+      (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
     }
-    return Object.fromEntries(Object.entries(sum).map(([key2, x]) => [key2, { k: x.v / x.c, n: x.n }]));
+    return Object.fromEntries(Object.entries(ks).map(([key2, x]) => [key2, { k: median(x), n: x.length }]));
+  }
+  var median = (xs) => {
+    const s = [...xs].sort((a, b) => a - b);
+    const mid = s.length >> 1;
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  };
+  var TRUST_CLAIMS = 3;
+  function trustedMults(mults, rates) {
+    const out = { ...mults };
+    for (const [key2, r] of Object.entries(rates)) if (r.n >= TRUST_CLAIMS && r.k > (out[key2] ?? 0)) out[key2] = r.k;
+    return out;
   }
   function fromWaves(now, nowCost, wholeCost, shipOf) {
     if (!nowCost) return null;
@@ -3312,6 +3320,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.6",
+      date: "2026-12-22",
+      items: [["new", {
+        it: "Orion: dopo 3 riscatti di un tipo di anomalia, le sue schede con navi valgono quanto hai ricevuto davvero (il riscatto tipico) e non più la stima dall'offerta. Il massimo teorico ne tiene conto: la Missione Caos, che paga circa il doppio di quanto promette, lo alza.",
+        en: "Orion: after 3 claims of an anomaly type, its cards with ships are worth what you really received (the typical claim), no longer the estimate from the offer. The theoretical best counts it: the Chaos Mission, which pays about twice what it promises, raises it.",
+        fr: "Orion : après 3 rachats d'un type d'anomalie, ses cartes avec vaisseaux valent ce que tu as vraiment reçu (le rachat typique), et non plus l'estimation de l'offre. Le maximum théorique en tient compte : la Mission Chaos, qui paie environ le double de ce qu'elle promet, le relève.",
+        de: "Orion: Nach 3 Einlösungen eines Anomalietyps sind seine Karten mit Schiffen so viel wert, wie du wirklich erhalten hast (die typische Einlösung), nicht mehr die Schätzung aus dem Angebot. Das theoretische Maximum berücksichtigt es: Die Chaos-Mission, die etwa das Doppelte des Versprochenen zahlt, hebt es an."
+      }], ["fix", {
+        it: "Scanner Orion: anche sulle schede strette la riga delle ricompense resta una sola. Il totale e l'MSU/h si mettono uno sopra l'altro.",
+        en: "Orion scanner: on narrow cards too the rewards row stays on one line. The total and the MSU/h stack one above the other.",
+        fr: "Scanner Orion : même sur les cartes étroites la ligne des récompenses reste sur une seule ligne. Le total et le MSU/h se placent l'un au-dessus de l'autre.",
+        de: "Orion-Scanner: Auch auf schmalen Karten bleibt die Belohnungszeile einzeilig. Summe und MSU/h stehen übereinander."
+      }]]
+    },
     {
       version: "1.35.5",
       date: "2026-12-22",
@@ -5281,9 +5304,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · nessun costo",
     "orion.freeHint": "il litio reso copre il costo",
     "orion.unitX": "MSU per litio",
-    "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
+    "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} ({from}; livello e stelle non contano). Questa rende il {p} del massimo.",
     "orion.blindHint": "Valore non ancora stimato: la carta dà solo navi e Future non ha ancora visto un riscatto di questo tipo. Riscattane uno e la stima arriva da quello che ricevi davvero.",
-    "orion.paidHint": "Stima dai tuoi riscatti di questo tipo: {n} ondate, navi al costo di costruzione.",
+    "orion.paidHint": "Valore dai tuoi {n} riscatti veri di questo tipo (il riscatto tipico), navi al costo di costruzione.",
     "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
     "orion.totalCost": "costo totale {v}",
     "orion.prod": "+{v}/h",
@@ -5847,7 +5870,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.waveOf": "Ondata {n} di {of}",
     "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Spiato alle {time} · +15 min alle {later} ({age} fa)",
-    "spy.spiedTime": "+15 min alle {later}"
+    "spy.spiedTime": "+15 min alle {later}",
+    "orion.maxFromScan": "il tipo migliore visto nello scanner",
+    "orion.maxFromPaid": "dai tuoi {n} riscatti veri di questo tipo"
   };
 
   // src/i18n/en.json
@@ -6836,9 +6861,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · no cost",
     "orion.freeHint": "the lithium back covers the cost",
     "orion.unitX": "MSU per lithium",
-    "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.',
+    "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} ({from}; level and stars do not count). This one gives {p} of the best.',
     "orion.blindHint": "Value not estimated yet: the card gives only ships and Future has not seen a redemption of this type. Redeem one and the estimate comes from what you really receive.",
-    "orion.paidHint": "Estimate from your redemptions of this type: {n} waves, ships at their build cost.",
+    "orion.paidHint": "Value from your {n} real claims of this type (the typical claim), ships at their build cost.",
     "orion.planNoProd": "not all {waves}: lithium production is stopped",
     "orion.totalCost": "total cost {v}",
     "orion.prod": "+{v}/h",
@@ -7402,7 +7427,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.waveOf": "Wave {n} of {of}",
     "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Spied at {time} · +15 min at {later} ({age} ago)",
-    "spy.spiedTime": "+15 min at {later}"
+    "spy.spiedTime": "+15 min at {later}",
+    "orion.maxFromScan": "the best type seen on the scanner",
+    "orion.maxFromPaid": "from your {n} real claims of this type"
   };
 
   // src/i18n/fr.json
@@ -8391,9 +8418,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · sans coût",
     "orion.freeHint": "le lithium rendu couvre le coût",
     "orion.unitX": "MSU par lithium",
-    "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
+    "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} ({from} ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
     "orion.blindHint": "Valeur pas encore estimée : la carte ne donne que des vaisseaux et Future n'a vu aucun rachat de ce type. Rachètes-en un et l'estimation viendra de ce que tu reçois vraiment.",
-    "orion.paidHint": "Estimation d'après tes rachats de ce type : {n} vagues, vaisseaux au coût de construction.",
+    "orion.paidHint": "Valeur d'après tes {n} rachats réels de ce type (le rachat typique), vaisseaux au coût de construction.",
     "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
     "orion.totalCost": "coût total {v}",
     "orion.prod": "+{v}/h",
@@ -8957,7 +8984,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.waveOf": "Vague {n} sur {of}",
     "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Espionné à {time} · +15 min à {later} (il y a {age})",
-    "spy.spiedTime": "+15 min à {later}"
+    "spy.spiedTime": "+15 min à {later}",
+    "orion.maxFromScan": "le meilleur type vu au scanner",
+    "orion.maxFromPaid": "d'après tes {n} rachats réels de ce type"
   };
 
   // src/i18n/de.json
@@ -9946,9 +9975,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuNoCost": "MSU · ohne Kosten",
     "orion.freeHint": "das Lithium zurück deckt die Kosten",
     "orion.unitX": "MSU pro Lithium",
-    "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} (der beste im Scanner gesehene Typ; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
+    "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} ({from}; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
     "orion.blindHint": "Wert noch nicht geschätzt: Die Karte gibt nur Schiffe und Future hat noch keine Einlösung dieses Typs gesehen. Löse eine ein, dann kommt die Schätzung aus dem, was du wirklich erhältst.",
-    "orion.paidHint": "Schätzung aus deinen Einlösungen dieses Typs: {n} Wellen, Schiffe zu Baukosten.",
+    "orion.paidHint": "Wert aus deinen {n} echten Einlösungen dieses Typs (die typische Einlösung), Schiffe zu Baukosten.",
     "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
     "orion.totalCost": "Gesamtkosten {v}",
     "orion.prod": "+{v}/h",
@@ -10512,7 +10541,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.waveOf": "Welle {n} von {of}",
     "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Spioniert um {time} · +15 Min. um {later} (vor {age})",
-    "spy.spiedTime": "+15 Min. um {later}"
+    "spy.spiedTime": "+15 Min. um {later}",
+    "orion.maxFromScan": "der beste im Scanner gesehene Typ",
+    "orion.maxFromPaid": "aus deinen {n} echten Einlösungen dieses Typs"
   };
 
   // src/core/i18n.ts
@@ -29723,6 +29754,12 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
 .fut-or-tight .fut-or-go { padding-left: 0; }
+.fut-or-tighter .fut-or-total { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 3px; align-items: baseline; padding: 0 8px; line-height: 11px; min-height: 0; margin-block: -3px; font-size: 11px; }
+.fut-or-tighter .fut-or-total b { font-size: 11px; justify-self: end; }
+.fut-or-tighter .fut-or-hour > b { grid-column: 2; }
+.fut-or-tighter .fut-or-total .fut-or-sep { display: none; }
+.fut-or-tighter .fut-or-tot, .fut-or-tighter .fut-or-hour { display: contents; }
+.fut-or-tighter .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
@@ -30087,12 +30124,15 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     let rendered = [];
     let board = [];
     const fitRows = (groups) => {
-      for (const p of groups) p.classList.remove("fut-or-tight");
-      const wrapped = groups.filter((p) => {
+      const under = (p) => {
         const prev = p.previousElementSibling;
         return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2;
-      });
+      };
+      for (const p of groups) p.classList.remove("fut-or-tight", "fut-or-tighter");
+      const wrapped = groups.filter(under);
       for (const p of wrapped) p.classList.add("fut-or-tight");
+      const still = wrapped.filter(under);
+      for (const p of still) p.classList.add("fut-or-tighter");
     };
     let refit = 0;
     doc.defaultView?.addEventListener("resize", () => {
@@ -30108,8 +30148,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
       }
       if (learned) store.set(MULT_KEY, mults);
-      const best = maxRatio(mults);
       const rates = paidRates(loadArch(), Date.now());
+      const best = maxRatio(trustedMults(mults, rates));
+      const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
       let offers = store.get(OFFERS_KEY, {});
       let fresh = false;
       let rarity = null;
@@ -30127,11 +30168,13 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         const data = s ?? m;
         const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
         const waves = s ? s.waves : m?.total ?? 0;
-        const est = extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
+        const typeKey = multKey(data.name, data.mode);
+        const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
+        const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const seen2 = ready && whole.rewards.other.length && !est ? ready : null;
-        const paid = !est && !seen2 && whole.rewards.other.length ? rates[multKey(data.name, data.mode)] : void 0;
+        const seen2 = !real && ready && whole.rewards.other.length && !est ? ready : null;
+        const paid = real ?? (!est && !seen2 && whole.rewards.other.length ? rates[typeKey] : void 0);
         const blind = !!whole.cost && !est && !seen2 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
         const p = seen2 || paid ? profit(whole.cost, { ...noRewards(), metal: seen2 ? seen2.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
@@ -30190,7 +30233,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         if (perMission) tip.push(perMission);
         if (best && share !== null) {
           const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
-          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share) }));
+          const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan");
+          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
           tag.style.setProperty("--share", String(share));
         }
         if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
@@ -30256,7 +30300,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
             const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
             hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
             hour.title = perMission;
-            total2.append(el(doc, "i", "fut-or-sep"), hour);
+            const sum = el(doc, "span", "fut-or-tot");
+            sum.append(...Array.from(total2.childNodes));
+            total2.append(sum, el(doc, "i", "fut-or-sep"), hour);
           }
         } else if (est) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
         if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
@@ -30364,10 +30410,15 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       const read = all2.filter((m) => !ignored[m.coords]);
       const off = all2.length - read.length;
       if (!read.length) return null;
+      const rates = paidRates(loadArch(), Date.now());
       const mults = store.get(MULT_KEY, {});
       const shipOf = matcher(store, locale, t);
-      const rates = paidRates(loadArch(), Date.now());
       const sum = missionsTotal(read.map((m) => {
+        const real = rates[multKey(m.name, m.mode)];
+        if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+          const whole2 = real.k * m.totalCost * waveBonus(m.total);
+          return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
+        }
         const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
         const seen2 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
         const paid = est || seen2 ? void 0 : rates[multKey(m.name, m.mode)];

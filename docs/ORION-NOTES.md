@@ -83,6 +83,10 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   risorse) = 0,70 (Incontro pirata medio), 0,76 (Misteriosa nebulosa stellare), 0,67 (s277-it): la regola dello 0,75
   regge. La Missione Caos invece paga circa il doppio del budget imparato dalle offerte (5 riscatti su 7 a 45-46 MSU
   per litio contro 22,2 imparato): già le sole risorse superano l'offerta.
+- Da qui (1.35.6): con almeno 3 riscatti di un tipo, le sue schede con ricompense non di sole risorse valgono il
+  riscatto tipico (la mediana, MSU per litio prima del bonus delle ondate), non la stima dall'offerta; le schede di sole
+  risorse restano esatte. Il massimo teorico prende per ogni tipo il più alto tra offerte e riscatti veri. Sul backup di
+  Nicola i tipi di sole risorse pagano come l'offerta entro il 2%; la Missione Caos alza il massimo da ×47,6 a ×53,7.
 
 ## Consegne
 

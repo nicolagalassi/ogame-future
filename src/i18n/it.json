@@ -983,9 +983,9 @@
   "orion.msuNoCost": "MSU · nessun costo",
   "orion.freeHint": "il litio reso copre il costo",
   "orion.unitX": "MSU per litio",
-  "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
+  "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} ({from}; livello e stelle non contano). Questa rende il {p} del massimo.",
   "orion.blindHint": "Valore non ancora stimato: la carta dà solo navi e Future non ha ancora visto un riscatto di questo tipo. Riscattane uno e la stima arriva da quello che ricevi davvero.",
-  "orion.paidHint": "Stima dai tuoi riscatti di questo tipo: {n} ondate, navi al costo di costruzione.",
+  "orion.paidHint": "Valore dai tuoi {n} riscatti veri di questo tipo (il riscatto tipico), navi al costo di costruzione.",
   "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
   "orion.totalCost": "costo totale {v}",
   "orion.prod": "+{v}/h",
@@ -1549,5 +1549,7 @@
   "orion.waveOf": "Ondata {n} di {of}",
   "orion.perHourShort": "{v}/h",
   "spy.spiedAt": "Spiato alle {time} · +15 min alle {later} ({age} fa)",
-  "spy.spiedTime": "+15 min alle {later}"
+  "spy.spiedTime": "+15 min alle {later}",
+  "orion.maxFromScan": "il tipo migliore visto nello scanner",
+  "orion.maxFromPaid": "dai tuoi {n} riscatti veri di questo tipo"
 }
