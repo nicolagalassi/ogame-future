@@ -192,8 +192,16 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
 .fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar i[hidden] { display: none; }
 .fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
+.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
+/* Ordered by something else: MSU per lithium stays readable at the bar's end. */
+.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
 .fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+/* «27,5M/h» is longer than «×31»: the shortest fill still holds it. */
+.fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow .bar.none b { color: var(--mute); }
 /* The rewards in short stay in their column: what does not fit is cut, the whole list in the row's tooltip. */
 .fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
 .fut-or-brow .rw small { display: none; }
@@ -291,6 +299,9 @@ interface BoardRow {
   value: HTMLElement;
   /** MSU per lithium, for the bar; null when it has none (free, not valued, no cost). */
   x: number | null;
+  /** The figure of the order picked (rankMetric); null when the card has none. */
+  metric: number | null;
+  free: boolean;
   hours: number | null;
   rewards: Rewards;
   /** Whether the lithium covers every wave; null where there is no plan. */
@@ -520,7 +531,13 @@ export function watchOrion(o: OrionOptions): void {
    * whether it can be launched); a click brings its card into view. Nothing here acts on the game. */
   const boardBox = (rows: BoardRow[]) => {
     const wrap = h(doc, 'div', 'fut-or-board');
-    const max = Math.max(0, ...rows.map((r) => r.x ?? 0));
+    // The bar draws the figure of the order picked (#434): MSU per lithium by default, and for the rarity, which
+    // each row already says in words.
+    const by = sortBy();
+    const own = by !== 'lithium' && by !== 'rarity';
+    // A free redemption sorts first with a made-up figure (rankMetric): said in words, no bar.
+    const figure = (r: BoardRow) => (!own ? r.x : r.free && by !== 'hour' ? null : r.metric);
+    const max = Math.max(0, ...rows.map((r) => figure(r) ?? 0));
     rows.forEach((r, i) => {
       const row = h(doc, 'button', `fut-or-brow fut-or-t-${r.tier}`);
       row.type = 'button';
@@ -531,8 +548,22 @@ export function watchOrion(o: OrionOptions): void {
       n.append(sub);
       const bar = h(doc, 'span', 'bar');
       const fill = h(doc, 'i');
-      fill.style.width = `${r.x !== null && max ? Math.max(6, (r.x / max) * 100) : 0}%`;
-      bar.append(fill, h(doc, 'b', '', r.value.querySelector('b')?.textContent ?? ''));
+      const f = figure(r);
+      bar.classList.toggle('hour', by === 'hour');
+      if (own && r.metric === null) bar.classList.add('none');
+      fill.style.width = `${f !== null && max ? Math.max(6, (f / max) * 100) : 0}%`;
+      if (f === null || !max) fill.hidden = true;
+      const perLithium = r.value.querySelector('b')?.textContent ?? '';
+      const main = h(doc, 'b', '', perLithium);
+      if (own) {
+        // Ships, artifacts, experience come by the piece: per 1M lithium, as on the card.
+        const perM = by !== 'hour' && f !== null && f < 1;
+        main.textContent = r.metric === null ? '–' : f === null ? perLithium : by === 'hour' ? t('orion.perHourShort', { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
+        if (perM) main.append(h(doc, 'em', '', '/1M'));
+        if (by !== 'hour' && f !== null) main.prepend(by === 'metal' || by === 'crystal' || by === 'deuterium' ? svg(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+      }
+      bar.append(fill, main);
+      if (by === 'hour' && r.x !== null) bar.append(h(doc, 'small', '', perLithium));
       const rw = h(doc, 'span', 'rw');
       rw.append(...rewardChips(r.rewards));
       const pay = h(doc, 'span', 'pay');
@@ -547,7 +578,8 @@ export function watchOrion(o: OrionOptions): void {
       row.append(n, bar, rw, pay, go);
       // Every reward in full in the row's tooltip: the column may cut the last ones.
       const amount = (c: Element) => (c.textContent ?? '').replace(c.querySelector('small')?.textContent ?? '', '');
-      row.title = [...[...rw.children].map((c) => `${(c as HTMLElement).title}: ${amount(c)}`), t('orion.boardGo')].join('\n');
+      const figures = own ? [`${t(`orion.sort.${by}`)}: ${main.textContent}`, `${t('orion.sort.lithium')}: ${perLithium}`] : [];
+      row.title = [...figures, ...[...rw.children].map((c) => `${(c as HTMLElement).title}: ${amount(c)}`), t('orion.boardGo')].join('\n');
       row.addEventListener('click', (e) => {
         e.preventDefault();
         const still = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -875,7 +907,7 @@ export function watchOrion(o: OrionOptions): void {
         placed.push(pills);
       }
       // For the ranking board: what the card is, in short.
-      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
+      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
       scored.push({ card, index: p.index, metric });
     }
     fitRows(placed);
