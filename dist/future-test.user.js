@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.9
+// @version      1.35.10
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3321,6 +3321,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.10",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Classifica di Orion: la barra mostra il valore per cui stai ordinando (MSU/h di missione, metallo, navi…), non sempre gli MSU per litio.",
+        en: "Orion ranking: the bar shows the figure you are sorting by (MSU per mission hour, metal, ships…), not always MSU per lithium.",
+        fr: "Classement d'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.",
+        de: "Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium."
+      }]]
+    },
     {
       version: "1.35.9",
       date: "2026-12-22",
@@ -29926,8 +29936,14 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
 .fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar i[hidden] { display: none; }
 .fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
+.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
+.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
 .fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+.fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow .bar.none b { color: var(--mute); }
 .fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
 .fut-or-brow .rw small { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
@@ -30183,7 +30199,10 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     };
     const boardBox = (rows) => {
       const wrap = el(doc, "div", "fut-or-board");
-      const max = Math.max(0, ...rows.map((r) => r.x ?? 0));
+      const by = sortBy();
+      const own = by !== "lithium" && by !== "rarity";
+      const figure2 = (r) => !own ? r.x : r.free && by !== "hour" ? null : r.metric;
+      const max = Math.max(0, ...rows.map((r) => figure2(r) ?? 0));
       rows.forEach((r, i) => {
         const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}`);
         row3.type = "button";
@@ -30194,8 +30213,21 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         n.append(sub);
         const bar = el(doc, "span", "bar");
         const fill = el(doc, "i");
-        fill.style.width = `${r.x !== null && max ? Math.max(6, r.x / max * 100) : 0}%`;
-        bar.append(fill, el(doc, "b", "", r.value.querySelector("b")?.textContent ?? ""));
+        const f = figure2(r);
+        bar.classList.toggle("hour", by === "hour");
+        if (own && r.metric === null) bar.classList.add("none");
+        fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
+        if (f === null || !max) fill.hidden = true;
+        const perLithium = r.value.querySelector("b")?.textContent ?? "";
+        const main2 = el(doc, "b", "", perLithium);
+        if (own) {
+          const perM = by !== "hour" && f !== null && f < 1;
+          main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
+          if (perM) main2.append(el(doc, "em", "", "/1M"));
+          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg2(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+        }
+        bar.append(fill, main2);
+        if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
         const rw = el(doc, "span", "rw");
         rw.append(...rewardChips(r.rewards));
         const pay = el(doc, "span", "pay");
@@ -30209,7 +30241,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         }
         row3.append(n, bar, rw, pay, go);
         const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
-        row3.title = [...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
+        const figures = own ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        row3.title = [...figures, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
         row3.addEventListener("click", (e) => {
           e.preventDefault();
           const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30487,7 +30520,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
           else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
           placed.push(pills);
         }
-        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
+        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
       fitRows(placed);

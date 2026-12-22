@@ -358,6 +358,36 @@ describe('orion page: total and order', () => {
     shown.mockRestore();
   });
 
+  it('draws on the ranking board the figure the cards are ordered by, not always MSU per lithium (#434)', () => {
+    const shown = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as never);
+    const card = (name: string, coords: string, hours: string, rewards: string) => `<div class="scannerResultCard"><div class="scannerResultName">${name}</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">600</div><div class="cell"><a>[${coords}]</a></div><div class="cell">${hours}</div><div class="cell">1</div><div class="cell">3.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="2.000.000"><lithium-icon></lithium-icon>2M</div></div></div>
+      <div class="scannerResultRewardsList">${rewards}</div></div>`;
+    // The first gives more per lithium (×6), the second more per hour of mission (8M in 1h).
+    document.body.innerHTML = `<span id="lithiumAmount">60.000.000</span><div id="scannerResultHolder">${card('Missione Caos', '1:2:5', '4h', METAL('12.000.000'))}${card('Incontro alieno', '1:2:6', '1h', METAL('8.000.000'))}</div>`;
+    const store = new Store(new MemoryStore(), 't-metric');
+    store.set(BOARD_KEY, true);
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const bars = () => [...document.querySelectorAll<HTMLElement>('.fut-or-brow')].map((x) => [x.querySelector('.n')!.firstChild!.textContent, x.querySelector('.bar b')!.textContent, x.querySelector('.bar small')?.textContent ?? '', x.querySelector<HTMLElement>('.bar i')!.style.width]);
+    const sort = (by: string) => {
+      const el = document.querySelector<HTMLSelectElement>('.fut-or-sort select')!;
+      el.value = by;
+      el.dispatchEvent(new Event('change'));
+    };
+    expect(bars()).toEqual([['Missione Caos', '×6', '', '100%'], ['Incontro alieno', '×4', '', '66.6667%']]);
+    sort('hour');
+    expect(bars()).toEqual([['Incontro alieno', '8,0M/h', '×4', '100%'], ['Missione Caos', '3,0M/h', '×6', '37.5%']]);
+    expect(document.querySelector('.fut-or-brow')!.getAttribute('title')).toContain('MSU/h di missione: 8,0M/h\nMSU per litio: ×4');
+    sort('metal');
+    expect(bars().map((x) => x.slice(0, 3))).toEqual([['Missione Caos', '×6', ''], ['Incontro alieno', '×4', '']]);
+    // Nobody gives crystal: no figure, no bar.
+    sort('crystal');
+    expect(bars().map((x) => [x[1], x[3]])).toEqual([['–', '0%'], ['–', '0%']]);
+    shown.mockRestore();
+  });
+
   it('says «1 anomalia», not «1 anomalie», with one mission under way', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
       ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}</div>`;
