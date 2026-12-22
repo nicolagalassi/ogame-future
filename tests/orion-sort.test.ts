@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, FOLD_KEY, IGNORED_KEY, type Rewards } from '../src/engines/orion';
 import { parseSpan, readMissionCard, readRewards, rewardWords } from '../src/data/orion';
 import { watchOrion } from '../src/modules/orion';
@@ -96,6 +96,28 @@ describe('orion page: total and order', () => {
     // 7,28M there, 2,0M for the anomaly: 5,28M left at the end.
     const go = document.querySelector('.fut-or-go')!;
     expect(go.getAttribute('title')).toContain('alla fine restano 5,3M di litio libero');
+  });
+
+  it('keeps the rewards row on one line: with no room the tick says «Puoi lanciarla» alone', () => {
+    const card = `<div class="scannerResultCard"><div class="scannerResultName">Covo dei pirati</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">300</div><div class="cell"><a>[1:2:3]</a></div><div class="cell">2h</div><div class="cell">3</div><div class="cell">20.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="2.000.000"><lithium-icon></lithium-icon>2M</div></div></div>
+      <div class="scannerResultRewards"><div class="scannerResultRewardsList">${METAL('943.352')}</div></div></div>`;
+    const draw = () => {
+      document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${card}</div>`;
+      watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-tight'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+      return document.querySelector('.fut-or-pills')!;
+    };
+    // Room enough: the words stay.
+    expect(draw().classList.contains('fut-or-tight')).toBe(false);
+    expect(document.querySelector('.fut-or-go strong')!.textContent).toBe('Puoi lanciarla');
+    // The figures went under the game's rewards (Nicola, 2026-12-22): the short form, one line again.
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('fut-or-pills') ? 30 : 0; });
+    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+    expect(draw().classList.contains('fut-or-tight')).toBe(true);
+    top.mockRestore();
+    tall.mockRestore();
   });
 
   it('counts each scanner offer once for the rarity, however often the page is drawn', () => {
