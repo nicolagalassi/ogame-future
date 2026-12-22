@@ -17,21 +17,22 @@ import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 
 export const ORION_CSS = `
-/* The balance, as the scanner's cards: the net in green, the yield on its tag, the gain in one coloured bar, then its parts. */
+/* The balance, as the scanner's cards: the net in green, the yield on its tag (grey when the balance is a loss), the gain in one coloured bar, then its parts. */
 .ohero .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .ohero .hero-v { font-size: 42px; }
 .hero-v.pos { color: var(--ok); }
 .ohero .hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-.oyield { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--ok) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 60%, transparent); white-space: nowrap; }
+.oyield { --y: var(--ok); display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--y) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--y) 60%, transparent); white-space: nowrap; }
 .oyield > * { align-self: center; }
-.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--ok); }
+.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--y); }
 .oyield > span:not(.opay) { padding: 0 10px 0 6px; font-size: 11px; }
 .opay { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 11px; color: var(--link); }
-.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--ok) 60%, transparent); }
+.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--y) 60%, transparent); }
 .ohero .opay b { font: 700 17px/1 var(--mono); color: var(--text); }
+.oyield.low { --y: var(--muted); }
 .opill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--hover); white-space: nowrap; }
 .ohero .opill b { font: 700 15px/1 var(--mono); color: var(--text); }
-.oparts { display: grid; grid-template-columns: 1.35fr 1fr 1.35fr; }
+.oparts { display: grid; grid-template-columns: 1.1fr 0.9fr 1.6fr; }
 .oparts .hero-part:first-child { padding-left: 0; border-left: 0; }
 .ochips { display: flex; flex-wrap: wrap; gap: 3px 12px; min-height: 18px; }
 .ochip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -277,13 +278,13 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   const strip = h('p', 'hero-sub');
   const spent = tot.paid - tot.back;
   if (spent) {
-    const tag = h('span', 'oyield');
+    const tag = h('span', `oyield${net < 0 ? ' low' : ''}`);
     if (spent > 0) tag.append(h('b', '', `×${times(tot, locale)}`), ' ', h('span', '', t('orion.unitX')));
     const cell = h('span', 'opay');
     cell.innerHTML = resIconSvg('lithium', 15);
-    cell.append(h('b', '', fmt(spent)));
+    cell.append(h('b', '', spent > 0 ? fmt(spent) : `+${fmt(-spent)}`));
     tag.append(cell);
-    tag.title = `${t('orion.lithiumNet')} ${fmt(spent)} (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`;
+    tag.title = `${t('orion.lithiumNet')} ${sign(spent)} (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`;
     strip.append(tag);
   }
   const count = (n: number, word: string) => {
@@ -315,7 +316,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     part(t('orion.rewardsK'), tot.gain, RES.filter(([k]) => tot.res[k]).map(([k, cls]) => chip(cls, resIconSvg(k, 14), fmt(tot.res[k]), '', t(`msg.res.${k}`)))),
     part(t('orion.shipsGot'), tot.gotMsu, tot.gotN ? [chip('sh', fleet, fmt(tot.gotN), t('orion.shipsN'))] : []),
     part(t('orion.costs'), tot.lostMsu + tot.fuelMsu, [
-      ...(tot.battles || tot.lostN ? [chip('lost', fleet, fmt(tot.lostN), `${t('orion.shipsN')} · ${tot.battles} ${t('orion.battlesN')}`, `${t('orion.lost')}: ${fmt(tot.lostMsu)} MSU`)] : []),
+      ...(tot.battles || tot.lostN ? [chip('lost', fleet, fmt(tot.lostMsu), `${fmt(tot.lostN)} ${t('orion.shipsN')} · ${tot.battles} ${t('orion.battlesN')}`, `${t('orion.lost')} (MSU)`)] : []),
       ...(tot.fuel ? [chip('d', resIconSvg('deuterium', 14), fmt(tot.fuel), locale.startsWith('de') ? t('orion.fuel') : t('orion.fuel').toLowerCase(), `${t('orion.fuel')}: ${fmt(tot.fuelMsu)} MSU`)] : []),
     ], true),
   );
