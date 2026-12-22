@@ -15,7 +15,7 @@ import { formatUnits } from '../../core/format';
 import { estimateResources, storageFill, totals } from '../../engines/resources';
 import { fleetValue } from '../../engines/account';
 import type { PlanState } from '../../engines/planner';
-import { MENU_WIDTH, NATIVE_WIDTH, PLANET_MENU_CSS } from './style';
+import { PLANET_MENU_CSS } from './style';
 import { iconSvg, type IconName as FleetIcon } from '../fleet/icons';
 import { resIconSvg } from '../../core/res-icons';
 import { MISSION_TONES } from '../../core/sheet';
@@ -25,7 +25,7 @@ import type { PlanetMoves } from '../../data/planet-move';
 import { gateClock, type GateTimers } from '../../engines/jumpgate';
 import { CARD_PARTS, isOn, type MenuSettings } from './prefs';
 import { buildCard, closeCard, watchPlanetCards, type CardLine } from './card';
-import { readGameCard, type GameCard } from '../../data/planet-list';
+import { gameCardSource, readGameCard, type GameCard } from '../../data/planet-list';
 
 export type { MenuSettings } from './prefs';
 
@@ -769,10 +769,22 @@ function fitFlights(doc: Document, line: HTMLElement): void {
   }
 }
 
-/** The game's card per link, read once while its text is still on the link and kept for later redraws. */
+/**
+ * The game's card per link: its text kept while it is still on the link (`keepGameCard`, cheap), read into
+ * lines the first time the card opens, then kept for later redraws.
+ */
+const gameSources = new WeakMap<HTMLElement, string>();
 const gameCards = new WeakMap<HTMLElement, GameCard | null>();
+function keepGameCard(link: HTMLElement): void {
+  const raw = gameCardSource(link);
+  if (raw && raw !== gameSources.get(link)) {
+    gameSources.set(link, raw);
+    gameCards.delete(link);
+  }
+}
 function gameCardOf(link: HTMLElement): GameCard | null {
-  if (!gameCards.has(link) || !gameCards.get(link)) gameCards.set(link, readGameCard(link));
+  keepGameCard(link);
+  if (!gameCards.get(link)) gameCards.set(link, readGameCard(link, gameSources.get(link) ?? null));
   return gameCards.get(link) ?? null;
 }
 
@@ -853,7 +865,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     if (showGate) markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : undefined, o);
     // The game's card stays only when the player picked it; Future's card (or none) takes its place.
     // Its text and links are read first, for Future's card.
-    for (const l of [entry.planetLink, entry.moonLink]) if (l) gameCardOf(l);
+    for (const l of [entry.planetLink, entry.moonLink]) if (l) keepGameCard(l);
     setGameTip(entry.planetLink, cardMode === 'game');
     setGameTip(entry.moonLink, cardMode === 'game');
   }

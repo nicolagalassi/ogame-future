@@ -6,13 +6,13 @@ const TONED = Object.keys(MISSION_TONES).map((k) => `.fut-fact[data-mode="${k}"]
 /** Styles for the action bars on the game's fleet page (scoped by fut- class names). */
 export const FLEET_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcaret, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
+.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
 /* The fleet bar speaks the inbox's language: Verdana 11px, tabular numbers, one set of tokens. */
 .fut-fbar, .fut-fmenu {
   ${PAGE_TOKENS} --line: var(--line-strong); --line-soft: ${themed('line-soft')};
   /* The player's board (DESIGN.md): buttons are fields printed on the board, the one in use marked by the pawn's edge. */
   --tile: var(--surface); --tile-hi: var(--hover); --tile-line: var(--line-strong); --ico: var(--txt); --ico-hi: var(--hi);
-  --track: ${themed('faint')}; --knob-on: var(--on-accent); --on-line: var(--accent-line); --on-bg: var(--accent-soft); --field: var(--bg);
+  --track: ${themed('faint')}; --knob-on: var(--on-accent); --field: var(--bg);
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
 }
 .fut-fbar {
@@ -256,7 +256,6 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 /* Fingers: bigger targets, no key letters. */
 @media (pointer: coarse) {
   .fut-fact { height: 52px; }
-  .fut-fcaret { width: 30px; height: 46px; }
   .fut-fact kbd { display: none; }
   .fut-fact:has(kbd) .ico { margin: 0; }
   .fut-ftool { min-width: 44px; height: 44px; }
@@ -353,7 +352,6 @@ export const RULES_CSS = `
 }
 .fut-fbtop { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
 .fut-fsaved { color: var(--ok); font-size: 11px; }
-.fut-moon-ico { margin-right: 4px; vertical-align: -1px; color: var(--muted); }
 .fut-fback { display: inline-flex; align-items: center; gap: 6px; }
 .fut-fbtn {
   height: 28px; padding: 0 12px; border-radius: calc(7px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface);
@@ -395,7 +393,6 @@ export const RULES_CSS = `
   height: 26px; padding: 0 6px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 12px ${themed('body')};
 }
 .fut-ffield input:focus, .fut-ffield select:focus { outline: none; border-color: var(--accent); }
-.fut-fcheck { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; align-self: end; min-height: 26px; }
 .fut-freserve { margin-top: 6px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .fut-freserve[open] { padding-bottom: 10px; }
 .fut-frulebody { padding: 0 12px; }

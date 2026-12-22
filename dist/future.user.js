@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.30.1
+// @version      1.35.11
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -328,8 +328,8 @@
   function isoDurationMs(value) {
     const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value.trim());
     if (!m) return null;
-    const [w = 0, d = 0, h8 = 0, min = 0, s = 0] = m.slice(1).map((x) => Number(x ?? 0));
-    return ((((w * 7 + d) * 24 + h8) * 60 + min) * 60 + s) * 1e3;
+    const [w = 0, d = 0, h5 = 0, min = 0, s = 0] = m.slice(1).map((x) => Number(x ?? 0));
+    return ((((w * 7 + d) * 24 + h5) * 60 + min) * 60 + s) * 1e3;
   }
   var LAB = 31;
   var IRN = 123;
@@ -383,6 +383,8 @@
     [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
   var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
+  var DEVICE_SYNC_BASE = "https://future-sync.ovalue.net/v1/";
+  var DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
   function redactUrl(url) {
     return url.replace(/([?&]team_?key=)[^&#]*/gi, "$1***");
   }
@@ -412,6 +414,7 @@
       });
     });
   }
+  var GAME_CALL_WAIT = 2e4;
   var NetworkGuard = class {
     constructor(fetchImpl, gameOrigin, now = () => Date.now(), crossSite) {
       this.fetchImpl = fetchImpl;
@@ -419,8 +422,12 @@
       this.now = now;
       this.crossSite = crossSite;
       this.pageLoadOpen = true;
+      /** The device sync started by this page load and still under way (openSyncPass). */
+      this.syncPass = false;
       this.log = [];
       this.sessionQueue = Promise.resolve();
+      /** How long a call to the game may take (GAME_CALL_WAIT; shorter in tests). */
+      this.gameWait = GAME_CALL_WAIT;
     }
     /** Whether OStats Sync can be reached here (not in the browser extension). */
     get canReachOstatsSync() {
@@ -432,6 +439,20 @@
     }
     get isPageLoadOpen() {
       return this.pageLoadOpen;
+    }
+    /**
+     * The device sync this page load starts, let finish after the page is drawn: only its own calls to Future's
+     * sync server (never the game's, which would show activity), only while it runs, at most one per page.
+     * Opened while the page loads; the returned function ends it.
+     * COMPLIANCE (AGENTS.md §4): triggered by the page load, once, never by a timer or a loop; the sync server is
+     * not the game, so no activity reaches the galaxy view.
+     */
+    openSyncPass() {
+      if (!this.pageLoadOpen || this.syncPass) throw new GuardError("Sync pass refused: only one, and only while the page loads.");
+      this.syncPass = true;
+      return () => {
+        this.syncPass = false;
+      };
     }
     async request(url, reason, init = {}) {
       const refusal = this.check(url, reason, init.method ?? "GET");
@@ -446,20 +467,26 @@
       if (this.isOstatsSync(url)) return this.crossSite(url, { ...init, credentials: "omit" });
       if (!isGame) return send2();
       const run = this.sessionQueue.then(async () => {
-        const res = await send2();
+        const res = await this.fetchImpl(url, {
+          ...init,
+          credentials: "include",
+          headers: { "X-Requested-With": "XMLHttpRequest", ...init.headers ?? {} },
+          signal: init.signal ?? AbortSignal.timeout(this.gameWait)
+        });
         return new Response(await res.text(), { status: res.status, statusText: res.statusText, headers: res.headers });
       });
       this.sessionQueue = run.catch(() => void 0);
       return run;
     }
     check(url, reason, method = "GET") {
-      if (reason === "page-load" && !this.pageLoadOpen) {
+      if (reason === "page-load" && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
         return "Background call refused: the page has finished loading (AGENTS.md §4).";
       }
       if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url)) {
         return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
       }
       if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
+      if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
       if (this.isOutside(url) && !this.isPtre(url)) {
         return "Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).";
       }
@@ -489,6 +516,17 @@
       }
       if (!this.crossSite) return "Call refused: OStats Sync needs the userscript manager's cross-site request (not in the extension).";
       return null;
+    }
+    /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
+    checkDeviceSync(url, reason, method) {
+      const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+      if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === "page-load" || reason === "user-sync" ? null : "Call refused: the device sync goes while the page loads or on the player's click.";
+      if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === "user-sync" ? null : "Call refused: a vault is deleted only on the player's click.";
+      return `Call refused: ${call} is not a call of Future's sync server.`;
+    }
+    isDeviceSync(url) {
+      const u = new URL(url, this.gameOrigin);
+      return `${u.origin}${u.pathname}`.startsWith(DEVICE_SYNC_BASE);
     }
     isOstatsSync(url) {
       const u = new URL(url, this.gameOrigin);
@@ -750,7 +788,7 @@
           failed = `HTTP ${r.status}`;
           continue;
         }
-        out = !out ? one : { hours: out.hours.map((h8, i) => ({ active: h8.active + one.hours[i].active, seen: h8.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
+        out = !out ? one : { hours: out.hours.map((h5, i) => ({ active: h5.active + one.hours[i].active, seen: h5.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
       }
       return { hours: out, message: out ? "" : failed };
     } catch {
@@ -758,10 +796,10 @@
     }
   }
   function units(kind, value, list) {
-    const hidden = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
-    if (value < 0) return { [hidden]: true };
-    if (list) return { [kind]: list, [hidden]: false };
-    return value === 0 ? { [kind]: {}, [hidden]: false } : {};
+    const hidden2 = kind === "fleet" ? "hidden_fleet" : "hidden_defense";
+    if (value < 0) return { [hidden2]: true };
+    if (list) return { [kind]: list, [hidden2]: false };
+    return value === 0 ? { [kind]: {}, [hidden2]: false } : {};
   }
   function spyEvent(universe, e) {
     const res = e.res.metal + e.res.crystal + e.res.deuterium;
@@ -1017,20 +1055,20 @@
   }
   function listenForErrors(win2, self) {
     if (!self || self.startsWith(win2.location.origin)) return;
-    const ours = (error, file = "") => file === self || error instanceof Error && !!error.stack?.split("\n").some((l) => frameFile(l) === self);
+    const ours2 = (error, file = "") => file === self || error instanceof Error && !!error.stack?.split("\n").some((l) => frameFile(l) === self);
     win2.addEventListener("error", (e) => {
-      if (ours(e.error, e.filename)) recordError("page", e.error ?? e.message);
+      if (ours2(e.error, e.filename)) recordError("page", e.error ?? e.message);
     });
     win2.addEventListener("unhandledrejection", (e) => {
-      if (ours(e.reason)) recordError("page", e.reason);
+      if (ours2(e.reason)) recordError("page", e.reason);
     });
   }
 
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token"];
-  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`));
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
+  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:") || key2.startsWith("future:sync.dirty:");
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
   function exportBackup(kv, now) {
     const data = {};
@@ -1066,6 +1104,422 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
     return Object.keys(file.data).length;
+  }
+
+  // src/core/sheet.ts
+  var THEME_COLORS = {
+    bg: "#0F141B",
+    surface: "#1A2230",
+    raised: "#151C26",
+    band: "#152036",
+    "band-2": "#1C2940",
+    "band-hover": "#29395A",
+    line: "#263142",
+    "line-soft": "#1D2531",
+    faint: "#4A5566",
+    "line-strong": "#33415A",
+    "line-hover": "#56657C",
+    "accent-line": "#8A7420",
+    hover: "#212B3A",
+    text: "#ECE6D6",
+    "text-2": "#D2CCBE",
+    label: "#A9B2BE",
+    muted: "#9AA3AE",
+    quiet: "#8A95A3",
+    "on-band": "#D3DAE4",
+    accent: "#F2D04A",
+    "accent-hi": "#F7DF7A",
+    "on-accent": "#1A1606",
+    "accent-soft": "#2A2614",
+    link: "#8FB4D8",
+    selection: "#5A4E1A",
+    ok: "#7BC47F",
+    warn: "#F08A3C",
+    bad: "#EF6A60",
+    shade: "#000000",
+    glare: "#FFFFFF",
+    signal: "#4FD1E8",
+    amber: "#F5B547",
+    tile: "#7896B4",
+    veil: "#0D1522",
+    "page-fill": "#0A0F14",
+    chip: "#1A2733"
+  };
+  var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
+  var THEME_KNOBS = {
+    scrim: "rgba(4,6,10,0.74)",
+    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6)",
+    round: "1",
+    "zone-radius": "0",
+    "zone-outline": "none",
+    "zone-shadow": "none",
+    "panel-outline": "none",
+    "tab-mark": "3px",
+    "act-fill": "var(--accent)",
+    "act-text": "var(--on-accent)",
+    "act-fill-hover": "var(--accent-hi)",
+    display: DISPLAY_FACE,
+    heading: DISPLAY_FACE,
+    "panel-fill": "var(--raised)",
+    "panel-blur": "none",
+    "scrim-blur": "none",
+    "band-fill": "var(--band)",
+    "zone-fill": "var(--surface)",
+    "heading-glow": "none",
+    "heading-mark": "none",
+    "act-shadow": "none",
+    "page-heading": "inherit",
+    "tabs-pad": "0 14px",
+    "tab-gap": "2px",
+    "tab-radius": "calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0",
+    "tab-fill": "var(--band-2)",
+    "tab-fill-on": "var(--raised)",
+    "tab-shadow-on": "0 0 transparent",
+    "row-fill": "var(--raised)",
+    "row-line": "var(--line)",
+    "row-shadow": "none",
+    // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
+    "body-fill-on": "color-mix(in srgb, var(--accent) 26%, transparent)",
+    "body-ring-on": "inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)",
+    body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    "display-weight": "600",
+    "display-stretch": "condensed",
+    "display-case": "revert",
+    "display-tracking": "revert"
+  };
+  var THEME_DEFAULTS = { ...THEME_COLORS, ...THEME_KNOBS };
+  var themed = (name) => `var(--fut-t-${name}, ${THEME_DEFAULTS[name]})`;
+  var tint = (name, pct) => `color-mix(in srgb, ${themed(name)} ${pct}%, transparent)`;
+  var tokens = (...names) => names.map((k) => `--${k}: ${themed(k)};`).join(" ");
+  var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
+  var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
+  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", danger: "#F5B547", friend: "#7FB8FF", ptre: "#3FC9A0", ostats: "#E5975C" };
+  var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
+  var OUTCOME_COLORS = {
+    resource: "#4FD1E8",
+    darkmatter: "#B58CDB",
+    ship: "#4FE0B0",
+    nothing: "#8A9BB0",
+    trader: "#A8C060",
+    item: "#E6D3A0",
+    blackhole: "#A33A4A",
+    early: "#7FA7FF",
+    late: "#C98B95",
+    pirate: "#F0855A",
+    alien: "#E0566E",
+    artefact: "#D4A93A",
+    lifeform: "#E07BC8",
+    unknown: "#5B6B80"
+  };
+  var RARITY_COLORS = ["#B57BFF", "#4AA3FF", "#8A9BB0"];
+  var CHART_COLORS = { up: "#3987E5", down: "#E66767", ships: "#2E9E7E" };
+  var MIX_COLORS = { metal: "var(--m)", crystal: "var(--c)", deuterium: "var(--d)", ships: CHART_COLORS.ships };
+  var SCORE_COLORS = { total: "#F5B547", economy: "#7FB8FF", research: "#4FE0B0", lifeform: "#E58CDB", military: "#FF7A7A", ships: "#C9D4E2" };
+  var HIGHLIGHT_COLORS = { yellow: "#E8C547", orange: "#F0973F", red: "#EF6B5E", green: "#4FC77A", blue: "#4AA3FF", purple: "#B57BFF" };
+  var STATE_COLORS = { accent: themed("accent"), ok: themed("ok"), warn: themed("warn"), bad: themed("bad") };
+  var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF", transport: "#9DB85A", deploy: "#3CB38C", last: "#F0973F" };
+  var GAME_MISSION_TONES = {
+    1: "#EF5F5F",
+    2: "#EF5F5F",
+    3: MISSION_TONES.transport,
+    4: MISSION_TONES.deploy,
+    5: "#E08A4A",
+    6: "#C3A8F5",
+    7: "#5AE8EA",
+    8: "#3FCF6E",
+    9: "#FF6A4D",
+    10: "#97B0C3",
+    14: "#E86FC0",
+    15: MISSION_TONES.expedition,
+    16: MISSION_TONES.fleetsave,
+    17: "#7EACB5",
+    18: "#7EACB5"
+  };
+  var NEWS_TONES = { new: STATE_COLORS.ok, better: MISSION_TONES.expedition, fix: MISSION_TONES.fleetsave };
+  var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
+  var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
+  --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
+  var SURFACE_TOKENS = tokens("bg", "surface", "raised", "band", "band-2");
+  var LINE_TOKENS = tokens("line", "line-soft", "faint");
+  var STRONG_LINE = tokens("line-strong", "line-hover", "accent-line", "hover");
+  var TEXT_TOKENS = `${tokens("text", "text-2", "label", "muted", "quiet", "on-band")}
+  ${tokens("accent-hi", "on-accent", "link")}
+  --q-building: #FF8200; --q-research: #32FB2F; --q-ship: #FFEB00; --q-lfbuilding: #FF79BD; --q-lfresearch: #42AFFF;
+  --m: ${RES_COLORS.metal}; --c: ${RES_COLORS.crystal}; --d: ${RES_COLORS.deuterium}; --dm: ${RES_COLORS.darkMatter};
+  --fresh: ${AGE_COLORS.fresh}; --warm: ${AGE_COLORS.warm}; --old: ${AGE_COLORS.old};
+  --accent: ${STATE_COLORS.accent}; ${tokens("accent-soft")} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  ${tokens("display", "heading", "body")}`;
+  var WINDOW_TOKENS = `${SURFACE_TOKENS} ${LINE_TOKENS} ${STRONG_LINE}
+  ${TEXT_TOKENS}`;
+  var WINDOW_TOKENS_NO_LINES = `${SURFACE_TOKENS} ${STRONG_LINE}
+  ${TEXT_TOKENS}`;
+  var WINDOW_SHEET = `
+:host {
+  all: initial;
+  ${WINDOW_TOKENS}
+  --mono: var(--display);
+  --panel-w: 860px;
+}
+* { box-sizing: border-box; }
+.backdrop {
+  position: fixed; inset: 0; z-index: 1000001; display: flex; justify-content: center; align-items: flex-start;
+  padding: 40px 16px; background: ${themed("scrim")}; backdrop-filter: ${themed("scrim-blur")}; overflow-y: auto;
+  font: 13px/1.4 var(--body); color: var(--text-2);
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -moz-text-size-adjust: none;
+}
+@media (pointer: coarse) {
+  .backdrop[style*="scale"] { padding: 0; align-items: flex-start; overscroll-behavior: contain; }
+  .backdrop[style*="scale"] .panel { width: 100%; min-height: 100%; border-radius: 0; overflow: visible; }
+  .backdrop[style*="scale"] .head { position: sticky; top: 0; z-index: 5; }
+  .backdrop[style*="scale"] .head { flex-wrap: wrap; row-gap: 2px; }
+  .backdrop[style*="scale"] .head .titles { display: contents; }
+  .backdrop[style*="scale"] .head h2 { flex: 1 1 0; min-width: 0; }
+  .backdrop[style*="scale"] .head .sub { order: 4; flex: 1 0 100%; margin: 0; }
+  .backdrop[style*="scale"] .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .backdrop[style*="scale"] .tab { flex: none; height: 40px; }
+  .backdrop[style*="scale"] .close { width: 44px; height: 44px; }
+}
+.panel {
+  width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
+  outline: ${themed("panel-outline")}; outline-offset: -1px;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; backdrop-filter: ${themed("panel-blur")}; box-shadow: ${themed("shadow-panel")}; overflow: hidden;
+  animation: fut-panel-in 200ms var(--ease-out);
+  container-type: inline-size;
+}
+.panel > :not(.head):not(.tabs) { margin-left: 14px; margin-right: 14px; }
+.backdrop { animation: fut-fade-in 160ms var(--ease-out); }
+@keyframes fut-panel-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
+@keyframes fut-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .panel { animation-name: fut-fade-in; } }
+.backdrop.again, .backdrop.again .panel { animation: none; }
+.head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: ${themed("band-fill")}; }
+.head + .tabs { margin-top: -10px; }
+.titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
+h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--heading); color: var(--text); }
+h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--heading); color: var(--text); }
+h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--heading); color: var(--text-2); }
+h2, h3, h4, .tab, .act { text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; }
+h2, h3, h4, .kpi .value { text-shadow: ${themed("heading-glow")}; }
+h3::before { content: ${themed("heading-mark")}; color: var(--accent); }
+.sub { color: var(--on-band); font-size: 12px; }
+.close {
+  flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: none; color: var(--on-band); line-height: 1; cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .close:hover { background: var(--band-2); color: var(--text); } }
+.head .help + .close { margin-left: -8px; }
+.mono { font-family: var(--mono); }
+.m { color: var(--m); } .c { color: var(--c); } .d { color: var(--d); } .dm { color: var(--dm); }
+.neg { color: var(--bad); } .pos { color: var(--ok); }
+
+.tabs { display: flex; flex-wrap: wrap; gap: ${themed("tab-gap")}; padding: ${themed("tabs-pad")}; background: ${themed("band-fill")}; }
+.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: ${themed("tab-radius")}; background: ${themed("tab-fill")}; color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
+.tab:hover { color: var(--text); background: ${themed("band-hover")}; }
+.tab[aria-pressed="true"] { background: ${themed("tab-fill-on")}; color: var(--text); box-shadow: inset 0 ${themed("tab-mark")} 0 var(--accent), ${themed("tab-shadow-on")}; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed("zone-fill")}; }
+.kpi .label { color: var(--label); font-size: 12px; }
+.kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .note { color: var(--muted); font-size: 12px; }
+.kpi.accent .value { color: var(--text); }
+.kpi.warn .value { color: var(--warn); }
+
+.card { padding: 12px 14px; background: ${themed("zone-fill")}; min-width: 0; }
+.sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
+.sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
+input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(--accent); }
+input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
+.hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed("zone-fill")}; }
+.card, .kpi, .empty { border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
+
+.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("act-fill")}; color: ${themed("act-text")}; box-shadow: ${themed("act-shadow")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
+.act:hover { background: ${themed("act-fill-hover")}; border-color: var(--accent-hi); }
+.act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .act.ghost:hover { border-color: var(--line-hover); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); } }
+.act:disabled { border-color: var(--line); background: none; color: var(--quiet); text-decoration: line-through; cursor: default; }
+.act, .tab, .close, .seg button { transition: transform 140ms var(--ease-out); }
+.act:active, .tab:active, .close:active, .seg button:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .act:active, .tab:active, .close:active, .seg button:active { transform: none; } }
+input.sw { position: absolute; opacity: 0; pointer-events: none; }
+input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bpick { position: relative; display: inline-block; }
+.bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
+.bpick-btn b { font-weight: 600; }
+.bpick-btn b.none { font-weight: 400; color: var(--muted); }
+.bpick-btn small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
+@media (hover: hover) and (pointer: fine) { .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); } }
+.bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+.bmenu[hidden] { display: none; }
+.bmenu.left { left: 0; right: auto; }
+.bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
+.bmenu button.clear { grid-column: 1 / -1; color: var(--muted); }
+.bmenu button small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
+.bmenu button.moon { justify-content: center; padding: 0; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .bmenu button:hover { background: var(--hover); color: var(--text); } }
+.bmenu button.on { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
+.bmenu button.moon.on { color: var(--accent); }
+.bmenu button:disabled { background: none; color: var(--faint); cursor: default; }
+
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.backdrop { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
+.scroll, .table-wrap { scrollbar-color: var(--muted) var(--raised); }
+::selection { background: ${themed("selection")}; color: var(--text); }
+.num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
+`;
+
+  // src/core/viewport.ts
+  var ZOOMED_OUT = 0.95;
+  var PHONE_TEXT = 1.15;
+  function placeOnViewport(el4, vv, fit) {
+    const s = vv.scale || 1;
+    if (fit === "bottom") {
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+      return;
+    }
+    if (fit === "top") {
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+      return;
+    }
+    if (s >= ZOOMED_OUT) {
+      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
+      return;
+    }
+    Object.assign(el4.style, {
+      inset: "auto",
+      left: `${vv.offsetLeft}px`,
+      top: `${vv.offsetTop}px`,
+      width: `${vv.width * s / PHONE_TEXT}px`,
+      height: `${vv.height * s / PHONE_TEXT}px`,
+      transformOrigin: "0 0",
+      transform: `scale(${PHONE_TEXT / s})`
+    });
+  }
+  function followViewport(doc, el4, fit) {
+    const vv = doc.defaultView?.visualViewport;
+    if (!vv) {
+      if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
+      if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
+      return;
+    }
+    const place3 = () => {
+      if (!el4.isConnected) {
+        vv.removeEventListener("resize", place3);
+        vv.removeEventListener("scroll", place3);
+        return;
+      }
+      placeOnViewport(el4, vv, fit);
+    };
+    placeOnViewport(el4, vv, fit);
+    vv.addEventListener("resize", place3);
+    vv.addEventListener("scroll", place3);
+  }
+  function revealActiveTabs(root) {
+    for (const strip of root.querySelectorAll(".tabs")) {
+      if (strip.scrollWidth <= strip.clientWidth) continue;
+      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
+      if (!tab2) continue;
+      const s = strip.getBoundingClientRect();
+      const r = tab2.getBoundingClientRect();
+      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
+      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
+      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
+    }
+  }
+
+  // src/core/tap-tip.ts
+  var TAP_TIP_ID = "fut-taptip";
+  var ours = (n) => {
+    const root = n.getRootNode();
+    if (root instanceof ShadowRoot && root.host.id.startsWith("fut")) return true;
+    return n.id.startsWith("fut") || [...n.classList].some((c) => c.startsWith("fut-"));
+  };
+  var ACTS = "a, button, input, select, textarea, label, summary, [role=button], [role=tab], [contenteditable]";
+  function tipTarget(path) {
+    for (const n of path) {
+      if (!(n instanceof Element)) continue;
+      if (n.matches(ACTS)) return null;
+      const view2 = n.ownerDocument.defaultView;
+      if (view2 && view2.getComputedStyle(n).cursor === "pointer") return null;
+      if (n.getAttribute("title")) return ours(n) ? n : null;
+    }
+    return null;
+  }
+  function watchTapTips(doc) {
+    const view2 = doc.defaultView;
+    if (!view2?.matchMedia("(pointer: coarse)").matches) return () => void 0;
+    let owner = null;
+    const hide = () => {
+      doc.getElementById(TAP_TIP_ID)?.remove();
+      owner = null;
+    };
+    const onTap = (e) => {
+      const at = tipTarget(e.composedPath());
+      const again = at !== null && at === owner;
+      hide();
+      if (!at || again) return;
+      owner = at;
+      const vv = view2.visualViewport;
+      const s = vv?.scale || 1;
+      const k = s < ZOOMED_OUT ? PHONE_TEXT / s : 1;
+      const area = { left: vv?.offsetLeft ?? 0, top: vv?.offsetTop ?? 0, width: vv?.width ?? view2.innerWidth, height: vv?.height ?? view2.innerHeight };
+      const margin = 8 / s;
+      const tip = doc.createElement("div");
+      tip.id = TAP_TIP_ID;
+      tip.setAttribute("aria-hidden", "true");
+      tip.textContent = at.getAttribute("title");
+      tip.style.cssText = [
+        "position:fixed",
+        "left:0",
+        "top:0",
+        "width:max-content",
+        `max-width:${Math.min(320, (area.width - 2 * margin) / k)}px`,
+        "z-index:2147483646",
+        "box-sizing:border-box",
+        "padding:8px 12px",
+        "white-space:pre-line",
+        "pointer-events:none",
+        `background:${themed("raised")}`,
+        `color:${themed("text")}`,
+        `border:1px solid ${themed("line-strong")}`,
+        "border-radius:calc(6px * var(--fut-t-round, 1))",
+        `box-shadow:${themed("shadow-panel")}`,
+        `font:13px/1.4 ${themed("body")}`,
+        "transform-origin:0 0",
+        `transform:scale(${k})`
+      ].join(";");
+      doc.body.append(tip);
+      const box = at.getBoundingClientRect();
+      const w = tip.offsetWidth * k;
+      const h5 = tip.offsetHeight * k;
+      const gap = 6 / s;
+      const below = box.bottom + gap + h5 <= area.top + area.height - margin;
+      const left = Math.max(area.left + margin, Math.min(box.left + box.width / 2 - w / 2, area.left + area.width - w - margin));
+      tip.style.left = `${left}px`;
+      tip.style.top = `${below ? box.bottom + gap : Math.max(area.top + margin, box.top - gap - h5)}px`;
+      const still = view2.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const from = still ? `scale(${k})` : `translateY(${(below ? -4 : 4) / s}px) scale(${k})`;
+      tip.animate?.([{ opacity: 0, transform: from }, { opacity: 1, transform: `scale(${k})` }], { duration: 140, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    };
+    doc.addEventListener("click", onTap, true);
+    view2.addEventListener("scroll", hide, { capture: true, passive: true });
+    view2.visualViewport?.addEventListener("resize", hide);
+    view2.visualViewport?.addEventListener("scroll", hide);
+    return () => {
+      hide();
+      doc.removeEventListener("click", onTap, true);
+      view2.removeEventListener("scroll", hide, { capture: true });
+      view2.visualViewport?.removeEventListener("resize", hide);
+      view2.visualViewport?.removeEventListener("scroll", hide);
+    };
   }
 
   // src/engines/expeditions.ts
@@ -1301,7 +1755,7 @@
       if (e.kind === "raid" || dayStart(e.at) !== day) continue;
       lists[new Date(e.at).getHours()].push(e);
     }
-    return lists.map((list, h8) => ({ start: new Date(day).setHours(h8, 0, 0, 0), stats: periodStats(list) }));
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
   }
   function daySeries(entries, last2, n) {
     const starts = [];
@@ -1317,7 +1771,7 @@
   function raidHours(entries, day) {
     const lists = Array.from({ length: 24 }, () => []);
     for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
-    return lists.map((list, h8) => ({ start: new Date(day).setHours(h8, 0, 0, 0), stats: raidStats(list) }));
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
   }
   function raidDays(entries, last2, n) {
     const starts = [];
@@ -1603,10 +2057,10 @@
     }
     return out;
   }
-  function dueList(records, now) {
-    return records.map((r) => ({ h: Math.max(0, (r.endAt - now) / HOUR), net: (r.cost || 0) - (r.lithium || 0), record: r })).sort((a, b) => a.h - b.h);
+  function dueList(records2, now) {
+    return records2.map((r) => ({ h: Math.max(0, (r.endAt - now) / HOUR), net: (r.cost || 0) - (r.lithium || 0), record: r })).sort((a, b) => a.h - b.h);
   }
-  function poolAt(l, due, h8) {
+  function poolAt(l, due, h5) {
     let pool = l.now;
     let t = 0;
     const run = (to) => {
@@ -1615,17 +2069,17 @@
       t = Math.max(t, to);
     };
     for (const d of due) {
-      if (d.h > h8) break;
+      if (d.h > h5) break;
       run(d.h);
       pool -= d.net;
     }
-    run(h8);
+    run(h5);
     return pool;
   }
-  function launchPlan(card, hours, waves, l, records, ownCoords, now) {
+  function launchPlan(card, hours, waves, l, records2, ownCoords, now) {
     if (!(hours > 0) || !(waves > 0) || !card.cost) return null;
-    const due = dueList(records.filter((r) => r.coords !== ownCoords), now);
-    const freeAt = (h8) => Math.min(poolAt(l, due, h8), ...due.filter((d) => d.h > h8).map((d) => poolAt(l, due, d.h) + card.lithium));
+    const due = dueList(records2.filter((r) => r.coords !== ownCoords), now);
+    const freeAt = (h5) => Math.min(poolAt(l, due, h5), ...due.filter((d) => d.h > h5).map((d) => poolAt(l, due, d.h) + card.lithium));
     const free = freeAt(hours);
     const covered = Math.max(0, Math.min(waves, Math.floor(free / (card.cost / waves))));
     let wait = 0;
@@ -1650,13 +2104,13 @@
     }
     return { free, covered, waves, due: due.map((d) => d.record), reserved: Math.max(0, poolAt(l, [], hours) - free), msu: card.msu * covered / waves, wait };
   }
-  function scansPossible(l, records, scanCost2, now) {
+  function scansPossible(l, records2, scanCost2, now) {
     if (!scanCost2) return null;
-    const free = freeLithium(l, records, now);
+    const free = freeLithium(l, records2, now);
     return { cost: scanCost2, free, count: Math.max(0, Math.floor(free / scanCost2)) };
   }
-  function freeLithium(l, records, now) {
-    const due = dueList(records, now);
+  function freeLithium(l, records2, now) {
+    const due = dueList(records2, now);
     return Math.min(poolAt(l, due, 0), ...due.map((d) => poolAt(l, due, d.h)));
   }
   var emptyArchive = () => ({ entries: {}, fuel: [], battles: {}, rewards: {} });
@@ -1778,7 +2232,8 @@
     if (!(r.metal + r.crystal + r.deuterium + r.lithium) && !Object.keys(r.ships).length && !r.other.length) return null;
     return { ...archive, rewards: { ...archive.rewards, [id]: r } };
   }
-  var PAIR_WINDOW = 15 * 6e4;
+  var PAIR_WINDOW = 6 * HOUR;
+  var PAIR_EARLY = 2 * 6e4;
   function reportEntry(located, r, now) {
     return matchEntry(located, r.coords, r.at, now)?.id ?? "";
   }
@@ -1831,7 +2286,7 @@
     const used = /* @__PURE__ */ new Set();
     const out = e.collections.filter((c) => !c.note);
     for (const r of [...reports].sort((a, b) => a.at - b.at)) {
-      const note = notes2.filter((c) => !used.has(c) && Math.abs(c.at - r.at) <= PAIR_WINDOW).sort((a, b) => Math.abs(a.at - r.at) - Math.abs(b.at - r.at))[0];
+      const note = notes2.filter((c) => !used.has(c) && c.at <= r.at + PAIR_EARLY && r.at - c.at <= PAIR_WINDOW).sort((a, b) => a.at - b.at)[0];
       if (note) used.add(note);
       const got = { metal: r.metal, crystal: r.crystal, deuterium: r.deuterium };
       out.push({ at: r.at, wave: note?.wave ?? 0, waves: note?.waves ?? 0, cost: note?.cost ?? 0, lithium: r.lithium || note?.lithium || 0, ...got, other: r.other, ships: r.ships });
@@ -2006,16 +2461,24 @@
   }
   function paidRates(archive, now) {
     var _a;
-    const sum = {};
+    const ks = {};
     for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-      const x = sum[_a = multKey(e.name, e.mode)] ?? (sum[_a] = { v: 0, c: 0, n: 0 });
-      x.v += msu(ev.c) + unitsMsu(ev.c.ships);
-      x.c += ev.c.cost * waveBonus(e.waves);
-      x.n++;
+      (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
     }
-    return Object.fromEntries(Object.entries(sum).map(([key2, x]) => [key2, { k: x.v / x.c, n: x.n }]));
+    return Object.fromEntries(Object.entries(ks).map(([key2, x]) => [key2, { k: median(x), n: x.length }]));
+  }
+  var median = (xs) => {
+    const s = [...xs].sort((a, b) => a - b);
+    const mid = s.length >> 1;
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  };
+  var TRUST_CLAIMS = 3;
+  function trustedMults(mults, rates) {
+    const out = { ...mults };
+    for (const [key2, r] of Object.entries(rates)) if (r.n >= TRUST_CLAIMS && r.k > (out[key2] ?? 0)) out[key2] = r.k;
+    return out;
   }
   function fromWaves(now, nowCost, wholeCost, shipOf) {
     if (!nowCost) return null;
@@ -2038,6 +2501,8 @@
   var shipsFor = (capacity, perShip) => perShip > 0 ? Math.ceil(capacity / perShip) : 0;
   var SORT_KEY = "orion.sort";
   var FOLD_KEY = "orion.folded";
+  var shareTier = (share) => share >= 0.75 ? "top" : share >= 0.5 ? "good" : share >= 0.3 ? "fair" : "poor";
+  var BOARD_KEY = "orion.board";
   var SORTS = ["lithium", "hour", "rarity", "metal", "crystal", "deuterium", "ships", "artifacts", "experience"];
   var sortOf = (v) => SORTS.includes(v) ? v : "lithium";
   var amountOf = (r, k) => k === "metal" || k === "crystal" || k === "deuterium" ? r[k] : spanMid(r[k]);
@@ -2076,20 +2541,25 @@
     for (const [id, e] of Object.entries(j)) {
       if (id.startsWith("ogl-") || !isMap(e) || e.kind === "raid" || !isTime(e.at)) continue;
       const day = dayStart(e.at);
-      out.set(day, [...out.get(day) ?? [], id]);
+      const list = out.get(day);
+      if (list) list.push(id);
+      else out.set(day, [id]);
     }
     return out;
   };
   function mergeJournal(mine, theirs) {
-    const all2 = { ...theirs, ...mine };
-    const own = ownByDay(all2);
-    const holds = (side) => (id) => !!side[id];
-    const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
-    const next = { ...all2 };
-    for (const [id, e] of Object.entries(all2)) {
-      if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
-      const reports = own.get(dayStart(e.at));
-      if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+    const next = { ...theirs, ...mine };
+    const summaries = Object.keys(next).filter(summaryOf);
+    if (summaries.length) {
+      const own = ownByDay(next);
+      const holds = (side) => (id) => !!side[id];
+      const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
+      for (const id of summaries) {
+        const e = next[id];
+        if (!isMap(e) || !isTime(e.at)) continue;
+        const reports = own.get(dayStart(e.at));
+        if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+      }
     }
     for (const [id, e] of Object.entries(theirs)) {
       const kept = next[id];
@@ -2172,6 +2642,1692 @@
   function mergeStored(key2, mine, theirs) {
     const merge = MERGERS[STORED.exec(key2)?.[1] ?? ""];
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
+  }
+
+  // src/engines/sync-plan.ts
+  var DELETED = "-";
+  var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  var DEVICE_ONLY = /* @__PURE__ */ new Set([
+    "errors",
+    "theme",
+    "keys.touch",
+    "remind.desktop",
+    "settings.tab",
+    "msg.foreignAt",
+    "account.snapshot",
+    "account.score",
+    "bodies.visitedAt",
+    "fleet.events",
+    "fleet.inFlight",
+    "fleet.travel",
+    "fleet.expeditionMax",
+    "galaxy.players",
+    "hs.ranks",
+    "importexport",
+    "items.active",
+    "jumpgate.ready",
+    "lf.bonuses",
+    "lf.levels",
+    "lf.slots",
+    "lf.locked",
+    "planetMoves",
+    "positions",
+    "queues",
+    "satEnergy",
+    "server.data",
+    "ships.info",
+    "tech.icons",
+    "tech.names",
+    "tech.seen",
+    "universe.players",
+    "universe.ranks",
+    "spy.board"
+  ]);
+  var DEVICE_PREFIXES = ["ptre.", "ostatsSync.", "ostats.", "sync."];
+  var STORED2 = /^future:[^:]+:\d+:(.+)$/;
+  var shortName = (name) => STORED2.exec(name)?.[1] ?? name.slice("future:".length);
+  var ACCOUNTS_KEY = "future:synced.accounts";
+  var ACCOUNT_NAMES_KEY = "future:synced.names";
+  var ACCOUNT = /^future:([^:]+:\d+):/;
+  var accountOf = (name) => ACCOUNT.exec(name)?.[1] ?? null;
+  var loadAccounts = (value) => isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on]) => typeof on === "boolean")) : {};
+  function isSynced(name, accounts) {
+    if (!name.startsWith("future:")) return false;
+    const short = shortName(name);
+    if (DEVICE_ONLY.has(short) || DEVICE_PREFIXES.some((p) => short.startsWith(p))) return false;
+    const account = accounts && accountOf(name);
+    return !account || accounts[account] === true;
+  }
+  var baseFor = (base3, accounts) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts)));
+  var memo = null;
+  var memoUsers = 0;
+  function memoHashes(on) {
+    memoUsers = Math.max(0, memoUsers + (on ? 1 : -1));
+    if (!memoUsers) memo = null;
+    else memo ?? (memo = /* @__PURE__ */ new WeakMap());
+  }
+  function hashOf(value) {
+    if (value === void 0 || value === null) return DELETED;
+    const known = memo && typeof value === "object" ? memo.get(value) : void 0;
+    if (known) return known;
+    const h5 = hashText(JSON.stringify(value));
+    if (memo && typeof value === "object") memo.set(value, h5);
+    return h5;
+  }
+  function hashText(s) {
+    let h1 = 3735928559;
+    let h22 = 1103547991;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h22 = Math.imul(h22 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h22 ^ h22 >>> 13, 3266489909);
+    h22 = Math.imul(h22 ^ h22 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
+    return (4294967296 * (2097151 & h22) + (h1 >>> 0)).toString(36);
+  }
+  var isMap2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var isArchive2 = (name) => shortName(name) === ARCHIVE_KEY;
+  function records(name, value) {
+    if (!isStatsKey(name) || !isMap2(value)) return null;
+    if (isArchive2(name)) return isMap2(value.entries) ? value.entries : null;
+    return value;
+  }
+  function idsOf(name, value) {
+    const r = records(name, value);
+    return r ? Object.keys(r).sort() : void 0;
+  }
+  var baseOf = (name, value, rev) => {
+    const ids = idsOf(name, value);
+    if (ids) return { h: hashOf(value), rev, ids };
+    if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value) };
+    return { h: hashOf(value), rev };
+  };
+  var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
+  function plan(local, base3, accounts, only) {
+    const out = [];
+    const names = new Set(only ? [...only] : [...local.keys(), ...Object.keys(base3)]);
+    for (const name of [...names].sort()) {
+      if (!isSynced(name, accounts)) continue;
+      const value = local.has(name) ? local.get(name) : null;
+      if (changedHere(value, base3[name])) out.push({ name, value: value ?? null, ifRev: base3[name]?.rev ?? 0 });
+    }
+    return out;
+  }
+  function settle2(name, mine, theirs, rev, base3, joining) {
+    const next = baseOf(name, theirs, rev);
+    const local = mine ?? null;
+    const remote = theirs ?? null;
+    if (!changedHere(local, base3)) return { write: remote, base: next, pending: false };
+    if (hashOf(local) === hashOf(remote)) return { write: void 0, base: next, pending: false };
+    if (isStatsKey(name)) {
+      if (remote === null || local === null) return { write: local === null ? remote : void 0, base: next, pending: local !== null };
+      const joined = mergeStored(name, local, remote);
+      const gone = new Set((base3?.ids ?? []).filter((id) => !(id in (records(name, local) ?? {})) || !(id in (records(name, remote) ?? {}))));
+      const recs = records(name, joined);
+      if (recs && gone.size) {
+        const kept = Object.fromEntries(Object.entries(recs).filter(([id]) => !gone.has(id)));
+        const out = isArchive2(name) ? { ...joined, entries: kept } : kept;
+        return { write: out, base: next, pending: hashOf(out) !== next.h };
+      }
+      return { write: joined, base: next, pending: hashOf(joined) !== next.h };
+    }
+    if (isPlain(local) && isPlain(remote)) {
+      const out = joinFields(local, remote, base3?.f, joining);
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
+    if (joining) return { write: remote, base: next, pending: false };
+    return { write: void 0, base: next, pending: true };
+  }
+  var DEPTH = 3;
+  var PATH = "";
+  function fieldHashes(value, prefix = "", depth = 1, out = {}) {
+    for (const [k, v] of Object.entries(value)) {
+      out[prefix + k] = hashOf(v);
+      if (depth < DEPTH && isPlain(v)) fieldHashes(v, prefix + k + PATH, depth + 1, out);
+    }
+    return out;
+  }
+  function joinFields(local, remote, was, joining, prefix = "", depth = 1) {
+    const out = {};
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(remote)])) {
+      const mine = k in local ? hashOf(local[k]) : DELETED;
+      const theirs = k in remote ? hashOf(remote[k]) : DELETED;
+      const before = was ? was[prefix + k] ?? DELETED : mine === DELETED || theirs === DELETED ? DELETED : void 0;
+      const both2 = mine !== theirs && mine !== before && theirs !== before;
+      const l = local[k];
+      const r = remote[k];
+      if (both2 && depth < DEPTH && isPlain(l) && isPlain(r)) {
+        out[k] = joinFields(l, r, was, joining, prefix + k + PATH, depth + 1);
+        continue;
+      }
+      const takeMine = mine === theirs || theirs === before || mine !== before && !joining;
+      const from = takeMine ? local : remote;
+      if (k in from) out[k] = from[k];
+    }
+    return out;
+  }
+
+  // src/data/device-sync.ts
+  var SYNC_STATE_KEY = "future:sync.state";
+  var LOCK_KEY = "future:sync.lock";
+  var INBOX_PREFIX = "future:sync.inbox:";
+  var OLD_INBOX = "future:sync.inbox";
+  var inboxNames = (kv) => kv.keys().filter((k) => k.startsWith(INBOX_PREFIX)).map((k) => k.slice(INBOX_PREFIX.length));
+  function clearInbox(kv) {
+    kv.delete(OLD_INBOX);
+    for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
+  }
+  var MARK_PREFIX = "future:sync.dirty:";
+  var FULL_EVERY = 24 * 36e5;
+  var track = (kv, on) => {
+    if ("tracking" in kv) kv.tracking = on;
+  };
+  var markNames = (kv) => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
+  function clearMarks(kv) {
+    for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
+  }
+  var mark = (kv, name) => {
+    if (kv.get(MARK_PREFIX + name, 0) === 0) kv.set(MARK_PREFIX + name, 1);
+  };
+  function markWrites(kv) {
+    const written = (name) => {
+      if (out.tracking && isSynced(name)) mark(kv, name);
+    };
+    const out = {
+      tracking: !!loadSyncState(kv),
+      get: (k, f) => kv.get(k, f),
+      set: (k, v) => {
+        kv.set(k, v);
+        written(k);
+      },
+      keys: () => kv.keys(),
+      delete: (k) => {
+        kv.delete(k);
+        written(k);
+      }
+    };
+    return out;
+  }
+  var sliceFrom = 0;
+  var meter = null;
+  var unmarked = [];
+  var newMeter = () => ({ read: 0, write: 0, hash: 0, crypto: 0, merge: 0, longest: 0, worst: "" });
+  function timed(phase, step) {
+    if (!meter) return step();
+    const t = performance.now();
+    try {
+      return step();
+    } finally {
+      const took = performance.now() - t;
+      meter[phase] += took;
+      if (took > meter.longest) {
+        meter.longest = took;
+        meter.worst = phase;
+      }
+    }
+  }
+  var metered = (kv) => ({
+    get: (k, f) => timed("read", () => kv.get(k, f)),
+    set: (k, v) => timed("write", () => kv.set(k, v)),
+    keys: () => timed("read", () => kv.keys()),
+    delete: (k) => timed("write", () => kv.delete(k))
+  });
+  var rounded = (m) => ({ read: Math.round(m.read), write: Math.round(m.write), hash: Math.round(m.hash), crypto: Math.round(m.crypto), merge: Math.round(m.merge), longest: Math.round(m.longest), worst: m.worst });
+  async function breathe() {
+    if (performance.now() - sliceFrom < 12) return;
+    await new Promise((done) => {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => {
+        c.port1.close();
+        done();
+      };
+      c.port2.postMessage(0);
+    });
+    sliceFrom = performance.now();
+  }
+  var SYNC_EVERY = 5 * 6e4;
+  var LOCK_FOR = 6e4;
+  var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  var CODE_BYTES = 15;
+  var toBase32 = (bytes) => {
+    let bits = 0;
+    let acc = 0;
+    let out = "";
+    for (const b of bytes) {
+      acc = (acc << 8 | b) & 65535;
+      bits += 8;
+      while (bits >= 5) {
+        bits -= 5;
+        out += ALPHABET[acc >> bits & 31];
+      }
+    }
+    return out;
+  };
+  var checkChar = (body) => ALPHABET[[...body].reduce((s, c, i) => s + ALPHABET.indexOf(c) * (i + 1), 0) % 32];
+  var grouped = (raw) => raw.match(/.{5}/g).join("-");
+  function newCode(random = (n) => crypto.getRandomValues(new Uint8Array(n))) {
+    const body = toBase32(random(CODE_BYTES));
+    return grouped(`${body}${checkChar(body)}`);
+  }
+  function parseCode(text) {
+    const raw = text.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    if (raw.length !== 25 || raw.includes("U")) return null;
+    const body = raw.slice(0, 24);
+    return checkChar(body) === raw[24] ? grouped(raw) : null;
+  }
+  var codeBytes = (code) => {
+    const out = new Uint8Array(CODE_BYTES);
+    let acc = 0;
+    let bits = 0;
+    let i = 0;
+    for (const c of code.replace(/-/g, "").slice(0, 24)) {
+      acc = (acc << 5 | ALPHABET.indexOf(c)) & 65535;
+      bits += 5;
+      if (bits >= 8) {
+        bits -= 8;
+        out[i++] = acc >> bits & 255;
+      }
+    }
+    return out;
+  };
+  var utf8 = new TextEncoder();
+  var fromUtf8 = new TextDecoder();
+  var hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  function toBase64(bytes) {
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(s);
+  }
+  function fromBase64(s) {
+    const text = atob(s);
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+    return out;
+  }
+  async function through(bytes, stream) {
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  async function vaultKeys(code) {
+    const secret2 = await crypto.subtle.importKey("raw", codeBytes(code), "HKDF", false, ["deriveBits", "deriveKey"]);
+    const hkdf = (info) => ({ name: "HKDF", hash: "SHA-256", salt: utf8.encode("future-sync-v1"), info: utf8.encode(info) });
+    const id = hex(await crypto.subtle.deriveBits(hkdf("vault"), secret2, 128));
+    const data = await crypto.subtle.deriveKey(hkdf("data"), secret2, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const names = await crypto.subtle.deriveKey(hkdf("names"), secret2, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+    return { id, data, names };
+  }
+  async function hiddenName(keys, name) {
+    const mac = new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, utf8.encode(name)));
+    return toBase64(mac).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
+  }
+  async function seal(keys, name, value) {
+    const plain2 = await through(timed("crypto", () => utf8.encode(JSON.stringify({ n: name, v: value }))), new CompressionStream("deflate-raw"));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.data, plain2));
+    const out = new Uint8Array(iv.length + ct.length);
+    out.set(iv);
+    out.set(ct, iv.length);
+    return `a${toBase64(out)}`;
+  }
+  async function unseal(keys, blob) {
+    try {
+      if (!blob.startsWith("a")) return null;
+      const raw = fromBase64(blob.slice(1));
+      const plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.subarray(0, 12) }, keys.data, raw.subarray(12));
+      const flat = await through(new Uint8Array(plain2), new DecompressionStream("deflate-raw"));
+      const out = timed("crypto", () => JSON.parse(fromUtf8.decode(flat)));
+      return typeof out.n === "string" ? { n: out.n, v: out.v } : null;
+    } catch {
+      return null;
+    }
+  }
+  var loadSyncState = (kv) => {
+    const s = kv.get(SYNC_STATE_KEY, null);
+    return s && typeof s.code === "string" && parseCode(s.code) ? s : null;
+  };
+  function syncDue(kv, now) {
+    const s = loadSyncState(kv);
+    return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
+  }
+  var LOAD_WAIT = 4e3;
+  var CLICK_WAIT = 3e4;
+  var BACKGROUND_WAIT = 3e4;
+  var ROUNDS = 3;
+  async function runSync(d, reason) {
+    while (running) await running.catch(() => void 0);
+    const run = syncOnce(d, reason);
+    running = run;
+    try {
+      return await run;
+    } finally {
+      if (running === run) running = null;
+    }
+  }
+  var running = null;
+  async function settled() {
+    while (running) await running.catch(() => void 0);
+  }
+  var stillOn = (kv, code) => loadSyncState(kv)?.code === code;
+  async function syncOnce(d, reason) {
+    const now = d.now ?? Date.now;
+    const state = loadSyncState(d.kv);
+    if (!state) return { ok: false, sent: 0, got: 0, error: "off" };
+    const lock = d.kv.get(LOCK_KEY, null);
+    if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
+    d.kv.set(LOCK_KEY, now());
+    const t0 = performance.now();
+    meter = newMeter();
+    track(d.kv, true);
+    d = { ...d, kv: metered(d.kv) };
+    let s = state;
+    const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
+    const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
+    memoHashes(true);
+    try {
+      if (!d.background) {
+        const kept = await applyInbox(d.kv);
+        if (kept) {
+          s = kept.state;
+          total2.got += kept.got;
+        }
+      }
+      const keys = await vaultKeys(state.code);
+      let readOnly = state.joining;
+      for (let round = 1; ; round++) {
+        const r = await syncRound(d, keys, s, reason, readOnly, deadline);
+        total2.sent += r.sent;
+        total2.got += r.got;
+        total2.net += r.net;
+        total2.bytes += r.bytes;
+        s = r.state;
+        if (!stillOn(d.kv, state.code)) return { ok: false, sent: 0, got: 0, error: "off" };
+        if (r.wiped) {
+          d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: void 0 });
+          return { ok: true, sent: 0, got: 0 };
+        }
+        if (round >= ROUNDS || d.background || !(readOnly || r.again)) break;
+        readOnly = false;
+      }
+      const took = Math.round(performance.now() - t0);
+      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, phases: rounded(meter), error: void 0 });
+      return { ok: true, sent: total2.sent, got: total2.got };
+    } catch (e) {
+      const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
+      for (const name of unmarked) mark(d.kv, name);
+      unmarked = [];
+      if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
+      return { ok: false, sent: 0, got: total2.got, error };
+    } finally {
+      memoHashes(false);
+      meter = null;
+      d.kv.delete(LOCK_KEY);
+    }
+  }
+  var chosen = (accounts) => Object.keys(accounts).filter((a) => accounts[a]).sort();
+  async function syncRound(d, keys, s, reason, readOnly, deadline) {
+    let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
+    const followed = new Set(s.accounts ?? []);
+    const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+    const full = since === 0 || !s.full || (d.now ?? Date.now)() - s.full >= FULL_EVERY;
+    const marked = readOnly ? [] : markNames(d.kv);
+    for (const name of marked) d.kv.delete(MARK_PREFIX + name);
+    unmarked = marked;
+    const local = /* @__PURE__ */ new Map();
+    for (const name of full ? d.kv.keys() : marked) {
+      if (!isSynced(name, accounts)) continue;
+      const value = d.kv.get(name, null);
+      local.set(name, value);
+      if (!readOnly) timed("hash", () => hashOf(value));
+      await breathe();
+    }
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, full ? void 0 : local.keys());
+    const names = /* @__PURE__ */ new Map();
+    const items = [];
+    for (const p of pushes) {
+      const k = await hiddenName(keys, p.name);
+      names.set(k, p.name);
+      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+    }
+    const body = JSON.stringify({ since, items });
+    const tNet = performance.now();
+    const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}/sync`, reason, {
+      method: "POST",
+      // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body,
+      signal: deadline
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const net = Math.round(performance.now() - tNet);
+    const bytes = body.length + text.length;
+    const answer = JSON.parse(text);
+    deadline.throwIfAborted();
+    if (!Number.isSafeInteger(answer.rev) || !answer.accepted || !Array.isArray(answer.items)) throw new Error("bad answer");
+    if (answer.rev < s.since) {
+      clearInbox(d.kv);
+      return { state: { ...s, since: 0, base: {}, joining: false, pending: true }, sent: 0, got: 0, net, bytes, again: false, wiped: true };
+    }
+    const base3 = { ...s.base };
+    for (const [k, rev] of Object.entries(answer.accepted)) {
+      const name = names.get(k);
+      if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
+    }
+    const opened2 = [];
+    for (const it of answer.items) {
+      const o = it.v === null ? null : await unseal(keys, it.v);
+      const name = o?.n ?? names.get(it.k) ?? (await knownNames(keys, base3)).get(it.k);
+      if (name === void 0 || o && await hiddenName(keys, name) !== it.k) continue;
+      opened2.push({ it, name, value: o ? o.v : null });
+    }
+    opened2.sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+    const before = chosen(accounts);
+    let pending3 = false;
+    let again = false;
+    let got = 0;
+    const answered = new Set(answer.items.map((it) => it.k));
+    if (d.background) {
+      const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
+      const keep = { ...accounts };
+      for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
+      for (const { it, name, value } of opened2) {
+        await breathe();
+        const waiting = d.kv.get(INBOX_PREFIX + name, null);
+        if (!isSynced(name, keep) || waiting && waiting.rev > it.rev) continue;
+        const here = waiting ? null : d.kv.get(name, null);
+        if (!waiting && timed("hash", () => hashOf(here) === hashOf(value))) {
+          base3[name] = baseOf(name, value, it.rev);
+          continue;
+        }
+        d.kv.set(INBOX_PREFIX + name, { v: value, rev: it.rev });
+        got++;
+      }
+    } else {
+      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
+      got = r.got;
+      pending3 = r.pending;
+      again = r.pending;
+      accounts = r.accounts;
+    }
+    if (d.open && accounts[d.open] === void 0) {
+      chooseAccount(d.kv, d.open, true);
+      accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
+    }
+    for (const [k, name] of names) {
+      if (Object.hasOwn(answer.accepted, k)) continue;
+      mark(d.kv, name);
+      if (!answered.has(k)) pending3 = true;
+    }
+    unmarked = [];
+    const now = chosen(accounts);
+    if (now.some((a) => !before.includes(a))) {
+      again = true;
+      pending3 = true;
+    }
+    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || d.background && s.joining, accounts: before, ...full && !readOnly ? { full: (d.now ?? Date.now)() } : {} };
+    return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
+  }
+  async function joinReceived(kv, items, base3, joining, accounts) {
+    let pending3 = false;
+    let got = 0;
+    const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+    for (const { name, value, rev } of ordered) {
+      if (!isSynced(name, accounts)) continue;
+      await breathe();
+      const mine = kv.get(name, null);
+      const settled2 = timed("merge", () => settle2(name, mine, value, rev, base3[name], joining));
+      if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
+        if (settled2.write === null) kv.delete(name);
+        else kv.set(name, settled2.write);
+        got++;
+      }
+      base3[name] = settled2.base;
+      pending3 || (pending3 = settled2.pending);
+      if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    }
+    return { got, pending: pending3, accounts };
+  }
+  var BOOT_BUDGET = 40;
+  async function applyInbox(kv, budget = Infinity) {
+    const old = kv.get(OLD_INBOX, null);
+    if (old) {
+      for (const [name, it] of Object.entries(old)) kv.set(INBOX_PREFIX + name, it);
+      kv.delete(OLD_INBOX);
+    }
+    const names = inboxNames(kv).sort((a, b) => Number(b === ACCOUNTS_KEY) - Number(a === ACCOUNTS_KEY));
+    if (!names.length) return null;
+    const state = loadSyncState(kv);
+    if (!state) {
+      clearInbox(kv);
+      return null;
+    }
+    const t0 = performance.now();
+    const base3 = { ...state.base };
+    let accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    let got = 0;
+    let pending3 = false;
+    let done = 0;
+    let unreadable = false;
+    let longest = 0;
+    memoHashes(true);
+    try {
+      for (const name of names) {
+        if (done && performance.now() - t0 > budget) break;
+        const t1 = performance.now();
+        const it = kv.get(INBOX_PREFIX + name, null);
+        kv.delete(INBOX_PREFIX + name);
+        done++;
+        if (!it) continue;
+        try {
+          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base3, state.joining, accounts);
+          got += r.got;
+          pending3 || (pending3 = r.pending);
+          accounts = r.accounts;
+        } catch (e) {
+          recordError("sync.inbox", e);
+          unreadable = true;
+        }
+        longest = Math.max(longest, performance.now() - t1);
+      }
+    } finally {
+      memoHashes(false);
+    }
+    const left = names.length - done;
+    const next = { ...state, ...unreadable ? { since: 0 } : {}, base: baseFor(base3, accounts), joining: left > 0 && state.joining, pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
+    kv.set(SYNC_STATE_KEY, next);
+    return { state: next, got, left };
+  }
+  var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
+  var hidden = /* @__PURE__ */ new WeakMap();
+  async function knownNames(keys, base3) {
+    let known = hidden.get(base3);
+    if (!known) {
+      known = /* @__PURE__ */ new Map();
+      for (const name of Object.keys(base3)) known.set(await hiddenName(keys, name), name);
+      hidden.set(base3, known);
+    }
+    return known;
+  }
+  async function startSync(d, picked2, code = newCode()) {
+    await settled();
+    const all2 = accountsHere(d.kv);
+    const take = new Set(picked2 ?? all2);
+    d.kv.set(ACCOUNTS_KEY, Object.fromEntries([.../* @__PURE__ */ new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
+    clearInbox(d.kv);
+    d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
+    return runSync(d, "user-sync");
+  }
+  var accountsHere = (kv) => [...new Set(kv.keys().map(accountOf).filter((a) => a !== null))].sort();
+  var syncedAccount = (kv, account) => loadAccounts(kv.get(ACCOUNTS_KEY, null))[account] === true;
+  function chooseAccount(kv, account, on) {
+    kv.set(ACCOUNTS_KEY, { ...loadAccounts(kv.get(ACCOUNTS_KEY, null)), [account]: on });
+  }
+  function followOpenAccount(kv, account) {
+    const state = loadSyncState(kv);
+    if (!state) return;
+    const accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    if (accounts[account] !== void 0) return;
+    kv.set(ACCOUNTS_KEY, { ...accounts, [account]: true });
+    kv.set(SYNC_STATE_KEY, { ...state, pending: true });
+  }
+  function rememberAccountName(kv, account, name) {
+    const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
+    if (name && names[account] !== name) kv.set(ACCOUNT_NAMES_KEY, { ...names, [account]: name });
+  }
+  function describeAccounts(kv, open2) {
+    const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
+    const at = (v) => v && typeof v === "object" && typeof v.at === "number" ? v.at : 0;
+    return accountsHere(kv).map((id) => {
+      const journal = kv.get(`future:${id}:exp.journal`, null) ?? {};
+      const history2 = kv.get(`future:${id}:account.history`, null);
+      let last2 = Array.isArray(history2) ? Math.max(0, ...history2.map(at)) : 0;
+      for (const r of Object.values(journal)) last2 = Math.max(last2, at(r));
+      return { id, name: names[id] ?? `${id.split(".")[0]} · ${id.split(":")[1]}`, records: Object.keys(journal).length, last: last2 };
+    }).sort((a, b) => Number(b.id === open2) - Number(a.id === open2) || b.last - a.last);
+  }
+  function forgetAccount(kv, account) {
+    chooseAccount(kv, account, false);
+    const prefix = `future:${account}:`;
+    const gone = kv.keys().filter((k) => k.startsWith(prefix));
+    for (const k of gone) kv.delete(k);
+    return gone.length;
+  }
+  async function joinSync(d, text) {
+    const code = parseCode(text);
+    if (!code) return { ok: false, sent: 0, got: 0, error: "code" };
+    await settled();
+    clearInbox(d.kv);
+    d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: true, at: 0 });
+    return runSync(d, "user-sync");
+  }
+  async function leaveSync(d, wipe) {
+    await settled();
+    const state = loadSyncState(d.kv);
+    if (state && wipe) {
+      const keys = await vaultKeys(state.code);
+      const res = await d.guard.request(`${DEVICE_SYNC_BASE}vault/${keys.id}`, "user-sync", { method: "DELETE" });
+      if (!res.ok) return false;
+    }
+    d.kv.delete(SYNC_STATE_KEY);
+    clearInbox(d.kv);
+    clearMarks(d.kv);
+    track(d.kv, false);
+    return true;
+  }
+
+  // src/assets/logo-mark.png
+  var logo_mark_default = "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAA/0UlEQVR42rW9d7wsV3UlvNap6u7b3bdveFFPASVLgBBC2JggPASRbEzOwSSLZDCM4YMh2hgNxnzAmE+AScLAABYWYoyAASRjMkIWSIiMEsp6We/mjlVnzx9V3XXOqXOqW3i+yw/p6nZ3ddUJ++y99tprE/+5HwWAANLxH+aW99yNWu5H8sECOYPAcQLshGCOpAIAiGSfGv9TIAKAhAIg+f+Zv1WjeG38aUBAMv8Pji80ubSAoEj+XwQhkPw6+QUmPwLjEkJh9o/8bePvleyazL4jv0fh5BnA7BE4uWj+SJOf7KOSfUgIMr+n7BUAzP5bsu/qQnAYxG2E/FyElwtxZX91/y3GvUf5J/XvOoH8vzHxc8tHH0eRJwN4EiBnkly2Ly3jATSG3LmLbMSKAWP+j/FsuZ/NB2uyVISeC+eTml8pnyVx7sxaP/mnaHy3OO91xq14MJp353m+yX3b72Lx38yWyOSWpBgHACJ6BcBVAL8EpS7uHbnj9v/sQvhdFkA0nvj20q4zwOivRPBUKrWQ3bsAQOo8Jo1BYOXdiLM1x9tISgNpzkDpuuJdM9ZuK7ZpscH9o2PeE/O97nyH9zm8N4DyA/qfX4yFm/1KRsUb9ZqIfIGiPthd2/tTd27+/1gAk8dpLO4+UUG9DcSzFVVdIIDIKN/ByplweCfGeN33t4odVFoMYi6Syb/sCXUny7eOxpux6jaqFkfl3+/qrIgzLsVVNQQaRD23UiMRXFCT5B3r64duuKt3EN2FXa8BoLm0+5VU/BdSPTA7CiTNvzLKz0vvXNIdRDr21DPqEtg0oY0lpb/KFGtsXpPe+w0uAk4ZYvo3O6ssh3WosLRgmf1JjU2+QBKCkVLqvlrxBfFcp5v0N69wjoX/tAWIASStnTuPklH0KVI9Jl+eIxARALrHtL38ZGIQ/A/rTkT1j3/yxucAHfdLJhPLwH25Y+QuhCrr7rPsVc8Qelap2DDTFkl+VKQEaiAhIpdwmLyo2z20fzx3/5kFkE3+4o77QtW+APAkiB4CjMcjJVN21qxH412Z/OrPjJ0y+1VzkTBgLUyfzH4PvaeQ/WxS8ue8/oxn0r1WbvL56sPK+Lxk1ljVIHKTpPrZvY0DV0xbBJw2+Y3FXY+MGP0riA5ERtnfx06qGJGc7biXzfL0QcQMi4meM957vsskMnOiLDqTP+1gCL8TUyxBlQtT5TbMshHosX75kyUgaxDpgnhad2X/16sWAas8/cbirkdEVF8B2YQgGfsM4uwW39kokgXqs5q1u2p2qybD5/qJ8TuN0GE2F57TApZKz6tq1/sWq2vmZYZjxo5iJAVVDMiAKR6/tb7vG6FFwNDktxZ3/D5Y+y6INgQpiMj2sp2BMExW6BzltFEsmXBYA2Ce33QWnxvOSeWkSODM9zuNd/V8hyesLN9r8Q4xAr8JkmSMAw17Zz+n+/2WydMgFQRdiDyku7bvJ74wUXkAHt1u79oN1r4Ach4iSe7sVYdT4p/w4v9SHn7PghpPH8X9lAsq+BdX6Fy178MFEcQDUsgE8rPfV1xQKi0Zg1bG9Dgs3ND4vLWfDStmejUi9liKeR4DCqJTUNoA/rXd3rU7j+RUaAFMAjNdU58jeSJEjwDG5p2xYneYt++bWHHeIRDnv43f6dtR7ufKfzN3inh2v1QdOEIHiaYFD7p2iIHz3nU8JfjtxmuUiecnnmPKG8XQxLLL3wYwgsgIisfrWH229GAODhABSJud3a9WUfQXInoEMi6b6cLhcD0BevYhSxgwjfeHjCydB/cMsbVCGDzDGQwiaW9lGhDfBIZ1g3nTRPvu1n+AjGN6OtGG+0m6x5IR/IsUsLD1ZJP3jLEDOkcQlUBGjKJT4sb8atLfvNzECGhYAmks7DxZqehnBOsCKNIef3EmRXznqJV/meZjh/biDMGieCZoOrpcbJ5SJmaaM1jtOEkFxlgd/padU5qRiiB3pnNrN8Giw/GRfcTI2DfQgAyThH8w3Nx37RhPVuanI0b/nVQtGX+N8yymESzWmxlWFat0fMMsLRrJ8x1VA0rnXGb5nLICbfGe+f49X6QL7b1n3y0D3+sufvGCS+V78kcspkUUB1EY5yhpH0FBzNx0mmn4ZEZwTtWKY3mni76bXv+P8kspeBymcvbFHY5iDQg51WMPXXd6CFZOLdI6NaedzmUMQQJeLj05AgZyUPTG6FVhqbu8rcxiIJ6YFhIHw0kxApD7d9f2XQUgUsWb4teBjEREm2ZESk6WlCbe2jckhCwhBPTctMxswMVrZP27nYbDSs9ZK+EjYnLOiuUM2oFpbsWM6zIQdYjn3iRwlJaPAnupihWHBJ6B9sIuu5miQSqBvN4au7nlPXejyG8INi0yhjeFzVKUSgegRMBuFFdiecdYWXArT5tZEHozpgGkjZV4RPGaObz+M9XFCeg5cGbFCjBlF88ONJkMB1Tci2OpRYQZjaafipw2WDtwc2YBtH5WfvYnAtNW2L50eUAZcD3EE/Ag4HSJExaJ/WAEhFIKfWxCET3OD0thFHObRus99rKGBzyGJ71Mx6+BmQMoTaxM/meOjS/Mqzq8xEUSnKOKJdvFyULPQ0UKJKGKmhHVsw1mD5+SPzjpOVPE2Qli7CB3Xfo4Tr5lYCNBUni2Fu2GJdBHzIhEpDIAY8lxdb3j2fKStJ7FzyqQqTA1nWky7pPlY4NTkMYqtJX2dnKPKiUiIPBUABHrnR2nRir+Ccg2Ae0LrsSD/9HaZR5QEvZEkfAY0rIvYaMHnIE448+1sWQZ/A4THT5QaMdX8ROCJrr0mglTezlIpWygTHWcPX8RO3Sjz7eFDEi5n6JSDwHZBiQV5+y3zn3x7yg6Lkv2PnESHZg4TX4TzcqTlAEkjQG4B55cACugF3HcNJYD19KYVCevyvtdSk9WjVi6yGs48EP56swYp+NYsHyYSQqohk75R0oJ758bfvF56+I5yfz4V0HEEHNyiVJYYrqKYx6hm/BwU7vVEHQJH5tg5VXnqo00jB1NOowClq5tBtEsXcs7JRNcgUClAwkT56DfaRROg5rCyIiF6VHOUiTPGM+c70EmK5BSWh70xu5h8ym+HUx7F4oHvhX6w88QKscSJ9h4JvpRzTEcLw5kKwgnfaQiGeVOgszw2ZB9F9dJFBedD8ce9BCocyofBDhDCXC33GxTAqi65BCkLydV2HmxSPcyBT6ltRxMsj6dxUDHdSr4cuKJds0kET04hD+p5V9GocznZOeLf+fbmKIEMprl+4XjN3k46CWrE8Ig3OUtpcAZINXRCpCl8R6n42qLc1XrzBczC2U6HbQgmMkEiescOvku+oaoOHLECd3EgwOWfAL+boRIP3vHAGTFb1jt40BKQHNV6thLnJ1yc8WRwOAzieceio/KggIQmxUQAtcV9K3mPCEhZoGMe747xpcIGvkySSCE/Inn0aopOLOwkGQGPqPrtPmsRWh5zUIeliqCg+++JWwBquIEx3YrlYED8KzX6cFgEcA6uSeP51lAtPT4y76vK95vO1HiSZ/6+ICzUc8kULxTBpDcZNRdm26ZKVPpRE++OJMV1y1q1ixrSI8vlgNujJlbhCrY0bwhoVQw6m3SpVjVceKMnKc8B4YrwSKktKFdFu/xTL6ieSpVk/elsnrAs8PdRwiYH7desZyqsX90KpOjc5JKF8kC8/xwZl6YqMZnEAGtAS2GT2ZyFSq5C4UtjzGV48bJsVCgf+IxiWVHrTgZQjny/OaNI2ec+54cMwbN2K2UcTl3cUQMhhrDUU5Ild+5ZrKS9T/bssp3AH2khQlzFkoRzTlVxB0igE4QRUTUqIEkUiGGgyFGwwQ6zbP4JFgDmnMKkSLS1LbQYoyjr44hn0vG/gxUmLzAkv8uRgYgQL0Sn+li2UO2YGDj5mlGBiwRgUSyvObGZoJd22s48bgmdJpNPpUqnNaxI5rXYE52P/MdN4FBC6Yjc0rO5CnHpscdGRGQKr8WssWXXVBI0ixpFinyiYORwjU39RExBRWgkOC0U+dwn3u0cN97bcOpd5vDnh0R5uM+NvoxbjmQ4qa9Q/zq+g1c8fMt/OrGFN31PlqdOFsIWixURCpwR5Jga2lPAkBJoETL5tOHSq18mTd/cRtDmXHvIUkPLFPOmkcRsbml8aSzF/H+vz4Ruzs6C1xVbNlus17BLFgWF9sch7MUgSjKJPFCuwbdzFhyTKERiObke0kRgcrNgM4jPEVGEUQIFRMf+/whvPqdN6IxF+fUL0JRoV4TLLSIY3cpPOjMBTzxUXvw4PvVBHMCbIww6Me8+roRPn7RPvzz19YwTFK0mxGSRFvjHqhdyAKI8QKwzkyZXrHrz0/Bt6+dOmiWPXuz5Nb0A0qIvkObYDbwo5Fg9/Y6fnbR3bG8RAx6ImoyV2aMZPDrQl45Wbwu4hQvhj6TJVqzh9LF6VtyccY4uSKpoLWgEQMDHeFeT/0Nbt3bQ71OiM4zeFqQamA0QsbojyFnnqJw7qvuxsefvV0G/REaDRCNBn54ZR8v/evr8esbttCej5GmhrFyiDkGFiYK8DjnHgzAdfHoDYNo5Q5CoU45mrAXHUlveVfZ9hORAobdFP/tRUdheVcd3U1AMWK292iT2UQ8ky9FSo5OhtMKhsShvRVw7STVlXEwOcbjLQCYBKgyNzU/UoSAjhWuv3kThw/3UYuVZZmUIuo1Yr6t0Fki5lvgT29I+IRX34KPXnSYjabi1oaguzLCWfdr4hvn/x7ufkKMfk8QRV4ivnlbBSToAkAllFEQyPhXUDxpot9ihVJeF8uwwiFOb/FaTnxXwNaWxumntfCiJy5iuD5EHGc1ERZgQiORK+ZEFjudY30FCZDJxzkLF5OFiYfk71Hmjje+x30/ADVXwz98bhVrqyNEkdjH1Ngn1IIkBVIhOu0YjYbgNe/6La69oYfmfIwoArbu7GPPURH+6R2nIq7H0Fosog5Lxn+yAGiZqnIOAJV5dpOIzEANrk3HKGfyaLj4bm7A9RZMYJcE0kTwlhcfhXaHSBMTmy0Ge5xwKqKZcvGliFS49sWOFiNPQxfAoo+f7wFuSWgNzLWAH3z/MD77pUNoL9aRpmUGvhiLjRAkqaBRJ3rdCJdcPoSaU0iTBHEs6G0Izrr/Mh7xwA66myMo5cRKnry4mgqNSjWGJQ7fzV0KDMa/EihykJyOLAEQNXstioDNTY2HPGABT3vMMgabGlHkOcfEkfcY/6rznSjihWPDXL+xl+8eJ4aDKKwAZgUiGoRGMgL++qMHkYw0FMXrYZl52qIgPHNUDxzuAsmwqFdQBDjCA06LgTQ7QjCD1o8XbZpdWUCMjJM4tWviDQ1dhEo8sBodrnyBKWXfpiXz/t/+sj2IY0BrOqdPGRwp8uMC1zH0VzOVWT2FpWAFtCg2UOosBq1FGouRXHTJCr7zHxuY7ygkupprWGL66BTHHd0EonjyRaI1kKTYs3MOiOPJcSJm+ErDhIlpAej3c8KVEOWiJ/qqW6bzV6zPuJ+zOHv5zopjYmsjxZMesYSHPXgevY0EkTJYevnOLiS77HN3Uk1DZWENph9k4zcMRzesIHWK6WtIgVlE5PqdmueefwBxDRBdwVv2RCCpBubmYzzgtDowTEVx4iwAKkJ3GFnPG0JpJk7gNGsvnjSNOHRE3wCZE2rlCE1z7xDCpIIqNv5JEkF7voa3vmQ39CjNY3Bn0kRyZ1Bs99eAp2WsNTdxUXM2jXnPE09fPDtFowR2KnONGQtyPHmpRn0+wgcuOIRrrumh2VRIpSJLKTYoHymgt6Vx1n0XcJ97zmHQTSaWMQO9gF9ct5mtKjN0Fn/yW5WOYc/xRc+pTw8hy10EYkyytZDEDCqLKKHMnadTWpqZ/e7aCM97wjLuc0YLg60USo2pCLo4UMwgmG4GvnD8Jpi5ufPHa1Sp4s5JT27BsFaTBVYkI8ZCg+O/aRE0mgo33TjCP3z2EObmFXLAslRJJQEq+5hx9apnLiGqKwjV5DO1WoTu2hCX/XQdqhFBO5QoMRDqMekgnpo2o79sRjwpYoaqhbz1AvSCSPCSKzkZ4+FIY8fuObzhBTuR9hJQcQLeWBVJEjB7ZI7HZd+nBYDWBfAkBSVLtFgChuOyNqtSX4qijEkF1tiqjBeVIiQRaFGYa8b42w/fiiN3jrCwFGOUiOVckn5+P0FEEbCxPsJjHroNT3rUNhmsj5j/INFAvUV8+8ohrr1xgFZLQWv3SLKCEgI0kkEV2iXiKbhAqR7AV1AhAX4KvRMML5XaHABiazXBm158NE44uYHenSPEtWgy0JLv5MmQKmWZX9GCKFKoz1GghVAqR2fFJrbYiYh8YnVRSTfhjonk+bkc5mURy5qSpCSQCtAh/u3SDVzw9TW0OwpJ4pDGyLBiGLOjb74d4b1/tRvQKQSEIotCaa3xkYsOQKc2C9uiZDindGxVmYQ2TYDe5Oe/ibUI/FCxv9IwVFrFHPTp9zWOP6GBv3zmNiRbGiqvbLPKqR0QZWzPJRU0WnX0ByluvHUEQQTRSb7LWRxLAug8EmUO7GpdYOsmSiwCamSvS57KEwBaCJ3qorROp4jiOn788zX8/fn7J+GqlBiWCCqbRIrYWkvx4bffDaffq4XuSsI4VvnC0Gh2avjhj7r4399aQWs+QpqW8yo+oC92B6y6zIle4xwq1SqVOoeYuwzr/Eke85LAsKfxhj8/Gtt3Reitpohjlb9ux/s23p+BLrVmjGtv7OK5b7lNrr+lB6UoWo9rjjiJHAqOJQ0/wVnuLEy/6HHFsxFoiv39Y19DRkC9qVCL8zLvqfqD2ZfENWD9zhFe+tyj8PLn7ER/bYQ4VkXGWWXkgL89fx9GiaAxB9uxJMrKXfn3xGUKnVG47DkWTAaPqflMpyDR5cbZi8JP6qKVcC5YFYpAt6txxultvOAJixhupFCq2LUi07h2mel/9bvvwFVXrWJ+Wx3DYcqxx28hjnTd5vFo6Qn6OIaExSeyM1k7qmSOVIs5icMhjlYQDOo1hbUjIzz6YUv4wJuPxXArwVhzexwRtXbU8ckLDuEb31vB/FI82f3ioWxamlTjNLAIHGfGe17YxA0HWxCvll0YD3TTz3aegXaRBgVpInjri3ejNU8kCQxcv5rwlWpBoxPjy/++gm9cto6FHXVqLVSRglLMcHti8rsyjnCOf3fRdCkz7czKZBETLcz/DSBJy1Y2ZPcFQC0m1lYTnPWHS7jwf5wMJSm0ZPeZHfnEXCvCb6/t4Q3n7UOjFaHgwAjoZvo8jGjFuyIbKqZytQsYSRA6ddE/yWOSMRuI9IGR2etRRGxtajz0AQt4yqMWMdjQiKMQ65clFCVSxLAHvOPj+6Dy2jcZHz3GwtdWnkYswMOLz4egUbIEj4u3UqKagFSvEeurKR70+x18+R9PwkJLMBoKDH5LZvpVjJe94zYcOjxEvc78+Rz4x8xzOPUjysewqbpTqSh+FGMZMKibJRYsS5/aqBTxg9ZZavPtL92FSAm0VDAzHQgzTQX1jsIFX7kTP756E622yvLklTDrdPo4WcpTzSh3K9UrIP9gHBNrRxKcfdYSvvrhk7HcFgzzFO/Y7KUp0OgovPG9t+ObP1jHwmKMJHWCblYQr7MUKRR9OyiwysXDmEVF/Z144CM7jSCenV/Q0qMI2NpI8ZTHbMNDH9xBfyvNB4EFMEMzNW/DuXFdYf3OBH//yX2IG2py9lYfHOKUtU3hXkuV+rhdyFK9NLL3RCpz+J75+O34yodOwmKTGPQFKspDTdEYJYLWtjo+9tnDeM8n9mJ+MUKSSLkFgYSVTMeebezBHQNaHgzqbvlLmVlJBOOYYSxisH9sVzRJBe35GG89ZxeQCEBVIpsyr2myejtQIU0FzcUI//A/D+C66wdYWI4wSrMVH7mMYhc/MD19JYV8HA2xCnEUhcXlq4yPGc4ggyWIIyJJga3VFK976R6853VHIxloDIfZRhjf6GgEtLfV8L++cgSv/Ptb0ZqPJxaewVJyhJx6if211+IvBp/WAyCgCuZWA1n+Ph26Yj7eUQRsrGr85Qt24d6nt9BbGSGOjc9NgDcp2WfRglpDYd9tQ5x3wSE02hnkGilgOBIMB1X0V5cEUQA0Bi9QyoViUuZOkGjUchxCG8kpmnWIQD1W2NhK0agpnP93J+LFz9qO/uooJ70UGyNJgPb2Gi791hqe/+YbEceZs6rFttBeIU0aX2wAtfFMDRvGF5XZy6uq8QSTaspSXTwJDIeCHTtreP3ztyPtp1BRQQJxORhuIlcL0JiP8b7378O+vUN0ljOGTK8v2LmthjPv0RZISpFicsYxvZackyeSgUD5YtNaI9UZIKjz1ae1njyBlpxioCWjgUYRut0Rbj2Q5BNltwIhMqpopIi1lQT3OKWNT/z3Y/CgP+ygt5pkUYkxe6ORRntbHV//91U843W/RSpArcZJLoEhZ9PyV8rMrfh31e+vFDBmSVXVTppIdVVvrIDulsabX3I07nZCA72VNN/9BrHUMtv5YlDZgDSaEa795RY+9oXDaC7EIIlBP8Xpp7Rw8XnH44Rj4qzvhoppV9eKsRqK7TpeBKIdXpFoERpAhBACBZ1qjFKis72Gd3/kdrzpf+xFZ6mGJNUTFzmKMjLr1nqKZz9xB97/5mOxY5HYunOEWk1Z/JI0EbS313Hx11bw3DfciEQDtXr2rJyB0GMTS2xUKzYVKF1qnytkWBZLgl9FQ8rIIh0AIsi8AtAfCI4/voFXPmtnBvkqQxdSilom61FUQfxUNeDvPr4XaysjLC7XsqRtVMd7X3MUTjixgc3DGYwKppbSZs5xyFn8Cm7/L5ZDAFLGQaUi8tRCvRGjNQ/s3dfDVb8ZIq6pHHLOjoUoItbXEmxbruP9bzoaL3nGNqT9FL1NjVotP+bycFVroLUc4VP/cggvPfdWqCibfK3DBaezbkxAMieQ3hydv3Ta06jAw/It+qLN2jtnvDhUBAwHwBvP2YPtOwS9tUn4U8CnBrOFRpoz1YK5ToQrruzhwn9bR6sTQWuNjQ2NJ//JLjzyIdvQOzJAvR7BOown1iQHfajoc+3Fq4RKABG1zkLUVgcYDIkPf2YF7/zHm7H/cIr5hRrSJLNiSQJsrSd49EOW8P+96Vjc89Qa+isZshVFCuPygiQVxDHRWGzgnR+8DW85by+a7SjLX2lP3yWnmZX3KPZY3phu4l+qW5hIqa7HM1ZGYkUcyNNuGWjnC5Uiut0UZ5zWwguetB3DjTGxEZOKm4n/MPZlDKxT5UjPuefvxXAomGtESFKNRoN4w/OWAJ2CkUJZrUiKRoQ+R4j+XiLjYCDRQKtFoB7j699exd+8/1Zc+csRGi2F+U4E0RpxTWFjLcHiQoy/e8txeM1zdwAi6B7JFkaR+wDSlGi2a+gPU7zsjb/FJ79wGPOL0YT0Q0/8ygo1lFIHOnGTQc5WtuvfJSDSJMHePX5a16Sm0cpM2f6BIE2JN79wB5pzCXqbnEhZiniKoVloBqcp0FyM8LVvrODr313F/HwEEOhuCl741O14wO+30VsfJ5DETpCJByz3wN9W8ltyaladaLQUfnXtAO88fy/+5etHoNME8wvMFyXQ7SZIRsTjHr4N73rNbtzrnnMYrKUQYT7542wDkYw02ssRbrx1gBe++VZ8/z/W0FmOoLU3mVfZRIslBLdM/Y6LypwiaRF0/sSYevp9BKK6j5BbfyCTdGdmGh/2wCU87bHb0d8cIcqq1wv+oTg7UgqLpBQw6gN/98lDGUkEwHCYYmlbHW8+Zw/0UFtVP3SYSbadNE0VLRkWYYbp12KisVTD/tsHeO95+/CxLxzCxgbQySUXRARpmmJzDTj5pDbe9opdeN7jloFUo7eSMZipcgIJspo+kmjvmMNXLj2Ml7/9Nuw9lGBhWzwBeapkaCWfRwY7sXlQMCFsRhDFLnzxqC3YxaH07o5ZNb+t1wVQkcJfn7MTUQQMcwlDkXCx7vgu0gRoLtfw6c8fwg9/tIrOUmbY+psar3r2Ek45tYHeyjAnjpbFpcSc+PExkE+OKTiQ6oyX0FqMsbUu+Md/OoD3ffoAbr19iLk20enkl1HA5hYwVyP+6wu3462vOAY7tlN6Kwmp1IQPMHb0RinQaimMEuCt770d7/r4fqgI6HQijEZSYgkxIIxPunRyRwlJLCyHAHQ8W9sut/kSjfYM8MpBhKXNDO8hH+M4AjbWUzzlj7fh7AcvoL+R2hz/LPNhp2iNSCOuERtHErzzE/sRN7KFMxhoHH1MHa993k4km6PMP/C4x5OlTLeDq9GpUWchZnMxQtLT+OeLj+DdnzyIn/9qE7VWhIWlvBKHwObmCCIKf/zQHXj7K47C/e9bQ7qZoLtCxpEdYqU5lb21HOPX1/TwF+fegu9dvoH2UpyRiFIJKcKWnHIG1BJNI0Yb5heWcQAHohK3g49PI4xBqdNQTx8zLmWetGm2YvzNS/ZkiIo3++JjtWThUGMxxgc+th/XXtdDZ7kGIEuevPa/HoWjjq2hu5IiVk42ko7Jd2DdjH6dLdZmJwag5Gvf3cA7P3oHL7tqC6oGdJZrIpJJmQyGglFf476nd/Cmc7bj6Y/eBpDorWkoEHFkP0+aCJqtDPL88GcO4a3vvwNH1lIsbKsh0TJx9jglnAtJ69Fu4+Rcpyivjb0uBaXUEcpfBVhG8cQjpFRlZOIIWF9N8bLnbMd97t1Ef22EiJ6OVJaidEGTrtWJg3sTvO+Cw6i3MivR62nc4+5NvPSZuzDaTIr0sSshI55C1LzcjIpozseAEN+8fA3v/sQB/tvl6wIR6SxE43pgDkfAYGOEE09q4/954W78+ZOW0GwTg42RiChGitbC1QIoCJrbI7nu2iFf+56b8NVvraHRIuY7EUapk1b3efDiT2KVlcLDoh/jEY3LnxAHDAoTFSWU0eR0gGL8cMORYPuOOt74wt0Zy5e0en5PHDdLd4UTaZXGYozzPnwHbr+li85yDIEgSYC3vHgPOh1Bf415Jk3sFO7YyWM0wQC0ENApmp0IEIXvXdnF+z5zEF/59hGkqaDdIpSKJlD1oJvIUUfV+PIXH4tXPH0ZO/fUMdrQGXYRxySM+4ZCojVa7RhpKnj/Jw7h3A/tx50rIywsxki1ZCbfDUIcJE8cjWERG5ATs+I+tBiMF2IrFVOljDhFxhx+nfnJ75EitLa9/5rKdv8b/vwonPB7DfSOJHnma1xKLRa3zjwGtBbUmxFuumGIj3z+EOY6MagUNtdH8of3buLpj+mwv5YVyY/Xz8SITMLArEZfJMMg5uYJ6Bq++cMVvO8zh3HpZRtIEmB+PhrjERwMBYONkezaM8dzXrATL3/6Eu52fAPoptI9kjCKMvp2YV0y2tZcQ6HebuA/fryON77vDnz38g025hU6C8Wun8YgEG9452g3SqhqzZ8kiumLf6f0n561meH4XIgU0O0LGg0FBZ1VMDGDfO92whxe9ZwM8o0iZUUiVv9Aq8omy7xEdeL//eReHDk8wsJyjDTViGPwXa89Ho1ODXojzXe/w3wVbXj8WtBQQBLz0u+t4AOfuxOXXLaGdJCg3Ymk1SSpiP5AY7CVYseuBv7yWTvxqufswPHHx0AP6K2kiCKgVmN2MOT3nKZZZNNaJg4fHOFd5+3DP37uIPoDPUlQJWlZvHpaxOTdllayxx/CiyXHlA10XNGqp7KjAX0Sps4NKwIqIjZWRjjjXnOIogi/uqGHOM4AkmE3xeuffwy274zQW0uLMI1OjE5XVQtothWu/ukWPv3lI2gtRBnfDkCtUcPKusatNw/RG2io8e6QrGXeWDhKcjEmRDX+4vqufOTCg/j2T4aQ0Qjz8zGiZk201uj2tSS9lLuPnsML/mw3Xv60ZZx4YoPopeiupIiicVgnLCjjCloEzTYAifDpL67g7R+8DTfe1EdrIcb8vEKSSnn3Vki6cMbqyjK/w4TLS8QeQyLGxT5kSkaQAYLjGNiJshRmf32Iv3rJCWjOKZz3qVshkUKsiG5P416ntnH5Z09FDRpiL8/SOUNDWFprYK4d4amvuRn/eskRdBZzHnwunZamGu2WmlT6FJJ1BmNm3NpWiPX1BIBGez5CLYqgtWCrL5L2Uhx/fIMvevJ2vOiJy2NTj24/U/ca19+b0UOqgVYzAubq+O7la3jbB2/Dd6/YRNxQaM6piZpXyCTP3nC7HIGJE+j7OrM4omsSl3gP5QaZ/kn3AmbZH+KY2NxK0WrEuOi8U7C+OcRLz70N9Wac7UgS6UjjLefsRqtD9FZlcm6GUCTJadmpBprzEb592Qa+9M1VtBeMIoi8TieqKfT7Uo5/UJR4MY8mRFJ0OhHiKJZRorm6NgI0cK9T23zpM3bJs/54HruOioGuRvdIlqcfw7cw9BC1BpoNAq0Iv7mmh3d+/BZceOk6RoME8wtRzgoWb/U0p7W58whkm+7ipJUc/QwscRJu9BaGYIYW11K2MG4yOI6J9dUE9zixgYs/fjru2Ct4+muvxFxbgciqeTY3EjzsrGU89dELGKwlFkJn4hH2uc/cmVTQqcK5H98PrTUUY6QeYQUV0eOZ2sLRmaaCwigRbKxrRI1IHnL/Ns95wiKe8shtmN+moLeyhI2KgLimnOrjTJ+vUSeiFnHbbQnef8F+Of8Lh7G2krC9oDBXjybmnjNKxVaf9R6cxDLXEmhP6yUFY0YkMEQFs81YrID1Iwkee/YyLviHY3D9Det47EtuRHO+DhUBOtUZyzdW+JuX7EIUA8MejN3v8uzspE2qgeZijP/11dVcWCGahE4+tZZihxbqoiDyBSfo9jXSPrCwSDzpccs452k7+fA/aEHVBaPNFN0jmlEEY8cX8XySAvU60ViIcPhAgg99fD8+dOFhHDiQcm5eYWE5RpKKsesl2MEETirXLaudON3iHSav7KmUegmWynFpHwFT+7jRIzxccOUUs53/kmftxEfeeSIOHujjiX/5WyRpimajBq2BOFbYWB3iaY/bhYf/0SL6qwNH1oUhGlEeUGj01gc49/y9iOLqFq6uTVAqI2IkiWBjI/MYTz2xgWf+yTY857GLuMfJdQIKg60UukdESiGOzMSIiNZCrQWNukJ9IcbKYY1/uuAgPvS5Q7jplgEabYWFpYx/aLN04YdrA2E3Q/0TQqukcv4YoORlr8UBsT/PEeCwX432ukoRG2sp3vCyPfKu1x3D0dYAL3zTrdh7SNBZiJEkWSYu1USzHeNNL9yRbSFDH3eMaEyQuTyE1FqgU41aTaF2VBvnnXcbfv6LDXS21a3q2lDiKVLZAPQGgrSXorVYwx8/ZAHPe/w2/OmDW1hcVsCI6G9m/kDm1dsmVAsgKVCvK0TzEVYPJ/jU5/bjQxcdwfU3dBE3FTpLWco24+ZLQHCzTNAIN+SWUvtpCST1wvuUgQYZrg8gYbqWhBot5C9kk5/gb199rLztlTsAKrznU3fi0m+vYGFbDaNcCDmKgI2VEf7i+Xvw+2e20FtJENdYtJPKmzdrzUnxRz0G6p0aQGD1cB8XfnQf3vaRA2h2Yug0XMcSqYysNRxpdjezFN7dT2rgKY9cwtMfvYj73qMJRECylaK7lqWSlWLJvRpTshp1BdWu8eDeHj5zwWF89KJD+cRniaAJikeznHw2KlSlJrtIqZe1uEq1CPT4sTaV4w8YEg5sLR2VZB2mjSgg9G/nC+OIWF/TeMNLd8m7XrcHeiD41Q0DnvWCG5BqPVm/ipmz1J5TuPLC03DcUQqjoWQOXVY5K1rISBGNOoG5GKDCyqEBLv/ZBr56WQ+Xfv8IfnvTFuZacebgOeObqYRk39PtaWCksX1nHY984AKe8ZhlPOIBbSxuV8BQ0O9qiM4cRcUy5UXnMoPNZgQ0Y9xx6xCfvPgwzr/oAG69bYSoqdBqZgIMoiVchs3p7VHDMvKCEMmCPv2LypXl6aiePbaOC4nygChQIKsQx8T6SoIXPm0n3vW6PeitpWh2GnzbR27G5voInaUxkSGLl7fWBK//85044fgIm0c0ohqRphq1WCFqKKIWAwONW/YN8cOfruHSH67hBz/t4re3dIFEEDcjzC/UoMWgVatsApNUY7MrwFDQ7ER4+AM6eNLZS3jcf1nAScfXAQhGXY3uis7j91wgz5SFzcWXFIG5+QiIFK65ro9PXLwPn/3Kndi3d4BaO8LCthg6zYpVvbxIU5pLpk26L8fK6jUzK81SUI7TTQmSsXGwtIJLIJAfrIgiYGNT4yH3W5BLP3IckAJzrRiX/6TLh55zQ6Z3KwUaOBymOG5PA5d/9p7Y0dFQtTjb5YnGypEUv7iui+9f3cW3f7SGn13Xx+FDmfZdPBdhbk6BEAuzzyZd0O0LMEwx16nhPqc28PiHL+FPH9zBmXefA+YU0NPo9cWwEB7F9rxcO46JWjsCEuDyn2WU8i9+cxVrRxLU2wpz9UzMSbTjBMkMSa9gBZW/3fvsjnmpqNLTLodV4HERBYRACfdsUgoYDjV2b6/J/3zHcZirKWyNBGhE+Nyl6xj1Bc05NQl/lCJGfeDs+3ew64Qa7ryph+tv7+OKX3Zx2U83cdWvN3HL3iHSngZioDGnML8QgbkDKDnRQhEYpUC3lwIJ0Fqo4az7NPCYs+bx2Ics4cxT6ojnMysy7ANpPxGVMW0JTymX1lnhaauhgHaE7mqCr1y6ho9ddBDf+tEmRn2NZr7j0zycs4SiRIJ5Eng1UOhhTtLWFLVi/Bn9CHpaotHH0vUT+S0o2LfqXDMXKWBzPcVn3nMS/uwpS9KdFDIoPPB51+Dq3/TQbkUcn6PM4dnFhQZOPznGLbd1cfMBjaSrAQXEDWZOlhrX1cskskjTjGiRDLKLLW2v4Q/u2cKjH9TBo89axL1PihDNR8BAMOzrjMCRfza0oVKdHR2NdgREwB23j/D5S1bwqS8flp9f08vGpB0hUlnOQXz061l3ZkWHU8vzkDBeO+v3VKdnWVZdzAOcOCjvLy5AIYgVsbGe4smPWcafPWEZ/ZWUURyBFOkPiM2eYhSrXEwzz+XlWkyra31884fZ2d+oKTSXIw9XPdtpg75kUqcN4sRjGnjQmfNy9gPm+V/ObOP3jq0BDQJDwaCnMVjRWdJJEVFsU9LHebmJU1dXQCsGBsAPrtzA5y5Zxxe/cSf27R2KmiM6nSiDm9MiSze10VDpKLDrJughoZcaZtBnyhEEhL1KA6WSdYZ6wI4jPpnwASaijgybGObn7vx8hHP/Yg+QpPkZT6SanF+o4djdNVx3/RY7rRjDkV0gHsdEoxMZHTWyQo5RAoyGklX/1ojdO+u49x/M4Y/ObOGh91vAfU5pYHlHLbvzfop+X0N3MXHmYifksTz5XE52bl4BMXFg7whf+dIK/vlrK7js6g2Mehr1lkJnOeIYaQx2I2MZi6GUmqZO0m7eAMrpoSSznPWOiWeoQNOjrC8MmH0zkmMQQLAzQpECNjYEL3jKMk6/Zx299bxiZyyipAfyty/bgZ/8usuVgz2wGaEWRxNSh9aSkSA18lJvQb0V4dijGrj78XW532lzfMAZbdzn1DaO2xNnCEUqSPuC3loy0dvLJt7TezP36HUOxDTnst2ebAl+cFUXF15yBBd/axW3394HYqLdijHXyJJLlqKWXxgpXEAsUmLsMJTtY0WH6Jn6yU1ruWdDwXRUSnyRntMxxKgxKo8vBgPBNz52Mh52vxb6/Wz3j8vidArMdSL55TV9fuCze3HVdRqHjgzR72eKVvPzNWxfquHo7cRJx8Q4/dQW7nliCycdHWH7cgzU8rvua/RHWZXuONQjwz27JfcxoAXNuQhoEkiB628a4svfWcFFl67iqt/0kPQ16s0MZxhn76YOLFF2AmbsHm41oHbg00lqe7ZW5NOp1l5LQE/30VJRjbadwBD5Q2XsnZOOjXD150+ThgLTNCNOFrXxKqvNmxPBXJ3DjRSrawMME4U4Vmi1IrTqgrieaS2CBEaZgzdKcq+YnNR4skRIoOVX6Dwca9QjqLnsJvftHeHSy1Zx8Xc28d0r17F6eAjUiXYzmjRUEim1wKxkN00L66oqc6RUACfVH+a0pJurZIbq1jcWyk/XJxwDQXbMaPbjmXSVIJEOU9zr5CVptxV6GwmUUiW0KFJAf0BKd4goEuxYqkGpTCNXpxrpSDAajveAzpsjZUkaS8ZCyjVqkjOBAEGzobI4P4pw54EhvvfdDXzp2xu49Icr2L9vBCii0VQZSTTf7RMGDmkJYPi0EGkA7tMSpAy2vDY5+/SITTvOtlOLQO8q4cyskcoG28b5ELsOTVDQRIijdjUJaBFNMCZE6+zxVPGAEQiJAIHCKGXW7Mhg4Zqy7oV5zLpzTdRJcmHlSec1CObqBBZqgAgO7Bvgsp/28NXvb+BbV6zh5jtGQKpRbyp0luuZ0IOWslpmdSvVspc308T7enOy7OT5dOCMUEUszoU4Xv8UmyRVfXiqz5IYLpfQuEhRcpwt0cN3bgJ6JxkZuiSmjO64usZswkBDRtcd5HHxl6HQmYk3C+IIqM0poK6AhLjt9h6+/9N1XHLZBr79ozXcvm8I6Ow9nTYBxhkdLBFL6FKkGhQrmW2ZQS6v1CXF16vPLGUQu985nfa4DNdhlRjbPk09QWV/AXi7r2UrMB7zyEzpGE5UrwvJlbguuPJXPWxu1VCPR9CJFEkZV2CChlyriU4a5VdjM6V1VgigmOXZs0SQxnBT8LNr+/jOj9fxzR918aNfbuHA/j4gQL0Vo9OJJ/eW5nKtQV/RM7niTb4wUH2DkuKXeAoxyiqpfj2FUoVKKYSjZR2CzodUNy51xbbFahCWzVRsTQqdokIpVLbnGgo3357gg58/gDe+cie2DmYm2iq5Gzd6FF9vPuYaO9lQRxHRqEVAI4vR0de440CKH/9qBd+9ahPfu2oDv7mxj95GCqhM9qWzWJuQQscOHQNyuPBYQxqCX2WHmqUJctvkSWVDF3GUTnN9BDpAQcgklfIvrBZqqEQJy7JdEkgQ5lGAKNcTKZ06eYiYDIf40NtOwTnP3AYME4wGWXNDMXLYZgk2Vcbjq0UZ0IM4b57Q1bjj4Ai/unGIy3+xhR9evYmfX9/DwUNDIAVYJ+YaCnFEQ3K1lCydaq4D+y8gp+IWwZp/kwBEZO4uFmXsDNTLT/H4vXfG6SFiuUkrS6IcnvrCLAyUPKSflohirqjVGwie8aglvOK5u3G/e86jvTAGbtKikneMjIyA0SDF4ZURbt3Xk9/cPMLV1/T4k19v4bpbhjh4ZAQMNRAT9YZCvVZI7Wvx72rBrOe0w4RjWNxRQlTrwDvp4UWKi6nPshBmifFDC6eix4OrwxIQqtVsLR2VCAr5aWL6IiCArc0EUT3GqSfM4bSTGzjx6AaW5hXq9QipBja7KQ6vDHHgiOC2/X3sPTTC4ZURRr08/1pTaDQUanEmfjyRX5PAeDmqYMRsahmYIY5HIF6W4IyxJJNv7X4ECIqsVNacrlUrTowv0xJC0/RJ8wUwYQR5uQQ+lbCMAawF6PU19EhnEK/viVRm9uu1jE8/poBnOnxmTzyZTV3EFisJqGCW9Qro7WzuVzANcvLFn3Gt2jGT4laienE4xduuNP/UheOxEOOFQrd7eHG9IhvIkiMYtglE1qOGyPrXq1Y0acnuPqkA1hmepH62+l2Z/BIuX3IAORPPnp6+ZD6RBYuU575P4PQc9iyeWcx/aceymumDKo8XRaczUwFo0piz0NmLS3mJiq4hFnNFsgofkaxM2x0aOlVv1Sa4yreeXrYQeo9rxiW401AqTbPcQU99Nmk2xxIvYEewHA3JXSB2zNjOlajgjtBdVjRXtlZmqVcB4JS73paYbE4dmXgMrGk+K2oYvJENAz2MZdJb0F5krhfs725uaunaakb0sDwsHMMjfjzpIOZz9gSTTmY0ZQ1YoT5Oz/9lOgNYKqtIK91lqtKlPE2m3eGi6SsLve9GoD0cZ2TGlvioUr6KeMy9JR8bYNyJ0+XDbWUTJICYEkVjlXOi0hSLqzUlzlCxgnxQ6lRdQdiV0MRLiNsrGWBvNNyyumx5dqe3cJfmUJbLnGlZAQ87TkJ1cwEARqTceDrQg0hKKVrxj6TAK3IVPpuKMSq6RRUJrcnvVWf0rPQuEX804ZMMs36XUg+EUr82s3cwUe7DU2oVS1+oZLePhrf5sh9HE5htXN2mU3T+BqeBdJi66uOzS0lFh34xyGkgjQSYIYaWi1Bmy+8HO1VLqc1t0ITKDIW9nt6M49a2yjtxUo1DIFBr5rdo/l4a05w//zvdYFGCihYSaIQortScL80qU5g51s4Q/1ElzmakR/iMqK7bYoUZMjuB+yxUIB3kymIq63QnghNJp/kLPHSDUmNpEYveHGqcQp+cSWj7iIvbV3lUCDdOcFOAAWnYgGzwVCfG7FUtntUtPl9gpqegJZox/QwhgqE+kSuoOEiPVKWWjeXBaZxlMtgSNaRKkwlAV9kFsbqM0/eYUkHhErupDb3ATMDshqj6LIdN4vRQDwI6DIUBcDqPl/V7vP2VA9y/Ei8wR4kUgFHoNiw9MnhABisDTq9v4rOhMqVJWamKPjDqU2BwbzMs24qKry/2tHOpMitHBGZg2poOqANUe5MeX0ecnk0MiUdnULAS4IjPiba4kK5jKOKIDrC0PsUT+fuQS39aW4INK83FSK/L52/2Z7WFH5+IQv+ZXyU2QKfPtFSkXcWgZ4lnjsUDYHjjxWrMMKQvIOE8U0ZTIdeVAm6xUBCp1vtzz3IJ4hi+1tHTdr94W7+G3Ut6Fpq9FQlaqRtTT09MRVS6R0jIi6dd30NxDb1dpscw2EOWeymXer3SXEmm6JVb5WMwtIw+yKU2f/Zhf7sC+AuYTTM9Fl+kuhR9lnLn4rwO7drAKrcoRFLqV17VKo2OobfslAGnWyeowEMTYXmgYcvYiXmgyHSrTd+ZYfXwlXLLORr0cpYrhQinp2IllkxA4xdKU/7D1GI0PydTO2n6YV8TsvVZPb89dH17sUI5lsx/qG296yqWRScn32a0eZ04hxRHa2fSS8jqnEYDDy12pr1o4JPbpX1/1h4lSnK4REiyl4HOJ+7chNNUELlCiY4vE9GbzNj64oNuWUGK5MQQi0cOheXEzGTXiaemtvikyLhNnL83gQiswJOuQpL4hgLFJIqEvTdPpngS6NIT/9AD2ECchBG8aKkP64DYzblL2LKF6okxAnbzuFAPQZCRiB4opX+gBuu3/5bkL/Nv01UiRFIiO/oQSr8WVqHNN759WstEQrFqKEXK8uIRy647DVulHP+Lt3Owv0ZSHO42vaCzmSQq08arWWCuBRM/zG1oNbkWpuyNeAW907wn+s+2Vg/+MlNkpv4ix46giBdfkXJ23Nt5o5wYLreTLjeK9WXtys4gfWhbwSovBkM8wDANg+hz1Y0FLCVRdRubt42rlAEuwgqLfRnRiX6Pl4RB2F3J3ICeTopUPGhKRQSQNSj6IgCtMmo1LxSd9gHEEhCroKfGlC4fTlxdSjhDVfjl4rzm5vgkyJZioZZkOC6WsZ20v2U1eUDccM3NHkr5eKAr207DT/DtYZbcNC+1ydkS/uNSJtgyHXJKFcrqCIhH0Gk/pb4QyJJBUX91/y0iuDi/ajqLNEk5DhVvw3gEwjzOAIDTm4oXy1kTlLODBB3FK/pBGqJS4kUC7XPpFNi5HYWzWzNhQSmslZuooyefQlsh3Yc+Ff4MJ9rH8Abe1nOnIBUEXx6sHbgp1/uYdN17N0RSAkqm6BH6IF/zfGfl5EvJKDKgpGGSP+C4N2EmRZjwKVaoF4rz7W5IJZCH4Tum0dpmzKekGHvY7JNDs4DTxCvc7Ko4XAy3rC5fMLQLHsRfJKQgokXw3uIP2Y6Pumt7rwbwBZARIEkIBfaHBBLQrhAHVDHDI5Z2kR8vZMAdsofMMrbic/CmqG+wXLfp5gUs/1t8UYNYFeUTWX6Klf4zJ5gVMn8uL7nERCb9JFe3c0v2wYSKEaD/tbe+/8d5jXZKYyFIvbPjlDiq/wSUuWKrzSZWZBZQ+Dl4DuBBu6tGue+NLcrDXJzZFX52cxHhtLhMLa0vD7tf2dtqMxdkfLvawGJrLxCl+gLXo6enWKWkPRDsCuQL4GQQpeq+Gxt7rx+3jYtM/ad02D1cb7V7YPQnEElAqJI4kvN7KbNW8l7N0EQsuJMlNq2HU0SfLAcDrV39aVtWlH8VfY7NaIxWast36FhVJiWVTaDMUaZRgk3LgaQzfqXurGKmf+mtSTQXpCfpmJIqFqSv31rf/7V892ufS6QA6ObSnn9XSp0tWo+s9rKlGvSwxHBIeKFcTceg+JHA7oDE3AMLVwvZNTAW7YywrUuoWK6SuM9KRU/bmrmsPFcgopxJ9WsI0rh/X2wv/px/8XpCRjUt6b/3Vvc/yph8gSUQaTK/aslzRfQtIGqZ5+jI7Ml0KsY02ref0ydOkkzKGLz4k6E+s0jLOaMFT5OevrqeYBcW68DXtIGTqMN3XovPUrIsJmPD1+KldlusPg/JhmULlYKqJjq9jcPk+b7bUs78aACqe+jQfknl6RBugYwhhbMQIuKEDKCXTkZf4YWdT6OT7aNZZFIK+2ZN43NC0RKzjt2No1mGwRmwAPRoMPvFI+kcRSwtFrpRireuzwwRxaaX2WLVGkQEkS0RPKXbPbxvbOHtsKD8kwKIeuv7f0zhEyDogoyzv9MFqS1OGjGdWmfjK24T+qCoWQC2LXaFhFJM9KABjnASg5lOAabRMyRAgGHYw5cKlITlGS1BPSyl5UsEhjSbfAyp0yf31vdfOfb63clWAac4BRBvrd3xrVTSPxVgLbMEkpTazEmY8kXPZJTRXL/ZRoCfSMLrmJVqKqaUYHEKE7tkchl4BvqqcFwUVabqOtGJHejFQmdgloskIGNobEHjiVvrB7+R+3FewRxVcakEQDxYO/AdajxMRH5LpWqSYQRCsqxFS0fOHGWD4SukMZt2TxN7EA8bkVOk1DhLE8YKih8Ci4Chi5oor7dWUSrS7AweHCGCiRRgTEKlahB9o2j9iO76vkvzyU9CkxxNWU8aQDwabOytq7mLREWnKaXunvfbSsobkWXmllXHSIv0Qgvbh+VIVZ3hlW2OGB6scOlYQO6NHt2eINEuMKHe1u/0LqzKglhW0rYTgDGVirTo/61G8oTu5oHrpk3+LAtgvAii0ai7nvQ3/rnemD8iig8iVds4LmgFofRUOLlnm+/YqFjsvmJuul4lZ2aclpRbOUWTobBQISxiOmJaGVwygLy6bypWp0CgQShSRYCsiaT/rbe6/69Go62t0Jn/uywAaxxG/c0rVL15kSIXAN6LVLX8zhIPOdjo1uW6eeIR8A978FZnclYxljlFKKhaFdZr7Rkg9tN/w+J+lafok8Fn8ZSVFe3tZRLDExGpFCApRT6d6uR5/bWDlxjHup61+uyu/kxWVnvpmDM08VpCnkpy3siVp5Yofnn5oqr9hcwg6eJZYh6te9epcDSQWFGnTxMCLQM4QcmxaVIvMsNMyDglKGZuSiHXZgUJ0XoTlC9B833dtX1XuXMz68/vsgDGzuMkddxY3H1CTPV4AZ4o4H0UsaOQ5SonK/xAkQSqY8UvZ2/42/T3u6pqeDj14KZLk/blk0WmChlQCuawv9g1rANkZxcFInIniZ+L4IsC+XJ/df8txsTLrLv+/8YC8C4EAGhuO/YYpOn9QTyYxH0hOA7EDggbHjZ8Lh+uxhQZTtqHWalGEtSmmKnxuhIPlpX/IgZr08BAjLBahBqU/OBQkn/emBaNctpnfH/ajHE8Phx1UYIHg3VqxQgsZX2FWigDAocI3qyBX0DkCkTRFb0jd9zuWOPfaeLHP/8HWf1JsSLMbzEAAAAASUVORK5CYII=";
+
+  // src/data/news.ts
+  var NEWS = [
+    {
+      version: "1.35.11",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Il benvenuto dice quando i dati escono dal browser: solo se attivi la sincronizzazione o un servizio di squadra.",
+        en: "The welcome says when data leaves the browser: only if you turn on sync or a team service.",
+        fr: "L'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d'équipe.",
+        de: "Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest."
+      }]]
+    },
+    {
+      version: "1.35.10",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Classifica di Orion: la barra mostra il valore per cui stai ordinando (MSU/h di missione, metallo, navi…), non sempre gli MSU per litio.",
+        en: "Orion ranking: the bar shows the figure you are sorting by (MSU per mission hour, metal, ships…), not always MSU per lithium.",
+        fr: "Classement d'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.",
+        de: "Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium."
+      }]]
+    },
+    {
+      version: "1.35.9",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Scanner di Orion: le anomalie in corso stanno subito sotto il litio libero, con il totale da tenere da parte, e prima della classifica. Un tocco sul riquadro la conta o la esclude.",
+        en: "Orion scanner: the anomalies under way sit right under the free lithium, with the total held back, and before the ranking. A tap on the tile counts one or leaves it out.",
+        fr: "Scanner d'Orion : les anomalies en cours sont juste sous le lithium libre, avec le total à garder, et avant le classement. Un appui sur la case la compte ou l'exclut.",
+        de: "Orion-Scanner: Die laufenden Anomalien stehen direkt unter dem freien Lithium, mit der zurückgehaltenen Summe, und vor der Rangliste. Ein Tippen auf die Kachel zählt sie mit oder nimmt sie aus."
+      }]]
+    },
+    {
+      version: "1.35.8",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Diario Orion: il bilancio ha i colori dello scanner. La resa sul suo cartellino con il litio speso, una barra che dice da dove arriva il guadagno, i simboli delle risorse accanto alle cifre.",
+        en: "Orion journal: the balance has the scanner's colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources' symbols beside the figures.",
+        fr: "Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d'où vient le gain, les symboles des ressources à côté des chiffres.",
+        de: "Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen."
+      }]]
+    },
+    {
+      version: "1.35.7",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Orion, missioni: nome, livello e stelle restano interi anche con molte ondate. Le ondate sono ora una barra sottile sotto il cartellino.",
+        en: "Orion, missions: name, level and stars stay whole even with many waves. The waves are now a thin bar under the tag.",
+        fr: "Orion, missions : le nom, le niveau et les étoiles restent entiers même avec beaucoup de vagues. Les vagues sont maintenant une barre fine sous l'étiquette.",
+        de: "Orion, Missionen: Name, Stufe und Sterne bleiben auch bei vielen Wellen vollständig. Die Wellen sind jetzt ein schmaler Balken unter dem Schild."
+      }]]
+    },
+    {
+      version: "1.35.6",
+      date: "2026-12-22",
+      items: [["new", {
+        it: "Orion: dopo 3 riscatti di un tipo di anomalia, le sue schede con navi valgono quanto hai ricevuto davvero (il riscatto tipico) e non più la stima dall'offerta. Il massimo teorico ne tiene conto: la Missione Caos, che paga circa il doppio di quanto promette, lo alza.",
+        en: "Orion: after 3 claims of an anomaly type, its cards with ships are worth what you really received (the typical claim), no longer the estimate from the offer. The theoretical best counts it: the Chaos Mission, which pays about twice what it promises, raises it.",
+        fr: "Orion : après 3 rachats d'un type d'anomalie, ses cartes avec vaisseaux valent ce que tu as vraiment reçu (le rachat typique), et non plus l'estimation de l'offre. Le maximum théorique en tient compte : la Mission Chaos, qui paie environ le double de ce qu'elle promet, le relève.",
+        de: "Orion: Nach 3 Einlösungen eines Anomalietyps sind seine Karten mit Schiffen so viel wert, wie du wirklich erhalten hast (die typische Einlösung), nicht mehr die Schätzung aus dem Angebot. Das theoretische Maximum berücksichtigt es: Die Chaos-Mission, die etwa das Doppelte des Versprochenen zahlt, hebt es an."
+      }], ["fix", {
+        it: "Scanner Orion: anche sulle schede strette la riga delle ricompense resta una sola. Il totale e l'MSU/h si mettono uno sopra l'altro.",
+        en: "Orion scanner: on narrow cards too the rewards row stays on one line. The total and the MSU/h stack one above the other.",
+        fr: "Scanner Orion : même sur les cartes étroites la ligne des récompenses reste sur une seule ligne. Le total et le MSU/h se placent l'un au-dessus de l'autre.",
+        de: "Orion-Scanner: Auch auf schmalen Karten bleibt die Belohnungszeile einzeilig. Summe und MSU/h stehen übereinander."
+      }]]
+    },
+    {
+      version: "1.35.5",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Scanner Orion: con ricompense lunghe la riga resta una sola. Le cifre del gioco non si sovrappongono più, e se manca spazio «Puoi lanciarla» diventa solo la spunta verde.",
+        en: "Orion scanner: with long rewards the row stays on one line. The game's figures no longer overlap, and with no room «You can launch it» becomes the green tick alone.",
+        fr: "Scanner Orion : avec de longues récompenses la ligne reste sur une seule ligne. Les chiffres du jeu ne se chevauchent plus, et faute de place « Vous pouvez la lancer » devient la coche verte seule.",
+        de: "Orion-Scanner: Bei langen Belohnungen bleibt die Zeile einzeilig. Die Zahlen des Spiels überlappen sich nicht mehr, und ohne Platz wird «Kann gestartet werden» zum grünen Haken allein."
+      }]]
+    },
+    {
+      version: "1.35.4",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Diario Orion: il litio pagato per riscattare torna nel conto, anche per i riscatti passati. Il resoconto arriva quando le ricompense raggiungono il pianeta, mezz'ora dopo, e Future non lo abbinava più al riscatto: mancavano la resa e il bilancio era troppo alto.",
+        en: "Orion journal: the lithium paid to claim is counted again, past claims included. The report comes when the rewards reach the planet, half an hour later, and Future no longer matched it to the claim: the yield was missing and the balance too high.",
+        fr: "Journal Orion : le lithium payé pour réclamer est de nouveau compté, réclamations passées comprises. Le rapport arrive quand les récompenses atteignent la planète, une demi-heure plus tard, et Future ne le reliait plus à la réclamation : le rendement manquait et le bilan était trop haut.",
+        de: "Orion-Tagebuch: Das zum Einlösen gezahlte Lithium wird wieder gezählt, auch für frühere Einlösungen. Der Bericht kommt, wenn die Belohnungen den Planeten erreichen, eine halbe Stunde später, und Future ordnete ihn der Einlösung nicht mehr zu: Der Ertrag fehlte und die Bilanz war zu hoch."
+      }]]
+    },
+    {
+      version: "1.35.3",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Tabella spiate: sull'età trovi anche l'ora in cui il pianeta torna a 15, cioè 15 minuti dopo lo spionaggio (passandoci sopra, o nella riga aperta).",
+        en: "Spy table: the age also shows when the planet is back to 15, 15 minutes after the report (on hover, or in the opened row).",
+        fr: "Tableau d'espionnage : l'âge montre aussi quand la planète revient à 15, 15 minutes après le rapport (au survol, ou dans la ligne ouverte).",
+        de: "Spionagetabelle: Das Alter zeigt auch, wann der Planet wieder bei 15 ist, 15 Minuten nach dem Bericht (beim Überfahren oder in der geöffneten Zeile)."
+      }]]
+    },
+    {
+      version: "1.35.2",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Tabella spiate: le razzie successive contano anche i Pathfinder, e sull'età trovi l'ora esatta dello spionaggio (passandoci sopra, o nella riga aperta).",
+        en: "Spy table: the next raids count Pathfinders too, and the age shows the exact time of the report (on hover, or in the opened row).",
+        fr: "Tableau d'espionnage : les pillages suivants comptent aussi les éclaireurs, et l'âge montre l'heure exacte du rapport (au survol, ou dans la ligne ouverte).",
+        de: "Spionagetabelle: Die nächsten Raubzüge zählen auch Pathfinder, und das Alter zeigt die genaue Uhrzeit des Berichts (beim Überfahren oder in der geöffneten Zeile)."
+      }]]
+    },
+    {
+      version: "1.35.1",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Orion: gli MSU all'ora della missione tornano sempre accanto al totale, e la rarità ha una sua targhetta con le gemme e la parola (comune, rara…), anche nella classifica.",
+        en: "Orion: the mission's MSU per hour is back beside the total at all times, and the rarity has a badge of its own with gems and its word (common, rare…), in the ranking too.",
+        fr: "Orion : les MSU par heure de mission reviennent toujours à côté du total, et la rareté a son propre badge avec gemmes et mot (commune, rare…), aussi dans le classement.",
+        de: "Orion: Die MSU pro Missionsstunde stehen wieder immer neben der Summe, und die Seltenheit hat ein eigenes Abzeichen mit Edelsteinen und Wort (häufig, selten…), auch in der Rangliste."
+      }]]
+    },
+    {
+      version: "1.35.0",
+      date: "2026-12-22",
+      items: [
+        ["better", {
+          it: "Diario Orion: ogni tipo e ogni anomalia mostrano la resa per litio nel colore del giudizio, come nello scanner; sul telefono le anomalie sono schede leggibili invece di una tabella da scorrere.",
+          en: "Orion journal: each type and each anomaly shows its yield per lithium in the verdict's colour, as in the scanner; on a phone the anomalies are readable cards instead of a table to scroll.",
+          fr: "Journal Orion : chaque type et chaque anomalie montrent leur rendement par lithium dans la couleur du verdict, comme dans le scanner ; sur téléphone, les anomalies sont des cartes lisibles au lieu d'un tableau à faire défiler.",
+          de: "Orion-Tagebuch: Jeder Typ und jede Anomalie zeigt den Ertrag pro Lithium in der Farbe des Urteils, wie im Scanner; auf dem Handy sind die Anomalien lesbare Karten statt einer Tabelle zum Scrollen."
+        }],
+        ["better", {
+          it: "Esiti delle spedizioni colorati per significato: guadagni in tinte fredde, perdite in rosso dal ritardo al buco nero.",
+          en: "Expedition outcomes coloured by meaning: gains in cool colours, losses in red from a delay to a black hole.",
+          fr: "Résultats d'expédition colorés selon leur sens : gains en couleurs froides, pertes en rouge du retard au trou noir.",
+          de: "Expeditionsergebnisse nach Bedeutung gefärbt: Gewinne in kühlen Farben, Verluste in Rot von der Verspätung bis zum Schwarzen Loch."
+        }],
+        ["fix", {
+          it: "Orion: i cartellini sono nitidi (prendevano l'ombra del titolo del gioco) e nella classifica le ricompense non finiscono più sotto le ore.",
+          en: "Orion: the tags are crisp (they took the game title's shadow) and in the ranking the rewards no longer run under the hours.",
+          fr: "Orion : les étiquettes sont nettes (elles prenaient l'ombre du titre du jeu) et dans le classement les récompenses ne passent plus sous les heures.",
+          de: "Orion: Die Etiketten sind scharf (sie übernahmen den Schatten des Spieltitels) und in der Rangliste laufen die Belohnungen nicht mehr unter die Stunden."
+        }],
+        ["new", {
+          it: "Missioni Orion: accanto al cartellino una barra con le ondate combattute e quella in arrivo.",
+          en: "Orion missions: beside the tag, a bar with the waves fought and the one on its way.",
+          fr: "Missions Orion : à côté de l'étiquette, une barre avec les vagues combattues et celle qui arrive.",
+          de: "Orion-Missionen: neben dem Etikett ein Balken mit den bekämpften Wellen und der kommenden."
+        }]
+      ]
+    },
+    {
+      version: "1.34.0",
+      date: "2026-12-22",
+      items: [
+        ["new", {
+          it: "Orion ridisegnato: ogni anomalia ha un cartellino colorato con quanto rende per litio, un giudizio in una parola e le ore di produzione che la ripagano; «Puoi lanciarla» si legge accanto alle ricompense. Le schede non sono più lunghe di quelle del gioco.",
+          en: "Orion redesigned: each anomaly has a coloured tag with its value per lithium, a one-word verdict and the hours of production that pay it back; «Ready to launch» sits beside the rewards. The cards are no longer than the game's.",
+          fr: "Orion redessiné : chaque anomalie a une étiquette colorée avec sa valeur par lithium, un verdict en un mot et les heures de production qui la remboursent ; « Prête à lancer » se lit à côté des récompenses. Les cartes ne sont pas plus longues que celles du jeu.",
+          de: "Orion neu gestaltet: Jede Anomalie hat ein farbiges Etikett mit ihrem Wert pro Lithium, einem Urteil in einem Wort und den Produktionsstunden, die sie zurückzahlen; «Startbereit» steht neben den Belohnungen. Die Karten sind nicht länger als die des Spiels."
+        }],
+        ["new", {
+          it: "Pulsante «Classifica» nello scanner: tutte le offerte a confronto in poche righe, con barra del valore, ricompense in breve e ore; un clic porta alla scheda.",
+          en: "«Ranking» button in the scanner: every offer side by side in a few rows, with a value bar, the rewards in short and the hours; a click shows its card.",
+          fr: "Bouton « Classement » dans le scanner : toutes les offres côte à côte en quelques lignes, avec une barre de valeur, les récompenses en bref et les heures ; un clic affiche sa carte.",
+          de: "Schaltfläche «Rangliste» im Scanner: alle Angebote nebeneinander in wenigen Zeilen, mit Wertbalken, Belohnungen in Kürze und Stunden; ein Klick zeigt ihre Karte."
+        }],
+        ["better", {
+          it: "In cima a Orion il litio libero è grande, col deposito come barra accanto; la panoramica delle missioni usa lo stesso cartellino ed è più corta.",
+          en: "At the top of Orion the free lithium is big, with the storage as a bar beside it; the missions overview uses the same tag and is shorter.",
+          fr: "En haut d'Orion, le lithium libre est en grand, avec le stockage en barre à côté ; l'aperçu des missions utilise la même étiquette et est plus court.",
+          de: "Oben in Orion steht das freie Lithium groß, mit dem Speicher als Balken daneben; die Missionsübersicht nutzt dasselbe Etikett und ist kürzer."
+        }]
+      ]
+    },
+    {
+      version: "1.33.3",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Sul telefono il fumetto al tocco si apre solo sulle parti di Future, non più sugli elementi del gioco nei messaggi.",
+        en: "On a phone the tap bubble opens only on Future's own parts, no longer on the game's elements in messages.",
+        fr: "Sur téléphone, la bulle au toucher ne s'ouvre que sur les éléments de Future, plus sur ceux du jeu dans les messages.",
+        de: "Auf dem Handy öffnet sich die Tipp-Blase nur noch bei Teilen von Future, nicht mehr bei Elementen des Spiels in Nachrichten."
+      }]]
+    },
+    {
+      version: "1.33.2",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Sul telefono un tocco su una cifra o una barra di Future mostra la sua spiegazione, che prima si vedeva solo col mouse.",
+        en: "On a phone a tap on one of Future's figures or bars shows its explanation, which only a mouse could show before.",
+        fr: "Sur téléphone, toucher un chiffre ou une barre de Future affiche son explication, qu'on ne voyait avant qu'à la souris.",
+        de: "Auf dem Handy zeigt ein Tippen auf eine Zahl oder einen Balken von Future die Erklärung, die vorher nur mit der Maus zu sehen war."
+      }]]
+    },
+    {
+      version: "1.33.1",
+      date: "2026-12-22",
+      items: [
+        ["fix", {
+          it: "Sincronizzazione più leggera: legge solo i dati cambiati dall'ultima volta, così il gioco non rallenta; in Impostazioni si vede dove va il tempo.",
+          en: "Lighter sync: it reads only the data changed since last time, so the game does not slow down; Settings show where the time goes.",
+          fr: "Synchronisation plus légère : elle ne lit que les données changées depuis la dernière fois, le jeu ne ralentit plus ; les Paramètres montrent où va le temps.",
+          de: "Leichtere Synchronisierung: sie liest nur die seit dem letzten Mal geänderten Daten, das Spiel wird nicht langsamer; die Einstellungen zeigen, wohin die Zeit geht."
+        }],
+        ["better", {
+          it: "Scanner Orion e diario più puliti: la legenda delle perdite sotto il grafico, la barra del deposito accanto al litio, meno cifre ripetute.",
+          en: "Cleaner Orion scanner and journal: the losses key under the chart, the storage bar beside the lithium, fewer repeated figures.",
+          fr: "Scanner Orion et journal plus nets : la légende des pertes sous le graphique, la barre du stock à côté du lithium, moins de chiffres répétés.",
+          de: "Aufgeräumter Orion-Scanner und Tagebuch: die Verlust-Legende unter dem Diagramm, der Lagerbalken neben dem Lithium, weniger wiederholte Zahlen."
+        }]
+      ]
+    },
+    {
+      version: "1.33.0",
+      date: "2026-12-22",
+      items: [
+        ["new", {
+          it: "Diario Orion: la sezione «Per tipo» mostra quanto ha reso ogni tipo di anomalia per litio speso, il migliore in cima.",
+          en: "Orion journal: the «By type» section shows what each type of anomaly returned per lithium spent, the best on top.",
+          fr: "Journal Orion : la section « Par type » montre ce que chaque type d'anomalie a rapporté par lithium dépensé, le meilleur en haut.",
+          de: "Orion-Tagebuch: der Abschnitt «Nach Typ» zeigt, was jeder Anomalietyp pro ausgegebenem Lithium eingebracht hat, der beste oben."
+        }],
+        ["better", {
+          it: "Scanner Orion più chiaro: una barra mostra quanto rende ogni offerta rispetto al massimo, una riga sola dice se puoi lanciarla, il litio ha la sua barra.",
+          en: "Clearer Orion scanner: a bar shows how each offer compares with the best, one line says whether you can launch it, the lithium has its own bar.",
+          fr: "Scanner Orion plus clair : une barre montre ce que rapporte chaque offre par rapport au maximum, une seule ligne dit si tu peux la lancer, le lithium a sa barre.",
+          de: "Klarerer Orion-Scanner: ein Balken zeigt, wie jedes Angebot zum Besten steht, eine Zeile sagt, ob du es starten kannst, das Lithium hat seinen Balken."
+        }],
+        ["fix", {
+          it: "Diario: nel grafico giorno per giorno le navi perse compaiono sotto la linea, e un giorno in perdita ha il totale in rosso.",
+          en: "Journal: in the day-by-day chart the ships lost show below the line, and a day at a loss has its total in red.",
+          fr: "Journal : dans le graphique jour par jour, les vaisseaux perdus apparaissent sous la ligne, et un jour en perte a son total en rouge.",
+          de: "Tagebuch: im Tag-für-Tag-Diagramm erscheinen verlorene Schiffe unter der Linie, und ein Verlusttag hat seine Summe in Rot."
+        }]
+      ]
+    },
+    {
+      version: "1.32.6",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Future compare subito con i dati salvati, senza aspettare le risposte del gioco, e si aggiorna quando arrivano; una risposta del gioco che non arriva non blocca più le altre.",
+        en: "Future shows up at once with the data it kept, without waiting for the game's answers, and updates when they arrive; a game answer that never comes no longer holds the others.",
+        fr: "Future s'affiche tout de suite avec les données gardées, sans attendre les réponses du jeu, et se met à jour quand elles arrivent ; une réponse du jeu qui n'arrive pas ne bloque plus les autres.",
+        de: "Future erscheint sofort mit den gespeicherten Daten, ohne auf die Antworten des Spiels zu warten, und aktualisiert sich, wenn sie ankommen; eine Antwort des Spiels, die nicht kommt, hält die anderen nicht mehr auf."
+      }]]
+    },
+    {
+      version: "1.32.5",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Sincronizza: la prima sincronizzazione con molti dati non blocca più il gioco; lavora a pezzi lasciando la pagina libera, e quello che arriva entra un po' per volta nei caricamenti successivi.",
+        en: "Sync: the first sync with lots of data no longer freezes the game; it works in pieces, leaving the page free, and what comes in goes in a little at a time over the next page loads.",
+        fr: "Synchro : la première synchro avec beaucoup de données ne bloque plus le jeu ; elle travaille par morceaux en laissant la page libre, et ce qui arrive entre peu à peu aux chargements suivants.",
+        de: "Sync: Der erste Sync mit vielen Daten friert das Spiel nicht mehr ein; er arbeitet in Stücken und lässt die Seite frei, und was ankommt, fließt nach und nach bei den nächsten Seitenaufrufen ein."
+      }]]
+    },
+    {
+      version: "1.32.4",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Sincronizza: un nuovo codice o un altro collegamento non prende più dati arrivati per il codice precedente; «Sincronizza ora» ricarica la pagina anche per i dati arrivati prima.",
+        en: "Sync: a new code or another link no longer takes data received for the previous code; «Sync now» reloads the page also for data received earlier.",
+        fr: "Synchro : un nouveau code ou une autre liaison ne prend plus les données reçues pour le code précédent ; «Synchroniser» recharge la page aussi pour les données reçues avant.",
+        de: "Sync: Ein neuer Code oder eine andere Verbindung übernimmt keine Daten mehr, die für den vorigen Code kamen; «Jetzt synchronisieren» lädt die Seite auch für vorher angekommene Daten neu."
+      }]]
+    },
+    {
+      version: "1.32.3",
+      date: "2026-12-21",
+      items: [["better", {
+        it: "Sincronizza: Future compare subito, la sincronizzazione lavora dopo senza fermare la pagina; quello che arriva dagli altri dispositivi si vede dalla pagina successiva.",
+        en: "Sync: Future shows up at once, the sync works afterwards without holding the page; what comes from your other devices shows from the next page.",
+        fr: "Synchro : Future s’affiche tout de suite, la synchro travaille ensuite sans bloquer la page ; ce qui arrive des autres appareils se voit à la page suivante.",
+        de: "Sync: Future erscheint sofort, der Sync läuft danach, ohne die Seite aufzuhalten; was von anderen Geräten kommt, zeigt sich ab der nächsten Seite."
+      }]]
+    },
+    {
+      version: "1.32.2",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Sincronizza: se il server non risponde, Future si carica lo stesso dopo pochi secondi invece di restare fermo; si riprova più tardi.",
+        en: "Sync: if the server does not answer, Future loads anyway after a few seconds instead of waiting; it tries again later.",
+        fr: "Synchro : si le serveur ne répond pas, Future se charge quand même après quelques secondes au lieu d’attendre ; nouvel essai plus tard.",
+        de: "Sync: Antwortet der Server nicht, lädt Future nach wenigen Sekunden trotzdem, statt zu warten; später neuer Versuch."
+      }]]
+    },
+    {
+      version: "1.32.1",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Sincronizza: collegando un dispositivo, l'universo aperto passa subito agli altri anche se il codice è stato creato prima della scelta degli universi.",
+        en: "Sync: when you link a device, the universe open on it goes to the others at once, even with a code made before universes could be chosen.",
+        fr: "Synchro : en reliant un appareil, l'univers ouvert passe tout de suite aux autres, même avec un code créé avant le choix des univers.",
+        de: "Sync: Beim Verbinden eines Geräts geht das offene Universum sofort zu den anderen, auch mit einem Code von vor der Universumswahl."
+      }]]
+    },
+    {
+      version: "1.32.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Sincronizza: scegli con un interruttore quali universi passano agli altri dispositivi; un universo nuovo si aggiunge da solo.",
+        en: "Sync: choose with a switch which universes go to your other devices; a new universe is added by itself.",
+        fr: "Synchro : choisis avec un interrupteur les univers qui passent à tes autres appareils ; un nouvel univers s’ajoute tout seul.",
+        de: "Sync: Wähle per Schalter, welche Universen auf deine anderen Geräte gehen; ein neues Universum kommt von selbst dazu."
+      }], ["new", {
+        it: "Impostazioni › Dati: elimina da questo dispositivo i dati degli universi che non giochi più.",
+        en: "Settings › Data: delete from this device the data of universes you no longer play.",
+        fr: "Réglages › Données : supprime de cet appareil les données des univers où tu ne joues plus.",
+        de: "Einstellungen › Daten: Lösche auf diesem Gerät die Daten von Universen, die du nicht mehr spielst."
+      }], ["fix", {
+        it: "Sincronizza: il dispositivo che si collega invia subito anche i suoi dati, non solo al caricamento successivo.",
+        en: "Sync: the device you link sends its own data straight away, not only on the next page load.",
+        fr: "Synchro : l’appareil que tu relies envoie aussi ses données tout de suite, pas seulement au chargement suivant.",
+        de: "Sync: Das verbundene Gerät sendet seine eigenen Daten sofort, nicht erst beim nächsten Laden."
+      }]]
+    },
+    {
+      version: "1.31.1",
+      date: "2026-12-21",
+      items: [["better", {
+        it: "Scheda Future nella posta: sta nell'area dei messaggi del gioco, con l'icona in cornice come le altre e un colore per ogni tipo di novità.",
+        en: "Future tab in the inbox: it sits in the game's message area, its icon framed like the others, with a colour for each kind of change.",
+        fr: "Onglet Future dans la messagerie : il s'affiche dans la zone des messages du jeu, son icône encadrée comme les autres, avec une couleur par type de nouveauté.",
+        de: "Future-Tab im Postfach: Er steht im Nachrichtenbereich des Spiels, das Symbol gerahmt wie die anderen, mit einer Farbe für jede Art von Änderung."
+      }], ["better", {
+        it: "Sincronizzazione: un passaggio di rete in meno, e in Impostazioni › Sincronizza quanto è durata, quanta parte in rete e quanti dati.",
+        en: "Sync: one network round trip less, and Settings › Sync shows how long it took, how much of it was network and how much data.",
+        fr: "Synchro : un aller-retour réseau en moins, et Réglages › Synchro indique sa durée, la part réseau et la quantité de données.",
+        de: "Sync: ein Netzwerk-Umlauf weniger, und Einstellungen › Sync zeigt die Dauer, den Netzanteil und die Datenmenge."
+      }]]
+    },
+    {
+      version: "1.31.0",
+      date: "2026-12-21",
+      items: [
+        ["new", {
+          it: "Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni, piani e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.",
+          en: "Sync between your devices: expeditions, Orion, scanner, marks, plans and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.",
+          fr: "Synchro entre tes appareils : expéditions, Orion, scanner, marques, plans et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.",
+          de: "Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen."
+        }],
+        ["new", {
+          it: "Questa scheda nella posta: le novità di ogni versione di Future.",
+          en: "This tab in the inbox: what is new in each version of Future.",
+          fr: "Cet onglet dans la messagerie : les nouveautés de chaque version de Future.",
+          de: "Dieser Tab im Postfach: was in jeder Version von Future neu ist."
+        }],
+        ["fix", {
+          it: "Telefono: la domanda sulla velocità del fleetsave torna sopra la barra in basso, con Sì e No a portata di pollice.",
+          en: "Phone: the fleetsave speed question is back above the bottom bar, with Yes and No within thumb reach.",
+          fr: "Téléphone : la question sur la vitesse du fleetsave revient au-dessus de la barre du bas, avec Oui et Non sous le pouce.",
+          de: "Handy: Die Frage zur Fleetsave-Geschwindigkeit steht wieder über der unteren Leiste, Ja und Nein in Daumennähe."
+        }]
+      ]
+    },
+    {
+      version: "1.30.1",
+      date: "2026-12-21",
+      items: [["fix", {
+        it: "Orion: le carte con sole navi restano stimate anche dopo un riscatto.",
+        en: "Orion: cards that give only ships keep their estimate after a redemption.",
+        fr: "Orion : les cartes qui ne donnent que des vaisseaux gardent leur estimation après un rachat.",
+        de: "Orion: Karten, die nur Schiffe geben, behalten ihre Schätzung nach einer Einlösung."
+      }]]
+    },
+    {
+      version: "1.30.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: le carte che danno solo navi stimate da quanto hanno reso i tuoi riscatti.",
+        en: "Orion: cards that give only ships are estimated from what your redemptions paid.",
+        fr: "Orion : les cartes qui ne donnent que des vaisseaux sont estimées d'après ce qu'ont rapporté tes rachats.",
+        de: "Orion: Karten, die nur Schiffe geben, werden nach dem geschätzt, was deine Einlösungen gebracht haben."
+      }]]
+    },
+    {
+      version: "1.29.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: ogni carta dice anche il massimo teorico accanto al suo ×, per vedere quanto è vicina alla migliore.",
+        en: "Orion: each card also shows the theoretical best next to its ×, to see how close it is to the top.",
+        fr: "Orion : chaque carte affiche aussi le maximum théorique à côté de son ×, pour voir à quel point elle s'en approche.",
+        de: "Orion: Jede Karte zeigt neben ihrem × auch das theoretische Maximum, damit du siehst, wie nah sie am Besten ist."
+      }]]
+    },
+    {
+      version: "1.28.2",
+      date: "2026-12-21",
+      items: [["better", {
+        it: "Approfondimenti delle spedizioni: nella colonna Totale anche la quota di ogni esito.",
+        en: "Expedition insights: the Total column also shows each outcome's share.",
+        fr: "Analyses des expéditions : la colonne Total montre aussi la part de chaque résultat.",
+        de: "Expeditions-Auswertung: Die Spalte Gesamt zeigt auch den Anteil jedes Ergebnisses."
+      }]]
+    },
+    {
+      version: "1.28.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: il valore di ogni carta in MSU per litio, con una classe S, A, B o C imparata dalle offerte del tuo scanner.",
+        en: "Orion: each card's value in MSU per lithium, with an S, A, B or C grade learned from your scanner's offers.",
+        fr: "Orion : la valeur de chaque carte en MSU par lithium, avec une classe S, A, B ou C apprise des offres de ton scanner.",
+        de: "Orion: der Wert jeder Karte in MSU pro Lithium, mit einer Klasse S, A, B oder C aus den Angeboten deines Scanners."
+      }]]
+    },
+    {
+      version: "1.27.0",
+      date: "2026-12-21",
+      items: [["new", {
+        it: "Orion: la rarità delle carte si impara dalle offerte che vede il tuo scanner.",
+        en: "Orion: card rarity is learned from the offers your scanner sees.",
+        fr: "Orion : la rareté des cartes s'apprend des offres que voit ton scanner.",
+        de: "Orion: Die Seltenheit der Karten wird aus den Angeboten deines Scanners gelernt."
+      }]]
+    }
+  ];
+  function newerVersion(a, b) {
+    const pa = a.split(".").map(Number);
+    const pb = b.split(".").map(Number);
+    for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+    return false;
+  }
+
+  // src/core/icons.ts
+  var PATHS = {
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+    eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeOff: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/>',
+    warn: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+    farm: '<path d="M4 20.5V10l8-5.5 8 5.5v10.5z"/><path d="M9.5 20.5v-6h5v6"/>',
+    user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
+    swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
+    flag: '<path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
+    pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
+    chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
+    fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
+    home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
+    note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
+    chevron: '<path d="M6 9.5l6 6 6-6"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    next: '<path d="M4.5 12h14M13 5.5l6.5 6.5-6.5 6.5"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/>',
+    sword: '<path d="M19.5 4.5L9 15M19.5 4.5V9M19.5 4.5H15"/><path d="M6.5 12.5l5 5M8 16l-3.5 3.5"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+    upload: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
+    more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
+    link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>',
+    // Expedition outcomes (inbox, beside the outcome word).
+    alien: '<path d="M12 3.5c4.4 0 7.5 2.9 7.5 7 0 4.8-4.3 10-7.5 10s-7.5-5.2-7.5-10c0-4.1 3.1-7 7.5-7z"/><path d="M7.6 11.2l3 1.6M16.4 11.2l-3 1.6"/>',
+    pirate: '<path d="M5.5 11a6.5 6.5 0 0 1 13 0v3.2l-2 1.3V19h-9v-3.5l-2-1.3z"/><path d="M9.5 11.5h.01M14.5 11.5h.01" stroke-width="3"/><path d="M10.5 19v-2M13.5 19v-2"/>',
+    crate: '<path d="M4 7.8L12 4l8 3.8v8.4L12 20l-8-3.8z"/><path d="M4 7.8l8 3.8 8-3.8M12 11.6V20"/>',
+    trader: '<path d="M5 8.5h14l-1.3 11.5H6.3z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
+    vortex: '<path d="M12 12a1.8 1.8 0 0 1 3.6 0 3.6 3.6 0 0 1-7.2 0 5.4 5.4 0 0 1 10.8 0 7.2 7.2 0 0 1-14.4 0"/>',
+    empty: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>',
+    rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
+    helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
+    gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
+    // The other reports (inbox, beside the report's word).
+    blade: '<path d="M19.5 4.5l-.8 4.2-8.2 8.2-3.4-3.4 8.2-8.2z"/><path d="M5.5 13l5.5 5.5M8.2 15.8l-3.7 3.7"/>',
+    deliver: '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4.5 15v4.5h15V15"/>',
+    recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
+    orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
+  };
+  function icon(doc, name, size = 14, cls = "fut-ico") {
+    const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg2.setAttribute("viewBox", "0 0 24 24");
+    svg2.setAttribute("width", String(size));
+    svg2.setAttribute("height", String(size));
+    svg2.setAttribute("fill", "none");
+    svg2.setAttribute("stroke", "currentColor");
+    svg2.setAttribute("stroke-width", "2.2");
+    svg2.setAttribute("stroke-linecap", "round");
+    svg2.setAttribute("stroke-linejoin", "round");
+    svg2.setAttribute("aria-hidden", "true");
+    svg2.setAttribute("class", cls);
+    svg2.innerHTML = PATHS[name];
+    return svg2;
+  }
+
+  // src/core/dom.ts
+  function el(doc, tag, cls = "", text) {
+    const node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== void 0) node.textContent = text;
+    return node;
+  }
+
+  // src/core/tour.ts
+  var TOUR_ID = "fut-tour";
+  var Z = 1000010;
+  var PAD = 6;
+  var GAP = 14;
+  var CARD_CSS = `
+:host { all: initial; ${WINDOW_TOKENS} }
+* { box-sizing: border-box; }
+.card {
+  position: fixed; padding: 14px 16px 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
+  box-shadow: 0 10px 30px ${tint("shade", 60)};
+  font: 13px/1.45 var(--body); color: var(--text-2); text-align: left;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -moz-text-size-adjust: none;
+  animation: fut-card-in 180ms var(--ease-out);
+}
+.card.docked { max-width: none; border-radius: 0; transform-origin: 0 0; animation: none; }
+@keyframes fut-card-in { from { opacity: 0; transform: translateY(4px); } }
+h3 { margin: 0; font: var(--fut-t-display-weight, 600) 16px/1.25 var(--display); color: var(--text); }
+p { margin: 6px 0 0; }
+.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) { .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); } }
+.quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
+@media (hover: hover) and (pointer: fine) { .quiet:hover { color: var(--text); } }
+.primary { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { .primary:hover { background: var(--accent-hi); } }
+.b:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .b { height: 40px; padding: 0 16px; } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } .b:active { transform: none; } }
+`;
+  var CSS = `${CARD_CSS}
+.veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.shield { position: fixed; z-index: ${Z}; }
+.ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
+.veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
+.card { z-index: ${Z + 2}; width: 340px; max-width: calc(100vw - 24px); }
+.card.docked.at-bottom { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.arrow { position: absolute; width: 12px; height: 12px; background: var(--accent); transform: rotate(45deg); }
+.card[data-side="below"] .arrow { top: -6px; }
+.card[data-side="above"] .arrow { bottom: -6px; }
+.card[data-side="right"] .arrow { left: -6px; }
+.card[data-side="left"] .arrow { right: -6px; }
+.card.docked .arrow, .card[data-side="center"] .arrow { display: none; }
+.top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 20px; }
+.track { display: flex; gap: 2px; flex: 1; }
+.track i { flex: 1; max-width: 22px; height: 6px; background: var(--line-strong); }
+.track i.done { background: var(--faint); }
+.track i.on { background: var(--accent); }
+.count { font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .x:hover { color: var(--text); background: var(--band-2); } }
+@media (pointer: coarse) { .x { width: 40px; height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
+`;
+  function shown(node) {
+    if (!node || !node.isConnected || node.closest("[hidden]")) return false;
+    return typeof node.checkVisibility === "function" ? node.checkVisibility() : true;
+  }
+  var ending = null;
+  var tourOpen = (doc) => !!doc.getElementById(TOUR_ID);
+  function endTour() {
+    ending?.();
+  }
+  var liveSteps = (doc, steps) => steps.filter((s) => !s.at || shown(s.at(doc)));
+  function startTour(doc, steps, labels2, onEnd) {
+    endTour();
+    const live = liveSteps(doc, steps);
+    if (!live.length) {
+      onEnd?.(false);
+      return;
+    }
+    const win2 = doc.defaultView;
+    const host = el(doc, "div");
+    host.id = TOUR_ID;
+    const root = host.attachShadow({ mode: "open" });
+    const style = el(doc, "style");
+    style.textContent = CSS;
+    const [v0, v1, v2, v3] = [0, 1, 2, 3].map(() => el(doc, "div", "veil"));
+    const veils = [v0, v1, v2, v3];
+    const shield = el(doc, "div", "shield");
+    const ring2 = el(doc, "div", "ring");
+    const card = el(doc, "div", "card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+    card.setAttribute("aria-labelledby", "fut-tour-title");
+    root.append(style, ...veils, shield, ring2, card);
+    doc.body.append(host);
+    let i = 0;
+    let target = null;
+    let frame = 0;
+    const place3 = () => {
+      frame = 0;
+      if (!host.isConnected) return;
+      const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
+      const vh = win2?.innerHeight || 768;
+      const vv = win2?.visualViewport;
+      const zoomed = !!vv && vv.scale < ZOOMED_OUT;
+      if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
+      const r = target?.getBoundingClientRect();
+      const box = (v, l, t, w, h5) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h5)}px` });
+      if (!r) {
+        box(v0, 0, 0, vw, vh);
+        for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
+        ring2.style.display = shield.style.display = "none";
+      } else {
+        const x = r.left - PAD;
+        const y = r.top - PAD;
+        const w = r.width + PAD * 2;
+        const h5 = r.height + PAD * 2;
+        box(v0, 0, 0, vw, y);
+        box(v1, 0, y + h5, vw, vh - y - h5);
+        box(v2, 0, y, x, h5);
+        box(v3, x + w, y, vw - x - w, h5);
+        ring2.style.display = shield.style.display = "";
+        box(ring2, x, y, w, h5);
+        box(shield, x, y, w, h5);
+      }
+      card.removeAttribute("style");
+      if (zoomed && vv) {
+        const low = !!r && r.top + r.height / 2 > vv.offsetTop + vv.height / 2;
+        card.className = `card docked ${low ? "at-top" : "at-bottom"}`;
+        card.dataset.side = "docked";
+        placeOnViewport(card, vv, low ? "top" : "bottom");
+        return;
+      }
+      card.className = "card";
+      const cw = Math.min(340, vw - 24);
+      card.style.width = `${cw}px`;
+      const ch = card.offsetHeight || 180;
+      const arrow = card.querySelector(".arrow");
+      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+      if (!r) {
+        card.dataset.side = "center";
+        Object.assign(card.style, { left: `${(vw - cw) / 2}px`, top: `${Math.max(12, (vh - ch) / 2)}px` });
+        return;
+      }
+      const room = { below: vh - (r.bottom + PAD), above: r.top - PAD, right: vw - (r.right + PAD), left: r.left - PAD };
+      const side = room.below >= ch + GAP ? "below" : room.above >= ch + GAP ? "above" : room.right >= cw + GAP ? "right" : room.left >= cw + GAP ? "left" : room.below >= room.above ? "below" : "above";
+      card.dataset.side = side;
+      let left;
+      let top;
+      if (side === "below" || side === "above") {
+        left = clamp(r.left + r.width / 2 - cw / 2, 12, vw - cw - 12);
+        top = clamp(side === "below" ? r.bottom + PAD + GAP : r.top - PAD - GAP - ch, 8, vh - ch - 8);
+        if (arrow) arrow.style.left = `${clamp(r.left + r.width / 2 - left - 6, 12, cw - 24)}px`;
+      } else {
+        top = clamp(r.top + r.height / 2 - ch / 2, 12, vh - ch - 12);
+        left = side === "right" ? r.right + PAD + GAP : r.left - PAD - GAP - cw;
+        if (arrow) arrow.style.top = `${clamp(r.top + r.height / 2 - top - 6, 12, ch - 24)}px`;
+      }
+      Object.assign(card.style, { left: `${left}px`, top: `${top}px` });
+    };
+    const replace = () => {
+      if (frame) return;
+      if (win2?.requestAnimationFrame) frame = win2.requestAnimationFrame(place3);
+      else place3();
+    };
+    const finish2 = (done) => {
+      ending = null;
+      host.remove();
+      win2?.removeEventListener("keydown", onKey, true);
+      win2?.removeEventListener("scroll", replace, true);
+      win2?.removeEventListener("resize", replace);
+      win2?.visualViewport?.removeEventListener("resize", replace);
+      win2?.visualViewport?.removeEventListener("scroll", replace);
+      onEnd?.(done);
+    };
+    ending = () => finish2(false);
+    const button3 = (cls, text, onClick) => {
+      const b = el(doc, "button", cls, text);
+      b.type = "button";
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    const show3 = (n) => {
+      i = n;
+      const step = live[i];
+      target = step.at?.(doc) ?? null;
+      if (target && !shown(target)) target = null;
+      if (target) {
+        const r = target.getBoundingClientRect();
+        const vv = win2?.visualViewport;
+        const topEdge = vv ? vv.offsetTop : 0;
+        const bottomEdge = vv ? vv.offsetTop + vv.height : win2?.innerHeight ?? 768;
+        if (r.top < topEdge || r.bottom > bottomEdge) target.scrollIntoView?.({ block: "center", inline: "nearest" });
+      }
+      const last2 = i === live.length - 1;
+      const top = el(doc, "div", "top");
+      if (live.length > 1) {
+        const track2 = el(doc, "span", "track");
+        track2.setAttribute("aria-hidden", "true");
+        live.forEach((_, k) => track2.append(el(doc, "i", k < i ? "done" : k === i ? "on" : "")));
+        top.append(track2, el(doc, "span", "count", labels2.count(i + 1, live.length)));
+      }
+      const x = button3("x", "", () => finish2(false));
+      x.setAttribute("aria-label", labels2.close);
+      x.title = labels2.close;
+      x.append(icon(doc, "close", 16));
+      top.append(x);
+      const title = el(doc, "h3", "", step.title);
+      title.id = "fut-tour-title";
+      if (live.length === 1) top.prepend(title);
+      const acts = el(doc, "div", "acts");
+      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show3(i - 1)));
+      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
+      acts.append(next);
+      card.replaceChildren(el(doc, "i", "arrow"), top, ...live.length === 1 ? [] : [title], ...step.text.split("\n").map((p) => el(doc, "p", "", p)), acts);
+      place3();
+      replace();
+      next.focus({ preventScroll: true });
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") finish2(false);
+      else if (e.key === "ArrowRight") {
+        if (i < live.length - 1) show3(i + 1);
+      } else if (e.key === "ArrowLeft") {
+        if (i > 0) show3(i - 1);
+      } else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    win2?.addEventListener("keydown", onKey, true);
+    win2?.addEventListener("scroll", replace, true);
+    win2?.addEventListener("resize", replace);
+    win2?.visualViewport?.addEventListener("resize", replace);
+    win2?.visualViewport?.addEventListener("scroll", replace);
+    show3(0);
+  }
+  function helpButton(doc, label, onClick, cls = "close help") {
+    const b = el(doc, "button", cls);
+    b.type = "button";
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    b.append(icon(doc, "help", 16));
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      onClick();
+    });
+    return b;
+  }
+
+  // src/modules/welcome/index.ts
+  var WELCOME_KEY = "welcome";
+  var DONATE_URL = "https://ko-fi.com/galax95";
+  var HOST_ID = "fut-welcome";
+  function markFirstRun(store, firstRun) {
+    if (firstRun) store.set(WELCOME_KEY, "pending");
+  }
+  var welcomeDue = (store) => store.get(WELCOME_KEY, null) === "pending";
+  var FEATURES = [
+    ["menu", "planet"],
+    ["plan", "target"],
+    ["board", "chart"],
+    ["fleet", "fleet"],
+    ["mail", "note"],
+    ["galaxy", "eye"]
+  ];
+  var CSS2 = `${CARD_CSS}
+.center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
+.card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px ${tint("shade", 60)}; }
+.card:focus { outline: none; }
+.card.docked { position: fixed; overflow: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
+.head { display: flex; align-items: center; gap: 14px; }
+.logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
+.head h3 { font-size: 19px; }
+.sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
+.intro { margin: 14px 0 0; }
+ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+li svg { margin-top: 1px; color: var(--label); }
+li b { font: var(--fut-t-display-weight, 600) 14px var(--display); color: var(--text); }
+.support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
+a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
+@media (pointer: coarse) { a.b { line-height: 40px; } }
+@media (max-width: 440px) { .acts .primary { flex: 1 0 100%; } }
+`;
+  function closeWelcome(doc) {
+    doc.getElementById(HOST_ID)?.remove();
+  }
+  function showWelcome(d) {
+    const { doc, t } = d;
+    if (doc.getElementById(HOST_ID) || !doc.body) return;
+    const el4 = (tag, cls = "", text = "") => {
+      const n = doc.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    };
+    const host = el4("div");
+    host.id = HOST_ID;
+    const root = host.attachShadow({ mode: "open" });
+    const style = el4("style");
+    style.textContent = CSS2;
+    const center = el4("div", "center");
+    const card = el4("div", "card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-labelledby", "fut-welcome-title");
+    card.tabIndex = -1;
+    let unfit = () => {
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") answer(d.onClose);
+    };
+    const answer = (then) => {
+      d.store.set(WELCOME_KEY, Date.now());
+      doc.removeEventListener("keydown", onKey, true);
+      unfit();
+      closeWelcome(doc);
+      then();
+    };
+    const head = el4("div", "head");
+    const img = el4("img", "logo");
+    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.alt = "";
+    const titles = el4("div");
+    const h5 = el4("h3", "", t("welcome.title"));
+    h5.id = "fut-welcome-title";
+    titles.append(h5, el4("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+    head.append(img, titles);
+    const list = el4("ul");
+    for (const [key2, glyph2] of FEATURES) {
+      const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
+      const li = el4("li");
+      const words = el4("span");
+      words.append(el4("b", "", name), doc.createTextNode(` · ${text}`));
+      li.append(icon(doc, glyph2, 18), words);
+      list.append(li);
+    }
+    const acts = el4("div", "acts");
+    const close = el4("button", "b quiet", t("welcome.close"));
+    close.type = "button";
+    close.addEventListener("click", () => answer(d.onClose));
+    const donate = el4("a", "b ghost");
+    donate.href = DONATE_URL;
+    donate.target = "_blank";
+    donate.rel = "noopener noreferrer";
+    donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
+    const guide = el4("button", "b primary", t("welcome.guide"));
+    guide.type = "button";
+    guide.addEventListener("click", () => answer(d.onGuide));
+    acts.append(close, donate, guide);
+    card.append(head, el4("p", "intro", t("welcome.intro")), list, el4("p", "support", t("welcome.support")), acts);
+    center.append(card);
+    root.append(style, center);
+    doc.body.append(host);
+    doc.addEventListener("keydown", onKey, true);
+    const vv = doc.defaultView?.visualViewport;
+    if (vv && vv.scale < ZOOMED_OUT) {
+      card.classList.add("docked");
+      followViewport(doc, card, "bottom");
+      const cap = () => {
+        card.style.maxHeight = `${Math.round(vv.height * vv.scale * 0.6)}px`;
+      };
+      cap();
+      vv.addEventListener("resize", cap);
+      unfit = () => vv.removeEventListener("resize", cap);
+    }
+    card.focus({ preventScroll: true });
+  }
+
+  // src/modules/news/index.ts
+  var NEWS_SEEN_KEY = "news.seen";
+  var TAB = "fut-newstab";
+  var PANEL = "fut-news";
+  var SITE_URL = "https://future.ovalue.net/";
+  var KINDS = ["new", "better", "fix"];
+  var toneRules2 = () => KINDS.map((k) => `--tone-${k}: ${NEWS_TONES[k]};`).join(" ");
+  var CSS3 = `
+.${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
+.${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 52px; height: 52px; margin: 8px 0 0;
+  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--link) 25%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
+  transition: filter 150ms ease-out; }
+.${TAB} .fut-newsimg img { width: 40px; height: 40px; mix-blend-mode: lighten; }
+@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: brightness(1.1); } }
+.${TAB}:active .fut-newsimg { filter: brightness(0.9); }
+.${TAB}:focus-visible { outline: none; }
+.${TAB}:focus-visible .fut-newsimg { outline: 2px solid var(--accent); outline-offset: 2px; }
+#messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
+#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules2()} padding: 10px 12px 4px; color: var(--txt); font: 12px/1.55 Verdana, Arial, sans-serif; }
+#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
+#${PANEL} .head img { width: 36px; height: 36px; mix-blend-mode: lighten; }
+#${PANEL} .head .who { flex: 1 1 200px; }
+#${PANEL} .head b { display: block; color: var(--hi); font-size: 14px; }
+#${PANEL} .head span { color: var(--mute); font-size: 11px; }
+#${PANEL} .head .links { display: flex; gap: 8px; }
+#${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
+#${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
+#${PANEL} .head a:active { transform: scale(0.97); }
+#${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+  #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
+#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 10px 0 2px; color: var(--mute); font-size: 11px; }
+#${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
+#${PANEL} section { padding: 12px 0 4px; }
+#${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
+#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--hi); font-size: 13px; font-weight: 700; }
+#${PANEL} h4 .date { color: var(--mute); font-size: 11px; font-weight: 400; }
+#${PANEL} h4 .now { color: var(--accent); font-size: 11px; font-weight: 400; }
+#${PANEL} ul { margin: 0; padding: 0; list-style: none; }
+#${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
+#${PANEL} .kind.new, #${PANEL} .legend .new { --tone: var(--tone-new); }
+#${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
+#${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
+#${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+`;
+  function panel(d) {
+    const { doc, t, locale } = d;
+    const box = el(doc, "div");
+    box.id = PANEL;
+    const head = el(doc, "div", "head");
+    const img = el(doc, "img");
+    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.alt = "";
+    const who = el(doc, "div", "who");
+    who.append(el(doc, "b", "", t("news.title")), el(doc, "span", "", t("news.running", { version: d.version })));
+    const links = el(doc, "div", "links");
+    for (const [href, label, cls] of [[DONATE_URL, t("news.donate"), "give"], [SITE_URL, t("news.site"), ""]]) {
+      const a = el(doc, "a", cls, label);
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      links.append(a);
+    }
+    head.append(img, who, links);
+    const legend = el(doc, "div", "legend");
+    for (const k of KINDS) {
+      const item = el(doc, "span");
+      item.append(el(doc, "span", `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
+      legend.append(item);
+    }
+    box.append(head, legend);
+    for (const entry of NEWS) {
+      const sec = el(doc, "section");
+      const h5 = el(doc, "h4", "", t("news.version", { version: entry.version }));
+      h5.append(el(doc, "span", "date", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      if (entry.version === d.version) h5.append(el(doc, "span", "now", t("news.current")));
+      const list = el(doc, "ul");
+      for (const [kind, text] of entry.items) {
+        const li = el(doc, "li");
+        li.append(el(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), el(doc, "span", "", text[locale]));
+        list.append(li);
+      }
+      sec.append(h5, list);
+      box.append(sec);
+    }
+    return box;
+  }
+  function mountNewsTab(d) {
+    const { doc, t } = d;
+    const tabs = doc.querySelector("#messagescomponent .mainTabs");
+    if (!tabs || tabs.querySelector(`.${TAB}`)) return;
+    if (!doc.getElementById(`${PANEL}-style`)) {
+      const style = el(doc, "style", "", CSS3);
+      style.id = `${PANEL}-style`;
+      doc.head.append(style);
+    }
+    const latest = NEWS[0]?.version ?? "";
+    const seen2 = d.shared.get(NEWS_SEEN_KEY, "");
+    const tab2 = el(doc, "div", `singleTab ${TAB}`);
+    tab2.setAttribute("role", "button");
+    tab2.tabIndex = 0;
+    tab2.title = t("news.title");
+    const pic = el(doc, "div", "fut-newsimg");
+    const mark2 = el(doc, "img");
+    mark2.src = `data:image/png;base64,${logo_mark_default}`;
+    mark2.alt = "";
+    pic.append(mark2);
+    const badge = el(doc, "div", "newMessagesCount", "1");
+    badge.style.display = !seen2 || newerVersion(latest, seen2) ? "" : "none";
+    badge.setAttribute("aria-label", t("news.unseen"));
+    tab2.append(pic, el(doc, "div", "tabLabel", "Future"), badge);
+    const content = () => doc.querySelector("#messagescomponent .messageContent");
+    const close = () => {
+      doc.getElementById(PANEL)?.remove();
+      tab2.classList.remove("marker");
+      content()?.classList.remove(`${PANEL}-on`);
+    };
+    const open2 = () => {
+      if (doc.getElementById(PANEL)) return;
+      for (const other of tabs.querySelectorAll(".singleTab.marker")) other.classList.remove("marker");
+      tab2.classList.add("marker");
+      const c = content();
+      if (c) {
+        c.classList.add(`${PANEL}-on`);
+        c.append(panel(d));
+      } else tabs.after(panel(d));
+      d.shared.set(NEWS_SEEN_KEY, latest);
+      badge.style.display = "none";
+    };
+    const pick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      open2();
+    };
+    tab2.addEventListener("click", pick);
+    tab2.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") pick(e);
+    });
+    tabs.addEventListener("click", (e) => {
+      if (e.target?.closest(".singleTab") !== tab2) close();
+    }, true);
+    tabs.append(tab2);
   }
 
   // src/core/idle-saver.ts
@@ -2335,9 +4491,6 @@
     "fleet.saved": "Salvato.",
     "fleet.copied": "Copiato. Corpi aggiornati: {count}.",
     "fleet.reserve": "Riserva",
-    "fleet.noReserve": "Nessuna regola attiva",
-    "fleet.resMinusReserve": "Risorse − riserva",
-    "fleet.resLoaded": "Caricate {cargo} risorse: controlla e premi Invia flotta",
     "mission.1": "Attacco",
     "mission.3": "Trasporto",
     "mission.4": "Schieramento",
@@ -2350,7 +4503,6 @@
     "fleet.editTitleMoon": "Riserve della luna {body}",
     "fleet.saveTitlePlanet": "Fleetsave di {body}",
     "fleet.saveTitleMoon": "Fleetsave della luna {body}",
-    "fleet.settingsTitle": "Regole di questo pianeta o luna",
     "fleet.transportTitle": "Trasporti e schieramenti",
     "fleet.mainShip": "Nave principale",
     "fleet.secondShip": "Nave secondaria (se la prima non basta)",
@@ -2365,7 +4517,6 @@
     "settings.expBigHint": "Una nave da battaglia in più; Automatica = la più grossa che hai.",
     "fleet.biggestShip": "Automatica: la più grossa",
     "fleet.expeditionBig": "Nave grande",
-    "fleet.expeditionHint": "Automatico = il massimo che una spedizione può riportare (classe, velocità universo, bonus classe). Puoi scrivere un valore fisso (es. 150M) o una percentuale (es. 50%).",
     "fleet.repeatTitle": "Ripeti",
     "fleet.repeat": "Dopo l'invio passa al pianeta o luna successivo, già pronto",
     "fleet.repeatHint": "Per Luna, Trasporto, Schiera, Spedizione e Fleetsave.",
@@ -2384,8 +4535,6 @@
     "fleet.rule.skipHint": "Ripeti e Salta passano oltre questo pianeta o luna, anche se è vuoto, nei giri scelti in Impostazioni → Riserve: {uses}.",
     "fleet.on": "sì",
     "fleet.off": "no",
-    "fleet.repeatNext": "Inviata. Passo a {body}…",
-    "fleet.repeatDone": "Giro completato.",
     "fleet.pickDest": "scegli destinazione",
     "fleet.btn.moon": "Su luna",
     "fleet.btn.transport": "Trasporto",
@@ -2404,7 +4553,6 @@
     "fleet.err.noResources": "Nessuna risorsa da trasportare oltre la riserva",
     "fleet.err.noSkip": "Nessun giro in corso da far avanzare",
     "fleet.skipOffer": "premi Salta per passare a {body}",
-    "fleet.err.noExpSlots": "Nessuno slot spedizione libero",
     "fleet.err.noMoon": "Questo pianeta non ha una luna",
     "fleet.err.noDest": "Scegli prima la destinazione",
     "fleet.err.noFleetsave": "Nessun fleetsave impostato: tocca per impostarlo",
@@ -2507,15 +4655,12 @@
     "msg.res.deuterium": "Deuterio",
     "msg.res.food": "Cibo",
     "msg.res.darkMatter": "Materia oscura",
-    "msg.spy.loot": "Bottino",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Flotta",
     "msg.spy.def": "Difesa",
     "msg.spy.active": "Attivo ora",
     "msg.spy.activity": "Attivo {n}m fa",
     "msg.spy.inactive": "Nessuna attività",
     "msg.spy.counter": "Spiato da {name} [{coords}]",
-    "msg.spy.attacked": "Già attaccato",
     "msg.transport": "Consegna",
     "msg.deploy": "Schieramento",
     "msg.recycle": "Riciclaggio",
@@ -2688,7 +4833,7 @@
     "spy.raidBack": "Attaccato: {n} flotte tue in rientro",
     "spy.raidGoingOne": "In volo: un tuo attacco, arriva alle {time}",
     "spy.raidBackOne": "Attaccato: una tua flotta in rientro",
-    "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti o {small} leggeri",
+    "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti, {small} leggeri o {pf} Pathfinder",
     "msg.spy.counterPill": "Spiato",
     "msg.combat.netHint": "bottino meno perdite",
     "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
@@ -2833,7 +4978,6 @@
     "fleet.rule.alsoOn": "uguale su {list}",
     "fleet.rule.sameTitle": "Stessa regola salvata anche su:",
     "fleet.rule.onlyHereTitle": "Nessun altro pianeta o luna ha questa stessa regola.",
-    "fleet.rule.offList": "spente: {list}",
     "fleet.copyTo": "Copia su…",
     "fleet.pickPlanets": "Tutti i pianeti",
     "fleet.pickMoons": "Tutte le lune",
@@ -2905,10 +5049,6 @@
     "touch.bar": "Scorciatoie",
     "touch.send": "Invia",
     "touch.next": "Avanti",
-    "fleet.cap.expedition": "posizione 16",
-    "fleet.cap.setUp": "da impostare",
-    "fleet.cap.last": "ripete l’ultima",
-    "fleet.cap.cargo": "meno riserva e volo",
     "fleet.rulesLabel": "Regole",
     "fleet.editRules": "Regole di {body}",
     "fleet.general": "Impostazioni",
@@ -3147,8 +5287,8 @@
     "orion.rewards": "ricompense {v} MSU",
     "orion.freeWord": "gratis",
     "orion.paidBack": "litio {paid} pagato, {back} reso",
-    "orion.planAll": "lancio ora: {free} di litio libero alla fine{held} riscatta tutte le {waves} ondate, ≈{msu} MSU",
-    "orion.planSome": "lancio ora: {free} di litio libero alla fine{held} riscatta {covered}/{waves} ondate, ≈{msu} MSU",
+    "orion.planAll": "puoi lanciarla: alla fine restano {free} di litio libero{held}",
+    "orion.planSome": "litio per {covered} su {waves} ondate{held}",
     "orion.held": " ({v} tenuti per {n} in corso)",
     "orion.planNever": "non tutte le {waves}: la produzione di litio si ferma prima",
     "orion.planWait": "tutte le {waves} se lanci tra {h} o più tardi",
@@ -3176,6 +5316,8 @@
     "orion.collectionsN": "riscatti",
     "orion.wavesN": "ondate",
     "orion.lithiumNet": "litio netto speso",
+    "orion.byType": "Per tipo",
+    "orion.byTypeHint": "Quanto ha reso ogni tipo di anomalia per litio speso, dai riscatti del periodo: da confrontare con la stima dello scanner.",
     "orion.legendUp": "Ricompense + navi ricevute (MSU)",
     "orion.legendDown": "Costi: navi perse + carburante (MSU)",
     "orion.other": "Altro",
@@ -3213,13 +5355,11 @@
     "orion.msuNoCost": "MSU · nessun costo",
     "orion.freeHint": "il litio reso copre il costo",
     "orion.unitX": "MSU per litio",
-    "orion.maxShort": "/ {v} max",
-    "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} (il tipo migliore visto nello scanner; livello e stelle non contano). Questa rende il {p} del massimo.",
+    "orion.maxHint": "Massimo teorico per litio: ×{v}, da «{name}» con {waves} ondate{mode} ({from}; livello e stelle non contano). Questa rende il {p} del massimo.",
     "orion.blindHint": "Valore non ancora stimato: la carta dà solo navi e Future non ha ancora visto un riscatto di questo tipo. Riscattane uno e la stima arriva da quello che ricevi davvero.",
-    "orion.paidHint": "Stima dai tuoi riscatti di questo tipo: {n} ondate, navi al costo di costruzione.",
+    "orion.paidHint": "Valore dai tuoi {n} riscatti veri di questo tipo (il riscatto tipico), navi al costo di costruzione.",
     "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
     "orion.totalCost": "costo totale {v}",
-    "orion.boxTitle": "Litio",
     "orion.prod": "+{v}/h",
     "orion.stopsIn": "conversione finita tra {h}",
     "orion.fullIn": "deposito pieno tra {h}",
@@ -3233,11 +5373,11 @@
     "orion.kHeldSubOne": "per 1 anomalia in corso",
     "orion.kBar": "In cassa",
     "orion.lnScans": "{v} scansioni da {cost}",
-    "orion.lnFree": "{v} di litio libero",
     "orion.lnHeld": "{v} da tenere per {n} anomalie",
     "orion.lnHeldOne": "{v} da tenere per 1 anomalia",
     "orion.lnBar": "{v} in cassa",
     "orion.lnBarCap": "{v} in cassa su {cap}",
+    "orion.lnLearn": "{v} offerte viste: poi le classi S–C",
     "orion.wholeMission": "intera missione",
     "orion.extraHint": "Budget della scheda ≈{budget} MSU (dal moltiplicatore imparato per questo tipo e modalità); le risorse ne prendono una parte, il resto ≈{extra} va alle altre ricompense, contate al {rate}%.",
     "orion.withExtra": "di cui ≈{v} stimati per le altre ricompense",
@@ -3253,8 +5393,6 @@
     "tech.ias": "Produzione di litio di questo scanner durante la conversione: {from}/h → {to}/h al livello {level} (formula della community: 15,36 × L × 1,1^L × velocità economica)",
     "orion.simOpen": "Simula questa ondata in {tool} (nuova scheda): tu attacchi, l’anomalia difende con navi e difese; aggiungi le tue navi nel simulatore",
     "orion.nowCost": "per {v} di litio",
-    "orion.rowWhole": "Intera",
-    "orion.rowNow": "Ora",
     "orion.prodHours": "{h} di produzione",
     "orion.cargoNeed": "Consegna: solo cargo, con capacità almeno pari alla flotta in arrivo. La più grande: {cap} (ondata {wave}) ≈ {lc} cargo pesanti o {sc} cargo leggeri",
     "orion.cargoHint": "Capacità delle flotte NPC in arrivo (capacità base delle loro navi, col loro bonus), dai dati dell’ondata; i cargo del giocatore con la capacità letta dalla pagina flotta. Navi da guerra nella flotta = nessuna ricompensa.",
@@ -3542,7 +5680,7 @@
     "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre",
     "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre",
     "welcome.title": "Grazie per aver installato Future",
-    "welcome.intro": "Future aggiunge strumenti per pianificare e far crescere l'account dentro le pagine del gioco. I dati restano nel tuo browser e ogni azione nel gioco resta un tuo clic.",
+    "welcome.intro": "Future aggiunge strumenti per pianificare e far crescere l'account dentro le pagine del gioco. I dati restano nel tuo browser, a meno che tu non attivi la sincronizzazione o un servizio di squadra, e ogni azione nel gioco resta un tuo clic.",
     "welcome.f.menu": "Menu pianeti|ogni pianeta accanto alla sua luna, con risorse, cantieri e flotte in volo.",
     "welcome.f.plan": "Piano e ROI|cosa costruire dopo, quanto manca e in quanto tempo si ripaga.",
     "welcome.f.board": "Plancia|tutto l'account in una finestra: produzione, depositi, code, miniere e flotta.",
@@ -3689,7 +5827,103 @@
     "shortcut.fleet": "Apri la flotta",
     "touch.fleet": "Flotta",
     "touch.targets": "Bersagli",
-    "movement.recallAt": "Rientro se la richiami adesso"
+    "movement.recallAt": "Rientro se la richiami adesso",
+    "settings.section.sync": "Sincronizza",
+    "dsync.consent": "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
+    "dsync.what": "Cosa viene sincronizzato",
+    "dsync.create": "Nuovo codice",
+    "dsync.createHint": "Crealo qui, poi inseriscilo sugli altri dispositivi.",
+    "dsync.createBtn": "Crea codice",
+    "dsync.join": "Ho già un codice",
+    "dsync.joinHint": "Creato su un altro dispositivo: i suoi dati arrivano qui e si uniscono a questi.",
+    "dsync.joinBtn": "Collega",
+    "dsync.code": "Il tuo codice",
+    "dsync.codeHint": "Inseriscilo sugli altri dispositivi. Chi ha il codice può leggere i tuoi dati: non darlo ad altri.",
+    "dsync.copy": "Copia",
+    "dsync.copied": "Codice copiato.",
+    "dsync.copyFail": "Copia non riuscita: seleziona il codice a mano.",
+    "dsync.share": "Condividi",
+    "dsync.shareText": "Codice di sincronizzazione di Future: {code}",
+    "dsync.last": "Ultima sincronizzazione",
+    "dsync.lastNever": "Non ancora.",
+    "dsync.lastAt": "{time} · inviati {sent}, ricevuti {got}",
+    "dsync.lastError": "Non riuscita ({error}): riprova più tardi.",
+    "dsync.nowBtn": "Sincronizza ora",
+    "dsync.busy": "Sincronizzazione in corso…",
+    "dsync.done": "Sincronizzato.",
+    "dsync.doneReload": "Sono arrivati dati nuovi: ricarico la pagina…",
+    "dsync.badCode": "Codice non valido: controlla di averlo copiato tutto.",
+    "dsync.otherTab": "Un'altra scheda sta già sincronizzando.",
+    "dsync.failed": "Non riuscita: {error}.",
+    "dsync.leave": "Scollega questo dispositivo",
+    "dsync.leaveHint": "Qui i dati restano e smettono di sincronizzarsi. Per ricollegarlo serve il codice, che trovi sugli altri dispositivi.",
+    "dsync.leaveBtn": "Scollega",
+    "dsync.left": "Questo dispositivo non si sincronizza più.",
+    "dsync.wipe": "Cancella dal server",
+    "dsync.wipeHint": "Toglie dal server tutti i dati sincronizzati: questo e gli altri dispositivi smettono di sincronizzarsi. I dati sui dispositivi restano.",
+    "dsync.wipeBtn": "Cancella",
+    "dsync.wipeConfirm": "Sì, cancella",
+    "dsync.wiped": "Dati cancellati dal server.",
+    "dsync.wipeFail": "Cancellazione non riuscita: riprova.",
+    "news.title": "Novità di Future",
+    "news.running": "Stai usando la versione {version}.",
+    "news.version": "Versione {version}",
+    "news.donate": "Offrimi un caffè",
+    "news.site": "Sito",
+    "news.unseen": "Novità da leggere",
+    "news.kind.new": "Nuovo",
+    "news.kind.better": "Migliorato",
+    "news.kind.fix": "Corretto",
+    "news.current": "la tua versione",
+    "news.kindHint.new": "una funzione in più",
+    "news.kindHint.better": "funziona meglio di prima",
+    "news.kindHint.fix": "un errore che non c'è più",
+    "dsync.took": " · {secs} s, di cui rete {net} s · {size}",
+    "dsync.phases": ". Sul dispositivo: lettura {read}, scrittura {write}, impronte {hash}, cifratura {crypto}, unione {merge}; passo più lungo {longest} ({worst})",
+    "dsync.ph.read": "lettura",
+    "dsync.ph.write": "scrittura",
+    "dsync.ph.hash": "impronte",
+    "dsync.ph.crypto": "cifratura",
+    "dsync.ph.merge": "unione",
+    "dsync.boot": ". All'apertura: {n} dati ricevuti uniti in {ms}, passo più lungo {longest}",
+    "dsync.accounts": "Universi",
+    "dsync.accountsPick": "Scegli quali universi passano agli altri dispositivi. Quelli spenti restano solo qui.",
+    "dsync.accountsHint": "La scelta vale su tutti i dispositivi. Un universo spento smette di passare, ma nessun dato viene cancellato. Quello che apri per la prima volta si aggiunge da solo.",
+    "dsync.accountOpen": "aperto ora",
+    "dsync.accountRecords": "spedizioni e raid: {n}",
+    "dsync.accountNone": "nessuna spedizione né raid",
+    "dsync.accountLast": "ultima attività {date}",
+    "settings.dataAccounts": "Altri universi su questo dispositivo",
+    "settings.forgetHint": "«Elimina» cancella tutto quello che Future tiene di un universo su questo dispositivo e lo toglie dalla sincronizzazione di tutti i dispositivi. Gli altri tengono la loro copia.",
+    "settings.forgetDo": "Elimina",
+    "settings.forgetYes": "Sì, elimina",
+    "settings.forgetDone": "{name} eliminato da questo dispositivo.",
+    "settings.forgetOnlyHere": "solo su questo dispositivo: non si recupera",
+    "dsync.timeout": "Il server non ha risposto in tempo: riprovo più tardi, Future intanto funziona.",
+    "orion.tier.top": "Eccellente",
+    "orion.tier.good": "Buona",
+    "orion.tier.fair": "Discreta",
+    "orion.tier.poor": "Scarsa",
+    "orion.goYes": "Puoi lanciarla",
+    "orion.goNo": "Il litio non basta per tutte le ondate",
+    "orion.goSome": "litio per {covered} su {waves} ondate",
+    "orion.board": "Classifica",
+    "orion.boardHint": "Tutte le offerte dello scanner a confronto, nell'ordine scelto",
+    "orion.boardGo": "Mostra la sua scheda",
+    "orion.kProd": "Produzione di litio all'ora",
+    "orion.stopsInK": "si ferma tra {v}",
+    "orion.fullInK": "pieno tra {v}",
+    "orion.wavesK": "{n} ondate",
+    "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL",
+    "orion.msuShort": "≈{v} MSU",
+    "orion.col.yield": "Resa",
+    "orion.sortK": "Ordina",
+    "orion.waveOf": "Ondata {n} di {of}",
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Spiato alle {time} · +15 min alle {later} ({age} fa)",
+    "spy.spiedTime": "+15 min alle {later}",
+    "orion.maxFromScan": "il tipo migliore visto nello scanner",
+    "orion.maxFromPaid": "dai tuoi {n} riscatti veri di questo tipo"
   };
 
   // src/i18n/en.json
@@ -3814,9 +6048,6 @@
     "fleet.saved": "Saved.",
     "fleet.copied": "Copied. Bodies updated: {count}.",
     "fleet.reserve": "Reserve",
-    "fleet.noReserve": "No rule active",
-    "fleet.resMinusReserve": "Resources − reserve",
-    "fleet.resLoaded": "Loaded {cargo} resources: check and press Send fleet",
     "mission.1": "Attack",
     "mission.3": "Transport",
     "mission.4": "Deployment",
@@ -3829,7 +6060,6 @@
     "fleet.editTitleMoon": "Reserves of moon {body}",
     "fleet.saveTitlePlanet": "Fleetsave of {body}",
     "fleet.saveTitleMoon": "Fleetsave of moon {body}",
-    "fleet.settingsTitle": "Rules of this planet or moon",
     "fleet.transportTitle": "Transports and deployments",
     "fleet.mainShip": "Main ship",
     "fleet.secondShip": "Second ship (if the first is not enough)",
@@ -3844,7 +6074,6 @@
     "settings.expBigHint": "One extra battleship; Automatic = the biggest you have.",
     "fleet.biggestShip": "Automatic: the biggest",
     "fleet.expeditionBig": "Big ship",
-    "fleet.expeditionHint": "Automatic = the most an expedition can bring back (class, universe speed, class bonus). You can type a fixed value (e.g. 150M) or a percentage (e.g. 50%).",
     "fleet.repeatTitle": "Repeat",
     "fleet.repeat": "After sending, open the next planet or moon already prepared",
     "fleet.repeatHint": "For Moon, Transport, Deploy, Expedition and Fleetsave.",
@@ -3863,8 +6092,6 @@
     "fleet.rule.skipHint": "Repeat and Skip pass over this planet or moon, empty or not, in the rounds chosen in Settings → Reserves: {uses}.",
     "fleet.on": "on",
     "fleet.off": "off",
-    "fleet.repeatNext": "Sent. Moving to {body}…",
-    "fleet.repeatDone": "Round complete.",
     "fleet.pickDest": "pick destination",
     "fleet.btn.moon": "To moon",
     "fleet.btn.transport": "Transport",
@@ -3883,7 +6110,6 @@
     "fleet.err.noResources": "No resources to move beyond the reserve",
     "fleet.err.noSkip": "No collection round going on to move forward",
     "fleet.skipOffer": "press Skip to move on to {body}",
-    "fleet.err.noExpSlots": "No free expedition slot",
     "fleet.err.noMoon": "This planet has no moon",
     "fleet.err.noDest": "Pick a destination first",
     "fleet.err.noFleetsave": "No fleetsave set: tap to set it",
@@ -3986,15 +6212,12 @@
     "msg.res.deuterium": "Deuterium",
     "msg.res.food": "Food",
     "msg.res.darkMatter": "Dark Matter",
-    "msg.spy.loot": "Loot",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Fleet",
     "msg.spy.def": "Defence",
     "msg.spy.active": "Active now",
     "msg.spy.activity": "Active {n}m ago",
     "msg.spy.inactive": "No activity",
     "msg.spy.counter": "Spied by {name} [{coords}]",
-    "msg.spy.attacked": "Already attacked",
     "msg.transport": "Delivery",
     "msg.deploy": "Fleet arrived",
     "msg.recycle": "Recycling",
@@ -4167,7 +6390,7 @@
     "spy.raidBack": "Hit: {n} of your fleets flying home",
     "spy.raidGoingOne": "In flight: one of your attacks, it lands at {time}",
     "spy.raidBackOne": "Hit: one of your fleets flying home",
-    "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large or {small} small cargo",
+    "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large cargo, {small} small cargo or {pf} Pathfinders",
     "msg.spy.counterPill": "Spied on",
     "msg.combat.netHint": "loot minus losses",
     "spy.remove": "Remove from the table and delete the report message",
@@ -4312,7 +6535,6 @@
     "fleet.rule.alsoOn": "same on {list}",
     "fleet.rule.sameTitle": "The same rule is saved on:",
     "fleet.rule.onlyHereTitle": "No other planet or moon has this same rule.",
-    "fleet.rule.offList": "off: {list}",
     "fleet.copyTo": "Copy to…",
     "fleet.pickPlanets": "All planets",
     "fleet.pickMoons": "All moons",
@@ -4384,10 +6606,6 @@
     "touch.bar": "Shortcuts",
     "touch.send": "Send",
     "touch.next": "Next",
-    "fleet.cap.expedition": "position 16",
-    "fleet.cap.setUp": "to set up",
-    "fleet.cap.last": "repeats the last",
-    "fleet.cap.cargo": "minus reserve and fuel",
     "fleet.rulesLabel": "Rules",
     "fleet.editRules": "Rules of {body}",
     "fleet.general": "Settings",
@@ -4626,8 +6844,8 @@
     "orion.rewards": "rewards {v} MSU",
     "orion.freeWord": "free",
     "orion.paidBack": "lithium {paid} paid, {back} back",
-    "orion.planAll": "launch now: {free} lithium free at the end{held} collects all {waves} waves, ≈{msu} MSU",
-    "orion.planSome": "launch now: {free} lithium free at the end{held} collects {covered}/{waves} waves, ≈{msu} MSU",
+    "orion.planAll": "ready to launch: {free} lithium stays free at the end{held}",
+    "orion.planSome": "lithium for {covered} of {waves} waves{held}",
     "orion.held": " ({v} held back for {n} under way)",
     "orion.planNever": "not all {waves}: lithium production stops before it gets there",
     "orion.planWait": "all {waves} if launched {h} from now or later",
@@ -4655,6 +6873,8 @@
     "orion.collectionsN": "collections",
     "orion.wavesN": "waves",
     "orion.lithiumNet": "net lithium spent",
+    "orion.byType": "By type",
+    "orion.byTypeHint": "What each type of anomaly returned per lithium spent, from the period's redemptions: to compare with the scanner's estimate.",
     "orion.legendUp": "Rewards + ships received (MSU)",
     "orion.legendDown": "Costs: ships lost + fuel (MSU)",
     "orion.other": "Other",
@@ -4692,13 +6912,11 @@
     "orion.msuNoCost": "MSU · no cost",
     "orion.freeHint": "the lithium back covers the cost",
     "orion.unitX": "MSU per lithium",
-    "orion.maxShort": "/ {v} max",
-    "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} (the best type seen on the scanner; level and stars do not count). This one gives {p} of the best.',
+    "orion.maxHint": 'Theoretical best per lithium: ×{v}, from "{name}" with {waves} waves{mode} ({from}; level and stars do not count). This one gives {p} of the best.',
     "orion.blindHint": "Value not estimated yet: the card gives only ships and Future has not seen a redemption of this type. Redeem one and the estimate comes from what you really receive.",
-    "orion.paidHint": "Estimate from your redemptions of this type: {n} waves, ships at their build cost.",
+    "orion.paidHint": "Value from your {n} real claims of this type (the typical claim), ships at their build cost.",
     "orion.planNoProd": "not all {waves}: lithium production is stopped",
     "orion.totalCost": "total cost {v}",
-    "orion.boxTitle": "Lithium",
     "orion.prod": "+{v}/h",
     "orion.stopsIn": "conversion ends in {h}",
     "orion.fullIn": "storage full in {h}",
@@ -4712,11 +6930,11 @@
     "orion.kHeldSubOne": "for 1 anomaly under way",
     "orion.kBar": "In the bar",
     "orion.lnScans": "{v} scans at {cost}",
-    "orion.lnFree": "{v} lithium free",
     "orion.lnHeld": "{v} held back for {n} anomalies",
     "orion.lnHeldOne": "{v} held back for 1 anomaly",
     "orion.lnBar": "{v} in the bar",
     "orion.lnBarCap": "{v} in the bar of {cap}",
+    "orion.lnLearn": "{v} offers seen, then grades S–C",
     "orion.wholeMission": "whole mission",
     "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",
     "orion.withExtra": "≈{v} of it estimated for the other rewards",
@@ -4732,8 +6950,6 @@
     "tech.ias": "Lithium production of this scanner while converting: {from}/h → {to}/h at level {level} (community formula: 15.36 × L × 1.1^L × economy speed)",
     "orion.simOpen": "Simulate this wave in {tool} (new tab): you attack, the anomaly defends with its ships and defences; add your ships in the simulator",
     "orion.nowCost": "for {v} lithium",
-    "orion.rowWhole": "Whole",
-    "orion.rowNow": "Now",
     "orion.prodHours": "{h} of production",
     "orion.cargoNeed": "Delivery: cargo ships only, with at least the incoming fleet’s capacity. The largest: {cap} (wave {wave}) ≈ {lc} large or {sc} small cargoes",
     "orion.cargoHint": "Capacity of the incoming NPC fleets (their ships’ base capacity, with their bonus), from the wave data; the player’s cargoes at the capacity read on the fleet page. Warships in the fleet = no reward.",
@@ -5021,7 +7237,7 @@
     "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one",
     "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one",
     "welcome.title": "Thanks for installing Future",
-    "welcome.intro": "Future adds tools to plan and grow your account inside the game's own pages. Your data stays in your browser, and every game action is still your own click.",
+    "welcome.intro": "Future adds tools to plan and grow your account inside the game's own pages. Your data stays in your browser unless you turn on sync or a team service, and every game action is still your own click.",
     "welcome.f.menu": "Planet menu|each planet next to its moon, with resources, construction and fleets in flight.",
     "welcome.f.plan": "Plan and ROI|what to build next, what is still missing and how fast it pays back.",
     "welcome.f.board": "Board|your whole account in one window: production, storage, queues, mines and fleet.",
@@ -5168,7 +7384,103 @@
     "shortcut.fleet": "Open the fleet",
     "touch.fleet": "Fleet",
     "touch.targets": "Targets",
-    "movement.recallAt": "Back home if recalled now"
+    "movement.recallAt": "Back home if recalled now",
+    "settings.section.sync": "Sync",
+    "dsync.consent": "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
+    "dsync.what": "What is synced",
+    "dsync.create": "New code",
+    "dsync.createHint": "Make it here, then enter it on your other devices.",
+    "dsync.createBtn": "Make code",
+    "dsync.join": "I have a code",
+    "dsync.joinHint": "Made on another device: its data comes here and joins this one's.",
+    "dsync.joinBtn": "Connect",
+    "dsync.code": "Your code",
+    "dsync.codeHint": "Enter it on your other devices. Whoever has the code can read your data: keep it to yourself.",
+    "dsync.copy": "Copy",
+    "dsync.copied": "Code copied.",
+    "dsync.copyFail": "Copy failed: select the code by hand.",
+    "dsync.share": "Share",
+    "dsync.shareText": "Future sync code: {code}",
+    "dsync.last": "Last sync",
+    "dsync.lastNever": "Not yet.",
+    "dsync.lastAt": "{time} · sent {sent}, received {got}",
+    "dsync.lastError": "Failed ({error}): try again later.",
+    "dsync.nowBtn": "Sync now",
+    "dsync.busy": "Syncing…",
+    "dsync.done": "Synced.",
+    "dsync.doneReload": "New data came in: reloading the page…",
+    "dsync.badCode": "That code is not valid: check you copied all of it.",
+    "dsync.otherTab": "Another tab is already syncing.",
+    "dsync.failed": "Failed: {error}.",
+    "dsync.leave": "Disconnect this device",
+    "dsync.leaveHint": "The data stays here and stops syncing. To reconnect you need the code, which you find on your other devices.",
+    "dsync.leaveBtn": "Disconnect",
+    "dsync.left": "This device no longer syncs.",
+    "dsync.wipe": "Delete from the server",
+    "dsync.wipeHint": "Removes all synced data from the server: this device and the others stop syncing. The data on your devices stays.",
+    "dsync.wipeBtn": "Delete",
+    "dsync.wipeConfirm": "Yes, delete",
+    "dsync.wiped": "Data deleted from the server.",
+    "dsync.wipeFail": "Delete failed: try again.",
+    "news.title": "What's new in Future",
+    "news.running": "You are running version {version}.",
+    "news.version": "Version {version}",
+    "news.donate": "Buy me a coffee",
+    "news.site": "Website",
+    "news.unseen": "News to read",
+    "news.kind.new": "New",
+    "news.kind.better": "Improved",
+    "news.kind.fix": "Fixed",
+    "news.current": "your version",
+    "news.kindHint.new": "something you can do now",
+    "news.kindHint.better": "works better than before",
+    "news.kindHint.fix": "a bug that is gone",
+    "dsync.took": " · {secs} s, network {net} s · {size}",
+    "dsync.phases": ". On this device: reading {read}, writing {write}, fingerprints {hash}, encryption {crypto}, merging {merge}; longest step {longest} ({worst})",
+    "dsync.ph.read": "reading",
+    "dsync.ph.write": "writing",
+    "dsync.ph.hash": "fingerprints",
+    "dsync.ph.crypto": "encryption",
+    "dsync.ph.merge": "merging",
+    "dsync.boot": ". On opening: {n} received values joined in {ms}, longest step {longest}",
+    "dsync.accounts": "Universes",
+    "dsync.accountsPick": "Choose which universes go to your other devices. Those turned off stay here only.",
+    "dsync.accountsHint": "The choice applies on every device. A universe turned off stops going across, but no data is deleted. One you open for the first time is added by itself.",
+    "dsync.accountOpen": "open now",
+    "dsync.accountRecords": "expeditions and raids: {n}",
+    "dsync.accountNone": "no expeditions or raids",
+    "dsync.accountLast": "last active {date}",
+    "settings.dataAccounts": "Other universes on this device",
+    "settings.forgetHint": "«Delete» removes everything Future keeps of a universe on this device and takes it out of the sync on every device. The others keep their copy.",
+    "settings.forgetDo": "Delete",
+    "settings.forgetYes": "Yes, delete",
+    "settings.forgetDone": "{name} deleted from this device.",
+    "settings.forgetOnlyHere": "only on this device: cannot be recovered",
+    "dsync.timeout": "The server did not answer in time: trying again later, Future keeps working meanwhile.",
+    "orion.tier.top": "Excellent",
+    "orion.tier.good": "Good",
+    "orion.tier.fair": "Fair",
+    "orion.tier.poor": "Poor",
+    "orion.goYes": "Ready to launch",
+    "orion.goNo": "Not enough lithium for every wave",
+    "orion.goSome": "lithium for {covered} of {waves} waves",
+    "orion.board": "Ranking",
+    "orion.boardHint": "Every scanner offer side by side, in the order picked",
+    "orion.boardGo": "Show its card",
+    "orion.kProd": "Lithium production per hour",
+    "orion.stopsInK": "stops in {v}",
+    "orion.fullInK": "full in {v}",
+    "orion.wavesK": "{n} waves",
+    "orion.cargoShort": "hold {cap}: {lc} LC or {sc} SC",
+    "orion.msuShort": "≈{v} MSU",
+    "orion.col.yield": "Yield",
+    "orion.sortK": "Sort",
+    "orion.waveOf": "Wave {n} of {of}",
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Spied at {time} · +15 min at {later} ({age} ago)",
+    "spy.spiedTime": "+15 min at {later}",
+    "orion.maxFromScan": "the best type seen on the scanner",
+    "orion.maxFromPaid": "from your {n} real claims of this type"
   };
 
   // src/i18n/fr.json
@@ -5293,9 +7605,6 @@
     "fleet.saved": "Enregistré.",
     "fleet.copied": "Copié. Corps mis à jour : {count}.",
     "fleet.reserve": "Réserve",
-    "fleet.noReserve": "Aucune règle active",
-    "fleet.resMinusReserve": "Ressources − réserve",
-    "fleet.resLoaded": "{cargo} ressources chargées : vérifiez et envoyez",
     "mission.1": "Attaquer",
     "mission.3": "Transporter",
     "mission.4": "Stationner",
@@ -5308,7 +7617,6 @@
     "fleet.editTitleMoon": "Réserves de la lune {body}",
     "fleet.saveTitlePlanet": "Fleetsave de {body}",
     "fleet.saveTitleMoon": "Fleetsave de la lune {body}",
-    "fleet.settingsTitle": "Règles de cette planète ou lune",
     "fleet.transportTitle": "Transports et stationnements",
     "fleet.mainShip": "Vaisseau principal",
     "fleet.secondShip": "Vaisseau secondaire (si le premier ne suffit pas)",
@@ -5323,7 +7631,6 @@
     "settings.expBigHint": "Un vaisseau de combat en plus ; Automatique = le plus gros que vous avez.",
     "fleet.biggestShip": "Automatique : le plus gros",
     "fleet.expeditionBig": "Gros vaisseau",
-    "fleet.expeditionHint": "Automatique = le maximum qu'une expédition peut rapporter (classe, vitesse de l'univers, bonus de classe). Vous pouvez saisir une valeur fixe (ex. 150M) ou un pourcentage (ex. 50%).",
     "fleet.repeatTitle": "Répéter",
     "fleet.repeat": "Après l'envoi, ouvrir la planète ou lune suivante déjà prête",
     "fleet.repeatHint": "Pour Lune, Transport, Stationner, Expédition et Fleetsave.",
@@ -5342,8 +7649,6 @@
     "fleet.rule.skipHint": "Répéter et Passer ignorent cette planète ou lune, même vide, dans les tours choisis dans Paramètres → Réserves : {uses}.",
     "fleet.on": "oui",
     "fleet.off": "non",
-    "fleet.repeatNext": "Envoyée. Passage à {body}…",
-    "fleet.repeatDone": "Tour terminé.",
     "fleet.pickDest": "choisir la destination",
     "fleet.btn.moon": "Vers lune",
     "fleet.btn.transport": "Transport",
@@ -5362,7 +7667,6 @@
     "fleet.err.noResources": "Aucune ressource à transporter au-delà de la réserve",
     "fleet.err.noSkip": "Aucun tour de collecte en cours à faire avancer",
     "fleet.skipOffer": "appuyez sur Passer pour aller à {body}",
-    "fleet.err.noExpSlots": "Aucun emplacement d'expédition libre",
     "fleet.err.noMoon": "Cette planète n'a pas de lune",
     "fleet.err.noDest": "Choisissez d'abord la destination",
     "fleet.err.noFleetsave": "Aucun fleetsave défini : touchez pour le définir",
@@ -5465,15 +7769,12 @@
     "msg.res.deuterium": "Deutérium",
     "msg.res.food": "Nourriture",
     "msg.res.darkMatter": "Antimatière",
-    "msg.spy.loot": "Butin",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Flotte",
     "msg.spy.def": "Défense",
     "msg.spy.active": "Actif",
     "msg.spy.activity": "Actif il y a {n}m",
     "msg.spy.inactive": "Inactif",
     "msg.spy.counter": "Espionné par {name} [{coords}]",
-    "msg.spy.attacked": "Déjà attaqué",
     "msg.transport": "Livraison",
     "msg.deploy": "Arrivée",
     "msg.recycle": "Recyclage",
@@ -5646,7 +7947,7 @@
     "spy.raidBack": "Attaqué : {n} de vos flottes sur le retour",
     "spy.raidGoingOne": "En vol : une de vos attaques, elle arrive à {time}",
     "spy.raidBackOne": "Attaqué : une de vos flottes sur le retour",
-    "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands ou {small} petits transporteurs",
+    "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands transporteurs, {small} petits ou {pf} éclaireurs",
     "msg.spy.counterPill": "Espionné",
     "msg.combat.netHint": "butin moins pertes",
     "spy.remove": "Retirer du tableau et supprimer le message du rapport",
@@ -5791,7 +8092,6 @@
     "fleet.rule.alsoOn": "identique sur {list}",
     "fleet.rule.sameTitle": "La même règle est enregistrée sur :",
     "fleet.rule.onlyHereTitle": "Aucune autre planète ou lune n'a cette règle.",
-    "fleet.rule.offList": "désactivées : {list}",
     "fleet.copyTo": "Copier sur…",
     "fleet.pickPlanets": "Toutes les planètes",
     "fleet.pickMoons": "Toutes les lunes",
@@ -5863,10 +8163,6 @@
     "touch.bar": "Raccourcis",
     "touch.send": "Envoyer",
     "touch.next": "Suivant",
-    "fleet.cap.expedition": "position 16",
-    "fleet.cap.setUp": "à configurer",
-    "fleet.cap.last": "répète la dernière",
-    "fleet.cap.cargo": "moins réserve et carburant",
     "fleet.rulesLabel": "Règles",
     "fleet.editRules": "Règles de {body}",
     "fleet.general": "Paramètres",
@@ -6105,8 +8401,8 @@
     "orion.rewards": "récompenses {v} MSU",
     "orion.freeWord": "gratuit",
     "orion.paidBack": "lithium {paid} payé, {back} rendu",
-    "orion.planAll": "lancement maintenant : {free} de lithium libre à la fin{held} rachète les {waves} vagues, ≈{msu} MSU",
-    "orion.planSome": "lancement maintenant : {free} de lithium libre à la fin{held} rachète {covered}/{waves} vagues, ≈{msu} MSU",
+    "orion.planAll": "prête à lancer : il reste {free} de lithium libre à la fin{held}",
+    "orion.planSome": "lithium pour {covered} sur {waves} vagues{held}",
     "orion.held": " ({v} réservés pour {n} en cours)",
     "orion.planNever": "pas les {waves} : la production de lithium s’arrête avant",
     "orion.planWait": "les {waves} si lancé dans {h} ou plus tard",
@@ -6134,6 +8430,8 @@
     "orion.collectionsN": "rachats",
     "orion.wavesN": "vagues",
     "orion.lithiumNet": "lithium net dépensé",
+    "orion.byType": "Par type",
+    "orion.byTypeHint": "Ce que chaque type d'anomalie a rapporté par lithium dépensé, d'après les rachats de la période : à comparer avec l'estimation du scanner.",
     "orion.legendUp": "Récompenses + vaisseaux reçus (MSU)",
     "orion.legendDown": "Coûts : vaisseaux perdus + carburant (MSU)",
     "orion.other": "Autre",
@@ -6171,13 +8469,11 @@
     "orion.msuNoCost": "MSU · sans coût",
     "orion.freeHint": "le lithium rendu couvre le coût",
     "orion.unitX": "MSU par lithium",
-    "orion.maxShort": "/ {v} max",
-    "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
+    "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} ({from} ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
     "orion.blindHint": "Valeur pas encore estimée : la carte ne donne que des vaisseaux et Future n'a vu aucun rachat de ce type. Rachètes-en un et l'estimation viendra de ce que tu reçois vraiment.",
-    "orion.paidHint": "Estimation d'après tes rachats de ce type : {n} vagues, vaisseaux au coût de construction.",
+    "orion.paidHint": "Valeur d'après tes {n} rachats réels de ce type (le rachat typique), vaisseaux au coût de construction.",
     "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
     "orion.totalCost": "coût total {v}",
-    "orion.boxTitle": "Lithium",
     "orion.prod": "+{v}/h",
     "orion.stopsIn": "conversion terminée dans {h}",
     "orion.fullIn": "stockage plein dans {h}",
@@ -6191,11 +8487,11 @@
     "orion.kHeldSubOne": "pour 1 anomalie en cours",
     "orion.kBar": "En stock",
     "orion.lnScans": "{v} scans à {cost}",
-    "orion.lnFree": "{v} de lithium libre",
     "orion.lnHeld": "{v} à garder pour {n} anomalies",
     "orion.lnHeldOne": "{v} à garder pour 1 anomalie",
     "orion.lnBar": "{v} en stock",
     "orion.lnBarCap": "{v} en stock sur {cap}",
+    "orion.lnLearn": "{v} offres vues, puis les classes S–C",
     "orion.wholeMission": "mission entière",
     "orion.extraHint": "Budget de la carte ≈{budget} MSU (multiplicateur appris pour ce type et ce mode) ; les ressources en prennent une partie, le reste ≈{extra} va aux autres récompenses, comptées à {rate} %.",
     "orion.withExtra": "dont ≈{v} estimés pour les autres récompenses",
@@ -6211,8 +8507,6 @@
     "tech.ias": "Production de lithium de ce scanner pendant la conversion : {from}/h → {to}/h au niveau {level} (formule de la communauté : 15,36 × L × 1,1^L × vitesse économique)",
     "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : tu attaques, l’anomalie défend avec ses vaisseaux et ses défenses ; ajoute tes vaisseaux dans le simulateur",
     "orion.nowCost": "pour {v} de lithium",
-    "orion.rowWhole": "Entière",
-    "orion.rowNow": "Maintenant",
     "orion.prodHours": "{h} de production",
     "orion.cargoNeed": "Livraison : uniquement des transporteurs, avec au moins la capacité de la flotte entrante. La plus grande : {cap} (vague {wave}) ≈ {lc} grands ou {sc} petits transporteurs",
     "orion.cargoHint": "Capacité des flottes PNJ entrantes (capacité de base de leurs vaisseaux, avec leur bonus), d’après les données de la vague ; tes transporteurs à la capacité lue sur la page flotte. Vaisseaux de guerre dans la flotte = aucune récompense.",
@@ -6500,7 +8794,7 @@
     "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère",
     "ptre.astroSpyHint": "Vu dans un rapport d'espionnage le {date} : au plus {n} planètes avec la planète mère",
     "welcome.title": "Merci d'avoir installé Future",
-    "welcome.intro": "Future ajoute des outils pour planifier et développer votre compte dans les pages du jeu. Vos données restent dans votre navigateur et chaque action dans le jeu reste votre propre clic.",
+    "welcome.intro": "Future ajoute des outils pour planifier et développer votre compte dans les pages du jeu. Vos données restent dans votre navigateur, sauf si vous activez la synchronisation ou un service d'équipe, et chaque action dans le jeu reste votre propre clic.",
     "welcome.f.menu": "Menu des planètes|chaque planète à côté de sa lune, avec ressources, constructions et flottes en vol.",
     "welcome.f.plan": "Plan et ROI|quoi construire ensuite, ce qui manque et en combien de temps c'est rentabilisé.",
     "welcome.f.board": "Tableau de bord|tout le compte dans une fenêtre : production, hangars, files, mines et flotte.",
@@ -6647,7 +8941,103 @@
     "shortcut.fleet": "Ouvrir la flotte",
     "touch.fleet": "Flotte",
     "touch.targets": "Cibles",
-    "movement.recallAt": "Retour si rappelée maintenant"
+    "movement.recallAt": "Retour si rappelée maintenant",
+    "settings.section.sync": "Synchro",
+    "dsync.consent": "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
+    "dsync.what": "Ce qui est synchronisé",
+    "dsync.create": "Nouveau code",
+    "dsync.createHint": "Crée-le ici, puis saisis-le sur tes autres appareils.",
+    "dsync.createBtn": "Créer le code",
+    "dsync.join": "J'ai déjà un code",
+    "dsync.joinHint": "Créé sur un autre appareil : ses données arrivent ici et rejoignent celles-ci.",
+    "dsync.joinBtn": "Connecter",
+    "dsync.code": "Ton code",
+    "dsync.codeHint": "Saisis-le sur tes autres appareils. Qui a le code peut lire tes données : garde-le pour toi.",
+    "dsync.copy": "Copier",
+    "dsync.copied": "Code copié.",
+    "dsync.copyFail": "Copie impossible : sélectionne le code à la main.",
+    "dsync.share": "Partager",
+    "dsync.shareText": "Code de synchro Future : {code}",
+    "dsync.last": "Dernière synchro",
+    "dsync.lastNever": "Pas encore.",
+    "dsync.lastAt": "{time} · envoyés {sent}, reçus {got}",
+    "dsync.lastError": "Échec ({error}) : réessaie plus tard.",
+    "dsync.nowBtn": "Synchroniser",
+    "dsync.busy": "Synchro en cours…",
+    "dsync.done": "Synchronisé.",
+    "dsync.doneReload": "De nouvelles données sont arrivées : je recharge la page…",
+    "dsync.badCode": "Code non valide : vérifie que tu l'as copié en entier.",
+    "dsync.otherTab": "Un autre onglet synchronise déjà.",
+    "dsync.failed": "Échec : {error}.",
+    "dsync.leave": "Déconnecter cet appareil",
+    "dsync.leaveHint": "Les données restent ici et ne se synchronisent plus. Pour le reconnecter, il faut le code, que tu trouves sur tes autres appareils.",
+    "dsync.leaveBtn": "Déconnecter",
+    "dsync.left": "Cet appareil ne se synchronise plus.",
+    "dsync.wipe": "Effacer du serveur",
+    "dsync.wipeHint": "Retire toutes les données synchronisées du serveur : cet appareil et les autres ne se synchronisent plus. Les données sur tes appareils restent.",
+    "dsync.wipeBtn": "Effacer",
+    "dsync.wipeConfirm": "Oui, effacer",
+    "dsync.wiped": "Données effacées du serveur.",
+    "dsync.wipeFail": "Effacement impossible : réessaie.",
+    "news.title": "Nouveautés de Future",
+    "news.running": "Tu utilises la version {version}.",
+    "news.version": "Version {version}",
+    "news.donate": "Offre-moi un café",
+    "news.site": "Site",
+    "news.unseen": "Nouveautés à lire",
+    "news.kind.new": "Nouveau",
+    "news.kind.better": "Amélioré",
+    "news.kind.fix": "Corrigé",
+    "news.current": "ta version",
+    "news.kindHint.new": "une fonction en plus",
+    "news.kindHint.better": "marche mieux qu'avant",
+    "news.kindHint.fix": "un bug corrigé",
+    "dsync.took": " · {secs} s, dont réseau {net} s · {size}",
+    "dsync.phases": ". Sur l'appareil : lecture {read}, écriture {write}, empreintes {hash}, chiffrement {crypto}, fusion {merge} ; étape la plus longue {longest} ({worst})",
+    "dsync.ph.read": "lecture",
+    "dsync.ph.write": "écriture",
+    "dsync.ph.hash": "empreintes",
+    "dsync.ph.crypto": "chiffrement",
+    "dsync.ph.merge": "fusion",
+    "dsync.boot": ". À l'ouverture : {n} données reçues jointes en {ms}, étape la plus longue {longest}",
+    "dsync.accounts": "Univers",
+    "dsync.accountsPick": "Choisis les univers qui passent à tes autres appareils. Ceux désactivés restent seulement ici.",
+    "dsync.accountsHint": "Le choix vaut sur tous les appareils. Un univers désactivé ne passe plus, mais aucune donnée n’est supprimée. Celui que tu ouvres pour la première fois s’ajoute tout seul.",
+    "dsync.accountOpen": "ouvert maintenant",
+    "dsync.accountRecords": "expéditions et raids : {n}",
+    "dsync.accountNone": "aucune expédition ni raid",
+    "dsync.accountLast": "dernière activité {date}",
+    "settings.dataAccounts": "Autres univers sur cet appareil",
+    "settings.forgetHint": "«Supprimer» efface tout ce que Future garde d’un univers sur cet appareil et le retire de la synchro de tous les appareils. Les autres gardent leur copie.",
+    "settings.forgetDo": "Supprimer",
+    "settings.forgetYes": "Oui, supprimer",
+    "settings.forgetDone": "{name} supprimé de cet appareil.",
+    "settings.forgetOnlyHere": "seulement sur cet appareil : irrécupérable",
+    "dsync.timeout": "Le serveur n’a pas répondu à temps : nouvel essai plus tard, Future fonctionne en attendant.",
+    "orion.tier.top": "Excellente",
+    "orion.tier.good": "Bonne",
+    "orion.tier.fair": "Correcte",
+    "orion.tier.poor": "Faible",
+    "orion.goYes": "Prête à lancer",
+    "orion.goNo": "Pas assez de lithium pour toutes les vagues",
+    "orion.goSome": "lithium pour {covered} vagues sur {waves}",
+    "orion.board": "Classement",
+    "orion.boardHint": "Toutes les offres du scanner côte à côte, dans l'ordre choisi",
+    "orion.boardGo": "Afficher sa carte",
+    "orion.kProd": "Production de lithium par heure",
+    "orion.stopsInK": "s'arrête dans {v}",
+    "orion.fullInK": "plein dans {v}",
+    "orion.wavesK": "{n} vagues",
+    "orion.cargoShort": "soute {cap} : {lc} GT ou {sc} PT",
+    "orion.msuShort": "≈{v} MSU",
+    "orion.col.yield": "Rendement",
+    "orion.sortK": "Trier",
+    "orion.waveOf": "Vague {n} sur {of}",
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Espionné à {time} · +15 min à {later} (il y a {age})",
+    "spy.spiedTime": "+15 min à {later}",
+    "orion.maxFromScan": "le meilleur type vu au scanner",
+    "orion.maxFromPaid": "d'après tes {n} rachats réels de ce type"
   };
 
   // src/i18n/de.json
@@ -6772,9 +9162,6 @@
     "fleet.saved": "Gespeichert.",
     "fleet.copied": "Kopiert. Aktualisierte Körper: {count}.",
     "fleet.reserve": "Reserve",
-    "fleet.noReserve": "Keine Regel aktiv",
-    "fleet.resMinusReserve": "Rohstoffe − Reserve",
-    "fleet.resLoaded": "{cargo} Rohstoffe geladen: prüfen und senden",
     "mission.1": "Angreifen",
     "mission.3": "Transport",
     "mission.4": "Stationieren",
@@ -6787,7 +9174,6 @@
     "fleet.editTitleMoon": "Reserven des Mondes {body}",
     "fleet.saveTitlePlanet": "Fleetsave von {body}",
     "fleet.saveTitleMoon": "Fleetsave des Mondes {body}",
-    "fleet.settingsTitle": "Regeln dieses Planeten oder Mondes",
     "fleet.transportTitle": "Transporte und Stationierungen",
     "fleet.mainShip": "Hauptschiff",
     "fleet.secondShip": "Zweitschiff (wenn das erste nicht reicht)",
@@ -6802,7 +9188,6 @@
     "settings.expBigHint": "Ein Kampfschiff mehr; Automatisch = das größte, das du hast.",
     "fleet.biggestShip": "Automatisch: das größte",
     "fleet.expeditionBig": "Großes Schiff",
-    "fleet.expeditionHint": "Automatisch = das Maximum, das eine Expedition bringen kann (Klasse, Universumsgeschwindigkeit, Klassenbonus). Du kannst einen festen Wert (z. B. 150M) oder Prozent (z. B. 50%) eingeben.",
     "fleet.repeatTitle": "Wiederholen",
     "fleet.repeat": "Nach dem Senden den nächsten Planeten oder Mond vorbereitet öffnen",
     "fleet.repeatHint": "Für Mond, Transport, Stationieren, Expedition und Fleetsave.",
@@ -6821,8 +9206,6 @@
     "fleet.rule.skipHint": "Wiederholen und Überspringen lassen diesen Planeten oder Mond aus, auch wenn er leer ist, in den Runden aus Einstellungen → Reserven: {uses}.",
     "fleet.on": "an",
     "fleet.off": "aus",
-    "fleet.repeatNext": "Gesendet. Weiter zu {body}…",
-    "fleet.repeatDone": "Runde abgeschlossen.",
     "fleet.pickDest": "Ziel wählen",
     "fleet.btn.moon": "Zum Mond",
     "fleet.btn.transport": "Transport",
@@ -6841,7 +9224,6 @@
     "fleet.err.noResources": "Keine Rohstoffe über die Reserve hinaus",
     "fleet.err.noSkip": "Keine laufende Sammelrunde zum Weiterschalten",
     "fleet.skipOffer": "Überspringen drücken, um zu {body} zu wechseln",
-    "fleet.err.noExpSlots": "Kein freier Expeditionsslot",
     "fleet.err.noMoon": "Dieser Planet hat keinen Mond",
     "fleet.err.noDest": "Zuerst ein Ziel wählen",
     "fleet.err.noFleetsave": "Kein Fleetsave gesetzt: tippen, um ihn festzulegen",
@@ -6944,15 +9326,12 @@
     "msg.res.deuterium": "Deuterium",
     "msg.res.food": "Nahrung",
     "msg.res.darkMatter": "Dunkle Materie",
-    "msg.spy.loot": "Beute",
-    "msg.spy.cargo": "{n}× {ship}",
     "msg.spy.fleet": "Flotte",
     "msg.spy.def": "Verteidigung",
     "msg.spy.active": "Jetzt aktiv",
     "msg.spy.activity": "Vor {n}m aktiv",
     "msg.spy.inactive": "Inaktiv",
     "msg.spy.counter": "Spioniert von {name} [{coords}]",
-    "msg.spy.attacked": "Schon angegriffen",
     "msg.transport": "Lieferung",
     "msg.deploy": "Angekommen",
     "msg.recycle": "Recycling",
@@ -7125,7 +9504,7 @@
     "spy.raidBack": "Angegriffen: {n} deiner Flotten auf dem Rückflug",
     "spy.raidGoingOne": "Unterwegs: einer deiner Angriffe, er landet um {time}",
     "spy.raidBackOne": "Angegriffen: eine deiner Flotten auf dem Rückflug",
-    "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große oder {small} kleine Transporter",
+    "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große Transporter, {small} kleine oder {pf} Pathfinder",
     "msg.spy.counterPill": "Ausspioniert",
     "msg.combat.netHint": "Beute minus Verluste",
     "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
@@ -7270,7 +9649,6 @@
     "fleet.rule.alsoOn": "gleich auf {list}",
     "fleet.rule.sameTitle": "Dieselbe Regel ist auch gespeichert auf:",
     "fleet.rule.onlyHereTitle": "Kein anderer Planet oder Mond hat dieselbe Regel.",
-    "fleet.rule.offList": "aus: {list}",
     "fleet.copyTo": "Kopieren auf…",
     "fleet.pickPlanets": "Alle Planeten",
     "fleet.pickMoons": "Alle Monde",
@@ -7342,10 +9720,6 @@
     "touch.bar": "Kurzbefehle",
     "touch.send": "Senden",
     "touch.next": "Weiter",
-    "fleet.cap.expedition": "Position 16",
-    "fleet.cap.setUp": "einrichten",
-    "fleet.cap.last": "wiederholt die letzte",
-    "fleet.cap.cargo": "minus Reserve und Treibstoff",
     "fleet.rulesLabel": "Regeln",
     "fleet.editRules": "Regeln von {body}",
     "fleet.general": "Einstellungen",
@@ -7584,8 +9958,8 @@
     "orion.rewards": "Belohnungen {v} MSU",
     "orion.freeWord": "gratis",
     "orion.paidBack": "Lithium {paid} bezahlt, {back} zurück",
-    "orion.planAll": "jetzt starten: {free} Lithium frei am Ende{held} löst alle {waves} Wellen ein, ≈{msu} MSU",
-    "orion.planSome": "jetzt starten: {free} Lithium frei am Ende{held} löst {covered}/{waves} Wellen ein, ≈{msu} MSU",
+    "orion.planAll": "startbereit: am Ende bleiben {free} Lithium frei{held}",
+    "orion.planSome": "Lithium für {covered} von {waves} Wellen{held}",
     "orion.held": " ({v} zurückgehalten für {n} laufende)",
     "orion.planNever": "nicht alle {waves}: die Lithiumproduktion stoppt vorher",
     "orion.planWait": "alle {waves}, wenn in {h} oder später gestartet",
@@ -7613,6 +9987,8 @@
     "orion.collectionsN": "Einlösungen",
     "orion.wavesN": "Wellen",
     "orion.lithiumNet": "netto ausgegebenes Lithium",
+    "orion.byType": "Nach Typ",
+    "orion.byTypeHint": "Was jeder Anomalietyp pro ausgegebenem Lithium eingebracht hat, aus den Einlösungen des Zeitraums: zum Vergleich mit der Schätzung des Scanners.",
     "orion.legendUp": "Belohnungen + erhaltene Schiffe (MSU)",
     "orion.legendDown": "Kosten: verlorene Schiffe + Treibstoff (MSU)",
     "orion.other": "Sonstiges",
@@ -7650,13 +10026,11 @@
     "orion.msuNoCost": "MSU · ohne Kosten",
     "orion.freeHint": "das Lithium zurück deckt die Kosten",
     "orion.unitX": "MSU pro Lithium",
-    "orion.maxShort": "/ {v} max",
-    "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} (der beste im Scanner gesehene Typ; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
+    "orion.maxHint": "Theoretisches Maximum pro Lithium: ×{v}, von „{name}“ mit {waves} Wellen{mode} ({from}; Stufe und Sterne zählen nicht). Diese bringt {p} des Maximums.",
     "orion.blindHint": "Wert noch nicht geschätzt: Die Karte gibt nur Schiffe und Future hat noch keine Einlösung dieses Typs gesehen. Löse eine ein, dann kommt die Schätzung aus dem, was du wirklich erhältst.",
-    "orion.paidHint": "Schätzung aus deinen Einlösungen dieses Typs: {n} Wellen, Schiffe zu Baukosten.",
+    "orion.paidHint": "Wert aus deinen {n} echten Einlösungen dieses Typs (die typische Einlösung), Schiffe zu Baukosten.",
     "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
     "orion.totalCost": "Gesamtkosten {v}",
-    "orion.boxTitle": "Lithium",
     "orion.prod": "+{v}/h",
     "orion.stopsIn": "Umwandlung endet in {h}",
     "orion.fullIn": "Speicher voll in {h}",
@@ -7670,11 +10044,11 @@
     "orion.kHeldSubOne": "für 1 laufende Anomalie",
     "orion.kBar": "Vorrat",
     "orion.lnScans": "{v} Scans zu je {cost}",
-    "orion.lnFree": "{v} Lithium frei",
     "orion.lnHeld": "{v} zurückgehalten für {n} Anomalien",
     "orion.lnHeldOne": "{v} zurückgehalten für 1 Anomalie",
     "orion.lnBar": "{v} Vorrat",
     "orion.lnBarCap": "{v} Vorrat von {cap}",
+    "orion.lnLearn": "{v} Angebote gesehen, dann Klassen S–C",
     "orion.wholeMission": "ganze Mission",
     "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",
     "orion.withExtra": "davon ≈{v} geschätzt für andere Belohnungen",
@@ -7690,8 +10064,6 @@
     "tech.ias": "Lithiumproduktion dieses Scanners beim Umwandeln: {from}/h → {to}/h auf Stufe {level} (Community-Formel: 15,36 × L × 1,1^L × Wirtschaftsgeschwindigkeit)",
     "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): du greifst an, die Anomalie verteidigt mit Schiffen und Verteidigung; füge deine Schiffe im Simulator hinzu",
     "orion.nowCost": "für {v} Lithium",
-    "orion.rowWhole": "Gesamt",
-    "orion.rowNow": "Jetzt",
     "orion.prodHours": "{h} Produktion",
     "orion.cargoNeed": "Lieferung: nur Transporter, mit mindestens der Kapazität der ankommenden Flotte. Die größte: {cap} (Welle {wave}) ≈ {lc} große oder {sc} kleine Transporter",
     "orion.cargoHint": "Kapazität der ankommenden NPC-Flotten (Grundkapazität ihrer Schiffe, mit Bonus), aus den Wellendaten; deine Transporter mit der Kapazität von der Flottenseite. Kriegsschiffe in der Flotte = keine Belohnung.",
@@ -7979,7 +10351,7 @@
     "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
     "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
     "welcome.title": "Danke, dass du Future installiert hast",
-    "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, und jede Aktion im Spiel bleibt dein eigener Klick.",
+    "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, außer du schaltest die Synchronisierung oder einen Team-Dienst ein, und jede Aktion im Spiel bleibt dein eigener Klick.",
     "welcome.f.menu": "Planetenmenü|jeder Planet neben seinem Mond, mit Rohstoffen, Bauaufträgen und Flotten im Flug.",
     "welcome.f.plan": "Plan und ROI|was als Nächstes gebaut wird, was noch fehlt und wann es sich amortisiert.",
     "welcome.f.board": "Übersicht|der ganze Account in einem Fenster: Produktion, Speicher, Warteschlangen, Minen und Flotte.",
@@ -8126,7 +10498,103 @@
     "shortcut.fleet": "Flotte öffnen",
     "touch.fleet": "Flotte",
     "touch.targets": "Ziele",
-    "movement.recallAt": "Zurück, wenn jetzt zurückgerufen"
+    "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
+    "settings.section.sync": "Sync",
+    "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren».",
+    "dsync.what": "Was synchronisiert wird",
+    "dsync.create": "Neuer Code",
+    "dsync.createHint": "Hier erstellen, dann auf den anderen Geräten eingeben.",
+    "dsync.createBtn": "Code erstellen",
+    "dsync.join": "Ich habe einen Code",
+    "dsync.joinHint": "Auf einem anderen Gerät erstellt: seine Daten kommen hierher und werden mit diesen zusammengeführt.",
+    "dsync.joinBtn": "Verbinden",
+    "dsync.code": "Dein Code",
+    "dsync.codeHint": "Gib ihn auf deinen anderen Geräten ein. Wer den Code hat, kann deine Daten lesen: Behalte ihn für dich.",
+    "dsync.copy": "Kopieren",
+    "dsync.copied": "Code kopiert.",
+    "dsync.copyFail": "Kopieren fehlgeschlagen: Markiere den Code von Hand.",
+    "dsync.share": "Teilen",
+    "dsync.shareText": "Future-Sync-Code: {code}",
+    "dsync.last": "Letzte Synchronisierung",
+    "dsync.lastNever": "Noch nicht.",
+    "dsync.lastAt": "{time} · gesendet {sent}, empfangen {got}",
+    "dsync.lastError": "Fehlgeschlagen ({error}): Versuch es später noch einmal.",
+    "dsync.nowBtn": "Jetzt synchronisieren",
+    "dsync.busy": "Synchronisiere…",
+    "dsync.done": "Synchronisiert.",
+    "dsync.doneReload": "Neue Daten sind angekommen: die Seite lädt neu…",
+    "dsync.badCode": "Ungültiger Code: Prüfe, ob du ihn ganz kopiert hast.",
+    "dsync.otherTab": "Ein anderer Tab synchronisiert bereits.",
+    "dsync.failed": "Fehlgeschlagen: {error}.",
+    "dsync.leave": "Dieses Gerät trennen",
+    "dsync.leaveHint": "Die Daten bleiben hier und werden nicht mehr synchronisiert. Zum erneuten Verbinden brauchst du den Code, den du auf deinen anderen Geräten findest.",
+    "dsync.leaveBtn": "Trennen",
+    "dsync.left": "Dieses Gerät synchronisiert nicht mehr.",
+    "dsync.wipe": "Vom Server löschen",
+    "dsync.wipeHint": "Entfernt alle synchronisierten Daten vom Server: dieses und die anderen Geräte synchronisieren nicht mehr. Die Daten auf deinen Geräten bleiben.",
+    "dsync.wipeBtn": "Löschen",
+    "dsync.wipeConfirm": "Ja, löschen",
+    "dsync.wiped": "Daten vom Server gelöscht.",
+    "dsync.wipeFail": "Löschen fehlgeschlagen: Versuch es noch einmal.",
+    "news.title": "Neu in Future",
+    "news.running": "Du nutzt Version {version}.",
+    "news.version": "Version {version}",
+    "news.donate": "Spendier mir einen Kaffee",
+    "news.site": "Website",
+    "news.unseen": "Neues zu lesen",
+    "news.kind.new": "Neu",
+    "news.kind.better": "Verbessert",
+    "news.kind.fix": "Behoben",
+    "news.current": "deine Version",
+    "news.kindHint.new": "eine neue Funktion",
+    "news.kindHint.better": "funktioniert besser als vorher",
+    "news.kindHint.fix": "ein Fehler, der weg ist",
+    "dsync.took": " · {secs} s, davon Netz {net} s · {size}",
+    "dsync.phases": ". Auf dem Gerät: Lesen {read}, Schreiben {write}, Prüfsummen {hash}, Verschlüsselung {crypto}, Zusammenführen {merge}; längster Schritt {longest} ({worst})",
+    "dsync.ph.read": "Lesen",
+    "dsync.ph.write": "Schreiben",
+    "dsync.ph.hash": "Prüfsummen",
+    "dsync.ph.crypto": "Verschlüsselung",
+    "dsync.ph.merge": "Zusammenführen",
+    "dsync.boot": ". Beim Öffnen: {n} empfangene Daten in {ms} zusammengeführt, längster Schritt {longest}",
+    "dsync.accounts": "Universen",
+    "dsync.accountsPick": "Wähle, welche Universen auf deine anderen Geräte gehen. Ausgeschaltete bleiben nur hier.",
+    "dsync.accountsHint": "Die Wahl gilt auf allen Geräten. Ein ausgeschaltetes Universum geht nicht mehr hinüber, aber keine Daten werden gelöscht. Eines, das du zum ersten Mal öffnest, kommt von selbst dazu.",
+    "dsync.accountOpen": "jetzt offen",
+    "dsync.accountRecords": "Expeditionen und Raids: {n}",
+    "dsync.accountNone": "keine Expeditionen oder Raids",
+    "dsync.accountLast": "zuletzt aktiv {date}",
+    "settings.dataAccounts": "Andere Universen auf diesem Gerät",
+    "settings.forgetHint": "«Löschen» entfernt alles, was Future von einem Universum auf diesem Gerät hat, und nimmt es auf allen Geräten aus dem Sync. Die anderen behalten ihre Kopie.",
+    "settings.forgetDo": "Löschen",
+    "settings.forgetYes": "Ja, löschen",
+    "settings.forgetDone": "{name} von diesem Gerät gelöscht.",
+    "settings.forgetOnlyHere": "nur auf diesem Gerät: nicht wiederherstellbar",
+    "dsync.timeout": "Der Server hat nicht rechtzeitig geantwortet: später neuer Versuch, Future läuft inzwischen weiter.",
+    "orion.tier.top": "Sehr gut",
+    "orion.tier.good": "Gut",
+    "orion.tier.fair": "Mittel",
+    "orion.tier.poor": "Schwach",
+    "orion.goYes": "Startbereit",
+    "orion.goNo": "Nicht genug Lithium für alle Wellen",
+    "orion.goSome": "Lithium für {covered} von {waves} Wellen",
+    "orion.board": "Rangliste",
+    "orion.boardHint": "Alle Scanner-Angebote nebeneinander, in der gewählten Reihenfolge",
+    "orion.boardGo": "Ihre Karte zeigen",
+    "orion.kProd": "Lithiumproduktion pro Stunde",
+    "orion.stopsInK": "stoppt in {v}",
+    "orion.fullInK": "voll in {v}",
+    "orion.wavesK": "{n} Wellen",
+    "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT",
+    "orion.msuShort": "≈{v} MSU",
+    "orion.col.yield": "Ertrag",
+    "orion.sortK": "Sortieren",
+    "orion.waveOf": "Welle {n} von {of}",
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Spioniert um {time} · +15 Min. um {later} (vor {age})",
+    "spy.spiedTime": "+15 Min. um {later}",
+    "orion.maxFromScan": "der beste im Scanner gesehene Typ",
+    "orion.maxFromPaid": "aus deinen {n} echten Einlösungen dieses Typs"
   };
 
   // src/core/i18n.ts
@@ -8245,8 +10713,8 @@
   }
   function readCurrentResources(doc) {
     const raw = (id) => {
-      const el9 = doc.getElementById(id);
-      const value = el9?.getAttribute("data-raw") ?? el9?.textContent?.replace(/\D/g, "");
+      const el4 = doc.getElementById(id);
+      const value = el4?.getAttribute("data-raw") ?? el4?.textContent?.replace(/\D/g, "");
       const n = Number(value);
       return value != null && value !== "" && Number.isFinite(n) ? n : null;
     };
@@ -8256,8 +10724,8 @@
     return metal == null || crystal == null || deuterium == null ? null : { metal, crystal, deuterium };
   }
   function readCurrentEnergy(doc) {
-    const el9 = doc.getElementById("resources_energy");
-    const value = el9?.getAttribute("data-raw") ?? el9?.textContent?.replace(/[^\d-]/g, "");
+    const el4 = doc.getElementById("resources_energy");
+    const value = el4?.getAttribute("data-raw") ?? el4?.textContent?.replace(/[^\d-]/g, "");
     const n = Number(value);
     return value != null && value !== "" && Number.isFinite(n) ? n : null;
   }
@@ -8275,10 +10743,13 @@
     const id = Number(doc.querySelector('meta[name="ogame-planet-id"]')?.getAttribute("content"));
     return Number.isFinite(id) && id > 0 ? id : null;
   }
-  function readGameCard(link) {
+  function gameCardSource(link) {
     if (!link) return null;
     const tippy = link._tippy?.props?.content;
-    const raw = [link.getAttribute("title"), link.getAttribute("data-tooltip-title"), typeof tippy === "string" ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => s && s.includes("<"));
+    return [link.getAttribute("title"), link.getAttribute("data-tooltip-title"), typeof tippy === "string" ? tippy : tippy instanceof Element ? tippy.innerHTML : null].find((s) => !!s && s.includes("<")) ?? null;
+  }
+  function readGameCard(link, raw = gameCardSource(link)) {
+    if (!link) return null;
     const View = link.ownerDocument.defaultView;
     if (!raw || !View) return null;
     const parsed = new View.DOMParser().parseFromString(raw, "text/html");
@@ -9185,9 +11656,9 @@
     return { marks: { ...m, players }, added, notes: notes2, differ };
   }
   function notePlayer(m, id, note) {
-    const mark = m.players[String(id)];
-    if (!mark) return m;
-    const next = { ...mark };
+    const mark2 = m.players[String(id)];
+    if (!mark2) return m;
+    const next = { ...mark2 };
     const text = note.trim().slice(0, NOTE_MAX);
     if (text) next.note = text;
     else delete next.note;
@@ -9197,11 +11668,11 @@
     let next = null;
     for (const [id, name] of seen2) {
       if (!id || !name) continue;
-      const mark = (next ?? m).players[String(id)];
+      const mark2 = (next ?? m).players[String(id)];
       const recentAt = (next ?? m).recent.findIndex((r) => r.id === id && r.name !== name);
-      if (mark && mark.name !== name) {
+      if (mark2 && mark2.name !== name) {
         next ?? (next = { ...m, players: { ...m.players }, recent: [...m.recent] });
-        next.players[String(id)] = { ...mark, name };
+        next.players[String(id)] = { ...mark2, name };
       }
       if (recentAt >= 0) {
         next ?? (next = { ...m, players: { ...m.players }, recent: [...m.recent] });
@@ -9289,342 +11760,6 @@
     return { n: Math.floor(min / 1440), unit: "d" };
   }
 
-  // src/core/sheet.ts
-  var THEME_COLORS = {
-    bg: "#0F141B",
-    surface: "#1A2230",
-    raised: "#151C26",
-    band: "#152036",
-    "band-2": "#1C2940",
-    "band-hover": "#29395A",
-    line: "#263142",
-    "line-soft": "#1D2531",
-    faint: "#4A5566",
-    "line-strong": "#33415A",
-    "line-hover": "#56657C",
-    "accent-line": "#8A7420",
-    hover: "#212B3A",
-    text: "#ECE6D6",
-    "text-2": "#D2CCBE",
-    label: "#A9B2BE",
-    muted: "#9AA3AE",
-    quiet: "#8A95A3",
-    "on-band": "#D3DAE4",
-    accent: "#F2D04A",
-    "accent-hi": "#F7DF7A",
-    "on-accent": "#1A1606",
-    "accent-soft": "#2A2614",
-    link: "#8FB4D8",
-    selection: "#5A4E1A",
-    ok: "#7BC47F",
-    warn: "#F08A3C",
-    bad: "#EF6A60",
-    shade: "#000000",
-    glare: "#FFFFFF",
-    signal: "#4FD1E8",
-    amber: "#F5B547",
-    tile: "#7896B4",
-    veil: "#0D1522",
-    "page-fill": "#0A0F14",
-    chip: "#1A2733"
-  };
-  var DISPLAY_FACE = `'Future Barlow', Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "Open Sans Condensed", "Fira Sans Condensed", "DejaVu Sans Condensed", sans-serif`;
-  var THEME_KNOBS = {
-    scrim: "rgba(4,6,10,0.74)",
-    "shadow-panel": "0 24px 64px rgba(0,0,0,0.6)",
-    round: "1",
-    "zone-radius": "0",
-    "zone-outline": "none",
-    "zone-shadow": "none",
-    "panel-outline": "none",
-    "tab-mark": "3px",
-    "act-fill": "var(--accent)",
-    "act-text": "var(--on-accent)",
-    "act-fill-hover": "var(--accent-hi)",
-    display: DISPLAY_FACE,
-    heading: DISPLAY_FACE,
-    "panel-fill": "var(--raised)",
-    "panel-blur": "none",
-    "scrim-blur": "none",
-    "band-fill": "var(--band)",
-    "zone-fill": "var(--surface)",
-    "heading-glow": "none",
-    "heading-mark": "none",
-    "act-shadow": "none",
-    "page-heading": "inherit",
-    "tabs-pad": "0 14px",
-    "tab-gap": "2px",
-    "tab-radius": "calc(5px * var(--fut-t-round, 1)) calc(5px * var(--fut-t-round, 1)) 0 0",
-    "tab-fill": "var(--band-2)",
-    "tab-fill-on": "var(--raised)",
-    "tab-shadow-on": "0 0 transparent",
-    "row-fill": "var(--raised)",
-    "row-line": "var(--line)",
-    "row-shadow": "none",
-    // The body you are on in the planet menu (planet or moon): its fill and its frame, the one mark of the list.
-    "body-fill-on": "color-mix(in srgb, var(--accent) 26%, transparent)",
-    "body-ring-on": "inset 0 0 0 2px var(--accent), inset 4px 0 0 var(--accent)",
-    body: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    "display-weight": "600",
-    "display-stretch": "condensed",
-    "display-case": "revert",
-    "display-tracking": "revert"
-  };
-  var THEME_DEFAULTS = { ...THEME_COLORS, ...THEME_KNOBS };
-  var themed = (name) => `var(--fut-t-${name}, ${THEME_DEFAULTS[name]})`;
-  var tint = (name, pct) => `color-mix(in srgb, ${themed(name)} ${pct}%, transparent)`;
-  var tokens = (...names) => names.map((k) => `--${k}: ${themed(k)};`).join(" ");
-  var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
-  var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
-  var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", danger: "#F5B547", friend: "#7FB8FF", ptre: "#3FC9A0", ostats: "#E5975C" };
-  var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
-  var OUTCOME_COLORS = {
-    resource: "#4FD1E8",
-    darkmatter: "#B58CDB",
-    ship: "#4FE0B0",
-    nothing: "#8A9BB0",
-    trader: "#F59E4B",
-    item: "#D08A5B",
-    blackhole: "#9AA3AD",
-    early: "#7FA7FF",
-    late: "#E06A6A",
-    pirate: "#F5D547",
-    alien: "#7EE05A",
-    artefact: "#D4A93A",
-    lifeform: "#E07BC8",
-    unknown: "#5B6B80"
-  };
-  var RARITY_COLORS = ["#B57BFF", "#4AA3FF", "#8A9BB0"];
-  var CHART_COLORS = { up: "#3987E5", down: "#E66767", ships: "#2E9E7E" };
-  var SCORE_COLORS = { total: "#F5B547", economy: "#7FB8FF", research: "#4FE0B0", lifeform: "#E58CDB", military: "#FF7A7A", ships: "#C9D4E2" };
-  var HIGHLIGHT_COLORS = { yellow: "#E8C547", orange: "#F0973F", red: "#EF6B5E", green: "#4FC77A", blue: "#4AA3FF", purple: "#B57BFF" };
-  var STATE_COLORS = { accent: themed("accent"), ok: themed("ok"), warn: themed("warn"), bad: themed("bad") };
-  var MISSION_TONES = { collect: "#6CC04A", expedition: "#4AA3FF", fleetsave: "#A77BFF", transport: "#9DB85A", deploy: "#3CB38C", last: "#F0973F" };
-  var GAME_MISSION_TONES = {
-    1: "#EF5F5F",
-    2: "#EF5F5F",
-    3: MISSION_TONES.transport,
-    4: MISSION_TONES.deploy,
-    5: "#E08A4A",
-    6: "#C3A8F5",
-    7: "#5AE8EA",
-    8: "#3FCF6E",
-    9: "#FF6A4D",
-    10: "#97B0C3",
-    14: "#E86FC0",
-    15: MISSION_TONES.expedition,
-    16: MISSION_TONES.fleetsave,
-    17: "#7EACB5",
-    18: "#7EACB5"
-  };
-  var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
-  var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
-  --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
-  var SURFACE_TOKENS = tokens("bg", "surface", "raised", "band", "band-2");
-  var LINE_TOKENS = tokens("line", "line-soft", "faint");
-  var STRONG_LINE = tokens("line-strong", "line-hover", "accent-line", "hover");
-  var TEXT_TOKENS = `${tokens("text", "text-2", "label", "muted", "quiet", "on-band")}
-  ${tokens("accent-hi", "on-accent", "link")}
-  --q-building: #FF8200; --q-research: #32FB2F; --q-ship: #FFEB00; --q-lfbuilding: #FF79BD; --q-lfresearch: #42AFFF;
-  --m: ${RES_COLORS.metal}; --c: ${RES_COLORS.crystal}; --d: ${RES_COLORS.deuterium}; --dm: ${RES_COLORS.darkMatter};
-  --fresh: ${AGE_COLORS.fresh}; --warm: ${AGE_COLORS.warm}; --old: ${AGE_COLORS.old};
-  --accent: ${STATE_COLORS.accent}; ${tokens("accent-soft")} --warn: ${STATE_COLORS.warn}; --ok: ${STATE_COLORS.ok}; --bad: ${STATE_COLORS.bad};
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  ${tokens("display", "heading", "body")}`;
-  var WINDOW_TOKENS = `${SURFACE_TOKENS} ${LINE_TOKENS} ${STRONG_LINE}
-  ${TEXT_TOKENS}`;
-  var WINDOW_TOKENS_NO_LINES = `${SURFACE_TOKENS} ${STRONG_LINE}
-  ${TEXT_TOKENS}`;
-  var WINDOW_SHEET = `
-:host {
-  all: initial;
-  ${WINDOW_TOKENS}
-  --mono: var(--display);
-  --panel-w: 860px;
-}
-* { box-sizing: border-box; }
-.backdrop {
-  position: fixed; inset: 0; z-index: 1000001; display: flex; justify-content: center; align-items: flex-start;
-  padding: 40px 16px; background: ${themed("scrim")}; backdrop-filter: ${themed("scrim-blur")}; overflow-y: auto;
-  font: 13px/1.4 var(--body); color: var(--text-2);
-  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
-  -moz-text-size-adjust: none;
-}
-@media (pointer: coarse) {
-  .backdrop[style*="scale"] { padding: 0; align-items: flex-start; overscroll-behavior: contain; }
-  .backdrop[style*="scale"] .panel { width: 100%; min-height: 100%; border-radius: 0; overflow: visible; }
-  .backdrop[style*="scale"] .head { position: sticky; top: 0; z-index: 5; }
-  .backdrop[style*="scale"] .head { flex-wrap: wrap; row-gap: 2px; }
-  .backdrop[style*="scale"] .head .titles { display: contents; }
-  .backdrop[style*="scale"] .head h2 { flex: 1 1 0; min-width: 0; }
-  .backdrop[style*="scale"] .head .sub { order: 4; flex: 1 0 100%; margin: 0; }
-  .backdrop[style*="scale"] .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .backdrop[style*="scale"] .tab { flex: none; height: 40px; }
-  .backdrop[style*="scale"] .close { width: 44px; height: 44px; }
-}
-.panel {
-  width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
-  outline: ${themed("panel-outline")}; outline-offset: -1px;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; backdrop-filter: ${themed("panel-blur")}; box-shadow: ${themed("shadow-panel")}; overflow: hidden;
-  animation: fut-panel-in 200ms var(--ease-out);
-  container-type: inline-size;
-}
-.panel > :not(.head):not(.tabs) { margin-left: 14px; margin-right: 14px; }
-.backdrop { animation: fut-fade-in 160ms var(--ease-out); }
-@keyframes fut-panel-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } }
-@keyframes fut-fade-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .panel { animation-name: fut-fade-in; } }
-.backdrop.again, .backdrop.again .panel { animation: none; }
-.head { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px 8px 18px; background: ${themed("band-fill")}; }
-.head + .tabs { margin-top: -10px; }
-.titles { flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; }
-h2 { margin: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/1.2 var(--heading); color: var(--text); }
-h3 { margin: 0 0 8px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1.2 var(--heading); color: var(--text); }
-h4 { margin: 12px 0 4px; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1.2 var(--heading); color: var(--text-2); }
-h2, h3, h4, .tab, .act { text-transform: ${themed("display-case")}; letter-spacing: ${themed("display-tracking")}; }
-h2, h3, h4, .kpi .value { text-shadow: ${themed("heading-glow")}; }
-h3::before { content: ${themed("heading-mark")}; color: var(--accent); }
-.sub { color: var(--on-band); font-size: 12px; }
-.close {
-  flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: none; color: var(--on-band); line-height: 1; cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) { .close:hover { background: var(--band-2); color: var(--text); } }
-.head .help + .close { margin-left: -8px; }
-.mono { font-family: var(--mono); }
-.m { color: var(--m); } .c { color: var(--c); } .d { color: var(--d); } .dm { color: var(--dm); }
-.neg { color: var(--bad); } .pos { color: var(--ok); }
-
-.tabs { display: flex; flex-wrap: wrap; gap: ${themed("tab-gap")}; padding: ${themed("tabs-pad")}; background: ${themed("band-fill")}; }
-.tab { flex: 0 1 auto; height: 34px; padding: 0 16px; border: 0; border-radius: ${themed("tab-radius")}; background: ${themed("tab-fill")}; color: var(--on-band); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--heading); cursor: pointer; }
-.tab:hover { color: var(--text); background: ${themed("band-hover")}; }
-.tab[aria-pressed="true"] { background: ${themed("tab-fill-on")}; color: var(--text); box-shadow: inset 0 ${themed("tab-mark")} 0 var(--accent), ${themed("tab-shadow-on")}; }
-
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
-.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed("zone-fill")}; }
-.kpi .label { color: var(--label); font-size: 12px; }
-.kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
-.kpi.accent .value { color: var(--text); }
-.kpi.warn .value { color: var(--warn); }
-
-.card { padding: 12px 14px; background: ${themed("zone-fill")}; min-width: 0; }
-.sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
-.sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
-input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(--accent); }
-input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
-@media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
-.hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
-.empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed("zone-fill")}; }
-.card, .kpi, .empty { border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
-
-.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed("act-fill")}; color: ${themed("act-text")}; box-shadow: ${themed("act-shadow")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
-.act:hover { background: ${themed("act-fill-hover")}; border-color: var(--accent-hi); }
-.act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
-@media (hover: hover) and (pointer: fine) { .act.ghost:hover { border-color: var(--line-hover); color: var(--text); } }
-@media (hover: hover) and (pointer: fine) { .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); } }
-.act:disabled { border-color: var(--line); background: none; color: var(--quiet); text-decoration: line-through; cursor: default; }
-.act, .tab, .close, .seg button { transition: transform 140ms var(--ease-out); }
-.act:active, .tab:active, .close:active, .seg button:active { transform: scale(0.97); }
-@media (prefers-reduced-motion: reduce) { .act:active, .tab:active, .close:active, .seg button:active { transform: none; } }
-input.sw { position: absolute; opacity: 0; pointer-events: none; }
-input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.bpick { position: relative; display: inline-block; }
-.bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
-.bpick-btn b { font-weight: 600; }
-.bpick-btn b.none { font-weight: 400; color: var(--muted); }
-.bpick-btn small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
-@media (hover: hover) and (pointer: fine) { .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); } }
-.bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
-.bmenu[hidden] { display: none; }
-.bmenu.left { left: 0; right: auto; }
-.bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
-.bmenu button.clear { grid-column: 1 / -1; color: var(--muted); }
-.bmenu button small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.bmenu button.moon { justify-content: center; padding: 0; color: var(--muted); }
-@media (hover: hover) and (pointer: fine) { .bmenu button:hover { background: var(--hover); color: var(--text); } }
-.bmenu button.on { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
-.bmenu button.moon.on { color: var(--accent); }
-.bmenu button:disabled { background: none; color: var(--faint); cursor: default; }
-
-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
-input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.backdrop { scrollbar-color: var(--line-strong) var(--raised); scrollbar-width: thin; }
-.scroll, .table-wrap { scrollbar-color: var(--muted) var(--raised); }
-::selection { background: ${themed("selection")}; color: var(--text); }
-.num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
-`;
-
-  // src/core/icons.ts
-  var PATHS = {
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
-    eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-    eyeOff: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 4l16 16"/>',
-    warn: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
-    farm: '<path d="M4 20.5V10l8-5.5 8 5.5v10.5z"/><path d="M9.5 20.5v-6h5v6"/>',
-    user: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
-    swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
-    flag: '<path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11"/>',
-    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
-    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-    target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
-    back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
-    pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
-    chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
-    fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
-    home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
-    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
-    note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
-    chevron: '<path d="M6 9.5l6 6 6-6"/>',
-    sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-    next: '<path d="M4.5 12h14M13 5.5l6.5 6.5-6.5 6.5"/>',
-    shield: '<path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/>',
-    sword: '<path d="M19.5 4.5L9 15M19.5 4.5V9M19.5 4.5H15"/><path d="M6.5 12.5l5 5M8 16l-3.5 3.5"/>',
-    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
-    trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
-    upload: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v4.5h15V15"/>',
-    more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/>',
-    heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
-    link: '<path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/>',
-    help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.7 2.5c-.7.3-1.1.9-1.1 1.6v.5M12 16.9v.2"/>',
-    // Expedition outcomes (inbox, beside the outcome word).
-    alien: '<path d="M12 3.5c4.4 0 7.5 2.9 7.5 7 0 4.8-4.3 10-7.5 10s-7.5-5.2-7.5-10c0-4.1 3.1-7 7.5-7z"/><path d="M7.6 11.2l3 1.6M16.4 11.2l-3 1.6"/>',
-    pirate: '<path d="M5.5 11a6.5 6.5 0 0 1 13 0v3.2l-2 1.3V19h-9v-3.5l-2-1.3z"/><path d="M9.5 11.5h.01M14.5 11.5h.01" stroke-width="3"/><path d="M10.5 19v-2M13.5 19v-2"/>',
-    crate: '<path d="M4 7.8L12 4l8 3.8v8.4L12 20l-8-3.8z"/><path d="M4 7.8l8 3.8 8-3.8M12 11.6V20"/>',
-    trader: '<path d="M5 8.5h14l-1.3 11.5H6.3z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
-    vortex: '<path d="M12 12a1.8 1.8 0 0 1 3.6 0 3.6 3.6 0 0 1-7.2 0 5.4 5.4 0 0 1 10.8 0 7.2 7.2 0 0 1-14.4 0"/>',
-    empty: '<circle cx="12" cy="12" r="7.5"/><path d="M6.7 17.3L17.3 6.7"/>',
-    rewind: '<path d="M11.5 6l-6 6 6 6M19 6l-6 6 6 6"/>',
-    helix: '<path d="M8 3.5c0 5.5 8 5.5 8 8.5s-8 3-8 8.5M16 3.5c0 5.5-8 5.5-8 8.5s8 3 8 8.5M9.3 7.5h5.4M9.3 16.5h5.4"/>',
-    gem: '<path d="M7.5 4.5h9l4 4.5L12 20 3.5 9z"/><path d="M3.5 9h17M9.5 9L12 20l2.5-11"/>',
-    // The other reports (inbox, beside the report's word).
-    blade: '<path d="M19.5 4.5l-.8 4.2-8.2 8.2-3.4-3.4 8.2-8.2z"/><path d="M5.5 13l5.5 5.5M8.2 15.8l-3.7 3.7"/>',
-    deliver: '<path d="M12 4v10M7.5 9.5L12 14l4.5-4.5"/><path d="M4.5 15v4.5h15V15"/>',
-    recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
-    orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
-  };
-  function icon(doc, name, size = 14, cls = "fut-ico") {
-    const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg2.setAttribute("viewBox", "0 0 24 24");
-    svg2.setAttribute("width", String(size));
-    svg2.setAttribute("height", String(size));
-    svg2.setAttribute("fill", "none");
-    svg2.setAttribute("stroke", "currentColor");
-    svg2.setAttribute("stroke-width", "2.2");
-    svg2.setAttribute("stroke-linecap", "round");
-    svg2.setAttribute("stroke-linejoin", "round");
-    svg2.setAttribute("aria-hidden", "true");
-    svg2.setAttribute("class", cls);
-    svg2.innerHTML = PATHS[name];
-    return svg2;
-  }
-
   // src/modules/marks/picker.ts
   var MARK_PATHS = {
     watch: '<path fill-rule="evenodd" d="M12 4.5C6 4.5 2 12 2 12s4 7.5 10 7.5S22 12 22 12s-4-7.5-10-7.5zm0 3.4a4.1 4.1 0 1 1 0 8.2 4.1 4.1 0 0 1 0-8.2z"/><circle cx="12" cy="12" r="2.1"/>',
@@ -9707,7 +11842,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   var all = (root, sel) => [...root.querySelectorAll(sel)];
   function everyRoot(doc) {
-    return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h8) => h8.shadowRoot).filter((r) => !!r)];
+    return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h5) => h5.shadowRoot).filter((r) => !!r)];
   }
   function flagButton(o, id, name) {
     const { doc, store, t } = o;
@@ -9752,6 +11887,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
 
   // src/core/format.ts
+  var formatters = /* @__PURE__ */ new Map();
+  function formatter(locale, kind) {
+    const id = `${locale}|${kind}`;
+    let f = formatters.get(id);
+    if (!f) {
+      const opts = kind === "d0" ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : kind === "d1" ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : kind === "grouped" ? { useGrouping: "always", maximumFractionDigits: 0 } : {};
+      f = new Intl.NumberFormat(locale, opts);
+      formatters.set(id, f);
+    }
+    return f;
+  }
   function formatUnits(value, locale = "it") {
     const abs = Math.abs(value);
     const units3 = [
@@ -9764,15 +11910,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (abs >= size * 0.9995) {
         const n = value / size;
         const digits = Math.abs(n) >= 100 ? 0 : 1;
-        return `${n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${suffix}`;
+        return `${formatter(locale, digits ? "d1" : "d0").format(n)}${suffix}`;
       }
     }
-    return Math.round(value).toLocaleString(locale);
+    return formatter(locale, "int").format(Math.round(value));
   }
   function groupInt(value, locale = "it") {
     const n = Math.round(value);
     try {
-      return new Intl.NumberFormat(locale, { useGrouping: "always", maximumFractionDigits: 0 }).format(n);
+      return formatter(locale, "grouped").format(n);
     } catch {
       return n.toLocaleString(locale);
     }
@@ -10082,7 +12228,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     ["lifeform", "user", SCORE_COLORS.lifeform],
     ["military", "fleet", SCORE_COLORS.military]
   ];
-  var CSS = `
+  var CSS4 = `
 #${CARD_ID} { ${WINDOW_TOKENS} }
 #${CARD_ID} {
   position: fixed; z-index: 1000002; width: 260px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: calc(8px * var(--fut-t-round, 1));
@@ -10111,12 +12257,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var pending;
   var GRACE_MS = 200;
   var closing;
-  function el(doc, tag, cls = "", text = "") {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  }
   function closePlayerCard(doc) {
     clearTimeout(pending);
     clearTimeout(closing);
@@ -10148,7 +12288,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!doc.getElementById("fut-player-card-css")) {
       const style = el(doc, "style");
       style.id = "fut-player-card-css";
-      style.textContent = CSS;
+      style.textContent = CSS4;
       doc.head.append(style);
     }
     closePlayerCard(doc);
@@ -10181,12 +12321,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const box = anchor.getBoundingClientRect();
       const view2 = doc.defaultView;
       const w = card.offsetWidth;
-      const h8 = card.offsetHeight;
+      const h5 = card.offsetHeight;
       const vw = view2?.innerWidth ?? 1200;
       const vh = view2?.innerHeight ?? 800;
       const left = box.right + 10 + w <= vw - 8 ? box.right + 10 : Math.max(8, box.left - 10 - w);
       card.style.left = `${left}px`;
-      card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h8 - 8))}px`;
+      card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h5 - 8))}px`;
     };
     place3();
     let data = null;
@@ -10384,24 +12524,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
   ];
   function linksView(doc, t) {
-    const h8 = (tag, cls, text) => {
+    const h5 = (tag, cls, text) => {
       const n = doc.createElement(tag);
       n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const box = h8("div", "links-tab");
+    const box = h5("div", "links-tab");
     for (const g of LINK_GROUPS) {
-      box.append(h8("h3", "lk-h", t(g.title)));
-      const list = h8("ul", "lk");
+      box.append(h5("h3", "lk-h", t(g.title)));
+      const list = h5("ul", "lk");
       for (const l of g.links) {
-        const a = h8("a", "lk-a");
+        const a = h5("a", "lk-a");
         a.href = l.href;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         a.title = `${l.href} · ${t("links.newTab")}`;
-        a.append(h8("b", "", l.name), h8("span", "lk-d", l.desc ? t(l.desc) : t("links.lfGuide")), h8("span", "lk-u", new URL(l.href).hostname));
-        const li = h8("li", "");
+        a.append(h5("b", "", l.name), h5("span", "lk-d", l.desc ? t(l.desc) : t("links.lfGuide")), h5("span", "lk-u", new URL(l.href).hostname));
+        const li = h5("li", "");
         li.append(a);
         list.append(li);
       }
@@ -10634,7 +12774,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     ["lifeform", "user", SCORE_COLORS.lifeform],
     ["military", "fleet", SCORE_COLORS.military]
   ];
-  var CSS2 = `
+  var CSS5 = `
 :host { ${WINDOW_TOKENS} }
 :host { all: initial; }
 * { box-sizing: border-box; }
@@ -10791,12 +12931,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   .actions a span { display: none; }
 }
 ` + MARKS_CSS;
-  function h(doc, tag, cls = "", text) {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== void 0) n.textContent = text;
-    return n;
-  }
   var galaxyHref = (coords) => {
     const [g, s, p] = coords.split(":");
     return `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}&position=${p}`;
@@ -10864,13 +12998,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (last && isSideOpen(last.doc)) openSide(last, {});
   }
   var loadingSince = 0;
-  var LOAD_WAIT = 3e3;
+  var LOAD_WAIT2 = 3e3;
   function galaxyDrawn() {
     loadingSince = 0;
     refreshSide();
   }
   function nextInSide(doc, now = Date.now()) {
-    if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
+    if (loadingSince && now - loadingSince < LOAD_WAIT2) return true;
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
     const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
     const target = nextCoords(all2, shownSystem(doc));
@@ -10893,40 +13027,40 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const here = shownSystem(doc);
     let host = doc.getElementById(SIDE_ID);
     if (!host) {
-      host = h(doc, "div");
+      host = el(doc, "div");
       host.id = SIDE_ID;
       host.lang = locale;
       host.attachShadow({ mode: "open" });
       doc.body.append(host);
     }
     const root = host.shadowRoot;
-    const style = h(doc, "style");
-    style.textContent = CSS2;
-    const side = h(doc, "aside", "side");
+    const style = el(doc, "style");
+    style.textContent = CSS5;
+    const side = el(doc, "aside", "side");
     side.setAttribute("aria-label", t("marks.title"));
-    const head = h(doc, "header", "head");
-    const title = h(doc, "div", "title");
+    const head = el(doc, "header", "head");
+    const title = el(doc, "div", "title");
     if (view2.player !== null) {
       const back = iconButton(doc, "back", t("marks.back"));
       back.addEventListener("click", () => go({ player: null }));
       head.append(back);
-    } else head.append(h(doc, "span", "ib"));
+    } else head.append(el(doc, "span", "ib"));
     head.append(title);
     const x = iconButton(doc, "close", t("dash.close"));
     x.addEventListener("click", () => closeSide(doc, store));
     head.append(x);
     side.append(head);
-    const scroll = h(doc, "div", "scroll");
+    const scroll = el(doc, "div", "scroll");
     if (view2.player !== null) playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
     else {
-      title.append(h(doc, "span", "name", t("marks.title")));
+      title.append(el(doc, "span", "name", t("marks.title")));
       playersList(o, side, scroll, view2, marks, picker, go, positions);
     }
     side.append(scroll);
-    const foot = h(doc, "div", "foot");
-    const key2 = h(doc, "span", "");
-    key2.append(h(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
-    foot.append(key2, h(doc, "span", "", t("marks.footData")));
+    const foot = el(doc, "div", "foot");
+    const key2 = el(doc, "span", "");
+    key2.append(el(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
+    foot.append(key2, el(doc, "span", "", t("marks.footData")));
     side.append(foot);
     root.replaceChildren(style, side);
     scroll.scrollTop = keepScroll;
@@ -10937,7 +13071,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
   }
   function iconButton(doc, name, label) {
-    const b = h(doc, "button", "ib");
+    const b = el(doc, "button", "ib");
     b.type = "button";
     b.title = label;
     b.setAttribute("aria-label", label);
@@ -10946,14 +13080,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function playersList(o, side, scroll, view2, marks, picker, go, positions) {
     const { doc, t, locale } = o;
-    const chips = h(doc, "div", "chips");
+    const chips = el(doc, "div", "chips");
     const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
     const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
     const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
     for (const f of [...FLAGS, "recent", "links"]) {
       if (f === "ptre" && !ptre && !counts2.ptre) continue;
       if (f === "ostats" && !osync && !counts2.ostats) continue;
-      const b = h(doc, "button", "chip");
+      const b = el(doc, "button", "chip");
       b.type = "button";
       b.title = t(f === "recent" ? "marks.recent" : f === "links" ? "marks.links" : `mark.flag.${f}`);
       b.setAttribute("aria-label", b.title);
@@ -10961,7 +13095,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (f === "links") b.append(icon(doc, "link", 14));
       else {
         if (f !== "recent") b.style.color = FLAG_COLORS[f];
-        b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), h(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
+        b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), el(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
       }
       b.addEventListener("click", () => go({ flagTab: f }));
       chips.append(b);
@@ -10995,36 +13129,36 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (view2.flagTab === "ostats" && osync) side.append(osyncSyncBar(o));
     const list = view2.flagTab === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === view2.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank2);
     if (!list.length) {
-      scroll.append(h(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
+      scroll.append(el(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
       return;
     }
     const checked = /* @__PURE__ */ new Map();
     for (const seen2 of Object.values(positions)) if (seen2.player && seen2.at > (checked.get(seen2.player) ?? 0)) checked.set(seen2.player, seen2.at);
     const now = Date.now();
-    const wrap = h(doc, "div", "ps");
+    const wrap = el(doc, "div", "ps");
     list.forEach((p, i) => {
-      const row3 = h(doc, "div", "row");
-      const name = h(doc, "button", "pname", p.name || `#${p.id}`);
+      const row3 = el(doc, "div", "row");
+      const name = el(doc, "button", "pname", p.name || `#${p.id}`);
       name.type = "button";
       name.title = t("marks.openSheet");
       name.addEventListener("click", () => go({ player: p.id }));
       const rank = rankOf(p.id);
-      const who = h(doc, "span", "who2");
+      const who = el(doc, "span", "who2");
       const letters = uni?.players[String(p.id)]?.[1] ?? "";
       const names = statusNames(letters);
       const top = STATUS_ORDER.find((st) => names.includes(st));
-      const line1 = h(doc, "span", "pline");
+      const line1 = el(doc, "span", "pline");
       if (top) name.classList.add(`st-${top}`);
       line1.append(name);
       if (letters) {
-        const tag = h(doc, "span", `pst${top ? ` st-${top}` : ""}`, `(${letters})`);
+        const tag = el(doc, "span", `pst${top ? ` st-${top}` : ""}`, `(${letters})`);
         tag.title = names.map((st) => t(`marks.st.${st}`)).join(", ");
         line1.append(tag);
       }
       who.append(line1);
       const note = marks.players[String(p.id)]?.note;
       if (note) {
-        const line = h(doc, "span", "pnote", note);
+        const line = el(doc, "span", "pnote", note);
         line.title = note;
         who.append(line);
       }
@@ -11032,18 +13166,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const age = ageCell(doc, t, at ? { at } : null, now, locale);
       age.title = at ? t("marks.lastCheck", { time: new Date(at).toLocaleString(locale) }) : t("marks.neverChecked");
       const fleet = fleetOf(tables, p.id);
-      const badge = h(doc, "span", fleet === null ? "" : "fleet");
+      const badge = el(doc, "span", fleet === null ? "" : "fleet");
       if (fleet !== null) {
         badge.title = t("marks.fleetBadge", { n: fleet.toLocaleString(locale) });
         badge.append(icon(doc, "fleet", 11), doc.createTextNode(formatUnits(fleet, locale)));
       }
-      row3.append(h(doc, "span", "idx", String(i + 1)), who, badge, h(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
+      row3.append(el(doc, "span", "idx", String(i + 1)), who, badge, el(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
       wrap.append(row3);
     });
     scroll.append(wrap);
   }
   function activityCell(doc, t, coords, type, value, seen2, now) {
-    const a = h(doc, "a", "act");
+    const a = el(doc, "a", "act");
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
@@ -11057,15 +13191,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return a;
   }
   function ageCell(doc, t, seen2, now, locale) {
-    if (!seen2) return h(doc, "span", "age none", "—");
+    if (!seen2) return el(doc, "span", "age none", "—");
     const ms = now - seen2.at;
     const { n, unit } = ageParts(ms);
-    const el9 = h(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el9.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
-    return el9;
+    const el4 = el(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+    el4.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
+    return el4;
   }
   function coordsButton(doc, t, coords, fresh = false) {
-    const b = h(doc, "button", `coords${fresh ? " new" : ""}`, coords);
+    const b = el(doc, "button", `coords${fresh ? " new" : ""}`, coords);
     b.type = "button";
     b.dataset.coords = coords;
     b.title = fresh ? t("marks.seenOnly") : t("marks.showSystem");
@@ -11092,19 +13226,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function osyncLine(o, id) {
     const { doc, store, t, locale } = o;
     if (!o.guard.canReachOstatsSync || !osyncConnected(store)) return null;
-    const line = h(doc, "p", "foot osync");
+    const line = el(doc, "p", "foot osync");
     const pull = store.get(OSYNC_PULLS_KEY, {})[String(id)];
     const time = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const added = osyncAdded.get(id) ?? 0;
     const text = osyncBusy.has(id) ? t("osync.sheetBusy") : !pull ? t("osync.sheetNever") : pull.status === 200 ? `${t("osync.sheet", { n: pull.planets, time: time(pull.at) })}${osyncAdded.has(id) ? ` · ${t(added ? "osync.sheetNew" : "osync.sheetSame", { n: added })}` : ""}` : t("osync.sheetErr", { status: pull.status || "—", time: time(pull.at) });
-    const label = h(doc, "span", "", text);
+    const label = el(doc, "span", "", text);
     if (pull && !osyncBusy.has(id)) label.title = t("osync.sheetHint", { next: time(osyncNextAsk(store, id)) });
-    const update = h(doc, "button", "mini", t("osync.update"));
+    const update = el(doc, "button", "mini", t("osync.update"));
     update.type = "button";
     update.disabled = osyncBusy.has(id);
     update.title = t("osync.updateHint");
     update.addEventListener("click", () => pullOstats(o, id, true));
-    const site = h(doc, "a", "mini", "sync.ostats.eu");
+    const site = el(doc, "a", "mini", "sync.ostats.eu");
     site.href = `${OSYNC_ORIGIN}/`;
     site.target = "_blank";
     site.rel = "noopener noreferrer";
@@ -11119,10 +13253,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const live = data ? latestScores(data, store.get(RANKS_KEY, {})[String(id)]) : null;
     const pts = live?.scores ?? {};
     const name = data?.name || known || `#${id}`;
-    title.append(h(doc, "span", "name", name));
+    title.append(el(doc, "span", "name", name));
     const rank = pts.total?.rank;
     if (rank) {
-      const a = h(doc, "a", "mono", `#${rank.toLocaleString(locale)}`);
+      const a = el(doc, "a", "mono", `#${rank.toLocaleString(locale)}`);
       a.href = highscoreHref(id, rank);
       a.title = t("marks.rank");
       title.append(a);
@@ -11138,7 +13272,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         });
       }
       pullOstats(o, id, false);
-      scroll.append(h(doc, "p", "empty", t("galaxy.loading")));
+      scroll.append(el(doc, "p", "empty", t("galaxy.loading")));
       void playerScores(o.guard, store, doc.location.origin, id, Date.now()).catch(() => null).then((fresh) => {
         sheetData.set(id, fresh);
         if (fresh) {
@@ -11149,15 +13283,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       });
       return;
     }
-    const scores = h(doc, "div", "scores");
+    const scores = el(doc, "div", "scores");
     const score = (ico, color, label, value, rankText, cls = "") => {
-      const cell = h(doc, "div", `score${cls ? ` ${cls}` : ""}`);
-      const k = h(doc, "span", "k");
+      const cell = el(doc, "div", `score${cls ? ` ${cls}` : ""}`);
+      const k = el(doc, "span", "k");
       const ic = icon(doc, ico, 12);
       ic.style.color = color;
       k.append(ic, doc.createTextNode(label));
-      const b = h(doc, "b", "", value);
-      cell.append(k, b, h(doc, "i", "", rankText));
+      const b = el(doc, "b", "", value);
+      cell.append(k, b, el(doc, "i", "", rankText));
       scores.append(cell);
       return cell;
     };
@@ -11175,16 +13309,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
     }
     side.append(scores);
-    const actions = h(doc, "div", "actions");
+    const actions = el(doc, "div", "actions");
     const link = (ico, label, href, newTab = false) => {
-      const a = h(doc, "a");
+      const a = el(doc, "a");
       a.href = href;
       a.title = label;
       if (newTab) {
         a.target = "_blank";
         a.rel = "noopener noreferrer";
       }
-      a.append(icon(doc, ico, 13), h(doc, "span", "", label));
+      a.append(icon(doc, ico, 13), el(doc, "span", "", label));
       actions.append(a);
     };
     link("pen", t("marks.writeShort"), `/game/index.php?page=ingame&component=chat&playerId=${id}`);
@@ -11193,11 +13327,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     link("eye", "ostats", ostatsUrl(doc.location?.host ?? "", id), true);
     const ptre = o.ptre && teamKeyOf(store) ? o.ptre : null;
     if (ptre) {
-      const b = h(doc, "button");
+      const b = el(doc, "button");
       b.type = "button";
       b.title = t("ptre.playerHint");
       b.setAttribute("aria-expanded", String(ptreOpen === id));
-      b.append(icon(doc, "chart", 13), h(doc, "span", "", "PTRE"));
+      b.append(icon(doc, "chart", 13), el(doc, "span", "", "PTRE"));
       b.addEventListener("click", () => {
         ptreOpen = ptreOpen === id ? null : id;
         if (ptreOpen === id) askPtre(ptre, id, name);
@@ -11207,11 +13341,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     const hoursOn = osyncConnected(store) && o.guard.canReachOstatsSync;
     if (hoursOn) {
-      const b = h(doc, "button");
+      const b = el(doc, "button");
       b.type = "button";
       b.title = t("osync.hoursHint");
       b.setAttribute("aria-expanded", String(hoursOpen === id));
-      b.append(icon(doc, "clock", 13), h(doc, "span", "", t("osync.hours")));
+      b.append(icon(doc, "clock", 13), el(doc, "span", "", t("osync.hours")));
       b.addEventListener("click", () => {
         hoursOpen = hoursOpen === id ? null : id;
         if (hoursOpen === id) askHours(o, id);
@@ -11221,10 +13355,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     side.append(actions);
     const flagged = marks.players[String(id)];
-    const noteBox = h(doc, "label", `note${flagged ? "" : " off"}`);
+    const noteBox = el(doc, "label", `note${flagged ? "" : " off"}`);
     noteBox.append(icon(doc, "note", 13));
     if (flagged) {
-      const area = h(doc, "textarea");
+      const area = el(doc, "textarea");
       area.rows = 1;
       area.maxLength = 500;
       area.placeholder = t("marks.notePlaceholder");
@@ -11233,63 +13367,63 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       for (const ev of ["keydown", "keyup", "keypress"]) area.addEventListener(ev, (e) => e.stopPropagation());
       area.addEventListener("change", () => store.set(MARKS_KEY, notePlayer(readMarks2(store), id, area.value)));
       noteBox.append(area);
-    } else noteBox.append(h(doc, "span", "", t("marks.noteNeedsFlag")));
+    } else noteBox.append(el(doc, "span", "", t("marks.noteNeedsFlag")));
     side.append(noteBox);
     if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
     if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
     if (!data) {
-      scroll.append(h(doc, "p", "empty err", t("galaxy.apiError")));
+      scroll.append(el(doc, "p", "empty err", t("galaxy.apiError")));
       return;
     }
     const lines = planetsOf(id, data, positions);
     const first = (data.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     const now = Date.now();
-    const wrap = h(doc, "div", "pl");
-    const cols = h(doc, "div", "cols");
-    cols.append(h(doc, "span", ""), h(doc, "span", "", t("marks.col.coords")), h(doc, "span", "", t("marks.col.name")), h(doc, "span", "cell-r", t("marks.col.debris")), h(doc, "span", "cell-r", t("marks.col.planet")), h(doc, "span", "cell-r", t("marks.col.moon")), h(doc, "span", "cell-r", t("marks.col.seen")));
+    const wrap = el(doc, "div", "pl");
+    const cols = el(doc, "div", "cols");
+    cols.append(el(doc, "span", ""), el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "", t("marks.col.name")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
     wrap.append(cols);
     let lastSystem = "";
     lines.forEach((p, i) => {
       const system = p.coords.split(":").slice(0, 2).join(":");
       const isHome = first?.coords === p.coords;
-      const row3 = h(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
+      const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
       lastSystem = system;
       const debris = p.seen?.debris ?? 0;
-      const where = h(doc, "span", "where");
+      const where = el(doc, "span", "where");
       where.append(coordsButton(doc, t, p.coords, p.fresh));
       if (isHome) {
-        const mark = icon(doc, "home", 12, "home");
-        mark.setAttribute("role", "img");
-        mark.setAttribute("aria-label", t("marks.home"));
+        const mark2 = icon(doc, "home", 12, "home");
+        mark2.setAttribute("role", "img");
+        mark2.setAttribute("aria-label", t("marks.home"));
         const tip = doc.createElementNS("http://www.w3.org/2000/svg", "title");
         tip.textContent = t("marks.home");
-        mark.append(tip);
-        where.append(mark);
+        mark2.append(tip);
+        where.append(mark2);
       }
-      const pn = h(doc, "span", "pn", p.name);
+      const pn = el(doc, "span", "pn", p.name);
       pn.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
       row3.append(
-        h(doc, "span", "idx", String(i + 1)),
+        el(doc, "span", "idx", String(i + 1)),
         where,
         pn,
-        h(doc, "span", `cell-r${debris ? " has" : ""}${debris >= big ? " big" : ""}`, p.seen ? formatUnits(debris, locale) : "—"),
+        el(doc, "span", `cell-r${debris ? " has" : ""}${debris >= big ? " big" : ""}`, p.seen ? formatUnits(debris, locale) : "—"),
         activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
-        p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : h(doc, "span", ""),
+        p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : el(doc, "span", ""),
         ageCell(doc, t, p.seen, now, locale)
       );
       wrap.append(row3);
     });
     scroll.append(wrap);
-    const foot = h(doc, "p", "foot");
-    const count2 = h(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
+    const foot = el(doc, "p", "foot");
+    const count2 = el(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
     const astro = store.get(ASTRO_KEY, {})[String(id)];
     if (astro) {
-      const a = h(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
+      const a = el(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
       a.title = t(astro.spy ? "ptre.astroSpyHint" : "ptre.astroHint", { date: new Date(astro.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" }), n: coloniesFor(astro.level) + 1 });
       count2.append(a);
     }
-    foot.append(count2, h(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
+    foot.append(count2, el(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
     scroll.append(foot);
     const osync = osyncLine(o, id);
     if (osync) scroll.append(osync);
@@ -11298,11 +13432,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const pull = osyncConnected(store) ? store.get(OSYNC_PULLS_KEY, {})[String(id)] : void 0;
       const apiCount = (data.planets ?? []).length;
       const synced = pull?.status === 200 && apiCount > 0 && pull.planets >= apiCount;
-      const box = h(doc, synced ? "details" : "div", "pl gone");
-      const head = h(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
+      const box = el(doc, synced ? "details" : "div", "pl gone");
+      const head = el(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
       head.title = t("marks.goneHint");
       if (synced) {
-        head.append(h(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
+        head.append(el(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
         head.title = t("osync.goneAllHint");
         const details = box;
         details.open = goneOpen.has(id);
@@ -11310,13 +13444,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       box.append(head);
       for (const g of gone) {
-        const row3 = h(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);
-        const pn = h(doc, "span", "pn", g.name);
+        const row3 = el(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);
+        const pn = el(doc, "span", "pn", g.name);
         pn.title = g.name;
         const empty = g.seen.player === 0;
-        const state = h(doc, "span", "cell-r", t(empty ? "marks.goneEmpty" : "marks.goneTaken"));
+        const state = el(doc, "span", "cell-r", t(empty ? "marks.goneEmpty" : "marks.goneTaken"));
         state.title = t("marks.goneHint");
-        row3.append(h(doc, "span", "idx"), h(doc, "span", "where"), pn, state, ageCell(doc, t, g.seen, now, locale));
+        row3.append(el(doc, "span", "idx"), el(doc, "span", "where"), pn, state, ageCell(doc, t, g.seen, now, locale));
         row3.children[1].append(coordsButton(doc, t, g.coords));
         box.append(row3);
       }
@@ -11324,19 +13458,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
   }
   function activityBars(doc, slots, axisLabels) {
-    const bars = h(doc, "div", "bars");
+    const bars = el(doc, "div", "bars");
     bars.setAttribute("role", "img");
     for (const s of slots) {
       const ratio = Math.min(1, s.ratio);
-      const bar = h(doc, "span", `bar${!s.strength ? " none" : s.activity === 0 ? "" : ratio < 0.34 ? " mid" : " hot"}`);
+      const bar = el(doc, "span", `bar${!s.strength ? " none" : s.activity === 0 ? "" : ratio < 0.34 ? " mid" : " hot"}`);
       bar.style.setProperty("--h", String(s.activity ? Math.max(0.12, ratio) : 0.06));
       bar.style.opacity = String(0.3 + 0.7 * Math.min(1, s.strength));
       bar.title = s.tip;
       bars.append(bar);
     }
     bars.setAttribute("aria-label", slots.map((s) => s.tip).join("; "));
-    const axis = h(doc, "div", "axis");
-    for (const label of axisLabels) axis.append(h(doc, "span", "", label));
+    const axis = el(doc, "div", "axis");
+    for (const label of axisLabels) axis.append(el(doc, "span", "", label));
     return [bars, axis];
   }
   function askHours(o, id) {
@@ -11350,11 +13484,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function hoursPanel(o, id) {
     const { doc, t, locale } = o;
-    const box = h(doc, "div", "ptre");
-    const chips = h(doc, "div", "chips");
+    const box = el(doc, "div", "ptre");
+    const chips = el(doc, "div", "chips");
     const dayName = (d) => new Date(2024, 0, 1 + d).toLocaleDateString(locale, { weekday: "short" });
     for (const sc of OSYNC_SCOPES) {
-      const c = h(doc, "button", "chip", sc === "all" ? t("osync.hoursAll") : dayName(sc));
+      const c = el(doc, "button", "chip", sc === "all" ? t("osync.hoursAll") : dayName(sc));
       c.type = "button";
       c.setAttribute("aria-pressed", String(sc === hoursScope));
       c.addEventListener("click", () => {
@@ -11367,24 +13501,24 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     box.append(chips);
     const answer = hoursAnswers.get(`${id}|${hoursScope}`);
     if (!answer || answer === "loading") {
-      box.append(h(doc, "p", "msg", t("galaxy.loading")));
+      box.append(el(doc, "p", "msg", t("galaxy.loading")));
       return box;
     }
     const { hours } = answer;
     if (!hours) {
       const why = answer.message === "no-token" ? t("osync.noToken") : answer.message === "no-team" ? t("osync.noTeam") : answer.message === "net" ? t("osync.hoursNet") : answer.message;
-      box.append(h(doc, "p", "msg err", t("osync.hoursFailed", { message: why || "?" })));
+      box.append(el(doc, "p", "msg err", t("osync.hoursFailed", { message: why || "?" })));
       return box;
     }
-    box.append(h(doc, "span", "lbl", t("osync.hoursTitle")));
+    box.append(el(doc, "span", "lbl", t("osync.hoursTitle")));
     const busiest = Math.max(1, ...hours.hours.map((x) => x.active));
     const watched = Math.max(1, ...hours.hours.map((x) => x.seen));
     if (hours.hours.some((x) => x.seen)) {
       const label = (hr) => `${String(hr).padStart(2, "0")}:00`;
       box.append(...activityBars(doc, hours.hours.map((x, hr) => ({ activity: x.active, ratio: x.active / busiest, strength: x.seen / watched, tip: t("osync.hourSlot", { label: label(hr), n: x.active, seen: x.seen }) })), [label(0), label(12), label(23)]));
       const last2 = hours.lastAt ? new Date(hours.lastAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
-      box.append(h(doc, "p", "msg", t("osync.hoursFoot", { days: hours.days, last: last2 })));
-    } else box.append(h(doc, "p", "msg", t("osync.hoursNone")));
+      box.append(el(doc, "p", "msg", t("osync.hoursFoot", { days: hours.days, last: last2 })));
+    } else box.append(el(doc, "p", "msg", t("osync.hoursNone")));
     return box;
   }
   function askPtre(ptre, id, name) {
@@ -11398,10 +13532,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function ptrePanel(o, ptre, id, name) {
     const { doc, t, locale, store } = o;
-    const box = h(doc, "div", "ptre");
-    const frames = h(doc, "div", "chips");
+    const box = el(doc, "div", "ptre");
+    const frames = el(doc, "div", "chips");
     for (const f of PTRE_FRAMES) {
-      const c = h(doc, "button", "chip", t(`ptre.frame.${f}`));
+      const c = el(doc, "button", "chip", t(`ptre.frame.${f}`));
       c.type = "button";
       c.setAttribute("aria-pressed", String(f === ptreFrame));
       c.addEventListener("click", () => {
@@ -11414,13 +13548,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     box.append(frames);
     const answer = ptreAnswers.get(`${id}|${ptreFrame}`);
     if (!answer || answer === "loading") {
-      box.append(h(doc, "p", "msg", t("galaxy.loading")));
+      box.append(el(doc, "p", "msg", t("galaxy.loading")));
       return box;
     }
     const profile = ptreProfileUrl(ptre.host, ptre.lang, id);
-    const links = h(doc, "div", "links");
+    const links = el(doc, "div", "links");
     const link = (text, href) => {
-      const a = h(doc, "a", "", text);
+      const a = el(doc, "a", "", text);
       a.href = href;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
@@ -11428,31 +13562,31 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const { info } = answer;
     if (!info) {
-      box.append(h(doc, "p", "msg err", t("ptre.failed", { message: answer.message === "no-key" ? t("ptre.noKey") : answer.message === "server" ? t("ptre.noServer") : answer.message || "?" })));
+      box.append(el(doc, "p", "msg err", t("ptre.failed", { message: answer.message === "no-key" ? t("ptre.noKey") : answer.message === "server" ? t("ptre.noServer") : answer.message || "?" })));
       if (profile) link(t("ptre.profile"), profile);
       box.append(links);
       return box;
     }
-    box.append(h(doc, "span", "lbl", t("ptre.activity")));
+    box.append(el(doc, "span", "lbl", t("ptre.activity")));
     if (info.slots.length) {
       const busiest = info.max || Math.max(1, ...info.slots.map((s) => s.activity));
       const at = (i) => info.slots[Math.min(info.slots.length - 1, i)]?.label ?? "";
       box.append(...activityBars(doc, info.slots.map((s) => ({ activity: s.activity, ratio: s.activity / busiest, strength: s.checked / 100, tip: t("ptre.slot", { label: s.label, n: s.activity, pct: Math.round(s.checked) }) })), [at(0), at(Math.floor(info.slots.length / 2)), at(info.slots.length - 1)]));
-    } else box.append(h(doc, "p", "msg", t("ptre.noActivity")));
-    const best = h(doc, "div", "best");
+    } else box.append(el(doc, "p", "msg", t("ptre.noActivity")));
+    const best = el(doc, "div", "best");
     if (info.best) {
       const date = new Date(info.best.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" });
-      best.append(h(doc, "span", "lbl", t("ptre.best", { date })), h(doc, "b", "", t("ptre.bestFleet", { points: formatUnits(info.best.fleetPoints, locale) })));
-      const ships = h(doc, "div", "ships");
+      best.append(el(doc, "span", "lbl", t("ptre.best", { date })), el(doc, "b", "", t("ptre.bestFleet", { points: formatUnits(info.best.fleetPoints, locale) })));
+      const ships = el(doc, "div", "ships");
       const known = store.get(SHIPS_INFO_KEY, {});
       for (const [ship, n] of Object.entries(info.best.ships).sort((a, b) => Number(a[0]) - Number(b[0]))) {
-        const s = h(doc, "span", "", `${shipName(Number(ship), known, t)} `);
-        s.append(h(doc, "b", "mono", formatUnits(n, locale)));
+        const s = el(doc, "span", "", `${shipName(Number(ship), known, t)} `);
+        s.append(el(doc, "b", "mono", formatUnits(n, locale)));
         ships.append(s);
       }
       if (ships.childElementCount) best.append(ships);
       if (info.best.link) link(t("ptre.report"), info.best.link);
-    } else best.append(h(doc, "p", "msg", t("ptre.noBest")));
+    } else best.append(el(doc, "p", "msg", t("ptre.noBest")));
     box.append(best);
     if (profile) link(t("ptre.profile"), profile);
     if (links.childElementCount) box.append(links);
@@ -11460,10 +13594,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function osyncSyncBar(o) {
     const { doc, t, store } = o;
-    const bar = h(doc, "div", "psync");
-    const b = h(doc, "button");
+    const bar = el(doc, "div", "psync");
+    const b = el(doc, "button");
     b.type = "button";
-    b.append(icon(doc, "swap", 13), h(doc, "span", "", t("osync.targetsSync")));
+    b.append(icon(doc, "swap", 13), el(doc, "span", "", t("osync.targetsSync")));
     b.title = t("osync.targetsSyncHint");
     if (osyncSync?.busy) b.setAttribute("aria-busy", "true");
     b.addEventListener("click", () => {
@@ -11484,7 +13618,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     });
     bar.append(b);
     if (osyncSync && !osyncSync.busy) {
-      const m = h(doc, "span", `msg${osyncSync.ok ? "" : " err"}`, osyncSync.text);
+      const m = el(doc, "span", `msg${osyncSync.ok ? "" : " err"}`, osyncSync.text);
       m.setAttribute("role", "status");
       bar.append(m);
     }
@@ -11492,10 +13626,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function ptreSyncBar(o, ptre) {
     const { doc, t, store } = o;
-    const bar = h(doc, "div", "psync");
-    const b = h(doc, "button");
+    const bar = el(doc, "div", "psync");
+    const b = el(doc, "button");
     b.type = "button";
-    b.append(icon(doc, "swap", 13), h(doc, "span", "", t("ptre.sync")));
+    b.append(icon(doc, "swap", 13), el(doc, "span", "", t("ptre.sync")));
     b.title = t("ptre.syncHint");
     if (ptreSync?.busy) b.setAttribute("aria-busy", "true");
     b.addEventListener("click", () => {
@@ -11514,13 +13648,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         refreshSide();
       });
     });
-    const manage = h(doc, "a", "", t("ptre.manage"));
+    const manage = el(doc, "a", "", t("ptre.manage"));
     manage.href = PTRE_TARGETS_PAGE;
     manage.target = "_blank";
     manage.rel = "noopener noreferrer";
     bar.append(b, manage);
     if (ptreSync && !ptreSync.busy) {
-      const m = h(doc, "span", `msg${ptreSync.ok ? "" : " err"}`, ptreSync.text);
+      const m = el(doc, "span", `msg${ptreSync.ok ? "" : " err"}`, ptreSync.text);
       m.setAttribute("role", "status");
       bar.append(m);
     }
@@ -11559,19 +13693,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     return { players: players.size, inactive: inactive.size, longInactive: longInactive.size, vacation: vacation.size, moons, debris, fields, deep: s.deepDebris ? debrisTotal(s.deepDebris) : 0 };
   }
-  function el2(doc, tag, cls = "", text = "") {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  }
   var isOurs = (n) => n.nodeType === 1 && (/(^|\s)fut-/.test(n.getAttribute("class") ?? "") || !!n.closest('.fut-mk, [class*="fut-g-"]'));
   function watchGalaxy(o) {
     const { doc } = o;
     const component = doc.getElementById("galaxycomponent") ?? doc.getElementById("galaxyContent")?.parentElement;
     if (!component || !doc.defaultView) return;
     if (!doc.getElementById("fut-galaxy-css")) {
-      const style = el2(doc, "style");
+      const style = el(doc, "style");
       style.id = "fut-galaxy-css";
       style.textContent = GALAXY_CSS;
       doc.head.append(style);
@@ -11590,8 +13718,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       decorate(o, content);
       o.onSystem?.();
     };
-    new doc.defaultView.MutationObserver((records) => {
-      const theirs = records.some((r) => ![...r.addedNodes, ...r.removedNodes].every(isOurs));
+    new doc.defaultView.MutationObserver((records2) => {
+      const theirs = records2.some((r) => ![...r.addedNodes, ...r.removedNodes].every(isOurs));
       if (!theirs || queued2) return;
       queued2 = true;
       setTimeout(run, 30);
@@ -11656,7 +13784,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const { doc, store, t, locale } = o;
     const s = readGalaxy(doc);
     if (!s) return;
-    const marks = loadMarks(store.get(MARKS_KEY, null));
     const redraw = () => decorate(o, content);
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     hideDebrisTip(doc);
@@ -11664,7 +13791,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const value = (d, cls = "", box = null) => {
       const total2 = debrisTotal(d);
       const recycle = recycleLink(box);
-      const v = el2(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
+      const v = el(doc, "span", `fut-g-dval${total2 >= big ? " big" : ""}${cls}`, formatUnits(total2, locale));
       v.title = total2.toLocaleString(locale);
       if (recycle) {
         const action = (recycle.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -11715,7 +13842,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       if (playerCell && r.playerId && r.rank && !playerCell.querySelector(".fut-g-rank")) {
         const id = r.playerId;
-        const badge = el2(doc, "a", "fut-g-rank", `#${r.rank.toLocaleString(locale)}`);
+        const badge = el(doc, "a", "fut-g-rank", `#${r.rank.toLocaleString(locale)}`);
         badge.href = highscoreHref(id, r.rank);
         badge.setAttribute("aria-label", `${t("galaxy.rankTitle", { name: r.playerName })} · ${t("galaxy.rankOpen")}`);
         attachPlayerCard(o, badge, id, r.playerName);
@@ -11738,18 +13865,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function debrisTip(o, anchor, d, recyclers, hint) {
     const { doc, t, locale } = o;
     hideDebrisTip(doc);
-    const tip = el2(doc, "div");
+    const tip = el(doc, "div");
     tip.id = DEBRIS_TIP;
     tip.setAttribute("role", "tooltip");
-    const list = el2(doc, "dl");
+    const list = el(doc, "dl");
     for (const key2 of ["metal", "crystal", "deuterium"]) {
-      const row3 = el2(doc, "div", key2);
-      row3.append(el2(doc, "dt", "", t(`res.${key2}`)), el2(doc, "dd", "", groupInt(d[key2], locale)));
+      const row3 = el(doc, "div", key2);
+      row3.append(el(doc, "dt", "", t(`res.${key2}`)), el(doc, "dd", "", groupInt(d[key2], locale)));
       list.append(row3);
     }
     tip.append(list);
-    if (recyclers) tip.append(el2(doc, "p", "need", recyclers));
-    tip.append(el2(doc, "p", "hint", hint));
+    if (recyclers) tip.append(el(doc, "p", "need", recyclers));
+    tip.append(el(doc, "p", "hint", hint));
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
     const vw = doc.defaultView?.innerWidth ?? 1200;
@@ -11765,9 +13892,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const { doc, t, locale } = o;
     const BIG = o.store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     const sum = systemSummary(s, o.ownPlanetIds);
-    const bar = el2(doc, "div", "fut-g-bar");
+    const bar = el(doc, "div", "fut-g-bar");
     bar.id = "fut-galaxy-bar";
-    const part = (cls, text) => bar.append(el2(doc, "span", cls, text));
+    const part = (cls, text) => bar.append(el(doc, "span", cls, text));
     part("", t("galaxy.players", { count: sum.players }));
     part("fut-g-inact", t("galaxy.inactive", { count: sum.inactive }) + (sum.longInactive ? ` (${t("galaxy.longInactive", { count: sum.longInactive })})` : ""));
     part("fut-g-vac", t("galaxy.vacation", { count: sum.vacation }));
@@ -11792,7 +13919,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
   }
   var STYLE_ID = "fut-dock-style";
-  var CSS3 = `
+  var CSS6 = `
 #${DOCK_ID} { ${WINDOW_TOKENS} }
 #${DOCK_ID} {
   box-sizing: border-box; clear: both; display: flex; flex-direction: column; gap: 6px; width: 150px; margin: 10px 0 0 13px;
@@ -11839,12 +13966,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
-  function el3(doc, tag, cls = "", text) {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== void 0) n.textContent = text;
-    return n;
-  }
   function renderDock(o) {
     const { doc, t } = o;
     doc.getElementById(DOCK_ID)?.remove();
@@ -11852,16 +13973,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const home = menu ?? doc.getElementById("myPlanets");
     if (!home) return;
     if (!doc.getElementById(STYLE_ID)) {
-      const style = el3(doc, "style");
+      const style = el(doc, "style");
       style.id = STYLE_ID;
-      style.textContent = CSS3;
+      style.textContent = CSS6;
       doc.head.append(style);
     }
-    const dock = el3(doc, "div");
+    const dock = el(doc, "div");
     dock.id = DOCK_ID;
     const fmt = (n) => formatUnits(n, o.locale);
     const button3 = (cls, title, onClick) => {
-      const b = el3(doc, "button", cls);
+      const b = el(doc, "button", cls);
       b.type = "button";
       b.title = title;
       b.addEventListener("click", (e) => {
@@ -11872,18 +13993,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const head = (glyph2, name, title, onClick, count2 = "") => {
       const b = button3("head", title, onClick);
-      b.append(icon(doc, glyph2, 14), el3(doc, "b", "", name));
-      if (count2) b.append(el3(doc, "span", "n", count2));
+      b.append(icon(doc, glyph2, 14), el(doc, "b", "", name));
+      if (count2) b.append(el(doc, "span", "n", count2));
       return b;
     };
     const { today, yesterday, prefs } = o.journal;
-    const journal = el3(doc, "section", "card");
+    const journal = el(doc, "section", "card");
     journal.append(head("chart", t("dock.journal"), t("exp.title"), o.onOpenJournal, today.count ? String(today.count) : ""));
     const signed = (n) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
     const seen2 = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
     const line = (label, value, any) => {
-      const row3 = el3(doc, "span", "row");
-      row3.append(el3(doc, "span", "k", label), el3(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
+      const row3 = el(doc, "span", "row");
+      row3.append(el(doc, "span", "k", label), el(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
       return row3;
     };
     const day = (cls, label, d) => {
@@ -11895,18 +14016,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
     const todayDay = day("today", t("dock.today"), today);
     if (prefs.view === "sources" && prefs.sources.length > 1) {
-      const src = el3(doc, "span", "src");
+      const src = el(doc, "span", "src");
       for (const k of prefs.sources) src.append(line(t(SOURCE_LABEL[k]), today[k].msu, seen2(today, k)));
       todayDay.b.append(src);
     }
     if (prefs.res !== "off" && prefs.sources.some((k) => seen2(today, k))) {
-      const res = el3(doc, "span", prefs.res === "rows" ? "res rows" : "res");
+      const res = el(doc, "span", prefs.res === "rows" ? "res rows" : "res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         const v = todayDay.sum.res[k];
-        const cell = el3(doc, "span");
+        const cell = el(doc, "span");
         cell.title = `${t(`res.${k}`)}: ${signed(v)}`;
         cell.style.setProperty("--rc", RES_COLORS[k]);
-        cell.append(el3(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el3(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
+        cell.append(el(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
         res.append(cell);
       }
       todayDay.b.append(res);
@@ -11914,17 +14035,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     journal.append(todayDay.b);
     if (prefs.view === "standard") journal.append(day("yesterday", t("exp.period.yesterday"), yesterday).b);
     const players = Object.values(o.marks.players);
-    const targets = el3(doc, "section", "card");
+    const targets = el(doc, "section", "card");
     targets.append(head("target", t("bar.targets"), t("bar.targetsHint"), () => o.onOpenTargets(), String(players.length || "")));
-    if (!players.length) targets.append(el3(doc, "p", "hint", t("dock.targetsEmpty")));
-    const flags = el3(doc, "div", "flags");
+    if (!players.length) targets.append(el(doc, "p", "hint", t("dock.targetsEmpty")));
+    const flags = el(doc, "div", "flags");
     for (const f of FLAGS) {
       const n = players.filter((p) => p.flag === f).length;
       if (!n) continue;
       const b = button3("flag", `${t(`mark.flag.${f}`)}: ${n}`, () => o.onOpenTargets({ flagTab: f }));
       b.style.color = FLAG_COLORS[f];
       b.setAttribute("aria-label", `${t(`mark.flag.${f}`)}: ${n}`);
-      b.append(markIcon(doc, f, 13), el3(doc, "i", "", String(n)));
+      b.append(markIcon(doc, f, 13), el(doc, "i", "", String(n)));
       flags.append(b);
     }
     if (flags.childElementCount) targets.append(flags);
@@ -12117,8 +14238,110 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return changed;
   }
 
+  // src/core/res-icons.ts
+  var RES_PATHS = {
+    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
+    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
+    // Metal: the board game's resource cube.
+    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
+    // Crystal: a cut gem, its table on top.
+    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
+    // Deuterium: a drop, its lit half on the left.
+    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
+    // Food: a leaf, its vein in the second tone.
+    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
+    // Dark matter: a dark core inside a faint halo.
+    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
+    // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
+    lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>'
+  };
+  function resIconSvg(key2, size = 14) {
+    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
+  }
+  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
+  function resToken(doc, key2, size = 12) {
+    const i = doc.createElement("i");
+    i.className = `tok ${key2}`;
+    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
+    return i;
+  }
+
+  // src/modules/fleet/icons.ts
+  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  var ICONS = {
+    // Resource symbols: one source for every place that shows them (core/res-icons).
+    ...RES_PATHS,
+    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
+    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
+    // A crate on its way: three faces in three tones, a solid arrow.
+    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
+    // Ships settling on a world: half a planet, an arrow coming down onto it.
+    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
+    // Many bodies into one: the collection of the expeditions on the main moon.
+    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
+    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
+    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
+    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
+    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
+    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
+    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
+    // Skip ahead: two arrowheads into a bar.
+    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
+    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
+    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
+    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
+    // Espionage: an eye, the pupil in the second tone.
+    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
+    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
+    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
+    // A gem: a lighter crown over a solid point.
+    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
+    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
+    // Totals: the sum of the three (a sigma).
+    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
+    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
+    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
+    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
+    // Eraser: clears the fields.
+    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
+    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
+  };
+  function iconSvg(name, size = 20) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+
   // src/modules/messages/orion-view.ts
   var ORION_CSS = `
+.ohero .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.ohero .hero-v { font-size: 42px; }
+.hero-v.pos { color: var(--ok); }
+.ohero .hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.oyield { --y: var(--ok); display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--y) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--y) 60%, transparent); white-space: nowrap; }
+.oyield > * { align-self: center; }
+.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--y); }
+.oyield > span:not(.opay) { padding: 0 10px 0 6px; font-size: 11px; }
+.opay { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 11px; color: var(--link); }
+.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--y) 60%, transparent); }
+.ohero .opay b { font: 700 17px/1 var(--mono); color: var(--text); }
+.oyield.low { --y: var(--muted); }
+.opill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--hover); white-space: nowrap; }
+.ohero .opill b { font: 700 15px/1 var(--mono); color: var(--text); }
+.oparts { display: grid; grid-template-columns: 1.1fr 0.9fr 1.6fr; }
+.oparts .hero-part:first-child { padding-left: 0; border-left: 0; }
+.ochips { display: flex; flex-wrap: wrap; gap: 3px 12px; min-height: 18px; }
+.ochip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ochip svg, .ochip b { color: var(--k, var(--text-2)); }
+.ochip b { font: 700 14px/18px var(--mono); }
+.ochip.m { --k: var(--m); } .ochip.c { --k: var(--c); } .ochip.d { --k: var(--d); } .ochip.sh { --k: ${MIX_COLORS.ships}; } .ochip.lost { --k: var(--bad); }
+.ochip.sh b { color: var(--text-2); }
+@container (max-width: 640px) {
+  .oparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .oparts .hero-part:last-child { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
+  .ohero .hero-v { font-size: 34px; }
+  .oyield > span:not(.opay) { padding-right: 7px; }
+  .opay { padding: 0 8px; }
+}
 .och { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: 200px; }
 .och.dense { gap: 3px; }
 .och .col { display: grid; grid-template-rows: 15px var(--up) var(--down) 14px; gap: 0; }
@@ -12128,6 +14351,45 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
 .och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
 .och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
+.otypes { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(120px, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
+.otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.otypes .oc { color: var(--muted); white-space: nowrap; }
+.otypes .obar { display: flex; align-items: center; gap: 8px; }
+.otypes .obar span { flex: 1; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
+.otypes .obar i { display: block; height: 100%; background: color-mix(in srgb, var(--t) 55%, var(--bg)); }
+.otypes .obar b { min-width: 44px; }
+.ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .ot-poor { --t: var(--muted); }
+.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--t, var(--line)) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t, var(--line)) 60%, transparent); color: var(--t, var(--text)); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+.ot-poor.otx { color: var(--text); }
+.olist { display: none; flex-direction: column; }
+.ocard { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; padding: 10px 2px; }
+.ocard + .ocard { border-top: 1px solid var(--line); }
+.ocard .ost { justify-self: center; }
+.ocard .oname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 700; }
+.ocard .ometa { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; color: var(--muted); font-size: 11px; }
+.ocard .onet { grid-column: 2; margin-top: 2px; font: 700 18px/1.2 var(--mono); color: var(--text); }
+.ocard .onet small { margin-left: 4px; font: 400 11px ${themed("body")}; color: var(--muted); }
+.ocard .onet.neg { color: var(--bad); }
+.ocard .onet.open { color: var(--muted); }
+.ocard .ofig > span { white-space: nowrap; }
+.ocard .ofig { grid-column: 2 / -1; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.ocard .ofig b { color: var(--text-2); font-family: var(--mono); font-weight: 700; }
+.ocard .odel { grid-column: 3; grid-row: 3; justify-self: end; min-width: 40px; min-height: 40px; }
+.osort { display: none; }
+@container (max-width: 640px) {
+  .scroll:has(> .otable) { display: none; }
+  .olist { display: flex; }
+  .osort { display: inline-flex; align-items: center; gap: 6px; }
+  .ofilters input { width: 100%; }
+  .ofilters input, .ofilters select { height: 36px; font-size: 16px; }
+  .ofilters label { flex: 1 1 140px; }
+}
+.otypes .ov { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.otypes .ov.neg { color: var(--bad); }
+@container (max-width: 640px) {
+  .otypes { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; }
+  .otypes .on { grid-column: 1 / -1; margin-top: 6px; }
+}
 .olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
 .olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
@@ -12143,12 +14405,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
 .ost { display: inline-flex; vertical-align: -2px; } .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
 .otable tr[title] { cursor: default; }
-.odel { padding: 0 6px; border: 0; background: none; color: #C06050; font-weight: 700; cursor: pointer; }
+.odel { padding: 0 6px; border: 0; background: none; color: var(--quiet); font-weight: 700; cursor: pointer; }
+.odel:hover, .odel:focus-visible { color: var(--bad); }
 .odel.armed { color: ${themed("glare")}; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
   var orionState = () => ({ q: "", mode: "", kind: "", stars: "", status: "", sort: "date", desc: true, focus: null, armed: null });
-  function h2(tag, cls = "", text) {
+  function h(tag, cls = "", text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
@@ -12177,7 +14440,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function orionData(doc, store, locale, now) {
     const archive = loadOrion(store);
-    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el9) => /\d+:\d+:\d+/.exec(el9.textContent ?? "")?.[0] ?? ""));
+    const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el4) => /\d+:\d+:\d+/.exec(el4.textContent ?? "")?.[0] ?? ""));
     return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
   }
   function orionValues(doc, store, locale, now) {
@@ -12195,13 +14458,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }).length;
   }
   var inRange = (events, from, to) => events.filter((e) => e.at >= from && e.at < to);
+  var times = (x, locale) => ((x.gain + x.gotMsu) / (x.paid - x.back)).toLocaleString(locale, { maximumFractionDigits: 1 });
   function orionView(c) {
     const { t, locale, now, period, state } = c;
     const fmt = (n) => formatUnits(n, locale);
     const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
     const { archive, events, shipOf } = orionData(c.doc, c.store, locale, now);
     const out = [];
-    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h2("p", "empty", t("orion.empty"))];
+    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h("p", "empty", t("orion.empty"))];
     const [pFrom, pTo] = periodRange(period, now);
     const single = period === "today" || period === "yesterday";
     const starts = [];
@@ -12225,37 +14489,77 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const tot = orionTotals(inRange(events, from, to), shipOf);
     const net = balance(tot);
-    const hero = h2("div", "card hero");
-    const top = h2("div", "hero-top");
-    const main2 = h2("div", "hero-net");
-    main2.append(h2("span", "hero-k", `${t("orion.balance")} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
-    const big = h2("b", `hero-v${net < 0 ? " neg" : ""}`, sign(net));
-    big.append(h2("small", "", "MSU"));
+    const hero = h("div", "card hero ohero");
+    const top = h("div", "hero-top");
+    const main2 = h("div", "hero-net");
+    main2.append(h("span", "hero-k", `${t("orion.balance")} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
+    const big = h("b", `hero-v${net < 0 ? " neg" : net > 0 ? " pos" : ""}`, sign(net));
+    big.append(h("small", "", "MSU"));
     main2.title = t("orion.balanceHint");
     main2.append(big);
-    const part = (k, value, note, neg = false) => {
-      const p = h2("div", "hero-part");
-      const v = h2("b", `hero-pv${neg && value ? " neg" : ""}`, `${neg && value ? "−" : ""}${fmt(value)}`);
-      v.append(h2("small", "", "MSU"));
-      p.append(h2("span", "hero-k", k), v, h2("span", "hero-note", note));
+    const chip2 = (cls, glyph2, value, word = "", title = "") => {
+      const x = h("span", `ochip ${cls}`);
+      x.innerHTML = glyph2;
+      x.append(h("b", "", value));
+      if (word) x.append(` ${word}`);
+      x.title = title;
+      return x;
+    };
+    const part = (k, value, chips, neg = false) => {
+      const p = h("div", "hero-part");
+      const v = h("b", `hero-pv${neg && value ? " neg" : ""}`, `${neg && value ? "−" : ""}${fmt(value)}`);
+      v.append(h("small", "", "MSU"));
+      const row3 = h("span", "ochips");
+      row3.append(...chips);
+      p.append(h("span", "hero-k", k), v, row3);
       return p;
     };
-    top.append(
-      main2,
-      part(t("orion.rewardsK"), tot.gain, `M ${fmt(tot.res.metal)} · C ${fmt(tot.res.crystal)} · D ${fmt(tot.res.deuterium)}`),
-      part(t("orion.shipsGot"), tot.gotMsu, `${fmt(tot.gotN)} ${t("orion.shipsN")}`),
-      part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, `${t("orion.lost")} ${fmt(tot.lostMsu)} (${fmt(tot.lostN)}, ${tot.battles} ${t("orion.battlesN")}) · ${t("orion.fuel")} ${fmt(tot.fuel)} D`, true)
+    const strip = h("p", "hero-sub");
+    const spent = tot.paid - tot.back;
+    if (spent) {
+      const tag = h("span", `oyield${net < 0 ? " low" : ""}`);
+      if (spent > 0) tag.append(h("b", "", `×${times(tot, locale)}`), " ", h("span", "", t("orion.unitX")));
+      const cell = h("span", "opay");
+      cell.innerHTML = resIconSvg("lithium", 15);
+      cell.append(h("b", "", spent > 0 ? fmt(spent) : `+${fmt(-spent)}`));
+      tag.append(cell);
+      tag.title = `${t("orion.lithiumNet")} ${sign(spent)} (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`;
+      strip.append(tag);
+    }
+    const count2 = (n, word) => {
+      const x = h("span", "opill");
+      x.append(h("b", "", n.toLocaleString(locale)), ` ${word}`);
+      return x;
+    };
+    strip.append(count2(tot.collections, t("orion.collectionsN")), count2(tot.waves, t("orion.wavesN")));
+    top.append(main2, strip);
+    const none = { metal: 0, crystal: 0, deuterium: 0 };
+    const mix = { metal: msu({ ...none, metal: tot.res.metal }), crystal: msu({ ...none, crystal: tot.res.crystal }), deuterium: msu({ ...none, deuterium: tot.res.deuterium }), ships: tot.gotMsu };
+    const mixTotal = tot.gain + tot.gotMsu;
+    const bar = h("div", "mix");
+    for (const k of ["metal", "crystal", "deuterium", "ships"]) {
+      if (!mix[k]) continue;
+      const seg = h("i");
+      const pct = mix[k] / mixTotal * 100;
+      seg.style.width = `${pct}%`;
+      seg.style.background = MIX_COLORS[k];
+      seg.title = `${k === "ships" ? t("orion.shipsGot") : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(pct)}%)`;
+      bar.append(seg);
+    }
+    const parts = h("div", "oparts");
+    const RES4 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
+    const fleet = iconSvg("fleetValue", 15);
+    parts.append(
+      part(t("orion.rewardsK"), tot.gain, RES4.filter(([k]) => tot.res[k]).map(([k, cls]) => chip2(cls, resIconSvg(k, 14), fmt(tot.res[k]), "", t(`msg.res.${k}`)))),
+      part(t("orion.shipsGot"), tot.gotMsu, tot.gotN ? [chip2("sh", fleet, fmt(tot.gotN), t("orion.shipsN"))] : []),
+      part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, [
+        ...tot.battles || tot.lostN ? [chip2("lost", fleet, fmt(tot.lostMsu), `${fmt(tot.lostN)} ${t("orion.shipsN")} · ${tot.battles} ${t("orion.battlesN")}`, `${t("orion.lost")} (MSU)`)] : [],
+        ...tot.fuel ? [chip2("d", resIconSvg("deuterium", 14), fmt(tot.fuel), locale.startsWith("de") ? t("orion.fuel") : t("orion.fuel").toLowerCase(), `${t("orion.fuel")}: ${fmt(tot.fuelMsu)} MSU`)] : []
+      ], true)
     );
-    const strip = h2("p", "hero-sub");
-    strip.append(
-      h2("b", "", String(tot.collections)),
-      ` ${t("orion.collectionsN")} · `,
-      h2("b", "", String(tot.waves)),
-      ` ${t("orion.wavesN")} · ${t("orion.lithiumNet")} `,
-      h2("b", "", fmt(tot.paid - tot.back)),
-      ` (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`
-    );
-    hero.append(top, strip);
+    hero.append(top);
+    if (mixTotal) hero.append(bar);
+    hero.append(parts);
     out.push(hero);
     const cols = starts.map((s, i) => {
       const x = orionTotals(inRange(events, s, endOf(s, i)), shipOf);
@@ -12266,21 +14570,21 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const H = 165;
     const upH = maxUp + maxDown ? Math.max(30, Math.round(H * maxUp / (maxUp + maxDown))) : H;
     const downH = Math.max(0, H - upH);
-    const card = h2("div", "card");
-    const head = h2("div", "card-head");
-    head.append(h2("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+    const card = h("div", "card");
+    const head = h("div", "card-head");
+    head.append(h("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
     if (state.focus !== null) {
-      const all3 = h2("button", "act ghost", t("exp.focusAll"));
+      const all3 = h("button", "act ghost", t("exp.focusAll"));
       all3.addEventListener("click", () => {
         state.focus = null;
         c.redraw();
       });
       head.append(all3);
     }
-    const legend = h2("div", "olegend");
+    const legend = h("div", "olegend");
     const key2 = (color, text) => {
-      const s = h2("span");
-      const sw = h2("i");
+      const s = h("span");
+      const sw = h("i");
       sw.style.background = color;
       s.append(sw, text);
       legend.append(s);
@@ -12288,28 +14592,28 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     key2(CHART_COLORS.up, t("orion.legendUp"));
     key2(CHART_COLORS.down, t("orion.legendDown"));
     card.append(head, legend);
-    const chart = h2("div", `och${cols.length > 14 ? " dense" : ""}`);
+    const chart = h("div", `och${cols.length > 14 ? " dense" : ""}`);
     chart.style.setProperty("--n", String(cols.length));
     chart.style.setProperty("--up", `${upH}px`);
     chart.style.setProperty("--down", `${downH}px`);
     for (const col of cols) {
-      const b = h2("button", `col${state.focus === col.s ? " on" : ""}`);
+      const b = h("button", `col${state.focus === col.s ? " on" : ""}`);
       b.type = "button";
       b.setAttribute("aria-pressed", String(state.focus === col.s));
       b.title = [label(col.s, false), `${t("orion.rewardsK")}: ${fmt(col.x.gain)} MSU`, `${t("orion.shipsGot")}: ${fmt(col.x.gotMsu)} MSU`, `${t("orion.lost")}: ${fmt(col.x.lostMsu)} MSU`, `${t("orion.fuel")}: ${fmt(col.x.fuel)} D`, `${t("orion.balance")}: ${sign(balance(col.x))} MSU`].join("\n");
-      const up = h2("span", "up");
-      const down = h2("span", "down");
+      const up = h("span", "up");
+      const down = h("span", "down");
       if (col.up > 0) {
-        const i = h2("i");
+        const i = h("i");
         i.style.height = `${Math.max(2, Math.round(upH * col.up / (maxUp || 1)))}px`;
         up.append(i);
       }
       if (col.down > 0) {
-        const i = h2("i");
+        const i = h("i");
         i.style.height = `${Math.max(2, Math.round(downH * col.down / (maxDown || 1)))}px`;
         down.append(i);
       }
-      b.append(h2("span", "tot", cols.length <= 14 && (col.up || col.down) ? sign(balance(col.x)) : ""), up, down, h2("span", "lbl", label(col.s, true)));
+      b.append(h("span", "tot", cols.length <= 14 && (col.up || col.down) ? sign(balance(col.x)) : ""), up, down, h("span", "lbl", label(col.s, true)));
       b.addEventListener("click", () => {
         state.focus = state.focus === col.s ? null : col.s;
         c.redraw();
@@ -12318,17 +14622,50 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     card.append(chart);
     out.push(card);
+    const names = new Map(anomalies(archive, now).map((e) => [e.id, e.name]));
+    const byName = /* @__PURE__ */ new Map();
+    for (const ev of inRange(events, from, to)) {
+      const name = ev.entry ? names.get(ev.entry) : void 0;
+      if (!name) continue;
+      byName.set(name, [...byName.get(name) ?? [], ev]);
+    }
+    const types = [...byName].map(([name, evs]) => ({ name, x: orionTotals(evs, shipOf) })).filter((r) => r.x.paid - r.x.back > 0);
+    if (types.length) {
+      const rate = (x) => (x.gain + x.gotMsu) / (x.paid - x.back);
+      types.sort((a, b) => rate(b.x) - rate(a.x));
+      const top2 = rate(types[0].x) || 1;
+      const card2 = h("div", "card");
+      const head2 = h("div", "card-head");
+      const title = h("h3", "", t("orion.byType"));
+      title.title = t("orion.byTypeHint");
+      head2.append(title);
+      card2.append(head2);
+      const list = h("div", "otypes");
+      for (const r of types) {
+        const n = balance(r.x);
+        const bar2 = h("span", `obar ot-${shareTier(rate(r.x) / top2)}`);
+        const track2 = h("span");
+        const fill = h("i");
+        fill.style.width = `${Math.max(2, Math.round(rate(r.x) / top2 * 100))}%`;
+        track2.append(fill);
+        bar2.append(track2, h("b", "otx", `×${times(r.x, locale)}`));
+        bar2.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
+        list.append(h("span", "on", r.name), h("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar2, h("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
+      }
+      card2.append(list);
+      out.push(card2);
+    }
     const got = Object.entries(tot.got);
     const lost = Object.entries(tot.lost);
     if (got.length || lost.length || tot.other.length) {
-      const two = h2("div", "two");
-      const a = h2("div", "card");
-      a.append(h2("h3", "", t("orion.shipsGot")));
-      a.append(got.length ? c.shipGrid(got, false) : h2("p", "empty", t("exp.noneHere")));
-      if (tot.other.length) a.append(h2("p", "oother", `${t("orion.other")}: ${otherSummary(tot.other, locale)}`));
-      const b = h2("div", "card");
-      b.append(h2("h3", "", t("orion.lost")));
-      b.append(lost.length ? c.shipGrid(lost, true) : h2("p", "empty", t("exp.noneHere")));
+      const two = h("div", "two");
+      const a = h("div", "card");
+      a.append(h("h3", "", t("orion.shipsGot")));
+      a.append(got.length ? c.shipGrid(got, false) : h("p", "empty", t("exp.noneHere")));
+      if (tot.other.length) a.append(h("p", "oother", `${t("orion.other")}: ${otherSummary(tot.other, locale)}`));
+      const b = h("div", "card");
+      b.append(h("h3", "", t("orion.lost")));
+      b.append(lost.length ? c.shipGrid(lost, true) : h("p", "empty", t("exp.noneHere")));
       two.append(a, b);
       out.push(two);
     }
@@ -12338,39 +14675,56 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const at = e.spawnedAt || e.firstSeen || 0;
       return at >= from && at < to;
     }).map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) })).filter((r) => (!q2 || `${r.name} ${r.coords}`.toLowerCase().includes(q2)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
+    const yieldOf = (r) => r.x.paid - r.x.back > 0 ? (r.x.gain + r.x.gotMsu) / (r.x.paid - r.x.back) : null;
+    const periodYield = (e) => {
+      const x = orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf);
+      return x.paid - x.back > 0 ? (x.gain + x.gotMsu) / (x.paid - x.back) : 0;
+    };
+    const best = Math.max(0, ...all2.filter((e) => {
+      const at = e.spawnedAt || e.firstSeen || 0;
+      return at >= from && at < to;
+    }).map(periodYield));
+    const yieldTag = (r) => {
+      const y = yieldOf(r);
+      if (y === null || !best) return "";
+      const tag = h("span", `otx ot-${shareTier(y / best)}`, `×${times(r.x, locale)}`);
+      tag.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
+      return tag;
+    };
+    const statusIcon = (r) => {
+      const s = h("span", `ost ost-${r.status}`);
+      const word = t(`orion.status.${r.status}`);
+      s.title = word;
+      s.setAttribute("role", "img");
+      s.setAttribute("aria-label", word);
+      const ic = STATUS_ICON[r.status];
+      s.append(ic ? icon(document, ic, 14) : "–");
+      return s;
+    };
     const COLS2 = [
       { k: "date", label: t("orion.col.spawned"), num: true, v: (r) => r.date, show: (r) => r.date ? new Date(r.date).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "" },
       { k: "coords", label: t("orion.col.coords"), v: (r) => r.coords, show: (r) => r.coords },
       { k: "level", label: t("orion.col.level"), num: true, v: (r) => r.level, show: (r) => r.level ? String(r.level) : "" },
       { k: "stars", label: t("orion.col.stars"), num: true, v: (r) => r.stars, show: (r) => {
         if (!r.stars) return "";
-        const s = h2("span", "ostars", String(r.stars));
+        const s = h("span", "ostars", String(r.stars));
         s.append(icon(document, "star", 11));
         return s;
       } },
       // Mode and type in one cell, two badges: «PvP» and the type cut short (full in the tooltip).
       { k: "kind", label: t("orion.col.kind"), v: (r) => `${r.mode} ${r.kind}`, show: (r) => {
         if (!r.mode && !r.kind) return "";
-        const cell = h2("span", "otype");
-        if (r.mode) cell.append(h2("span", `otag ${r.mode.toLowerCase()}`, r.mode));
+        const cell = h("span", "otype");
+        if (r.mode) cell.append(h("span", `otag ${r.mode.toLowerCase()}`, r.mode));
         if (r.kind) {
-          const k = h2("span", "otag", kindShort(r.kind));
+          const k = h("span", "otag", kindShort(r.kind));
           k.title = r.kind;
           cell.append(k);
         }
         return cell;
       } },
       { k: "wave", label: t("orion.col.waves"), num: true, v: (r) => r.wave, show: (r) => r.waves ? `${r.wave}/${r.waves}` : "" },
-      { k: "status", label: t("orion.col.status"), v: (r) => r.status, show: (r) => {
-        const s = h2("span", `ost ost-${r.status}`);
-        const word = t(`orion.status.${r.status}`);
-        s.title = word;
-        s.setAttribute("role", "img");
-        s.setAttribute("aria-label", word);
-        const ic = STATUS_ICON[r.status];
-        s.append(ic ? icon(document, ic, 14) : "–");
-        return s;
-      } },
+      { k: "status", label: t("orion.col.status"), v: (r) => r.status, show: statusIcon },
       { k: "paid", label: t("orion.col.paid"), num: true, v: (r) => r.x.paid, show: (r) => r.x.paid ? fmt(r.x.paid) : "" },
       { k: "back", label: t("orion.col.back"), num: true, v: (r) => r.x.back, show: (r) => r.x.back ? fmt(r.x.back) : "" },
       { k: "gain", label: t("orion.rewardsK"), num: true, v: (r) => r.x.gain, show: (r) => r.x.gain ? fmt(r.x.gain) : "" },
@@ -12379,8 +14733,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       { k: "lost", label: t("orion.lost"), num: true, v: (r) => r.x.lostMsu, show: (r) => r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : "" },
       { k: "net", label: t("orion.balance"), num: true, v: (r) => balance(r.x), show: (r) => {
         const n = balance(r.x);
-        return r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu ? h2("span", n < 0 ? "neg" : "", sign(n)) : "";
+        return r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu ? h("span", n < 0 ? "neg" : "", sign(n)) : "";
       } },
+      { k: "yield", label: t("orion.col.yield"), num: true, v: (r) => yieldOf(r) ?? -1, show: yieldTag },
       { k: "other", label: t("orion.other"), v: (r) => otherSummary(r.x.other, locale), show: (r) => otherSummary(r.x.other, locale) }
     ];
     const sortCol = COLS2.find((x) => x.k === state.sort) ?? COLS2[0];
@@ -12390,28 +14745,30 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
       return state.desc ? -d : d;
     });
-    const tcard = h2("div", "card");
-    tcard.append(h2("h3", "", `${t("orion.anomalies")} · ${rows.length}`));
-    const filters = h2("div", "ofilters");
-    const search = h2("input");
+    const tcard = h("div", "card");
+    tcard.append(h("h3", "", `${t("orion.anomalies")} · ${rows.length}`));
+    const filters = h("div", "ofilters");
+    const search = h("input");
     search.type = "search";
     search.placeholder = t("orion.search");
     search.value = state.q;
     search.addEventListener("change", () => {
+      state.armed = null;
       state.q = search.value;
       c.redraw();
     });
     filters.append(search);
     const select = (k, values, text = (v) => v) => {
-      const l = h2("label", "", `${t(`orion.col.${k}`)} `);
-      const s = h2("select");
+      const l = h("label", "", `${t(`orion.col.${k}`)} `);
+      const s = h("select");
       for (const v of ["", ...[...new Set(values.filter(Boolean))].sort()]) {
-        const opt = h2("option", "", v ? text(v) : t("orion.all"));
+        const opt = h("option", "", v ? text(v) : t("orion.all"));
         opt.value = v;
         opt.selected = v === state[k];
         s.append(opt);
       }
       s.addEventListener("change", () => {
+        state.armed = null;
         state[k] = s.value;
         c.redraw();
       });
@@ -12422,40 +14779,27 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     select("kind", all2.map((e) => e.kind));
     select("stars", all2.map((e) => e.stars ? String(e.stars) : ""));
     select("status", ["running", "collected", "expired"], (v) => t(`orion.status.${v}`));
-    filters.append(h2("span", "", t("orion.rowsHint")));
+    const sortBy = h("label", "osort", `${t("orion.sortK")} `);
+    const sortSel = h("select");
+    for (const col of COLS2.filter((x) => x.num || x.k === "kind")) {
+      const opt = h("option", "", col.label);
+      opt.value = col.k;
+      opt.selected = col.k === state.sort;
+      sortSel.append(opt);
+    }
+    sortSel.addEventListener("change", () => {
+      state.armed = null;
+      state.sort = sortSel.value;
+      state.desc = !!COLS2.find((x) => x.k === sortSel.value)?.num;
+      c.redraw();
+    });
+    sortBy.append(sortSel);
+    filters.append(sortBy, h("span", "", t("orion.rowsHint")));
     tcard.append(filters);
-    if (!rows.length) tcard.append(h2("p", "empty", t("orion.noneInPeriod")));
+    if (!rows.length) tcard.append(h("p", "empty", t("orion.noneInPeriod")));
     else {
-      const scroll = h2("div", "scroll");
-      const table = h2("table", "otable");
-      const cols2 = COLS2.filter((col) => rows.some((r) => col.show(r) !== ""));
-      const hr = h2("tr");
-      for (const col of cols2) {
-        const th = h2("th", col.num ? "num" : "", `${col.label}${state.sort === col.k ? state.desc ? " ▾" : " ▴" : ""}`);
-        th.addEventListener("click", () => {
-          state.desc = state.sort === col.k ? !state.desc : !!col.num;
-          state.sort = col.k;
-          c.redraw();
-        });
-        hr.append(th);
-      }
-      hr.append(h2("th"));
-      table.append(hr);
-      for (const r of rows) {
-        const tr = h2("tr");
-        if (r.name) tr.title = r.name;
-        else if (r.inferred) tr.title = t("orion.inferred");
-        for (const col of cols2) {
-          const td2 = h2("td", col.num ? "num" : "");
-          td2.append(col.show(r));
-          tr.append(td2);
-        }
-        if (r.inferred) {
-          tr.append(h2("td"));
-          table.append(tr);
-          continue;
-        }
-        const del = h2("button", `odel${state.armed === r.id ? " armed" : ""}`, state.armed === r.id ? t("orion.delConfirm") : void 0);
+      const delButton = (r) => {
+        const del = h("button", `odel${state.armed === r.id ? " armed" : ""}`, state.armed === r.id ? t("orion.delConfirm") : void 0);
         if (state.armed !== r.id) del.append(icon(document, "close", 12));
         del.type = "button";
         del.title = t("orion.del");
@@ -12471,13 +14815,81 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
           c.store.set(ARCHIVE_KEY, { ...a, entries });
           c.redraw();
         });
-        const td = h2("td");
-        td.append(del);
+        return del;
+      };
+      const scroll = h("div", "scroll");
+      const table = h("table", "otable");
+      const cols2 = COLS2.filter((col) => rows.some((r) => col.show(r) !== ""));
+      const hr = h("tr");
+      for (const col of cols2) {
+        const th = h("th", col.num ? "num" : "", `${col.label}${state.sort === col.k ? state.desc ? " ▾" : " ▴" : ""}`);
+        th.addEventListener("click", () => {
+          state.desc = state.sort === col.k ? !state.desc : !!col.num;
+          state.sort = col.k;
+          c.redraw();
+        });
+        hr.append(th);
+      }
+      hr.append(h("th"));
+      table.append(hr);
+      for (const r of rows) {
+        const tr = h("tr");
+        if (r.name) tr.title = r.name;
+        else if (r.inferred) tr.title = t("orion.inferred");
+        for (const col of cols2) {
+          const td2 = h("td", col.num ? "num" : "");
+          td2.append(col.show(r));
+          tr.append(td2);
+        }
+        if (r.inferred) {
+          tr.append(h("td"));
+          table.append(tr);
+          continue;
+        }
+        const td = h("td");
+        td.append(delButton(r));
         tr.append(td);
         table.append(tr);
       }
       scroll.append(table);
-      tcard.append(scroll);
+      const list = h("div", "olist");
+      for (const r of rows) {
+        const card2 = h("div", "ocard");
+        const name = h("span", "oname", r.name || (r.inferred ? t("orion.inferred") : r.coords));
+        if (r.name) name.title = r.name;
+        card2.append(statusIcon(r), name, yieldTag(r) || h("span"));
+        const meta = h("span", "ometa");
+        const date = COLS2[0].show(r);
+        for (const bit of [date, `[${r.coords}]`, COLS2[3].show(r), COLS2[4].show(r), r.waves && r.wave < r.waves ? `${t("orion.col.waves")} ${r.wave}/${r.waves}` : ""]) if (bit) meta.append(typeof bit === "string" ? h("span", "", bit) : bit);
+        card2.append(meta);
+        const n = balance(r.x);
+        if (r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu) {
+          const net2 = h("b", `onet${r.status === "running" ? " open" : n < 0 ? " neg" : ""}`, sign(n));
+          net2.append(h("small", "", "MSU"));
+          net2.title = t("orion.balance");
+          card2.append(h("span"), net2);
+        }
+        const figs = [
+          [t("orion.col.paid"), r.x.paid ? fmt(r.x.paid) : ""],
+          [t("orion.rewardsK"), r.x.gain ? fmt(r.x.gain) : ""],
+          [t("orion.shipsGot"), r.x.gotN ? `${fmt(r.x.gotMsu)} (${fmt(r.x.gotN)})` : ""],
+          [t("orion.fuel"), r.x.fuel ? fmt(r.x.fuel) : ""],
+          [t("orion.lost"), r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : ""]
+        ];
+        const shown3 = figs.filter(([, v]) => v);
+        if (shown3.length) {
+          const fig = h("span", "ofig");
+          shown3.forEach(([k, v], i) => {
+            const pair = h("span", "", `${k} `);
+            pair.append(h("b", "", v));
+            fig.append(i ? " · " : "", pair);
+          });
+          card2.append(fig);
+        }
+        if (!r.inferred) card2.append(delButton(r));
+        list.append(card2);
+      }
+      tcard.append(scroll, list);
     }
     out.push(tcard);
     return out;
@@ -12567,18 +14979,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     doc.getElementById(PING_ID)?.remove();
     if (!timing) return null;
     const clock2 = doc.querySelector(".OGameClock");
-    const el9 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
-    el9.id = PING_ID;
-    el9.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
-    el9.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
-    el9.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
-    if (clock2) clock2.after(el9);
+    const el4 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
+    el4.id = PING_ID;
+    el4.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
+    el4.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
+    el4.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
+    if (clock2) clock2.after(el4);
     else {
       const row3 = doc.querySelector("#siteFooter .content .fright");
       if (!row3) return null;
-      row3.append(doc.createTextNode("|"), el9);
+      row3.append(doc.createTextNode("|"), el4);
     }
-    return el9;
+    return el4;
   }
   function showPing(doc, t, locale) {
     const win2 = doc.defaultView;
@@ -12666,13 +15078,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var MERCHANT_CLASS = "fut-ie-open";
   var STYLE_ID2 = "fut-merchant-style";
   var MERCHANT = '.menubutton[data-ipi-hint="ipiToolbarTrader"]';
-  var CSS4 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
+  var CSS7 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
   var isTraderPage = (href) => /[?&]component=trader/i.test(href);
   function markMerchant(doc, state) {
     if (!doc.getElementById(STYLE_ID2)) {
       const style = doc.createElement("style");
       style.id = STYLE_ID2;
-      style.textContent = CSS4;
+      style.textContent = CSS7;
       doc.head.append(style);
     }
     doc.body.classList.toggle(MERCHANT_CLASS, state?.available === true);
@@ -12852,8 +15264,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (row3.classList.contains("partnerInfo")) continue;
       const arrival = Number(row3.dataset.arrivalTime) * 1e3 - offset;
       if (!(arrival > 0)) continue;
-      const mark = row3.querySelector("td.countDown");
-      const tone = mark?.querySelector(".hostile, .friendly, .neutral") ?? mark;
+      const mark2 = row3.querySelector("td.countDown");
+      const tone = mark2?.querySelector(".hostile, .friendly, .neutral") ?? mark2;
       const side = tone?.classList.contains("hostile") ? "hostile" : tone?.classList.contains("friendly") ? "own" : "neutral";
       const id = Number(row3.id.replace("eventRow-", "")) || void 0;
       out.push({
@@ -13097,19 +15509,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 
   // src/core/body-picker.ts
   function bodyPicker(doc, o) {
-    const h8 = (tag, cls = "", text) => {
+    const h5 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     const name = (b) => `${b.name}${b.moon ? ` (${o.moonWord})` : ""} [${b.coords}]`;
-    const wrap = h8("div", "bpick");
-    const button3 = h8("button", "bpick-btn");
+    const wrap = h5("div", "bpick");
+    const button3 = h5("button", "bpick-btn");
     button3.type = "button";
     button3.setAttribute("aria-haspopup", "listbox");
     button3.setAttribute("aria-expanded", "false");
-    const menu = h8("div", o.align === "left" ? "bmenu left" : "bmenu");
+    const menu = h5("div", o.align === "left" ? "bmenu left" : "bmenu");
     menu.setAttribute("role", "listbox");
     menu.hidden = true;
     let current3 = o.current;
@@ -13118,8 +15530,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       button3.replaceChildren();
       button3.setAttribute("aria-label", b ? name(b) : o.label);
       if (b?.moon) button3.append(icon(doc, "moon", 13));
-      if (b) button3.append(h8("b", "", b.name), h8("small", "mono", b.coords));
-      else button3.append(h8("b", "none", o.none ?? o.label));
+      if (b) button3.append(h5("b", "", b.name), h5("small", "mono", b.coords));
+      else button3.append(h5("b", "none", o.none ?? o.label));
       button3.append(icon(doc, "chevron", 14));
     };
     const set2 = (open2) => {
@@ -13136,8 +15548,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       o.onPick(id);
     };
     const cell = (b) => {
-      if (!b) return h8("span");
-      const item = h8("button", `${b.moon ? "moon" : "planet"}${b.id === current3 ? " on" : ""}`);
+      if (!b) return h5("span");
+      const item = h5("button", `${b.moon ? "moon" : "planet"}${b.id === current3 ? " on" : ""}`);
       item.type = "button";
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", String(b.id === current3));
@@ -13145,7 +15557,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (b.moon) {
         item.append(icon(doc, "moon", 14));
         item.title = name(b);
-      } else item.append(h8("span", "", b.name), h8("small", "mono", b.coords));
+      } else item.append(h5("span", "", b.name), h5("small", "mono", b.coords));
       item.disabled = o.enabled ? !o.enabled.has(b.id) : false;
       item.addEventListener("click", () => choose(b.id));
       return item;
@@ -13153,7 +15565,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const drawMenu = () => {
       menu.replaceChildren();
       if (o.none !== void 0) {
-        const clear = h8("button", `clear${current3 === null ? " on" : ""}`, o.none);
+        const clear = h5("button", `clear${current3 === null ? " on" : ""}`, o.none);
         clear.type = "button";
         clear.setAttribute("role", "option");
         clear.setAttribute("aria-selected", String(current3 === null));
@@ -13530,52 +15942,36 @@ ${face("Future Nunito", nunito_700_default)}`;
   };
   var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
 
-  // src/core/res-icons.ts
-  var RES_PATHS = {
-    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
-    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
-    // Metal: the board game's resource cube.
-    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
-    // Crystal: a cut gem, its table on top.
-    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
-    // Deuterium: a drop, its lit half on the left.
-    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
-    // Food: a leaf, its vein in the second tone.
-    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
-    // Dark matter: a dark core inside a faint halo.
-    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>'
-  };
-  function resIconSvg(key2, size = 14) {
-    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
-  }
-  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
-  function resToken(doc, key2, size = 12) {
-    const i = doc.createElement("i");
-    i.className = `tok ${key2}`;
-    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
-    return i;
-  }
-
   // src/data/tech-icons.ts
   var TECH_ICONS_KEY = "tech.icons";
-  function readTechIcons(doc) {
+  function readTechIcons(doc, known = {}) {
     const view2 = doc.defaultView;
     const out = {};
     if (!view2) return out;
-    for (const tech of doc.querySelectorAll("#technologies .technology[data-technology]")) {
+    const techs = [...doc.querySelectorAll("#technologies .technology[data-technology]")];
+    const read = (tech) => {
       const tile2 = tech.querySelector(".icon");
-      if (!tile2) continue;
+      if (!tile2) return null;
       const cs = view2.getComputedStyle(tile2);
       const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
       const w = parseFloat(cs.width);
-      if (url && w > 0) out[tech.dataset.technology] = { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w };
+      return url && w > 0 ? { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w } : null;
+    };
+    const first = techs[0];
+    const probe = first ? read(first) : null;
+    const same = !!probe && JSON.stringify(known[first.dataset.technology]) === JSON.stringify(probe);
+    for (const tech of techs) {
+      const id = tech.dataset.technology;
+      if (same && known[id]) continue;
+      const icon2 = tech === first ? probe : read(tech);
+      if (icon2) out[id] = icon2;
     }
     return out;
   }
   function rememberTechIcons(doc, store) {
-    const seen2 = readTechIcons(doc);
-    if (!Object.keys(seen2).length) return;
     const known = store.get(TECH_ICONS_KEY, {});
+    const seen2 = readTechIcons(doc, known);
+    if (!Object.keys(seen2).length) return;
     if (Object.entries(seen2).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
     store.set(TECH_ICONS_KEY, { ...known, ...seen2 });
   }
@@ -13660,10 +16056,10 @@ ${face("Future Nunito", nunito_700_default)}`;
     for (const id of ids) {
       const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
       if (!cls) continue;
-      const el9 = doc.createElement("div");
-      el9.className = cls;
-      box.append(el9);
-      const cs = view2.getComputedStyle(el9);
+      const el4 = doc.createElement("div");
+      el4.className = cls;
+      box.append(el4);
+      const cs = view2.getComputedStyle(el4);
       const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
       const w = parseFloat(cs.width);
       const pos = cs.backgroundPosition;
@@ -14155,7 +16551,7 @@ ${face("Future Nunito", nunito_700_default)}`;
 .fut-msg, .fut-fresh, #fut-spypanel, .fut-msg-pillcell, .fut-fresh-timer, .fut-fresh-head, .fut-fresh-count, .fut-rar-chip, .fut-fresh-close, .fut-fresh-body, .fut-fresh-ships, .fut-fresh-ship, .fut-msg-b, .msg, .fut-pill { ${WINDOW_TOKENS_NO_LINES} }
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
-  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: #0D1116;
+  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship};
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: ${themed("chip")};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
@@ -14397,16 +16793,18 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 .fut-sp-wgrid .h { color: var(--dim); font-size: 11px; }
 .fut-sp-wgrid b { color: var(--loot); }
 .fut-sp-wgrid .cnt { color: var(--txt); }
-#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: end; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
+#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: stretch; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
 #fut-spypanel .fut-sp-wgrid a.cnt:hover, #fut-spypanel .fut-sp-wgrid a.cnt:focus-visible { color: var(--hi); background: rgba(111, 159, 200, 0.18); }
 .fut-sp-wres { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; padding-top: 5px; border-top: 1px solid ${tint("tile", 12)}; color: var(--txt); }
 .fut-sp-wres .k { width: 120px; color: var(--mute); }
-.fut-sp-wres .from { margin-left: auto; color: var(--mute); }
+.fut-sp-wres .when { margin-left: auto; color: var(--mute); font-variant-numeric: tabular-nums; }
+.fut-sp-wres .from { color: var(--mute); }
 .fut-sp-foot { min-height: 24px; color: var(--mute); }
 .fut-sp-foot .fut-sp-c.fut-sp-r { color: var(--loot); font-weight: 700; }
 .fut-sp-note { max-width: 62ch; margin: 8px 4px 0; text-wrap: pretty; color: var(--mute); font-size: 11px; line-height: 1.5; }
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
+  .fut-sp-wgrid > * { min-height: 32px; line-height: 32px; }
   #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
   #fut-spypanel .fut-sp-h { min-height: 32px; }
   #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
@@ -14420,7 +16818,6 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   var JOURNAL_CSS = `
 :host { --panel-w: 860px; }
 .kpi .value { font-size: 18px; font-family: var(--mono); }
-.kpi .detail { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar { display: flex; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); overflow: hidden; background: var(--surface); gap: 2px; }
 .bar span { display: block; height: 100%; min-width: 2px; }
 .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 12px; }
@@ -14489,6 +16886,13 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .col.on .stack { box-shadow: 0 0 0 2px var(--accent); }
+.chart.signed .area { flex: var(--up) 1 0; border-bottom-color: var(--muted); }
+.col .loss { flex: var(--down) 1 0; display: flex; align-items: flex-start; min-height: 0; margin-top: -4px; }
+.col .loss i { display: block; width: 100%; background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
+.col.on .loss i { box-shadow: 0 0 0 2px var(--accent); }
+.col .tot.neg { color: var(--bad); }
+.chart-legend { display: flex; align-items: center; gap: 5px; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+.chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: calc(2px * var(--fut-t-round, 1)); }
 .col.on .lbl { color: var(--accent); font-weight: 700; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 5px 10px; font-size: 12px; }
@@ -14567,7 +16971,7 @@ td.spark-cell { width: 90px; }
   .hero-top > .hero-part { padding-left: 16px; }
   .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
 }
-@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
+@container (max-width: 640px) { .chart:not(.dense) .lbl { font-size: 10px; } .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }
 `;
@@ -14670,6 +17074,8 @@ td.spark-cell { width: 90px; }
     const at = rest.indexOf(to) + (cols.indexOf(key2) < cols.indexOf(to) ? 1 : 0);
     return [...rest.slice(0, at), key2, ...rest.slice(at)];
   }
+  var RAID_SHIPS = [203, 202, 219];
+  var BASE_LOAD = { 202: 5e3, 203: 25e3, 219: 1e4 };
   var isSpyTab = (doc) => !!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]');
   function deleteReportInGame(doc, id) {
     if (!id) return false;
@@ -14699,18 +17105,18 @@ td.spark-cell { width: 90px; }
     const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
     if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
     const focus = doc.activeElement?.closest(`#${SPY_PANEL_ID}`) ? doc.activeElement.dataset.focus : void 0;
-    const panel = renderPanel(o, board, view2);
-    panel.dataset.sig = sig;
+    const panel2 = renderPanel(o, board, view2);
+    panel2.dataset.sig = sig;
     if (old) old.remove();
-    anchor.before(panel);
-    if (focus) panel.querySelector(`[data-focus="${focus}"]`)?.focus();
+    anchor.before(panel2);
+    if (focus) panel2.querySelector(`[data-focus="${focus}"]`)?.focus();
   }
   function renderPanel(o, board, view2) {
     const { doc, store, t, locale, spy } = o;
     const now = o.now?.() ?? Date.now();
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
-    const el9 = (tag, cls = "", text) => {
+    const el4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
@@ -14721,7 +17127,7 @@ td.spark-cell { width: 90px; }
       mountSpyPanel(o);
     };
     const iconButton3 = (cls, name, label, onClick) => {
-      const b = el9("button", `fut-sp-ib ${cls}`);
+      const b = el4("button", `fut-sp-ib ${cls}`);
       b.type = "button";
       b.title = label;
       b.setAttribute("aria-label", label);
@@ -14733,12 +17139,24 @@ td.spark-cell { width: 90px; }
       return b;
     };
     const ships = store.get(SHIPS_INFO_KEY, {});
-    const cap = (id) => ships[String(id)]?.capacity || (id === 202 ? 5e3 : 25e3);
+    const clockAt = (at) => {
+      const d = new Date(at);
+      const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit" })} ${time}`;
+    };
+    const spiedAt = (at, minutes, withAge = true) => {
+      const when = clockAt(at);
+      const later2 = clockAt(at + 15 * 6e4);
+      if (!withAge) return t("spy.spiedTime", { later: later2 });
+      const age = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min` : `${Math.floor(minutes / 1440)} ${t("dash.daysShort")}`;
+      return t("spy.spiedAt", { time: when, later: later2, age });
+    };
+    const cap = (id) => ships[String(id)]?.capacity || BASE_LOAD[id];
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
     const showShared = store.get(SPY_SHARED_KEY, true);
     const tool = simTool(store.get(SIM_KEY, "osims"));
     const hl = highlights(store.get(SPY_HIGHLIGHT_KEY, null));
-    const mark = (c, v, metric) => {
+    const mark2 = (c, v, metric) => {
       const tier = tierFor(v, hl[metric]);
       if (tier) {
         c.classList.remove("warm");
@@ -14756,19 +17174,19 @@ td.spark-cell { width: 90px; }
     const grid2 = `22px ${view2.cols.map(width).join(" ")} ${sendTo ? 128 : 102}px`;
     const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-    const panel = el9("div", "fut-sp");
-    panel.id = SPY_PANEL_ID;
-    const head = el9("div", "fut-sp-head");
-    const toggle = el9("button", "fut-sp-title");
+    const panel2 = el4("div", "fut-sp");
+    panel2.id = SPY_PANEL_ID;
+    const head = el4("div", "fut-sp-head");
+    const toggle = el4("button", "fut-sp-title");
     toggle.type = "button";
     toggle.dataset.focus = "title";
     toggle.setAttribute("aria-expanded", String(view2.open));
     const lootOf = (list2) => list2.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
-    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el9("b", "", t("spy.title")), el9("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
+    toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el4("b", "", t("spy.title")), el4("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
     head.append(toggle);
     if (view2.open) {
-      const help = el9("span", "fut-sp-help");
+      const help = el4("span", "fut-sp-help");
       help.tabIndex = 0;
       help.title = t("spy.hint");
       help.setAttribute("role", "img");
@@ -14776,7 +17194,7 @@ td.spark-cell { width: 90px; }
       help.append(icon(doc, "help", 14));
       head.append(help);
       const chip2 = (id, text, pressed, next) => {
-        const b = el9("button", "fut-sp-chip", text);
+        const b = el4("button", "fut-sp-chip", text);
         b.type = "button";
         b.dataset.focus = id;
         b.setAttribute("aria-pressed", String(pressed));
@@ -14788,36 +17206,36 @@ td.spark-cell { width: 90px; }
         chip2("ina", t("spy.inactiveOnly"), view2.inactiveOnly, { inactiveOnly: !view2.inactiveOnly })
       );
     }
-    panel.append(head);
-    if (!view2.open) return panel;
+    panel2.append(head);
+    if (!view2.open) return panel2;
     if (!rows.length) {
-      panel.append(el9("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
-      return panel;
+      panel2.append(el4("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
+      return panel2;
     }
-    const table = el9("div", "fut-sp-table");
+    const table = el4("div", "fut-sp-table");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("spy.title"));
     const line = (cls) => {
-      const r = el9("div", `fut-sp-row ${cls}`.trim());
+      const r = el4("div", `fut-sp-row ${cls}`.trim());
       r.setAttribute("role", "row");
       r.style.gridTemplateColumns = grid2;
       return r;
     };
     const cols = line("fut-sp-cols");
     const fixedHead = (text, label) => {
-      const c = el9("div", "fut-sp-c");
+      const c = el4("div", "fut-sp-c");
       c.setAttribute("role", "columnheader");
-      const s = el9("span", "fut-sp-h", text);
+      const s = el4("span", "fut-sp-h", text);
       s.setAttribute("aria-label", label);
       c.append(s);
       return c;
     };
     cols.append(fixedHead("#", t("spy.col.n")));
     for (const key2 of view2.cols) {
-      const cell = el9("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
+      const cell = el4("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
       cell.setAttribute("role", "columnheader");
       cell.setAttribute("aria-sort", view2.sort === key2 ? view2.desc ? "descending" : "ascending" : "none");
-      const b = el9("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
+      const b = el4("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
       b.type = "button";
       b.dataset.focus = `col-${key2}`;
       b.title = t("spy.colHint");
@@ -14851,7 +17269,7 @@ td.spark-cell { width: 90px; }
     }
     cols.append(fixedHead("", t("spy.col.actionsName")));
     table.append(cols);
-    const list = el9("div", "fut-sp-list");
+    const list = el4("div", "fut-sp-list");
     list.setAttribute("role", "rowgroup");
     rows.forEach((r, index) => {
       const e = r.entry;
@@ -14866,18 +17284,18 @@ td.spark-cell { width: 90px; }
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
       const cellOf = {
         age: () => {
-          const c = el9("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
-          c.title = new Date(e.at).toLocaleString(locale);
+          const c = el4("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}${t("dash.daysShort")}`);
+          c.title = spiedAt(e.at, r.ageMinutes);
           return c;
         },
         act: () => {
-          const c = el9("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
+          const c = el4("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
           c.title = e.activity === 0 ? t("msg.spy.active") : e.activity < 60 ? t("msg.spy.activity", { n: e.activity }) : t("msg.spy.inactive");
           return c;
         },
         coords: () => {
-          const c = el9("div", "fut-sp-c");
-          const gal = el9("a", "fut-sp-coords", e.coords);
+          const c = el4("div", "fut-sp-c");
+          const gal = el4("a", "fut-sp-coords", e.coords);
           gal.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
           gal.title = t(e.moon ? "spy.moon" : "spy.planet");
           gal.prepend(icon(doc, e.moon ? "moon" : "planet", 11, "fut-sp-kind"));
@@ -14885,9 +17303,9 @@ td.spark-cell { width: 90px; }
           return c;
         },
         target: () => {
-          const c = el9("div", "fut-sp-c fut-sp-who");
-          const line1 = el9("span", "fut-sp-wholine");
-          const name = el9("a", "fut-sp-name overlay", e.playerName || "?");
+          const c = el4("div", "fut-sp-c fut-sp-who");
+          const line1 = el4("span", "fut-sp-wholine");
+          const name = el4("a", "fut-sp-name overlay", e.playerName || "?");
           name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
           name.dataset.overlayTitle = t("spy.report");
           const statuses = e.statuses.filter((x) => x !== "active").sort((a, b) => chipRank(a) - chipRank(b));
@@ -14895,9 +17313,9 @@ td.spark-cell { width: 90px; }
           if (e.shared) chips.push(t("spy.shared"));
           name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
           line1.append(name);
-          for (const st of statuses) line1.append(el9("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+          for (const st of statuses) line1.append(el4("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
           if (e.shared) {
-            const ally = el9("span", "fut-sp-st st-shared", t("spy.shared"));
+            const ally = el4("span", "fut-sp-st st-shared", t("spy.shared"));
             ally.title = t("spy.sharedHint");
             line1.append(ally);
           }
@@ -14905,26 +17323,27 @@ td.spark-cell { width: 90px; }
           return c;
         },
         loot: () => {
-          const c = el9("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
+          const c = el4("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
           c.title = t("spy.lootHint", {
             pct: Math.round(e.loot * 100),
             m: fmt(e.res.metal * e.loot),
             c: fmt(e.res.crystal * e.loot),
             d: fmt(e.res.deuterium * e.loot),
             large: Math.ceil(r.lootRes / cap(203)).toLocaleString(locale),
-            small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale)
+            small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale),
+            pf: Math.ceil(r.lootRes / cap(219)).toLocaleString(locale)
           });
-          return mark(c, r.lootRes, "loot");
+          return mark2(c, r.lootRes, "loot");
         },
-        fleet: () => mark(value(e.fleetValue, t("msg.spy.fleet")), e.fleetValue, "fleet"),
+        fleet: () => mark2(value(e.fleetValue, t("msg.spy.fleet")), e.fleetValue, "fleet"),
         def: () => value(e.defValue, t("msg.spy.def"))
       };
       const value = (v, label) => {
-        const c = el9("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
+        const c = el4("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
         c.title = `${label}: ${v < 0 ? t("spy.hidden") : exact(v)}`;
         return c;
       };
-      const acts = el9("div", "fut-sp-c fut-sp-acts");
+      const acts = el4("div", "fut-sp-c fut-sp-acts");
       const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
         if (open2) expanded.delete(e.id);
         else expanded.add(e.id);
@@ -14940,15 +17359,15 @@ td.spark-cell { width: 90px; }
         const sword = iconButton3(`fut-sp-attack${raidState ? ` ${raidState}` : ""}`, "sword", raidText ? `${raidText} · ${hint}` : hint, () => {
           doc.location.assign(attackUrl(0, 203));
         });
-        if (raid?.going && raid.going > 1) sword.append(el9("span", "fut-sp-raidn", String(raid.going)));
+        if (raid?.going && raid.going > 1) sword.append(el4("span", "fut-sp-raidn", String(raid.going)));
         acts.append(sword);
       } else if (raidState) {
-        const mark2 = el9("span", `fut-sp-ib fut-sp-attack ${raidState}`);
-        mark2.title = raidText;
-        mark2.setAttribute("role", "img");
-        mark2.setAttribute("aria-label", raidText);
-        mark2.append(icon(doc, "sword", 14));
-        acts.append(mark2);
+        const mark3 = el4("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+        mark3.title = raidText;
+        mark3.setAttribute("role", "img");
+        mark3.setAttribute("aria-label", raidText);
+        mark3.append(icon(doc, "sword", 14));
+        acts.append(mark3);
       }
       if (e.apiKey) {
         const key2 = e.apiKey;
@@ -14991,45 +17410,45 @@ td.spark-cell { width: 90px; }
         expanded.delete(e.id);
         const near = rows[index + 1] ?? rows[index - 1];
         mountSpyPanel(o);
-        const panel2 = doc.getElementById(SPY_PANEL_ID);
-        (panel2?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel2?.querySelector('[data-focus="title"]'))?.focus();
+        const panel3 = doc.getElementById(SPY_PANEL_ID);
+        (panel3?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
       }));
       acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
-      const n = el9("div", "fut-sp-c fut-sp-n", String(index + 1));
+      const n = el4("div", "fut-sp-c fut-sp-n", String(index + 1));
       const cells = [n, ...view2.cols.map((c) => cellOf[c]()), acts];
       for (const c of cells) c.setAttribute("role", "cell");
       row3.append(...cells);
       list.append(row3);
       if (open2) {
-        const det = el9("div", "fut-sp-waves");
+        const det = el4("div", "fut-sp-waves");
         det.id = `fut-sp-w-${index}`;
         det.setAttribute("role", "row");
-        const cell = el9("div");
+        const cell = el4("div");
         cell.setAttribute("role", "cell");
         cell.setAttribute("aria-colspan", String(view2.cols.length + 2));
         const waves = raidWaves(e.res.metal + e.res.crystal + e.res.deuterium, e.loot, 6);
-        const wgrid = el9("div", "fut-sp-wgrid");
-        wgrid.append(el9("span", "k"), ...waves.map((_, i) => el9("span", "h", t("spy.wave", { n: i + 1 }))));
-        wgrid.append(el9("span", "k", t("spy.col.loot")), ...waves.map((w) => el9("b", "", fmt(w))));
-        for (const id of [203, 202]) {
-          const label = el9("span", "k");
+        const wgrid = el4("div", "fut-sp-wgrid");
+        wgrid.append(el4("span", "k"), ...waves.map((_, i) => el4("span", "h", t("spy.wave", { n: i + 1 }))));
+        wgrid.append(el4("span", "k", t("spy.col.loot")), ...waves.map((w) => el4("b", "", fmt(w))));
+        for (const id of RAID_SHIPS) {
+          const label = el4("span", "k");
           label.append(shipIcon(doc, id, shipName(id, ships, t), "fut-msg-icon"), shipName(id, ships, t));
           wgrid.append(label);
           for (const [i, w] of waves.entries()) {
             const n2 = Math.ceil(w / cap(id));
             if (!from || n2 === 0) {
-              wgrid.append(el9("span", "cnt", n2.toLocaleString(locale)));
+              wgrid.append(el4("span", "cnt", n2.toLocaleString(locale)));
               continue;
             }
-            const a = el9("a", "cnt", n2.toLocaleString(locale));
+            const a = el4("a", "cnt", n2.toLocaleString(locale));
             a.href = attackUrl(n2, id);
             a.title = t("spy.waveHint", { n: i + 1, count: n2.toLocaleString(locale), ship: shipName(id, ships, t), name: baseName(from) });
             wgrid.append(a);
           }
         }
-        const res = el9("div", "fut-sp-wres");
-        res.append(el9("span", "k", t("spy.onPlanet")), el9("span", "", `M ${fmt(e.res.metal)}`), el9("span", "", `C ${fmt(e.res.crystal)}`), el9("span", "", `D ${fmt(e.res.deuterium)}`));
-        if (from) res.append(el9("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
+        const res = el4("div", "fut-sp-wres");
+        res.append(el4("span", "k", t("spy.onPlanet")), el4("span", "", `M ${fmt(e.res.metal)}`), el4("span", "", `C ${fmt(e.res.crystal)}`), el4("span", "", `D ${fmt(e.res.deuterium)}`), el4("span", "when", spiedAt(e.at, r.ageMinutes, false)));
+        if (from) res.append(el4("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
         cell.append(wgrid, res);
         det.append(cell);
         list.append(det);
@@ -15037,12 +17456,12 @@ td.spark-cell { width: 90px; }
     });
     table.append(list);
     const foot = line("fut-sp-foot");
-    foot.append(el9("div", "fut-sp-c"));
-    for (const key2 of view2.cols) foot.append(el9("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
-    foot.append(el9("div", "fut-sp-c"));
+    foot.append(el4("div", "fut-sp-c"));
+    for (const key2 of view2.cols) foot.append(el4("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
+    foot.append(el4("div", "fut-sp-c"));
     table.append(foot);
-    panel.append(table);
-    return panel;
+    panel2.append(table);
+    return panel2;
   }
 
   // src/modules/messages/exp-fresh.ts
@@ -15055,7 +17474,7 @@ td.spark-cell { width: 90px; }
     if (!holder || !isExpeditionTab(doc)) return null;
     return sortRow && sortRow.parentElement === holder.parentElement ? sortRow : holder;
   }
-  var shown = /* @__PURE__ */ new WeakMap();
+  var shown2 = /* @__PURE__ */ new WeakMap();
   function showFreshExpeditions(o, entries) {
     const { doc, t, locale } = o;
     const old = doc.getElementById(FRESH_ID);
@@ -15064,71 +17483,71 @@ td.spark-cell { width: 90px; }
       old?.remove();
       return;
     }
-    const all2 = [...old ? shown.get(old) ?? [] : [], ...entries];
+    const all2 = [...old ? shown2.get(old) ?? [] : [], ...entries];
     const s = periodStats(all2);
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
     const ships = o.store.get(SHIPS_INFO_KEY, {});
-    const el9 = (tag, cls = "", text) => {
+    const el4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
-    const panel = el9("section", "fut-fresh");
-    panel.id = FRESH_ID;
-    panel.setAttribute("aria-live", "polite");
-    panel.setAttribute("aria-label", t("fresh.title"));
-    shown.set(panel, all2);
-    const timer2 = el9("div", "fut-fresh-timer");
-    const bar = el9("i");
+    const panel2 = el4("section", "fut-fresh");
+    panel2.id = FRESH_ID;
+    panel2.setAttribute("aria-live", "polite");
+    panel2.setAttribute("aria-label", t("fresh.title"));
+    shown2.set(panel2, all2);
+    const timer2 = el4("div", "fut-fresh-timer");
+    const bar = el4("i");
     bar.style.animationDuration = `${FRESH_MS}ms`;
-    bar.addEventListener("animationend", () => panel.remove());
+    bar.addEventListener("animationend", () => panel2.remove());
     timer2.append(bar);
-    const head = el9("div", "fut-fresh-head");
-    head.append(el9("b", "", t("fresh.title")), el9("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el9("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
-    const close = el9("button", "fut-fresh-close");
+    const head = el4("div", "fut-fresh-head");
+    head.append(el4("b", "", t("fresh.title")), el4("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
+    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el4("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
+    const close = el4("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
     close.append(icon(doc, "close", 12));
-    close.addEventListener("click", () => panel.remove());
+    close.addEventListener("click", () => panel2.remove());
     head.append(close);
-    panel.append(timer2, head);
-    const body = el9("div", "fut-fresh-body");
-    const value = el9("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
-    if (s.netMsu) value.append(el9("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el9("small", "", "MSU"));
-    else value.append(el9("b", "fut-dash", "—"));
+    panel2.append(timer2, head);
+    const body = el4("div", "fut-fresh-body");
+    const value = el4("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
+    if (s.netMsu) value.append(el4("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el4("small", "", "MSU"));
+    else value.append(el4("b", "fut-dash", "—"));
     value.title = `${exact(s.netMsu)} MSU`;
-    const main2 = el9("div", "fut-fresh-main");
+    const main2 = el4("div", "fut-fresh-main");
     body.append(value, main2);
-    panel.append(body);
-    const figs = el9("div", "fut-fresh-figs");
+    panel2.append(body);
+    const figs = el4("div", "fut-fresh-figs");
     for (const [key2, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
       const v = s.res[key2];
       if (!v) continue;
-      const fig = el9("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
+      const fig = el4("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
       fig.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
       fig.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
       figs.append(fig);
     }
     if (s.artefacts) {
-      const fig = el9("span", "fut-r fut-r-art", exact(s.artefacts));
+      const fig = el4("span", "fut-r fut-r-art", exact(s.artefacts));
       fig.prepend(icon(doc, "gem", 15));
       fig.title = `${t("exp.artefacts")}: ${exact(s.artefacts)}`;
       figs.append(fig);
     }
-    if (s.lfXp) figs.append(el9("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
+    if (s.lfXp) figs.append(el4("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
     if (figs.childElementCount) main2.append(figs);
     const found = Object.entries(s.shipsFound);
     const lost = Object.entries(s.lost);
     if (found.length || lost.length) {
-      const list = el9("div", "fut-fresh-ships");
+      const list = el4("div", "fut-fresh-ships");
       for (const [units3, isLost] of [[found, false], [lost, true]]) {
         for (const [id, n] of [...units3].sort((a, b) => Number(a[0]) - Number(b[0]))) {
           const name = shipName(Number(id), ships, t);
-          const tile2 = el9("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
+          const tile2 = el4("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
           tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           tile2.title = name;
           list.append(tile2);
@@ -15136,18 +17555,18 @@ td.spark-cell { width: 90px; }
       }
       main2.append(list);
     }
-    const outs = el9("div", "fut-fresh-outs");
+    const outs = el4("div", "fut-fresh-outs");
     for (const [k, n] of Object.entries(s.outcomes)) {
       if (!n || SELF_EVIDENT.has(k)) continue;
-      const out = el9("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
+      const out = el4("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
       out.prepend(icon(doc, OUTCOME_ICON[k] ?? "help", 14, "fut-out-ico"));
       out.title = t(`msg.out.${k}`);
       out.setAttribute("aria-label", `${t(`msg.out.${k}`)}: ${n}`);
       outs.append(out);
     }
     if (outs.childElementCount) main2.append(outs);
-    if (old) old.replaceWith(panel);
-    else anchor.before(panel);
+    if (old) old.replaceWith(panel2);
+    else anchor.before(panel2);
   }
 
   // src/modules/messages/index.ts
@@ -15158,13 +17577,13 @@ td.spark-cell { width: 90px; }
   var FOREIGN_CHECK_MS = 4e3;
   var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
   function foreignTool(msg) {
-    for (const el9 of Array.from(msg.querySelectorAll("*"))) {
-      const ours = el9.closest('[class*="fut-"]');
-      if (ours && ours !== msg && msg.contains(ours)) continue;
-      if (el9.shadowRoot) return true;
-      if (Array.from(el9.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
-      const cls = typeof el9.className === "string" ? el9.className : el9.getAttribute("class") ?? "";
-      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el9.id)) return true;
+    for (const el4 of Array.from(msg.querySelectorAll("*"))) {
+      const ours2 = el4.closest('[class*="fut-"]');
+      if (ours2 && ours2 !== msg && msg.contains(ours2)) continue;
+      if (el4.shadowRoot) return true;
+      if (Array.from(el4.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
+      const cls = typeof el4.className === "string" ? el4.className : el4.getAttribute("class") ?? "";
+      if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el4.id)) return true;
     }
     return false;
   }
@@ -15232,21 +17651,15 @@ td.spark-cell { width: 90px; }
       store.set(PTRE_COUNTER_KEY, Object.fromEntries(Object.entries(all2).sort((a, b) => a[1] - b[1]).slice(-PTRE_COUNTER_MAX)));
     });
   }
-  function h3(doc, tag, cls = "", text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function summaryLine(doc, cls, o) {
     const { t, locale } = o;
     const fmt = (n) => formatUnits(n, locale);
     const exact = (n) => Math.round(n).toLocaleString(locale);
-    const box = h3(doc, "div", `fut-msg ${cls}`);
-    const pillCell = h3(doc, "div", "fut-msg-pillcell");
-    const body = h3(doc, "div", "fut-msg-body");
-    const value = h3(doc, "div", "fut-msg-val");
-    const acts = h3(doc, "div", "fut-msg-acts");
+    const box = el(doc, "div", `fut-msg ${cls}`);
+    const pillCell = el(doc, "div", "fut-msg-pillcell");
+    const body = el(doc, "div", "fut-msg-body");
+    const value = el(doc, "div", "fut-msg-val");
+    const acts = el(doc, "div", "fut-msg-acts");
     box.append(pillCell, body, value, acts);
     return {
       box,
@@ -15254,7 +17667,7 @@ td.spark-cell { width: 90px; }
       /** The outcome pill; `size` 0 huge, 1 big, 2 normal (brighter = bigger find). */
       /** The report's word in its colour; with `ico`, a drawn symbol (core/icons) in place of the dot. */
       pill(text, tone, title, ico) {
-        const p = h3(doc, "span", `fut-pill fut-out-${tone}${ico ? " fut-pill-ico" : ""}`, text);
+        const p = el(doc, "span", `fut-pill fut-out-${tone}${ico ? " fut-pill-ico" : ""}`, text);
         if (ico) p.prepend(icon(doc, ico, 14, "fut-out-ico"));
         if (title) p.title = title;
         pillCell.append(p);
@@ -15268,7 +17681,7 @@ td.spark-cell { width: 90px; }
           const v = (r[key2] ?? 0) * sign;
           if (!v) continue;
           any = true;
-          const s = h3(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
+          const s = el(doc, "span", `fut-r fut-r-${c}${v < 0 ? " fut-neg" : ""}`, `${v < 0 ? "−" : prefix}${fmt(Math.abs(v))}`);
           s.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
           s.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
           s.dataset.l = t(`msg.res.${key2}`);
@@ -15282,7 +17695,7 @@ td.spark-cell { width: 90px; }
         for (const [id, n] of Object.entries(units3).sort((a, b) => Number(a[0]) - Number(b[0]))) {
           if (!n) continue;
           const name = shipName(Number(id), o.ships, t);
-          const s = h3(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
+          const s = el(doc, "span", `fut-u${mode === "lost" ? " fut-neg" : ""}`, `${mode === "found" ? "+" : mode === "lost" ? "−" : ""}${n.toLocaleString(locale)}`);
           s.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
           s.title = name;
           s.dataset.l = name;
@@ -15291,7 +17704,7 @@ td.spark-cell { width: 90px; }
       },
       /** A short labelled fact ("Difesa 876M"); `tone` warn / neg / muted. */
       note(text, tone = "", title, label) {
-        const s = h3(doc, "span", `fut-note${tone ? ` fut-${tone}` : ""}`, text);
+        const s = el(doc, "span", `fut-note${tone ? ` fut-${tone}` : ""}`, text);
         if (title) s.title = title;
         if (label) s.dataset.l = label;
         body.append(s);
@@ -15299,17 +17712,17 @@ td.spark-cell { width: 90px; }
       },
       /** An amount that is not MSU (dark matter), in the value column with its own unit. */
       amount(n, unit, cls2, title) {
-        value.replaceChildren(h3(doc, "b", cls2, `+${fmt(n)}`), h3(doc, "small", "", unit));
+        value.replaceChildren(el(doc, "b", cls2, `+${fmt(n)}`), el(doc, "small", "", unit));
         value.title = `${exact(n)} ${title}`;
       },
       /** The value in MSU, or a dash when the report carries nothing. */
       value(msuValue, title = t("msg.msuHint")) {
         value.replaceChildren();
         if (!msuValue) {
-          value.append(h3(doc, "span", "fut-dash", "—"));
+          value.append(el(doc, "span", "fut-dash", "—"));
           return;
         }
-        value.append(h3(doc, "b", msuValue < 0 ? "fut-neg" : "", `${msuValue < 0 ? "−" : ""}${fmt(Math.abs(msuValue))}`), h3(doc, "small", "", "MSU"));
+        value.append(el(doc, "b", msuValue < 0 ? "fut-neg" : "", `${msuValue < 0 ? "−" : ""}${fmt(Math.abs(msuValue))}`), el(doc, "small", "", "MSU"));
         value.title = `${exact(msuValue)} MSU · ${title}`;
       },
       /** A small text button that opens an outside tool in a new tab (the player's click). */
@@ -15323,17 +17736,17 @@ td.spark-cell { width: 90px; }
       acts,
       /** Depletion of the expedition spot, as three ticks, top right of the card: away from the game's buttons under the value. */
       depletion(n) {
-        const meter = h3(doc, "span", "fut-depl");
-        meter.title = t("msg.depletion", { n });
-        meter.setAttribute("role", "img");
-        meter.setAttribute("aria-label", meter.title);
-        for (let i = 1; i <= 3; i++) meter.append(h3(doc, "i", i <= n ? "on" : ""));
-        box.append(meter);
+        const meter2 = el(doc, "span", "fut-depl");
+        meter2.title = t("msg.depletion", { n });
+        meter2.setAttribute("role", "img");
+        meter2.setAttribute("aria-label", meter2.title);
+        for (let i = 1; i <= 3; i++) meter2.append(el(doc, "i", i <= n ? "on" : ""));
+        box.append(meter2);
       }
     };
   }
   function toolLink(doc, text, href, title) {
-    const a = h3(doc, "a", "fut-msg-link", text);
+    const a = el(doc, "a", "fut-msg-link", text);
     a.href = href;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -15342,7 +17755,7 @@ td.spark-cell { width: 90px; }
     return a;
   }
   function apiButton(doc, key2, t) {
-    const b = h3(doc, "button", "fut-msg-link fut-api");
+    const b = el(doc, "button", "fut-msg-link fut-api");
     b.type = "button";
     b.title = `${t("msg.apiHint")}
 ${key2}`;
@@ -15387,7 +17800,7 @@ ${key2}`;
           const p = line.pill(label, m.result, [m.kind === "discovery" ? t("msg.discovery") : "", full, sizeName].filter(Boolean).join(" · "), OUTCOME_ICON[m.result] ?? "help");
           const sayKey = `msg.say.${m.result}`;
           const say = m.item ?? (t(sayKey) === sayKey ? "" : t(sayKey));
-          if (say) p.append(h3(doc, "span", "fut-say", say));
+          if (say) p.append(el(doc, "span", "fut-say", say));
         }
         if (sizeName) line.box.dataset.size = sizeName;
         if (m.size === 0 || m.size === 1) line.box.classList.add(`fut-rar-${m.size}`);
@@ -15415,10 +17828,10 @@ ${key2}`;
       }
       case "spy": {
         if (m.counter) {
-          const who = h3(doc, "span", "fut-say", `${m.sourceName || "?"} `);
+          const who = el(doc, "span", "fut-say", `${m.sourceName || "?"} `);
           if (m.sourceCoords) {
             const [g, s] = m.sourceCoords.split(":");
-            const a = h3(doc, "a", "fut-coords", `[${m.sourceCoords}]`);
+            const a = el(doc, "a", "fut-coords", `[${m.sourceCoords}]`);
             a.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
             who.append(a);
           }
@@ -15435,12 +17848,12 @@ ${key2}`;
         line.pill(t(`msg.${m.kind}`), m.kind === "return" ? "return" : `mission-${CARGO_MISSION[m.kind]}`, void 0, CARGO_ICON[m.kind]);
         if (m.from && m.to) {
           const place3 = (p) => {
-            const s = h3(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
+            const s = el(doc, "span", "fut-place", p.name ? `${p.name} ` : "");
             if (p.moon) s.prepend(icon(doc, "moon", 10, "fut-msg-moon"));
-            s.append(h3(doc, "span", "fut-coords", `[${p.coords}]`));
+            s.append(el(doc, "span", "fut-coords", `[${p.coords}]`));
             return s;
           };
-          const route = h3(doc, "span", "fut-route");
+          const route = el(doc, "span", "fut-route");
           const arrow = icon(doc, "next", 12, "fut-arrow");
           arrow.setAttribute("aria-label", "→");
           route.append(place3(m.from), arrow, place3(m.to));
@@ -15456,11 +17869,11 @@ ${key2}`;
       case "combat": {
         const p = line.pill(t(`msg.combat.${m.winner}`), m.winner === "won" ? "resource" : m.winner === "lost" ? "late" : "nothing", void 0, "blade");
         const role = t(m.attacker ? "msg.combat.asAttacker" : "msg.combat.asDefender");
-        p.append(h3(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
+        p.append(el(doc, "span", "fut-say", m.foe ? t("msg.combat.against", { role, foe: m.foe }) : role));
         const unitList = (u) => Object.entries(u).map(([id, n]) => `${n.toLocaleString(locale)} ${shipName(Number(id), o.ships, t)}`).join(", ");
         const row3 = (label, r, sign, title = "", plus = sign > 0 ? "+" : "") => {
-          const x = h3(doc, "div", "fut-cr-row");
-          const name = h3(doc, "span", "fut-cr-name", label);
+          const x = el(doc, "div", "fut-cr-row");
+          const name = el(doc, "span", "fut-cr-name", label);
           if (title) name.title = title;
           x.append(name);
           if (line.res(r, sign, plus, x)) line.body.append(x);
@@ -15471,13 +17884,13 @@ ${key2}`;
         if (plundered) row3(t(plundered > 0 ? "msg.combat.loot" : "msg.combat.raided"), m.loot, 1);
         row3(t("msg.combat.debris"), m.debris, 1, "", "");
         const foeLost = msu(unitsValue(m.foeLost));
-        if (foeLost) line.body.append(h3(doc, "span", "fut-cr-foe", `${t("msg.combat.foeLosses")} ${fmt(foeLost)} MSU`));
+        if (foeLost) line.body.append(el(doc, "span", "fut-cr-foe", `${t("msg.combat.foeLosses")} ${fmt(foeLost)} MSU`));
         const net = msu(m.loot) - msu(lostRes);
         line.value(net, t("msg.combat.netHint"));
         const val = line.box.querySelector(".fut-msg-val");
-        if (!net) val.replaceChildren(h3(doc, "b", "fut-zero", "0"), h3(doc, "small", "", "MSU"));
+        if (!net) val.replaceChildren(el(doc, "b", "fut-zero", "0"), el(doc, "small", "", "MSU"));
         const debrisMsu = msu(m.debris);
-        if (debrisMsu) val.append(h3(doc, "small", "fut-cr-with", t("msg.combat.withDebris", { v: `${net + debrisMsu < 0 ? "−" : ""}${fmt(Math.abs(net + debrisMsu))}` })));
+        if (debrisMsu) val.append(el(doc, "small", "fut-cr-with", t("msg.combat.withDebris", { v: `${net + debrisMsu < 0 ? "−" : ""}${fmt(Math.abs(net + debrisMsu))}` })));
         if (m.apiKey) {
           line.api(m.apiKey);
           line.link(t("msg.combat.converter"), converterLink(m.apiKey, o.spy?.lang || locale), t("msg.combat.converterHint"));
@@ -15487,16 +17900,16 @@ ${key2}`;
     }
   }
   function shareControl(doc, store, t, locale, id, whole, pct, now) {
-    const wrap = h3(doc, "label", "fut-share");
+    const wrap = el(doc, "label", "fut-share");
     wrap.title = t("msg.shareHint");
-    const input = h3(doc, "input");
+    const input = el(doc, "input");
     input.type = "text";
     input.inputMode = "numeric";
     input.maxLength = 3;
     input.className = "fut-share-in";
     input.setAttribute("aria-label", t("msg.share"));
     input.value = String(pct);
-    const part = h3(doc, "span", "fut-share-v");
+    const part = el(doc, "span", "fut-share-v");
     const show3 = (p) => {
       part.textContent = p < 100 ? t("msg.sharePart", { v: formatUnits(whole * p / 100, locale) }) : "";
       wrap.classList.toggle("on", p < 100);
@@ -15511,7 +17924,7 @@ ${key2}`;
       show3(p);
     });
     wrap.addEventListener("click", (e) => e.stopPropagation());
-    wrap.append(h3(doc, "span", "", t("msg.share")), input, h3(doc, "span", "", "%"), part);
+    wrap.append(el(doc, "span", "", t("msg.share")), input, el(doc, "span", "", "%"), part);
     show3(pct);
     return wrap;
   }
@@ -15558,7 +17971,7 @@ ${key2}`;
       const b = d.querySelector(".msgApiKeyBtn, .icon_apikey");
       const key2 = b ? apiKeyOf(b) : null;
       if (!key2?.startsWith("cr-")) continue;
-      const acts = h3(doc, "div", "fut-msg-acts fut-detail-acts");
+      const acts = el(doc, "div", "fut-msg-acts fut-detail-acts");
       acts.append(apiButton(doc, key2, t), toolLink(doc, t("msg.combat.converter"), converterLink(key2, lang), t("msg.combat.converterHint")));
       const at = d.querySelector(".footerHolder message-footer-actions");
       if (at) at.after(acts);
@@ -15609,7 +18022,7 @@ ${key2}`;
         if (box.dataset.size) box.title = box.dataset.size;
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
         const combat = parsed.kind === "combat";
-        const more = h3(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
+        const more = el(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
         more.type = "button";
         more.append(icon(doc, "chevron", 11));
         const sync = () => {
@@ -15728,7 +18141,7 @@ ${key2}`;
   function watchMessages(o) {
     const { doc } = o;
     if (!doc.getElementById("fut-msg-style")) {
-      const style = h3(doc, "style");
+      const style = el(doc, "style");
       style.id = "fut-msg-style";
       style.textContent = MESSAGES_CSS;
       doc.head.append(style);
@@ -15804,69 +18217,24 @@ ${key2}`;
     store.set("planetMenu.cardParts", s.cardParts ?? CARD_PARTS);
   }
 
-  // src/modules/fleet/icons.ts
-  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-  var ICONS = {
-    // Resource symbols: one source for every place that shows them (core/res-icons).
-    ...RES_PATHS,
-    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
-    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
-    // A crate on its way: three faces in three tones, a solid arrow.
-    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
-    // Ships settling on a world: half a planet, an arrow coming down onto it.
-    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
-    // Many bodies into one: the collection of the expeditions on the main moon.
-    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
-    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
-    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
-    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
-    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
-    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
-    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
-    // Skip ahead: two arrowheads into a bar.
-    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
-    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
-    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
-    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
-    // Espionage: an eye, the pupil in the second tone.
-    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
-    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
-    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
-    // A gem: a lighter crown over a solid point.
-    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
-    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
-    // Totals: the sum of the three (a sigma).
-    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
-    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
-    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
-    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
-    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
-    // Eraser: clears the fields.
-    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
-    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
-  };
-  function iconSvg(name, size = 20) {
-    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
-  }
-
   // src/engines/planner.ts
   var PLAN_KEY = "planner";
   var isResearch = (id) => id > 100 && id < 200;
-  function addToPlan(plan, bodyId, items) {
+  function addToPlan(plan2, bodyId, items) {
     const key2 = String(bodyId);
-    const list = [...plan[key2] ?? []];
+    const list = [...plan2[key2] ?? []];
     for (const item of items) {
       const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
       if (same >= 0) list[same] = item;
       else list.push(item);
     }
     list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
-    return { ...plan, [key2]: list };
+    return { ...plan2, [key2]: list };
   }
-  function copyPlan(plan, from, to, o) {
-    if (from === to) return { plan, added: 0 };
-    const there = plan[String(to)] ?? [];
-    const items = (plan[String(from)] ?? []).filter((item, index) => {
+  function copyPlan(plan2, from, to, o) {
+    if (from === to) return { plan: plan2, added: 0 };
+    const there = plan2[String(to)] ?? [];
+    const items = (plan2[String(from)] ?? []).filter((item, index) => {
       if (o.only?.size && !o.only.has(index)) return false;
       if (isResearch(item.id)) return false;
       if (item.id > 1e4 && !o.sameSpecies) return false;
@@ -15874,26 +18242,26 @@ ${key2}`;
       if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
       return !there.some((x) => x.id === item.id && x.level === item.level);
     });
-    if (!items.length) return { plan, added: 0 };
-    return { plan: addToPlan(plan, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
+    if (!items.length) return { plan: plan2, added: 0 };
+    return { plan: addToPlan(plan2, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
   }
-  function removeFromPlan(plan, bodyId, index) {
+  function removeFromPlan(plan2, bodyId, index) {
     const key2 = String(bodyId);
-    const list = (plan[key2] ?? []).filter((_, i) => i !== index);
-    const next = { ...plan };
+    const list = (plan2[key2] ?? []).filter((_, i) => i !== index);
+    const next = { ...plan2 };
     if (list.length) next[key2] = list;
     else delete next[key2];
     return next;
   }
-  function clearBody(plan, bodyId) {
-    const next = { ...plan };
+  function clearBody(plan2, bodyId) {
+    const next = { ...plan2 };
     delete next[String(bodyId)];
     return next;
   }
-  function prune(plan, bodyId, levels2) {
+  function prune(plan2, bodyId, levels2) {
     let changed = false;
     const next = {};
-    for (const [key2, list] of Object.entries(plan)) {
+    for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
         const here = key2 === String(bodyId) || isResearch(item.id);
@@ -15906,13 +18274,13 @@ ${key2}`;
       });
       if (kept.length) next[key2] = kept;
     }
-    return { plan: changed ? next : plan, changed };
+    return { plan: changed ? next : plan2, changed };
   }
   function planTotal(items) {
     return items.reduce((sum, item) => addCost(sum, item.cost), { ...ZERO_COST });
   }
-  function planCount(plan) {
-    return Object.values(plan).reduce((n, list) => n + list.length, 0);
+  function planCount(plan2) {
+    return Object.values(plan2).reduce((n, list) => n + list.length, 0);
   }
   function planMissing(items, have) {
     return missing(planTotal(items), have);
@@ -15941,8 +18309,8 @@ ${key2}`;
   function planLineText(l, t, locale) {
     return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
   }
-  function inPlan(plan, bodyId, id, level2) {
-    return (plan[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
+  function inPlan(plan2, bodyId, id, level2) {
+    return (plan2[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
   }
   var SENT_KEY = "plan.sent";
   function pendingFor(list, target, seenAt2) {
@@ -15965,16 +18333,16 @@ ${key2}`;
     if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
     return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
   }
-  function prunePending(list, plan, seenAtOf) {
-    return list.filter((s) => (plan[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
+  function prunePending(list, plan2, seenAtOf) {
+    return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
   }
   var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan, queues) {
+  function pruneByQueues(plan2, queues) {
     let changed = false;
     const started = [];
     for (const [body, items] of Object.entries(queues)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
     const next = {};
-    for (const [key2, list] of Object.entries(plan)) {
+    for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
         const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
@@ -15983,14 +18351,14 @@ ${key2}`;
       });
       if (kept.length) next[key2] = kept;
     }
-    return { plan: changed ? next : plan, changed };
+    return { plan: changed ? next : plan2, changed };
   }
-  function startBuild(plan, bodyId, id, o) {
+  function startBuild(plan2, bodyId, id, o) {
     const key2 = String(bodyId);
     let changed = false;
     const removed = [];
     const next = {};
-    for (const [k, list] of Object.entries(plan)) {
+    for (const [k, list] of Object.entries(plan2)) {
       let left = o.amount ?? 0;
       const kept = [];
       for (const item of list) {
@@ -16019,11 +18387,11 @@ ${key2}`;
       }
       if (kept.length) next[k] = kept;
     }
-    return { plan: changed ? next : plan, changed, removed };
+    return { plan: changed ? next : plan2, changed, removed };
   }
-  function groupByTech(plan, haveOf) {
+  function groupByTech(plan2, haveOf) {
     const groups = /* @__PURE__ */ new Map();
-    for (const [key2, items] of Object.entries(plan)) {
+    for (const [key2, items] of Object.entries(plan2)) {
       const bodyId = Number(key2);
       const have = haveOf(bodyId);
       let spent = { ...ZERO_COST };
@@ -16048,8 +18416,8 @@ ${key2}`;
     }
     return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
   }
-  function accountGap(plan, account) {
-    const total2 = Object.values(plan).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
+  function accountGap(plan2, account) {
+    const total2 = Object.values(plan2).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
     return { total: total2, missing: account ? missing(total2, account) : null };
   }
   var QUEUED_KEY = "plan.queued";
@@ -16091,7 +18459,7 @@ ${key2}`;
   function releaseQueued(queued2, o) {
     let changed = false;
     const next = {};
-    const running = (key2, kind, at) => {
+    const running2 = (key2, kind, at) => {
       const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
       return lists.flat().filter((r) => r.kind === kind && r.end > at);
     };
@@ -16101,7 +18469,7 @@ ${key2}`;
         if (built !== void 0 && built >= q2.level) return changed = true, false;
         const snap = o.queues;
         if (!snap || snap.at <= q2.queuedAt) return true;
-        const now = running(key2, q2.kind, snap.at);
+        const now = running2(key2, q2.kind, snap.at);
         if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
         return true;
       });
@@ -16109,8 +18477,8 @@ ${key2}`;
     }
     return { queued: changed ? next : queued2, changed };
   }
-  function withQueued(plan, queued2) {
-    const out = { ...plan };
+  function withQueued(plan2, queued2) {
+    const out = { ...plan2 };
     for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
     return out;
   }
@@ -16220,7 +18588,7 @@ ${key2}`;
     const missing2 = entries.filter((e) => e.planetId && !known.has(e.planetId) || e.moonId && !known.has(e.moonId));
     const planets = rows.filter((r) => r.type === "planet");
     const minHours = (r) => {
-      const hours = KEYS3.map((k) => r.hoursToFull[k]).filter((h8) => h8 !== null);
+      const hours = KEYS3.map((k) => r.hoursToFull[k]).filter((h5) => h5 !== null);
       return hours.length ? Math.min(...hours) : null;
     };
     const full = planets.filter((r) => minHours(r) === 0 || r.fill !== null && KEYS3.some((k) => r.fill[k] >= 0.9));
@@ -16599,11 +18967,11 @@ ${key2}`;
   // src/modules/fleet/style.ts
   var TONED = Object.keys(MISSION_TONES).map((k) => `.fut-fact[data-mode="${k}"]`).join(", ");
   var FLEET_CSS = `
-.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcaret, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
+.fut-fbar, .fut-fhelp, .fut-fmenu, .fut-frow, .fut-facts, .fut-fact, .fut-fsecond, .fut-fskip, #fleet1, .fut-mainship, .fut-finv, .fut-fedit, .fut-ftool, .fut-frules, .fut-fread, .fut-fask, .fut-fask-q, .fut-fask-b, .fut-finfo, .fut-fsend, .fut-fdest, .fut-fres, .fut-fin, .fut-fpick, .fut-fseg, .fut-fresin, .fut-fchips, .fut-fclear, .fut-fall, .fut-fcap, .fut-fexpwarn, .fut-fcargo, .fut-fcl, .fut-fcollect, .fut-fmhead, .fut-fmsub, .fut-fmain { ${WINDOW_TOKENS_NO_LINES} }
 .fut-fbar, .fut-fmenu {
   ${PAGE_TOKENS} --line: var(--line-strong); --line-soft: ${themed("line-soft")};
   --tile: var(--surface); --tile-hi: var(--hover); --tile-line: var(--line-strong); --ico: var(--txt); --ico-hi: var(--hi);
-  --track: ${themed("faint")}; --knob-on: var(--on-accent); --on-line: var(--accent-line); --on-bg: var(--accent-soft); --field: var(--bg);
+  --track: ${themed("faint")}; --knob-on: var(--on-accent); --field: var(--bg);
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
 }
 .fut-fbar {
@@ -16804,7 +19172,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 
 @media (pointer: coarse) {
   .fut-fact { height: 52px; }
-  .fut-fcaret { width: 30px; height: 46px; }
   .fut-fact kbd { display: none; }
   .fut-fact:has(kbd) .ico { margin: 0; }
   .fut-ftool { min-width: 44px; height: 44px; }
@@ -16889,7 +19256,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 }
 .fut-fbtop { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
 .fut-fsaved { color: var(--ok); font-size: 11px; }
-.fut-moon-ico { margin-right: 4px; vertical-align: -1px; color: var(--muted); }
 .fut-fback { display: inline-flex; align-items: center; gap: 6px; }
 .fut-fbtn {
   height: 28px; padding: 0 12px; border-radius: calc(7px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface);
@@ -16926,7 +19292,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
   height: 26px; padding: 0 6px; border-radius: calc(6px * var(--fut-t-round, 1)); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 12px ${themed("body")};
 }
 .fut-ffield input:focus, .fut-ffield select:focus { outline: none; border-color: var(--accent); }
-.fut-fcheck { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; align-self: end; min-height: 26px; }
 .fut-freserve { margin-top: 6px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .fut-freserve[open] { padding-bottom: 10px; }
 .fut-frulebody { padding: 0 12px; }
@@ -17018,9 +19383,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
     else list.prepend(li);
     return value;
   }
-  function set(el9, text, color) {
-    if (el9.textContent !== text) el9.textContent = text;
-    el9.style.color = color;
+  function set(el4, text, color) {
+    if (el4.textContent !== text) el4.textContent = text;
+    el4.style.color = color;
   }
   function drawAcs(doc, t, locale, now) {
     const list = doc.querySelector("#fleet2 #fleetBriefingPart1");
@@ -17049,316 +19414,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
     for (const tick of doc.querySelectorAll(".OGameClock, #fleet2 #fleetBriefingPart1")) observer.observe(tick, { childList: true, characterData: true, subtree: true });
     for (const type of ["click", "change", "keyup"]) fleet2.addEventListener(type, () => win2.setTimeout(draw, 0));
     draw();
-  }
-
-  // src/core/viewport.ts
-  var ZOOMED_OUT = 0.95;
-  var PHONE_TEXT = 1.15;
-  function placeOnViewport(el9, vv, fit) {
-    const s = vv.scale || 1;
-    if (fit === "bottom") {
-      Object.assign(el9.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
-      return;
-    }
-    if (fit === "top") {
-      Object.assign(el9.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
-      return;
-    }
-    if (s >= ZOOMED_OUT) {
-      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el9.style[p] = "";
-      return;
-    }
-    Object.assign(el9.style, {
-      inset: "auto",
-      left: `${vv.offsetLeft}px`,
-      top: `${vv.offsetTop}px`,
-      width: `${vv.width * s / PHONE_TEXT}px`,
-      height: `${vv.height * s / PHONE_TEXT}px`,
-      transformOrigin: "0 0",
-      transform: `scale(${PHONE_TEXT / s})`
-    });
-  }
-  function followViewport(doc, el9, fit) {
-    const vv = doc.defaultView?.visualViewport;
-    if (!vv) {
-      if (fit === "bottom") Object.assign(el9.style, { top: "auto", bottom: "0", width: "100%" });
-      if (fit === "top") Object.assign(el9.style, { top: "0", bottom: "auto", width: "100%" });
-      return;
-    }
-    const place3 = () => {
-      if (!el9.isConnected) {
-        vv.removeEventListener("resize", place3);
-        vv.removeEventListener("scroll", place3);
-        return;
-      }
-      placeOnViewport(el9, vv, fit);
-    };
-    placeOnViewport(el9, vv, fit);
-    vv.addEventListener("resize", place3);
-    vv.addEventListener("scroll", place3);
-  }
-  function revealActiveTabs(root) {
-    for (const strip of root.querySelectorAll(".tabs")) {
-      if (strip.scrollWidth <= strip.clientWidth) continue;
-      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
-      if (!tab2) continue;
-      const s = strip.getBoundingClientRect();
-      const r = tab2.getBoundingClientRect();
-      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
-      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
-      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
-    }
-  }
-
-  // src/core/tour.ts
-  var TOUR_ID = "fut-tour";
-  var Z = 1000010;
-  var PAD = 6;
-  var GAP = 14;
-  var CARD_CSS = `
-:host { all: initial; ${WINDOW_TOKENS} }
-* { box-sizing: border-box; }
-.card {
-  position: fixed; padding: 14px 16px 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
-  box-shadow: 0 10px 30px ${tint("shade", 60)};
-  font: 13px/1.45 var(--body); color: var(--text-2); text-align: left;
-  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -moz-text-size-adjust: none;
-  animation: fut-card-in 180ms var(--ease-out);
-}
-.card.docked { max-width: none; border-radius: 0; transform-origin: 0 0; animation: none; }
-@keyframes fut-card-in { from { opacity: 0; transform: translateY(4px); } }
-h3 { margin: 0; font: var(--fut-t-display-weight, 600) 16px/1.25 var(--display); color: var(--text); }
-p { margin: 6px 0 0; }
-.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.b { height: 30px; padding: 0 14px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); font: var(--fut-t-display-weight, 600) 13px var(--display); cursor: pointer; transition: transform 140ms var(--ease-out); }
-.ghost { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
-@media (hover: hover) and (pointer: fine) { .ghost:hover { box-shadow: inset 0 0 0 1px var(--line-hover); color: var(--text); } }
-.quiet { margin-right: auto; padding: 0 4px; background: none; color: var(--muted); font-weight: 400; }
-@media (hover: hover) and (pointer: fine) { .quiet:hover { color: var(--text); } }
-.primary { background: var(--accent); color: var(--on-accent); }
-@media (hover: hover) and (pointer: fine) { .primary:hover { background: var(--accent-hi); } }
-.b:active { transform: scale(0.97); }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (pointer: coarse) { .b { height: 40px; padding: 0 16px; } }
-@media (prefers-reduced-motion: reduce) { .card { animation: none; } .b:active { transform: none; } }
-`;
-  var CSS5 = `${CARD_CSS}
-.veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-.shield { position: fixed; z-index: ${Z}; }
-.ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
-.veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
-.card { z-index: ${Z + 2}; width: 340px; max-width: calc(100vw - 24px); }
-.card.docked.at-bottom { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-.arrow { position: absolute; width: 12px; height: 12px; background: var(--accent); transform: rotate(45deg); }
-.card[data-side="below"] .arrow { top: -6px; }
-.card[data-side="above"] .arrow { bottom: -6px; }
-.card[data-side="right"] .arrow { left: -6px; }
-.card[data-side="left"] .arrow { right: -6px; }
-.card.docked .arrow, .card[data-side="center"] .arrow { display: none; }
-.top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 20px; }
-.track { display: flex; gap: 2px; flex: 1; }
-.track i { flex: 1; max-width: 22px; height: 6px; background: var(--line-strong); }
-.track i.done { background: var(--faint); }
-.track i.on { background: var(--accent); }
-.count { font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -4px -6px -4px auto; padding: 0;
-  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--muted); cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .x:hover { color: var(--text); background: var(--band-2); } }
-@media (pointer: coarse) { .x { width: 40px; height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .veil, .shield, .ring { transition: none; } }
-`;
-  var el4 = (doc, tag, cls = "", text = "") => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
-  function shown2(node) {
-    if (!node || !node.isConnected || node.closest("[hidden]")) return false;
-    return typeof node.checkVisibility === "function" ? node.checkVisibility() : true;
-  }
-  var ending = null;
-  var tourOpen = (doc) => !!doc.getElementById(TOUR_ID);
-  function endTour() {
-    ending?.();
-  }
-  var liveSteps = (doc, steps) => steps.filter((s) => !s.at || shown2(s.at(doc)));
-  function startTour(doc, steps, labels2, onEnd) {
-    endTour();
-    const live = liveSteps(doc, steps);
-    if (!live.length) {
-      onEnd?.(false);
-      return;
-    }
-    const win2 = doc.defaultView;
-    const host = el4(doc, "div");
-    host.id = TOUR_ID;
-    const root = host.attachShadow({ mode: "open" });
-    const style = el4(doc, "style");
-    style.textContent = CSS5;
-    const [v0, v1, v2, v3] = [0, 1, 2, 3].map(() => el4(doc, "div", "veil"));
-    const veils = [v0, v1, v2, v3];
-    const shield = el4(doc, "div", "shield");
-    const ring2 = el4(doc, "div", "ring");
-    const card = el4(doc, "div", "card");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    card.setAttribute("aria-labelledby", "fut-tour-title");
-    root.append(style, ...veils, shield, ring2, card);
-    doc.body.append(host);
-    let i = 0;
-    let target = null;
-    let frame = 0;
-    const place3 = () => {
-      frame = 0;
-      if (!host.isConnected) return;
-      const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
-      const vh = win2?.innerHeight || 768;
-      const vv = win2?.visualViewport;
-      const zoomed = !!vv && vv.scale < ZOOMED_OUT;
-      if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
-      const r = target?.getBoundingClientRect();
-      const box = (v, l, t, w, h8) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h8)}px` });
-      if (!r) {
-        box(v0, 0, 0, vw, vh);
-        for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
-        ring2.style.display = shield.style.display = "none";
-      } else {
-        const x = r.left - PAD;
-        const y = r.top - PAD;
-        const w = r.width + PAD * 2;
-        const h8 = r.height + PAD * 2;
-        box(v0, 0, 0, vw, y);
-        box(v1, 0, y + h8, vw, vh - y - h8);
-        box(v2, 0, y, x, h8);
-        box(v3, x + w, y, vw - x - w, h8);
-        ring2.style.display = shield.style.display = "";
-        box(ring2, x, y, w, h8);
-        box(shield, x, y, w, h8);
-      }
-      card.removeAttribute("style");
-      if (zoomed && vv) {
-        const low = !!r && r.top + r.height / 2 > vv.offsetTop + vv.height / 2;
-        card.className = `card docked ${low ? "at-top" : "at-bottom"}`;
-        card.dataset.side = "docked";
-        placeOnViewport(card, vv, low ? "top" : "bottom");
-        return;
-      }
-      card.className = "card";
-      const cw = Math.min(340, vw - 24);
-      card.style.width = `${cw}px`;
-      const ch = card.offsetHeight || 180;
-      const arrow = card.querySelector(".arrow");
-      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-      if (!r) {
-        card.dataset.side = "center";
-        Object.assign(card.style, { left: `${(vw - cw) / 2}px`, top: `${Math.max(12, (vh - ch) / 2)}px` });
-        return;
-      }
-      const room = { below: vh - (r.bottom + PAD), above: r.top - PAD, right: vw - (r.right + PAD), left: r.left - PAD };
-      const side = room.below >= ch + GAP ? "below" : room.above >= ch + GAP ? "above" : room.right >= cw + GAP ? "right" : room.left >= cw + GAP ? "left" : room.below >= room.above ? "below" : "above";
-      card.dataset.side = side;
-      let left;
-      let top;
-      if (side === "below" || side === "above") {
-        left = clamp(r.left + r.width / 2 - cw / 2, 12, vw - cw - 12);
-        top = clamp(side === "below" ? r.bottom + PAD + GAP : r.top - PAD - GAP - ch, 8, vh - ch - 8);
-        if (arrow) arrow.style.left = `${clamp(r.left + r.width / 2 - left - 6, 12, cw - 24)}px`;
-      } else {
-        top = clamp(r.top + r.height / 2 - ch / 2, 12, vh - ch - 12);
-        left = side === "right" ? r.right + PAD + GAP : r.left - PAD - GAP - cw;
-        if (arrow) arrow.style.top = `${clamp(r.top + r.height / 2 - top - 6, 12, ch - 24)}px`;
-      }
-      Object.assign(card.style, { left: `${left}px`, top: `${top}px` });
-    };
-    const replace = () => {
-      if (frame) return;
-      if (win2?.requestAnimationFrame) frame = win2.requestAnimationFrame(place3);
-      else place3();
-    };
-    const finish2 = (done) => {
-      ending = null;
-      host.remove();
-      win2?.removeEventListener("keydown", onKey, true);
-      win2?.removeEventListener("scroll", replace, true);
-      win2?.removeEventListener("resize", replace);
-      win2?.visualViewport?.removeEventListener("resize", replace);
-      win2?.visualViewport?.removeEventListener("scroll", replace);
-      onEnd?.(done);
-    };
-    ending = () => finish2(false);
-    const button3 = (cls, text, onClick) => {
-      const b = el4(doc, "button", cls, text);
-      b.type = "button";
-      b.addEventListener("click", onClick);
-      return b;
-    };
-    const show3 = (n) => {
-      i = n;
-      const step = live[i];
-      target = step.at?.(doc) ?? null;
-      if (target && !shown2(target)) target = null;
-      if (target) {
-        const r = target.getBoundingClientRect();
-        const vv = win2?.visualViewport;
-        const topEdge = vv ? vv.offsetTop : 0;
-        const bottomEdge = vv ? vv.offsetTop + vv.height : win2?.innerHeight ?? 768;
-        if (r.top < topEdge || r.bottom > bottomEdge) target.scrollIntoView?.({ block: "center", inline: "nearest" });
-      }
-      const last2 = i === live.length - 1;
-      const top = el4(doc, "div", "top");
-      if (live.length > 1) {
-        const track = el4(doc, "span", "track");
-        track.setAttribute("aria-hidden", "true");
-        live.forEach((_, k) => track.append(el4(doc, "i", k < i ? "done" : k === i ? "on" : "")));
-        top.append(track, el4(doc, "span", "count", labels2.count(i + 1, live.length)));
-      }
-      const x = button3("x", "", () => finish2(false));
-      x.setAttribute("aria-label", labels2.close);
-      x.title = labels2.close;
-      x.append(icon(doc, "close", 16));
-      top.append(x);
-      const title = el4(doc, "h3", "", step.title);
-      title.id = "fut-tour-title";
-      if (live.length === 1) top.prepend(title);
-      const acts = el4(doc, "div", "acts");
-      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show3(i - 1)));
-      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
-      acts.append(next);
-      card.replaceChildren(el4(doc, "i", "arrow"), top, ...live.length === 1 ? [] : [title], ...step.text.split("\n").map((p) => el4(doc, "p", "", p)), acts);
-      place3();
-      replace();
-      next.focus({ preventScroll: true });
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") finish2(false);
-      else if (e.key === "ArrowRight") {
-        if (i < live.length - 1) show3(i + 1);
-      } else if (e.key === "ArrowLeft") {
-        if (i > 0) show3(i - 1);
-      } else return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    win2?.addEventListener("keydown", onKey, true);
-    win2?.addEventListener("scroll", replace, true);
-    win2?.addEventListener("resize", replace);
-    win2?.visualViewport?.addEventListener("resize", replace);
-    win2?.visualViewport?.addEventListener("scroll", replace);
-    show3(0);
-  }
-  function helpButton(doc, label, onClick, cls = "close help") {
-    const b = el4(doc, "button", cls);
-    b.type = "button";
-    b.title = label;
-    b.setAttribute("aria-label", label);
-    b.append(icon(doc, "help", 16));
-    b.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onClick();
-    });
-    return b;
   }
 
   // src/modules/shortcuts/index.ts
@@ -17486,6 +19541,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     return svg2;
   }
   var TOUCH_ID = "fut-touchbar";
+  var TOUCH_NOTE = "fut-tnote";
   var SEND = { fleet1: "#continueToFleet2", fleet2: "#sendFleet" };
   function touchWanted(doc, store) {
     const mode = store.get(TOUCH_KEY, "auto");
@@ -17530,24 +19586,24 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} .send:active { background: var(--accent-hi); color: var(--on-accent); }
 #${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
 .fut-touch-pad { height: 72px; }
-#${TOUCH_ID} .note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint("shade", 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${TOUCH_ID} .note .q { flex: 1 1 200px; }
-#${TOUCH_ID} .note .q b, #${TOUCH_ID} .note .q .l { display: block; }
-#${TOUCH_ID} .note .q .l { font-weight: 400; color: var(--text-2); }
-#${TOUCH_ID} .note button { width: auto; height: 38px; padding: 0 16px; }
-#${TOUCH_ID} .note button.yes { background: var(--accent); color: var(--on-accent); }
+#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
+#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
+#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
 `;
   var notes = /* @__PURE__ */ new WeakMap();
   function setTouchNote(doc, node) {
-    doc.getElementById(TOUCH_ID)?.querySelector(":scope > .note")?.remove();
+    doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
     if (!node) {
       notes.delete(doc);
       return !!doc.getElementById(TOUCH_ID);
     }
     const bar = doc.getElementById(TOUCH_ID);
     if (!bar) return false;
-    node.classList.add("note");
+    node.classList.add(TOUCH_NOTE);
     notes.set(doc, node);
     bar.append(node);
     return true;
@@ -17680,12 +19736,6 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
 
   // src/modules/fleet/common.ts
-  function el5(doc, tag, className = "", text) {
-    const node = doc.createElement(tag);
-    if (className) node.className = className;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function loadProfiles(store) {
     return store.get(PROFILES_KEY, {});
   }
@@ -17693,7 +19743,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return settingsFrom(store.get(SETTINGS_KEY, {}));
   }
   function button(doc, text, onClick, cls = "", title = "") {
-    const b = el5(doc, "button", `fut-fbtn ${cls}`.trim(), text);
+    const b = el(doc, "button", `fut-fbtn ${cls}`.trim(), text);
     b.type = "button";
     if (title) b.title = title;
     b.addEventListener("click", (e) => {
@@ -17727,9 +19777,9 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 
   // src/modules/fleet/rules.ts
   function numberField(doc, label, value, placeholder = "", locale) {
-    const wrap = el5(doc, "label", "fut-ffield");
-    wrap.append(el5(doc, "span", "", label));
-    const input = el5(doc, "input");
+    const wrap = el(doc, "label", "fut-ffield");
+    wrap.append(el(doc, "span", "", label));
+    const input = el(doc, "input");
     input.type = "text";
     input.inputMode = "numeric";
     input.placeholder = placeholder;
@@ -17740,11 +19790,11 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return [wrap, input];
   }
   function selectField(doc, label, options, value) {
-    const wrap = el5(doc, "label", "fut-ffield");
-    wrap.append(el5(doc, "span", "", label));
-    const sel = el5(doc, "select");
+    const wrap = el(doc, "label", "fut-ffield");
+    wrap.append(el(doc, "span", "", label));
+    const sel = el(doc, "select");
     for (const [v, text] of options) {
-      const opt = el5(doc, "option", "", text);
+      const opt = el(doc, "option", "", text);
       opt.value = v;
       opt.selected = v === value;
       sel.append(opt);
@@ -17759,14 +19809,14 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return `${b.name} [${b.coords}]${b.moonId === id ? ` · ${o.t("fleet.typeMoon")}` : ""}`;
   }
   function shipFields(o, ships) {
-    const grid2 = el5(o.doc, "div", "fut-fgrid");
+    const grid2 = el(o.doc, "div", "fut-fgrid");
     const inputs = [];
     for (const [id, name] of shipNames(o)) {
       const [wrap, input] = numberField(o.doc, name, ships[id] ?? null, "0", o.locale);
       grid2.append(wrap);
       inputs.push([id, input]);
     }
-    if (!inputs.length) grid2.append(el5(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
+    if (!inputs.length) grid2.append(el(o.doc, "span", "fut-fnote", o.t("fleet.noShips")));
     return {
       el: grid2,
       read: () => {
@@ -17780,7 +19830,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     };
   }
   function resourceFields(o, res) {
-    const grid2 = el5(o.doc, "div", "fut-fgrid");
+    const grid2 = el(o.doc, "div", "fut-fgrid");
     const inputs = ["metal", "crystal", "deuterium"].map((k) => {
       const [wrap, input] = numberField(o.doc, o.t(`res.${k}`), res[k] || null, "0", o.locale);
       grid2.append(wrap);
@@ -17795,7 +19845,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       }
     };
   }
-  function shortName(o, id) {
+  function shortName2(o, id) {
     const b = o.bodies.find((x) => x.planetId === id || x.moonId === id);
     return b ? `${b.name}${b.moonId === id ? " ☾" : ""}` : String(id);
   }
@@ -17840,7 +19890,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const profiles = loadProfiles(o.store);
     const settings = loadSettings(o.store);
     const key2 = SWITCH[section3];
-    const badge = el5(doc, "span", "fut-fbadge");
+    const badge = el(doc, "span", "fut-fbadge");
     if (sectionEmpty(profileFor(profiles, o.bodyId), section3)) {
       badge.classList.add("empty");
       badge.textContent = t("fleet.rule.empty");
@@ -17850,7 +19900,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     badge.classList.add(on ? "on" : "off");
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
     const same = sameSection(profiles, o.bodyId, ids, section3);
-    const names = same.map((id) => shortName(o, id));
+    const names = same.map((id) => shortName2(o, id));
     const where = same.length ? t("fleet.rule.alsoOn", { list: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") }) : t("fleet.rule.onlyHere");
     badge.textContent = on ? where : `${t("fleet.rule.offAll")} · ${where}`;
     badge.title = same.length ? `${t("fleet.rule.sameTitle")}
@@ -17860,14 +19910,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function ruleBox(o, section3, hint, fields, picker) {
     const { doc, t } = o;
     const title = ruleName(t, section3);
-    const box = el5(doc, "details", "fut-freserve");
+    const box = el(doc, "details", "fut-freserve");
     box.dataset.section = section3;
     box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
-    const head = el5(doc, "summary", "fut-frulehead");
-    const mark = el5(doc, "span", "fut-fruleico");
-    mark.innerHTML = iconSvg(section3, 18);
-    const inner = el5(doc, "div", "fut-frulebody");
-    const copy = el5(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
+    const head = el(doc, "summary", "fut-frulehead");
+    const mark2 = el(doc, "span", "fut-fruleico");
+    mark2.innerHTML = iconSvg(section3, 18);
+    const inner = el(doc, "div", "fut-frulebody");
+    const copy = el(doc, "button", "fut-fbtn fut-fcopyopen", t("fleet.copyTo"));
     copy.type = "button";
     copy.setAttribute("aria-expanded", "false");
     copy.setAttribute("aria-label", `${t("fleet.copyTo")} ${title}`);
@@ -17890,35 +19940,35 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       p.scrollIntoView?.({ block: "nearest" });
       if (e.detail === 0) p.querySelector("button")?.focus();
     });
-    head.append(iconEl(doc), mark, el5(doc, "h5", "", title), ruleBadge(o, section3), copy);
-    inner.append(el5(doc, "p", "fut-fnote", hint), ...fields);
+    head.append(iconEl(doc), mark2, el(doc, "h5", "", title), ruleBadge(o, section3), copy);
+    inner.append(el(doc, "p", "fut-fnote", hint), ...fields);
     box.append(head, inner);
     return box;
   }
   function iconEl(doc) {
-    const span = el5(doc, "span", "fold");
+    const span = el(doc, "span", "fold");
     span.innerHTML = iconSvg("caret", 14);
     return span;
   }
-  function statusOf(panel) {
-    return panel.closest(".fut-frules-panel")?.querySelector(".fut-fsaved") ?? null;
+  function statusOf(panel2) {
+    return panel2.closest(".fut-frules-panel")?.querySelector(".fut-fsaved") ?? null;
   }
   function reserveEditor(o, onSaved, kind = "reserves") {
     const { doc, t } = o;
     const profile = profileFor(loadProfiles(o.store), o.bodyId);
     const moon = isMoon(o.bodies, o.bodyId);
-    const panel = el5(doc, "div", "fut-feditor");
+    const panel2 = el(doc, "div", "fut-feditor");
     const keep = (read) => {
       function store2() {
         const all2 = loadProfiles(o.store);
         all2[String(o.bodyId)] = { ...profileFor(all2, o.bodyId), ...read() };
         o.store.set(PROFILES_KEY, all2);
       }
-      panel.addEventListener("change", (e) => {
+      panel2.addEventListener("change", (e) => {
         if (e.target.closest(".fut-fcopy")) return;
         store2();
         onSaved("");
-        statusOf(panel)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
+        statusOf(panel2)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
       });
       return store2;
     };
@@ -17932,12 +19982,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const res = resourceFields(o, profile.reserve.resources);
       const gate = moon ? shipFields(o, profile.gate) : null;
       const store2 = keep(() => ({ reserve: { ships: ships.read(), resources: res.read() }, ...gate ? { gate: gate.read() } : {} }));
-      panel.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships", store2)));
-      panel.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources", store2)));
-      if (gate) panel.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate", store2)));
-      return panel;
+      panel2.append(ruleBox(o, "ships", t("fleet.rule.shipsHint"), [ships.el], copyOf("ships", store2)));
+      panel2.append(ruleBox(o, "resources", t("fleet.rule.resourcesHint"), [res.el], copyOf("resources", store2)));
+      if (gate) panel2.append(ruleBox(o, "gate", t("fleet.rule.gateHint"), [gate.el], copyOf("gate", store2)));
+      return panel2;
     }
-    const saveGrid = el5(doc, "div", "fut-fgrid wide");
+    const saveGrid = el(doc, "div", "fut-fgrid wide");
     const travel = travelOffered(o.store);
     const saved = profile.save && liveFleetsave(profile.save, travel);
     const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
@@ -17954,7 +20004,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       [["1", t("fleet.typePlanet")], ["3", t("fleet.typeMoon")], ["2", t("fleet.typeDebris")]],
       String(saved?.type ?? 1)
     );
-    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h8) => [String(h8), t("fleet.save.hours", { n: h8 })]), String(saved?.hold ?? 0));
+    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h5) => [String(h5), t("fleet.save.hours", { n: h5 })]), String(saved?.hold ?? 0));
     const half = halfSpeedSteps(doc, getDispatcher());
     const [spdWrap, spdSel] = selectField(
       doc,
@@ -17966,7 +20016,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       ...b.planetId !== null ? [{ id: b.planetId, name: b.name, coords: b.coords, moon: false }] : [],
       ...b.moonId !== null ? [{ id: b.moonId, name: b.name, coords: b.coords, moon: true }] : []
     ]);
-    const pickWrap = el5(doc, "div", "fut-ffield fut-fpickto");
+    const pickWrap = el(doc, "div", "fut-ffield fut-fpickto");
     const drawPicker = () => {
       const g = parseAmount(gIn.value), sys = parseSystem(sIn.value), pos = parseAmount(pIn.value), moonPicked = typeSel.value === "3";
       const current3 = mine.find((b) => {
@@ -17992,7 +20042,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           drawPicker();
         }
       });
-      pickWrap.replaceChildren(el5(doc, "span", "", t("fleet.save.pickOwn")), picker);
+      pickWrap.replaceChildren(el(doc, "span", "", t("fleet.save.pickOwn")), picker);
     };
     const showFor = (mission) => {
       holdWrap.hidden = mission !== HOLD_MISSION;
@@ -18030,14 +20080,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     const box = ruleBox(o, "fleetsave", t("fleet.fleetsaveHint"), [
       saveGrid,
-      el5(doc, "h6", "", t("fleet.rule.saveShips")),
+      el(doc, "h6", "", t("fleet.rule.saveShips")),
       saveShips.el,
-      el5(doc, "h6", "", t("fleet.rule.saveResources")),
+      el(doc, "h6", "", t("fleet.rule.saveResources")),
       saveRes.el
     ], copyOf("fleetsave", store));
     box.open = true;
-    panel.append(box);
-    return panel;
+    panel2.append(box);
+    return panel2;
   }
   function copyPicker(o, section3, save, onCopy) {
     const { doc, t } = o;
@@ -18045,28 +20095,28 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const profiles = loadProfiles(o.store);
     const src = profileFor(profiles, o.bodyId);
     const empty = sectionEmpty(src, section3);
-    const box = el5(doc, "div", "fut-fcopy");
+    const box = el(doc, "div", "fut-fcopy");
     box.setAttribute("role", "group");
     const rule = ruleName(t, section3);
-    box.setAttribute("aria-label", t("fleet.copy.title", { rule, body: shortName(o, o.bodyId) }));
-    box.append(el5(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName(o, o.bodyId) })));
-    box.append(el5(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
-    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el5(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
+    box.setAttribute("aria-label", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) }));
+    box.append(el(doc, "h6", "", t("fleet.copy.title", { rule, body: shortName2(o, o.bodyId) })));
+    box.append(el(doc, "p", "fut-fcopysrc", empty ? t("fleet.copy.srcEmpty") : ruleText(o, src, o.bodyId, section3)));
+    if (section3 === "fleetsave" && src.save && (src.save.galaxy !== null || src.save.system !== null)) box.append(el(doc, "p", "fut-fnote warn", t("fleet.copy.saveWarn")));
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null && x !== o.bodyId);
     const same = new Set(sameSection(profiles, o.bodyId, ids, section3));
     const rows = [];
     const list = (moon) => {
-      const wrap = el5(doc, "div", "fut-fcopylist");
+      const wrap = el(doc, "div", "fut-fcopylist");
       for (const id of ids.filter((x) => isMoon(o.bodies, x) === moon)) {
         if (section3 === "gate" && !moon) continue;
         const p = profileFor(profiles, id);
         const isEmpty = sectionEmpty(p, section3);
-        const label = el5(doc, "label", "fut-fcopyrow");
-        const input = el5(doc, "input");
+        const label = el(doc, "label", "fut-fcopyrow");
+        const input = el(doc, "input");
         input.type = "checkbox";
-        const name = el5(doc, "span", "nm");
-        name.append(el5(doc, "b", "", shortName(o, id)), el5(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
-        const now = el5(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
+        const name = el(doc, "span", "nm");
+        name.append(el(doc, "b", "", shortName2(o, id)), el(doc, "small", "", o.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const now = el(doc, "span", `now${same.has(id) ? " same" : isEmpty ? " unset" : ""}`, same.has(id) ? t("fleet.copy.same") : ruleText(o, p, id, section3));
         now.title = ruleText(o, p, id, section3);
         label.append(input, name, now);
         wrap.append(label);
@@ -18076,7 +20126,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     const planets = list(false);
     const moons = list(true);
-    const go = el5(doc, "button", "fut-fbtn primary");
+    const go = el(doc, "button", "fut-fbtn primary");
     go.type = "button";
     const count2 = () => {
       const n = rows.filter((r) => r.input.checked).length;
@@ -18087,22 +20137,22 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       for (const r of rows) r.input.checked = which(r);
       count2();
     };
-    const quick = el5(doc, "div", "fut-fcopyquick");
+    const quick = el(doc, "div", "fut-fcopyquick");
     if (planets.childElementCount) quick.append(button(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
     if (moons.childElementCount) quick.append(button(doc, t("fleet.pickMoons"), () => pick((r) => r.moon)));
     if (!empty) quick.append(button(doc, t("fleet.copy.onlyEmpty"), () => pick((r) => r.empty)));
     quick.append(button(doc, t("fleet.pickNone"), () => pick(() => false)));
-    const scroll = el5(doc, "div", "fut-fcopyscroll");
-    if (planets.childElementCount) scroll.append(el5(doc, "h6", "", t("dash.planets")), planets);
-    if (moons.childElementCount) scroll.append(el5(doc, "h6", "", t("dash.moons")), moons);
+    const scroll = el(doc, "div", "fut-fcopyscroll");
+    if (planets.childElementCount) scroll.append(el(doc, "h6", "", t("dash.planets")), planets);
+    if (moons.childElementCount) scroll.append(el(doc, "h6", "", t("dash.moons")), moons);
     box.append(quick, scroll);
     box.addEventListener("change", count2);
     go.addEventListener("click", (e) => {
       e.preventDefault();
-      const chosen = rows.filter((r) => r.input.checked).map((r) => r.id);
-      if (chosen.length) onCopy(chosen);
+      const chosen2 = rows.filter((r) => r.input.checked).map((r) => r.id);
+      if (chosen2.length) onCopy(chosen2);
     });
-    const actions = el5(doc, "div", "fut-factions");
+    const actions = el(doc, "div", "fut-factions");
     actions.append(go);
     box.append(actions);
     count2();
@@ -18124,13 +20174,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     ];
   }
   function switchButton(doc, label, on, onFlip, title = "") {
-    const b = el5(doc, "button", "switch");
+    const b = el(doc, "button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", label);
     if (title) b.title = title;
-    b.append(el5(doc, "i", "sw-track"));
+    b.append(el(doc, "i", "sw-track"));
     b.addEventListener("click", (e) => {
       e.preventDefault();
       onFlip();
@@ -18145,25 +20195,25 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       r.onChange?.();
       redraw();
     };
-    const masters = el5(doc, "div", "fut-fmasters");
+    const masters = el(doc, "div", "fut-fmasters");
     masters.setAttribute("role", "group");
     masters.setAttribute("aria-label", t("fleet.rules.masters"));
     for (const section3 of ["ships", "resources", "gate"]) {
       if (section3 === "gate" && !moons) continue;
       const key2 = SWITCH[section3];
-      const item = el5(doc, "span", "fut-fmaster");
-      const ico = el5(doc, "span", "fut-fruleico");
+      const item = el(doc, "span", "fut-fmaster");
+      const ico = el(doc, "span", "fut-fruleico");
       ico.innerHTML = iconSvg(section3, 16);
-      item.append(ico, el5(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
+      item.append(ico, el(doc, "b", "", ruleName(t, section3)), switchButton(doc, ruleName(t, section3), settings[key2], () => set2({ [key2]: !settings[key2] }), t("fleet.rules.mastersHint")));
       masters.append(item);
     }
-    const table = el5(doc, "div", "fut-fuses");
+    const table = el(doc, "div", "fut-fuses");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("fleet.reserveUseTitle"));
-    const head = el5(doc, "div", "fut-fuse head");
+    const head = el(doc, "div", "fut-fuse head");
     head.setAttribute("role", "row");
     for (const text of ["", ruleName(t, "ships"), ruleName(t, "resources")]) {
-      const c = el5(doc, "span", "", text);
+      const c = el(doc, "span", "", text);
       c.setAttribute("role", "columnheader");
       head.append(c);
     }
@@ -18172,18 +20222,18 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     for (const [use, cells] of Object.entries(RESERVE_USES)) {
       if (cells.group !== group) {
         group = cells.group;
-        const g = el5(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
+        const g = el(doc, "div", "fut-fuse sect", t(`fleet.useGroup.${group}`));
         g.setAttribute("role", "row");
         table.append(g);
       }
-      const row3 = el5(doc, "div", "fut-fuse");
+      const row3 = el(doc, "div", "fut-fuse");
       row3.setAttribute("role", "row");
-      const name = el5(doc, "span", "nm");
+      const name = el(doc, "span", "nm");
       name.setAttribute("role", "rowheader");
-      name.append(el5(doc, "b", "", t(`fleet.use.${use}`)), el5(doc, "small", "", t(`settings.use.${use}`)));
+      name.append(el(doc, "b", "", t(`fleet.use.${use}`)), el(doc, "small", "", t(`settings.use.${use}`)));
       row3.append(name);
       for (const rule of ["ships", "resources"]) {
-        const cell = el5(doc, "span", "cell");
+        const cell = el(doc, "span", "cell");
         cell.setAttribute("role", "cell");
         const master = settings[SWITCH[rule]];
         if (!master) cell.classList.add("off");
@@ -18200,16 +20250,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       table.append(row3);
     }
-    const skips = el5(doc, "div", "fut-fuses one");
+    const skips = el(doc, "div", "fut-fuses one");
     skips.setAttribute("role", "table");
     skips.setAttribute("aria-label", t("fleet.skipUseTitle"));
     for (const use of SKIP_USES) {
-      const row3 = el5(doc, "div", "fut-fuse");
+      const row3 = el(doc, "div", "fut-fuse");
       row3.setAttribute("role", "row");
-      const name = el5(doc, "span", "nm");
+      const name = el(doc, "span", "nm");
       name.setAttribute("role", "rowheader");
-      name.append(el5(doc, "b", "", t(`fleet.skipUse.${use}`)), el5(doc, "small", "", t(`settings.skipUse.${use}`)));
-      const cell = el5(doc, "span", "cell");
+      name.append(el(doc, "b", "", t(`fleet.skipUse.${use}`)), el(doc, "small", "", t(`settings.skipUse.${use}`)));
+      const cell = el(doc, "span", "cell");
       cell.setAttribute("role", "cell");
       const holds = settings.skipIn.includes(use);
       cell.append(
@@ -18223,26 +20273,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       masters,
       secTitle(doc, "reserve", t("fleet.reserveUseTitle")),
       table,
-      el5(doc, "p", "fut-fnote", t("fleet.use.foot")),
+      el(doc, "p", "fut-fnote", t("fleet.use.foot")),
       secTitle(doc, "skip", t("fleet.skipUseTitle")),
       skips,
-      el5(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
+      el(doc, "p", "fut-fnote", t("fleet.skipUse.foot"))
     ];
   }
   function secTitle(doc, glyph2, text) {
-    const h8 = el5(doc, "h5", "fut-fsec");
-    const gi = el5(doc, "span", "gi");
+    const h5 = el(doc, "h5", "fut-fsec");
+    const gi = el(doc, "span", "gi");
     gi.innerHTML = iconSvg(glyph2, 16);
-    h8.append(gi, doc.createTextNode(text));
-    return h8;
+    h5.append(gi, doc.createTextNode(text));
+    return h5;
   }
   function bodyRulesPanel(r) {
     const { doc, t } = r;
     const kind = r.kind ?? "reserves";
-    const root = el5(doc, "div", "fut-frules-panel");
+    const root = el(doc, "div", "fut-frules-panel");
     const opts = (id) => ({ doc, store: r.store, bodyId: id, bodies: r.bodies, t, locale: r.locale });
     const ids = r.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
-    const status = el5(doc, "span", "fut-fsaved");
+    const status = el(doc, "span", "fut-fsaved");
     status.setAttribute("role", "status");
     const moonIds = ids.filter((id) => isMoon(r.bodies, id));
     let scope = r.bodyId && moonIds.includes(r.bodyId) ? "moon" : "planet";
@@ -18250,14 +20300,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const profiles = loadProfiles(r.store);
       if (!moonIds.length) scope = "planet";
       const shown3 = ids.filter((id) => moonIds.includes(id) === (scope === "moon"));
-      const switcher = el5(doc, "span", "control fut-fscope");
+      const switcher = el(doc, "span", "control fut-fscope");
       switcher.setAttribute("role", "group");
       for (const [key2, label, count2] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
-        const b = el5(doc, "button", "seg");
+        const b = el(doc, "button", "seg");
         b.type = "button";
         b.disabled = !count2;
         b.setAttribute("aria-pressed", String(scope === key2));
-        b.append(icon(doc, key2, 14), el5(doc, "span", "", label), el5(doc, "i", "", String(count2)));
+        b.append(icon(doc, key2, 14), el(doc, "span", "", label), el(doc, "i", "", String(count2)));
         b.addEventListener("click", () => {
           if (scope === key2) return;
           scope = key2;
@@ -18267,25 +20317,25 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }
       const sections = ["ships", "resources", "gate"].filter((sec) => sec !== "gate" || scope === "moon");
       const cellsOf = (o, p, id) => kind === "fleetsave" ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
-      const table = el5(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
+      const table = el(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
       table.setAttribute("role", "list");
-      const head = el5(doc, "div", "fut-fbrow head");
+      const head = el(doc, "div", "fut-fbrow head");
       head.setAttribute("aria-hidden", "true");
       table.append(head);
       for (const id of shown3) {
         const o = opts(id);
         const cells = cellsOf(o, profileFor(profiles, id), id);
-        if (head.childElementCount === 0) head.append(el5(doc, "span", "", ""), ...cells.map(([l]) => el5(doc, "span", "", l)));
-        const row3 = el5(doc, "button", "fut-fbrow");
+        if (head.childElementCount === 0) head.append(el(doc, "span", "", ""), ...cells.map(([l]) => el(doc, "span", "", l)));
+        const row3 = el(doc, "button", "fut-fbrow");
         row3.type = "button";
         row3.setAttribute("role", "listitem");
-        const name = el5(doc, "span", "nm");
-        name.append(el5(doc, "b", "", shortLabel(o, id)), el5(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
+        const name = el(doc, "span", "nm");
+        name.append(el(doc, "b", "", shortLabel(o, id)), el(doc, "small", "", r.bodies.find((b) => b.planetId === id || b.moonId === id)?.coords ?? ""));
         row3.append(name);
-        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row3.append(el5(doc, "span", "unset all", t("fleet.rule.unset")));
+        if (kind === "fleetsave" && cells.every(([, v]) => v === null)) row3.append(el(doc, "span", "unset all", t("fleet.rule.unset")));
         else
           cells.forEach(([label, value], i) => {
-            const c = el5(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
+            const c = el(doc, "span", value === null ? "unset" : "set", value ?? (kind === "fleetsave" && i > 0 ? "—" : t("fleet.rule.unset")));
             c.dataset.l = label;
             row3.append(c);
           });
@@ -18293,14 +20343,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         row3.addEventListener("click", () => showBody(id));
         table.append(row3);
       }
-      const top = el5(doc, "div", "fut-fbtop");
+      const top = el(doc, "div", "fut-fbtop");
       top.append(secTitle(doc, kind === "fleetsave" ? "fleetsave" : "planet", t(kind === "fleetsave" ? "fleet.save.listTitle" : "fleet.rules.values")), switcher);
-      if (kind === "fleetsave") root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
-      else root.replaceChildren(el5(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
+      if (kind === "fleetsave") root.replaceChildren(el(doc, "p", "fut-fnote", t("fleet.save.listHint")), top, table);
+      else root.replaceChildren(el(doc, "p", "fut-fnote", t("fleet.bodiesHint")), ...reserveOverview(r, moonIds.length > 0, showList), top, table);
     };
     const showBody = (id) => {
       const o = opts(id);
-      const back = el5(doc, "button", "fut-fbtn fut-fback");
+      const back = el(doc, "button", "fut-fbtn fut-fback");
       back.append(icon(doc, "back", 14), doc.createTextNode(t("fleet.bodiesAll")));
       back.type = "button";
       back.addEventListener("click", () => {
@@ -18308,8 +20358,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         showList();
       });
       const which = kind === "fleetsave" ? "save" : "edit";
-      const title = el5(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
-      const top = el5(doc, "div", "fut-fbtop");
+      const title = el(doc, "h4", "", t(isMoon(r.bodies, id) ? `fleet.${which}TitleMoon` : `fleet.${which}TitlePlanet`, { body: bodyLabel(o, id) }));
+      const top = el(doc, "div", "fut-fbtop");
       top.append(back, status);
       const saved = (msg) => {
         r.onChange?.();
@@ -18371,10 +20421,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return Number.isFinite(n) && n > 0 ? n : 1;
   }
   function readout(doc, text) {
-    const box = el5(doc, "span", "fut-fread");
-    const tip = el5(doc, "span", "tip");
+    const box = el(doc, "span", "fut-fread");
+    const tip = el(doc, "span", "tip");
     tip.setAttribute("aria-hidden", "true");
-    const info = el5(doc, "span", "fut-finfo", text);
+    const info = el(doc, "span", "fut-finfo", text);
     info.setAttribute("role", "status");
     box.append(tip, info);
     const clear = () => tip.replaceChildren();
@@ -18386,7 +20436,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         info.classList.toggle("err", err);
       },
       peek(node, name, detail) {
-        const show3 = () => tip.replaceChildren(el5(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
+        const show3 = () => tip.replaceChildren(el(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
         node.addEventListener("mouseenter", show3);
         node.addEventListener("focus", show3);
         node.addEventListener("mouseleave", clear);
@@ -18395,20 +20445,20 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
   }
   function tile(doc, icon2, label, onClick, cls = "", key2 = "", name = "") {
-    const b = el5(doc, "button", `fut-fact ${cls}`.trim());
+    const b = el(doc, "button", `fut-fact ${cls}`.trim());
     b.type = "button";
     b.title = key2 ? `${label} [${keyLabel(key2)}]` : label;
     b.setAttribute("aria-label", label);
-    const ico = el5(doc, "span", "ico");
+    const ico = el(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 20);
     b.append(ico);
     if (name) {
-      const n = el5(doc, "span", "name", name);
+      const n = el(doc, "span", "name", name);
       n.setAttribute("aria-hidden", "true");
       b.append(n);
     }
     if (key2) {
-      const cap = el5(doc, "kbd", "", keyLabel(key2));
+      const cap = el(doc, "kbd", "", keyLabel(key2));
       cap.setAttribute("aria-hidden", "true");
       b.append(cap);
     }
@@ -18419,15 +20469,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return b;
   }
   function ruleSwitch(doc, icon2, label, on, onClick, value) {
-    const b = el5(doc, "button", "fut-fchip");
+    const b = el(doc, "button", "fut-fchip");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
-    const ico = el5(doc, "span", "ico");
+    const ico = el(doc, "span", "ico");
     ico.innerHTML = iconSvg(icon2, 14);
-    b.append(el5(doc, "i", "pip"), ico, el5(doc, "b", "", label));
+    b.append(el(doc, "i", "pip"), ico, el(doc, "b", "", label));
     if (value !== void 0) {
-      const v = el5(doc, "span", "val");
+      const v = el(doc, "span", "val");
       v.append(value);
       b.append(v);
     }
@@ -18443,7 +20493,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     for (const slot of readShipSlots(doc)) {
       const tile2 = slot.input.closest("li");
       if (!tile2 || !slot.available || tile2.querySelector(".fut-finv")) continue;
-      const b = el5(doc, "button", "fut-finv");
+      const b = el(doc, "button", "fut-finv");
       b.type = "button";
       b.title = t("fleet.invert");
       b.setAttribute("aria-label", `${t("fleet.invert")}: ${slot.name}`);
@@ -18487,7 +20537,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       tile2.querySelector(".fut-fkeep")?.remove();
       const n = keep[slot.id] ?? 0;
       if (n <= 0) continue;
-      const b = el5(doc, "span", "fut-fkeep", `−${formatUnits(n, o.locale)}`);
+      const b = el(doc, "span", "fut-fkeep", `−${formatUnits(n, o.locale)}`);
       b.title = t("fleet.keepShips", { n: n.toLocaleString(o.locale) });
       tile2.append(b);
     }
@@ -18501,7 +20551,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       box.querySelector(".fut-fkeepres")?.remove();
       box.classList.toggle("fut-fkeephost", keep[k] > 0);
       if (keep[k] <= 0) continue;
-      const b = el5(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
+      const b = el(doc, "span", "fut-fkeepres", `−${formatUnits(keep[k], o.locale)}`);
       b.title = t("fleet.keepResHint", { n: keep[k].toLocaleString(o.locale) });
       box.append(b);
     }
@@ -18535,7 +20585,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         tile2.classList.toggle("fut-fshort", !!short && EXPEDITION_SHIPS.includes(Number(s.id)) && (parseAmount(s.input.value) || 0) > 0);
         tile2.querySelector(".fut-fmissing")?.remove();
         if (short && short.missing > 0 && s.id === String(short.ship)) {
-          const b = el5(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
+          const b = el(doc, "span", "fut-fmissing", t("fleet.missingTile", { n: formatUnits(short.missing, o.locale) }));
           b.title = warn;
           tile2.append(b);
         }
@@ -18543,7 +20593,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const buttons = doc.querySelector("#fleet2 #buttonz");
       let line = doc.querySelector(".fut-fexpwarn");
       if (short && buttons && !line) {
-        line = el5(doc, "div", "fut-fexpwarn");
+        line = el(doc, "div", "fut-fexpwarn");
         line.setAttribute("role", "alert");
         buttons.before(line);
       }
@@ -18555,9 +20605,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       out.replaceChildren();
       out.classList.toggle("short", !!short);
       if (room > 0 || short) {
-        const ico = el5(doc, "span", "ico");
+        const ico = el(doc, "span", "ico");
         ico.innerHTML = iconSvg("cargo", 14);
-        out.append(ico, el5(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
+        out.append(ico, el(doc, "span", "", short ? t("fleet.cargoShort", { n: formatUnits(short.room, o.locale), need: formatUnits(short.need, o.locale) }) : t("fleet.cargoPicked", { n: formatUnits(room, o.locale) })));
       }
       out.title = short ? warn : room > 0 ? t("fleet.cargoPickedHint", { n: room.toLocaleString(o.locale) }) : "";
     };
@@ -18681,13 +20731,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function bodyGrid(o, menu, current3, onPick, allowHere = false) {
     const { doc } = o;
     const cell = (id, moon, b) => {
-      if (id === null) return el5(doc, "span");
+      if (id === null) return el(doc, "span");
       const item = button(doc, moon ? "" : b.name, () => {
         menu.remove();
         onPick(id);
       }, `${moon ? "moon" : "planet"}${id === current3 ? " on" : ""}`);
       if (moon) item.innerHTML = iconSvg("moon", 14);
-      else item.append(el5(doc, "small", "", b.coords));
+      else item.append(el(doc, "small", "", b.coords));
       item.setAttribute("aria-label", `${b.name}${moon ? ` (${o.t("fleet.typeMoon")})` : ""} [${b.coords}]`);
       if (moon) item.title = `${b.name} (${o.t("fleet.typeMoon")})`;
       if (id === current3) item.setAttribute("aria-current", "true");
@@ -18697,27 +20747,27 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return o.bodies.flatMap((b) => [cell(b.planetId, false, b), cell(b.moonId, true, b)]);
   }
   function destinationMenu(o, anchor, current3, onPick) {
-    const menu = el5(o.doc, "div", "fut-fmenu");
+    const menu = el(o.doc, "div", "fut-fmenu");
     menu.append(...bodyGrid(o, menu, current3, onPick));
     popup(o.doc, anchor, menu);
   }
   function collectMenu(o, anchor, settings, keys, run) {
     const { doc, t } = o;
-    const menu = el5(doc, "div", "fut-fmenu fut-fcollect");
+    const menu = el(doc, "div", "fut-fmenu fut-fcollect");
     menu.setAttribute("role", "menu");
-    menu.append(el5(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
+    menu.append(el(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
     const main2 = (mode, ico, label, fav, key2) => {
       const b = button(doc, "", () => {
         menu.remove();
         run(mode, fav);
       }, "fut-fmain");
       b.setAttribute("role", "menuitem");
-      const i = el5(doc, "span", "ico");
+      const i = el(doc, "span", "ico");
       i.innerHTML = iconSvg(ico, 18);
-      const text = el5(doc, "span", "txt");
-      text.append(el5(doc, "b", "", label), el5(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
+      const text = el(doc, "span", "txt");
+      text.append(el(doc, "b", "", label), el(doc, "span", "", fav ? `→ ${shortLabel(o, fav)}` : t("fleet.collectNoFav")));
       b.append(i, text);
-      if (key2) b.append(el5(doc, "kbd", "", keyLabel(key2)));
+      if (key2) b.append(el(doc, "kbd", "", keyLabel(key2)));
       if (!fav) b.classList.add("dim");
       return b;
     };
@@ -18725,7 +20775,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       main2("collect", "transport", t("fleet.collect.transport"), settings.favTransport, keys.transport),
       main2("collectDeploy", "deploy", t("fleet.collect.deploy"), settings.favDeploy, keys.deploy)
     );
-    menu.append(el5(doc, "p", "fut-fmsub", t("fleet.collectPick")));
+    menu.append(el(doc, "p", "fut-fmsub", t("fleet.collectPick")));
     popup(doc, anchor, menu);
   }
   function sendTargetOf(o, t, origin) {
@@ -18745,13 +20795,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if ("sendTarget" in part) onTarget();
     };
     const origin = originCoords(doc);
-    const panel = el5(doc, "div", "fut-fsend");
-    panel.setAttribute("role", "group");
-    panel.setAttribute("aria-label", t("fleet.send.label"));
+    const panel2 = el(doc, "div", "fut-fsend");
+    panel2.setAttribute("role", "group");
+    panel2.setAttribute("aria-label", t("fleet.send.label"));
     const st = settings.sendTarget;
     let type = st?.type ?? 1;
     const coordIn = (label2, ph, v, cls) => {
-      const input = el5(doc, "input", `fut-fin ${cls}`);
+      const input = el(doc, "input", `fut-fin ${cls}`);
       input.type = "text";
       input.inputMode = "numeric";
       input.placeholder = ph;
@@ -18764,7 +20814,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const gIn = coordIn(t("fleet.galaxy"), origin ? String(origin.galaxy) : "G", st?.galaxy, "g");
     const sIn = coordIn(t("fleet.system"), origin ? String(origin.system) : "S", st?.system, "s");
     const pIn = coordIn(t("fleet.position"), "P", st?.position, "p");
-    const typeSeg = el5(doc, "span", "fut-fseg");
+    const typeSeg = el(doc, "span", "fut-fseg");
     typeSeg.setAttribute("role", "group");
     typeSeg.setAttribute("aria-label", t("fleet.type"));
     const showType = () => typeSeg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.type) === type)));
@@ -18788,7 +20838,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       });
     }
     const typeBtn = (v, ico, label2) => {
-      const b = el5(doc, "button", "fut-ftype");
+      const b = el(doc, "button", "fut-ftype");
       b.type = "button";
       b.dataset.type = String(v);
       b.title = label2;
@@ -18804,8 +20854,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     };
     typeSeg.append(typeBtn(1, "planet", t("fleet.typePlanet")), typeBtn(3, "moon", t("fleet.typeMoon")));
     showType();
-    const dest = el5(doc, "span", "fut-fdest");
-    const pick = el5(doc, "button", "fut-fpick");
+    const dest = el(doc, "span", "fut-fdest");
+    const pick = el(doc, "button", "fut-fpick");
     pick.type = "button";
     pick.setAttribute("aria-label", t("fleet.send.pick"));
     pick.setAttribute("aria-haspopup", "menu");
@@ -18822,18 +20872,18 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         store();
       });
     });
-    const sep = () => el5(doc, "span", "colon", ":");
+    const sep = () => el(doc, "span", "colon", ":");
     dest.append(gIn, sep(), sIn, sep(), pIn, pick, typeSeg);
     for (const input of [gIn, sIn, pIn]) peek(input, t("fleet.send.dest"), t("fleet.send.destHint"));
-    const res = el5(doc, "span", "fut-fres");
+    const res = el(doc, "span", "fut-fres");
     const inputs = ["metal", "crystal", "deuterium"].map((k) => {
-      const wrap = el5(doc, "span", `fut-fresin ${k}`);
-      const sym = el5(doc, "button", "sym");
+      const wrap = el(doc, "span", `fut-fresin ${k}`);
+      const sym = el(doc, "button", "sym");
       sym.type = "button";
       sym.innerHTML = iconSvg(k, 18);
       sym.setAttribute("aria-label", `${t(`res.${k}`)}: ${t("fleet.send.max")}`);
       peek(sym, t(`res.${k}`), t("fleet.send.maxHint"));
-      const input = el5(doc, "input", "fut-fin amount");
+      const input = el(doc, "input", "fut-fin amount");
       input.type = "text";
       input.inputMode = "numeric";
       input.placeholder = "0";
@@ -18852,26 +20902,26 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       for (const [k, input] of inputs) out[k] = input.value.trim() ? parseAmount(input.value) : null;
       return out;
     };
-    const clear = el5(doc, "button", "fut-fclear");
+    const clear = el(doc, "button", "fut-fclear");
     clear.type = "button";
     clear.innerHTML = iconSvg("erase", 15);
     clear.title = t("fleet.send.clearBtn");
     clear.setAttribute("aria-label", t("fleet.send.clearHint"));
     peek(clear, t("fleet.send.clearBtn"), t("fleet.send.clearHint"));
-    const all2 = el5(doc, "button", "fut-fall");
+    const all2 = el(doc, "button", "fut-fall");
     all2.type = "button";
     all2.innerHTML = iconSvg("all", 17);
     all2.title = t("fleet.send.allBtn");
     all2.setAttribute("aria-label", t("fleet.send.allHint"));
     peek(all2, t("fleet.send.allBtn"), t("fleet.send.allHint"));
-    const acts = el5(doc, "span", "fut-fresact");
+    const acts = el(doc, "span", "fut-fresact");
     acts.append(all2, clear);
     res.append(acts);
-    const cargoBox = el5(doc, "span", "fut-fcargo");
+    const cargoBox = el(doc, "span", "fut-fcargo");
     const counts2 = /* @__PURE__ */ new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
-      const b = el5(doc, "button", "fut-fcl");
+      const b = el(doc, "button", "fut-fcl");
       b.type = "button";
       b.dataset.ship = String(id);
       const short = t(SEND_SHORT[id]);
@@ -18879,13 +20929,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const place3 = lit.indexOf(id);
       b.setAttribute("aria-pressed", String(place3 >= 0));
       b.setAttribute("aria-label", `${t("fleet.send.cargoWith")} ${full}${place3 >= 0 ? `, ${place3 + 1}` : ""}`);
-      const n = el5(doc, "small", "n");
-      const pic = el5(doc, "img", "pic");
+      const n = el(doc, "small", "n");
+      const pic = el(doc, "img", "pic");
       pic.src = SHIP_ICONS[id] ?? "";
       pic.alt = "";
       pic.addEventListener("error", () => pic.remove());
-      b.append(pic, el5(doc, "b", "", short), n);
-      if (place3 >= 0) b.append(el5(doc, "i", "ord", String(place3 + 1)));
+      b.append(pic, el(doc, "b", "", short), n);
+      if (place3 >= 0) b.append(el(doc, "i", "ord", String(place3 + 1)));
       counts2.set(id, n);
       if (SEND_IF_HOLD.has(id)) b.hidden = true;
       peek(b, `${short} · ${full}`, t("fleet.send.cargoHint"));
@@ -18955,9 +21005,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     recount();
     void whenDispatcherReady().then(recount);
-    const label = (text) => el5(doc, "span", "lbl", text);
-    panel.append(label(t("fleet.send.dest")), dest, label(t("fleet.send.res")), res, cargoBox);
-    return panel;
+    const label = (text) => el(doc, "span", "lbl", text);
+    panel2.append(label(t("fleet.send.dest")), dest, label(t("fleet.send.res")), res, cargoBox);
+    return panel2;
   }
   function readMissionLink(href) {
     let p;
@@ -19106,7 +21156,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function renderFleetTools(o) {
     const { doc, t } = o;
     if (!doc.getElementById(STYLE_ID4)) {
-      const style = el5(doc, "style");
+      const style = el(doc, "style");
       style.id = STYLE_ID4;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
@@ -19342,7 +21392,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const id = Number(li.dataset.technology);
         if (!CARGO_SHIPS.includes(id)) continue;
         const main2 = settings.mainShip === id;
-        const pick = el5(doc, "button", `fut-mainship${main2 ? " on" : ""}`);
+        const pick = el(doc, "button", `fut-mainship${main2 ? " on" : ""}`);
         pick.type = "button";
         pick.innerHTML = iconSvg("cargo", 12);
         pick.title = main2 ? t("fleet.mainShipIs") : t("fleet.mainShipPick");
@@ -19360,10 +21410,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         });
         li.append(pick);
       }
-      const bar = el5(doc, "div", "fut-fbar");
+      const bar = el(doc, "div", "fut-fbar");
       const keys = keymap(o.store);
       const k = (id) => keys.get(id) ?? "";
-      const tiles = el5(doc, "div", "fut-facts");
+      const tiles = el(doc, "div", "fut-facts");
       tiles.setAttribute("role", "group");
       tiles.setAttribute("aria-label", t("fleet.actionsLabel"));
       const here = o.bodies.find((b) => b.planetId === o.bodyId);
@@ -19384,11 +21434,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       ), "more", "", t("fleet.btn.collectShort"));
       collect.setAttribute("aria-haspopup", "menu");
       collect.dataset.mode = "collect";
-      collect.append(el5(doc, "i", "more-mark"));
+      collect.append(el(doc, "i", "more-mark"));
       out.peek(collect, t("fleet.btn.collect"), t("fleet.tip.collect"));
       const zone = (text, key2) => {
-        const z = el5(doc, "span", "fut-fzone");
-        const name = el5(doc, "span", "", text);
+        const z = el(doc, "span", "fut-fzone");
+        const name = el(doc, "span", "", text);
         name.setAttribute("aria-hidden", "true");
         z.append(name);
         if (key2 && o.onHelp) {
@@ -19398,8 +21448,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         return z;
       };
       const zoneBox = (text, key2, cls = "") => {
-        const box = el5(doc, "span", `fut-fzonebox ${cls}`.trim());
-        const row3 = el5(doc, "span", "fut-ftiles");
+        const box = el(doc, "span", `fut-fzonebox ${cls}`.trim());
+        const row3 = el(doc, "span", "fut-ftiles");
         box.append(zone(text, key2), row3);
         return { box, row: row3 };
       };
@@ -19438,7 +21488,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         "fleet.fleetsave": () => run.fleetsave(),
         "fleet.last": () => run.last()
       });
-      const rules = el5(doc, "div", "fut-frules");
+      const rules = el(doc, "div", "fut-frules");
       rules.setAttribute("role", "group");
       rules.setAttribute("aria-label", t("fleet.rulesLabel"));
       const rulesOut = readout(doc, t(empty ? "fleet.emptyHint" : "fleet.reservesHint"));
@@ -19455,19 +21505,19 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const sumOf = (r) => Object.values(r ?? {}).reduce((a, b) => a + b, 0);
       const shipsKept = sumOf(stored.reserve.ships);
       const res = stored.reserve.resources;
-      const resValue = el5(doc, "span", "toks");
+      const resValue = el(doc, "span", "toks");
       for (const [cls, v] of [["m", res.metal], ["c", res.crystal], ["d", res.deuterium]]) {
         if (!v) continue;
-        const tk = el5(doc, "span", "");
+        const tk = el(doc, "span", "");
         tk.append(resToken(doc, cls, 11), doc.createTextNode(fmtN(v)));
         resValue.append(tk);
       }
       const unset = t("fleet.rule.unset");
       const gateKept = sumOf(stored.gate);
-      const reserves = el5(doc, "span", "fut-fgroup");
+      const reserves = el(doc, "span", "fut-fgroup");
       reserves.setAttribute("role", "group");
       reserves.setAttribute("aria-label", t("fleet.zone.reserves"));
-      const reserveChips = el5(doc, "span", "fut-fchips");
+      const reserveChips = el(doc, "span", "fut-fchips");
       reserves.append(zone(t("fleet.zone.reserves"), "reserves"), reserveChips);
       reserveChips.append(
         sw("ships", t("fleet.rule.ships"), t("fleet.rule.shipsHint"), "shipsOn", void 0, shipsKept ? fmtN(shipsKept) : unset),
@@ -19475,30 +21525,30 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         ...isMoon(o.bodies, o.bodyId) ? [sw("gate", t("fleet.rule.gate"), t("fleet.rule.gateHint"), "gateOn", void 0, gateKept ? fmtN(gateKept) : unset)] : [],
         sw("food", t("fleet.foodShort"), t("fleet.foodHint"), "ignoreFood", () => applyFood(o.store))
       );
-      const round = el5(doc, "span", "fut-fgroup");
+      const round = el(doc, "span", "fut-fgroup");
       round.setAttribute("role", "group");
       round.setAttribute("aria-label", t("fleet.zone.round"));
-      const roundChips = el5(doc, "span", "fut-fchips");
+      const roundChips = el(doc, "span", "fut-fchips");
       round.append(zone(t("fleet.zone.round"), "round"), roundChips);
       roundChips.append(sw("repeat", t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
       rules.append(reserves, round);
       roundChips.append(skipSwitch(o, rulesOut, redraw));
-      const skipSlot = el5(doc, "span", "fut-fskip");
+      const skipSlot = el(doc, "span", "fut-fskip");
       drawSkip = () => {
         const next = skipTarget();
         skipTile = null;
         if (next !== null) {
-          const b = el5(doc, "button", "fut-fchip fut-fgo");
+          const b = el(doc, "button", "fut-fchip fut-fgo");
           b.type = "button";
           const label = `${t("fleet.btn.skip")} ${to(next)}`;
           b.setAttribute("aria-label", label);
-          const ico = el5(doc, "span", "ico");
+          const ico = el(doc, "span", "ico");
           ico.innerHTML = iconSvg("skip", 14);
-          b.append(ico, el5(doc, "b", "", t("fleet.btn.skip")), el5(doc, "span", "val", to(next)));
+          b.append(ico, el(doc, "b", "", t("fleet.btn.skip")), el(doc, "span", "val", to(next)));
           const key2 = k("fleet.skip");
           if (key2) {
             b.title = `${label} [${keyLabel(key2)}]`;
-            const cap2 = el5(doc, "kbd", "", keyLabel(key2));
+            const cap2 = el(doc, "kbd", "", keyLabel(key2));
             cap2.setAttribute("aria-hidden", "true");
             b.append(cap2);
           }
@@ -19515,14 +21565,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       };
       drawSkip();
       roundChips.append(skipSlot);
-      const edit = el5(doc, "span", "fut-fedit");
+      const edit = el(doc, "span", "fut-fedit");
       const tool = (ico, label, hint, onClick, cls = "", short = "") => {
-        const b = el5(doc, "button", `fut-ftool ${cls}`.trim());
+        const b = el(doc, "button", `fut-ftool ${cls}`.trim());
         b.type = "button";
         b.title = label;
         b.setAttribute("aria-label", label);
         b.innerHTML = iconSvg(ico, 18);
-        if (short) b.append(el5(doc, "span", "name", short));
+        if (short) b.append(el(doc, "span", "name", short));
         b.addEventListener("click", (e) => {
           e.preventDefault();
           onClick();
@@ -19533,9 +21583,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const rulesTool = tool("rules", t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"), () => o.onOpenSettings?.("bodies"), "fut-frules-open", t("fleet.rulesShort"));
       rulesOut.peek(rulesTool, t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"));
       if (o.onOpenSettings) edit.append(tool("settings", t("fleet.general"), t("fleet.generalHint"), () => o.onOpenSettings?.("fleet"), "", t("fleet.general")));
-      const top = el5(doc, "div", "fut-frow");
+      const top = el(doc, "div", "fut-frow");
       top.append(tiles, edit);
-      const bottom = el5(doc, "div", "fut-frow");
+      const bottom = el(doc, "div", "fut-frow");
       bottom.append(out.box);
       bar.append(top);
       if (settings.sendMode) {
@@ -19549,12 +21599,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       else if (warning) warning.before(bar);
       else emptyHost?.prepend(bar);
       markUsed(state.active?.mode ?? null);
-      const strip = el5(doc, "div", "fut-fbar fut-freserves");
-      const stripRow = el5(doc, "div", "fut-frow");
-      const cap = el5(doc, "span", "fut-fcap");
+      const strip = el(doc, "div", "fut-fbar fut-freserves");
+      const stripRow = el(doc, "div", "fut-frow");
+      const cap = el(doc, "span", "fut-fcap");
       cap.setAttribute("role", "status");
       stripRow.append(rules, rulesTool);
-      const foot = el5(doc, "div", "fut-frow fut-ffoot");
+      const foot = el(doc, "div", "fut-frow fut-ffoot");
       foot.append(rulesOut.box, cap);
       strip.append(stripRow, foot);
       const below = anchor1 ? fleet1?.querySelector("#allornone") : null;
@@ -19573,11 +21623,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       markResourceReserve(o, profile.reserve.resources);
     }
     if (fleet2 && anchor2) {
-      const bar = el5(doc, "div", "fut-fbar fut-faskbar");
+      const bar = el(doc, "div", "fut-fbar fut-faskbar");
       bar.hidden = true;
       const out2 = readout(doc, "");
-      const row3 = el5(doc, "div", "fut-frow");
-      const ask = el5(doc, "span", "fut-fask");
+      const row3 = el(doc, "div", "fut-frow");
+      const ask = el(doc, "span", "fut-fask");
       ask.hidden = true;
       row3.append(out2.box, ask);
       bar.append(row3);
@@ -19594,15 +21644,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           box.hidden = true;
           return;
         }
-        const note = el5(doc, "div", "");
-        const noteYes = el5(doc, "button", "yes", t("fleet.speedAsk.yes"));
-        const noteNo = el5(doc, "button", "", t("fleet.speedAsk.no"));
+        const note = el(doc, "div", "");
+        const noteYes = el(doc, "button", "yes", t("fleet.speedAsk.yes"));
+        const noteNo = el(doc, "button", "", t("fleet.speedAsk.no"));
         noteYes.type = noteNo.type = "button";
-        note.append(el5(doc, "span", "q", t("fleet.speedAsk.q", { pct })), noteYes, noteNo);
+        note.append(el(doc, "span", "q", t("fleet.speedAsk.q", { pct })), noteYes, noteNo);
         noteYes.addEventListener("click", (e) => {
           e.preventDefault();
           state.active = { ...a, speed: pct };
-          note.replaceChildren(el5(doc, "span", "q", t("fleet.speedAsk.done", { pct })));
+          note.replaceChildren(el(doc, "span", "q", t("fleet.speedAsk.done", { pct })));
           (doc.defaultView ?? globalThis).setTimeout(() => setTouchNote(doc, null), 3e3);
         });
         noteNo.addEventListener("click", (e) => {
@@ -19615,8 +21665,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         }
         const host = box.closest(".fut-fbar");
         if (host) host.hidden = false;
-        const yes = el5(doc, "button", "fut-fask-b yes", t("fleet.speedAsk.yes"));
-        const no = el5(doc, "button", "fut-fask-b", t("fleet.speedAsk.no"));
+        const yes = el(doc, "button", "fut-fask-b yes", t("fleet.speedAsk.yes"));
+        const no = el(doc, "button", "fut-fask-b", t("fleet.speedAsk.no"));
         yes.type = no.type = "button";
         yes.addEventListener("click", (e) => {
           e.preventDefault();
@@ -19629,7 +21679,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           e.preventDefault();
           box.hidden = true;
         });
-        box.replaceChildren(el5(doc, "span", "fut-fask-q", t("fleet.speedAsk.q", { pct })), yes, no);
+        box.replaceChildren(el(doc, "span", "fut-fask-q", t("fleet.speedAsk.q", { pct })), yes, no);
         box.title = t("fleet.speedAsk.hint", { pct: current3 });
         box.hidden = false;
       };
@@ -19756,8 +21806,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const body = o.bodies.find((b) => b.coords === coords);
     const target = body ? tp.type === 3 ? body.moonId : body.planetId : null;
     if (!target) return;
-    const plan = o.store.get(PLAN_KEY, {});
-    if (!plan[String(target)]?.length) return;
+    const plan2 = o.store.get(PLAN_KEY, {});
+    if (!plan2[String(target)]?.length) return;
     const seconds = Number(fd.getDuration?.()) || 0;
     const now = Date.now();
     const list = o.store.get(SENT_KEY, []);
@@ -19801,7 +21851,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     ["fleet", ["fleet", "expedition", "fleetsave", "bodies"]],
     ["mail", ["mail", "galaxy"]],
     ["commands", ["keys", "guide"]],
-    ["account", ["look", "team", "data"]]
+    ["account", ["look", "team", "sync", "data"]]
   ];
   var SECTIONS = AREAS.flatMap(([, list]) => list);
   var fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -19810,7 +21860,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
   var OLD_TABS = { ptre: "team", ostats: "team" };
-  var CSS6 = `
+  var CSS8 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -19940,6 +21990,10 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
 .fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+.fut-sync-shown { margin-right: 0; white-space: nowrap; user-select: all; -webkit-user-select: all; }
+.row .control:has(> .fut-sync-shown), .row .control:has(> .fut-sync-code) { flex-wrap: wrap; align-items: center; gap: 6px; }
+.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
 .secret { -webkit-text-security: disc; }
@@ -19967,7 +22021,7 @@ input.field { width: 190px; }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } }
 `;
   var keyHandler = null;
   function closeSettings(doc) {
@@ -19982,14 +22036,14 @@ input.field { width: 190px; }
     const host = doc.createElement("div");
     host.id = SETTINGS_ID;
     const root = host.attachShadow({ mode: "open" });
-    const el9 = (tag, cls = "", text) => {
+    const el4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     const secretField = (label) => {
-      const input = el9("input", "field secret");
+      const input = el4("input", "field secret");
       input.type = "text";
       input.autocomplete = "off";
       input.setAttribute("autocapitalize", "off");
@@ -19998,21 +22052,21 @@ input.field { width: 190px; }
       input.setAttribute("aria-label", label);
       return input;
     };
-    const style = el9("style");
-    style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
-    const backdrop = el9("div", "backdrop");
-    const panel = el9("div", "panel");
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-modal", "true");
-    panel.setAttribute("aria-label", t("toolbar.settings"));
-    backdrop.append(panel);
+    const style = el4("style");
+    style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
+    const backdrop = el4("div", "backdrop");
+    const panel2 = el4("div", "panel");
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-modal", "true");
+    panel2.setAttribute("aria-label", t("toolbar.settings"));
+    backdrop.append(panel2);
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeSettings(doc);
     });
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const sections = SECTIONS.filter((s) => (s !== "bodies" && s !== "fleetsave" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme));
+    const sections = SECTIONS.filter((s) => (s !== "bodies" && s !== "fleetsave" || o.rules) && (s !== "guide" || o.guide) && (s !== "look" || o.theme) && (s !== "sync" || o.sync));
     const saved = store.get(TAB_KEY, "menu");
     let section3 = o.section ?? OLD_TABS[saved] ?? saved;
     if (!sections.includes(section3)) section3 = "menu";
@@ -20023,32 +22077,32 @@ input.field { width: 190px; }
     let diagOpen = false;
     let osyncStatus = "";
     const fold2 = (summary, open2 = false, cls = "") => {
-      const d = el9("details", `fut-fold${cls ? ` ${cls}` : ""}`);
+      const d = el4("details", `fut-fold${cls ? ` ${cls}` : ""}`);
       d.open = open2;
-      d.append(el9("summary", "", summary));
+      d.append(el4("summary", "", summary));
       return d;
     };
     let resetAsk = null;
     const themeCards = (theme) => {
-      const box = el9("div", "themes");
+      const box = el4("div", "themes");
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", t("settings.section.look"));
       for (const id of THEME_IDS) {
-        const b = el9("button", "theme");
+        const b = el4("button", "theme");
         b.type = "button";
         b.setAttribute("aria-pressed", String(id === theme.current));
         for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
-        const sample = el9("span", "tp");
+        const sample = el4("span", "tp");
         sample.setAttribute("aria-hidden", "true");
-        const head2 = el9("span", "tp-head", t(`theme.${id}`));
-        const tabs = el9("span", "tp-tabs");
-        tabs.append(el9("i", "on"), el9("i"));
-        const zone = el9("span", "tp-zone");
-        zone.append(el9("b", "", "12.345"), el9("span", "tp-act", "OK"));
-        const band = el9("span", "tp-band");
+        const head2 = el4("span", "tp-head", t(`theme.${id}`));
+        const tabs = el4("span", "tp-tabs");
+        tabs.append(el4("i", "on"), el4("i"));
+        const zone = el4("span", "tp-zone");
+        zone.append(el4("b", "", "12.345"), el4("span", "tp-act", "OK"));
+        const band = el4("span", "tp-band");
         band.append(head2, tabs);
         sample.append(band, zone);
-        b.append(sample, el9("span", "tn", t(`theme.${id}`)), el9("span", "td", t(`theme.${id}.desc`)));
+        b.append(sample, el4("span", "tn", t(`theme.${id}`)), el4("span", "td", t(`theme.${id}.desc`)));
         b.addEventListener("click", () => {
           if (id === theme.current) return;
           theme.onPick(id);
@@ -20057,15 +22111,15 @@ input.field { width: 190px; }
         });
         box.append(b);
       }
-      const wrap = el9("div", "look");
-      wrap.append(el9("p", "hint", t("settings.themeHint")), box);
+      const wrap = el4("div", "look");
+      wrap.append(el4("p", "hint", t("settings.themeHint")), box);
       return wrap;
     };
     const choice = (options, current3, onPick, disabled = false) => {
-      const box = el9("span", "control");
+      const box = el4("span", "control");
       box.setAttribute("role", "group");
       for (const [v, label] of options) {
-        const b = el9("button", "seg", label);
+        const b = el4("button", "seg", label);
         b.type = "button";
         b.disabled = disabled;
         b.setAttribute("aria-pressed", String(v === current3));
@@ -20079,19 +22133,19 @@ input.field { width: 190px; }
       return box;
     };
     const row3 = (name, desc, control) => {
-      const r = el9("div", "row");
-      r.append(el9("span", "name", name), el9("span", "desc", desc), control);
+      const r = el4("div", "row");
+      r.append(el4("span", "name", name), el4("span", "desc", desc), control);
       control.querySelector(".switch")?.setAttribute("aria-label", name);
       return r;
     };
     const yesNo = (v, onPick) => {
-      const box = el9("span", "control");
-      const b = el9("button", "switch");
+      const box = el4("span", "control");
+      const b = el4("button", "switch");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(v));
       b.title = t(v ? "settings.on" : "settings.off");
-      b.append(el9("i", "sw-track"));
+      b.append(el4("i", "sw-track"));
       b.addEventListener("click", () => {
         onPick(!v);
         draw();
@@ -20100,23 +22154,23 @@ input.field { width: 190px; }
       return box;
     };
     const group = (label, glyph2) => {
-      const g = el9("div", "group");
-      const gi = el9("span", "gi");
+      const g = el4("div", "group");
+      const gi = el4("span", "gi");
       gi.append(glyph2);
       g.append(gi, doc.createTextNode(label));
       return g;
     };
     const fleetGlyph = (name) => {
-      const span = el9("span");
+      const span = el4("span");
       span.style.display = "inline-flex";
       span.innerHTML = iconSvg(name, 16);
       return span;
     };
     const select = (options, current3, onPick) => {
-      const box = el9("span", "control");
-      const sel = el9("select", "field");
+      const box = el4("span", "control");
+      const sel = el4("select", "field");
       for (const [v, label] of options) {
-        const opt = el9("option", "", label);
+        const opt = el4("option", "", label);
         opt.value = v;
         opt.selected = v === current3;
         sel.append(opt);
@@ -20137,12 +22191,12 @@ input.field { width: 190px; }
       const half = halfSpeedSteps(o.doc);
       const speeds = speedSteps(half).map((v) => [String(v), `${v}%`]);
       const dest = (current3, onPick) => {
-        const box = el9("span", "control");
+        const box = el4("span", "control");
         box.append(bodyPicker(o.doc, { bodies: o.bodies ?? [], current: current3, moonWord: t("fleet.typeMoon"), none: t("fleet.none"), label: t("fleet.none"), onPick }));
         return box;
       };
-      const value = el9("span", "control");
-      const input = el9("input", "field");
+      const value = el4("span", "control");
+      const input = el4("input", "field");
       input.type = "text";
       input.value = f.expeditionValue;
       input.placeholder = t("fleet.auto");
@@ -20150,11 +22204,11 @@ input.field { width: 190px; }
       input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
       value.append(input);
       const seen2 = store.get(EXPEDITION_MAX_KEY, null);
-      const calc = el9("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
+      const calc = el4("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
       if (seen2) calc.title = new Date(seen2.at).toLocaleString(uiLang);
       value.append(calc);
-      const spread = el9("span", "control");
-      const spreadIn = el9("input", "field");
+      const spread = el4("span", "control");
+      const spreadIn = el4("input", "field");
       spreadIn.type = "text";
       spreadIn.inputMode = "numeric";
       spreadIn.value = f.expeditionSpread ? String(f.expeditionSpread) : "";
@@ -20164,8 +22218,8 @@ input.field { width: 190px; }
       spread.append(spreadIn);
       const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
       const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(uiLang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(uiLang) })) : [];
-      const splitCalc = el9("div", "calc wide");
-      if (shares.length) for (const line of shares) splitCalc.append(el9("div", "", line));
+      const splitCalc = el4("div", "calc wide");
+      if (shares.length) for (const line of shares) splitCalc.append(el4("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
       if (part === "expedition")
         return [
@@ -20210,9 +22264,9 @@ input.field { width: 190px; }
     };
     let listening = null;
     const resetRows = (reset) => ["stats", "settings"].map((kind) => {
-      const box = el9("span", "control");
+      const box = el4("span", "control");
       const button3 = (label, onClick, cls = "") => {
-        const b = el9("button", `seg ${cls}`.trim(), label);
+        const b = el4("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.addEventListener("click", onClick);
         box.append(b);
@@ -20236,11 +22290,163 @@ input.field { width: 190px; }
       }
       return row3(t(`settings.reset.${kind}`), t(`settings.reset.${kind}Hint`), box);
     });
+    let syncStatus = "";
+    const RELOAD_AFTER = 1500;
+    let syncBusy = false;
+    let syncAgain = false;
+    let wipeAsk = false;
+    let pickedForCode = null;
+    const RECENT = 30 * 864e5;
+    let forgetAsk = null;
+    const accountDesc = (a) => [
+      a.open ? t("dsync.accountOpen") : "",
+      a.records ? t("dsync.accountRecords", { n: a.records.toLocaleString(uiLang) }) : t("dsync.accountNone"),
+      a.last ? t("dsync.accountLast", { date: new Date(a.last).toLocaleDateString(uiLang, { day: "2-digit", month: "2-digit", year: "numeric" }) }) : ""
+    ].filter(Boolean).join(" · ");
+    const syncRows = (sy) => {
+      const state = sy.state();
+      const intro = state ? fold2(t("dsync.what")) : el4("div", "notes fut-ptre-intro");
+      for (const line of t("dsync.consent").split("\n")) intro.append(el4("p", "", line));
+      const rows = [intro];
+      const said = (r) => {
+        if (r.error === "wiped") return t("dsync.wiped");
+        if (r.error === "wipe") return t("dsync.wipeFail");
+        if (r.ok) return t(r.got ? "dsync.doneReload" : "dsync.done", { sent: r.sent, got: r.got });
+        if (r.error === "code") return t("dsync.badCode");
+        if (r.error === "busy") return t("dsync.otherTab");
+        if (r.error === "timeout") return t("dsync.timeout");
+        return t("dsync.failed", { error: r.error ?? "" });
+      };
+      const run = (job) => {
+        syncBusy = true;
+        syncStatus = t("dsync.busy");
+        draw();
+        void job().then((r) => {
+          syncStatus = said(r);
+          if (r.ok && r.got) setTimeout(() => location.reload(), RELOAD_AFTER);
+        }, (e) => {
+          syncStatus = t("dsync.failed", { error: String(e) });
+        }).finally(() => {
+          syncBusy = false;
+          if (syncAgain) {
+            syncAgain = false;
+            run(sy.now);
+            return;
+          }
+          draw();
+        });
+      };
+      const button3 = (box, label, onClick, cls = "") => {
+        const b = el4("button", `seg ${cls}`.trim(), label);
+        b.type = "button";
+        b.disabled = syncBusy;
+        b.addEventListener("click", onClick);
+        box.append(b);
+        return b;
+      };
+      const accounts = sy.accounts();
+      const picks = pickedForCode ?? (pickedForCode = new Set(accounts.filter((a) => a.open || Date.now() - a.last < RECENT).map((a) => a.id)));
+      const accountRows = () => {
+        if (!accounts.length) return;
+        rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el4("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
+        for (const a of accounts) {
+          rows.push(row3(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on) => {
+            if (!state) {
+              if (on) picks.add(a.id);
+              else picks.delete(a.id);
+              return;
+            }
+            sy.choose(a.id, on);
+            if (syncBusy) syncAgain = true;
+            else run(sy.now);
+          })));
+        }
+      };
+      if (!state) {
+        const join = el4("span", "control");
+        const input = el4("input", "field fut-sync-code");
+        input.type = "text";
+        input.placeholder = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("aria-label", t("dsync.join"));
+        input.addEventListener("keydown", (e) => e.stopPropagation());
+        join.append(input);
+        button3(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
+        rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
+        accountRows();
+        const make = el4("span", "control");
+        button3(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
+        rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
+      } else {
+        const code = el4("span", "control");
+        code.append(el4("span", "fut-ptre-key fut-sync-shown", state.code));
+        button3(code, t("dsync.copy"), () => {
+          const copy = navigator.clipboard?.writeText(state.code) ?? Promise.reject(new Error("no clipboard"));
+          void copy.then(() => {
+            syncStatus = t("dsync.copied");
+          }, () => {
+            syncStatus = t("dsync.copyFail");
+          }).finally(draw);
+        });
+        if (typeof navigator.share === "function") {
+          button3(code, t("dsync.share"), () => {
+            void navigator.share({ title: "Future", text: t("dsync.shareText", { code: state.code }) }).catch(() => void 0);
+          });
+        }
+        rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
+        const last2 = el4("span", "control");
+        button3(last2, t("dsync.nowBtn"), () => run(sy.now));
+        const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+        const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
+        const size = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
+        const took = state.took === void 0 ? "" : t("dsync.took", { secs: secs(state.took), net: secs(state.net ?? 0), size: size(state.bytes ?? 0) });
+        const dur = (ms) => ms < 1e3 ? `${Math.round(ms)} ms` : `${secs(ms)} s`;
+        const ph = state.phases;
+        const phases = ph && !state.error ? t("dsync.phases", { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : "" }) : "";
+        const boot = state.boot && state.boot.n ? t("dsync.boot", { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : "";
+        const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
+        rows.push(row3(t("dsync.last"), desc, last2));
+        const leave = el4("span", "control");
+        button3(leave, t("dsync.leaveBtn"), () => {
+          void sy.leave(false).then(() => {
+            syncStatus = t("dsync.left");
+          }).finally(draw);
+        });
+        rows.push(row3(t("dsync.leave"), t("dsync.leaveHint"), leave));
+        const wipe = el4("span", "control");
+        if (wipeAsk) {
+          button3(wipe, t("dsync.wipeConfirm"), () => {
+            wipeAsk = false;
+            run(async () => {
+              const done = await sy.leave(true);
+              return done ? { ok: true, sent: 0, got: 0, error: "wiped" } : { ok: false, sent: 0, got: 0, error: "wipe" };
+            });
+          }, "confirm");
+          button3(wipe, t("settings.resetNo"), () => {
+            wipeAsk = false;
+            draw();
+          });
+        } else {
+          button3(wipe, t("dsync.wipeBtn"), () => {
+            wipeAsk = true;
+            syncStatus = "";
+            draw();
+          });
+        }
+        rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
+        accountRows();
+      }
+      const st = el4("div", "status", syncStatus);
+      st.setAttribute("role", "status");
+      rows.push(st);
+      return rows;
+    };
     let osyncBusy2 = false;
     const ostatsRows = (os) => {
       const connected = os.available && os.connected();
-      const intro = connected ? fold2(t("osync.sentTitle")) : el9("div", "notes fut-ptre-intro");
-      for (const line of t("osync.consent").split("\n")) intro.append(el9("p", "", line));
+      const intro = connected ? fold2(t("osync.sentTitle")) : el4("div", "notes fut-ptre-intro");
+      for (const line of t("osync.consent").split("\n")) intro.append(el4("p", "", line));
       const rows = [intro];
       const useCode = (raw) => {
         const code = normalCode(raw);
@@ -20259,12 +22465,12 @@ input.field { width: 190px; }
           draw();
         });
       };
-      const box = el9("span", "control");
+      const box = el4("span", "control");
       if (!os.available) {
-        box.append(el9("span", "calc", t("osync.unavailable")));
+        box.append(el4("span", "calc", t("osync.unavailable")));
         rows.push(row3(t("osync.account"), t("osync.unavailableHint"), box));
       } else if (os.connected()) {
-        const drop = el9("button", "seg", t("osync.disconnect"));
+        const drop = el4("button", "seg", t("osync.disconnect"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           void os.disconnect().then(() => {
@@ -20273,14 +22479,14 @@ input.field { width: 190px; }
             draw();
           });
         });
-        box.append(el9("span", "fut-ptre-key", t("osync.on")), drop);
+        box.append(el4("span", "fut-ptre-key", t("osync.on")), drop);
         rows.push(row3(t("osync.account"), t("osync.onHint"), box));
         rows.push(row3(t("osync.sendTo"), t("osync.sendToHint"), choice([["ptre", "PTRE"], ["ostats", "OStats"]], store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre", (v) => {
           store.set(SPY_SEND_KEY, v);
           o.onMailChange?.();
         })));
       } else {
-        const open2 = el9("button", "seg", t("osync.open"));
+        const open2 = el4("button", "seg", t("osync.open"));
         open2.type = "button";
         open2.disabled = osyncBusy2;
         open2.addEventListener("click", () => {
@@ -20297,40 +22503,40 @@ input.field { width: 190px; }
         });
         box.append(open2);
         rows.push(row3(t("osync.account"), t("osync.offHint"), box));
-        const pasteBox = el9("span", "control");
+        const pasteBox = el4("span", "control");
         const input = secretField(t("osync.code"));
         input.addEventListener("keydown", (e) => {
           e.stopPropagation();
           if (e.key === "Enter") go2.click();
         });
-        const go2 = el9("button", "seg", t("osync.useCode"));
+        const go2 = el4("button", "seg", t("osync.useCode"));
         go2.type = "button";
         go2.disabled = osyncBusy2;
         go2.addEventListener("click", () => useCode(input.value));
         pasteBox.append(input, go2);
         rows.push(row3(t("osync.code"), t("osync.codeHint"), pasteBox));
       }
-      const st = el9("div", "status", osyncStatus);
+      const st = el4("div", "status", osyncStatus);
       st.setAttribute("role", "status");
       rows.push(st);
       if (connected) {
         const diag = fold2(t("osync.diag"));
         const lastPull = store.get(OSYNC_LAST_KEY, null);
-        const box2 = el9("div", "notes fut-ptre-errors");
-        box2.append(el9("b", "", t("osync.last")));
-        if (!lastPull) box2.append(el9("p", "", t("osync.lastNone")));
+        const box2 = el4("div", "notes fut-ptre-errors");
+        box2.append(el4("b", "", t("osync.last")));
+        if (!lastPull) box2.append(el4("p", "", t("osync.lastNone")));
         else {
           const when = new Date(lastPull.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          box2.append(el9("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
-          if (lastPull.fields.length) box2.append(el9("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
+          box2.append(el4("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
+          if (lastPull.fields.length) box2.append(el4("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
         }
         diag.append(box2);
         const lastTargets = store.get(OSYNC_TARGETS_LAST_KEY, null);
         if (lastTargets) {
-          const tbox = el9("div", "notes fut-ptre-errors");
+          const tbox = el4("div", "notes fut-ptre-errors");
           const when = new Date(lastTargets.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-          tbox.append(el9("b", "", t("osync.targetsLast")), el9("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
-          if (lastTargets.fields.length) tbox.append(el9("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
+          tbox.append(el4("b", "", t("osync.targetsLast")), el4("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
+          if (lastTargets.fields.length) tbox.append(el4("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
           diag.append(tbox);
         }
         rows.push(diag);
@@ -20339,17 +22545,17 @@ input.field { width: 190px; }
     };
     const ptreRows = () => {
       const key2 = normalTeamKey(store.get(TEAM_KEY, ""));
-      const intro = key2 ? fold2(t("ptre.sentTitle")) : el9("div", "notes fut-ptre-intro");
-      for (const line of t("ptre.consent").split("\n")) intro.append(el9("p", "", line));
-      const link = el9("a", "", t("ptre.open"));
+      const intro = key2 ? fold2(t("ptre.sentTitle")) : el4("div", "notes fut-ptre-intro");
+      for (const line of t("ptre.consent").split("\n")) intro.append(el4("p", "", line));
+      const link = el4("a", "", t("ptre.open"));
       link.href = "https://ptre.chez.gg/";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       intro.append(link);
-      const box = el9("span", "control");
+      const box = el4("span", "control");
       if (key2) {
-        const shown3 = el9("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
-        const drop = el9("button", "seg", t("ptre.remove"));
+        const shown3 = el4("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
+        const drop = el4("button", "seg", t("ptre.remove"));
         drop.type = "button";
         drop.addEventListener("click", () => {
           store.delete(TEAM_KEY);
@@ -20364,7 +22570,7 @@ input.field { width: 190px; }
           e.stopPropagation();
           if (e.key === "Enter") save.click();
         });
-        const save = el9("button", "seg", t("ptre.keySave"));
+        const save = el4("button", "seg", t("ptre.keySave"));
         save.type = "button";
         save.addEventListener("click", () => {
           const next = normalTeamKey(input.value);
@@ -20382,29 +22588,29 @@ input.field { width: 190px; }
           status = t(v ? "ptre.autoOn" : "ptre.autoOff");
         })));
         const what = fold2(t("ptre.autoWhatTitle"), !auto);
-        what.append(el9("p", "", t("ptre.autoWhat")));
+        what.append(el4("p", "", t("ptre.autoWhat")));
         rows.push(what);
       }
-      const st = el9("div", "status", status);
+      const st = el4("div", "status", status);
       st.setAttribute("role", "status");
       rows.push(st);
       const last2 = store.get(LAST_KEY, null);
-      const lastBox = el9("div", "notes fut-ptre-errors");
-      lastBox.append(el9("b", "", t("ptre.last")));
-      if (!last2) lastBox.append(el9("p", "", t("ptre.lastNone")));
+      const lastBox = el4("div", "notes fut-ptre-errors");
+      lastBox.append(el4("b", "", t("ptre.last")));
+      if (!last2) lastBox.append(el4("p", "", t("ptre.lastNone")));
       else {
         const when = new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         const whatKey = `ptre.what.${last2.script.replace(/\.php$/, "")}`;
         const what = t(whatKey) === whatKey ? last2.script : t(whatKey);
-        lastBox.append(el9("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
+        lastBox.append(el4("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
       }
       rows.push(lastBox);
       const errors = store.get(ERRORS_KEY2, []);
-      const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el9("div", "notes fut-ptre-errors");
-      if (!errors.length) list.append(el9("b", "", t("ptre.errors")), el9("p", "", t("ptre.noErrors")));
+      const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el4("div", "notes fut-ptre-errors");
+      if (!errors.length) list.append(el4("b", "", t("ptre.errors")), el4("p", "", t("ptre.noErrors")));
       for (const e of [...errors].reverse()) {
         const when = new Date(e.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-        list.append(el9("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
+        list.append(el4("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
       }
       rows.push(list);
       return rows;
@@ -20418,22 +22624,22 @@ input.field { width: 190px; }
         }))
       ];
       let section4 = "";
-      let grid2 = el9("div", "keygrid");
+      let grid2 = el4("div", "keygrid");
       for (const a of ACTIONS) {
         if (a.group !== section4) {
           section4 = a.group;
-          grid2 = el9("div", "keygrid");
+          grid2 = el4("div", "keygrid");
           out.push(group(t(`settings.keys.${section4}`), icon(doc, { planet: "planet", targets: "target", fleet: "fleet", galaxy: "star" }[section4] ?? "sliders", 16)), grid2);
         }
-        const r = el9("div", "keyrow");
-        const g = el9("span", "g");
+        const r = el4("div", "keyrow");
+        const g = el4("span", "g");
         g.append(glyph(doc, a, 16));
         const key2 = map.get(a.id) ?? null;
-        const cap = el9("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
+        const cap = el4("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
         cap.type = "button";
         cap.dataset.id = a.id;
         cap.setAttribute("aria-label", `${t(a.label)}: ${key2 ? keyLabel(key2) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
-        const reset = el9("button", "mini", t("settings.keyReset"));
+        const reset = el4("button", "mini", t("settings.keyReset"));
         reset.type = "button";
         if (a.fixed) {
           cap.disabled = true;
@@ -20454,13 +22660,13 @@ input.field { width: 190px; }
             draw();
           });
         }
-        const name = el9("span", "name", t(a.label));
-        if (a.touchOnly) name.append(el9("span", "fixed", t("settings.keyGame")));
+        const name = el4("span", "name", t(a.label));
+        if (a.touchOnly) name.append(el4("span", "fixed", t("settings.keyGame")));
         r.append(g, name, reset, cap);
         grid2.append(r);
       }
-      const all2 = el9("span", "control");
-      const b = el9("button", "seg", t("tour.resetDo"));
+      const all2 = el4("span", "control");
+      const b = el4("button", "seg", t("tour.resetDo"));
       b.type = "button";
       b.addEventListener("click", () => {
         resetKeys2(store);
@@ -20471,7 +22677,7 @@ input.field { width: 190px; }
       });
       all2.append(b);
       out.push(row3(t("settings.keysDefault"), t("settings.keysHint"), all2));
-      const st = el9("div", "status", status);
+      const st = el4("div", "status", status);
       st.setAttribute("role", "status");
       out.push(st);
       return out;
@@ -20509,11 +22715,11 @@ input.field { width: 190px; }
         };
         const mode = menu.card ?? "future";
         const parts = menu.cardParts ?? CARD_PARTS;
-        const partsBox = el9("span", "control chips");
+        const partsBox = el4("span", "control chips");
         partsBox.setAttribute("role", "group");
         for (const p of CARD_PARTS) {
           const on = parts.includes(p);
-          const b = el9("button", "seg", t(`settings.cardPart.${p}`));
+          const b = el4("button", "seg", t(`settings.cardPart.${p}`));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
@@ -20540,11 +22746,11 @@ input.field { width: 190px; }
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
-        const sources = el9("span", "control chips");
+        const sources = el4("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
           const on = dock.sources.includes(k);
-          const b = el9("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
+          const b = el4("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
           b.type = "button";
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
@@ -20594,22 +22800,22 @@ input.field { width: 190px; }
             set2(SPY_HIGHLIGHT_KEY, { ...all2, [metric]: next });
             draw();
           };
-          const add = el9("button", "seg", t("settings.hl.add"));
+          const add = el4("button", "seg", t("settings.hl.add"));
           add.type = "button";
           add.disabled = tiers.length >= HL_MAX;
           add.addEventListener("click", () => {
             const top = tiers[tiers.length - 1];
             save([...tiers, { min: top ? top.min * 5 : 1e9, color: HL_COLORS.find((c) => !tiers.some((x) => x.color === c)) ?? "yellow" }]);
           });
-          const box = el9("span", "control");
+          const box = el4("span", "control");
           box.append(add);
           const r = row3(t(`settings.hl.${metric}`), t(`settings.hl.${metric}Hint`), box);
-          const list = el9("div", "tiers");
-          if (!tiers.length) list.append(el9("span", "calc", t("settings.hl.none")));
+          const list = el4("div", "tiers");
+          if (!tiers.length) list.append(el4("span", "calc", t("settings.hl.none")));
           tiers.forEach((tier, i) => {
-            const line = el9("div", "tier");
+            const line = el4("div", "tier");
             line.style.setProperty("--hl", HIGHLIGHT_COLORS[tier.color]);
-            const input = el9("input", "field num");
+            const input = el4("input", "field num");
             input.type = "text";
             input.value = formatUnits(tier.min, uiLang);
             input.setAttribute("aria-label", t("settings.hl.min", { name: t(`settings.hl.${metric}`), n: i + 1 }));
@@ -20624,11 +22830,11 @@ input.field { width: 190px; }
                 draw();
               }
             });
-            const sw = el9("span", "swatches");
+            const sw = el4("span", "swatches");
             sw.setAttribute("role", "group");
             sw.setAttribute("aria-label", t("settings.hl.color"));
             for (const c of HL_COLORS) {
-              const b = el9("button", "swatch");
+              const b = el4("button", "swatch");
               b.type = "button";
               b.style.setProperty("--hl", HIGHLIGHT_COLORS[c]);
               b.title = t(`settings.color.${c}`);
@@ -20637,19 +22843,19 @@ input.field { width: 190px; }
               b.addEventListener("click", () => save(tiers.map((x, j) => j === i ? { ...x, color: c } : x)));
               sw.append(b);
             }
-            const del = el9("button", "mini");
+            const del = el4("button", "mini");
             del.type = "button";
             del.title = t("settings.hl.remove");
             del.setAttribute("aria-label", t("settings.hl.remove"));
             del.append(icon(doc, "close", 14));
             del.addEventListener("click", () => save(tiers.filter((_, j) => j !== i)));
-            line.append(el9("span", "from", t("settings.hl.from")), input, sw, del);
+            line.append(el4("span", "from", t("settings.hl.from")), input, sw, del);
             list.append(line);
           });
           r.append(list);
           return r;
         };
-        const hlStatus = el9("div", "status", status);
+        const hlStatus = el4("div", "status", status);
         hlStatus.setAttribute("role", "status");
         body.append(
           group(t("settings.msgGroup"), icon(doc, "note", 16)),
@@ -20672,8 +22878,8 @@ input.field { width: 190px; }
         );
       } else if (s === "galaxy") {
         const current3 = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-        const box = el9("span", "control");
-        const input = el9("input", "field");
+        const box = el4("span", "control");
+        const input = el4("input", "field");
         input.type = "text";
         input.value = formatUnits(current3, uiLang);
         input.setAttribute("aria-label", t("settings.bigDebris"));
@@ -20685,7 +22891,7 @@ input.field { width: 190px; }
           draw();
         });
         box.append(input);
-        const st = el9("div", "status", status);
+        const st = el4("div", "status", status);
         st.setAttribute("role", "status");
         body.append(row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
       } else if (s === "fleet" || s === "expedition") {
@@ -20702,6 +22908,8 @@ input.field { width: 190px; }
         if (o.ostats) body.append(group("PTRE", icon(doc, "chart", 14)));
         body.append(...ptreRows());
         if (o.ostats) body.append(group("OStats Sync", icon(doc, "swap", 14)), ...ostatsRows(o.ostats));
+      } else if (s === "sync" && o.sync) {
+        body.append(...syncRows(o.sync));
       } else if (s === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else if (s === "look" && o.theme) {
@@ -20710,7 +22918,7 @@ input.field { width: 190px; }
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
           let joining = false;
-          const picker = el9("input");
+          const picker = el4("input");
           picker.type = "file";
           picker.hidden = true;
           picker.title = t("settings.backupImportHint");
@@ -20730,9 +22938,9 @@ input.field { width: 190px; }
             picker.click();
           };
           const buttons = (list2) => {
-            const box = el9("span", "control");
+            const box = el4("span", "control");
             for (const [label, fn] of list2) {
-              const b = el9("button", "seg", label);
+              const b = el4("button", "seg", label);
               b.type = "button";
               b.addEventListener("click", fn);
               box.append(b);
@@ -20749,6 +22957,39 @@ input.field { width: 190px; }
             row3(t("settings.oglight"), t("settings.backupImportHint"), buttons([[t("settings.oglightImport"), pick(false)]]))
           );
           if (o.reset) body.append(group(t("settings.dataReset"), icon(doc, "trash", 14)), ...resetRows(o.reset));
+          const others = o.sync?.accounts().filter((a) => !a.open) ?? [];
+          if (o.sync && others.length) {
+            const sy = o.sync;
+            body.append(group(t("settings.dataAccounts"), icon(doc, "planet", 14)), el4("div", "notes", t("settings.forgetHint")));
+            for (const a of others) {
+              const box = el4("span", "control");
+              const press = (label, fn, cls = "") => {
+                const b = el4("button", `seg ${cls}`.trim(), label);
+                b.type = "button";
+                b.addEventListener("click", fn);
+                box.append(b);
+              };
+              if (forgetAsk === a.id) {
+                press(t("settings.forgetYes"), () => {
+                  forgetAsk = null;
+                  sy.forget(a.id);
+                  status = t("settings.forgetDone", { name: a.name });
+                  draw();
+                }, "confirm");
+                press(t("settings.resetNo"), () => {
+                  forgetAsk = null;
+                  draw();
+                });
+              } else {
+                press(t("settings.forgetDo"), () => {
+                  forgetAsk = a.id;
+                  status = "";
+                  draw();
+                });
+              }
+              body.append(row3(a.name, a.synced ? accountDesc(a) : `${accountDesc(a)} · ${t("settings.forgetOnlyHere")}`, box));
+            }
+          }
           const errors = loggedErrors();
           const report = errorsReport(navigator.userAgent, uiLang);
           const diag = buttons([[t("settings.diagCopy"), () => {
@@ -20767,25 +23008,25 @@ input.field { width: 190px; }
           diag.querySelectorAll("button")[1].disabled = !errors.length;
           body.append(group(t("settings.diag"), icon(doc, "warn", 14)), row3(`Future ${loggedVersion()}`, errors.length ? t("settings.diagHint") : t("ptre.noErrors"), diag));
           const list = fold2(t("settings.diagCount", { n: errors.length }), diagOpen, "fut-ptre-errors fut-diag");
-          list.append(el9("pre", "", report));
+          list.append(el4("pre", "", report));
           body.append(list);
-          const st = el9("div", "status", status);
+          const st = el4("div", "status", status);
           st.setAttribute("role", "status");
           body.append(st, picker);
         }
-        if (o.notes?.length) body.append(el9("div", "notes", o.notes.join(" · ")));
+        if (o.notes?.length) body.append(el4("div", "notes", o.notes.join(" · ")));
       }
     };
-    const head = el9("div", "head");
-    const titles = el9("div", "titles");
-    titles.append(el9("h2", "", t("toolbar.settings")));
-    const close = el9("button", "close");
+    const head = el4("div", "head");
+    const titles = el4("div", "titles");
+    titles.append(el4("h2", "", t("toolbar.settings")));
+    const close = el4("button", "close");
     close.type = "button";
     close.title = t("fleet.close");
     close.setAttribute("aria-label", t("fleet.close"));
     close.append(icon(doc, "close", 16));
     close.addEventListener("click", () => closeSettings(doc));
-    const search = el9("input", "search");
+    const search = el4("input", "search");
     search.type = "search";
     search.autocomplete = "off";
     search.placeholder = t("settings.search");
@@ -20798,12 +23039,12 @@ input.field { width: 190px; }
     head.append(titles, search);
     if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
     head.append(close);
-    const shell = el9("div", "shell");
-    const nav = el9("nav", "nav");
+    const shell = el4("div", "shell");
+    const nav = el4("nav", "nav");
     nav.setAttribute("aria-label", t("toolbar.settings"));
-    const page = el9("div", "page");
+    const page = el4("div", "page");
     shell.append(nav, page);
-    panel.replaceChildren(head, shell);
+    panel2.replaceChildren(head, shell);
     let atPage = !!o.section;
     const go = (s) => {
       section3 = s;
@@ -20835,7 +23076,7 @@ input.field { width: 190px; }
       for (const s of sections) {
         const name = t(`settings.section.${s}`);
         const found = matches([name, ...(PANEL_TITLES[s] ?? []).map((k) => t(k))].join(" "), query);
-        const box = el9("div");
+        const box = el4("div");
         if (!PANEL_TITLES[s]) fill(s, box);
         const hits = [];
         let inGroup = false;
@@ -20844,18 +23085,18 @@ input.field { width: 190px; }
           else if (inGroup || matches(Array.from(n.querySelectorAll(".name, .desc"), (x) => x.textContent ?? "").join(" "), query)) hits.push(n);
         }
         if (!hits.length && !found) continue;
-        const open2 = el9("button", "hit", name);
+        const open2 = el4("button", "hit", name);
         open2.type = "button";
         open2.append(icon(doc, "next", 14));
         open2.addEventListener("click", () => go(s));
         out.push(open2, ...hits);
       }
-      return out.length ? out : [el9("p", "empty", t("settings.searchNone"))];
+      return out.length ? out : [el4("p", "empty", t("settings.searchNone"))];
     };
     const draw = () => {
       const query = search.value.trim();
-      const title = el9("div", "pagehead");
-      const back = el9("button", "back");
+      const title = el4("div", "pagehead");
+      const back = el4("button", "back");
       back.type = "button";
       back.append(icon(doc, "back", 16), doc.createTextNode(t("tour.back")));
       back.addEventListener("click", () => {
@@ -20864,7 +23105,7 @@ input.field { width: 190px; }
         draw();
         nav.querySelector('.item[aria-current="page"]')?.focus();
       });
-      title.append(back, el9("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
+      title.append(back, el4("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
       page.replaceChildren(title);
       if (query) page.append(...results(query));
       else fill(section3, page);
@@ -20872,10 +23113,10 @@ input.field { width: 190px; }
       for (const [area, list] of AREAS) {
         const shown3 = list.filter((s) => sections.includes(s));
         if (!shown3.length) continue;
-        nav.append(el9("div", "area", t(`settings.area.${area}`)));
+        nav.append(el4("div", "area", t(`settings.area.${area}`)));
         for (const s of shown3) {
           const on = !query && s === section3;
-          const b = el9("button", "item", t(`settings.section.${s}`));
+          const b = el4("button", "item", t(`settings.section.${s}`));
           b.type = "button";
           b.dataset.section = s;
           if (on) b.setAttribute("aria-current", "page");
@@ -20883,9 +23124,9 @@ input.field { width: 190px; }
           nav.append(b);
           const heads = on ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
           if (heads.length < 2) continue;
-          const subs = el9("div", "subs");
-          heads.forEach((h8, i) => {
-            const a = el9("button", "subitem", h8.textContent ?? "");
+          const subs = el4("div", "subs");
+          heads.forEach((h5, i) => {
+            const a = el4("button", "subitem", h5.textContent ?? "");
             a.type = "button";
             a.addEventListener("click", () => {
               const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
@@ -20908,130 +23149,6 @@ input.field { width: 190px; }
       } else closeSettings(doc);
     };
     doc.addEventListener("keydown", keyHandler, true);
-  }
-
-  // src/assets/logo-mark.png
-  var logo_mark_default = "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";
-
-  // src/modules/welcome/index.ts
-  var WELCOME_KEY = "welcome";
-  var DONATE_URL = "https://ko-fi.com/galax95";
-  var HOST_ID = "fut-welcome";
-  function markFirstRun(store, firstRun) {
-    if (firstRun) store.set(WELCOME_KEY, "pending");
-  }
-  var welcomeDue = (store) => store.get(WELCOME_KEY, null) === "pending";
-  var FEATURES = [
-    ["menu", "planet"],
-    ["plan", "target"],
-    ["board", "chart"],
-    ["fleet", "fleet"],
-    ["mail", "note"],
-    ["galaxy", "eye"]
-  ];
-  var CSS7 = `${CARD_CSS}
-.center { position: fixed; inset: 0; z-index: 1000004; display: grid; place-items: center; padding: 16px; pointer-events: none; }
-.card { position: relative; pointer-events: auto; width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 18px 20px 14px; box-shadow: 0 0 0 1px var(--line), 0 24px 64px ${tint("shade", 60)}; }
-.card:focus { outline: none; }
-.card.docked { position: fixed; overflow: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-.acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
-.head { display: flex; align-items: center; gap: 14px; }
-.logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
-.head h3 { font-size: 19px; }
-.sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
-.intro { margin: 14px 0 0; }
-ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
-li svg { margin-top: 1px; color: var(--label); }
-li b { font: var(--fut-t-display-weight, 600) 14px var(--display); color: var(--text); }
-.support { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; }
-a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; line-height: 30px; }
-@media (pointer: coarse) { a.b { line-height: 40px; } }
-@media (max-width: 440px) { .acts .primary { flex: 1 0 100%; } }
-`;
-  function closeWelcome(doc) {
-    doc.getElementById(HOST_ID)?.remove();
-  }
-  function showWelcome(d) {
-    const { doc, t } = d;
-    if (doc.getElementById(HOST_ID) || !doc.body) return;
-    const el9 = (tag, cls = "", text = "") => {
-      const n = doc.createElement(tag);
-      if (cls) n.className = cls;
-      if (text) n.textContent = text;
-      return n;
-    };
-    const host = el9("div");
-    host.id = HOST_ID;
-    const root = host.attachShadow({ mode: "open" });
-    const style = el9("style");
-    style.textContent = CSS7;
-    const center = el9("div", "center");
-    const card = el9("div", "card");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-labelledby", "fut-welcome-title");
-    card.tabIndex = -1;
-    let unfit = () => {
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") answer(d.onClose);
-    };
-    const answer = (then) => {
-      d.store.set(WELCOME_KEY, Date.now());
-      doc.removeEventListener("keydown", onKey, true);
-      unfit();
-      closeWelcome(doc);
-      then();
-    };
-    const head = el9("div", "head");
-    const img = el9("img", "logo");
-    img.src = `data:image/png;base64,${logo_mark_default}`;
-    img.alt = "";
-    const titles = el9("div");
-    const h8 = el9("h3", "", t("welcome.title"));
-    h8.id = "fut-welcome-title";
-    titles.append(h8, el9("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
-    head.append(img, titles);
-    const list = el9("ul");
-    for (const [key2, glyph2] of FEATURES) {
-      const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
-      const li = el9("li");
-      const words = el9("span");
-      words.append(el9("b", "", name), doc.createTextNode(` · ${text}`));
-      li.append(icon(doc, glyph2, 18), words);
-      list.append(li);
-    }
-    const acts = el9("div", "acts");
-    const close = el9("button", "b quiet", t("welcome.close"));
-    close.type = "button";
-    close.addEventListener("click", () => answer(d.onClose));
-    const donate = el9("a", "b ghost");
-    donate.href = DONATE_URL;
-    donate.target = "_blank";
-    donate.rel = "noopener noreferrer";
-    donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
-    const guide = el9("button", "b primary", t("welcome.guide"));
-    guide.type = "button";
-    guide.addEventListener("click", () => answer(d.onGuide));
-    acts.append(close, donate, guide);
-    card.append(head, el9("p", "intro", t("welcome.intro")), list, el9("p", "support", t("welcome.support")), acts);
-    center.append(card);
-    root.append(style, center);
-    doc.body.append(host);
-    doc.addEventListener("keydown", onKey, true);
-    const vv = doc.defaultView?.visualViewport;
-    if (vv && vv.scale < ZOOMED_OUT) {
-      card.classList.add("docked");
-      followViewport(doc, card, "bottom");
-      const cap = () => {
-        card.style.maxHeight = `${Math.round(vv.height * vv.scale * 0.6)}px`;
-      };
-      cap();
-      vv.addEventListener("resize", cap);
-      unfit = () => vv.removeEventListener("resize", cap);
-    }
-    card.focus({ preventScroll: true });
   }
 
   // src/modules/guide/index.ts
@@ -21139,7 +23256,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function closeInvite(doc) {
     const host = doc.getElementById(INVITE_ID);
-    if (host?.classList.contains("note")) setTouchNote(doc, null);
+    if (host?.classList.contains(TOUCH_NOTE)) setTouchNote(doc, null);
     host?.remove();
   }
   var INVITE_CSS = `${CARD_CSS}
@@ -21171,10 +23288,10 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     card.setAttribute("aria-labelledby", "fut-invite-title");
     const top = doc.createElement("div");
     top.className = "top";
-    const h8 = doc.createElement("h3");
-    h8.id = "fut-invite-title";
-    h8.textContent = t("tour.inviteTitle");
-    top.append(icon(doc, "help", 18), h8);
+    const h5 = doc.createElement("h3");
+    h5.id = "fut-invite-title";
+    h5.textContent = t("tour.inviteTitle");
+    top.append(icon(doc, "help", 18), h5);
     const p = doc.createElement("p");
     p.textContent = t("tour.inviteText", { name: t(`tour.name.${id}`) });
     const acts = doc.createElement("div");
@@ -21256,28 +23373,28 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function guidePanel(o) {
     const { doc, t } = o;
-    const el9 = (tag, cls = "", text = "") => {
+    const el4 = (tag, cls = "", text = "") => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text) n.textContent = text;
       return n;
     };
     const row3 = (name, desc, control) => {
-      const r = el9("div", "row");
-      r.append(el9("span", "name", name), el9("span", "desc", desc), control);
+      const r = el4("div", "row");
+      r.append(el4("span", "name", name), el4("span", "desc", desc), control);
       return r;
     };
     const action = (label, onClick) => {
-      const box2 = el9("span", "control");
-      const b2 = el9("button", "seg", label);
+      const box2 = el4("span", "control");
+      const b2 = el4("button", "seg", label);
       b2.type = "button";
       b2.addEventListener("click", onClick);
       box2.append(b2);
       return box2;
     };
     const group = (label, glyph2) => {
-      const g = el9("div", "group");
-      const gi = el9("span", "gi");
+      const g = el4("div", "group");
+      const gi = el4("span", "gi");
       gi.append(icon(doc, glyph2, 16));
       g.append(gi, doc.createTextNode(label));
       return g;
@@ -21286,8 +23403,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     o.steps.forEach((s, n) => {
       let control;
       if (s.done) {
-        control = el9("span", "control fut-done");
-        control.append(icon(doc, "check", 16), el9("span", "", t("tour.stepDone")));
+        control = el4("span", "control fut-done");
+        control.append(icon(doc, "check", 16), el4("span", "", t("tour.stepDone")));
       } else control = action(t("tour.show"), s.show);
       const r = row3(`${n + 1} · ${t(`tour.step.${s.key}`)}`, t(`tour.step.${s.key}Hint`), control);
       if (s.done) r.classList.add("fut-step-done");
@@ -21297,13 +23414,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     for (const id of GUIDES) out.push(row3(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
     if (o.onWelcome) out.push(row3(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
     const on = o.store.get(OFFER_KEY, true);
-    const sw = el9("span", "control");
-    const b = el9("button", "switch");
+    const sw = el4("span", "control");
+    const b = el4("button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     b.setAttribute("aria-label", t("tour.offer"));
-    b.append(el9("i", "sw-track"));
+    b.append(el4("i", "sw-track"));
     b.addEventListener("click", () => {
       o.store.set(OFFER_KEY, !on);
       o.redraw();
@@ -21321,8 +23438,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
         })
       )
     );
-    const box = el9("span", "control");
-    const kofi = el9("a", "seg");
+    const box = el4("span", "control");
+    const kofi = el4("a", "seg");
     kofi.href = DONATE_URL;
     kofi.target = "_blank";
     kofi.rel = "noopener noreferrer";
@@ -21686,52 +23803,52 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function gateClock(until, now) {
     const s = Math.max(0, Math.ceil((until - now) / 1e3));
-    const h8 = Math.floor(s / 3600);
+    const h5 = Math.floor(s / 3600);
     const m = Math.floor(s % 3600 / 60);
     const ss = String(s % 60).padStart(2, "0");
-    return h8 ? `${h8}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+    return h5 ? `${h5}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
 
   // src/modules/planet-menu/card.ts
   var CARD_ID2 = "fut-planet-card";
-  function el6(doc, tag, className, text) {
+  function el2(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function gameLink(doc, link, className, text = link.text) {
-    const a = el6(doc, "a", className, text);
+    const a = el2(doc, "a", className, text);
     a.href = link.href;
     return a;
   }
   function section(doc, title, link, body) {
-    const box = el6(doc, "div", "fut-pc-sec");
-    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el6(doc, "div", "fut-pc-h", title), body);
+    const box = el2(doc, "div", "fut-pc-sec");
+    box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el2(doc, "div", "fut-pc-h", title), body);
     return box;
   }
   function levels(doc, ids, body, x) {
-    const grid2 = el6(doc, "div", "fut-pc-grid");
+    const grid2 = el2(doc, "div", "fut-pc-grid");
     for (const id of ids) {
       const level2 = body.levels[String(id)] ?? 0;
       if (!level2) continue;
       const name = x.techName(id);
-      const cell = el6(doc, "span", "fut-pc-lv");
+      const cell = el2(doc, "span", "fut-pc-lv");
       cell.title = `${name} ${level2}`;
-      cell.append(el6(doc, "span", "n", name), el6(doc, "b", "", String(level2)));
+      cell.append(el2(doc, "span", "n", name), el2(doc, "b", "", String(level2)));
       grid2.append(cell);
     }
     return grid2.childElementCount ? grid2 : null;
   }
   function buildCard(doc, d, x) {
-    const card = el6(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
+    const card = el2(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
     card.id = CARD_ID2;
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", `${d.name} [${d.coords}]`);
     const links = d.game?.links ?? [];
     const page = (p) => links.find((l) => l.page === p);
     const has = (p) => x.parts.includes(p);
-    const head = el6(doc, "div", "fut-pc-head");
+    const head = el2(doc, "div", "fut-pc-head");
     if (d.pic) {
       const pic = d.pic.cloneNode(false);
       pic.removeAttribute("id");
@@ -21739,28 +23856,28 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       pic.alt = "";
       head.append(pic);
     }
-    const who = el6(doc, "div", "fut-pc-who");
-    who.append(el6(doc, "b", "", d.name), el6(doc, "span", "fut-pc-co", `[${d.coords}]`));
+    const who = el2(doc, "div", "fut-pc-who");
+    who.append(el2(doc, "b", "", d.name), el2(doc, "span", "fut-pc-co", `[${d.coords}]`));
     for (const fact of d.game?.facts ?? []) {
-      if (!fact.includes(":")) who.append(el6(doc, "span", "fut-pc-fact", fact));
+      if (!fact.includes(":")) who.append(el2(doc, "span", "fut-pc-fact", fact));
       else if (has("lifeform")) {
         const lf = page("lfbuildings");
-        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el6(doc, "span", "fut-pc-fact fut-pc-lf", fact));
+        who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el2(doc, "span", "fut-pc-fact fut-pc-lf", fact));
       }
     }
     head.append(who);
     card.append(head);
     if (has("activity") && d.activity.length) {
-      const list = el6(doc, "ul", "fut-pc-act");
-      for (const line of d.activity) list.append(el6(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
+      const list = el2(doc, "ul", "fut-pc-act");
+      for (const line of d.activity) list.append(el2(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
       card.append(section(doc, x.t("card.activity"), void 0, list));
     }
     const body = d.body;
     if (body && has("mines") && !d.moon) {
-      const row3 = el6(doc, "div", "fut-pc-mines");
+      const row3 = el2(doc, "div", "fut-pc-mines");
       ["metal", "crystal", "deuterium"].forEach((k, i) => {
         const id = MINES[i];
-        const cell = el6(doc, "span", `fut-pc-${k}`);
+        const cell = el2(doc, "span", `fut-pc-${k}`);
         cell.title = x.techName(id);
         cell.innerHTML = resIconSvg(k, 12);
         cell.append(doc.createTextNode(String(body.levels[String(id)] ?? 0)));
@@ -21768,7 +23885,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       });
       const supplies = page("supplies");
       const energy = levels(doc, [4, 12], body, x);
-      const box = el6(doc, "div", "");
+      const box = el2(doc, "div", "");
       box.append(row3);
       if (energy) box.append(energy);
       card.append(section(doc, supplies?.text || x.techName(1), supplies, box));
@@ -21779,7 +23896,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (grid2) card.append(section(doc, facilities?.text || x.techName(14), facilities, grid2));
     }
     if (has("links") && links.length) {
-      const nav = el6(doc, "nav", "fut-pc-links");
+      const nav = el2(doc, "nav", "fut-pc-links");
       for (const link of links) nav.append(gameLink(doc, link, "fut-pc-a"));
       card.append(nav);
     }
@@ -21892,14 +24009,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     sync: '<path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9" fill="none" stroke-width="2.2"/><path d="M19 3v5h-5M5 21v-5h5" fill="none" stroke-width="2.2"/>',
     settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke-width="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke-width="2.2"/>'
   };
-  function el7(doc, tag, className, text) {
+  function el3(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
     if (text !== void 0) node.textContent = text;
     return node;
   }
   function iconButton2(doc, icon2, title, onClick) {
-    const button3 = el7(doc, "button", `fut-tool fut-tool-${icon2}`);
+    const button3 = el3(doc, "button", `fut-tool fut-tool-${icon2}`);
     button3.type = "button";
     button3.title = title;
     button3.setAttribute("aria-label", title);
@@ -21911,16 +24028,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return button3;
   }
   function resourceColumn(doc, body, now, locale, withStorage) {
-    const box = el7(doc, "span", "fut-res");
+    const box = el3(doc, "span", "fut-res");
     if (!body) {
-      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el7(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
+      for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el3(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
       return box;
     }
     const amount = estimateResources(body, now);
     const fill = withStorage ? storageFill(body, amount) : null;
     const cell = (key2, cls) => {
       const full = fill !== null && fill[key2] >= 0.9;
-      const node = el7(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
+      const node = el3(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
       if (fill !== null) {
         const pct = Math.round(fill[key2] * 100);
         node.style.setProperty("--fut-fill", `${pct}%`);
@@ -21938,12 +24055,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const p = planet ? fleetValue(planet) : 0;
     const m = moon ? fleetValue(moon) : 0;
     if (!p && !m) return null;
-    const line = el7(doc, "span", "fut-fleet");
+    const line = el3(doc, "span", "fut-fleet");
     line.title = t("planetMenu.fleetHint");
     if (p || m) line.append(icon(doc, "fleet", 12));
-    if (p) line.append(el7(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
+    if (p) line.append(el3(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
     if (m) {
-      const moonPart = el7(doc, "span", "fut-fleet-m");
+      const moonPart = el3(doc, "span", "fut-fleet-m");
       moonPart.innerHTML = '<svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
       moonPart.append(formatUnits(m, locale));
       line.append(moonPart);
@@ -21952,14 +24069,14 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   var MOON_MARK = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
   function fleetPeek(doc, value, o, cls, moon = false) {
-    const peek = el7(doc, "span", `fut-fleet-peek ${cls}`);
+    const peek = el3(doc, "span", `fut-fleet-peek ${cls}`);
     peek.setAttribute("aria-hidden", "true");
-    const v = el7(doc, "span", "fut-peek-v");
+    const v = el3(doc, "span", "fut-peek-v");
     v.append(icon(doc, "fleet", 12));
     if (moon) {
-      const mark = el7(doc, "span", "fut-peek-moonmark");
-      mark.innerHTML = MOON_MARK;
-      v.append(mark);
+      const mark2 = el3(doc, "span", "fut-peek-moonmark");
+      mark2.innerHTML = MOON_MARK;
+      v.append(mark2);
     }
     v.append(formatUnits(value, o.locale));
     peek.append(v);
@@ -21990,7 +24107,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!id) return null;
     const at = visits?.[String(id)];
     const { text, cls } = at ? dataAge(at, now) : { text: "60", cls: "fut-age-old" };
-    const badge = el7(doc, "span", `fut-age ${cls}`, text);
+    const badge = el3(doc, "span", `fut-age ${cls}`, text);
     if (at) badge.dataset.at = String(at);
     badge.title = t("planetMenu.age");
     return badge;
@@ -22029,11 +24146,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (end <= o.now) return null;
     const clash = o.moveClash?.has(String(planetId)) ?? false;
     const warn = !!move.problem || clash;
-    const box = el7(doc, "span", "fut-moveline");
-    const chip2 = el7(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
+    const box = el3(doc, "span", "fut-moveline");
+    const chip2 = el3(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
     if (compact) chip2.dataset.short = "1";
-    chip2.append(icon(doc, "swap", 11), el7(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
+    chip2.append(icon(doc, "swap", 11), el3(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -22044,10 +24161,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return box;
   }
   function gateTab(doc, until, o) {
-    const tab2 = el7(doc, "span", "fut-gate");
+    const tab2 = el3(doc, "span", "fut-gate");
     tab2.dataset.end = String(until);
     tab2.innerHTML = iconSvg("gate", 14);
-    tab2.append(el7(doc, "span", "t", gateClock(until, o.now)));
+    tab2.append(el3(doc, "span", "t", gateClock(until, o.now)));
     const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
     tab2.title = text;
     tab2.setAttribute("aria-label", text);
@@ -22070,7 +24187,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!moon || !until || until <= o.now) return;
     moon.classList.add("fut-gate-wait");
     moon.dataset.futGate = String(until);
-    const sr = el7(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
+    const sr = el3(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
     moon.append(sr);
   }
   var gateTimer = null;
@@ -22101,26 +24218,26 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function queueDots(doc, items, building2, now, t, locale) {
     if (!items.length && !building2) return null;
-    const box = el7(doc, "span", "fut-queue");
+    const box = el3(doc, "span", "fut-queue");
     if (items.length) {
       box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
-      for (const kind of new Set(items.map((i) => i.kind))) box.append(el7(doc, "span", `fut-q fut-q-${kind}`));
+      for (const kind of new Set(items.map((i) => i.kind))) box.append(el3(doc, "span", `fut-q fut-q-${kind}`));
     } else {
       box.title = building2?.getAttribute("title") || t("planetMenu.building");
-      box.append(el7(doc, "span", "fut-q fut-q-unknown"));
+      box.append(el3(doc, "span", "fut-q fut-q-unknown"));
     }
     return box;
   }
   var PLAN_ICON = '<path d="M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"/><path d="M9 4.8h12v2.4H9zM9 10.8h12v2.4H9zM9 16.8h12v2.4H9z" opacity=".7"/>';
   var TIP_ID = "fut-plan-tip";
-  function planBadge(doc, mark, o, where) {
-    if (!mark) return null;
-    const b = el7(doc, "span", `fut-plan fut-plan-${mark.state}`);
-    b.textContent = String(mark.items.length);
+  function planBadge(doc, mark2, o, where) {
+    if (!mark2) return null;
+    const b = el3(doc, "span", `fut-plan fut-plan-${mark2.state}`);
+    b.textContent = String(mark2.items.length);
     b.tabIndex = 0;
     b.setAttribute("role", "button");
-    b.setAttribute("aria-label", `${o.t("plan.title")}: ${where.name} [${where.coords}] · ${mark.items.join(", ")}`);
-    const show3 = () => showPlanTip(doc, b, mark, o, where);
+    b.setAttribute("aria-label", `${o.t("plan.title")}: ${where.name} [${where.coords}] · ${mark2.items.join(", ")}`);
+    const show3 = () => showPlanTip(doc, b, mark2, o, where);
     const hide = () => doc.getElementById(TIP_ID)?.remove();
     b.addEventListener("mouseenter", show3);
     b.addEventListener("focus", show3);
@@ -22139,43 +24256,43 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     });
     return b;
   }
-  function showPlanTip(doc, anchor, mark, o, where) {
+  function showPlanTip(doc, anchor, mark2, o, where) {
     doc.getElementById(TIP_ID)?.remove();
-    const tip = el7(doc, "div", `fut-plan-tip fut-plan-${mark.state}`);
+    const tip = el3(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el7(doc, "div", "fut-pt-head");
-    head.append(el7(doc, "b", "", where.name), el7(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
-    const title = el7(doc, "div", "fut-pt-title");
+    const head = el3(doc, "div", "fut-pt-head");
+    head.append(el3(doc, "b", "", where.name), el3(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
+    const title = el3(doc, "div", "fut-pt-title");
     title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
     title.append(doc.createTextNode(o.t("plan.title")));
-    const list = el7(doc, "ul", "fut-pt-items");
-    for (const i of mark.items) list.append(el7(doc, "li", "", i));
+    const list = el3(doc, "ul", "fut-pt-items");
+    for (const i of mark2.items) list.append(el3(doc, "li", "", i));
     const time = (ms) => new Date(ms).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" });
     const resRow = (r) => {
-      const row3 = el7(doc, "div", "fut-pt-res");
+      const row3 = el3(doc, "div", "fut-pt-res");
       for (const k of ["metal", "crystal", "deuterium"]) {
         if (!r[k]) continue;
-        const c = el7(doc, "span", `fut-pt-${k}`);
+        const c = el3(doc, "span", `fut-pt-${k}`);
         c.innerHTML = resIconSvg(k, 12);
         c.append(doc.createTextNode(formatUnits(r[k], o.locale)));
         row3.append(c);
       }
       return row3;
     };
-    const status = el7(doc, "div", "fut-pt-status");
-    const say = (text) => status.append(el7(doc, "div", "fut-pt-say", text));
-    const sent = mark.pending.metal + mark.pending.crystal + mark.pending.deuterium > 0;
-    const sentText = mark.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark.pending.arriveAt) }) : o.t("plan.sentArrived");
-    if (mark.state === "ready") say(o.t("plan.readyHere"));
-    else if (mark.state === "unknown") say(o.t("plan.unknownHere"));
-    else if (mark.state === "missing") {
+    const status = el3(doc, "div", "fut-pt-status");
+    const say = (text) => status.append(el3(doc, "div", "fut-pt-say", text));
+    const sent = mark2.pending.metal + mark2.pending.crystal + mark2.pending.deuterium > 0;
+    const sentText = mark2.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark2.pending.arriveAt) }) : o.t("plan.sentArrived");
+    if (mark2.state === "ready") say(o.t("plan.readyHere"));
+    else if (mark2.state === "unknown") say(o.t("plan.unknownHere"));
+    else if (mark2.state === "missing") {
       say(o.t("plan.missingHere"));
-      status.append(resRow(mark.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
+      status.append(resRow(mark2.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
     }
-    if (mark.state !== "ready" && mark.state !== "unknown" && sent) {
-      const line = el7(doc, "div", "fut-pt-say fut-pt-sent", sentText);
-      status.append(line, resRow(mark.pending));
+    if (mark2.state !== "ready" && mark2.state !== "unknown" && sent) {
+      const line = el3(doc, "div", "fut-pt-say fut-pt-sent", sentText);
+      status.append(line, resRow(mark2.pending));
     }
     tip.append(head, title, list, status);
     doc.body.append(tip);
@@ -22205,21 +24322,21 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function toolbar(o, colonies) {
     const { doc, t } = o;
-    const bar = el7(doc, "div", "fut-toolbar");
+    const bar = el3(doc, "div", "fut-toolbar");
     if (colonies) bar.title = colonies;
     const fmt = (n) => formatUnits(n, o.locale);
     const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
-      const b = el7(doc, "button", "fut-cell");
+      const b = el3(doc, "button", "fut-cell");
       b.type = "button";
       b.title = title;
-      const top = el7(doc, "span", "fut-cell-t");
-      const ico = el7(doc, "span", "fut-cell-i");
+      const top = el3(doc, "span", "fut-cell-t");
+      const ico = el3(doc, "span", "fut-cell-i");
       ico.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[glyph2]}</svg>`;
-      top.append(ico, el7(doc, "span", "fut-cell-k", label));
-      const v = el7(doc, "span", `fut-cell-v ${cls}`.trim());
+      top.append(ico, el3(doc, "span", "fut-cell-k", label));
+      const v = el3(doc, "span", `fut-cell-v ${cls}`.trim());
       v.append(value);
-      if (unit) v.append(" ", el7(doc, "small", "", unit));
+      if (unit) v.append(" ", el3(doc, "small", "", unit));
       b.append(top, v);
       if (onClick) b.addEventListener("click", onClick);
       else b.disabled = true;
@@ -22241,7 +24358,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       `${t("plan.title")}${count2 ? ` · ${t("bar.planItems", { n: count2 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
       () => o.onOpenPlanner?.()
     );
-    const side = el7(doc, "div", "fut-side");
+    const side = el3(doc, "div", "fut-side");
     const lastSync = o.snapshot ? t("toolbar.lastSync", { time: formatTime(o.snapshot.fetchedAt, o.locale) }) : "";
     const sync = iconButton2(doc, "sync", [t("sync.button"), lastSync].filter(Boolean).join(" · "), () => {
       if (sync.classList.contains("fut-busy")) return;
@@ -22293,8 +24410,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
   function showInfoTip(doc, anchor, title, lines) {
     doc.getElementById(TIP_ID)?.remove();
-    const note = el7(doc, "div", "fut-info-note");
-    const shut = el7(doc, "button", "");
+    const note = el3(doc, "div", "fut-info-note");
+    const shut = el3(doc, "button", "");
     shut.append(icon(doc, "close", 16));
     shut.type = "button";
     shut.setAttribute("aria-label", title);
@@ -22302,18 +24419,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       e.preventDefault();
       setTouchNote(doc, null);
     });
-    const text = el7(doc, "span", "q");
-    text.append(el7(doc, "b", "", title));
-    for (const line of lines) text.append(el7(doc, "span", "l", line));
+    const text = el3(doc, "span", "q");
+    text.append(el3(doc, "b", "", title));
+    for (const line of lines) text.append(el3(doc, "span", "l", line));
     note.append(text, shut);
     if (setTouchNote(doc, note)) return;
-    const tip = el7(doc, "div", "fut-plan-tip fut-info-tip");
+    const tip = el3(doc, "div", "fut-plan-tip fut-info-tip");
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el7(doc, "div", "fut-pt-head");
-    head.append(el7(doc, "b", "", title));
-    const list = el7(doc, "ul", "fut-pt-items");
-    for (const line of lines) list.append(el7(doc, "li", "", line));
+    const head = el3(doc, "div", "fut-pt-head");
+    head.append(el3(doc, "b", "", title));
+    const list = el3(doc, "ul", "fut-pt-items");
+    for (const line of lines) list.append(el3(doc, "li", "", line));
     tip.append(head, list);
     doc.body.append(tip);
     const box = anchor.getBoundingClientRect();
@@ -22347,32 +24464,32 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const lines = [];
     if (ev.attack !== null) lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
     if (ev.spy !== null) lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
-    link.append(el7(doc, "span", "fut-threat", lines.join(". ")));
+    link.append(el3(doc, "span", "fut-threat", lines.join(". ")));
   }
   function flightChips(doc, planet, moon, o) {
     const groups = [planet?.own ?? [], moon?.own ?? []];
     if (!groups[0].length && !groups[1].length) return null;
-    const line = el7(doc, "span", "fut-flights");
+    const line = el3(doc, "span", "fut-flights");
     const lines = [];
     const order = { out: 0, in: 1, back: 2 };
     groups.forEach((own, i) => {
       if (!own.length) return;
       if (i === 1) {
-        const mark = el7(doc, "span", "fut-fl-moon");
-        mark.innerHTML = MOON_MARK;
-        line.append(mark);
+        const mark2 = el3(doc, "span", "fut-fl-moon");
+        mark2.innerHTML = MOON_MARK;
+        line.append(mark2);
         lines.push(o.t("flights.moon"));
       }
       for (const f of [...own].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
         const look = MISSION_LOOK[f.mission] ?? { icon: "ships" };
-        const chip2 = el7(doc, "span", "fut-fl");
+        const chip2 = el3(doc, "span", "fut-fl");
         chip2.dataset.way = f.way;
         if (look.tone) chip2.style.setProperty("--tone", MISSION_TONES[look.tone]);
         chip2.innerHTML = iconSvg(look.icon, 11);
-        const way = el7(doc, "span", "w");
+        const way = el3(doc, "span", "w");
         way.append(icon(doc, WAY_MARK[f.way].icon, 10));
         chip2.append(way);
-        if (f.count > 1) chip2.append(el7(doc, "span", "n", String(f.count)));
+        if (f.count > 1) chip2.append(el3(doc, "span", "n", String(f.count)));
         const text = o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) });
         chip2.title = text;
         lines.push(`${i === 1 ? "  " : ""}${text}`);
@@ -22393,7 +24510,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!over()) return;
     line.classList.add("fut-fl-tight");
     if (!over()) return;
-    const more = el7(doc, "span", "fut-fl fut-fl-more");
+    const more = el3(doc, "span", "fut-fl fut-fl-more");
     line.append(more);
     const shown3 = [...line.querySelectorAll(".fut-fl:not(.fut-fl-more), .fut-fl-moon")];
     let left = 0;
@@ -22406,9 +24523,18 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (!over()) break;
     }
   }
+  var gameSources = /* @__PURE__ */ new WeakMap();
   var gameCards = /* @__PURE__ */ new WeakMap();
+  function keepGameCard(link) {
+    const raw = gameCardSource(link);
+    if (raw && raw !== gameSources.get(link)) {
+      gameSources.set(link, raw);
+      gameCards.delete(link);
+    }
+  }
   function gameCardOf(link) {
-    if (!gameCards.has(link) || !gameCards.get(link)) gameCards.set(link, readGameCard(link));
+    keepGameCard(link);
+    if (!gameCards.get(link)) gameCards.set(link, readGameCard(link, gameSources.get(link) ?? null));
     return gameCards.get(link) ?? null;
   }
   function activityOf2(entry, moon, o) {
@@ -22451,7 +24577,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const list = doc.getElementById("planetList");
     if (!list) return;
     if (!doc.getElementById(STYLE_ID5)) {
-      const style = el7(doc, "style", "");
+      const style = el3(doc, "style", "");
       style.id = STYLE_ID5;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
@@ -22470,7 +24596,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       markThreat(entry.planetLink, o.events?.get(`${entry.coords}|p`), o);
       markThreat(entry.moonLink, o.events?.get(`${entry.coords}|m`), o);
       if (showGate) markGate(doc, entry.moonLink, entry.moonId ? o.gates?.[String(entry.moonId)] : void 0, o);
-      for (const l of [entry.planetLink, entry.moonLink]) if (l) gameCardOf(l);
+      for (const l of [entry.planetLink, entry.moonLink]) if (l) keepGameCard(l);
       setGameTip(entry.planetLink, cardMode === "game");
       setGameTip(entry.moonLink, cardMode === "game");
     }
@@ -22480,10 +24606,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       if (entry.current) entry.element.classList.add("fut-current");
       const link = entry.planetLink;
       if (link) {
-        const wrap = el7(doc, "span", "fut-name");
+        const wrap = el3(doc, "span", "fut-name");
         link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
         const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
-        const third = el7(doc, "span", "fut-line3");
+        const third = el3(doc, "span", "fut-line3");
         const flights = !isOn(o.settings, "showFlights") ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
         const moving = !isOn(o.settings, "showMoves") ? null : moveChip(doc, entry.planetId, o, !!flights);
         if (moving) {
@@ -22529,22 +24655,22 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         const mq = !isOn(o.settings, "showQueues") ? null : queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
         if (mq) moon.append(mq);
       } else {
-        gap = el7(doc, "span", "fut-nomoon");
+        gap = el3(doc, "span", "fut-nomoon");
         link?.after(gap);
       }
       {
-        const col = el7(doc, "span", "fut-plancol");
+        const col = el3(doc, "span", "fut-plancol");
         const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : void 0, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
         const moonName = entry.moonLink?.querySelector("img")?.getAttribute("alt") || entry.name;
         const mb = planBadge(doc, entry.moonId ? o.planMarks?.[String(entry.moonId)] : void 0, o, { id: entry.moonId, name: moonName, coords: entry.coords, moon: true });
         if (pb) pb.classList.add("fut-plan-p");
         if (mb) mb.classList.add("fut-plan-m");
         const empty = () => {
-          const slot = el7(doc, "span", "fut-plan-empty");
+          const slot = el3(doc, "span", "fut-plan-empty");
           slot.setAttribute("aria-hidden", "true");
           return slot;
         };
-        col.append(pb ?? (entry.planetId ? empty() : el7(doc, "span", "")), mb ?? (moon ? empty() : el7(doc, "span", "")));
+        col.append(pb ?? (entry.planetId ? empty() : el3(doc, "span", "")), mb ?? (moon ? empty() : el3(doc, "span", "")));
         const after = moon ?? gap;
         if (after) after.after(col);
         else entry.element.append(col);
@@ -22566,24 +24692,24 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
       const stock2 = { metal: base3.stock.metal + fly.metal, crystal: base3.stock.crystal + fly.crystal, deuterium: base3.stock.deuterium + fly.deuterium };
       const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-      const box = el7(doc, "div", "fut-totals");
+      const box = el3(doc, "div", "fut-totals");
       box.setAttribute("role", "table");
       const row3 = (cls, cells, glyph2) => {
-        const r = el7(doc, "div", `fut-trow ${cls}`.trim());
+        const r = el3(doc, "div", `fut-trow ${cls}`.trim());
         r.setAttribute("role", "row");
         cells.forEach((text, i) => {
-          const c = el7(doc, "span", i ? "fut-tnum" : "fut-tname");
+          const c = el3(doc, "span", i ? "fut-tnum" : "fut-tname");
           c.setAttribute("role", "cell");
           if (i && text) {
             c.title = o.t(i === 1 ? "totals.stock" : "totals.day");
             c.setAttribute("aria-label", `${c.title}: ${text}`);
           }
           if (!i && glyph2) {
-            const ico = el7(doc, "span", "fut-tico");
+            const ico = el3(doc, "span", "fut-tico");
             ico.innerHTML = iconSvg(glyph2, 13);
             c.append(ico);
           }
-          c.append(el7(doc, "span", "fut-tlabel", text));
+          c.append(el3(doc, "span", "fut-tlabel", text));
           r.append(c);
         });
         box.append(r);
@@ -23055,8 +25181,6 @@ td.zero { color: var(--faint); }
 td.top { color: var(--accent); }
 td.off { opacity: 0.55; }
 td.guess { font-style: italic; opacity: 0.7; }
-.unit-ico { width: 28px; height: 28px; border-radius: calc(4px * var(--fut-t-round, 1)); object-fit: cover; display: block; margin: 0 auto; background: var(--line-soft); }
-.unit-ico-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; }
 
 .matrix.lf { --name-w: 220px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
 .matrix.lf col.name-col { width: var(--name-w); }
@@ -23291,7 +25415,7 @@ td.pos { color: var(--ok); }
   var investOpts = false;
   var investOpen = /* @__PURE__ */ new Set();
   var keyHandler2 = null;
-  function h4(tag, className = "", text) {
+  function h2(tag, className = "", text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== void 0) node.textContent = text;
@@ -23373,14 +25497,14 @@ td.pos { color: var(--ok); }
     host.id = HOST_ID2;
     host.lang = locale;
     const root = host.attachShadow({ mode: "open" });
-    const style = h4("style");
+    const style = h2("style");
     style.textContent = WINDOW_SHEET + DASHBOARD_CSS;
     root.append(style);
-    const backdrop = h4("div", again ? "backdrop again" : "backdrop");
-    const panel = h4("section", "panel");
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", t("dash.title"));
-    backdrop.append(panel);
+    const backdrop = h2("div", again ? "backdrop again" : "backdrop");
+    const panel2 = h2("section", "panel");
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-label", t("dash.title"));
+    backdrop.append(panel2);
     root.append(backdrop);
     const close = () => closeDashboard(doc);
     keyHandler2 = (e) => {
@@ -23391,14 +25515,14 @@ td.pos { color: var(--ok); }
       if (e.target === backdrop) close();
     });
     const redraw = () => openDashboard(o);
-    const header = h4("header", "head");
-    const titles = h4("div", "titles");
-    titles.append(h4("h2", "", t("dash.title")));
+    const header = h2("header", "head");
+    const titles = h2("div", "titles");
+    titles.append(h2("h2", "", t("dash.title")));
     const universe = doc.querySelector('meta[name="ogame-universe-name"]')?.getAttribute("content") ?? "";
     const player = doc.querySelector('meta[name="ogame-player-name"]')?.getAttribute("content") ?? "";
     const sub = [player, universe, o.snapshot ? t("toolbar.lastSync", { time: new Date(o.snapshot.fetchedAt).toLocaleString(locale) }) : t("dash.noData")].filter(Boolean).join(" · ");
-    titles.append(h4("span", "sub", sub));
-    const x = h4("button", "close");
+    titles.append(h2("span", "sub", sub));
+    const x = h2("button", "close");
     x.append(icon(doc, "close", 16));
     x.type = "button";
     x.setAttribute("aria-label", t("dash.close"));
@@ -23406,11 +25530,11 @@ td.pos { color: var(--ok); }
     header.append(titles);
     if (o.onHelp) header.append(helpButton(doc, t("tour.help"), o.onHelp));
     header.append(x);
-    panel.append(header);
-    const tabs = h4("nav", "tabs");
+    panel2.append(header);
+    const tabs = h2("nav", "tabs");
     tabs.setAttribute("role", "tablist");
     for (const id of TABS) {
-      const b = h4("button", "tab", t(`dash.tab.${id}`));
+      const b = h2("button", "tab", t(`dash.tab.${id}`));
       b.type = "button";
       b.dataset.tab = id;
       b.setAttribute("aria-pressed", String(id === tab));
@@ -23420,7 +25544,7 @@ td.pos { color: var(--ok); }
       });
       tabs.append(b);
     }
-    panel.append(tabs);
+    panel2.append(tabs);
     const ctx = {
       o,
       bodies: orderedBodies(o.snapshot, o.entries),
@@ -23443,8 +25567,8 @@ td.pos { color: var(--ok); }
         return tile2;
       }
     };
-    const body = h4("div", "tab-body");
-    if (!o.snapshot) body.append(h4("p", "empty", t("dash.noData")));
+    const body = h2("div", "tab-body");
+    if (!o.snapshot) body.append(h2("p", "empty", t("dash.noData")));
     else if (tab === "summary") summaryTab(body, ctx);
     else if (tab === "investments") investmentsTab(body, ctx);
     else if (tab === "history") historyTab(body, ctx);
@@ -23454,46 +25578,46 @@ td.pos { color: var(--ok); }
     else if (tab === "ships") unitsTab(body, ctx, SHIPS, true);
     else if (tab === "defence") unitsTab(body, ctx, DEFENCES, false);
     else scrapTab(body, ctx);
-    panel.append(body);
+    panel2.append(body);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    revealActiveTabs(panel);
+    revealActiveTabs(panel2);
     backdrop.scrollTop = keepScroll;
   }
   function section2(parent, title, hint) {
-    const s = h4("div", "card");
-    const head = h4("h3", "", title);
+    const s = h2("div", "card");
+    const head = h2("h3", "", title);
     if (hint) head.title = hint;
     s.append(head);
     parent.append(s);
     return s;
   }
   function bodyLink2(doc, b, tag = "td") {
-    const cell = h4(tag, "name");
-    const link = h4("a", "", b.name);
+    const cell = h2(tag, "name");
+    const link = h2("a", "", b.name);
     if (b.type === "moon") link.prepend(icon(doc, "moon", 11, "moon-ico"));
     link.href = `${doc.location?.origin ?? ""}/game/index.php?page=ingame&component=overview&cp=${b.id}`;
-    cell.append(link, h4("span", "coords", `[${b.coords}]`));
+    cell.append(link, h2("span", "coords", `[${b.coords}]`));
     return cell;
   }
   function levelCell(v, max, fmt) {
-    const cell = h4("td", `num mono${v === 0 ? " zero" : v === max && max > 0 ? " top" : ""}`, v === 0 ? "·" : fmt ? fmt(v) : String(v));
+    const cell = h2("td", `num mono${v === 0 ? " zero" : v === max && max > 0 ? " top" : ""}`, v === 0 ? "·" : fmt ? fmt(v) : String(v));
     return cell;
   }
   function bodyMatrix(ctx, bodies, ids, opts = {}) {
     const { doc, t } = ctx.o;
-    const wrap = h4("div", "table-wrap");
-    const table = h4("table", "matrix");
-    const hr = h4("tr");
-    hr.append(h4("th", "name", t("dash.colBody")));
+    const wrap = h2("div", "table-wrap");
+    const table = h2("table", "matrix");
+    const hr = h2("tr");
+    hr.append(h2("th", "name", t("dash.colBody")));
     for (const id of ids) {
-      const th = h4("th", "num col");
-      th.append(ctx.pic(id, 30) ?? h4("span", "col-name", ctx.name(id)));
+      const th = h2("th", "num col");
+      th.append(ctx.pic(id, 30) ?? h2("span", "col-name", ctx.name(id)));
       th.title = ctx.name(id);
       hr.append(th);
     }
-    for (const e of opts.extra ?? []) hr.append(h4("th", "num", e.label));
-    const thead = h4("thead");
+    for (const e of opts.extra ?? []) hr.append(h2("th", "num", e.label));
+    const thead = h2("thead");
     thead.append(hr);
     table.append(thead);
     const max = new Map(ids.map((id) => {
@@ -23501,25 +25625,25 @@ td.pos { color: var(--ok); }
       const top = Math.max(0, ...values);
       return [id, values.every((v) => v === top) ? -1 : top];
     }));
-    const tbody = h4("tbody");
+    const tbody = h2("tbody");
     for (const b of bodies) {
-      const tr = h4("tr", b.type);
+      const tr = h2("tr", b.type);
       tr.append(bodyLink2(doc, b));
       for (const id of ids) tr.append(levelCell(level(b, id), opts.units ? -1 : max.get(id), opts.units ? count : void 0));
-      for (const e of opts.extra ?? []) tr.append(h4("td", `num mono ${e.cls ?? ""}`, e.value(b)));
+      for (const e of opts.extra ?? []) tr.append(h2("td", `num mono ${e.cls ?? ""}`, e.value(b)));
       tbody.append(tr);
     }
     table.append(tbody);
     if (opts.foot && bodies.length) {
-      const fr = h4("tr");
-      fr.append(h4("td", "name", t(opts.foot === "sum" ? "dash.total" : "dash.average")));
+      const fr = h2("tr");
+      fr.append(h2("td", "name", t(opts.foot === "sum" ? "dash.total" : "dash.average")));
       for (const id of ids) {
         const values = bodies.map((b) => level(b, id));
         const total2 = values.reduce((a, v) => a + v, 0);
-        fr.append(h4("td", "num mono", opts.foot === "sum" ? total2 ? count(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+        fr.append(h2("td", "num mono", opts.foot === "sum" ? total2 ? count(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
       }
-      for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h4("td"));
-      const tfoot = h4("tfoot");
+      for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h2("td"));
+      const tfoot = h2("tfoot");
       tfoot.append(fr);
       table.append(tfoot);
     }
@@ -23534,10 +25658,10 @@ td.pos { color: var(--ok); }
     const order = buildOrder(ctx, 15);
     const alerts = accountAlerts(rows, o.snapshot, o.entries, alertContext(ctx, order));
     const plural = new Intl.PluralRules(o.locale);
-    const facts = h4("p", "facts");
+    const facts = h2("p", "facts");
     const fact = (value, label, title) => {
-      const f = h4("span", "fact");
-      f.append(h4("b", "", value), document.createTextNode(` ${label}`));
+      const f = h2("span", "fact");
+      f.append(h2("b", "", value), document.createTextNode(` ${label}`));
       if (title) f.title = title;
       facts.append(f);
     };
@@ -23553,94 +25677,94 @@ td.pos { color: var(--ok); }
     fact(fmt(fleet.value), t("dash.factFleet"), t("dash.unitsNote", { n: fmt(fleet.count) }));
     fact(fmt(def.value), t("dash.factDefence"), t("dash.unitsNote", { n: fmt(def.count) }));
     parent.append(facts);
-    const cols = h4("div", "cols");
-    const prod = h4("div", "card");
-    prod.append(h4("h3", "", t("dash.production")));
+    const cols = h2("div", "cols");
+    const prod = h2("div", "card");
+    prod.append(h2("h3", "", t("dash.production")));
     const next = groupSteps(order)[0];
     const nextGain = next ? next.steps.reduce((g, st) => ({ metal: g.metal + st.gain.metal, crystal: g.crystal + st.gain.crystal, deuterium: g.deuterium + st.gain.deuterium }), { metal: 0, crystal: 0, deuterium: 0 }) : null;
     const scaleTop = niceCeil(Math.max(1, sum.perHour.metal, sum.perHour.crystal, sum.perHour.deuterium) * 24 * 1.15);
     const CELLS = 20;
     const cellOf = (perDay) => Math.min(CELLS - 1, Math.max(0, Math.ceil(perDay / scaleTop * CELLS) - 1));
     const bar = (label, perHour, gainHour, cls) => {
-      const line = h4("div", `prod ${cls}`);
-      const top = h4("div", "prod-top");
-      const name = h4("span", "prod-name");
+      const line = h2("div", `prod ${cls}`);
+      const top = h2("div", "prod-top");
+      const name = h2("span", "prod-name");
       name.append(resToken(document, cls, 14), document.createTextNode(label));
-      const value = h4("span", "prod-val", `+${fmt(perHour * 24)}`);
-      value.append(h4("small", "", `/${t("dash.dayShort")}`));
-      if (gainHour > 0) value.append(h4("small", "next", `→ +${fmt(gainHour * 24)}`));
+      const value = h2("span", "prod-val", `+${fmt(perHour * 24)}`);
+      value.append(h2("small", "", `/${t("dash.dayShort")}`));
+      if (gainHour > 0) value.append(h2("small", "next", `→ +${fmt(gainHour * 24)}`));
       top.append(name, value);
-      const track = h4("div", "track");
-      track.setAttribute("role", "img");
+      const track2 = h2("div", "track");
+      track2.setAttribute("role", "img");
       const here = cellOf(perHour * 24);
       const ghost = gainHour > 0 ? cellOf((perHour + gainHour) * 24) : -1;
-      track.setAttribute("aria-label", `${label}: +${fmt(perHour * 24)}/${t("dash.dayShort")}`);
-      if (gainHour > 0) track.title = t("dash.nextRung", { value: `+${fmt(gainHour * 24)}` });
-      for (let i = 0; i < CELLS; i++) track.append(h4("i", i < here ? "f" : i === here ? "me" : i === ghost && ghost > here ? "gh" : ""));
-      line.append(top, track);
+      track2.setAttribute("aria-label", `${label}: +${fmt(perHour * 24)}/${t("dash.dayShort")}`);
+      if (gainHour > 0) track2.title = t("dash.nextRung", { value: `+${fmt(gainHour * 24)}` });
+      for (let i = 0; i < CELLS; i++) track2.append(h2("i", i < here ? "f" : i === here ? "me" : i === ghost && ghost > here ? "gh" : ""));
+      line.append(top, track2);
       prod.append(line);
     };
     bar(t("res.metal"), sum.perHour.metal, nextGain?.metal ?? 0, "m");
     bar(t("res.crystal"), sum.perHour.crystal, nextGain?.crystal ?? 0, "c");
     bar(t("res.deuterium"), sum.perHour.deuterium, nextGain?.deuterium ?? 0, "d");
-    const scale = h4("div", "scale");
-    scale.append(h4("span", "", "0"), h4("span", "", fmt(scaleTop / 2)), h4("span", "", fmt(scaleTop)));
+    const scale = h2("div", "scale");
+    scale.append(h2("span", "", "0"), h2("span", "", fmt(scaleTop / 2)), h2("span", "", fmt(scaleTop)));
     prod.append(scale);
-    const total2 = h4("p", "prod-total");
-    total2.append(h4("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
+    const total2 = h2("p", "prod-total");
+    total2.append(h2("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
     prod.append(total2);
     const bySpecies = /* @__PURE__ */ new Map();
     for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
     if (bySpecies.size) {
-      const lf = h4("p", "hint");
+      const lf = h2("p", "hint");
       lf.textContent = SPECIES.filter((s) => bySpecies.has(s)).map((s) => `${t(`lf.${s}`)} ${bySpecies.get(s)}`).join(" · ");
-      prod.append(h4("h4", "", t("dash.tab.lifeforms")), lf);
+      prod.append(h2("h4", "", t("dash.tab.lifeforms")), lf);
     }
     const movesCard = buildOrderCard(ctx, order);
-    const checks = h4("div", "card");
-    checks.append(h4("h3", "", t("dash.checks")));
+    const checks = h2("div", "card");
+    checks.append(h2("h3", "", t("dash.checks")));
     for (const m of o.moves ?? []) {
-      const item = h4("div", `alert move${m.warn ? " warn" : ""}`);
-      const head = h4("div", "move-head");
-      head.append(h4("strong", "", t("dash.move", { name: m.name })));
+      const item = h2("div", `alert move${m.warn ? " warn" : ""}`);
+      const head = h2("div", "move-head");
+      head.append(h2("strong", "", t("dash.move", { name: m.name })));
       if (m.reminder && o.moveBell) head.append(o.moveBell(m.reminder));
-      const list = h4("ul", "alert-list");
-      const way = h4("li");
-      way.append(h4("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
-      const when = h4("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
+      const list = h2("ul", "alert-list");
+      const way = h2("li");
+      way.append(h2("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
+      const when = h2("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
       when.title = new Date(m.end).toLocaleString(o.locale);
       list.append(way, when);
       if (m.warn) {
-        const w = h4("li", "move-warn", m.warn);
+        const w = h2("li", "move-warn", m.warn);
         w.title = m.warn;
         list.append(w);
       }
       item.append(head, list);
       checks.append(item);
     }
-    if (!alerts.length && !o.moves?.length) checks.append(h4("p", "ok", t("dash.allGood")));
+    if (!alerts.length && !o.moves?.length) checks.append(h2("p", "ok", t("dash.allGood")));
     for (const a of alerts) {
-      const item = h4("div", `alert ${a.level}`);
-      item.append(h4("span", "dot"));
-      const text = h4("div", "");
-      text.append(h4("strong", "", t(plural.select(a.count) === "one" ? `${a.key}.one` : a.key, { count: a.count })));
+      const item = h2("div", `alert ${a.level}`);
+      item.append(h2("span", "dot"));
+      const text = h2("div", "");
+      text.append(h2("strong", "", t(plural.select(a.count) === "one" ? `${a.key}.one` : a.key, { count: a.count })));
       const named = a.names.map((n, i) => a.moons[i] ? `${n} ${t("dash.moon").toLowerCase()}` : n);
       const extra = a.details ?? a.msu?.map((v) => `${fmt(v)} MSU`);
       if (extra) {
-        const list = h4("ul", "alert-list");
+        const list = h2("ul", "alert-list");
         named.slice(0, 4).forEach((n, i) => {
-          const li = h4("li");
-          li.append(h4("b", "", n), document.createTextNode(` · ${extra[i]}`));
+          const li = h2("li");
+          li.append(h2("b", "", n), document.createTextNode(` · ${extra[i]}`));
           li.title = `${n} · ${extra[i]}`;
           list.append(li);
         });
         if (named.length > 4) {
-          const more = h4("li", "more", `+${named.length - 4}`);
+          const more = h2("li", "more", `+${named.length - 4}`);
           more.title = named.slice(4).map((n, i) => `${n} · ${extra[i + 4]}`).join("\n");
           list.append(more);
         }
         text.append(list);
-      } else text.append(h4("span", "", named.slice(0, 6).join(", ") + (named.length > 6 ? ` +${named.length - 6}` : "")));
+      } else text.append(h2("span", "", named.slice(0, 6).join(", ") + (named.length > 6 ? ` +${named.length - 6}` : "")));
       item.append(text);
       checks.append(item);
     }
@@ -23652,25 +25776,25 @@ td.pos { color: var(--ok); }
       const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
       const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
       const qs = section2(parent, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
-      qs.querySelector("h3")?.append(h4("small", "q-scale", t("dash.queuesScale", { h: span })));
-      const grid3 = h4("div", "qgrid");
+      qs.querySelector("h3")?.append(h2("small", "q-scale", t("dash.queuesScale", { h: span })));
+      const grid3 = h2("div", "qgrid");
       for (const { body: b, items } of groups) {
-        const card = h4("div", `qbody${b.type === "moon" ? " moon" : ""}`);
+        const card = h2("div", `qbody${b.type === "moon" ? " moon" : ""}`);
         card.append(bodyLink2(o.doc, b, "div"));
         for (const item of items) {
           const what = queueLabel(item, o.locale);
           const kind = t(queueKindKey(item));
-          const line = h4("div", "qline");
-          const label = h4("span", "qwhat");
-          label.append(h4("b", `q-${item.kind}`, kind));
+          const line = h2("div", "qline");
+          const label = h2("span", "qwhat");
+          label.append(h2("b", `q-${item.kind}`, kind));
           if (what) label.append(document.createTextNode(` ${what}`));
           label.title = what ? `${kind}: ${what}` : kind;
-          const left = h4("span", "qleft", remaining(item.end, o.now));
-          const end = h4("span", "qend", formatEnd(item.end, o.now, o.locale));
+          const left = h2("span", "qleft", remaining(item.end, o.now));
+          const end = h2("span", "qend", formatEnd(item.end, o.now, o.locale));
           end.title = new Date(item.end).toLocaleString(o.locale);
           const over = hoursLeft(item) > span;
-          const tape = h4("div", `tape q-${item.kind}${over ? " over" : ""}`);
-          const fill = h4("i");
+          const tape = h2("div", `tape q-${item.kind}${over ? " over" : ""}`);
+          const fill = h2("i");
           fill.style.width = `${Math.max(1, Math.min(100, hoursLeft(item) / span * 100))}%`;
           tape.append(fill);
           line.append(label, left, tape, end);
@@ -23687,12 +25811,12 @@ td.pos { color: var(--ok); }
       qs.append(grid3);
     }
     const research = section2(parent, t("dash.research"));
-    const grid2 = h4("div", "levels");
+    const grid2 = h2("div", "levels");
     for (const id of RESEARCH) {
       const v = o.snapshot?.researches[String(id)] ?? 0;
-      const item = h4("div", `lv${v ? "" : " zero"}`);
+      const item = h2("div", `lv${v ? "" : " zero"}`);
       item.title = ctx.name(id);
-      item.append(ctx.pic(id, 40) ?? h4("span", "lv-name", ctx.name(id)), h4("b", "mono", String(v)));
+      item.append(ctx.pic(id, 40) ?? h2("span", "lv-name", ctx.name(id)), h2("b", "mono", String(v)));
       grid2.append(item);
     }
     research.append(grid2);
@@ -23714,10 +25838,10 @@ td.pos { color: var(--ok); }
   function lineChart(doc, days2, value, fmt, label, locale) {
     const W = 520, H = 140, L2 = 56, R = 8, T = 10, B = 22;
     const pts = days2.filter((d) => value(d) > 0);
-    const box = h4("figure", "chart");
-    box.append(h4("figcaption", "", label));
+    const box = h2("figure", "chart");
+    box.append(h2("figcaption", "", label));
     if (pts.length < 2) {
-      box.append(h4("p", "hint", "—"));
+      box.append(h2("p", "hint", "—"));
       return box;
     }
     const t0 = pts[0].at, t1 = pts.at(-1).at;
@@ -23748,7 +25872,7 @@ td.pos { color: var(--ok); }
     const dot = svg(doc, "circle", { r: 4, class: "dot", visibility: "hidden" });
     const hit = svg(doc, "rect", { x: L2, y: 0, width: W - L2 - R, height: H, fill: "transparent" });
     chart.append(cross, dot, hit);
-    const tip = h4("div", "tip");
+    const tip = h2("div", "tip");
     tip.hidden = true;
     hit.addEventListener("mousemove", (e) => {
       const r = chart.getBoundingClientRect();
@@ -23767,7 +25891,7 @@ td.pos { color: var(--ok); }
       for (const n of [cross, dot]) n.setAttribute("visibility", "hidden");
       tip.hidden = true;
     });
-    const plot = h4("div", "plot");
+    const plot = h2("div", "plot");
     plot.append(chart, tip);
     box.append(plot);
     return box;
@@ -23777,48 +25901,48 @@ td.pos { color: var(--ok); }
     const { t, locale } = o;
     const days2 = o.history ?? [];
     if (days2.length < 2) {
-      parent.append(h4("p", "empty", t("dash.historyEmpty")));
+      parent.append(h2("p", "empty", t("dash.historyEmpty")));
       return;
     }
     const signed = (v, f) => v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : "0";
-    const kpis = h4("div", "kpis");
+    const kpis = h2("div", "kpis");
     for (const span of [1, 7, 30]) {
       const c = changeOver(days2, span);
-      const box = h4("div", "kpi");
-      box.append(h4("span", "label", t("dash.historySpan", { n: span })));
-      box.append(h4("span", `value ${c && c.points < 0 ? "neg" : ""}`, c ? signed(c.points, (n) => n.toLocaleString(locale)) : "—"));
+      const box = h2("div", "kpi");
+      box.append(h2("span", "label", t("dash.historySpan", { n: span })));
+      box.append(h2("span", `value ${c && c.points < 0 ? "neg" : ""}`, c ? signed(c.points, (n) => n.toLocaleString(locale)) : "—"));
       const rank = c?.rank ? t(c.rank > 0 ? "dash.historyUp" : "dash.historyDown", { n: Math.abs(c.rank) }) : "";
-      box.append(h4("span", "note", c ? [t("dash.historyPerDay", { v: fmt(c.perDay) }), rank, c.days !== span ? t("dash.historyReal", { n: c.days }) : ""].filter(Boolean).join(" · ") : t("dash.historyFew")));
+      box.append(h2("span", "note", c ? [t("dash.historyPerDay", { v: fmt(c.perDay) }), rank, c.days !== span ? t("dash.historyReal", { n: c.days }) : ""].filter(Boolean).join(" · ") : t("dash.historyFew")));
       kpis.append(box);
     }
     parent.append(kpis);
-    const charts = h4("div", "cols charts");
+    const charts = h2("div", "cols charts");
     charts.append(
       lineChart(o.doc, days2, (d) => d.points, (v) => formatUnits(v, locale), t("dash.points"), locale),
       lineChart(o.doc, days2, (d) => d.prodDay, (v) => formatUnits(v, locale), t("dash.historyProd"), locale)
     );
     parent.append(charts);
     const s = section2(parent, t("dash.historyDays"));
-    const wrap = h4("div", "table-wrap");
-    const table = h4("table", "history");
-    const head = h4("tr");
-    for (const k of ["dash.historyDay", "dash.points", "dash.historyDelta", "dash.historyRank", "dash.historyProd", "dash.fleetValue"]) head.append(h4("th", "", t(k)));
-    const thead = h4("thead");
+    const wrap = h2("div", "table-wrap");
+    const table = h2("table", "history");
+    const head = h2("tr");
+    for (const k of ["dash.historyDay", "dash.points", "dash.historyDelta", "dash.historyRank", "dash.historyProd", "dash.fleetValue"]) head.append(h2("th", "", t(k)));
+    const thead = h2("thead");
     thead.append(head);
     table.append(thead);
-    const tbody = h4("tbody");
+    const tbody = h2("tbody");
     [...days2].reverse().slice(0, 60).forEach((d, i, list) => {
       const prev = list[i + 1];
-      const tr = h4("tr");
+      const tr = h2("tr");
       const delta = prev ? d.points - prev.points : 0;
       const rankMove = prev && d.rank !== null && prev.rank !== null ? prev.rank - d.rank : 0;
       tr.append(
-        h4("td", "", new Date(d.at).toLocaleDateString(locale)),
-        h4("td", "mono", d.points.toLocaleString(locale)),
-        h4("td", `mono ${delta < 0 ? "neg" : delta > 0 ? "pos" : ""}`, prev ? signed(delta, (n) => n.toLocaleString(locale)) : ""),
-        h4("td", "mono", d.rank === null ? "—" : `${d.rank.toLocaleString(locale)}${rankMove ? ` (${rankMove > 0 ? "↑" : "↓"}${Math.abs(rankMove)})` : ""}`),
-        h4("td", "mono", d.prodDay ? `+${fmt(d.prodDay)}` : "—"),
-        h4("td", "mono", d.fleet ? fmt(d.fleet) : "—")
+        h2("td", "", new Date(d.at).toLocaleDateString(locale)),
+        h2("td", "mono", d.points.toLocaleString(locale)),
+        h2("td", `mono ${delta < 0 ? "neg" : delta > 0 ? "pos" : ""}`, prev ? signed(delta, (n) => n.toLocaleString(locale)) : ""),
+        h2("td", "mono", d.rank === null ? "—" : `${d.rank.toLocaleString(locale)}${rankMove ? ` (${rankMove > 0 ? "↑" : "↓"}${Math.abs(rankMove)})` : ""}`),
+        h2("td", "mono", d.prodDay ? `+${fmt(d.prodDay)}` : "—"),
+        h2("td", "mono", d.fleet ? fmt(d.fleet) : "—")
       );
       tbody.append(tr);
     });
@@ -23846,29 +25970,29 @@ td.pos { color: var(--ok); }
     const buildings = lfBuildingsMissing(o.snapshot, o.lfLocked);
     const firstPlanet = ctx.bodies.find((b) => b.type === "planet");
     if (!slots.length && !buildings.length && (o.lfLevels || !firstPlanet)) return null;
-    const box = h4("div", "needs");
+    const box = h2("div", "needs");
     const base3 = "index.php?page=ingame&component=";
     const link = (text, href) => {
-      const a = h4("a", "chip", text);
+      const a = h2("a", "chip", text);
       a.setAttribute("href", href);
       return a;
     };
     if (!o.lfLevels && firstPlanet) {
-      const p = h4("p", "");
-      p.append(h4("span", "", `${t("dash.needLevels")} `), link(t("dash.openLfSettings"), `${base3}lfsettings&cp=${firstPlanet.id}`));
+      const p = h2("p", "");
+      p.append(h2("span", "", `${t("dash.needLevels")} `), link(t("dash.openLfSettings"), `${base3}lfsettings&cp=${firstPlanet.id}`));
       box.append(p);
     }
     const list = (ids, key2, component) => {
       if (!ids.length) return;
-      const p = h4("p", "");
-      p.append(h4("span", "", `${t(key2, { count: ids.length })} `));
+      const p = h2("p", "");
+      p.append(h2("span", "", `${t(key2, { count: ids.length })} `));
       const all2 = investOpen.has(`needs:${key2}`);
       for (const id of all2 ? ids : ids.slice(0, NEEDS_SHOWN)) {
         const name = o.entries.find((e) => e.planetId === id)?.name || ctx.bodies.find((x) => x.id === id)?.name || String(id);
         p.append(link(name, `${base3}${component}&cp=${id}`));
       }
       if (!all2 && ids.length > NEEDS_SHOWN) {
-        const more = h4("button", "chip more", `+${ids.length - NEEDS_SHOWN}`);
+        const more = h2("button", "chip more", `+${ids.length - NEEDS_SHOWN}`);
         more.type = "button";
         more.title = t("dash.showAll");
         more.addEventListener("click", () => {
@@ -23920,22 +26044,22 @@ td.pos { color: var(--ok); }
     const { t } = ctx.o;
     const days2 = g.steps.map((s) => s.days);
     const lo = Math.min(...days2), hi = Math.max(...days2);
-    const roi = h4("span", "roi");
+    const roi = h2("span", "roi");
     const span = hi - lo >= 0.05 ? `${daysText(ctx, lo)}–${daysText(ctx, hi)}`.replace(` ${t("dash.daysShort")}–`, "–") : daysText(ctx, lo);
     const unit = ` ${t("dash.daysShort")}`;
-    roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h4("small", "", t("dash.daysShort")));
+    roi.append(document.createTextNode(span.endsWith(unit) ? span.slice(0, -unit.length) : span), h2("small", "", t("dash.daysShort")));
     return roi;
   }
   function planetChips(ctx, g, limit, more) {
     const { t } = ctx.o;
-    const box = h4("div", "pls");
+    const box = h2("div", "pls");
     const perPlanet = [...new Map(g.steps.map((s) => [s.planetId, s])).values()];
     let done = 0;
     perPlanet.forEach((s, i) => {
       const isDone = stepDone(ctx, s);
       if (isDone) done++;
       if (i >= limit) return;
-      const a = h4("a", "pl", s.name || `[${s.coords}]`);
+      const a = h2("a", "pl", s.name || `[${s.coords}]`);
       a.setAttribute("href", stepPage(s));
       const guessed = g.steps.some((x) => x.planetId === s.planetId && x.guessed);
       a.title = `${s.name} [${s.coords}] · ${daysText(ctx, s.days)}${guessed ? ` · ${t("dash.lfGuessedHint")}` : ""}`;
@@ -23955,14 +26079,14 @@ td.pos { color: var(--ok); }
   function groupLine(ctx, g, i) {
     const { t } = ctx.o;
     const m = g.first;
-    const line = h4("div", "move");
+    const line = h2("div", "move");
     const pic = ctx.pic(m.id, 28);
-    line.append(pic ?? h4("span", "n", String(i + 1)));
-    const text = h4("div", "move-text");
-    text.append(h4("strong", "", `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
+    line.append(pic ?? h2("span", "n", String(i + 1)));
+    const text = h2("div", "move-text");
+    text.append(h2("strong", "", `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
     const tokens2 = costTokens(ctx, groupTotal(g));
     if (m.planetId) {
-      const more = h4("button", "pl more");
+      const more = h2("button", "pl more");
       more.type = "button";
       more.title = t("dash.movesOpen");
       more.addEventListener("click", () => {
@@ -23971,13 +26095,13 @@ td.pos { color: var(--ok); }
       });
       const { box, done, count: n } = planetChips(ctx, g, 5, more);
       if (done === n) line.classList.add("done");
-      const sub = h4("span", "meta");
+      const sub = h2("span", "meta");
       if (n > 5) sub.append(document.createTextNode(`${t("dash.planetsCount", { count: n })} `));
       sub.append(tokens2);
-      if (done) sub.append(h4("em", "ok", ` · ${t("dash.doneCount", { done, count: n })}`));
+      if (done) sub.append(h2("em", "ok", ` · ${t("dash.doneCount", { done, count: n })}`));
       text.append(box, sub);
     } else {
-      const sub = h4("span", "meta", `${t("dash.account")} `);
+      const sub = h2("span", "meta", `${t("dash.account")} `);
       sub.append(tokens2);
       text.append(sub);
     }
@@ -23986,11 +26110,11 @@ td.pos { color: var(--ok); }
   }
   var stepWhat = (ctx, m) => m.kind === "mine" ? ctx.o.t(`mine.${m.mine}`) : ctx.name(m.id);
   function costTokens(ctx, total2) {
-    const tokens2 = h4("span", "cost");
+    const tokens2 = h2("span", "cost");
     tokens2.setAttribute("aria-label", [`${ctx.fmt(total2.metal)} M`, `${ctx.fmt(total2.crystal)} C`, ...total2.deuterium ? [`${ctx.fmt(total2.deuterium)} D`] : []].join(" · "));
     for (const [k, v] of [["m", total2.metal], ["c", total2.crystal], ["d", total2.deuterium]]) {
       if (!v) continue;
-      const tk = h4("span", "");
+      const tk = h2("span", "");
       tk.append(resToken(document, k, 12), document.createTextNode(ctx.fmt(v)));
       tokens2.append(tk);
     }
@@ -24000,19 +26124,19 @@ td.pos { color: var(--ok); }
   function investRow(ctx, g, i) {
     const { t } = ctx.o;
     const m = g.first;
-    const row3 = h4("div", "inv-row");
-    row3.append(h4("span", "inv-n", String(i + 1)));
-    const what = h4("div", "inv-what");
+    const row3 = h2("div", "inv-row");
+    row3.append(h2("span", "inv-n", String(i + 1)));
+    const what = h2("div", "inv-what");
     what.append(ctx.pic(m.id, 28) ?? techIconEl(document, void 0, 28, "pic"));
-    const label = h4("div", "inv-name");
-    label.append(h4("strong", "", stepWhat(ctx, m)), h4("span", "inv-lv", `${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
+    const label = h2("div", "inv-name");
+    label.append(h2("strong", "", stepWhat(ctx, m)), h2("span", "inv-lv", `${m.from} → ${g.steps[g.steps.length - 1].to}${m.kind === "astro" ? ` · ${t("dash.newColony")}` : ""}`));
     what.append(label);
     row3.append(what);
-    const where = h4("div", "inv-where");
+    const where = h2("div", "inv-where");
     if (m.planetId) {
       const key2 = `${m.id}:${m.from}:${m.planetId}`;
       const open2 = investOpen.has(key2);
-      const more = h4("button", "pl more");
+      const more = h2("button", "pl more");
       more.type = "button";
       more.title = t("dash.showAll");
       more.addEventListener("click", () => {
@@ -24022,15 +26146,15 @@ td.pos { color: var(--ok); }
       const { box, done, count: n } = planetChips(ctx, g, open2 ? Infinity : CHIPS_SHOWN, more);
       if (done === n) row3.classList.add("done");
       where.append(box);
-      if (done) where.append(h4("span", "inv-done", t("dash.doneCount", { done, count: n })));
-    } else where.append(h4("span", "inv-account", t("dash.account")));
+      if (done) where.append(h2("span", "inv-done", t("dash.doneCount", { done, count: n })));
+    } else where.append(h2("span", "inv-account", t("dash.account")));
     row3.append(where);
     const total2 = groupTotal(g);
-    const cost = h4("div", "inv-cost");
+    const cost = h2("div", "inv-cost");
     for (const [k, v] of [["m", total2.metal], ["c", total2.crystal], ["d", total2.deuterium]]) {
-      const cell = h4("span", `inv-res ${k}`);
+      const cell = h2("span", `inv-res ${k}`);
       if (v) {
-        cell.append(resToken(document, k, 12), h4("span", "", ctx.fmt(v)));
+        cell.append(resToken(document, k, 12), h2("span", "", ctx.fmt(v)));
         cell.setAttribute("aria-label", `${t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)} ${ctx.fmt(v)}`);
       } else cell.classList.add("none");
       cost.append(cell);
@@ -24041,13 +26165,13 @@ td.pos { color: var(--ok); }
   var MOVES_SHOWN = 5;
   function alertContext(ctx, order) {
     const { o } = ctx;
-    const plan = o.store?.get(PLAN_KEY, {}) ?? {};
+    const plan2 = o.store?.get(PLAN_KEY, {}) ?? {};
     const queued2 = o.store?.get(QUEUED_KEY, {}) ?? {};
     const text = (items) => planLines(items).map((l) => planLineText(l, o.t, o.locale)).join(", ");
     const ready = /* @__PURE__ */ new Map();
     const todo = /* @__PURE__ */ new Map();
     for (const b of ctx.bodies) {
-      const items = plan[String(b.id)] ?? [];
+      const items = plan2[String(b.id)] ?? [];
       if (!items.length) continue;
       const go = readyItems(items, lessReserved(estimateResources(b, o.now), reservedFor(queued2, b.id)));
       if (go.length) ready.set(b.id, text(go));
@@ -24062,12 +26186,12 @@ td.pos { color: var(--ok); }
   function buildOrderCard(ctx, order) {
     const { o } = ctx;
     const { t, doc } = o;
-    const s = h4("div", "card");
-    const head = h4("h3", "");
-    const go = h4("button", "head-toggle");
+    const s = h2("div", "card");
+    const head = h2("h3", "");
+    const go = h2("button", "head-toggle");
     go.type = "button";
     go.title = t("dash.movesOpen");
-    go.append(h4("span", "", t("dash.moves")), icon(doc, "next", 14));
+    go.append(h2("span", "", t("dash.moves")), icon(doc, "next", 14));
     go.addEventListener("click", () => {
       tab = "investments";
       ctx.redraw();
@@ -24075,21 +26199,21 @@ td.pos { color: var(--ok); }
     head.append(go);
     s.append(head);
     const groups = groupSteps(order).slice(0, MOVES_SHOWN);
-    if (!groups.length) s.append(h4("p", "hint", t("dash.movesNone")));
+    if (!groups.length) s.append(h2("p", "hint", t("dash.movesNone")));
     groups.forEach((g, i) => s.append(groupLine(ctx, g, i)));
     return s;
   }
   function investmentsTab(parent, ctx) {
     const { o } = ctx;
     const { t } = o;
-    const s = h4("div", "card");
+    const s = h2("div", "card");
     parent.append(s);
-    const head = h4("div", "table-head");
-    head.append(h4("h3", "", t("dash.moves")));
-    const optsBtn = h4("button", "chip opts-btn");
+    const head = h2("div", "table-head");
+    head.append(h2("h3", "", t("dash.moves")));
+    const optsBtn = h2("button", "chip opts-btn");
     optsBtn.type = "button";
     optsBtn.setAttribute("aria-expanded", String(investOpts));
-    optsBtn.append(icon(o.doc, "sliders", 14), h4("span", "", t("dash.investOptions")));
+    optsBtn.append(icon(o.doc, "sliders", 14), h2("span", "", t("dash.investOptions")));
     optsBtn.addEventListener("click", () => {
       investOpts = !investOpts;
       ctx.redraw();
@@ -24099,18 +26223,18 @@ td.pos { color: var(--ok); }
     const rates = loadRates(o);
     const excluded = loadExclude(o);
     const fmtRate = (v) => v.toLocaleString(o.locale, { maximumFractionDigits: 2 });
-    const intro = h4("p", "inv-intro");
+    const intro = h2("p", "inv-intro");
     intro.append(document.createTextNode(t("dash.investIntro", { rates: `${fmtRate(rates.metal)} : ${fmtRate(rates.crystal)} : ${fmtRate(rates.deuterium)}` })));
-    if (excluded.length) intro.append(h4("span", "inv-off", ` ${t("dash.investLeftOut", { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(", ") })}`));
+    if (excluded.length) intro.append(h2("span", "inv-off", ` ${t("dash.investLeftOut", { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(", ") })}`));
     intro.title = t("dash.movesHint");
     s.append(intro);
-    const opts = h4("div", "inv-opts");
+    const opts = h2("div", "inv-opts");
     opts.hidden = !investOpts;
-    const rateGroup = h4("div", "opt-group");
-    rateGroup.append(h4("span", "opt-title", t("dash.ratesTitle")));
-    const rateRow = h4("div", "opt-rates");
+    const rateGroup = h2("div", "opt-group");
+    rateGroup.append(h2("span", "opt-title", t("dash.ratesTitle")));
+    const rateRow = h2("div", "opt-rates");
     ["metal", "crystal", "deuterium"].forEach((k, i) => {
-      const input = h4("input", "field rate");
+      const input = h2("input", "field rate");
       input.type = "text";
       input.inputMode = "decimal";
       input.value = String(rates[k]);
@@ -24126,22 +26250,22 @@ td.pos { color: var(--ok); }
         else sessionRates = next;
         ctx.redraw();
       });
-      const field = h4("label", "opt-rate");
+      const field = h2("label", "opt-rate");
       field.append(resToken(document, ["m", "c", "d"][i], 14), input);
-      if (i) rateRow.append(h4("span", "opt-sep", ":"));
+      if (i) rateRow.append(h2("span", "opt-sep", ":"));
       rateRow.append(field);
     });
     rateGroup.append(rateRow);
-    const kindGroup = h4("div", "opt-group");
-    kindGroup.append(h4("span", "opt-title", t("dash.investKinds")));
-    const kinds = h4("div", "kinds");
+    const kindGroup = h2("div", "opt-group");
+    kindGroup.append(h2("span", "opt-title", t("dash.investKinds")));
+    const kinds = h2("div", "kinds");
     kinds.setAttribute("role", "group");
     kinds.setAttribute("aria-label", t("dash.investKinds"));
     for (const k of INVEST_KINDS) {
-      const b = h4("button", "kind");
+      const b = h2("button", "kind");
       b.type = "button";
       b.setAttribute("aria-pressed", String(!excluded.includes(k)));
-      b.append(h4("span", "box"), h4("span", "", t(`dash.invest.${k}`)));
+      b.append(h2("span", "box"), h2("span", "", t(`dash.invest.${k}`)));
       b.addEventListener("click", () => {
         const now = loadExclude(o);
         const next = now.includes(k) ? now.filter((x) => x !== k) : [...now, k];
@@ -24158,19 +26282,19 @@ td.pos { color: var(--ok); }
     if (missing2) s.append(missing2);
     const groups = groupSteps(buildOrder(ctx, 60));
     if (!groups.length) {
-      s.append(h4("p", "hint", t("dash.movesNone")));
+      s.append(h2("p", "hint", t("dash.movesNone")));
       return;
     }
-    const list = h4("div", "inv-list");
-    const hr = h4("div", "inv-row inv-head");
+    const list = h2("div", "inv-list");
+    const hr = h2("div", "inv-row inv-head");
     hr.setAttribute("aria-hidden", "true");
-    const cost = h4("div", "inv-cost");
+    const cost = h2("div", "inv-cost");
     for (const k of ["m", "c", "d"]) {
-      const c = h4("span", `inv-res ${k}`);
-      c.append(resToken(document, k, 12), h4("span", "", t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)));
+      const c = h2("span", `inv-res ${k}`);
+      c.append(resToken(document, k, 12), h2("span", "", t(`res.${{ m: "metal", c: "crystal", d: "deuterium" }[k]}`)));
       cost.append(c);
     }
-    hr.append(h4("span", "inv-n", "#"), h4("span", "inv-what", t("dash.colInvest")), h4("span", "inv-where", t("dash.colWhere")), cost, h4("span", "roi", t("dash.colPayback")));
+    hr.append(h2("span", "inv-n", "#"), h2("span", "inv-what", t("dash.colInvest")), h2("span", "inv-where", t("dash.colWhere")), cost, h2("span", "roi", t("dash.colPayback")));
     list.append(hr);
     groups.forEach((g, i) => list.append(investRow(ctx, g, i)));
     s.append(list);
@@ -24204,7 +26328,7 @@ td.pos { color: var(--ok); }
     });
     if (scope === "orion") {
       s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: "avg" }));
-      s.append(h4("p", "hint", t("dash.orionNote")));
+      s.append(h2("p", "hint", t("dash.orionNote")));
     } else s.append(scope === "moon" ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: "avg" }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: "avg" }));
   }
   function lifeformsTab(parent, ctx) {
@@ -24218,47 +26342,47 @@ td.pos { color: var(--ok); }
     ], lfScope, (k) => {
       lfScope = k;
     });
-    s.append(h4("p", "hint", t("dash.lfHint")));
+    s.append(h2("p", "hint", t("dash.lfHint")));
     const table = (pick) => {
       const ids = [...new Set(planets.flatMap((p) => pick(p).filter((a) => a.level > 0).map((a) => a.id)))].sort(
         (a, b) => a % 100 - b % 100 || a - b
       );
       if (!ids.length) {
-        s.append(h4("p", "hint", t("dash.lfNone")));
+        s.append(h2("p", "hint", t("dash.lfNone")));
         return;
       }
-      const wrap = h4("div", "table-wrap");
-      const tab2 = h4("table", "matrix lf");
+      const wrap = h2("div", "table-wrap");
+      const tab2 = h2("table", "matrix lf");
       tab2.style.setProperty("--cols", String(planets.length));
-      const cols = h4("colgroup");
-      cols.append(h4("col", "name-col"), h4("col", "sp-col"), ...planets.map(() => h4("col")));
+      const cols = h2("colgroup");
+      cols.append(h2("col", "name-col"), h2("col", "sp-col"), ...planets.map(() => h2("col")));
       tab2.append(cols);
-      const hr = h4("tr");
-      hr.append(h4("th", "name", t("dash.colTech")), h4("th", "sp", t("dash.colSpecies")));
+      const hr = h2("tr");
+      hr.append(h2("th", "name", t("dash.colTech")), h2("th", "sp", t("dash.colSpecies")));
       for (const p of planets) {
-        const th = h4("th", "num col");
-        const a = h4("a", "col-name", p.name);
+        const th = h2("th", "num col");
+        const a = h2("a", "col-name", p.name);
         a.href = `${doc.location?.origin ?? ""}/game/index.php?page=ingame&component=lfresearch&cp=${p.id}`;
         th.append(a);
         th.title = `${p.name} [${p.coords}]${p.species ? ` · ${t(`lf.${p.species}`)}` : ""}`;
         hr.append(th);
       }
-      const thead = h4("thead");
+      const thead = h2("thead");
       thead.append(hr);
       tab2.append(thead);
-      const tbody = h4("tbody");
+      const tbody = h2("tbody");
       for (const id of ids) {
-        const tr = h4("tr");
+        const tr = h2("tr");
         const sp = speciesOf(id);
-        const cell = h4("td", "name tech");
-        const label = h4("span", "tech-label");
+        const cell = h2("td", "name tech");
+        const label = h2("span", "tech-label");
         label.append(ctx.pic(id, 22) ?? techIconEl(doc, void 0, 22, "pic"));
-        label.append(h4("span", "", name(id)));
+        label.append(h2("span", "", name(id)));
         cell.title = name(id);
         cell.append(label);
-        const spCell = h4("td", "sp");
+        const spCell = h2("td", "sp");
         if (sp) {
-          spCell.append(h4("span", `sp-chip sp-${sp}`, t(`lf.${sp}`)));
+          spCell.append(h2("span", `sp-chip sp-${sp}`, t(`lf.${sp}`)));
           spCell.title = t(`lf.${sp}`);
         }
         tr.append(cell, spCell);
@@ -24282,22 +26406,22 @@ td.pos { color: var(--ok); }
     table(lfScope === "research" ? (p) => active.get(p.id).r : (p) => active.get(p.id).b);
   }
   function scopedCard(parent, ctx, title, options, current3, onPick) {
-    const s = h4("div", "card");
+    const s = h2("div", "card");
     parent.append(s);
-    const head = h4("div", "table-head");
-    head.append(h4("h3", "", title));
-    const seg = h4("div", "seg");
+    const head = h2("div", "table-head");
+    head.append(h2("h3", "", title));
+    const seg = h2("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", title);
     for (const opt of options) {
-      const b = h4("button", "");
+      const b = h2("button", "");
       b.type = "button";
       b.dataset.scope = opt.key;
       b.disabled = !!opt.off;
       b.setAttribute("aria-pressed", String(current3 === opt.key));
       if (opt.icon) b.append(icon(ctx.o.doc, opt.icon, 14, "seg-ico"));
-      b.append(h4("span", "", opt.label));
-      if (opt.note !== void 0) b.append(h4("i", "mono", opt.note));
+      b.append(h2("span", "", opt.label));
+      if (opt.note !== void 0) b.append(h2("i", "mono", opt.note));
       b.addEventListener("click", () => {
         if (current3 === opt.key) return;
         onPick(opt.key);
@@ -24312,22 +26436,22 @@ td.pos { color: var(--ok); }
   function unitsTab(parent, ctx, ids, ships) {
     const { t } = ctx.o;
     const title = t(ships ? "dash.tab.ships" : "dash.tab.defence");
-    const s = h4("div", "card");
+    const s = h2("div", "card");
     parent.append(s);
-    const head = h4("div", "table-head");
-    head.append(h4("h3", "", title));
+    const head = h2("div", "table-head");
+    head.append(h2("h3", "", title));
     const of = (type) => ctx.bodies.filter((b) => b.type === type && ids.some((id) => level(b, id) > 0));
     const value = (list) => list.reduce((sum, b) => sum + unitsValue2(b, ids).value, 0);
-    const seg = h4("div", "seg");
+    const seg = h2("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", title);
     for (const type of ["planet", "moon"]) {
       const list = of(type);
-      const b = h4("button", "");
+      const b = h2("button", "");
       b.type = "button";
       b.dataset.scope = type;
       b.setAttribute("aria-pressed", String(unitScope === type));
-      b.append(icon(ctx.o.doc, type, 14, "seg-ico"), h4("span", "", t(type === "planet" ? "dash.planets" : "dash.moons")), h4("i", "mono", list.length ? ctx.fmt(value(list)) : "—"));
+      b.append(icon(ctx.o.doc, type, 14, "seg-ico"), h2("span", "", t(type === "planet" ? "dash.planets" : "dash.moons")), h2("i", "mono", list.length ? ctx.fmt(value(list)) : "—"));
       b.addEventListener("click", () => {
         unitScope = type;
         ctx.redraw();
@@ -24339,7 +26463,7 @@ td.pos { color: var(--ok); }
     const bodies = of(unitScope);
     const shown3 = ids.filter((id) => bodies.some((b) => level(b, id) > 0));
     if (!shown3.length) {
-      s.append(h4("p", "hint", t("dash.unitsNone")));
+      s.append(h2("p", "hint", t("dash.unitsNone")));
       return;
     }
     s.append(bodyMatrix(ctx, bodies, shown3, { units: true, foot: "sum", extra: [{ label: t("dash.valueMsu"), value: (b) => ctx.fmt(unitsValue2(b, shown3).value) }] }));
@@ -24373,11 +26497,11 @@ td.pos { color: var(--ok); }
     const owners = ctx.bodies.filter((b) => units3.some((id) => level(b, id) > 0));
     const s = section2(parent, t("dash.tab.scrap"), t("dash.scrapHint"));
     if (!owners.length) {
-      s.append(h4("p", "hint", t("dash.unitsNone")));
+      s.append(h2("p", "hint", t("dash.unitsNone")));
       return;
     }
     s.classList.add("scrap-card");
-    s.append(h4("p", "inv-intro", t("dash.scrapIntro")));
+    s.append(h2("p", "inv-intro", t("dash.scrapIntro")));
     if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0].id;
     const united = scrapUnited;
     const body = united ? null : owners.find((b) => b.id === scrapBody);
@@ -24387,7 +26511,7 @@ td.pos { color: var(--ok); }
     const autoStore = body ? body.type === "planet" ? body : planets.find((p) => p.coords === body.coords) ?? body : planets[0] ?? owners[0];
     const chosenStore = planets.find((p) => p.id === loadScrapStore(ctx.o)) ?? null;
     const storeBody = chosenStore ?? autoStore;
-    const bar = h4("div", "scrap-bar");
+    const bar = h2("div", "scrap-bar");
     const pick = bodyPicker2(ctx, new Set(owners.map((b) => b.id)), body, (id) => {
       scrapUnited = id === null;
       if (id !== null) scrapBody = id;
@@ -24397,20 +26521,20 @@ td.pos { color: var(--ok); }
       saveScrapStore(ctx.o, id);
       ctx.redraw();
     }, t("dash.scrapStoreAuto", { name: autoStore.name }));
-    const rateLabel = h4("label", "field-label");
-    const rate = h4("input", "field rate");
+    const rateLabel = h2("label", "field-label");
+    const rate = h2("input", "field rate");
     rate.type = "number";
     rate.min = "35";
     rate.max = String(SCRAP_MAX);
     rate.step = "1";
     rate.value = String(scrapRate);
     rate.setAttribute("aria-label", t("dash.scrapRate"));
-    rateLabel.append(rate, h4("span", "", "%"));
-    const quick = h4("span", "scrap-rates");
+    rateLabel.append(rate, h2("span", "", "%"));
+    const quick = h2("span", "scrap-rates");
     quick.setAttribute("role", "group");
     quick.setAttribute("aria-label", t("dash.scrapRate"));
     const quickBtns = SCRAP_RATES.map((v) => {
-      const b = h4("button", "chip rate-chip", `${v}%`);
+      const b = h2("button", "chip rate-chip", `${v}%`);
       b.type = "button";
       b.dataset.rate = String(v);
       b.addEventListener("click", () => {
@@ -24420,14 +26544,14 @@ td.pos { color: var(--ok); }
       return b;
     });
     quick.append(...quickBtns);
-    const all2 = h4("button", "chip", t("dash.scrapAll"));
+    const all2 = h2("button", "chip", t("dash.scrapAll"));
     all2.type = "button";
-    const none = h4("button", "chip", t("dash.scrapNone"));
+    const none = h2("button", "chip", t("dash.scrapNone"));
     none.type = "button";
     const group = (title, ...items) => {
-      const g = h4("div", "scrap-group");
-      g.append(h4("span", "opt-title", title));
-      const row3 = h4("div", "scrap-row");
+      const g = h2("div", "scrap-group");
+      g.append(h2("span", "opt-title", title));
+      const row3 = h2("div", "scrap-row");
       row3.append(...items);
       g.append(row3);
       return g;
@@ -24440,38 +26564,38 @@ td.pos { color: var(--ok); }
     const unitTable = (list, title) => {
       const owned = list.filter((id) => shown3.includes(id));
       if (!owned.length) return null;
-      const wrap = h4("div", "table-wrap");
-      const table = h4("table", "scrap");
-      const hr = h4("tr");
-      for (const [label, cls] of [[title, ""], [t("dash.owned"), "num"], [t("dash.toScrap"), "num"], [t("res.metal"), "num ret"], [t("res.crystal"), "num ret"], [t("res.deuterium"), "num ret"]]) hr.append(h4("th", cls, label));
-      const thead = h4("thead");
+      const wrap = h2("div", "table-wrap");
+      const table = h2("table", "scrap");
+      const hr = h2("tr");
+      for (const [label, cls] of [[title, ""], [t("dash.owned"), "num"], [t("dash.toScrap"), "num"], [t("res.metal"), "num ret"], [t("res.crystal"), "num ret"], [t("res.deuterium"), "num ret"]]) hr.append(h2("th", cls, label));
+      const thead = h2("thead");
       thead.append(hr);
       table.append(thead);
-      const tbody = h4("tbody");
+      const tbody = h2("tbody");
       for (const id of owned) {
         const n = have(id);
-        const tr = h4("tr");
-        const nameCell = h4("td", "unit");
-        const label = h4("button", "unit-label");
+        const tr = h2("tr");
+        const nameCell = h2("td", "unit");
+        const label = h2("button", "unit-label");
         label.type = "button";
         label.title = `${ctx.name(id)} · ${t("dash.scrapPick")}`;
         const p = ctx.pic(id, 28);
         if (p) label.append(p);
-        label.append(h4("span", "", ctx.name(id)));
+        label.append(h2("span", "", ctx.name(id)));
         picks.set(id, label);
         nameCell.append(label);
-        tr.append(nameCell, h4("td", "num mono", count(n)));
-        const qty = h4("input", "field qty");
+        tr.append(nameCell, h2("td", "num mono", count(n)));
+        const qty = h2("input", "field qty");
         qty.type = "number";
         qty.min = "0";
         qty.max = String(n);
         qty.value = "0";
         qty.setAttribute("aria-label", ctx.name(id));
         inputs.set(id, qty);
-        const qCell = h4("td", "num");
+        const qCell = h2("td", "num");
         qCell.append(qty);
         tr.append(qCell);
-        const cells = [h4("td", "num mono m ret"), h4("td", "num mono c ret"), h4("td", "num mono d ret")];
+        const cells = [h2("td", "num mono m ret"), h2("td", "num mono c ret"), h2("td", "num mono d ret")];
         outs.set(id, cells);
         tr.append(...cells);
         tbody.append(tr);
@@ -24480,23 +26604,23 @@ td.pos { color: var(--ok); }
       wrap.append(table);
       return wrap;
     };
-    const cols = h4("div", "scrap-cols");
+    const cols = h2("div", "scrap-cols");
     for (const part of [unitTable(units3.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units3.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
     s.append(cols);
     const RES4 = ["metal", "crystal", "deuterium"];
-    const totalCells = [h4("b", "mono m"), h4("b", "mono c"), h4("b", "mono d")];
-    const storeCells = RES4.map(() => h4("span", "store"));
-    const msuCell = h4("b", "mono msu");
-    const totalLine = h4("div", "scrap-total");
+    const totalCells = [h2("b", "mono m"), h2("b", "mono c"), h2("b", "mono d")];
+    const storeCells = RES4.map(() => h2("span", "store"));
+    const msuCell = h2("b", "mono msu");
+    const totalLine = h2("div", "scrap-total");
     RES4.forEach((k, i) => {
-      const cell = h4("div", "part");
-      const top = h4("span", "part-head");
-      top.append(resToken(document, ["m", "c", "d"][i], 14), h4("small", "", t(`res.${k}`)));
+      const cell = h2("div", "part");
+      const top = h2("span", "part-head");
+      top.append(resToken(document, ["m", "c", "d"][i], 14), h2("small", "", t(`res.${k}`)));
       cell.append(top, totalCells[i], storeCells[i]);
       totalLine.append(cell);
     });
-    const sumCell = h4("div", "part sum");
-    sumCell.append(h4("span", "part-head", t("dash.total")), msuCell, h4("span", "store", t("dash.scrapStoreNote")));
+    const sumCell = h2("div", "part sum");
+    sumCell.append(h2("span", "part-head", t("dash.total")), msuCell, h2("span", "store", t("dash.scrapStoreNote")));
     totalLine.append(sumCell);
     s.append(totalLine);
     const update = () => {
@@ -24561,7 +26685,7 @@ td.pos { color: var(--ok); }
 
   // src/modules/fleet-sim/index.ts
   var foldName = (s) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  var coordsIn = (el9) => /(\d+:\d+:\d+)/.exec(el9?.textContent ?? "")?.[1] ?? "";
+  var coordsIn = (el4) => /(\d+:\d+:\d+)/.exec(el4?.textContent ?? "")?.[1] ?? "";
   function readFleetRow(row3, names) {
     const origin = coordsIn(row3.querySelector(".coordsOrigin"));
     const destination = coordsIn(row3.querySelector(".destCoords"));
@@ -24576,8 +26700,8 @@ td.pos { color: var(--ok); }
       const n = Number((tr.querySelector("td.value")?.textContent ?? "").replace(/\D/g, "")) || 0;
       if (id && n) ships[String(id)] = (ships[String(id)] ?? 0) + n;
     }
-    const mark = row3.querySelector(".countDown span")?.className ?? "";
-    const side = /friendly/.test(mark) ? "own" : /hostile/.test(mark) ? "hostile" : "neutral";
+    const mark2 = row3.querySelector(".countDown span")?.className ?? "";
+    const side = /friendly/.test(mark2) ? "own" : /hostile/.test(mark2) ? "hostile" : "neutral";
     return { origin, destination, ships, cargo: parseFleetTooltip(html, doc).cargo, side, destMoon: !!row3.querySelector(".destFleet figure.moon") };
   }
   function rowSimLink(o, row3) {
@@ -24640,7 +26764,7 @@ td.pos { color: var(--ok); }
       if (age.textContent !== text) age.textContent = text;
     };
   }
-  var CSS8 = `
+  var CSS9 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
@@ -24653,15 +26777,15 @@ td.pos { color: var(--ok); }
     if (!doc.getElementById("fut-fsim-style")) {
       const style = doc.createElement("style");
       style.id = "fut-fsim-style";
-      style.textContent = CSS8;
+      style.textContent = CSS9;
       doc.head.append(style);
     }
     const clock2 = phalanxClock(o);
     clock2();
     let queued2 = false;
-    new MutationObserver((records) => {
+    new MutationObserver((records2) => {
       let other = false;
-      for (const r of records) {
+      for (const r of records2) {
         const target = r.target instanceof Element ? r.target : r.target.parentElement;
         if (r.target === doc.body) {
           for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute("data-tippy-root")) decorateTooltip(o, n);
@@ -24689,21 +26813,21 @@ td.pos { color: var(--ok); }
     return Number.isFinite(n) && String(value).trim() !== "" ? n : null;
   };
   function readTechList(doc) {
-    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el9) => {
-      const id = Number(el9.getAttribute("data-technology"));
-      const built = num4(el9.querySelector(".level")?.getAttribute("data-value"));
+    return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el4) => {
+      const id = Number(el4.getAttribute("data-technology"));
+      const built = num4(el4.querySelector(".level")?.getAttribute("data-value"));
       if (!id || built === null) return [];
-      const target = num4(el9.querySelector(".targetlevel")?.getAttribute("data-value"));
-      return [{ id, name: el9.getAttribute("aria-label") ?? el9.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
+      const target = num4(el4.querySelector(".targetlevel")?.getAttribute("data-value"));
+      return [{ id, name: el4.getAttribute("aria-label") ?? el4.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
     });
   }
   function levelsOf(list) {
     return Object.fromEntries(list.map((e) => [e.id, e.level]));
   }
   function costValue(root, cls) {
-    const el9 = root.querySelector(`.costs .${cls}`);
-    if (!el9) return void 0;
-    const v = num4(el9.getAttribute("data-value")) ?? num4(el9.getAttribute("data-tooltip-title") ?? el9.getAttribute("title")) ?? num4(el9.textContent);
+    const el4 = root.querySelector(`.costs .${cls}`);
+    if (!el4) return void 0;
+    const v = num4(el4.getAttribute("data-value")) ?? num4(el4.getAttribute("data-tooltip-title") ?? el4.getAttribute("title")) ?? num4(el4.textContent);
     return v ?? void 0;
   }
   function readEnergyProduction(root) {
@@ -25141,14 +27265,8 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     ["deuterium", "d"],
     ["energy", "e"]
   ];
-  function el8(doc, tag, cls = "", text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function okCell(doc, have, cls) {
-    const c = el8(doc, "span", cls, have ? "" : "—");
+    const c = el(doc, "span", cls, have ? "" : "—");
     if (have) c.append(icon(doc, "check", 12));
     return c;
   }
@@ -25180,11 +27298,11 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
       const level2 = (listLevel ?? details.panelLevel ?? 0) + 1;
       return { level: level2, discount: 0, shown: level2 };
     }
-    const running = listLevel !== void 0 && built !== void 0 && listLevel > built;
-    return { level: running ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
+    const running2 = listLevel !== void 0 && built !== void 0 && listLevel > built;
+    return { level: running2 ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
   }
   function button2(doc, cls, html, title, onClick) {
-    const b = el8(doc, "button", cls);
+    const b = el(doc, "button", cls);
     b.type = "button";
     b.innerHTML = html;
     b.title = title;
@@ -25217,30 +27335,30 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
   };
   function grid(o, view2, have) {
     const { doc, t, locale } = o;
-    const g = el8(doc, "div", "fut-tp-grid");
+    const g = el(doc, "div", "fut-tp-grid");
     g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
     const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
-    g.append(el8(doc, "span", "fut-tp-h"));
-    view2.heads.forEach((h8, i) => g.append(el8(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h8)));
+    g.append(el(doc, "span", "fut-tp-h"));
+    view2.heads.forEach((h5, i) => g.append(el(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h5)));
     const rows = RES.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
     const cell = (value, cls) => {
-      const c = el8(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
+      const c = el(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
       c.title = Math.round(value).toLocaleString(locale);
       return c;
     };
     for (const [key2, cls] of rows) {
-      const k = el8(doc, "span", `fut-tp-k fut-${cls}`);
+      const k = el(doc, "span", `fut-tp-k fut-${cls}`);
       k.innerHTML = ROW_ICON[key2];
-      k.append(el8(doc, "span", "", t(`tech.res.${key2}`)));
+      k.append(el(doc, "span", "", t(`tech.res.${key2}`)));
       g.append(k);
       for (const col of view2.cols) {
         if (!col.short) g.append(cell(col.cost[key2], col.cls ?? ""));
-        else if (key2 === "energy") g.append(el8(doc, "span", `fut-tp-v${band(col)}`));
+        else if (key2 === "energy") g.append(el(doc, "span", `fut-tp-v${band(col)}`));
         else if (col.cost[key2] > 0) g.append(cell(-col.cost[key2], `fut-tp-short${band(col)}`));
         else g.append(okCell(doc, have, `fut-tp-v fut-tp-ok${band(col)}`));
       }
     }
-    g.append(el8(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
+    g.append(el(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
     for (const col of view2.cols) {
       const v = msu2(col.cost);
       if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
@@ -25249,9 +27367,9 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     return g;
   }
   function chip(doc, icon2, text, title, cls = "") {
-    const c = el8(doc, "span", `fut-tp-chip ${cls}`.trim());
+    const c = el(doc, "span", `fut-tp-chip ${cls}`.trim());
     c.innerHTML = icon2;
-    c.append(el8(doc, "span", "", text));
+    c.append(el(doc, "span", "", text));
     c.title = title;
     return c;
   }
@@ -25266,7 +27384,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const short = gap ? msu2(gap) : 0;
     if (short > 0) {
       const m = fmt(short / day);
-      c.lastElementChild?.append(" · ", el8(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
+      c.lastElementChild?.append(" · ", el(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
       title += `
 ${o.t("tech.packsGap", { msu: groupInt(Math.round(short), o.locale), m })}`;
       c.title = title;
@@ -25299,13 +27417,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   function timeBlock(o, one, sum, totalMs, title) {
     const now = Date.now();
     const end = now + totalMs;
-    const b = el8(o.doc, "div", "fut-tp-when");
-    const head = el8(o.doc, "span", "fut-tp-when-t");
+    const b = el(o.doc, "div", "fut-tp-when");
+    const head = el(o.doc, "span", "fut-tp-when-t");
     head.innerHTML = ICON.time;
-    head.append(el8(o.doc, "span", "", one));
+    head.append(el(o.doc, "span", "", one));
     b.append(head);
-    if (sum) b.append(el8(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
-    b.append(el8(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
+    if (sum) b.append(el(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
+    b.append(el(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
     b.title = `${title}
 ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}`;
     return b;
@@ -25408,7 +27526,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       c.addEventListener("click", () => fillAmount(amountInput, sat.count));
       return c;
     }
-    const a = el8(doc, "a", "fut-tp-sat-link");
+    const a = el(doc, "a", "fut-tp-sat-link");
     a.href = `index.php?page=ingame&component=supplies&openTech=${SATELLITE}&${SAT_PARAM}=${sat.count}`;
     a.append(c);
     a.addEventListener("click", (e) => {
@@ -25427,8 +27545,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     details.root.querySelectorAll(".fut-tp, .fut-tp-tools").forEach((n) => n.remove());
     const list = readTechList(doc);
     const entry = list.find((e) => e.id === details.id);
-    const box = el8(doc, "div", "fut-tp");
-    const tools = el8(doc, "div", "fut-tp-tools");
+    const box = el(doc, "div", "fut-tp");
+    const tools = el(doc, "div", "fut-tp-tools");
     const levelLabel = details.root.querySelector(".information .level");
     const levelText = levelLabel?.textContent ?? "";
     const chips = gameChips(doc, details);
@@ -25442,9 +27560,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const total2 = rangeCost(details.id, start2.level, to, start2.discount);
         const have = o.have();
         const gap = missing(total2, have ?? { metal: 0, crystal: 0, deuterium: 0 });
-        const plan = loadPlan(o.store);
+        const plan2 = loadPlan(o.store);
         let planned = true;
-        for (let l = start2.level; l <= to; l++) planned && (planned = inPlan(plan, o.bodyId, details.id, l));
+        for (let l = start2.level; l <= to; l++) planned && (planned = inPlan(plan2, o.bodyId, details.id, l));
         const ms = (l) => details.durationMs ? scaleDuration(details.id, start2.shown, details.durationMs, l) : 0;
         let sumMs = 0;
         for (let l = start2.level; l <= to; l++) sumMs += ms(l);
@@ -25458,7 +27576,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           to = start2.level;
           draw();
         });
-        range.append(el8(doc, "b", "", String(start2.level - 1)), el8(doc, "span", "fut-tp-arrow", "→"), el8(doc, "b", "fut-tp-to", String(to)));
+        range.append(el(doc, "b", "", String(start2.level - 1)), el(doc, "span", "fut-tp-arrow", "→"), el(doc, "b", "fut-tp-to", String(to)));
         range.disabled = to <= start2.level;
         range.setAttribute("aria-label", `${start2.level - 1} → ${to}${to > start2.level ? ` · ${t("tech.reset")}` : ""}`);
         const next = button2(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
@@ -25466,7 +27584,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           draw();
         });
         next.setAttribute("aria-label", t("tech.next"));
-        const stepper = el8(doc, "span", "fut-tp-stepper");
+        const stepper = el(doc, "span", "fut-tp-stepper");
         stepper.append(prev, range, next);
         const add = button2(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
           let current3 = loadPlan(o.store);
@@ -25487,7 +27605,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           o.onPlanChange?.();
           draw();
         });
-        add.append(el8(doc, "span", "", t("tech.planBtn")));
+        add.append(el(doc, "span", "", t("tech.planBtn")));
         add.title = planned ? `${t("tech.inPlan")} · ${t("tech.removeHint")}` : to > start2.level ? t("tech.addRange", { from: start2.level, to }) : t("tech.addOne", { level: to });
         add.setAttribute("aria-label", add.title);
         add.setAttribute("aria-pressed", String(planned));
@@ -25497,7 +27615,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colLevel", { level: to }), t("tech.rangeShort", { from: start2.level - 1, to }), t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row3 = el8(doc, "div", "fut-tp-chips");
+        const row3 = el(doc, "div", "fut-tp-chips");
         const many = to > start2.level;
         const timeTitle = many ? t("tech.timeHint", { level: to, from: start2.level, to }) : t("tech.time");
         const when = details.durationMs && free ? timeBlock(o, formatDuration(ms(to)), many ? formatDuration(sumMs) : null, many ? sumMs : ms(to), timeTitle) : null;
@@ -25535,7 +27653,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     } else {
       const unit = matchShownLevel(details.id, [1], details.shown);
       const discount2 = unit?.discount ?? 0;
-      const amount = el8(doc, "input", "fut-tp-amount");
+      const amount = el(doc, "input", "fut-tp-amount");
       amount.type = "text";
       amount.inputMode = "numeric";
       amount.value = "";
@@ -25558,7 +27676,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           added = true;
           draw();
         });
-        add.append(el8(doc, "span", "", t("tech.planBtn")));
+        add.append(el(doc, "span", "", t("tech.planBtn")));
         if (added) add.title = t("tech.added");
         add.setAttribute("aria-label", add.title);
         if (details.amountInput) tools.replaceChildren(add);
@@ -25567,7 +27685,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           heads: [t("tech.colOne"), `×${n < 1e4 ? n.toLocaleString(locale) : formatUnits(n, locale)}`, t("tech.colMissing")],
           cols: [{ cost: one }, { cost: total2, cls: "fut-tp-sum" }, { cost: gap, short: true }]
         };
-        const row3 = el8(doc, "div", "fut-tp-chips");
+        const row3 = el(doc, "div", "fut-tp-chips");
         if (details.durationMs) row3.append(timeChip(o, `${formatDuration(details.durationMs)} · Σ ${formatDuration(details.durationMs * n)}`, details.durationMs * n, t("tech.time")));
         row3.append(...chips);
         if (details.id === SATELLITE) {
@@ -25637,7 +27755,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function injectStyle(doc) {
     if (doc.getElementById("fut-tp-style")) return;
-    const style = el8(doc, "style");
+    const style = el(doc, "style");
     style.id = "fut-tp-style";
     style.textContent = TECH_CSS;
     doc.head.append(style);
@@ -25718,7 +27836,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var opened = /* @__PURE__ */ new Set();
   var PLANNER_ID = "fut-planner";
   var keyHandler3 = null;
-  function h5(tag, cls = "", text) {
+  function h3(tag, cls = "", text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
@@ -25748,11 +27866,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const host = doc.createElement("div");
     host.id = PLANNER_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = h5("style");
+    const style = h3("style");
     style.textContent = WINDOW_SHEET + PLANNER_CSS;
-    const backdrop = h5("div", "backdrop");
-    const panel = h5("div", "panel");
-    backdrop.append(panel);
+    const backdrop = h3("div", "backdrop");
+    const panel2 = h3("div", "panel");
+    backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
@@ -25785,7 +27903,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const out = [];
       for (const [key2, c] of RES2) {
         const lack = short ? short[key2] : 0;
-        const v = h5("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key2] ? fmt(cost[key2]) : "—");
+        const v = h3("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key2] ? fmt(cost[key2]) : "—");
         v.title = `${t(`tech.res.${key2}`)}: ${Math.round(cost[key2]).toLocaleString(locale)}${lack > 0 ? ` · ${t("plan.lacksHere", { n: fmt(lack) })}` : ""}`;
         out.push(v);
       }
@@ -25793,9 +27911,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const what = (r) => r.amount !== void 0 ? `×${r.amount.toLocaleString(locale)}` : r.from === r.to ? t("plan.level", { level: r.from ?? 0 }) : t("plan.levels", { from: r.from ?? 0, to: r.to ?? 0 });
     const draw = () => {
-      const plan = o.store.get(PLAN_KEY, {});
+      const plan2 = o.store.get(PLAN_KEY, {});
       const allSent = o.store.get(SENT_KEY, []);
-      const sent = prunePending(allSent, plan, seenAt2);
+      const sent = prunePending(allSent, plan2, seenAt2);
       if (sent.length !== allSent.length) o.store.set(SENT_KEY, sent);
       const save = (next) => {
         picked.clear();
@@ -25815,19 +27933,19 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const p = pendingOf(id);
         return { metal: r.metal + p.metal, crystal: r.crystal + p.crystal, deuterium: r.deuterium + p.deuterium };
       };
-      const inFlight = Object.keys(plan).reduce((s, k) => {
+      const inFlight = Object.keys(plan2).reduce((s, k) => {
         const p = pendingOf(Number(k));
         return { metal: s.metal + p.metal, crystal: s.crystal + p.crystal, deuterium: s.deuterium + p.deuterium };
       }, { metal: 0, crystal: 0, deuterium: 0 });
       const account = accountResources(o.snapshot?.bodies ?? [], stock2, inFlight);
-      const { total: total2, missing: missing2 } = accountGap(withQueued(plan, queued2), account);
-      const groups = groupByTech(plan, haveOf);
-      const head = h5("div", "head");
-      const titles = h5("div", "titles");
-      titles.append(h5("h2", "", t("plan.title")), h5("span", "sub", t("plan.sub")));
+      const { total: total2, missing: missing2 } = accountGap(withQueued(plan2, queued2), account);
+      const groups = groupByTech(plan2, haveOf);
+      const head = h3("div", "head");
+      const titles = h3("div", "titles");
+      titles.append(h3("h2", "", t("plan.title")), h3("span", "sub", t("plan.sub")));
       head.append(titles);
       if (groups.length) {
-        const clear = h5("button", `act ghost${confirmClear ? " danger" : ""}`, confirmClear ? t("plan.clearConfirm") : t("plan.clearAll"));
+        const clear = h3("button", `act ghost${confirmClear ? " danger" : ""}`, confirmClear ? t("plan.clearConfirm") : t("plan.clearAll"));
         clear.type = "button";
         clear.addEventListener("click", () => {
           if (!confirmClear) {
@@ -25839,7 +27957,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         head.append(clear);
       }
-      const close = h5("button", "close");
+      const close = h3("button", "close");
       close.type = "button";
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
@@ -25847,22 +27965,22 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
       head.append(close);
       if (!groups.length) {
-        panel.replaceChildren(head, h5("p", "empty", t("plan.empty")));
+        panel2.replaceChildren(head, h3("p", "empty", t("plan.empty")));
         return;
       }
-      const kpis = h5("div", "kpis");
+      const kpis = h3("div", "kpis");
       const kpi = (label, cost, cls, note) => {
-        const box = h5("div", `kpi ${cls}`);
-        box.append(h5("span", "label", label));
-        const line = h5("div", "kpi-line");
+        const box = h3("div", `kpi ${cls}`);
+        box.append(h3("span", "label", label));
+        const line = h3("div", "kpi-line");
         if (cost) for (const [key2, c] of RES2) {
-          const v = h5("span", `num ${c}`, fmt(cost[key2]));
+          const v = h3("span", `num ${c}`, fmt(cost[key2]));
           v.title = Math.round(cost[key2]).toLocaleString(locale);
           line.append(v);
         }
-        else line.append(h5("span", "num", "?"));
+        else line.append(h3("span", "num", "?"));
         box.append(line);
-        if (note) box.append(h5("span", "note", note));
+        if (note) box.append(h3("span", "note", note));
         return box;
       };
       const covered = missing2 && missing2.metal + missing2.crystal + missing2.deuterium === 0;
@@ -25871,12 +27989,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         kpi(t("plan.account"), account, "", account ? t("plan.accountNote") : t("plan.accountUnknown")),
         covered ? kpi(t("plan.accountCovered"), null, "ok") : kpi(t("plan.accountMissing"), missing2, "warn")
       );
-      if (covered) kpis.lastElementChild.querySelector(".kpi-line").replaceChildren(h5("span", "num okv"));
+      if (covered) kpis.lastElementChild.querySelector(".kpi-line").replaceChildren(h3("span", "num okv"));
       if (covered) kpis.lastElementChild.querySelector(".okv").append(icon(doc, "check", 22));
-      const seg = h5("div", "seg");
+      const seg = h3("div", "seg");
       seg.setAttribute("role", "group");
       for (const v of ["body", "tech"]) {
-        const b = h5("button", "", t(v === "body" ? "plan.byBody" : "plan.byTech"));
+        const b = h3("button", "", t(v === "body" ? "plan.byBody" : "plan.byTech"));
         b.type = "button";
         b.dataset.view = v;
         b.setAttribute("aria-pressed", String(view === v));
@@ -25886,11 +28004,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         seg.append(b);
       }
-      const list = h5("div", "groups");
-      if (view === "tech") for (const g of groups) list.append(groupTile(g, plan, haveOf, pendingOf, save));
+      const list = h3("div", "groups");
+      if (view === "tech") for (const g of groups) list.append(groupTile(g, plan2, haveOf, pendingOf, save));
       else {
-        const ids = Object.keys(plan).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
-        const stateOf = (id) => planStatus(plan[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
+        const ids = Object.keys(plan2).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+        const stateOf = (id) => planStatus(plan2[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
         const sections = [
           { key: "missing", states: ["missing"], numbers: "gap" },
           { key: "arriving", states: ["arriving", "arrived"], numbers: "cost" },
@@ -25903,13 +28021,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         for (const sec of sections) {
           const here = ids.filter((id) => sec.states.includes(states.get(id)));
           if (!here.length) continue;
-          const bar = h5("div", `sec sec-${sec.key}`);
-          bar.append(h5("span", "sec-name", `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h5("span", "sec-col", t(sec.numbers === "gap" ? "plan.colMissing" : "plan.colCost")));
+          const bar = h3("div", `sec sec-${sec.key}`);
+          bar.append(h3("span", "sec-name", `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h3("span", "sec-col", t(sec.numbers === "gap" ? "plan.colMissing" : "plan.colCost")));
           list.append(bar);
-          for (const id of here) list.append(bodyTile(id, plan, haveOf, pendingOf, save, sec.numbers, queued2));
+          for (const id of here) list.append(bodyTile(id, plan2, haveOf, pendingOf, save, sec.numbers, queued2));
         }
       }
-      panel.replaceChildren(head, kpis, seg, list);
+      panel2.replaceChildren(head, kpis, seg, list);
       if (focusPending) {
         focusPending = false;
         const tile2 = list.querySelector(`.group.body[data-body="${o.focus}"]`);
@@ -25926,10 +28044,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.navigate(repeatUrl(o.href, source, { mode: "plan", first: source, dest: target }));
     };
     const sentMark = (p) => {
-      const mark = h5("span", "sent");
-      mark.append(icon(doc, "fleet", 12));
-      mark.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
-      return mark;
+      const mark2 = h3("span", "sent");
+      mark2.append(icon(doc, "fleet", 12));
+      mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
+      return mark2;
     };
     const copyTargets = (bodyId) => {
       const moon = o.entries.some((e) => e.moonId === bodyId) || byId.get(bodyId)?.type === "moon";
@@ -25940,40 +28058,40 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       for (const [id, v] of Object.entries(o.seenLevels?.[String(bodyId)] ?? {})) out[id] = Math.max(out[id] ?? 0, v);
       return out;
     };
-    const copyTo = (plan, from, to, only) => {
+    const copyTo = (plan2, from, to, only) => {
       const a = byId.get(from)?.species ?? 0;
       const b = byId.get(to)?.species ?? 0;
-      return copyPlan(plan, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
+      return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
     };
-    const copyRow = (bodyId, plan, chosen, targets, save) => {
-      const row3 = h5("div", "copyrow");
-      row3.append(h5("span", "copy-label", t(chosen.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen.size })));
-      const chips = h5("div", "pchips");
-      const gains2 = targets.map((id) => ({ id, added: copyTo(plan, bodyId, id, chosen).added }));
+    const copyRow = (bodyId, plan2, chosen2, targets, save) => {
+      const row3 = h3("div", "copyrow");
+      row3.append(h3("span", "copy-label", t(chosen2.size ? "plan.copySomeTo" : "plan.copyTo", { n: chosen2.size })));
+      const chips = h3("div", "pchips");
+      const gains2 = targets.map((id) => ({ id, added: copyTo(plan2, bodyId, id, chosen2).added }));
       const done = (next) => {
         copyFrom = null;
         save(next);
       };
       for (const g of gains2) {
-        const b = h5("button", "pchip copy-to");
+        const b = h3("button", "pchip copy-to");
         b.type = "button";
         b.dataset.body = String(g.id);
         b.disabled = !g.added;
-        const n = h5("b", "", g.added ? `+${g.added}` : void 0);
+        const n = h3("b", "", g.added ? `+${g.added}` : void 0);
         if (!g.added) n.append(icon(doc, "check", 12));
-        b.append(h5("span", "", labelOf(g.id)), n);
+        b.append(h3("span", "", labelOf(g.id)), n);
         b.title = g.added ? t("plan.copyAdds", { n: g.added }) : t("plan.copyNothing");
-        b.addEventListener("click", () => done(copyTo(o.store.get(PLAN_KEY, {}), bodyId, g.id, chosen).plan));
+        b.addEventListener("click", () => done(copyTo(o.store.get(PLAN_KEY, {}), bodyId, g.id, chosen2).plan));
         chips.append(b);
       }
       const useful = gains2.filter((g) => g.added);
       if (useful.length > 1) {
-        const all2 = h5("button", "pchip copy-all");
+        const all2 = h3("button", "pchip copy-all");
         all2.type = "button";
-        all2.append(h5("span", "", t("plan.copyAll")), h5("b", "", `+${useful.reduce((n, g) => n + g.added, 0)}`));
+        all2.append(h3("span", "", t("plan.copyAll")), h3("b", "", `+${useful.reduce((n, g) => n + g.added, 0)}`));
         all2.addEventListener("click", () => {
           let next = o.store.get(PLAN_KEY, {});
-          for (const g of useful) next = copyTo(next, bodyId, g.id, chosen).plan;
+          for (const g of useful) next = copyTo(next, bodyId, g.id, chosen2).plan;
           done(next);
         });
         chips.append(all2);
@@ -25981,11 +28099,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       row3.append(chips);
       return row3;
     };
-    const bodyTile = (bodyId, plan, haveOf, pendingOf, save, numbers, queued2) => {
-      const items = plan[String(bodyId)] ?? [];
+    const bodyTile = (bodyId, plan2, haveOf, pendingOf, save, numbers, queued2) => {
+      const items = plan2[String(bodyId)] ?? [];
       const waiting = queued2[String(bodyId)] ?? [];
       const have = haveOf(bodyId);
-      const chosen = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
+      const chosen2 = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
       const rows = [];
       items.forEach((item, index) => {
         const last2 = rows[rows.length - 1];
@@ -25995,38 +28113,38 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           last2.indexes.push(index);
         } else rows.push({ id: item.id, name: item.name, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index] });
       });
-      const scope = chosen.size ? items.filter((_, i) => chosen.has(i)) : items;
+      const scope = chosen2.size ? items.filter((_, i) => chosen2.has(i)) : items;
       const total2 = items.reduce((sum, i) => ({ metal: sum.metal + i.cost.metal, crystal: sum.crystal + i.cost.crystal, deuterium: sum.deuterium + i.cost.deuterium, energy: 0 }), { metal: 0, crystal: 0, deuterium: 0, energy: 0 });
       const gapAll = have ? planMissing(items, have) : null;
       const gap = have ? planMissing(scope, have) : null;
       const short = gap ? gap.metal + gap.crystal + gap.deuterium : 0;
       const toggle = (r, on) => {
-        const next = new Set(chosen);
+        const next = new Set(chosen2);
         for (const i of r.indexes) on ? next.delete(i) : next.add(i);
         if (next.size) picked.set(bodyId, next);
         else picked.delete(bodyId);
         draw();
       };
-      const isOn2 = (r) => r.indexes.every((i) => chosen.has(i));
+      const isOn2 = (r) => r.indexes.every((i) => chosen2.has(i));
       const brief = (r) => r.amount !== void 0 ? `×${fmt(r.amount)}` : r.from === r.to ? String(r.from ?? 0) : `${r.from ?? 0}–${r.to ?? 0}`;
-      const tile2 = h5("div", `group body${bodyId === o.focus ? " focus" : ""}`);
+      const tile2 = h3("div", `group body${bodyId === o.focus ? " focus" : ""}`);
       tile2.dataset.body = String(bodyId);
       tile2.tabIndex = -1;
-      const top = h5("div", "ghead");
-      const name = h5("div", "gname");
-      const label = h5("span", "gtitle");
+      const top = h3("div", "ghead");
+      const name = h3("div", "gname");
+      const label = h3("span", "gtitle");
       if (byId.get(bodyId)?.type === "moon") label.append(icon(doc, "moon", 11));
       label.append(labelOf(bodyId));
       name.append(label);
-      const chips = h5("div", "pchips");
+      const chips = h3("div", "pchips");
       for (const r of rows) {
         const on = isOn2(r);
-        const chip2 = h5("button", "pchip");
+        const chip2 = h3("button", "pchip");
         chip2.type = "button";
         chip2.setAttribute("aria-pressed", String(on));
         chip2.title = `${r.name} · ${what(r)} · ${fmt(r.cost.metal)} / ${fmt(r.cost.crystal)} / ${fmt(r.cost.deuterium)} — ${t("plan.pickHint")}`;
         chip2.setAttribute("aria-label", `${r.name} ${what(r)}`);
-        chip2.append(techIconEl(doc, icons[String(r.id)], 20), h5("span", "", brief(r)));
+        chip2.append(techIconEl(doc, icons[String(r.id)], 20), h3("span", "", brief(r)));
         chip2.addEventListener("click", () => toggle(r, on));
         chips.append(chip2);
       }
@@ -26034,14 +28152,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const many = rows.length + waiting.length > 1;
       const open2 = many && opened.has(bodyId);
       if (many) {
-        const caret = h5("button", "ib");
+        const caret = h3("button", "ib");
         caret.type = "button";
         caret.setAttribute("aria-expanded", String(open2));
         caret.title = t(open2 ? "plan.collapse" : "plan.expand");
         caret.setAttribute("aria-label", caret.title);
-        const mark = icon(doc, "chevron", 13);
-        if (open2) mark.style.transform = "rotate(180deg)";
-        caret.append(mark);
+        const mark2 = icon(doc, "chevron", 13);
+        if (open2) mark2.style.transform = "rotate(180deg)";
+        caret.append(mark2);
         caret.addEventListener("click", () => {
           if (open2) opened.delete(bodyId);
           else opened.add(bodyId);
@@ -26051,30 +28169,30 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       }
       if (numbers === "gap" && gapAll) top.append(name, chips, ...triple(gapAll, gapAll));
       else top.append(name, chips, ...triple(total2, gapAll));
-      const acts = h5("div", "acts");
+      const acts = h3("div", "acts");
       const p = pendingOf(bodyId);
       const onWay = p.metal + p.crystal + p.deuterium > 0;
       if (onWay) acts.append(sentMark(p));
       if (gap && short > 0 && o.navigate && o.href) {
-        const bring = h5("button", "bring-all");
+        const bring = h3("button", "bring-all");
         bring.type = "button";
-        const label2 = chosen.size ? t("plan.bringSome", { n: chosen.size }) : onWay ? t("plan.completeShort") : t("plan.bringAll");
-        bring.append(icon(doc, "swap", 13), h5("span", "", label2));
-        bring.title = `${onWay && !chosen.size ? t("plan.complete") : label2}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t("plan.bringHint")}`;
+        const label2 = chosen2.size ? t("plan.bringSome", { n: chosen2.size }) : onWay ? t("plan.completeShort") : t("plan.bringAll");
+        bring.append(icon(doc, "swap", 13), h3("span", "", label2));
+        bring.title = `${onWay && !chosen2.size ? t("plan.complete") : label2}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t("plan.bringHint")}`;
         bring.addEventListener("click", () => bringTo(bodyId, gap));
         acts.append(bring);
       } else if (gap) {
-        const ok = h5("span", "okmark");
+        const ok = h3("span", "okmark");
         ok.append(icon(doc, "check", 12));
         ok.title = t("plan.readyHere");
         acts.append(ok);
       }
       const targets = copyTargets(bodyId);
       if (targets.length && items.length) {
-        const copy = h5("button", `ib copy${copyFrom === bodyId ? " on" : ""}`);
+        const copy = h3("button", `ib copy${copyFrom === bodyId ? " on" : ""}`);
         copy.type = "button";
         copy.append(icon(doc, "copy", 13));
-        copy.title = t(chosen.size ? "plan.copySome" : "plan.copy", { n: chosen.size });
+        copy.title = t(chosen2.size ? "plan.copySome" : "plan.copy", { n: chosen2.size });
         copy.setAttribute("aria-label", `${copy.title}: ${labelOf(bodyId)}`);
         copy.setAttribute("aria-expanded", String(copyFrom === bodyId));
         copy.addEventListener("click", () => {
@@ -26083,36 +28201,36 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         acts.append(copy);
       }
-      const remove = h5("button", "x");
+      const remove = h3("button", "x");
       remove.type = "button";
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.removeBody");
       remove.setAttribute("aria-label", `${remove.title}: ${labelOf(bodyId)}`);
-      remove.addEventListener("click", () => save(clearBody(plan, bodyId)));
+      remove.addEventListener("click", () => save(clearBody(plan2, bodyId)));
       acts.append(remove);
       top.append(acts);
       tile2.append(top);
-      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan, chosen, targets, save));
+      if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan2, chosen2, targets, save));
       if (open2) {
-        const list = h5("div", "grows");
+        const list = h3("div", "grows");
         for (const r of rows) {
           const on = isOn2(r);
-          const row3 = h5("div", `grow pick${on ? " on" : ""}`);
-          const pick = h5("button", "gbody");
+          const row3 = h3("div", `grow pick${on ? " on" : ""}`);
+          const pick = h3("button", "gbody");
           pick.type = "button";
           pick.title = t("plan.pickHint");
           pick.setAttribute("aria-pressed", String(on));
-          pick.append(techIconEl(doc, icons[String(r.id)], 20), h5("span", "", r.name), h5("span", "lv", what(r)));
+          pick.append(techIconEl(doc, icons[String(r.id)], 20), h3("span", "", r.name), h3("span", "lv", what(r)));
           pick.addEventListener("click", () => toggle(r, on));
-          row3.append(pick, h5("span"), ...triple(r.cost));
-          const a = h5("div", "acts");
-          const x = h5("button", "x");
+          row3.append(pick, h3("span"), ...triple(r.cost));
+          const a = h3("div", "acts");
+          const x = h3("button", "x");
           x.type = "button";
           x.append(icon(doc, "close", 13));
           x.title = t("plan.remove");
           x.setAttribute("aria-label", `${t("plan.remove")}: ${r.name}`);
           x.addEventListener("click", () => {
-            let next = plan;
+            let next = plan2;
             for (const i of [...r.indexes].reverse()) next = removeFromPlan(next, bodyId, i);
             save(next);
           });
@@ -26121,13 +28239,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           list.append(row3);
         }
         waiting.forEach((q2, index) => {
-          const row3 = h5("div", "grow queued");
-          const label2 = h5("span", "gbody");
-          label2.append(techIconEl(doc, icons[String(q2.id)], 20), h5("span", "", q2.name), h5("span", "lv", what({ from: q2.level, to: q2.level })), h5("span", "qtag", t("plan.queued")));
+          const row3 = h3("div", "grow queued");
+          const label2 = h3("span", "gbody");
+          label2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", q2.name), h3("span", "lv", what({ from: q2.level, to: q2.level })), h3("span", "qtag", t("plan.queued")));
           label2.title = t("plan.queuedHint");
-          row3.append(label2, h5("span"), ...triple(q2.cost));
-          const a = h5("div", "acts");
-          const x = h5("button", "x");
+          row3.append(label2, h3("span"), ...triple(q2.cost));
+          const a = h3("div", "acts");
+          const x = h3("button", "x");
           x.type = "button";
           x.append(icon(doc, "close", 13));
           x.title = t("plan.unhold");
@@ -26146,25 +28264,25 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return tile2;
     };
     const queuedChip = (q2) => {
-      const chip2 = h5("span", "pchip qchip");
+      const chip2 = h3("span", "pchip qchip");
       chip2.title = `${q2.name} · ${t("plan.level", { level: q2.level })} · ${t("plan.queued")} — ${t("plan.queuedHint")} (${fmt(q2.cost.metal)} / ${fmt(q2.cost.crystal)} / ${fmt(q2.cost.deuterium)})`;
-      chip2.append(techIconEl(doc, icons[String(q2.id)], 20), h5("span", "", String(q2.level)));
+      chip2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", String(q2.level)));
       return chip2;
     };
-    const groupTile = (g, plan, haveOf, pendingOf, save) => {
-      const tile2 = h5("div", "group");
+    const groupTile = (g, plan2, haveOf, pendingOf, save) => {
+      const tile2 = h3("div", "group");
       const one = g.rows.length === 1 ? g.rows[0] : null;
       const open2 = one ? false : toggled.has(g.id) ? g.rows.length > 3 : g.rows.length <= 3;
-      const top = h5("div", "ghead");
-      const name = h5("div", "gname");
-      const titleLine = h5("span", "gtitle", g.name);
-      const meta = h5("span", "gmeta", one ? `${labelOf(one.bodyId)} · ${what(one)}` : t("plan.onBodies", { n: g.rows.length }) + " · " + levelsSummary(g.rows));
+      const top = h3("div", "ghead");
+      const name = h3("div", "gname");
+      const titleLine = h3("span", "gtitle", g.name);
+      const meta = h3("span", "gmeta", one ? `${labelOf(one.bodyId)} · ${what(one)}` : t("plan.onBodies", { n: g.rows.length }) + " · " + levelsSummary(g.rows));
       name.append(titleLine, meta);
       top.append(techIconEl(doc, icons[String(g.id)], 28), name, ...triple(g.cost, one?.short));
-      const acts = h5("div", "acts");
-      if (one) acts.append(...rowActions(one, plan, haveOf, pendingOf, save));
+      const acts = h3("div", "acts");
+      if (one) acts.append(...rowActions(one, plan2, haveOf, pendingOf, save));
       else {
-        const caret = h5("button", "ib");
+        const caret = h3("button", "ib");
         caret.type = "button";
         caret.setAttribute("aria-expanded", String(open2));
         caret.title = t(open2 ? "plan.collapse" : "plan.expand");
@@ -26177,12 +28295,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         caret.addEventListener("click", flip);
         top.classList.add("clickable");
         name.addEventListener("click", flip);
-        const remove = h5("button", "x");
+        const remove = h3("button", "x");
         remove.type = "button";
         remove.append(icon(doc, "close", 13));
         remove.title = t("plan.removeAll", { n: g.rows.length });
         remove.addEventListener("click", () => {
-          let next = plan;
+          let next = plan2;
           for (const r of g.rows) for (const i of [...r.indexes].reverse()) next = removeFromPlan(next, r.bodyId, i);
           save(next);
         });
@@ -26191,14 +28309,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       top.append(acts);
       tile2.append(top);
       if (open2) {
-        const rows = h5("div", "grows");
+        const rows = h3("div", "grows");
         for (const r of [...g.rows].sort(byList)) {
-          const row3 = h5("div", "grow");
-          const label = h5("span", "gbody");
-          label.append(h5("span", "", labelOf(r.bodyId)), h5("span", "lv", what(r)));
+          const row3 = h3("div", "grow");
+          const label = h3("span", "gbody");
+          label.append(h3("span", "", labelOf(r.bodyId)), h3("span", "lv", what(r)));
           row3.append(label, ...triple(r.cost, r.short));
-          const a = h5("div", "acts");
-          a.append(...rowActions(r, plan, haveOf, pendingOf, save));
+          const a = h3("div", "acts");
+          a.append(...rowActions(r, plan2, haveOf, pendingOf, save));
           row3.append(a);
           rows.append(row3);
         }
@@ -26213,16 +28331,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const hi = Math.max(...levels2);
       return lo === hi ? t("plan.level", { level: lo }) : t("plan.levels", { from: lo, to: hi });
     };
-    const rowActions = (r, plan, haveOf, pendingOf, save) => {
+    const rowActions = (r, plan2, haveOf, pendingOf, save) => {
       const out = [];
-      const items = plan[String(r.bodyId)] ?? [];
+      const items = plan2[String(r.bodyId)] ?? [];
       const have = haveOf(r.bodyId);
       const gap = have ? planMissing(items, have) : null;
       const short = gap ? gap.metal + gap.crystal + gap.deuterium : 0;
       const p = pendingOf(r.bodyId);
       if (p.metal + p.crystal + p.deuterium > 0) out.push(sentMark(p));
       if (gap && short > 0 && o.navigate && o.href) {
-        const bring = h5("button", "ib bring");
+        const bring = h3("button", "ib bring");
         bring.type = "button";
         bring.append(icon(doc, "swap", 13));
         bring.title = `${p.metal + p.crystal + p.deuterium > 0 ? t("plan.complete") : t("plan.bring")} · ${labelOf(r.bodyId)} · ${t("plan.bringHint")}`;
@@ -26230,17 +28348,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         bring.addEventListener("click", () => bringTo(r.bodyId, gap));
         out.push(bring);
       } else if (gap && short === 0) {
-        const ok = h5("span", "okmark");
+        const ok = h3("span", "okmark");
         ok.append(icon(doc, "check", 12));
         ok.title = t("plan.readyHere");
         out.push(ok);
       }
-      const remove = h5("button", "x");
+      const remove = h3("button", "x");
       remove.type = "button";
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.remove");
       remove.addEventListener("click", () => {
-        let next = plan;
+        let next = plan2;
         for (const i of [...r.indexes].reverse()) next = removeFromPlan(next, r.bodyId, i);
         save(next);
       });
@@ -26264,7 +28382,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var PERIODS = ["today", "yesterday", "week", "month", "all"];
   var ORDER = ["resource", "darkmatter", "ship", "item", "trader", "early", "late", "pirate", "alien", "blackhole", "nothing", "artefact", "lifeform", "unknown"];
   var keyHandler4 = null;
-  function h6(tag, cls = "", text) {
+  function h4(tag, cls = "", text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== void 0) node.textContent = text;
@@ -26281,11 +28399,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const host = doc.createElement("div");
     host.id = JOURNAL_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = h6("style");
+    const style = h4("style");
     style.textContent = WINDOW_SHEET + JOURNAL_CSS + ORION_CSS;
-    const backdrop = h6("div", "backdrop");
-    const panel = h6("div", "panel");
-    backdrop.append(panel);
+    const backdrop = h4("div", "backdrop");
+    const panel2 = h4("div", "panel");
+    backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
@@ -26298,9 +28416,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const orion = orionState();
     let focus = null;
     let deep = false;
-    const MIX_COLORS = { metal: "var(--m)", crystal: "var(--c)", deuterium: "var(--d)", ships: CHART_COLORS.ships };
     const svg2 = (html) => {
-      const span = h6("span", "gi");
+      const span = h4("span", "gi");
       span.innerHTML = html;
       return span;
     };
@@ -26308,21 +28425,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const sizeLine = (sizes) => {
       const sized = sizes[0] + sizes[1] + sizes[2];
       if (!sized) return null;
-      const line = h6("div", "sizes");
+      const line = h4("div", "sizes");
       for (const i of [2, 1, 0]) {
-        const sz = h6("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
-        sz.append(h6("b", "", sizes[i].toLocaleString(locale)), h6("span", "sz-p", pct(sizes[i] / sized)));
+        const sz = h4("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
+        sz.append(h4("b", "", sizes[i].toLocaleString(locale)), h4("span", "sz-p", pct(sizes[i] / sized)));
         line.append(sz);
       }
       return line;
     };
     const shipGrid = (units3, lost) => {
-      const list = h6("div", `ships${lost ? " lost" : ""}`);
+      const list = h4("div", `ships${lost ? " lost" : ""}`);
       for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
         const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
-        const tile2 = h6("div", "ship");
-        const info = h6("div", "ship-info");
-        info.append(h6("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${n.toLocaleString(locale)}`), h6("span", "ship-name", name));
+        const tile2 = h4("div", "ship");
+        const info = h4("div", "ship-info");
+        info.append(h4("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${n.toLocaleString(locale)}`), h4("span", "ship-name", name));
         tile2.append(shipIcon(doc, Number(id), name, "ship-img"), info);
         list.append(tile2);
       }
@@ -26330,10 +28447,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const deepView = (entries) => {
       const b = breakdown(entries);
-      const card = h6("div", "card deep");
-      const head = h6("div", "card-head deep-head");
-      head.append(h6("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
-      const back = h6("button", "act ghost deep-back", t("exp.deepBack"));
+      const card = h4("div", "card deep");
+      const head = h4("div", "card-head deep-head");
+      head.append(h4("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
+      const back = h4("button", "act ghost deep-back", t("exp.deepBack"));
       back.type = "button";
       back.addEventListener("click", () => {
         deep = false;
@@ -26345,14 +28462,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const SIZES2 = [2, 1, 0];
       const sum = (n) => n[0] + n[1] + n[2];
       const rarityHead = (first) => {
-        const tr = h6("tr");
-        tr.append(h6("th", "", first));
-        for (const i of SIZES2) tr.append(h6("th", `rar-${i}`, t(`msg.size.${i}`)));
-        tr.append(h6("th", "", t("exp.kind.total")));
+        const tr = h4("tr");
+        tr.append(h4("th", "", first));
+        for (const i of SIZES2) tr.append(h4("th", `rar-${i}`, t(`msg.size.${i}`)));
+        tr.append(h4("th", "", t("exp.kind.total")));
         return tr;
       };
       const named = (label, res) => {
-        const c = h6("td");
+        const c = h4("td");
         if (res) {
           const ic = svg2(resIconSvg(res, 13));
           ic.classList.add(`r-${res}`);
@@ -26362,18 +28479,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return c;
       };
       const countRow = (cell, n, cls = "", count2 = sum(n), of = 0) => {
-        const tr = h6("tr", cls);
+        const tr = h4("tr", cls);
         tr.append(cell);
         const all2 = sum(n);
         for (const i of SIZES2) {
-          const td = h6("td", n[i] ? "" : "nil pc");
-          if (n[i]) td.append(h6("b", "", n[i].toLocaleString(locale)), h6("small", "", pct(n[i] / all2)));
+          const td = h4("td", n[i] ? "" : "nil pc");
+          if (n[i]) td.append(h4("b", "", n[i].toLocaleString(locale)), h4("small", "", pct(n[i] / all2)));
           else td.textContent = "—";
           tr.append(td);
         }
-        const total2 = h6("td", "hi");
-        total2.append(h6("b", "", count2.toLocaleString(locale)));
-        if (of) total2.append(h6("small", "", pct(count2 / of)));
+        const total2 = h4("td", "hi");
+        total2.append(h4("b", "", count2.toLocaleString(locale)));
+        if (of) total2.append(h4("small", "", pct(count2 / of)));
         tr.append(total2);
         return tr;
       };
@@ -26395,26 +28512,26 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           blocks.push({ label: t(`msg.out.${k}`), n: [0, 0, 0], count: b.plain[k], subs: [] });
         }
       }
-      if (!blocks.length) card.append(h6("p", "empty", t("exp.deepEmpty")));
+      if (!blocks.length) card.append(h4("p", "empty", t("exp.deepEmpty")));
       else {
-        card.append(h6("h4", "", t("exp.deepByOutcome")));
-        const table = h6("table", "rt");
-        const thead = h6("thead");
+        card.append(h4("h4", "", t("exp.deepByOutcome")));
+        const table = h4("table", "rt");
+        const thead = h4("thead");
         thead.append(rarityHead(t("exp.deepOutcome")));
         table.append(thead);
         const totals2 = [0, 0, 0];
         const all2 = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
         for (const { label, n, count: count2, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
-          const body = h6("tbody");
+          const body = h4("tbody");
           body.append(countRow(named(label), n, "", count2, all2));
           for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub", sum(sn), all2));
           table.append(body);
         }
-        const foot = h6("tbody", "sum");
+        const foot = h4("tbody", "sum");
         foot.append(countRow(named(t("exp.kind.total")), totals2, "sum", all2, all2));
         table.append(foot);
-        const scroll = h6("div", "scroll");
+        const scroll = h4("div", "scroll");
         scroll.append(table);
         card.append(scroll);
         const avgRows = [
@@ -26426,85 +28543,85 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         ];
         const shown3 = avgRows.filter(([, , r]) => r && sum(r.n));
         if (shown3.length) {
-          card.append(h6("h4", "", t("exp.deepAvg")));
-          const avg = h6("table", "rt");
-          const avgHead = h6("thead");
+          card.append(h4("h4", "", t("exp.deepAvg")));
+          const avg = h4("table", "rt");
+          const avgHead = h4("thead");
           avgHead.append(rarityHead(""));
           avg.append(avgHead);
           for (const [label, res, r] of shown3) {
-            const tr = h6("tr");
+            const tr = h4("tr");
             tr.append(named(label, res));
-            for (const i of SIZES2) tr.append(h6("td", r.n[i] ? "" : "nil", r.n[i] ? fmt(r.value[i] / r.n[i]) : "—"));
-            tr.append(h6("td", "hi", fmt(sum(r.value) / sum(r.n))));
+            for (const i of SIZES2) tr.append(h4("td", r.n[i] ? "" : "nil", r.n[i] ? fmt(r.value[i] / r.n[i]) : "—"));
+            tr.append(h4("td", "hi", fmt(sum(r.value) / sum(r.n))));
             avg.append(tr);
           }
-          const wrap = h6("div", "scroll");
+          const wrap = h4("div", "scroll");
           wrap.append(avg);
           card.append(wrap);
         }
       }
       if (b.items.length) {
-        card.append(h6("h4", "", t("exp.deepItems")));
-        const list = h6("table");
+        card.append(h4("h4", "", t("exp.deepItems")));
+        const list = h4("table");
         for (const [name, n] of b.items) {
-          const tr = h6("tr");
-          tr.append(h6("td", "", name), h6("td", "hi", n.toLocaleString(locale)));
+          const tr = h4("tr");
+          tr.append(h4("td", "", name), h4("td", "hi", n.toLocaleString(locale)));
           list.append(tr);
         }
         card.append(list);
       }
-      if (b.unsized) card.append(h6("p", "deep-note", t("exp.deepUnsized", { n: b.unsized.toLocaleString(locale) })));
+      if (b.unsized) card.append(h4("p", "deep-note", t("exp.deepUnsized", { n: b.unsized.toLocaleString(locale) })));
       return [card];
     };
     const expeditionView = (entries, s) => {
       const out = [];
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const hero = h6("div", "card hero");
-      const top = h6("div", "hero-top");
-      const net = h6("div", "hero-net");
-      net.append(h6("span", "hero-k", `${t("exp.net")} · ${t(`exp.period.${period}`)}`));
-      const big = h6("b", `hero-v${s.netMsu < 0 ? " neg" : ""}`, sign(s.netMsu));
-      big.append(h6("small", "", "MSU"));
+      const hero = h4("div", "card hero");
+      const top = h4("div", "hero-top");
+      const net = h4("div", "hero-net");
+      net.append(h4("span", "hero-k", `${t("exp.net")} · ${t(`exp.period.${period}`)}`));
+      const big = h4("b", `hero-v${s.netMsu < 0 ? " neg" : ""}`, sign(s.netMsu));
+      big.append(h4("small", "", "MSU"));
       net.append(big);
-      const sub = h6("p", "hero-sub");
+      const sub = h4("p", "hero-sub");
       sub.append(
-        h6("b", "", s.count.toLocaleString(locale)),
+        h4("b", "", s.count.toLocaleString(locale)),
         ` ${t("exp.heroCount")} · `,
-        h6("b", "", s.count ? fmt(s.netMsu / s.count) : "—"),
+        h4("b", "", s.count ? fmt(s.netMsu / s.count) : "—"),
         ` ${t("exp.heroAvg")}`
       );
       net.append(sub);
       const part = (label2, value, note) => {
-        const p = h6("div", "hero-part");
-        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
-        v.append(h6("small", "", "MSU"));
-        p.append(h6("span", "hero-k", label2), v);
+        const p = h4("div", "hero-part");
+        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
+        v.append(h4("small", "", "MSU"));
+        p.append(h4("span", "hero-k", label2), v);
         if (note) p.append(note);
         return p;
       };
       const resMsu = msu(s.res);
       const fleetMsu = msu(s.shipsValue) - msu(s.lostValue);
-      const lostNote = h6("span", "hero-note");
-      lostNote.append(`${t("exp.heroFound")} `, h6("b", "", fmt(msu(s.shipsValue))));
-      if (msu(s.lostValue)) lostNote.append(` · ${t("exp.heroLostShort")} `, h6("b", "neg", `−${fmt(msu(s.lostValue))}`));
-      const debrisNote = s.debris ? h6("span", "hero-note") : void 0;
-      debrisNote?.append(`${t("exp.heroDebris")} `, h6("b", "", fmt(s.debris)));
+      const lostNote = h4("span", "hero-note");
+      lostNote.append(`${t("exp.heroFound")} `, h4("b", "", fmt(msu(s.shipsValue))));
+      if (msu(s.lostValue)) lostNote.append(` · ${t("exp.heroLostShort")} `, h4("b", "neg", `−${fmt(msu(s.lostValue))}`));
+      const debrisNote = s.debris ? h4("span", "hero-note") : void 0;
+      debrisNote?.append(`${t("exp.heroDebris")} `, h4("b", "", fmt(s.debris)));
       top.append(net, part(t("exp.heroRes"), resMsu, debrisNote), part(t("exp.heroFleet"), fleetMsu, lostNote));
       const mix = valueMix(s);
       const mixTotal = mix.metal + mix.crystal + mix.deuterium + mix.ships;
-      const bar = h6("div", "mix");
+      const bar = h4("div", "mix");
       for (const k of ["metal", "crystal", "deuterium", "ships"]) {
         if (!mix[k]) continue;
-        const seg = h6("i");
+        const seg = h4("i");
         seg.style.width = `${mix[k] / (mixTotal || 1) * 100}%`;
         seg.style.background = MIX_COLORS[k];
         seg.title = `${k === "ships" ? t("exp.shipsFound") : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(mix[k] / (mixTotal || 1) * 100)}%)`;
         bar.append(seg);
       }
-      const keys = h6("div", "mix-keys");
+      const keys = h4("div", "mix-keys");
       const key2 = (glyph2, label2, value, cls) => {
-        const k = h6("span", `mix-key ${cls}`);
-        k.append(glyph2, h6("span", "mk-l", label2), h6("b", "", value));
+        const k = h4("span", `mix-key ${cls}`);
+        k.append(glyph2, h4("span", "mk-l", label2), h4("b", "", value));
         keys.append(k);
       };
       key2(svg2(resIconSvg("metal", 15)), t("msg.res.metal"), fmt(s.res.metal), "m");
@@ -26526,11 +28643,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return short ? (buckets.length - 1 - buckets.indexOf(b)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
       };
       if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
-      const chartCard = h6("div", "card");
-      const chartHead = h6("div", "card-head");
-      chartHead.append(h6("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+      const chartCard = h4("div", "card");
+      const chartHead = h4("div", "card-head");
+      chartHead.append(h4("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
       if (focus !== null) {
-        const all2 = h6("button", "act ghost", t("exp.focusAll"));
+        const all2 = h4("button", "act ghost", t("exp.focusAll"));
         all2.addEventListener("click", () => {
           focus = null;
           draw();
@@ -26538,32 +28655,33 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chartHead.append(all2);
       }
       chartCard.append(chartHead);
-      const chart = h6("div", `chart${buckets.length > 14 ? " dense" : ""}`);
+      const chart = h4("div", `chart${buckets.length > 14 ? " dense" : ""}`);
       chart.style.setProperty("--n", String(buckets.length));
       const max = Math.max(1, ...buckets.map((b) => {
         const m = valueMix(b.stats);
         return m.metal + m.crystal + m.deuterium + m.ships;
       }));
+      const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.lost"));
       for (const b of buckets) {
         const m = valueMix(b.stats);
         const tot = m.metal + m.crystal + m.deuterium + m.ships;
-        const col = h6("button", `col${focus === b.start ? " on" : ""}${b.stats.count ? "" : " empty"}`);
+        const col = h4("button", `col${focus === b.start ? " on" : ""}${b.stats.count ? "" : " empty"}`);
         col.type = "button";
         col.title = `${label(b, false)} · ${b.stats.count.toLocaleString(locale)} ${t("exp.heroCount")} · ${sign(b.stats.netMsu)} MSU`;
         col.setAttribute("aria-pressed", String(focus === b.start));
-        if (buckets.length <= 14) col.append(h6("span", "tot", b.stats.count ? sign(b.stats.netMsu) : ""));
-        const stack = h6("span", "stack");
+        if (buckets.length <= 14) col.append(h4("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, b.stats.count ? sign(b.stats.netMsu) : ""));
+        const stack = h4("span", "stack");
         stack.style.height = `${Math.round(tot / max * 100)}%`;
         for (const k of ["metal", "crystal", "deuterium", "ships"]) {
           if (!m[k]) continue;
-          const seg = h6("i");
+          const seg = h4("i");
           seg.style.height = `${m[k] / tot * 100}%`;
           seg.style.background = MIX_COLORS[k];
           stack.append(seg);
         }
-        const area = h6("span", "area");
+        const area = h4("span", "area");
         area.append(stack);
-        col.append(area, h6("span", "lbl", label(b, true)));
+        col.append(area, ...losses(msu(b.stats.lostValue)), h4("span", "lbl", label(b, true)));
         col.addEventListener("click", () => {
           focus = focus === b.start ? null : b.start;
           draw();
@@ -26571,16 +28689,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chart.append(col);
       }
       chartCard.append(chart);
+      if (losses.legend) chartCard.append(losses.legend);
       out.push(chartCard);
       const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
       const fs = picked2 ? picked2.stats : s;
       const suffix = picked2 ? ` · ${label(picked2, false)}` : "";
-      const two = h6("div", "two");
-      const outs = h6("div", "card");
-      const outsHead = h6("div", "card-head");
-      outsHead.append(h6("h3", "", `${t("exp.outcomes")}${suffix}`));
+      const two = h4("div", "two");
+      const outs = h4("div", "card");
+      const outsHead = h4("div", "card-head");
+      outsHead.append(h4("h3", "", `${t("exp.outcomes")}${suffix}`));
       if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
-        const more = h6("button", "act ghost deep-open", t("exp.deep"));
+        const more = h4("button", "act ghost deep-open", t("exp.deep"));
         more.type = "button";
         more.addEventListener("click", () => {
           deep = true;
@@ -26594,40 +28713,40 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const rows = ORDER.filter((k) => fs.outcomes[k]).sort((a, b) => (fs.outcomes[b] ?? 0) - (fs.outcomes[a] ?? 0));
       const total2 = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
       const top1 = Math.max(1, ...rows.map((k) => fs.outcomes[k] ?? 0));
-      if (!rows.length) outs.append(h6("p", "empty", t("exp.noneHere")));
-      const list = h6("div", "outs");
+      if (!rows.length) outs.append(h4("p", "empty", t("exp.noneHere")));
+      const list = h4("div", "outs");
       for (const k of rows) {
         const n = fs.outcomes[k] ?? 0;
-        const track = h6("span", "track");
-        const fill = h6("i");
+        const track2 = h4("span", "track");
+        const fill = h4("i");
         fill.style.width = `${n / top1 * 100}%`;
         fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
-        track.append(fill);
-        list.append(h6("span", "o-l", t(`msg.out.${k}`)), track, h6("span", "o-n", n.toLocaleString(locale)), h6("span", "o-p", pct(n / total2)));
+        track2.append(fill);
+        list.append(h4("span", "o-l", t(`msg.out.${k}`)), track2, h4("span", "o-n", n.toLocaleString(locale)), h4("span", "o-p", pct(n / total2)));
       }
       if (rows.length) outs.append(list);
       const sizes = sizeLine(fs.sizes);
       if (sizes) outs.append(sizes);
-      const shipsCard = h6("div", "card");
-      shipsCard.append(h6("h3", "", `${t("exp.shipsFound")}${suffix}`));
+      const shipsCard = h4("div", "card");
+      shipsCard.append(h4("h3", "", `${t("exp.shipsFound")}${suffix}`));
       const found = Object.entries(fs.shipsFound);
       const lost = Object.entries(fs.lost);
       if (found.length) shipsCard.append(shipGrid(found, false));
-      else shipsCard.append(h6("p", "empty", t("exp.noneHere")));
+      else shipsCard.append(h4("p", "empty", t("exp.noneHere")));
       if (lost.length) {
-        shipsCard.append(h6("h4", "lost", t("exp.lost")));
+        shipsCard.append(h4("h4", "lost", t("exp.lost")));
         shipsCard.append(shipGrid(lost, true));
       }
       two.append(outs, shipsCard);
       out.push(two);
       if (!single) {
-        const card = h6("div", "card");
-        card.append(h6("h3", "", t("exp.daysTable")));
-        const scroll = h6("div", "scroll");
-        const table = h6("table");
-        const hr = h6("tr");
+        const card = h4("div", "card");
+        card.append(h4("h3", "", t("exp.daysTable")));
+        const scroll = h4("div", "scroll");
+        const table = h4("table");
+        const hr = h4("tr");
         const th = (content, title = "") => {
-          const c = h6("th");
+          const c = h4("th");
           c.append(content);
           if (title) c.title = title;
           hr.append(c);
@@ -26645,21 +28764,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const days2 = byDay(entries, 31);
         const top2 = Math.max(1, ...days2.map((d) => d.stats.netMsu));
         for (const { day, stats } of days2) {
-          const tr = h6("tr");
+          const tr = h4("tr");
           if (focus === day) tr.className = "on";
-          const spark = h6("td", "spark-cell");
-          const sp = h6("i", "spark");
+          const spark = h4("td", "spark-cell");
+          const sp = h4("i", "spark");
           sp.style.width = `${Math.max(0, stats.netMsu / top2 * 100)}%`;
           spark.append(sp);
           tr.append(
-            h6("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-            h6("td", "", String(stats.count)),
-            h6("td", "m", fmt(stats.res.metal)),
-            h6("td", "c", fmt(stats.res.crystal)),
-            h6("td", "d", fmt(stats.res.deuterium)),
-            h6("td", "dm", fmt(stats.res.darkMatter)),
-            h6("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
-            h6("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
+            h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+            h4("td", "", String(stats.count)),
+            h4("td", "m", fmt(stats.res.metal)),
+            h4("td", "c", fmt(stats.res.crystal)),
+            h4("td", "d", fmt(stats.res.deuterium)),
+            h4("td", "dm", fmt(stats.res.darkMatter)),
+            h4("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
+            h4("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
             spark
           );
           table.append(tr);
@@ -26674,43 +28793,43 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const out = [];
       const r = raidStats(entries);
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const hero = h6("div", "card hero");
-      const top = h6("div", "hero-top");
-      const net = h6("div", "hero-net");
-      net.append(h6("span", "hero-k", `${t("exp.raidNet")} · ${t(`exp.period.${period}`)}`));
-      const big = h6("b", `hero-v${r.netMsu < 0 ? " neg" : ""}`, sign(r.netMsu));
-      big.append(h6("small", "", "MSU"));
-      const sub = h6("p", "hero-sub");
+      const hero = h4("div", "card hero");
+      const top = h4("div", "hero-top");
+      const net = h4("div", "hero-net");
+      net.append(h4("span", "hero-k", `${t("exp.raidNet")} · ${t(`exp.period.${period}`)}`));
+      const big = h4("b", `hero-v${r.netMsu < 0 ? " neg" : ""}`, sign(r.netMsu));
+      big.append(h4("small", "", "MSU"));
+      const sub = h4("p", "hero-sub");
       const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
-      sub.append(h6("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h6("b", "", r.count ? fmt(ownNet / r.count) : "—"), ` ${t("exp.raidAvg")}`);
+      sub.append(h4("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h4("b", "", r.count ? fmt(ownNet / r.count) : "—"), ` ${t("exp.raidAvg")}`);
       net.append(big, sub);
       const part = (label2, value, note) => {
-        const p = h6("div", "hero-part");
-        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
-        v.append(h6("small", "", "MSU"));
-        p.append(h6("span", "hero-k", label2), v);
+        const p = h4("div", "hero-part");
+        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
+        v.append(h4("small", "", "MSU"));
+        p.append(h4("span", "hero-k", label2), v);
         if (note) p.append(note);
         return p;
       };
-      const debrisNote = msu(r.debris) ? h6("span", "hero-note") : void 0;
-      debrisNote?.append(`${t("exp.raidDebris")} `, h6("b", "", fmt(msu(r.debris))));
+      const debrisNote = msu(r.debris) ? h4("span", "hero-note") : void 0;
+      debrisNote?.append(`${t("exp.raidDebris")} `, h4("b", "", fmt(msu(r.debris))));
       top.append(net, part(t("exp.raidLoot"), msu(r.res), debrisNote), part(t("exp.raidLost"), -msu(r.lostValue)));
-      if (r.suffered) top.append(part(t("exp.raidSuffered"), -msu(r.taken), h6("span", "hero-note", t("exp.raidSufferedNote", { n: r.suffered.toLocaleString(locale) }))));
+      if (r.suffered) top.append(part(t("exp.raidSuffered"), -msu(r.taken), h4("span", "hero-note", t("exp.raidSufferedNote", { n: r.suffered.toLocaleString(locale) }))));
       const mix = { metal: r.res.metal, crystal: r.res.crystal * 1.5, deuterium: r.res.deuterium * 3 };
       const mixTotal = mix.metal + mix.crystal + mix.deuterium;
-      const bar = h6("div", "mix");
+      const bar = h4("div", "mix");
       for (const k of ["metal", "crystal", "deuterium"]) {
         if (!mix[k]) continue;
-        const seg = h6("i");
+        const seg = h4("i");
         seg.style.width = `${mix[k] / mixTotal * 100}%`;
         seg.style.background = MIX_COLORS[k];
         seg.title = `${t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(mix[k] / mixTotal * 100)}%)`;
         bar.append(seg);
       }
-      const keys = h6("div", "mix-keys");
+      const keys = h4("div", "mix-keys");
       for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const key2 = h6("span", `mix-key ${cls}`);
-        key2.append(svg2(resIconSvg(k, 15)), h6("span", "mk-l", t(`msg.res.${k}`)), h6("b", "", fmt(r.res[k])));
+        const key2 = h4("span", `mix-key ${cls}`);
+        key2.append(svg2(resIconSvg(k, 15)), h4("span", "mk-l", t(`msg.res.${k}`)), h4("b", "", fmt(r.res[k])));
         keys.append(key2);
       }
       hero.append(top);
@@ -26727,11 +28846,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return short ? (buckets.length - 1 - buckets.findIndex((b) => b.start === start2)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
       };
       if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
-      const chartCard = h6("div", "card");
-      const chartHead = h6("div", "card-head");
-      chartHead.append(h6("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+      const chartCard = h4("div", "card");
+      const chartHead = h4("div", "card-head");
+      chartHead.append(h4("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
       if (focus !== null) {
-        const all2 = h6("button", "act ghost", t("exp.focusAll"));
+        const all2 = h4("button", "act ghost", t("exp.focusAll"));
         all2.addEventListener("click", () => {
           focus = null;
           draw();
@@ -26739,30 +28858,31 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chartHead.append(all2);
       }
       chartCard.append(chartHead);
-      const chart = h6("div", `chart${buckets.length > 14 ? " dense" : ""}`);
+      const chart = h4("div", `chart${buckets.length > 14 ? " dense" : ""}`);
       chart.style.setProperty("--n", String(buckets.length));
       const max = Math.max(1, ...buckets.map((b) => msu(b.stats.res)));
+      const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.raidLost"));
       for (const b of buckets) {
         const tot = msu(b.stats.res);
         const busy = b.stats.count || tot;
-        const col = h6("button", `col${focus === b.start ? " on" : ""}${busy ? "" : " empty"}`);
+        const col = h4("button", `col${focus === b.start ? " on" : ""}${busy ? "" : " empty"}`);
         col.type = "button";
         col.title = `${label(b.start, false)} · ${b.stats.count.toLocaleString(locale)} ${t("exp.raidHeroCount")} · ${sign(b.stats.netMsu)} MSU`;
         col.setAttribute("aria-pressed", String(focus === b.start));
-        if (buckets.length <= 14) col.append(h6("span", "tot", busy ? sign(b.stats.netMsu) : ""));
-        const stack = h6("span", "stack");
+        if (buckets.length <= 14) col.append(h4("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, busy ? sign(b.stats.netMsu) : ""));
+        const stack = h4("span", "stack");
         stack.style.height = `${Math.round(tot / max * 100)}%`;
         const m = { metal: b.stats.res.metal, crystal: b.stats.res.crystal * 1.5, deuterium: b.stats.res.deuterium * 3 };
         for (const k of ["metal", "crystal", "deuterium"]) {
           if (!m[k]) continue;
-          const seg = h6("i");
+          const seg = h4("i");
           seg.style.height = `${m[k] / tot * 100}%`;
           seg.style.background = MIX_COLORS[k];
           stack.append(seg);
         }
-        const area = h6("span", "area");
+        const area = h4("span", "area");
         area.append(stack);
-        col.append(area, h6("span", "lbl", label(b.start, true)));
+        col.append(area, ...losses(msu(b.stats.lostValue)), h4("span", "lbl", label(b.start, true)));
         col.addEventListener("click", () => {
           focus = focus === b.start ? null : b.start;
           draw();
@@ -26770,43 +28890,44 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chart.append(col);
       }
       chartCard.append(chart);
+      if (losses.legend) chartCard.append(losses.legend);
       out.push(chartCard);
       const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
       const span = picked2 ? entries.filter((e) => e.at >= picked2.start && e.at < picked2.start + (single ? 36e5 : 864e5)) : entries;
       const suffix = picked2 ? ` · ${label(picked2.start, false)}` : "";
-      const two = h6("div", "two");
-      const targetsCard = h6("div", "card");
-      targetsCard.append(h6("h3", "", `${t("exp.raidTargets")}${suffix}`));
+      const two = h4("div", "two");
+      const targetsCard = h4("div", "card");
+      targetsCard.append(h4("h3", "", `${t("exp.raidTargets")}${suffix}`));
       const targets = raidTargets(span).slice(0, 10);
-      if (!targets.length) targetsCard.append(h6("p", "empty", t("exp.noneHere")));
-      const list = h6("div", "outs raids");
+      if (!targets.length) targetsCard.append(h4("p", "empty", t("exp.noneHere")));
+      const list = h4("div", "outs raids");
       const best = Math.max(1, ...targets.map((x) => x.msu));
       for (const x of targets) {
         const [g, sys] = x.coords.split(":");
-        const link = h6("a", "o-l", `[${x.coords}]`);
+        const link = h4("a", "o-l", `[${x.coords}]`);
         link.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${sys}`;
-        const track = h6("span", "track");
-        const fill = h6("i");
+        const track2 = h4("span", "track");
+        const fill = h4("i");
         fill.style.width = `${x.msu / best * 100}%`;
         fill.style.background = "var(--m)";
-        track.append(fill);
-        list.append(link, track, h6("span", "o-n", `×${x.count.toLocaleString(locale)}`), h6("span", "o-p", `${fmt(x.msu)} MSU`));
+        track2.append(fill);
+        list.append(link, track2, h4("span", "o-n", `×${x.count.toLocaleString(locale)}`), h4("span", "o-p", `${fmt(x.msu)} MSU`));
       }
       if (targets.length) targetsCard.append(list);
-      const lostCard = h6("div", "card");
-      lostCard.append(h6("h3", "", `${t("exp.raidLost")}${suffix}`));
+      const lostCard = h4("div", "card");
+      lostCard.append(h4("h3", "", `${t("exp.raidLost")}${suffix}`));
       const lost = Object.entries(raidStats(span).lost);
-      lostCard.append(lost.length ? shipGrid(lost, true) : h6("p", "empty", t("exp.noneHere")));
+      lostCard.append(lost.length ? shipGrid(lost, true) : h4("p", "empty", t("exp.noneHere")));
       two.append(targetsCard, lostCard);
       out.push(two);
       if (!single) {
-        const card = h6("div", "card");
-        card.append(h6("h3", "", t("exp.daysTable")));
-        const scroll = h6("div", "scroll");
-        const table = h6("table");
-        const hr = h6("tr");
+        const card = h4("div", "card");
+        card.append(h4("h3", "", t("exp.daysTable")));
+        const scroll = h4("div", "scroll");
+        const table = h4("table");
+        const hr = h4("tr");
         const th = (content, title = "") => {
-          const c = h6("th");
+          const c = h4("th");
           c.append(content);
           if (title) c.title = title;
           hr.append(c);
@@ -26824,22 +28945,22 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const days2 = buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse();
         const most = Math.max(1, ...days2.map((d) => d.stats.netMsu));
         for (const { start: start2, stats } of days2) {
-          const tr = h6("tr");
+          const tr = h4("tr");
           if (focus === start2) tr.className = "on";
-          const spark = h6("td", "spark-cell");
-          const sp = h6("i", "spark");
+          const spark = h4("td", "spark-cell");
+          const sp = h4("i", "spark");
           sp.style.width = `${Math.max(0, stats.netMsu / most * 100)}%`;
           spark.append(sp);
           const lostMsu = msu(stats.lostValue);
           tr.append(
-            h6("td", "", new Date(start2).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-            h6("td", "", String(stats.count)),
-            h6("td", "m", fmt(stats.res.metal)),
-            h6("td", "c", fmt(stats.res.crystal)),
-            h6("td", "d", fmt(stats.res.deuterium)),
-            h6("td", "", fmt(msu(stats.debris))),
-            h6("td", lostMsu ? "neg" : "", lostMsu ? `−${fmt(lostMsu)}` : "—"),
-            h6("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
+            h4("td", "", new Date(start2).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+            h4("td", "", String(stats.count)),
+            h4("td", "m", fmt(stats.res.metal)),
+            h4("td", "c", fmt(stats.res.crystal)),
+            h4("td", "d", fmt(stats.res.deuterium)),
+            h4("td", "", fmt(msu(stats.debris))),
+            h4("td", lostMsu ? "neg" : "", lostMsu ? `−${fmt(lostMsu)}` : "—"),
+            h4("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
             spark
           );
           table.append(tr);
@@ -26854,7 +28975,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const range = periodRange(period, o.now);
       const orionMsu = hasAnomalies ? orionValues(doc, store, locale, o.now) : [];
       const { days: days2, sum } = dayTotals(Object.values(journal), orionMsu, range);
-      if (!days2.length) return [h6("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
+      if (!days2.length) return [h4("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
       const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
       const cols = [
         { key: "expedition", label: t("exp.kind.expedition") },
@@ -26862,50 +28983,50 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         ...hasAnomalies ? [{ key: "orion", label: t("exp.totalOrion") }] : [],
         { key: "artefacts", label: t("exp.artefacts") }
       ];
-      const hero = h6("div", "card hero total-hero");
-      const top = h6("div", "total-top");
-      const net = h6("div", "hero-net");
-      net.append(h6("span", "hero-k", `${t("exp.totalNet")} · ${t(`exp.period.${period}`)}`));
-      const big = h6("b", `hero-v${sum.total < 0 ? " neg" : ""}`, sign(sum.total));
-      big.append(h6("small", "", "MSU"));
+      const hero = h4("div", "card hero total-hero");
+      const top = h4("div", "total-top");
+      const net = h4("div", "hero-net");
+      net.append(h4("span", "hero-k", `${t("exp.totalNet")} · ${t(`exp.period.${period}`)}`));
+      const big = h4("b", `hero-v${sum.total < 0 ? " neg" : ""}`, sign(sum.total));
+      big.append(h4("small", "", "MSU"));
       net.append(big);
-      const parts = h6("div", "total-parts");
+      const parts = h4("div", "total-parts");
       top.style.setProperty("--n", String(cols.length));
       for (const c of cols) {
-        const p = h6("div", `hero-part${c.key === "artefacts" ? " apart" : ""}`);
+        const p = h4("div", `hero-part${c.key === "artefacts" ? " apart" : ""}`);
         const value = sum[c.key];
-        const v = h6("b", `hero-pv${value < 0 ? " neg" : ""}`, c.key === "artefacts" ? value.toLocaleString(locale) : sign(value));
-        if (c.key !== "artefacts") v.append(h6("small", "", "MSU"));
-        p.append(h6("span", "hero-k", c.label), v);
+        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, c.key === "artefacts" ? value.toLocaleString(locale) : sign(value));
+        if (c.key !== "artefacts") v.append(h4("small", "", "MSU"));
+        p.append(h4("span", "hero-k", c.label), v);
         parts.append(p);
       }
       top.append(net, parts);
       hero.append(top);
-      const tiles = h6("div", "res-tiles");
+      const tiles = h4("div", "res-tiles");
       for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const tile2 = h6("div", `res-tile ${cls}`);
-        const name = h6("span", "rt-k");
+        const tile2 = h4("div", `res-tile ${cls}`);
+        const name = h4("span", "rt-k");
         name.append(svg2(resIconSvg(k, 16)), t(`msg.res.${k}`));
-        tile2.append(name, h6("b", sum.res[k] < 0 ? "neg" : "", sign(sum.res[k])));
+        tile2.append(name, h4("b", sum.res[k] < 0 ? "neg" : "", sign(sum.res[k])));
         tiles.append(tile2);
       }
       hero.append(tiles);
-      const card = h6("div", "card");
-      card.append(h6("h3", "", t("exp.byDay")));
-      const scroll = h6("div", "scroll");
-      const table = h6("table", "totals");
-      const hr = h6("tr");
-      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h6("th", "", label));
+      const card = h4("div", "card");
+      card.append(h4("h3", "", t("exp.byDay")));
+      const scroll = h4("div", "scroll");
+      const table = h4("table", "totals");
+      const hr = h4("tr");
+      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h4("th", "", label));
       table.append(hr);
       const line = (first, row3, cls = "") => {
-        const tr = h6("tr", cls);
-        tr.append(h6("td", "", first));
+        const tr = h4("tr", cls);
+        tr.append(h4("td", "", first));
         for (const c of cols) {
           const n = row3[c.key];
-          tr.append(h6("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
+          tr.append(h4("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
         }
-        for (const [k, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) tr.append(h6("td", row3.res[k] < 0 ? "neg" : c, sign(row3.res[k])));
-        tr.append(h6("td", row3.total < 0 ? "neg" : "hi", sign(row3.total)));
+        for (const [k, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) tr.append(h4("td", row3.res[k] < 0 ? "neg" : c, sign(row3.res[k])));
+        tr.append(h4("td", row3.total < 0 ? "neg" : "hi", sign(row3.total)));
         return tr;
       };
       for (const d of days2) table.append(line(new Date(d.day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" }), d));
@@ -26924,19 +29045,19 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const entries = inPeriod.filter((e) => e.kind === kind);
       const s = periodStats(entries);
       const isDisc = kind === "discovery";
-      const head = h6("div", "head");
-      const titles = h6("div", "titles");
-      titles.append(h6("h2", "", t(kind === "orion" ? "orion.title" : "exp.title")));
-      const close = h6("button", "close");
+      const head = h4("div", "head");
+      const titles = h4("div", "titles");
+      titles.append(h4("h2", "", t(kind === "orion" ? "orion.title" : "exp.title")));
+      const close = h4("button", "close");
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
       close.addEventListener("click", () => closeJournal(doc));
       head.append(titles);
       if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
       head.append(close);
-      const tabs = h6("div", "tabs");
+      const tabs = h4("div", "tabs");
       for (const p of PERIODS) {
-        const b = h6("button", "tab", t(`exp.period.${p}`));
+        const b = h4("button", "tab", t(`exp.period.${p}`));
         b.setAttribute("aria-pressed", String(p === period));
         b.addEventListener("click", () => {
           period = p;
@@ -26947,11 +29068,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         tabs.append(b);
       }
-      const kinds = h6("div", "tabs");
+      const kinds = h4("div", "tabs");
       for (const k of ["expedition", "discovery", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : [], "total"]) {
         const n = periodStats(inPeriod.filter((e) => e.kind === k));
         const count2 = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
-        const b = h6("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
+        const b = h4("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
         b.setAttribute("aria-pressed", String(k === kind));
         b.addEventListener("click", () => {
           kind = k;
@@ -26969,23 +29090,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       } else if (kind === "total") {
         parts.push(...totalView(journal, hasRaids, hasAnomalies));
       } else if (!entries.length) {
-        parts.push(h6("p", "empty", Object.keys(journal).length ? t("exp.emptyPeriod") : t("exp.empty")));
+        parts.push(h4("p", "empty", Object.keys(journal).length ? t("exp.emptyPeriod") : t("exp.empty")));
       } else if (kind === "expedition") {
         parts.push(...deep ? deepView(entries) : expeditionView(entries, s));
       } else if (kind === "raid") {
         parts.push(...raidView(entries));
       } else {
-        const kpis = h6("div", "kpis");
-        const kpi = (label, value, cls = "", detail) => {
-          const box2 = h6("div", "kpi");
-          box2.append(h6("span", "label", label), h6("span", `value ${cls}`, value));
-          if (detail) box2.append(detail);
+        const kpis = h4("div", "kpis");
+        const kpi = (label, value, cls = "") => {
+          const box2 = h4("div", "kpi");
+          box2.append(h4("span", "label", label), h4("span", `value ${cls}`, value));
           kpis.append(box2);
-        };
-        const triple = (r) => {
-          const d = h6("div", "detail");
-          d.append(h6("span", "m", fmt(r.metal)), h6("span", "c", fmt(r.crystal)), h6("span", "d", fmt(r.deuterium)));
-          return d;
         };
         if (isDisc) {
           kpi(t("exp.kind.discovery"), s.discoveries.toLocaleString(locale));
@@ -26994,23 +29109,23 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           kpi(t("exp.artefactsAvg"), s.discoveries ? (s.artefacts / s.discoveries).toLocaleString(locale, { maximumFractionDigits: 2 }) : "—");
         }
         parts.push(kpis);
-        const outs = h6("div", "card");
-        outs.append(h6("h3", "", t("exp.outcomes")));
+        const outs = h4("div", "card");
+        outs.append(h4("h3", "", t("exp.outcomes")));
         const total2 = Object.values(s.outcomes).reduce((a, b) => a + (b ?? 0), 0) || 1;
-        const bar = h6("div", "bar");
-        const legend = h6("div", "legend");
+        const bar = h4("div", "bar");
+        const legend = h4("div", "legend");
         for (const key2 of ORDER) {
           const n = s.outcomes[key2];
           if (!n) continue;
-          const seg = h6("span");
+          const seg = h4("span");
           seg.style.width = `${n / total2 * 100}%`;
           seg.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
           seg.title = `${t(`msg.out.${key2}`)}: ${n}`;
           bar.append(seg);
-          const row3 = h6("div");
-          const dot = h6("span", "dot");
+          const row3 = h4("div");
+          const dot = h4("span", "dot");
           dot.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
-          row3.append(dot, h6("span", "", t(`msg.out.${key2}`)), h6("span", "n", n.toLocaleString(locale)), h6("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+          row3.append(dot, h4("span", "", t(`msg.out.${key2}`)), h4("span", "n", n.toLocaleString(locale)), h4("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
           legend.append(row3);
         }
         outs.append(bar, legend);
@@ -27019,35 +29134,35 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         parts.push(outs);
         const days2 = byDay(entries, 31);
         if (days2.length > 1 || period !== "today") {
-          const card = h6("div", "card");
-          card.append(h6("h3", "", t("exp.byDay")));
-          const scroll = h6("div", "scroll");
-          const table = h6("table");
-          const hr = h6("tr");
+          const card = h4("div", "card");
+          card.append(h4("h3", "", t("exp.byDay")));
+          const scroll = h4("div", "scroll");
+          const table = h4("table");
+          const hr = h4("tr");
           const labels2 = isDisc ? [t("exp.day"), t("exp.countShort"), t("exp.artefacts"), t("exp.lfXp")] : [t("exp.day"), t("exp.countShort"), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.dmShort"), t("exp.shipsShort"), "MSU"];
-          for (const label of labels2) hr.append(h6("th", "", label));
+          for (const label of labels2) hr.append(h4("th", "", label));
           table.append(hr);
           for (const { day, stats } of days2) {
-            const tr = h6("tr");
+            const tr = h4("tr");
             if (isDisc) {
               tr.append(
-                h6("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-                h6("td", "", stats.discoveries.toLocaleString(locale)),
-                h6("td", "pos", stats.artefacts.toLocaleString(locale)),
-                h6("td", "", stats.lfXp.toLocaleString(locale))
+                h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+                h4("td", "", stats.discoveries.toLocaleString(locale)),
+                h4("td", "pos", stats.artefacts.toLocaleString(locale)),
+                h4("td", "", stats.lfXp.toLocaleString(locale))
               );
               table.append(tr);
               continue;
             }
             tr.append(
-              h6("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-              h6("td", "", String(stats.count)),
-              h6("td", "m", fmt(stats.res.metal)),
-              h6("td", "c", fmt(stats.res.crystal)),
-              h6("td", "d", fmt(stats.res.deuterium)),
-              h6("td", "dm", fmt(stats.res.darkMatter)),
-              h6("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
-              h6("td", stats.netMsu < 0 ? "neg" : "", fmt(stats.netMsu))
+              h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
+              h4("td", "", String(stats.count)),
+              h4("td", "m", fmt(stats.res.metal)),
+              h4("td", "c", fmt(stats.res.crystal)),
+              h4("td", "d", fmt(stats.res.deuterium)),
+              h4("td", "dm", fmt(stats.res.darkMatter)),
+              h4("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
+              h4("td", stats.netMsu < 0 ? "neg" : "", fmt(stats.netMsu))
             );
             table.append(tr);
           }
@@ -27056,17 +29171,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           parts.push(card);
         }
       }
-      const foot = h6("div", "foot");
-      const opt = h6("label", "opt");
-      const box = h6("input");
+      const foot = h4("div", "foot");
+      const opt = h4("label", "opt");
+      const box = h4("input");
       box.type = "checkbox";
       box.className = "sw";
       box.setAttribute("role", "switch");
       box.checked = store.get(FOLD_KEY2, true);
       box.addEventListener("change", () => store.set(FOLD_KEY2, box.checked));
-      opt.append(box, h6("i", "sw-track"), document.createTextNode(t("exp.fold")));
-      const acts = h6("div", "acts");
-      const exp = h6("button", "act", t("exp.export"));
+      opt.append(box, h4("i", "sw-track"), document.createTextNode(t("exp.fold")));
+      const acts = h4("div", "acts");
+      const exp = h4("button", "act", t("exp.export"));
       exp.title = t("exp.exportHint");
       exp.addEventListener("click", () => {
         const blob = new Blob([JSON.stringify({ app: "future", kind: "expedition-journal", exportedAt: o.now, entries: journal }, null, 1)], { type: "application/json" });
@@ -27078,7 +29193,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
       });
-      const clear = h6("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("exp.clear"));
+      const clear = h4("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("exp.clear"));
       clear.addEventListener("click", () => {
         if (!confirmClear) {
           confirmClear = true;
@@ -27099,14 +29214,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
         };
-        const csv = h6("button", "act", t("orion.csv"));
+        const csv = h4("button", "act", t("orion.csv"));
         csv.addEventListener("click", () => {
           const d = orionData(doc, store, locale, o.now);
           save("orion-anomalies-per-day.csv", orionCsv(d.events, d.shipOf), "text/csv");
         });
-        const json3 = h6("button", "act", t("orion.json"));
+        const json3 = h4("button", "act", t("orion.json"));
         json3.addEventListener("click", () => save("orion-anomalies.json", JSON.stringify(loadOrion(store), null, 1), "application/json"));
-        const wipe = h6("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("orion.clear"));
+        const wipe = h4("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("orion.clear"));
         wipe.addEventListener("click", () => {
           if (!confirmClear) {
             confirmClear = true;
@@ -27121,8 +29236,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       } else if (Object.keys(journal).length) acts.append(exp, clear);
       foot.append(opt, acts);
       parts.push(foot);
-      panel.replaceChildren(...parts);
-      if (panel.isConnected) revealActiveTabs(panel);
+      panel2.replaceChildren(...parts);
+      if (panel2.isConnected) revealActiveTabs(panel2);
     };
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeJournal(doc);
@@ -27132,6 +29247,29 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     doc.addEventListener("keydown", keyHandler4, true);
     draw();
+  }
+  function lossScale(chart, lost, maxUp, word) {
+    const maxDown = Math.max(0, ...lost);
+    if (!maxDown) return Object.assign(() => [], { legend: null });
+    const up = maxUp > 0 ? maxUp / (maxUp + maxDown) : 0.15;
+    chart.classList.add("signed");
+    chart.style.setProperty("--up", up.toFixed(3));
+    chart.style.setProperty("--down", (1 - up).toFixed(3));
+    const legend = document.createElement("div");
+    legend.className = "chart-legend";
+    const sw = document.createElement("i");
+    sw.style.background = CHART_COLORS.down;
+    legend.append(sw, `${word} (MSU)`);
+    return Object.assign((value) => {
+      const box = document.createElement("span");
+      box.className = "loss";
+      if (value > 0) {
+        const bar = document.createElement("i");
+        bar.style.height = `max(2px, ${Math.round(value / maxDown * 100)}%)`;
+        box.append(bar);
+      }
+      return [box];
+    }, { legend });
   }
 
   // src/data/highscore.ts
@@ -27166,7 +29304,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS9 = `
+  var CSS10 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -27248,7 +29386,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS9;
+      style.textContent = CSS10;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -27471,7 +29609,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     b.addEventListener("click", say);
     return b;
   }
-  var CSS10 = `
+  var CSS11 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -27485,7 +29623,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS10;
+      style.textContent = CSS11;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -27526,9 +29664,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
   }
   function lithiumNow(doc) {
-    const el9 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-    if (!el9) return null;
-    return parseNumber(el9.textContent) || Math.floor(Number(el9.getAttribute("data-value")) || 0);
+    const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+    if (!el4) return null;
+    return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
   }
   function depletionHours(doc) {
     const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
@@ -27539,8 +29677,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return v > 0 ? v : Infinity;
   }
   function scanCost(doc) {
-    const el9 = doc.querySelector("#scanCostValue");
-    return el9 ? parseNumber(el9.getAttribute("data-tooltip-title")) || parseNumber(el9.textContent) : 0;
+    const el4 = doc.querySelector("#scanCostValue");
+    return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
   }
   var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
   var KNOWN_WORDS = {
@@ -27597,9 +29735,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
   }
   function modeOf(card) {
-    for (const el9 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean(el9.textContent);
-      if ((t === "PvP" || t === "PvE") && !el9.children.length) return t;
+    for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
+      const t = clean(el4.textContent);
+      if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
     }
     return "";
   }
@@ -27662,7 +29800,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       cost
     };
   }
-  var isDisabled = (el9) => !!(el9.disabled || el9.classList.contains("disabled") || el9.getAttribute("aria-disabled") === "true");
+  var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
   var WAVE_SIM = ".waveSimButton";
   var WAVE_API = ".waveApiButton";
   function readWaveFleet(apiButton2) {
@@ -27683,146 +29821,189 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
-  var CSS11 = `
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
-.fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint("tile", 9)}; }
-.fut-or, .fut-or-box {
-  ${PAGE_TOKENS} --line: ${tint("tile", 14)};
-  --tile: ${tint("tile", 9)};
-  box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left;
-}
-.fut-or { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; margin: 8px 0 4px; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("veil", 72)}; }
+  var CSS12 = `
+.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
+.fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
+.fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
+.fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
+  font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-good { --t: var(--ok); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
+.fut-or-t-poor { --t: var(--mute); }
+.fut-or-t-none { --t: var(--dim); }
+.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
+.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+
+.fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
+.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { padding-left: 10px; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { justify-content: flex-start; margin-left: 0; white-space: nowrap; }
+.fut-or-snug .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; }
+.fut-or-snugger .fut-or-pips small { display: none; }
+.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
+.fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
+.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
+.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
+.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
+.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
+.fut-or-tag .fut-or-val small { color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+.fut-or-pay lithium-icon { flex: none; }
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
+.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-gems { display: inline-flex; gap: 4px; }
+.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
+.fut-or-pips i.on { background: currentColor; opacity: 1; }
+.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
+${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
+.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
+.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint("tile", 30)}; }
+.fut-or-waves i.done { background: var(--mute); }
+.fut-or-waves i.now { background: var(--accent); }
+.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-rar.fut-or-rank.none { color: var(--dim); }
+
+.scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
+.fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+.scannerResultCard.fut-or-card .scannerResultRewardsList, .anomalyMission.fut-or-card .possibleRewardsCell { flex-shrink: 0; }
+.fut-or-go .fut-or-goshort { display: none; }
+.fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
+.fut-or-tight .fut-or-go { padding-left: 0; }
+.fut-or-tighter .fut-or-total { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 3px; align-items: baseline; padding: 0 8px; line-height: 11px; min-height: 0; margin-block: -3px; font-size: 11px; }
+.fut-or-tighter .fut-or-total b { font-size: 11px; justify-self: end; }
+.fut-or-tighter .fut-or-hour > b { grid-column: 2; }
+.fut-or-tighter .fut-or-total .fut-or-sep { display: none; }
+.fut-or-tighter .fut-or-tot, .fut-or-tighter .fut-or-hour { display: contents; }
+.fut-or-tighter .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
+.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
+.fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
+.fut-or-hour { display: inline-flex; align-items: center; gap: 3px; }
+.fut-or-hour.fut-or-rank { margin: 0 -5px 0 -2px; padding: 0 5px 0 4px; border-radius: calc(9px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
+.fut-or-pill.fut-or-cargo svg { color: var(--mute); }
+.fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
+.fut-or-go { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--mute); white-space: nowrap; }
+.fut-or-go b { font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); font-size: 15px; color: var(--hi); }
+.fut-or-go strong { color: var(--hi); font-weight: 700; }
+.fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
+.fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
+.fut-or-go.short strong { color: var(--warn); }
+html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden !important; }
+html[data-fut-or-hidden] .fut-or-x { display: none !important; }
+
+.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-head { display: flex; align-items: center; gap: 10px; }
+.fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
+.fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
+.fut-or-free.neg b { color: var(--neg); }
+.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
+.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fut-or-tank i { display: block; height: 100%; }
+.fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
+.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
+  transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
+.fut-or-fold { width: 26px; padding: 0; }
+.fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
+@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
+.fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
+.fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
+.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
+.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
+.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
+.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
+.fut-or-k svg { margin-right: 4px; color: var(--dim); }
+.fut-or-k .fut-or-ring { margin-right: 5px; }
+.fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
+.fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
+.fut-or-box.folded .fut-or-free b { font-size: 20px; }
+.fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
+.fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
+.fut-or-brow:first-child .rk { color: var(--accent); }
+.fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar i[hidden] { display: none; }
+.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
+.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
+.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
+.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+.fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow .bar.none b { color: var(--mute); }
+.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.fut-or-brow .rw small { display: none; }
+.fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
+
+.fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
+.fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
+.fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
-.fut-or-val { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 96px; padding-left: 10px; border-left: 1px solid var(--line); white-space: nowrap; }
-.fut-or-val b { font-size: 15px; line-height: 18px; color: var(--accent); }
-.fut-or-val small { font-size: 11px; color: var(--mute); }
-.fut-or-val.free b { color: var(--ok); }
-.fut-or-val small.fut-or-risk { color: var(--warn); }
-.fut-or-x { color: var(--d); }
-.fut-or-cap { flex-basis: 100%; color: var(--mute); font-size: 11px; }
-.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
-.fut-or-best { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
-.fut-or-best .fut-or-val b { color: var(--accent); }
-.fut-or-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-line b { color: var(--hi); font-weight: 700; }
-.fut-or-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
-.fut-or-dot + span { flex: 1 1 200px; min-width: 0; }
-.fut-or-line.short .fut-or-dot { background: var(--warn); }
-.fut-or-line.short { color: var(--warn); }
-.fut-or-line .fut-or-dim { color: var(--mute); }
-.fut-or-sw { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-sw { position: relative; }
-.fut-or-row .fut-or-sw::before { content: ""; position: absolute; inset: -8px -6px; }
+.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
+.fut-or-chip.neg { color: var(--neg); }
+.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip svg { flex: none; }
+.fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
+.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-row .n .over { color: var(--warn); }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
+.fut-or-row .v.partial { color: var(--warn); }
+.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
+.fut-or-row.off .n { color: var(--mute); }
+.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
+.fut-or-row.off .v svg { opacity: 0.5; }
+.fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
 .fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
 .fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-or-sw[aria-checked="true"] i { background: var(--accent); }
 .fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
 .fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover span { color: var(--hi); } .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
-.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); }
-.fut-or-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
-.fut-or-head > b { font-size: 12px; color: var(--hi); }
-.fut-or-head > span { color: var(--mute); }
-.fut-or-head > span.warn { color: var(--warn); }
-html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
-.fut-or-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.fut-or-tools .fut-or-sort { margin-left: 0; }
-.fut-or-head > .fut-or-free { color: var(--hi); font-weight: 700; }
-.fut-or-head > .fut-or-free.neg { color: var(--neg); }
-.fut-or-fold { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid ${tint("tile", 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); cursor: pointer; }
-.fut-or-fold[aria-pressed="true"] { color: var(--mute); }
-.fut-or-box.folded .fut-or-head { margin-bottom: 0; }
-@media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint("tile", 55)}; } }
-.fut-or-fold { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease; }
-.fut-or-fold:active { transform: scale(0.96); }
-.fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
-.fut-or-k::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
-.fut-or-k b { color: var(--hi); font-weight: 400; }
-.fut-or-k.main b, .fut-or-k.ok b, .fut-or-k.warn b { font-weight: 700; }
-.fut-or-k.main b { font-size: 16px; line-height: 20px; }
-.fut-or-k.neg b { color: var(--neg); } .fut-or-k.ok b { color: var(--ok); } .fut-or-k.warn b { color: var(--warn); }
-.fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("tile", 6)}; }
-.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-row .n small { margin-left: 6px; color: var(--mute); }
-.fut-or-row .n .tag { margin-left: 8px; padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("tile", 12)}; color: var(--mute); font-style: normal; font-size: 11px; }
-.fut-or-row .v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--hi); font-weight: 700; }
-.fut-or-row .v.partial { color: var(--warn); }
-.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
-.fut-or-row.off .n { color: var(--mute); }
-.fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
-.fut-or-row.off .e { color: var(--dim); }
-.fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
-.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
-.fut-or-sort select { height: 22px; padding: 0 6px; border: 1px solid ${tint("tile", 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); font: inherit; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { border-color: ${tint("tile", 55)}; } }
-.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
-.fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
-.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
-.fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
-.fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
-.fut-or-compact .fut-or-val small { font-size: 11px; }
-.fut-or-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); }
-.fut-or-facts > span { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); line-height: 18px; white-space: nowrap; }
-.fut-or-facts b { color: var(--hi); }
-.fut-or-facts > .fut-or-hour { background: ${tint("link", 16)}; }
-.fut-or-facts > .fut-or-hour b { color: var(--link); }
-.fut-or-facts > .fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
-.fut-or-facts > .fut-or-rank.none { box-shadow: none; color: var(--dim); }
-.fut-or-g { --g: var(--mute); display: inline-flex; align-items: center; justify-content: center; align-self: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box;
-  border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--g) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 55%, transparent);
-  color: var(--g); font: 700 14px/1 Verdana, Arial, sans-serif; }
-.fut-or-g-S { --g: var(--accent); } .fut-or-g-A { --g: var(--ok); } .fut-or-g-B { --g: var(--link); }
-.fut-or-g.learn { --g: var(--dim); font-size: 10px; font-weight: 400; }
-.fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
-.fut-or-top > .fut-or-rank { font-weight: 700; }
-.fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
-.fut-or-top > .fut-or-pips { display: inline-flex; align-items: center; gap: 6px; align-self: center; height: 20px; padding: 0 2px; }
-.fut-or-pips i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.4; }
-.fut-or-pips i.on { background: currentColor; opacity: 1; }
-${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
-.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "g val facts rar"; align-items: center; column-gap: 10px; }
-.fut-or-compact > .fut-or-top > .fut-or-g { grid-area: g; }
-.fut-or-compact > .fut-or-top > .fut-or-val { grid-area: val; }
-.fut-or-compact > .fut-or-top > .fut-or-facts { grid-area: facts; }
-.fut-or-compact > .fut-or-top > .fut-or-rar { grid-area: rar; justify-self: end; }
-@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "g val rar" "facts facts facts"; } }
-.fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
-.fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
-.fut-or-grid .fut-or-chip, .fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { min-height: 20px; }
-.fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { display: inline-flex; align-items: center; }
-.fut-or-grid > .fut-or-line.fut-or-now { grid-column: auto; padding-top: 0; border-top: 0; gap: 4px 10px; }
-.fut-or-now > b { color: var(--hi); }
-.fut-or-chip.fut-or-ship { gap: 4px; color: var(--hi); }
-.fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
-.fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
-.fut-or-chip small { margin-left: 2px; }
-.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -12px; clip-path: inset(-4px -100vw -4px 12px); }
-.fut-or-chips > * { margin-left: 12px; }
-.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
-.fut-or-chip.neg { color: var(--neg); }
-.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
-.fut-or-chip svg { flex: none; }
-.fut-or-chip small { font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-chip.fut-or-li.neg { position: relative; }
-.fut-or-chip.fut-or-li.neg::before { content: ""; position: absolute; left: -7px; top: 2px; bottom: 2px; width: 1px; background: ${tint("tile", 25)}; }
-.fut-or-chips .fut-or-dim { color: var(--mute); font-weight: 400; }
-.fut-or-chips .fut-or-wait { margin-left: auto; }
-.fut-or-compact .fut-or-line { padding-top: 6px; }
-.fut-or.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; background: var(--bg); }
-.fut-or-sum .fut-or-cap { flex-basis: auto; color: var(--hi); font-weight: 700; font-size: 11px; }
-.fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
-.fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
-.fut-or-sum .fut-or-top > .fut-or-risk { margin-left: auto; color: var(--warn); }
-.fut-or-sum .fut-or-top > .fut-or-off { color: var(--mute); }
-.fut-or-sum .fut-or-top > .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
+.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
+.fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
+.fut-or-sum .fut-or-val b { font-size: 20px; line-height: 1; color: var(--hi); }
+.fut-or-sum .fut-or-val small { color: var(--mute); }
+.fut-or-sum .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum .fut-or-off { color: var(--mute); }
+.fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
+.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
 .scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
 .scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
@@ -27836,20 +30017,19 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: ${themed("glare")}; }
-@media (max-width: 640px) { .fut-or-tools { margin-left: 0; } .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
+@media (max-width: 640px) {
+  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
+  .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
+  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
+}
 `;
-  function h7(doc, tag, cls = "", text) {
-    const node = doc.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
+  var GRADE_TIER = { S: "top", A: "good", B: "fair", C: "poor" };
   var hoursText = (hours) => {
     const minutes = Math.round(hours * 60);
     if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
   };
-  var isShown = (el9) => el9.isConnected && el9.getClientRects().length > 0;
+  var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
   function watchOrion(o) {
     const { doc, store, t, locale } = o;
     const win2 = pageWindow();
@@ -27861,10 +30041,10 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
     const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
     const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
     const rich = (key2, vars) => {
-      const span = h7(doc, "span");
+      const span = el(doc, "span");
       const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
       text.split("\0").forEach((part, i) => {
-        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : h7(doc, "b", "", String(vars[part] ?? "")));
+        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : el(doc, "b", "", String(vars[part] ?? "")));
         else if (part) span.append(part);
       });
       return span;
@@ -27876,14 +30056,14 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       return i;
     };
     const svg2 = (html) => {
-      const s = h7(doc, "span");
+      const s = el(doc, "span");
       s.innerHTML = html;
       return s.firstElementChild ?? s;
     };
     if (!doc.getElementById(STYLE_ID6)) {
-      const style = h7(doc, "style");
+      const style = el(doc, "style");
       style.id = STYLE_ID6;
-      style.textContent = CSS11;
+      style.textContent = CSS12;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -27964,8 +30144,8 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         if (confirm && dialog && !isDisabled(confirm)) {
           const d = readCollectDialog(dialog);
           if (!d.id) return;
-          const el9 = cardOf(d.id);
-          const m2 = el9 ? readMissionCard(el9) : null;
+          const el4 = cardOf(d.id);
+          const m2 = el4 ? readMissionCard(el4) : null;
           addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
           return;
         }
@@ -27982,15 +30162,15 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       },
       true
     );
-    const countSwitch = (coords) => {
+    const countSwitch = (coords, name) => {
       const on = !loadIgnored()[coords];
-      const b = h7(doc, "button", "fut-or-sw");
+      const b = el(doc, "button", "fut-or-row fut-or-sw");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(on));
       b.title = t("orion.toggleHint");
-      b.append(h7(doc, "i"));
-      b.setAttribute("aria-label", t("orion.countSwitch"));
+      b.append(el(doc, "i"));
+      b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
       b.dataset.coords = coords;
       b.addEventListener("click", (e) => {
         e.preventDefault();
@@ -28007,10 +30187,10 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       return b;
     };
     const chip2 = (cls, icon2, amount, label, name) => {
-      const x = h7(doc, "span", `fut-or-chip ${cls}`);
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
       if (icon2) x.append(icon2);
       x.append(amount);
-      if (name) x.append(h7(doc, "small", "", name));
+      if (name) x.append(el(doc, "small", "", name));
       x.title = label;
       return x;
     };
@@ -28027,16 +30207,101 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
       if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
       return out;
     };
+    const boardBox = (rows) => {
+      const wrap = el(doc, "div", "fut-or-board");
+      const by = sortBy();
+      const own = by !== "lithium" && by !== "rarity";
+      const figure2 = (r) => !own ? r.x : r.free && by !== "hour" ? null : r.metric;
+      const max = Math.max(0, ...rows.map((r) => figure2(r) ?? 0));
+      rows.forEach((r, i) => {
+        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}`);
+        row3.type = "button";
+        row3.append(el(doc, "span", "rk", String(i + 1)));
+        const n = el(doc, "span", "n", r.name);
+        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
+        if (r.rarity) sub.append(" · ", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+        n.append(sub);
+        const bar = el(doc, "span", "bar");
+        const fill = el(doc, "i");
+        const f = figure2(r);
+        bar.classList.toggle("hour", by === "hour");
+        if (own && r.metric === null) bar.classList.add("none");
+        fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
+        if (f === null || !max) fill.hidden = true;
+        const perLithium = r.value.querySelector("b")?.textContent ?? "";
+        const main2 = el(doc, "b", "", perLithium);
+        if (own) {
+          const perM = by !== "hour" && f !== null && f < 1;
+          main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
+          if (perM) main2.append(el(doc, "em", "", "/1M"));
+          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg2(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+        }
+        bar.append(fill, main2);
+        if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
+        const rw = el(doc, "span", "rw");
+        rw.append(...rewardChips(r.rewards));
+        const pay = el(doc, "span", "pay");
+        if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
+        const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
+        if (r.go !== null) {
+          go.append(icon(doc, r.go ? "check" : "warn", 11));
+          go.title = t(r.go ? "orion.goYes" : "orion.goNo");
+          go.setAttribute("role", "img");
+          go.setAttribute("aria-label", go.title);
+        }
+        row3.append(n, bar, rw, pay, go);
+        const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
+        const figures = own ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        row3.title = [...figures, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
+        row3.addEventListener("click", (e) => {
+          e.preventDefault();
+          const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          r.card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+          r.card.animate?.([{ boxShadow: `0 0 0 2px ${themed("accent")}` }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1200, easing: "ease-out", delay: still ? 0 : 250 });
+        });
+        wrap.append(row3);
+      });
+      return wrap;
+    };
     const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
     const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
     const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
     const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
-    const KINDS = [
+    const KINDS2 = [
       { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
       { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
     ];
     let rendered = [];
-    const renderKind = (kind, l, records) => {
+    let board = [];
+    const fitRows = (groups) => {
+      const under = (p) => {
+        const prev = p.previousElementSibling;
+        return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2;
+      };
+      for (const p of groups) p.classList.remove("fut-or-tight", "fut-or-tighter");
+      const wrapped = groups.filter(under);
+      for (const p of wrapped) p.classList.add("fut-or-tight");
+      const still = wrapped.filter(under);
+      for (const p of still) p.classList.add("fut-or-tighter");
+    };
+    const fitTitles = () => {
+      const titles = Array.from(doc.querySelectorAll(".missionDetailsTitle.fut-or-titled"));
+      const over = (x) => Array.from(x.querySelectorAll(".missionNameText, .missionDetailsSubtitle")).some((e) => e.scrollWidth > e.clientWidth);
+      for (const x of titles) x.classList.remove("fut-or-snug", "fut-or-snugger");
+      const wide = titles.filter(over);
+      for (const x of wide) x.classList.add("fut-or-snug");
+      const still = wide.filter(over);
+      for (const x of still) x.classList.add("fut-or-snugger");
+    };
+    let refit = 0;
+    doc.defaultView?.addEventListener("resize", () => {
+      clearTimeout(refit);
+      refit = doc.defaultView.setTimeout(() => {
+        fitRows(Array.from(doc.querySelectorAll(".fut-or-card .fut-or-pills:not(.fut-or-now)")));
+        fitTitles();
+      }, 200);
+    });
+    const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
       let learned = false;
@@ -28045,36 +30310,36 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
       }
       if (learned) store.set(MULT_KEY, mults);
-      const best = maxRatio(mults);
       const rates = paidRates(loadArch(), Date.now());
+      const best = maxRatio(trustedMults(mults, rates));
+      const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
       let offers = store.get(OFFERS_KEY, {});
       let fresh = false;
       let rarity = null;
       let grades = null;
       const shipOf = kind.scanner ? null : matcher(store, locale, t);
       const scored = [];
+      const boardRows = [];
+      const placed = [];
       for (const card of Array.from(doc.querySelectorAll(kind.card))) {
         card.setAttribute("data-fut-or", fingerprint(card, kind.rewards));
-        card.classList.remove("fut-or-best");
-        card.querySelector(".fut-or")?.remove();
+        card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
         const s = kind.scanner ? readScanCard(card, words) : null;
         const m = kind.scanner ? null : readMissionCard(card, words);
         card.classList.add("fut-or-card");
         const data = s ?? m;
         const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
         const waves = s ? s.waves : m?.total ?? 0;
-        const est = extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
+        const typeKey = multKey(data.name, data.mode);
+        const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
+        const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const seen2 = ready && whole.rewards.other.length && !est ? ready : null;
-        const paid = !est && !seen2 && whole.rewards.other.length ? rates[multKey(data.name, data.mode)] : void 0;
+        const seen2 = !real && ready && whole.rewards.other.length && !est ? ready : null;
+        const paid = real ?? (!est && !seen2 && whole.rewards.other.length ? rates[typeKey] : void 0);
         const blind = !!whole.cost && !est && !seen2 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
         const p = seen2 || paid ? profit(whole.cost, { ...noRewards(), metal: seen2 ? seen2.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
-        const box = h7(doc, "div", "fut-or fut-or-compact");
-        const top = h7(doc, "div", "fut-or-top");
-        const val = h7(doc, "div", "fut-or-val");
-        const facts = h7(doc, "div", "fut-or-facts");
         if (s && s.coords && s.name) {
           const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
           if (noted) {
@@ -28089,61 +30354,74 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
         const by = sortBy();
         const rar = rarity.of(data.name);
         const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
-        if (!whole.cost) val.append(h7(doc, "b", "", m && !msu(whole.rewards) ? "—" : fmt(p.msu)), h7(doc, "small", "", m && !msu(whole.rewards) ? t("orion.waitingShort") : t("orion.msuNoCost")));
-        else if (p.free) {
-          val.classList.add("free");
-          val.append(h7(doc, "b", "", t("orion.freeWord")), h7(doc, "small", "", t("orion.freeHint")));
+        const part = (tag2, cls, text) => el(doc, tag2, `fut-or-x ${cls}`, text);
+        const g = whole.cost && !blind ? p.free ? { grade: "S", better: 0 } : grades.of(p.index) : null;
+        const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
+        const tier = p.free ? "free" : g ? GRADE_TIER[g.grade] : share !== null ? shareTier(share) : "none";
+        const tag = part("span", `fut-or-tag fut-or-t-${tier}`);
+        const val = el(doc, "span", "fut-or-val");
+        const tip = [];
+        if (!whole.cost) {
+          const waiting = !!m && !msu(whole.rewards);
+          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
+        } else if (p.free) {
+          val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
         } else if (blind) {
-          val.append(h7(doc, "b", "", "×?"), h7(doc, "small", "", t("orion.unitX")));
-          val.title = t("orion.blindHint");
+          val.append(el(doc, "b", "", "×?"), el(doc, "small", "", t("orion.unitX")));
+          tip.push(t("orion.blindHint"));
         } else {
-          val.append(h7(doc, "b", "", `×${ratio(p.index)}`));
-          if (best && p.index <= best.x) {
-            const x = h7(doc, "span", "fut-or-max", t("orion.maxShort", { v: ratio(best.x) }));
-            const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
-            x.title = t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
-            val.append(x);
-          }
-          val.append(h7(doc, "small", "", t("orion.unitX")));
+          val.append(el(doc, "b", "", `×${ratio(p.index)}`));
+          const words2 = el(doc, "small");
+          if (tier !== "none") words2.append(el(doc, "span", "fut-or-word", t(`orion.tier.${tier}`)));
+          words2.append(el(doc, "span", "", t("orion.unitX")));
+          val.append(words2);
         }
-        if (whole.cost && !blind) {
-          const g = p.free ? { grade: "S", better: 0 } : grades.of(p.index);
-          const badge = h7(doc, "span", `fut-or-g ${g ? `fut-or-g-${g.grade}` : "learn"}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
-          badge.title = g ? t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t("orion.gradeLearning", { n: grades.n, of: LEARN_GRADE });
-          top.append(badge);
+        if (g && !p.free) {
+          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade}`, g.grade);
+          badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
+          tag.append(badge);
         }
-        const fact = (key2, vars, cls = "", title = "") => {
-          const x = rich(key2, vars);
-          if (cls) x.className = cls;
-          if (title) x.title = title;
-          facts.append(x);
-        };
+        tag.append(val);
+        if (whole.cost && !p.free && perHour > 0) {
+          const pay = el(doc, "span", "fut-or-pay");
+          pay.append(lithiumIcon(), hoursText(p.hours));
+          pay.title = t("orion.redeemHours", { h: hoursText(p.hours) });
+          tag.append(pay);
+        }
         const extraNote = est ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : "";
-        if (whole.cost && p.msu) {
-          const projected = !!seen2 && !!m && whole.cost > m.cost;
-          fact(
-            projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuWhole",
-            { v: fmt(p.msu) },
-            "fut-or-total",
-            [projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
-          );
-        } else if (est) fact("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
-        if (s && s.hours > 0 && p.msu) fact("orion.perMissionHour", { v: fmt(p.msu / s.hours) }, `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`);
-        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
-          const kindName = t(`orion.kind.${by}`);
-          const big = metric !== null && metric >= 1;
-          fact(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
+        const perMission = s && s.hours > 0 && p.msu ? t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }) : "";
+        if (!blind) tip.push(`${paid ? `${t("orion.paidHint", { n: paid.n })}
+` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`);
+        if (perMission) tip.push(perMission);
+        if (best && share !== null) {
+          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
+          const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan");
+          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
+          tag.style.setProperty("--share", String(share));
         }
-        const hoursWithCost = !!m && !!m.totalCost;
-        if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact("orion.redeemHours", { h: hoursText(p.hours) });
-        if (!blind) val.title = `${paid ? `${t("orion.paidHint", { n: paid.n })}
-` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`;
-        top.append(val, facts);
+        if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
+        tag.title = tip.join("\n");
+        tag.setAttribute("role", "img");
+        tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
+        const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
+        const tagbox = part("span", "fut-or-tagbox");
+        if (m && m.total > 1 && m.incoming > 0) {
+          const bar = el(doc, "span", "fut-or-waves");
+          for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(el(doc, "i", i < m.incoming ? "done" : i === m.incoming ? "now" : ""));
+          const label = t("orion.waveOf", { n: m.incoming, of: m.total });
+          bar.setAttribute("role", "img");
+          bar.setAttribute("aria-label", label);
+          bar.title = label;
+          tagbox.classList.add("fut-or-waved");
+          tagbox.append(bar);
+        }
         const rank = by === "rarity" ? " fut-or-rank" : "";
         if (rar) {
-          const x = h7(doc, "span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
+          const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
           const on = pipsOf(rar.tier);
-          for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(h7(doc, "i", i <= on ? "on" : ""));
+          const gems = el(doc, "span", "fut-or-gems");
+          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on ? "on" : ""));
+          x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
           const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
           x.setAttribute("role", "img");
           x.setAttribute("aria-label", label);
@@ -28155,98 +30433,123 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
             on >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
             rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
           ].filter(Boolean).join("\n");
-          top.append(x);
-        } else if (rank) top.append(Object.assign(h7(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
-        box.append(top);
-        if (m) {
-          const grid2 = h7(doc, "div", "fut-or-grid");
-          const row3 = (label, body) => grid2.append(h7(doc, "span", "fut-or-lbl", label), body);
-          const chips = h7(doc, "div", "fut-or-chips");
-          chips.append(...rewardChips(m.possible));
-          if (m.totalCost) {
-            const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(m.totalCost)}`, t("orion.redeemCost"));
-            if (!p.free && perHour > 0) {
-              cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
-              cost.title = `${t("orion.redeemCost")}
-${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
-            }
-            chips.append(cost);
+          tagbox.append(x);
+        } else if (rank) tagbox.append(Object.assign(el(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
+        title.classList.add("fut-or-titled");
+        tagbox.append(tag);
+        title.append(tagbox);
+        const brief = card.querySelector(".scannerResultBriefingText");
+        if (brief) {
+          brief.classList.add("fut-or-clamp");
+          brief.title = (brief.textContent ?? "").trim();
+        }
+        const pills = part("span", "fut-or-pills");
+        const pill = (key2, vars, cls = "", hint = "") => {
+          const x = rich(key2, vars);
+          x.className = `fut-or-pill${cls ? ` ${cls}` : ""}`;
+          if (hint) x.title = hint;
+          pills.append(x);
+          return x;
+        };
+        if (whole.cost && p.msu) {
+          const projected = !!seen2 && !!m && whole.cost > m.cost;
+          const total2 = pill(
+            projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuShort",
+            { v: fmt(p.msu) },
+            "fut-or-total",
+            [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
+          );
+          if (perMission) {
+            const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
+            hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
+            hour.title = perMission;
+            const sum = el(doc, "span", "fut-or-tot");
+            sum.append(...Array.from(total2.childNodes));
+            total2.append(sum, el(doc, "i", "fut-or-sep"), hour);
           }
-          if (chips.childNodes.length) row3(t("orion.rowWhole"), chips);
-          const now = h7(doc, "div", "fut-or-line fut-or-now");
-          if (m.cost || msu(m.rewards) || m.rewards.lithium) {
-            if (ready) now.append(h7(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
-            if (m.cost) now.append(h7(doc, "span", "fut-or-dim", t("orion.nowCost", { v: fmt(m.cost) })));
-            for (const k of ["metal", "crystal", "deuterium"])
-              if (m.rewards[k]) now.append(chip2(`fut-or-${k[0]}`, svg2(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
-            if (m.rewards.lithium) now.append(chip2("fut-or-li", lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t("orion.lithiumBack")));
-            const kinds = REWARD_KINDS.filter((k) => m.rewards[k]?.max);
-            for (const k of kinds) now.append(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(m.rewards[k]), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
-            const loose = new Set(m.rewards.rest ?? (kinds.length ? [] : m.rewards.other));
-            const rest = [];
-            for (const text of m.rewards.other) {
-              const ship = shipOf?.(text);
-              if (!ship) {
-                if (loose.has(text)) rest.push(text);
-                continue;
-              }
-              const name = splitCount(text)?.[0] ?? text;
-              const x = chip2("fut-or-ship", shipIcon(doc, ship.id, name, "fut-or-pic"), groupInt(ship.n, locale), name);
+        } else if (est) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
+        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
+          const kindName = t(`orion.kind.${by}`);
+          const big = metric !== null && metric >= 1;
+          pill(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
+        }
+        const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
+        if (plan2 && s) {
+          const all2 = plan2.covered >= plan2.waves;
+          const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
+          go.append(el(doc, "i", "fut-or-dot"));
+          go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
+          if (all2) go.append(el(doc, "strong", "", t("orion.goYes")));
+          else {
+            go.append(rich("orion.goSome", { covered: plan2.covered, waves: plan2.waves }));
+            const short = el(doc, "strong", "fut-or-goshort", `${plan2.covered}/${plan2.waves}`);
+            short.setAttribute("aria-hidden", "true");
+            go.append(short);
+          }
+          const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
+          go.title = [
+            // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
+            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held }) : `${t("orion.planSome", { held, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
+            `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
+  ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
+            s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
+          ].filter(Boolean).join("\n");
+          pills.append(go);
+        }
+        if (m) {
+          const nowCell = card.querySelector(".rewardsCell");
+          if (nowCell && (m.cost || msu(m.rewards) || m.rewards.lithium)) {
+            const now = part("span", "fut-or-pills fut-or-now");
+            const x = el(doc, "span", "fut-or-pill");
+            if (ready) x.append(el(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
+            if (m.cost) x.append(el(doc, "span", "", `${ready ? " " : ""}${t("orion.nowCost", { v: fmt(m.cost) })}`));
+            const loose = m.rewards.rest ?? (REWARD_KINDS.some((k) => m.rewards[k]?.max) ? [] : m.rewards.other.filter((o2) => !shipOf?.(o2)));
+            if (loose.length) x.title = `${t("orion.notCountedHint")}: ${loose.join(", ")}`;
+            if (x.childNodes.length) {
               now.append(x);
+              nowCell.append(now);
             }
-            if (rest.length) now.append(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
-          } else now.append(h7(doc, "span", "fut-or-dim fut-or-wait", t("orion.waitingShort")));
-          row3(t("orion.rowNow"), now);
-          box.append(grid2);
+          }
           if (!combat) {
             const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
             if (waves2.length) {
-              const top2 = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
+              const top = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
               const ships = store.get(SHIPS_INFO_KEY, {});
               const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
-              const line = h7(doc, "div", "fut-or-line");
-              line.append(h7(doc, "i", "fut-or-dot"), rich("orion.cargoNeed", { cap: fmt(top2.cap), wave: top2.n, lc: shipsFor(top2.cap, per(203)).toLocaleString(locale), sc: shipsFor(top2.cap, per(202)).toLocaleString(locale) }));
-              line.title = `${t("orion.cargoHint")}
+              const x = pill("orion.cargoShort", { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, "fut-or-cargo");
+              x.prepend(icon(doc, "deliver", 13));
+              x.title = `${t("orion.cargoNeed", { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, "")}
+${t("orion.cargoHint")}
 ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
-              box.append(line);
             }
           }
         }
-        const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
-        if (plan && s) {
-          const line = h7(doc, "div", `fut-or-line${plan.covered < plan.waves ? " short" : ""}`);
-          line.title = `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan.due.length ? `
-  ${plan.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}${s.rewards.lithium ? `
-${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
-          const held = plan.reserved > 0 ? t("orion.held", { v: fmt(plan.reserved), n: plan.due.length }) : "";
-          line.append(h7(doc, "i", "fut-or-dot"));
-          if (plan.covered >= plan.waves) line.append(rich("orion.planAll", { free: fmt(plan.free), held, waves: plan.waves, msu: blind ? "?" : fmt(plan.msu) }));
-          else {
-            line.append(rich("orion.planSome", { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: blind ? "?" : fmt(plan.msu) }));
-            line.append(plan.wait === null ? h7(doc, "span", "fut-or-dim", t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan.waves })) : rich("orion.planWait", { waves: plan.waves, h: hoursText(plan.wait) }));
-          }
-          box.append(line);
+        if (pills.childNodes.length) {
+          const home = card.querySelector(kind.scanner ? ".scannerResultRewards, .scannerResultRewardsList" : ".possibleRewardsList, .possibleRewardsCell");
+          if (home) home.append(pills);
+          else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
+          placed.push(pills);
         }
-        const anchor = card.querySelector(kind.after);
-        if (anchor) anchor.after(box);
-        else card.append(box);
+        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
+      fitRows(placed);
+      if (!kind.scanner) fitTitles();
       if (fresh) store.set(OFFERS_KEY, offers);
       scored.sort(byRank);
       for (const { card } of scored) card.parentElement?.append(card);
       const shown3 = scored.filter((x) => isShown(x.card));
-      if (shown3.length > 1 && shown3[0].metric !== null) shown3[0].card.querySelector(".fut-or")?.classList.add("fut-or-best");
+      if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)).filter(Boolean);
       return shown3.map((x) => x.card);
     };
     const sortControl = (scanner) => {
-      const label = h7(doc, "label", "fut-or-sort");
-      label.append(h7(doc, "span", "", t("orion.sortLabel")));
-      const select = h7(doc, "select");
+      const label = el(doc, "label", "fut-or-sort");
+      label.append(el(doc, "span", "", t("orion.sortLabel")));
+      const select = el(doc, "select");
       const current3 = sortBy();
       for (const by of SORTS) {
         if (by === "hour" && !scanner) continue;
-        const opt = h7(doc, "option", "", t(`orion.sort.${by}`));
+        const opt = el(doc, "option", "", t(`orion.sort.${by}`));
         opt.value = by;
         opt.selected = by === current3;
         select.append(opt);
@@ -28271,21 +30574,26 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       const read = all2.filter((m) => !ignored[m.coords]);
       const off = all2.length - read.length;
       if (!read.length) return null;
+      const rates = paidRates(loadArch(), Date.now());
       const mults = store.get(MULT_KEY, {});
       const shipOf = matcher(store, locale, t);
-      const rates = paidRates(loadArch(), Date.now());
       const sum = missionsTotal(read.map((m) => {
+        const real = rates[multKey(m.name, m.mode)];
+        if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+          const whole2 = real.k * m.totalCost * waveBonus(m.total);
+          return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
+        }
         const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
         const seen2 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
         const paid = est || seen2 ? void 0 : rates[multKey(m.name, m.mode)];
         const whole = seen2 ? seen2.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
         return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
       }));
-      const box = h7(doc, "div", "fut-or fut-or-sum");
-      const top = h7(doc, "div", "fut-or-top");
-      top.append(h7(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
-      const val = h7(doc, "div", "fut-or-val");
-      val.append(h7(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), h7(doc, "small", "", t("orion.sumMsu")));
+      const box = el(doc, "div", "fut-or fut-or-sum");
+      const top = el(doc, "div", "fut-or-top");
+      top.append(el(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
+      const val = el(doc, "div", "fut-or-val");
+      val.append(el(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), el(doc, "small", "", t("orion.sumMsu")));
       val.title = [
         t("orion.sumHint"),
         sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
@@ -28293,23 +30601,23 @@ ${t("orion.planOwnBack", { v: fmt(s.rewards.lithium) })}` : ""}`;
       ].filter(Boolean).join("\n");
       top.append(val);
       if (sum.unvalued) {
-        const x = h7(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
+        const x = el(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
         x.title = t("orion.sumUnvaluedHint");
         top.append(x);
       }
       if (off) {
-        const x = h7(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
+        const x = el(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
         x.title = t("orion.sumOffHint");
         top.append(x);
       }
       box.append(top);
-      const chips = h7(doc, "div", "fut-or-chips");
+      const chips = el(doc, "div", "fut-or-chips");
       chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
       if (sum.cost) {
         const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
         const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
         if (!p.free && perHour > 0) {
-          cost.append(h7(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+          cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
           cost.title = `${t("orion.redeemCost")}
 ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         }
@@ -28319,30 +30627,61 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       return box;
     };
     let lastScanCost = null;
-    const renderBox = (l, records) => {
+    const renderBox = (l, records2) => {
       doc.querySelectorAll(".fut-or-box, .fut-or-warn, .fut-or-sum").forEach((n) => n.remove());
       const scanner = doc.querySelector("#scannerResultHolder") ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
       const missions = doc.querySelector(".orionTabContentWrapper.anomalyMissions");
       const holder = scanner ?? missions;
       if (!holder || !l) return;
-      const sorted = [...records].sort((a, b) => a.endAt - b.endAt);
+      const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
       const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
       const folded = store.get(FOLD_KEY, false);
-      const box = h7(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
+      const box = el(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
       doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
-      const head = h7(doc, "div", "fut-or-head");
-      head.append(h7(doc, "b", "", t("orion.boxTitle")));
       const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
       const free = scans?.free ?? freeLithium(l, sorted, Date.now());
-      if (folded) head.append(h7(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`, `${t("orion.kFree")} ${fmt(free)}`));
-      if (l.perHour > 0) head.append(h7(doc, "span", "", `${t("orion.prod", { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t("orion.stopsIn", { h: hoursText(l.stopsIn) })}` : ""}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) })}` : ""}`));
-      else head.append(h7(doc, "span", "warn", Number.isFinite(l.cap) && l.now >= l.cap ? t("orion.prodFull") : t("orion.prodStopped")));
-      const tools = h7(doc, "span", "fut-or-tools");
-      const fold2 = h7(doc, "button", "fut-or-fold");
+      const head = el(doc, "div", "fut-or-head");
+      head.append(lithiumIcon());
+      const freeK = el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`);
+      freeK.append(el(doc, "b", "", fmt(free)), el(doc, "span", "", t("orion.kFree")));
+      freeK.title = `${t("orion.kFree")}: ${t("orion.kFreeSub")}`;
+      head.append(freeK);
+      if (Number.isFinite(l.cap) && l.cap > 0) {
+        const bar = el(doc, "span", "fut-or-tank");
+        const seg = (cls, v) => {
+          if (v <= 0) return;
+          const i = el(doc, "i", cls);
+          i.style.width = `${Math.max(1.5, Math.min(100, v / l.cap * 100))}%`;
+          bar.append(i);
+        };
+        seg("held", Math.min(toPay, l.now));
+        seg(free < 0 ? "neg" : "free", free < 0 ? Math.min(-free, l.cap) : free);
+        bar.setAttribute("role", "img");
+        bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
+        bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
+        head.append(bar);
+      } else head.append(el(doc, "span", "fut-or-grow"));
+      const tools = el(doc, "span", "fut-or-tools");
+      const boardOn = !!scanner && !folded && store.get(BOARD_KEY, false);
+      if (scanner && !folded) {
+        const b = el(doc, "button", "fut-or-tool fut-or-board-btn");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(boardOn));
+        b.title = t("orion.boardHint");
+        b.append(icon(doc, "chart", 14), t("orion.board"));
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          store.set(BOARD_KEY, !boardOn);
+          redraw();
+          doc.querySelector(".fut-or-board-btn")?.focus();
+        });
+        tools.append(b);
+      }
+      const fold2 = el(doc, "button", "fut-or-fold");
       fold2.type = "button";
       fold2.title = t(folded ? "orion.showData" : "orion.hideData");
       fold2.setAttribute("aria-label", t("orion.dataToggle"));
-      fold2.setAttribute("aria-pressed", String(folded));
+      fold2.setAttribute("aria-pressed", String(!folded));
       fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
       fold2.addEventListener("click", (e) => {
         e.preventDefault();
@@ -28353,51 +30692,71 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       tools.append(sortControl(!!scanner), fold2);
       head.append(tools);
       box.append(head);
-      const panel = doc.querySelector("#scannerPanelGroup");
-      if (scans && scans.count === 0 && sorted.length && panel) {
-        const warn = h7(doc, "div", "fut-or-warn");
+      const panel2 = doc.querySelector("#scannerPanelGroup");
+      if (scans && scans.count === 0 && sorted.length && panel2) {
+        const warn = el(doc, "div", "fut-or-warn");
         warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
-        panel.after(warn);
+        panel2.after(warn);
       }
       lastScanCost = scanCost(doc);
       if (folded) {
         holder.before(box);
         return;
       }
-      const kline = h7(doc, "div", "fut-or-kline");
-      const k = (cls, key2, vars, hint) => {
-        const x = h7(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
+      const kline = el(doc, "div", "fut-or-kline");
+      const k = (cls, key2, vars, hint, ico) => {
+        const x = el(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
+        if (ico) x.append(icon(doc, ico, 13));
         t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
-          if (i) x.append(h7(doc, "b", "", String(vars.v)));
+          if (i) x.append(el(doc, "b", "", String(vars.v)));
           if (part) x.append(part);
         });
         x.title = hint;
         kline.append(x);
+        return x;
       };
-      if (scans) k(scans.count ? "ok" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
-      k(`main${free < 0 ? " neg" : ""}`, "orion.lnFree", { v: fmt(free) }, `${t("orion.kFree")}: ${t("orion.kFreeSub")}`);
+      if (l.perHour > 0) {
+        k("", "orion.prod", { v: fmt(l.perHour) }, t("orion.kProd"));
+        if (Number.isFinite(l.stopsIn)) k("", "orion.stopsInK", { v: hoursText(l.stopsIn) }, t("orion.stopsIn", { h: hoursText(l.stopsIn) }), "clock");
+        if (Number.isFinite(l.cap) && l.now < l.cap) k("", "orion.fullInK", { v: hoursText((l.cap - l.now) / l.perHour) }, t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) }), "clock");
+      } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
+      if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
       const one = sorted.length === 1 ? "One" : "";
-      k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
-      k("", Number.isFinite(l.cap) ? "orion.lnBarCap" : "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      const heldK = sorted.length ? k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
+      if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
+      if (scanner && learnt < LEARN_GRADE) {
+        const x = k("learn", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
+        const ring2 = el(doc, "span", "fut-or-ring");
+        ring2.style.setProperty("--p", String(learnt / LEARN_GRADE));
+        x.prepend(ring2);
+      }
+      if (scanner && heldK) {
+        heldK.prepend(el(doc, "i", "held"));
+        kline.append(heldK);
+      }
       box.append(kline);
       const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
       if (all2.length) {
-        const rows = h7(doc, "div", "fut-or-rows");
+        const rows = el(doc, "div", "fut-or-rows");
         for (const r of all2) {
           const off = !!ignored[r.coords];
-          const row3 = h7(doc, "div", `fut-or-row${off ? " off" : ""}`);
-          const n = h7(doc, "span", "n", r.name);
-          n.append(h7(doc, "small", "", `[${r.coords}]`));
-          if (off) n.append(h7(doc, "em", "tag", t("orion.excluded")));
-          const v = h7(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
+          const row3 = countSwitch(r.coords, r.name);
+          row3.classList.toggle("off", off);
+          const n = el(doc, "span", "n", r.name);
+          const sub = el(doc, "small", "", `[${r.coords}] · `);
+          sub.append(el(doc, "span", !off && r.endAt <= Date.now() ? "over" : "", off ? t("orion.excluded") : endsIn(r)));
+          n.append(sub);
+          const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
           v.append(lithiumIcon());
           v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
-          row3.append(countSwitch(r.coords), n, v, h7(doc, "span", "e", endsIn(r)));
+          row3.append(n, v);
           rows.append(row3);
         }
         box.append(rows);
       }
+      if (boardOn && board.length) box.append(boardBox(board));
       holder.before(box);
       if (!scanner && missions) {
         const sum = missionsBox(l.perHour);
@@ -28411,7 +30770,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         game.setAttribute("data-fut-sim", "1");
         if (!wave) continue;
         const tool = o.sim.tool();
-        const b = h7(doc, "button", "custom_btn fut-or-sim");
+        const b = el(doc, "button", "custom_btn fut-or-sim");
         b.append(icon(doc, "play", 16));
         b.type = "button";
         b.title = t("orion.simOpen", { tool: SIM_TOOLS[tool].name });
@@ -28431,9 +30790,9 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       syncMissions();
       commitDiscovered();
       const l = lithium();
-      const records = live();
-      rendered = KINDS.flatMap((k) => renderKind(k, l, records));
-      renderBox(l, records);
+      const records2 = live();
+      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
+      renderBox(l, records2);
     };
     const outOfDate = () => {
       if (doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
@@ -28442,7 +30801,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
       if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
       const shown3 = [];
-      for (const k of KINDS)
+      for (const k of KINDS2)
         for (const card of Array.from(doc.querySelectorAll(k.card))) {
           if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
           if (isShown(card)) shown3.push(card);
@@ -28509,6 +30868,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
+    opened2.kv = markWrites(opened2.kv);
+    await applyInbox(opened2.kv, BOOT_BUDGET).catch((e) => recordError("sync.inbox", e));
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
     const shared = new Store(opened2.kv, "future");
@@ -28552,6 +30913,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     store.set(PLANET_MOVES_KEY, moves);
     const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
     let eventsLoad = Promise.resolve();
+    let bootLate = null;
+    let endSyncPass = null;
+    const openAccount = namespace.slice("future:".length);
+    const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
+    rememberAccountName(gm, openAccount, [meta("ogame-universe-name"), meta("ogame-player-name")].filter(Boolean).join(" · "));
+    followOpenAccount(gm, openAccount);
     try {
       const boot = Promise.allSettled([
         hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -28567,28 +30934,37 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         importExportOncePerSession({ guard, store, session: window.sessionStorage })
       ]);
       eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e) => recordError("load.events", e));
-      const [account, queue, lf, , , importExport] = await boot;
-      if (importExport.status === "fulfilled") markMerchant(document, importExport.value);
-      else recordError("load.merchant", importExport.reason);
-      if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
-      if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
-      if (account.status === "fulfilled") snapshot = account.value;
-      else recordError("load.account", account.reason);
-      if (queue.status === "fulfilled") queues = queue.value;
-      else recordError("load.queues", queue.reason);
+      const landed = ([account, queue, lf, , , importExport]) => {
+        if (importExport.status === "fulfilled") markMerchant(document, importExport.value);
+        else recordError("load.merchant", importExport.reason);
+        if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
+        if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
+        if (account.status === "fulfilled") snapshot = account.value;
+        else recordError("load.account", account.reason);
+        if (queue.status === "fulfilled") queues = queue.value;
+        else recordError("load.queues", queue.reason);
+      };
+      if (snapshot && queues) bootLate = boot.then(landed);
+      else landed(await boot);
     } finally {
+      endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
       guard.closePageLoadWindow();
     }
     const bodyId = currentBodyId(document);
     const onPage = readCurrentResources(document);
-    if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+    const pageResources = () => {
+      if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+    };
+    pageResources();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
-    if (queues) {
+    const pruneQueued = () => {
+      if (!queues) return;
       const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues.bodies);
       if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
       const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues });
       if (released.changed) store.set(QUEUED_KEY, released.queued);
-    }
+    };
+    pruneQueued();
     const items = readActiveItems(document);
     if (items) store.set(ITEMS_KEY, items);
     const techNames = store.get(TECH_NAMES_KEY, {});
@@ -28624,14 +31000,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const deps = { guard, store, session: window.sessionStorage };
     let settings = loadMenuSettings(store);
     const planMarks = () => {
-      const plan = store.get(PLAN_KEY, {});
+      const plan2 = store.get(PLAN_KEY, {});
       const sent = store.get(SENT_KEY, []);
       const queued2 = store.get(QUEUED_KEY, {});
       const now = Date.now();
       const here = currentBodyId(document);
       const onScreen = readCurrentResources(document);
       const out = {};
-      for (const [key2, items2] of Object.entries(plan)) {
+      for (const [key2, items2] of Object.entries(plan2)) {
         if (!items2.length) continue;
         const id = Number(key2);
         const body = snapshot?.bodies.find((b) => b.id === id);
@@ -28644,7 +31020,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       return out;
     };
     const planGap = () => {
-      const plan = store.get(PLAN_KEY, {});
+      const plan2 = store.get(PLAN_KEY, {});
       const sent = store.get(SENT_KEY, []);
       const now = Date.now();
       const here = currentBodyId(document);
@@ -28654,14 +31030,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         return here === id && onScreen ? onScreen : body ? estimateResources(body, now) : null;
       };
       const inFlight = { metal: 0, crystal: 0, deuterium: 0 };
-      for (const key2 of Object.keys(plan)) {
+      for (const key2 of Object.keys(plan2)) {
         const id = Number(key2);
         const p = pendingFor(sent, id, here === id ? now : snapshot?.bodies.find((b) => b.id === id)?.resourcesAt ?? 0);
         inFlight.metal += p.metal;
         inFlight.crystal += p.crystal;
         inFlight.deuterium += p.deuterium;
       }
-      const gap = accountGap(withQueued(plan, store.get(QUEUED_KEY, {})), accountResources(snapshot?.bodies ?? [], stock2, inFlight)).missing;
+      const gap = accountGap(withQueued(plan2, store.get(QUEUED_KEY, {})), accountResources(snapshot?.bodies ?? [], stock2, inFlight)).missing;
       return gap ? gap.metal + gap.crystal * 1.5 + gap.deuterium * 3 : null;
     };
     let refreshInbox = null;
@@ -28715,6 +31091,16 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
         onMailChange: () => refreshInbox?.(),
+        sync: {
+          state: () => loadSyncState(gm),
+          start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
+          accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
+          choose: (id, on) => chooseAccount(gm, id, on),
+          forget: (id) => forgetAccount(gm, id),
+          join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
+          now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),
+          leave: (wipe) => leaveSync({ guard, kv: gm }, wipe)
+        },
         ostats: {
           available: guard.canReachOstatsSync,
           connected: () => osyncConnected(store),
@@ -29004,7 +31390,11 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         draw();
       })
     );
-    void eventsLoad.then(() => {
+    void bootLate?.then(() => {
+      pageResources();
+      pruneQueued();
+    });
+    void Promise.all([eventsLoad, bootLate]).then(() => {
       draw();
       refreshSpyTable?.();
     });
@@ -29086,6 +31476,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       });
     });
     if (isHighscorePage(document)) safely("highscore", () => watchHighscore({ doc: document, store, locale, t, guard }));
+    if (isMessagesPage(document)) safely("news", () => mountNewsTab({ doc: document, shared, t, locale, version: opened2.version.split("+")[0] ?? "" }));
     if (isMessagesPage(document)) safely("messages", () => {
       const spy = {
         bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
@@ -29147,11 +31538,21 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: invites });
       } else invites();
     });
+    if (endSyncPass) {
+      const end = endSyncPass;
+      const leave = () => releaseSyncLock(gm);
+      window.addEventListener("pagehide", leave);
+      void runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load").catch((e) => recordError("sync", e)).finally(() => {
+        window.removeEventListener("pagehide", leave);
+        end();
+      });
+    }
   }
   var start = () => {
     const root = document.documentElement;
     if (root.hasAttribute("data-future")) return;
     root.setAttribute("data-future", "");
+    watchTapTips(document);
     void bootstrap().catch((error) => recordError("boot", error));
   };
   if (document.readyState === "loading") {

@@ -46,6 +46,13 @@ describe('backup', () => {
     expect(other.keys()).toEqual(['future:x:1:a']);
   });
 
+  it('leaves out what the device sync keeps aside: it waits for this device, under its own vault', () => {
+    const kv = new MemoryStore();
+    kv.set('future:sync.inbox:future:s1-it:7:exp.journal', { v: { b: 1 }, rev: 3 });
+    kv.set('future:s1-it:7:exp.journal', { a: 1 });
+    expect(Object.keys(exportBackup(kv, 0).data)).toEqual(['future:s1-it:7:exp.journal']);
+  });
+
   it('names the file by date', () => {
     expect(backupFileName(Date.UTC(2026, 10, 6))).toBe('future-backup-2026-11-06.json');
   });

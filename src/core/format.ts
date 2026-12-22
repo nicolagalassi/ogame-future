@@ -1,3 +1,20 @@
+/** One formatter per locale and kind, made once: building one costs far more than using it (long tables). */
+const formatters = new Map<string, Intl.NumberFormat>();
+function formatter(locale: string, kind: 'd0' | 'd1' | 'int' | 'grouped'): Intl.NumberFormat {
+  const id = `${locale}|${kind}`;
+  let f = formatters.get(id);
+  if (!f) {
+    const opts: Intl.NumberFormatOptions =
+      kind === 'd0' ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+      : kind === 'd1' ? { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+      : kind === 'grouped' ? ({ useGrouping: 'always', maximumFractionDigits: 0 } as unknown as Intl.NumberFormatOptions)
+      : {};
+    f = new Intl.NumberFormat(locale, opts);
+    formatters.set(id, f);
+  }
+  return f;
+}
+
 /** Short numbers for tight spaces: 415.9k, 38.3M, 9.5G, with the locale's decimal mark. */
 export function formatUnits(value: number, locale = 'it'): string {
   const abs = Math.abs(value);
@@ -12,10 +29,10 @@ export function formatUnits(value: number, locale = 'it'): string {
     if (abs >= size * 0.9995) {
       const n = value / size;
       const digits = Math.abs(n) >= 100 ? 0 : 1;
-      return `${n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}${suffix}`;
+      return `${formatter(locale, digits ? 'd1' : 'd0').format(n)}${suffix}`;
     }
   }
-  return Math.round(value).toLocaleString(locale);
+  return formatter(locale, 'int').format(Math.round(value));
 }
 
 /**
@@ -25,7 +42,7 @@ export function formatUnits(value: number, locale = 'it'): string {
 export function groupInt(value: number, locale = 'it'): string {
   const n = Math.round(value);
   try {
-    return new Intl.NumberFormat(locale, { useGrouping: 'always', maximumFractionDigits: 0 } as unknown as Intl.NumberFormatOptions).format(n);
+    return formatter(locale, 'grouped').format(n);
   } catch {
     return n.toLocaleString(locale);
   }

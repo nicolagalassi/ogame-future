@@ -7,6 +7,8 @@ import type { Store } from '../../core/storage';
 import { settingsFrom, parseCoords, PROFILES_KEY, SETTINGS_KEY, type FleetProfile, type FleetSettings, type FleetsaveProfile, resolveTarget, systemText } from '../../engines/fleet';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
+import { el } from '../../core/dom';
+export { el };
 
 export interface FleetBody {
   planetId: number | null;
@@ -32,13 +34,6 @@ export interface FleetOptions {
   onOpenSettings?: (section?: 'fleet' | 'bodies' | 'fleetsave') => void;
   /** The «?» beside each zone's name: what that zone does (modules/guide). */
   onHelp?: (zone: 'mission' | 'dest' | 'reserves' | 'round') => void;
-}
-
-export function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className = '', text?: string) {
-  const node = doc.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
 }
 
 export function loadProfiles(store: Store): Record<string, FleetProfile> {

@@ -78,14 +78,21 @@ export const FLAG_COLORS = { watch: '#4FD1E8', target: '#FF7A7A', danger: '#F5B5
 export const SPECIES_COLORS = ['#7ED48C', '#F2A15C', '#7DB0F2', '#BB9EF2'] as const;
 
 /** Expedition outcomes, shared by the inbox chips, the journal and Orion (fixed by meaning). */
+/**
+ * Expedition outcomes, coloured by what they mean (Nicola, 2026-12-22: read at a glance): what is gained in cool
+ * colours (resources, dark matter, ships, items, the trader), what is lost in the red family from the mildest to
+ * the worst (late, pirates, aliens, black hole), nothing in grey. No pawn yellow: that is the selection's alone.
+ */
 export const OUTCOME_COLORS: Record<string, string> & { unknown: string } = {
-  resource: '#4FD1E8', darkmatter: '#B58CDB', ship: '#4FE0B0', nothing: '#8A9BB0', trader: '#F59E4B', item: '#D08A5B', blackhole: '#9AA3AD',
-  early: '#7FA7FF', late: '#E06A6A', pirate: '#F5D547', alien: '#7EE05A', artefact: '#D4A93A', lifeform: '#E07BC8', unknown: '#5B6B80',
+  resource: '#4FD1E8', darkmatter: '#B58CDB', ship: '#4FE0B0', nothing: '#8A9BB0', trader: '#A8C060', item: '#E6D3A0', blackhole: '#A33A4A',
+  early: '#7FA7FF', late: '#C98B95', pirate: '#F0855A', alien: '#E0566E', artefact: '#D4A93A', lifeform: '#E07BC8', unknown: '#5B6B80',
 };
 /** Expedition size as game rarity, by size index (0 huge, 1 big, 2 normal): epic purple, rare blue, common grey. */
 export const RARITY_COLORS = ['#B57BFF', '#4AA3FF', '#8A9BB0'] as const;
 /** Chart series: Orion's gains and losses, the journal's ships beside the resources. */
 export const CHART_COLORS = { up: '#3987E5', down: '#E66767', ships: '#2E9E7E' } as const;
+/** Where a gain came from, in the journal's bars and columns: the resources' own colours, and the ships'. */
+export const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
 
 /** One colour per score category (player card, side panel of targets), and the fleet's own figure. */
 export const SCORE_COLORS = { total: '#F5B547', economy: '#7FB8FF', research: '#4FE0B0', lifeform: '#E58CDB', military: '#FF7A7A', ships: '#C9D4E2' } as const;
@@ -108,6 +115,9 @@ export const GAME_MISSION_TONES: Record<number, string> = {
   1: '#EF5F5F', 2: '#EF5F5F', 3: MISSION_TONES.transport, 4: MISSION_TONES.deploy, 5: '#E08A4A', 6: '#C3A8F5',
   7: '#5AE8EA', 8: '#3FCF6E', 9: '#FF6A4D', 10: '#97B0C3', 14: '#E86FC0', 15: MISSION_TONES.expedition, 16: MISSION_TONES.fleetsave, 17: '#7EACB5', 18: '#7EACB5',
 };
+/** The three kinds of change in the inbox's «Future» tab (modules/news): green what is new, blue what got better,
+ * violet what was fixed (orange would read as a warning). */
+export const NEWS_TONES = { new: STATE_COLORS.ok, better: MISSION_TONES.expedition, fix: MISSION_TONES.fleetsave };
 /** `--tone` for each kind, on the elements `sel(kind)` picks. */
 export const toneRules = (sel: (kind: keyof typeof MISSION_TONES) => string): string =>
   (Object.keys(MISSION_TONES) as (keyof typeof MISSION_TONES)[]).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join('\n');
@@ -230,7 +240,7 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed('zone-fill')}; }
 .kpi .label { color: var(--label); font-size: 12px; }
 .kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi .note, .kpi .detail { color: var(--muted); font-size: 12px; }
+.kpi .note { color: var(--muted); font-size: 12px; }
 .kpi.accent .value { color: var(--text); }
 .kpi.warn .value { color: var(--warn); }
 

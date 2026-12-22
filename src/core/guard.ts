@@ -27,6 +27,12 @@
  *   OStats list ('user-sync', read only); a player's hours of activity (with the ids of the player's teams on
  *   this universe) only from the click on the sheet's «Hours» ('user-sync', read only). OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
+ * - The third outside address is Future's own sync server (DEVICE_SYNC_BASE), only once the player turned
+ *   sync on with a code (data/device-sync): one vault's sync started by the page load ('page-load', at most every
+ *   few minutes; it may finish after the page is drawn through `openSyncPass`, its own calls only, never the
+ *   game's) or on the player's click ('user-sync'), and the vault's deletion only from a click. What goes
+ *   is encrypted on the device; no cookies.
+ *   GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a server of Future's own).
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
  * - Every attempt, allowed or refused, is written to an in-memory log so the
@@ -81,6 +87,11 @@ export const OSTATS_SYNC_CALLS: Record<string, string> = {
 };
 /** The OStats Sync calls made while the player plays ('user-browse'), never from a timer. */
 export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets']);
+
+/** Future's own sync server (sync/worker.ts): the vault of the player's devices, encrypted on the device. */
+export const DEVICE_SYNC_BASE = 'https://future-sync.ovalue.net/v1/';
+/** Its two calls, by method and path: a vault's sync, and its deletion. */
+const DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
 
 /** A URL as the log shows it: PTRE's team key masked. */
 export function redactUrl(url: string): string {
@@ -145,8 +156,13 @@ export function gmTransport(): FetchLike | undefined {
     });
 }
 
+/** The longest a call to the game may take before it is given up (the calls queued after it go on). */
+export const GAME_CALL_WAIT = 20_000;
+
 export class NetworkGuard {
   private pageLoadOpen = true;
+  /** The device sync started by this page load and still under way (openSyncPass). */
+  private syncPass = false;
   readonly log: GuardLogEntry[] = [];
 
   constructor(
@@ -171,6 +187,21 @@ export class NetworkGuard {
     return this.pageLoadOpen;
   }
 
+  /**
+   * The device sync this page load starts, let finish after the page is drawn: only its own calls to Future's
+   * sync server (never the game's, which would show activity), only while it runs, at most one per page.
+   * Opened while the page loads; the returned function ends it.
+   * COMPLIANCE (AGENTS.md §4): triggered by the page load, once, never by a timer or a loop; the sync server is
+   * not the game, so no activity reaches the galaxy view.
+   */
+  openSyncPass(): () => void {
+    if (!this.pageLoadOpen || this.syncPass) throw new GuardError('Sync pass refused: only one, and only while the page loads.');
+    this.syncPass = true;
+    return () => {
+      this.syncPass = false;
+    };
+  }
+
   async request(url: string, reason: CallReason, init: RequestInit = {}): Promise<Response> {
     const refusal = this.check(url, reason, init.method ?? 'GET');
     this.log.push({ at: this.now(), url: redactUrl(url), reason, allowed: refusal === null, why: refusal ?? undefined });
@@ -190,7 +221,13 @@ export class NetworkGuard {
     // {"components":[],"newAjaxToken":…} instead of the data (seen on s269-it, 2026-11-10).
     // The body is read inside the queue, so the next call starts only when this one is done.
     const run = this.sessionQueue.then(async () => {
-      const res = await send();
+      // A game answer that never comes never holds the calls queued after it.
+      const res = await this.fetchImpl(url, {
+        ...init,
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', ...(init.headers ?? {}) },
+        signal: init.signal ?? AbortSignal.timeout(this.gameWait),
+      });
       return new Response(await res.text(), { status: res.status, statusText: res.statusText, headers: res.headers });
     });
     this.sessionQueue = run.catch(() => undefined);
@@ -198,15 +235,18 @@ export class NetworkGuard {
   }
 
   private sessionQueue: Promise<unknown> = Promise.resolve();
+  /** How long a call to the game may take (GAME_CALL_WAIT; shorter in tests). */
+  gameWait = GAME_CALL_WAIT;
 
   private check(url: string, reason: CallReason, method = 'GET'): string | null {
-    if (reason === 'page-load' && !this.pageLoadOpen) {
+    if (reason === 'page-load' && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
       return 'Background call refused: the page has finished loading (AGENTS.md §4).';
     }
     if (reason === 'user-view' && !this.isPublicApi(url) && !this.isPtre(url)) {
       return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
     }
     if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
+    if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
     if (this.isOutside(url) && !this.isPtre(url)) {
       return 'Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).';
     }
@@ -241,6 +281,19 @@ export class NetworkGuard {
     }
     if (!this.crossSite) return 'Call refused: OStats Sync needs the userscript manager\'s cross-site request (not in the extension).';
     return null;
+  }
+
+  /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
+  private checkDeviceSync(url: string, reason: CallReason, method: string): string | null {
+    const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+    if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === 'page-load' || reason === 'user-sync' ? null : 'Call refused: the device sync goes while the page loads or on the player\'s click.';
+    if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === 'user-sync' ? null : 'Call refused: a vault is deleted only on the player\'s click.';
+    return `Call refused: ${call} is not a call of Future's sync server.`;
+  }
+
+  private isDeviceSync(url: string): boolean {
+    const u = new URL(url, this.gameOrigin);
+    return `${u.origin}${u.pathname}`.startsWith(DEVICE_SYNC_BASE);
   }
 
   private isOstatsSync(url: string): boolean {

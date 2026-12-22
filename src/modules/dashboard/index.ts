@@ -19,7 +19,7 @@ import { formatEnd, formatUnits } from '../../core/format';
 import { accountAlerts, bodyRows, msu, summarize, withSeenLevels, type AlertContext } from '../../engines/account';
 import { estimateResources, storageAfter } from '../../engines/resources';
 import { lessReserved, PLAN_KEY, planLines, planLineText, QUEUED_KEY, readyItems, reservedFor, type Plan, type PlanItem, type Queued } from '../../engines/planner';
-import { activeItems, QUEUE_KINDS, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
+import { activeItems, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
 import { remaining } from '../planet-menu';
 import { amortizationPlan, DEFAULT_RATES, INVEST_KINDS, lfBuildingsMissing, lfSlotsMissing, type AmortStep, type InvestKind, type Rates } from '../../engines/roi';
 import type { LfLevels } from '../../data/lf-production';

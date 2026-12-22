@@ -1,5 +1,5 @@
 /** Inbox summaries (global classes, all prefixed) and expedition journal (Shadow DOM). */
-import { GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { CHART_COLORS, GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 
 /**
  * Pills: tinted outline by default; a bigger find fills the pill (size 1 tinted, size 0 solid),
@@ -27,7 +27,7 @@ export const MESSAGES_CSS = `
    at least 4.5:1 on every background they sit on; --faint is for decoration only (ticks, tracks). */
 .fut-msg, .fut-fresh, #fut-spypanel, .msg.fut-carded, .msg.fut-cr, .detail_msg {
   ${PAGE_TOKENS} --faint: #4E5B6A; --line: var(--line-strong);
-  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship}; --on-tone: #0D1116;
+  --link: #6F9FC8; --ship: ${OUTCOME_COLORS.ship};
   --loot: #F0A35A; --name: #E8D27A; --on-accent: #CFF5FC; --attack: #FF9B8A; --attack-line: #C0533F; --sim: #8FB6D8; --chip: ${themed('chip')};
 }
 .fut-msg { box-sizing: border-box; text-align: left; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; }
@@ -300,17 +300,19 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 .fut-sp-wgrid .h { color: var(--dim); font-size: 11px; }
 .fut-sp-wgrid b { color: var(--loot); }
 .fut-sp-wgrid .cnt { color: var(--txt); }
-#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: end; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
+#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: stretch; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
 #fut-spypanel .fut-sp-wgrid a.cnt:hover, #fut-spypanel .fut-sp-wgrid a.cnt:focus-visible { color: var(--hi); background: rgba(111, 159, 200, 0.18); }
 .fut-sp-wres { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; padding-top: 5px; border-top: 1px solid ${tint('tile', 12)}; color: var(--txt); }
 .fut-sp-wres .k { width: 120px; color: var(--mute); }
-.fut-sp-wres .from { margin-left: auto; color: var(--mute); }
+.fut-sp-wres .when { margin-left: auto; color: var(--mute); font-variant-numeric: tabular-nums; }
+.fut-sp-wres .from { color: var(--mute); }
 .fut-sp-foot { min-height: 24px; color: var(--mute); }
 .fut-sp-foot .fut-sp-c.fut-sp-r { color: var(--loot); font-weight: 700; }
 .fut-sp-note { max-width: 62ch; margin: 8px 4px 0; text-wrap: pretty; color: var(--mute); font-size: 11px; line-height: 1.5; }
 /* Fingers: taller rows on phones and touch screens. */
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
+  .fut-sp-wgrid > * { min-height: 32px; line-height: 32px; }
   #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
   #fut-spypanel .fut-sp-h { min-height: 32px; }
   #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
@@ -325,7 +327,6 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 export const JOURNAL_CSS = `
 :host { --panel-w: 860px; }
 .kpi .value { font-size: 18px; font-family: var(--mono); }
-.kpi .detail { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar { display: flex; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); overflow: hidden; background: var(--surface); gap: 2px; }
 .bar span { display: block; height: 100%; min-width: 2px; }
 .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 12px; }
@@ -401,6 +402,13 @@ h4.lost { margin: 10px 0 6px; color: var(--bad); }
 .col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
 .col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
 .col.on .stack { box-shadow: 0 0 0 2px var(--accent); }
+.chart.signed .area { flex: var(--up) 1 0; border-bottom-color: var(--muted); }
+.col .loss { flex: var(--down) 1 0; display: flex; align-items: flex-start; min-height: 0; margin-top: -4px; }
+.col .loss i { display: block; width: 100%; background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
+.col.on .loss i { box-shadow: 0 0 0 2px var(--accent); }
+.col .tot.neg { color: var(--bad); }
+.chart-legend { display: flex; align-items: center; gap: 5px; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+.chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: calc(2px * var(--fut-t-round, 1)); }
 .col.on .lbl { color: var(--accent); font-weight: 700; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 5px 10px; font-size: 12px; }
@@ -492,7 +500,7 @@ td.spark-cell { width: 90px; }
   .hero-top > .hero-part { padding-left: 16px; }
   .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
 }
-@container (max-width: 640px) { .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
+@container (max-width: 640px) { .chart:not(.dense) .lbl { font-size: 10px; } .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
 
 /* The «API» button right after a click copied the key: a green ring for a moment. */
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }

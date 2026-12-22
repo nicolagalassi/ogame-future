@@ -9,6 +9,9 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
+import { watchTapTips } from './core/tap-tip';
+import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
 import { safely } from './core/safely';
@@ -104,6 +107,10 @@ async function bootstrap(): Promise<void> {
   listenForErrors(window, SELF);
   const opened = await openStorage();
   if (!opened) return;
+  // While sync is on, each key that travels is marked as it is written: a sync then reads only those.
+  opened.kv = markWrites(opened.kv);
+  // What the last sync received in the background, joined in first, before any of Future reads its keys (no network).
+  await applyInbox(opened.kv, BOOT_BUDGET).catch((e: unknown) => recordError('sync.inbox', e));
   // Nothing stored yet: this install's first game page (read before anything below writes).
   const firstRun = opened.kv.keys().length === 0;
   installFonts(document);
@@ -162,6 +169,14 @@ async function bootstrap(): Promise<void> {
   // next page and never by itself (AGENTS.md §1.3, §4; Nicola, 2026-11-26).
   const eventDeps = { guard, store, doc: document, offset: clockOffset(document, Date.now()) };
   let eventsLoad: Promise<unknown> = Promise.resolve();
+  /** The page load's reads, when Future drew before they landed. */
+  let bootLate: Promise<void> | null = null;
+  let endSyncPass: (() => void) | null = null;
+  // This account for the other devices (Settings › Sync): its name for the lists, and synced unless left out.
+  const openAccount = namespace.slice('future:'.length);
+  const meta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
+  rememberAccountName(gm, openAccount, [meta('ogame-universe-name'), meta('ogame-player-name')].filter(Boolean).join(' · '));
+  followOpenAccount(gm, openAccount);
   try {
     const boot = Promise.allSettled([
       hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -179,36 +194,50 @@ async function bootstrap(): Promise<void> {
     // Started inside the page-load window (the guard checks it at the call), queued after the reads above and
     // not awaited: the menu is drawn without waiting for it and redrawn when it lands.
     eventsLoad = loadEventsOnPageLoad(eventDeps).catch((e: unknown) => recordError('load.events', e));
-    const [account, queue, lf, , , importExport] = await boot;
-    if (importExport.status === 'fulfilled') markMerchant(document, importExport.value);
-    else recordError('load.merchant', importExport.reason);
-    // On the Merchant's pages the offer may be bought or taken now: read it again on the next page.
-    if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
-    if (lf.status === 'rejected') recordError('load.lifeforms', lf.reason);
-    if (account.status === 'fulfilled') snapshot = account.value;
-    else recordError('load.account', account.reason);
-    if (queue.status === 'fulfilled') queues = queue.value;
-    else recordError('load.queues', queue.reason);
+    const landed = ([account, queue, lf, , , importExport]: Awaited<typeof boot>) => {
+      if (importExport.status === 'fulfilled') markMerchant(document, importExport.value);
+      else recordError('load.merchant', importExport.reason);
+      // On the Merchant's pages the offer may be bought or taken now: read it again on the next page.
+      if (isTraderPage(location.href)) forgetImportExportRead(store, window.sessionStorage);
+      if (lf.status === 'rejected') recordError('load.lifeforms', lf.reason);
+      if (account.status === 'fulfilled') snapshot = account.value;
+      else recordError('load.account', account.reason);
+      if (queue.status === 'fulfilled') queues = queue.value;
+      else recordError('load.queues', queue.reason);
+    };
+    // What an earlier page stored is enough to draw: Future draws at once from it, and again when the reads
+    // land (never waiting on the game's answers). Nothing stored yet (this account's first page): it waits.
+    if (snapshot && queues) bootLate = boot.then(landed);
+    else landed(await boot);
   } finally {
-    // COMPLIANCE: from here on no background call can leave the page (AGENTS.md §4).
+    // The player's other devices (Settings › Sync, after a code), at most every few minutes: this page load's
+    // sync, let finish once Future is drawn (started at the end below), so the page never waits for it.
+    endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
+    // COMPLIANCE: from here on no background call can leave the page (AGENTS.md §4); only that sync's own
+    // calls to Future's sync server, never the game's.
     guard.closePageLoadWindow();
   }
 
   // Keep the viewed body exact by reading the game's resource bar: no network call.
   const bodyId = currentBodyId(document);
   const onPage = readCurrentResources(document);
-  if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+  const pageResources = () => {
+    if (snapshot && bodyId && onPage && applyPageResources(snapshot, bodyId, onPage, Date.now())) saver.markDirty();
+  };
+  pageResources();
   // The planet menu's timers: only a page the player opened on a body restarts that body's timer, never a sync.
   if (bodyId) store.set(VISITED_KEY, markVisited(store.get<Visits>(VISITED_KEY, {}), bodyId, Date.now()));
 
   // Planned levels already in the construction queues leave the plan, on every page.
-  if (queues) {
+  const pruneQueued = () => {
+    if (!queues) return;
     const pruned = pruneByQueues(store.get<Plan>(PLAN_KEY, {}), queues.bodies);
     if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
     // Queued levels the game has started (resources taken), built or dropped are no longer held back.
     const released = releaseQueued(store.get<Queued>(QUEUED_KEY, {}), { queues });
     if (released.changed) store.set(QUEUED_KEY, released.queued);
-  }
+  };
+  pruneQueued();
 
   // Active items are listed on the overview's buff bar only: keep the last list seen.
   const items = readActiveItems(document);
@@ -351,6 +380,16 @@ async function bootstrap(): Promise<void> {
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),
       onMailChange: () => refreshInbox?.(),
+      sync: {
+        state: () => loadSyncState(gm),
+        start: (picked) => startSync({ guard, kv: gm, open: openAccount }, picked),
+        accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
+        choose: (id, on) => chooseAccount(gm, id, on),
+        forget: (id) => forgetAccount(gm, id),
+        join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
+        now: () => runSync({ guard, kv: gm, open: openAccount }, 'user-sync'),
+        leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),
+      },
       ostats: {
         available: guard.canReachOstatsSync,
         connected: () => osyncConnected(store),
@@ -664,7 +703,13 @@ async function bootstrap(): Promise<void> {
   // (a DOM read, no call).
   // The spy table marks the targets the player's own attacks are flying to: it follows the same list.
   // Only the table is drawn again (stored data, no call): never the whole inbox, whose reading can talk to PTRE.
-  void eventsLoad.then(() => {
+  // The account and the queues read on this page load, landed after Future drew, are taken in first (the event
+  // list is read after them, in the same queue): one redraw for both.
+  void bootLate?.then(() => {
+    pageResources();
+    pruneQueued();
+  });
+  void Promise.all([eventsLoad, bootLate]).then(() => {
     draw();
     refreshSpyTable?.();
   });
@@ -751,6 +796,8 @@ async function bootstrap(): Promise<void> {
   if (isHighscorePage(document)) safely('highscore', () => watchHighscore({ doc: document, store, locale, t, guard }));
 
   // Inbox: a summary on each report; expedition reports go into the journal.
+  // Future's own tab after the inbox's: what changed in each version.
+  if (isMessagesPage(document)) safely('news', () => mountNewsTab({ doc: document, shared, t, locale, version: opened.version.split('+')[0] ?? '' }));
   if (isMessagesPage(document)) safely('messages', () => {
     const spy = {
       bases: (snapshot?.bodies ?? []).map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === 'moon' })),
@@ -808,6 +855,20 @@ async function bootstrap(): Promise<void> {
       showWelcome({ ...guide, version: opened.version, onGuide: () => startWhenReady(guide, 'board'), onClose: invites });
     } else invites();
   });
+
+  // Last: the sync of this page load, in the background. What it receives waits for the next page (applyInbox).
+  if (endSyncPass) {
+    const end = endSyncPass;
+    // Left mid-sync (the player moved on): the lock goes with the page, so the next one syncs at once.
+    const leave = () => releaseSyncLock(gm);
+    window.addEventListener('pagehide', leave);
+    void runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')
+      .catch((e: unknown) => recordError('sync', e))
+      .finally(() => {
+        window.removeEventListener('pagehide', leave);
+        end();
+      });
+  }
 }
 
 // What fails before the parts mount (storage, the account snapshot) is logged as Future's.
@@ -817,6 +878,8 @@ const start = () => {
   const root = document.documentElement;
   if (root.hasAttribute('data-future')) return;
   root.setAttribute('data-future', '');
+  // On a phone the titles never show: a tap on one of Future's explains it.
+  watchTapTips(document);
   void bootstrap().catch((error: unknown) => recordError('boot', error));
 };
 if (document.readyState === 'loading') {

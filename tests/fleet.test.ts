@@ -1410,6 +1410,8 @@ describe("the game's all-resources on page 2", () => {
       store.set('fleet.profiles', { 1: { reserve: { ships: {}, resources: { metal: 100_000, crystal: 0, deuterium: 5_000 } } } });
       store.set('fleet.settings', settings);
       renderFleetTools({ doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string) => k, locale: 'en', href });
+      // A round's own preparation (futfirst) runs once the page has loaded: the player presses the button after it.
+      await new Promise((r) => setTimeout(r, 5));
       doc.getElementById('allresources')!.click();
       await new Promise((r) => setTimeout(r, 5));
       return [fd.cargoMetal, fd.cargoCrystal, fd.cargoDeuterium];
@@ -1535,8 +1537,10 @@ describe('speed question on a phone', () => {
     await Promise.resolve();
     doc.getElementById('speedPercentage')!.click();
     await new Promise((r) => setTimeout(r, 5));
-    const note = doc.querySelector<HTMLElement>('#fut-touchbar > .note')!;
+    const note = doc.querySelector<HTMLElement>('#fut-touchbar > .fut-tnote')!;
     expect(note.querySelector('.q')?.textContent).toContain('40');
+    // Never the game's own class «note» (#396): its rule puts it position: fixed at 80% of the page, under the bar's keys.
+    expect(doc.querySelectorAll('.note')).toHaveLength(0);
     expect(doc.querySelector<HTMLElement>('#fleet2 .fut-faskbar')!.hidden).toBe(true);
     note.querySelector<HTMLButtonElement>('button.yes')!.click();
     expect(note.querySelector('.q')?.textContent).toContain('fleet.speedAsk.done');

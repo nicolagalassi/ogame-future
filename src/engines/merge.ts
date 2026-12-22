@@ -28,7 +28,9 @@ const ownByDay = (j: Journal): Map<number, string[]> => {
   for (const [id, e] of Object.entries(j)) {
     if (id.startsWith('ogl-') || !isMap(e) || e.kind === 'raid' || !isTime(e.at)) continue;
     const day = dayStart(e.at);
-    out.set(day, [...(out.get(day) ?? []), id]);
+    const list = out.get(day);
+    if (list) list.push(id);
+    else out.set(day, [id]);
   }
   return out;
 };
@@ -41,15 +43,19 @@ const ownByDay = (j: Journal): Map<number, string[]> => {
  * (the rule of convertOglightStats, which skips days Future already logged).
  */
 export function mergeJournal(mine: Journal, theirs: Journal): Journal {
-  const all = { ...theirs, ...mine };
-  const own = ownByDay(all);
-  const holds = (side: Journal) => (id: string) => !!side[id];
-  const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
-  const next = { ...all };
-  for (const [id, e] of Object.entries(all)) {
-    if (!summaryOf(id) || !isMap(e) || !isTime(e.at)) continue;
-    const reports = own.get(dayStart(e.at));
-    if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+  const next = { ...theirs, ...mine };
+  // Day summaries are rare (an old import): the reports are grouped by day only when there is one to check.
+  const summaries = Object.keys(next).filter(summaryOf);
+  if (summaries.length) {
+    const own = ownByDay(next);
+    const holds = (side: Journal) => (id: string) => !!side[id];
+    const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
+    for (const id of summaries) {
+      const e = next[id];
+      if (!isMap(e) || !isTime(e.at)) continue;
+      const reports = own.get(dayStart(e.at));
+      if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
+    }
   }
   // A raid's share set on both devices: the later setting.
   for (const [id, e] of Object.entries(theirs)) {

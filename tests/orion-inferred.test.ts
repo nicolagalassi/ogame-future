@@ -53,3 +53,46 @@ describe('Orion: anomalies known only from the inbox', () => {
     closeJournal(document);
   });
 });
+
+describe('Orion journal: by type', () => {
+  it('ranks the types of anomaly by what they returned per lithium, with the realised × in the summary', () => {
+    const store = new Store(new MemoryStore(), 'bytype');
+    const wave = (at: number, cost: number, metal: number) => ({ at, wave: 1, waves: 1, cost, lithium: 0, metal, crystal: 0, deuterium: 0, other: [], ships: {} });
+    const entry = (id: string, name: string, at: number, cost: number, metal: number) => ({ id, name, coords: `1:2:${id.length}`, level: 600, stars: 3, mode: 'PvE', kind: 'Battaglia', spawnedAt: at, wave: 1, waves: 1, firstSeen: at, lastSeen: at, status: 'collected', endedAt: at, collections: [wave(at, cost, metal)] });
+    store.set(ARCHIVE_KEY, { ...emptyArchive(), entries: {
+      a: entry('a', 'Incontro alieno', NOW - 3 * H, 1_000_000, 10_000_000),
+      bb: entry('bb', 'Covo dei pirati', NOW - 2 * H, 1_000_000, 40_000_000),
+    } });
+    openJournal({ doc: document, store, now: NOW, locale: 'it', t: translator('it'), kind: 'orion' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const names = [...root.querySelectorAll('.otypes .on')].map((x) => x.textContent);
+    // The best first, its bar full; the other scaled to it.
+    expect(names).toEqual(['Covo dei pirati', 'Incontro alieno']);
+    const bars = [...root.querySelectorAll<HTMLElement>('.otypes .obar i')].map((x) => x.style.width);
+    expect(bars).toEqual(['100%', '25%']);
+    expect([...root.querySelectorAll('.otypes .obar b')].map((x) => x.textContent)).toEqual(['×40', '×10']);
+    // The summary says what the lithium returned in all, as the scanner's ×.
+    expect(root.querySelector('.hero-sub')!.textContent).toContain('×25 MSU per litio');
+    // Where the gain came from: one bar whose parts fill it, and a symbol with its amount for each resource received.
+    const segs = [...root.querySelectorAll<HTMLElement>('.ohero .mix i')];
+    expect(segs.reduce((n, x) => n + parseFloat(x.style.width), 0)).toBeCloseTo(100, 3);
+    expect(root.querySelectorAll('.ohero .oparts .hero-part:first-child .ochip')).toHaveLength(segs.filter((x) => !x.title.startsWith('Navi')).length);
+    // The verdict's colour, as on the Orion page: the best type top, a quarter of it poor.
+    expect([...root.querySelectorAll('.otypes .obar')].map((x) => x.className)).toEqual(['obar ot-top', 'obar ot-poor']);
+    // Each anomaly's yield as a tag in the table, and the same rows as cards for a narrow window, with their names.
+    expect([...root.querySelectorAll('table.otable .otx')].map((x) => [x.textContent, x.className])).toEqual([['×40', 'otx ot-top'], ['×10', 'otx ot-poor']]);
+    const cards = [...root.querySelectorAll('.olist .ocard')];
+    expect(cards.map((c) => c.querySelector('.oname')!.textContent)).toEqual(['Covo dei pirati', 'Incontro alieno']);
+    expect(cards[0]!.querySelector('.otx')!.textContent).toBe('×40');
+    expect(cards[0]!.querySelector('.onet')!.textContent).toContain('40,0M');
+    expect(cards[0]!.querySelector('.odel')).not.toBeNull();
+    // Their order as a menu (no headers to click on a card).
+    const sort = root.querySelector<HTMLSelectElement>('.osort select')!;
+    sort.value = 'yield';
+    sort.dispatchEvent(new Event('change'));
+    const again = document.getElementById('fut-journal')!.shadowRoot!;
+    expect([...again.querySelectorAll('.olist .oname')].map((x) => x.textContent)).toEqual(['Covo dei pirati', 'Incontro alieno']);
+    expect(again.querySelector<HTMLSelectElement>('.osort select')!.value).toBe('yield');
+    closeJournal(document);
+  });
+});

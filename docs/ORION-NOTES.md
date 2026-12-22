@@ -64,8 +64,10 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   Non dice quanto litio è stato pagato né il tipo di anomalia (**verificato**, rapporto su s284-it, 2026-12-01).
 - Future salva i rapporti per id del messaggio (`orion.archive.rewards`), qualunque sia il modo del riscatto (litio
   o materia oscura): da lì vengono risorse e navi, su ogni dispositivo che apre la posta. Il clic su «Riscatta» resta
-  solo una nota (`note`) con litio pagato e ondate, accoppiata al rapporto più vicino entro 15 minuti (ipotesi: il
-  rapporto arriva al momento del riscatto). Le raccolte scritte prima dei rapporti contano come erano.
+  solo una nota (`note`) con litio pagato e ondate. Il rapporto arriva quando le ricompense raggiungono il pianeta:
+  28-32 minuti dopo il riscatto su s284-it, 22-25 su s277-it (**verificato**, backup di Nicola, 2026-12-22, issue 426).
+  Ogni rapporto prende la nota più vecchia non usata della sua anomalia fatta prima di lui, fino a 6 ore prima. Le
+  raccolte scritte prima dei rapporti contano come erano.
 - Battaglie: un rapporto di combattimento con luogo `anomaly` conta anche dove l'anomalia non è mai stata vista.
 - Detriti riciclati all'anomalia: non ancora (serve un rapporto di riciclaggio fatto lì).
 
@@ -77,6 +79,14 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   (**community**, in contrasto). Future stima le altre ricompense come (budget − risorse) × 0,75, con il
   budget dal moltiplicatore imparato; l'archivio conta le navi ricevute al loro costo di costruzione, così
   le due cose si possono confrontare.
+- Confronto sui riscatti veri (backup di Nicola, 2026-12-22): navi ricevute al costo di costruzione / (budget −
+  risorse) = 0,70 (Incontro pirata medio), 0,76 (Misteriosa nebulosa stellare), 0,67 (s277-it): la regola dello 0,75
+  regge. La Missione Caos invece paga circa il doppio del budget imparato dalle offerte (5 riscatti su 7 a 45-46 MSU
+  per litio contro 22,2 imparato): già le sole risorse superano l'offerta.
+- Da qui (1.35.6): con almeno 3 riscatti di un tipo, le sue schede con ricompense non di sole risorse valgono il
+  riscatto tipico (la mediana, MSU per litio prima del bonus delle ondate), non la stima dall'offerta; le schede di sole
+  risorse restano esatte. Il massimo teorico prende per ogni tipo il più alto tra offerte e riscatti veri. Sul backup di
+  Nicola i tipi di sole risorse pagano come l'offerta entro il 2%; la Missione Caos alza il massimo da ×47,6 a ×53,7.
 
 ## Consegne
 

@@ -4,7 +4,7 @@
  */
 import { icon } from '../../core/icons';
 import { helpButton } from '../../core/tour';
-import { CHART_COLORS, OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
+import { CHART_COLORS, MIX_COLORS, OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
@@ -83,7 +83,6 @@ export function openJournal(o: JournalOptions): void {
   let focus: number | null = null;
   /** Expeditions: the «In depth» page (rarity by outcome) in place of the statement. */
   let deep = false;
-  const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
   const svg = (html: string) => {
     const span = h('span', 'gi');
     span.innerHTML = html;
@@ -360,6 +359,7 @@ export function openJournal(o: JournalOptions): void {
     const chart = h('div', `chart${buckets.length > 14 ? ' dense' : ''}`);
     chart.style.setProperty('--n', String(buckets.length));
     const max = Math.max(1, ...buckets.map((b) => { const m = valueMix(b.stats); return m.metal + m.crystal + m.deuterium + m.ships; }));
+    const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t('exp.lost'));
     for (const b of buckets) {
       const m = valueMix(b.stats);
       const tot = m.metal + m.crystal + m.deuterium + m.ships;
@@ -367,8 +367,8 @@ export function openJournal(o: JournalOptions): void {
       col.type = 'button';
       col.title = `${label(b, false)} · ${b.stats.count.toLocaleString(locale)} ${t('exp.heroCount')} · ${sign(b.stats.netMsu)} MSU`;
       col.setAttribute('aria-pressed', String(focus === b.start));
-      // Net, as in the table below; the column's height is what was found.
-      if (buckets.length <= 14) col.append(h('span', 'tot', b.stats.count ? sign(b.stats.netMsu) : ''));
+      // Net, as in the table below; the column's height is what was found, the ships lost go below the line.
+      if (buckets.length <= 14) col.append(h('span', `tot${b.stats.netMsu < 0 ? ' neg' : ''}`, b.stats.count ? sign(b.stats.netMsu) : ''));
       const stack = h('span', 'stack');
       stack.style.height = `${Math.round((tot / max) * 100)}%`;
       for (const k of ['metal', 'crystal', 'deuterium', 'ships'] as const) {
@@ -380,7 +380,7 @@ export function openJournal(o: JournalOptions): void {
       }
       const area = h('span', 'area');
       area.append(stack);
-      col.append(area, h('span', 'lbl', label(b, true)));
+      col.append(area, ...losses(msu(b.stats.lostValue)), h('span', 'lbl', label(b, true)));
       col.addEventListener('click', () => {
         focus = focus === b.start ? null : b.start;
         draw();
@@ -388,6 +388,7 @@ export function openJournal(o: JournalOptions): void {
       chart.append(col);
     }
     chartCard.append(chart);
+    if (losses.legend) chartCard.append(losses.legend);
     out.push(chartCard);
 
     // Outcomes and ships: of the column picked, or of the whole period.
@@ -575,6 +576,7 @@ export function openJournal(o: JournalOptions): void {
     const chart = h('div', `chart${buckets.length > 14 ? ' dense' : ''}`);
     chart.style.setProperty('--n', String(buckets.length));
     const max = Math.max(1, ...buckets.map((b) => msu(b.stats.res)));
+    const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t('exp.raidLost'));
     for (const b of buckets) {
       const tot = msu(b.stats.res);
       const busy = b.stats.count || tot;
@@ -582,7 +584,7 @@ export function openJournal(o: JournalOptions): void {
       col.type = 'button';
       col.title = `${label(b.start, false)} · ${b.stats.count.toLocaleString(locale)} ${t('exp.raidHeroCount')} · ${sign(b.stats.netMsu)} MSU`;
       col.setAttribute('aria-pressed', String(focus === b.start));
-      if (buckets.length <= 14) col.append(h('span', 'tot', busy ? sign(b.stats.netMsu) : ''));
+      if (buckets.length <= 14) col.append(h('span', `tot${b.stats.netMsu < 0 ? ' neg' : ''}`, busy ? sign(b.stats.netMsu) : ''));
       const stack = h('span', 'stack');
       stack.style.height = `${Math.round((tot / max) * 100)}%`;
       const m = { metal: b.stats.res.metal, crystal: b.stats.res.crystal * 1.5, deuterium: b.stats.res.deuterium * 3 };
@@ -595,7 +597,7 @@ export function openJournal(o: JournalOptions): void {
       }
       const area = h('span', 'area');
       area.append(stack);
-      col.append(area, h('span', 'lbl', label(b.start, true)));
+      col.append(area, ...losses(msu(b.stats.lostValue)), h('span', 'lbl', label(b.start, true)));
       col.addEventListener('click', () => {
         focus = focus === b.start ? null : b.start;
         draw();
@@ -603,6 +605,7 @@ export function openJournal(o: JournalOptions): void {
       chart.append(col);
     }
     chartCard.append(chart);
+    if (losses.legend) chartCard.append(losses.legend);
     out.push(chartCard);
 
     // Targets and losses: of the column picked, or of the whole period.
@@ -828,16 +831,10 @@ export function openJournal(o: JournalOptions): void {
       parts.push(...raidView(entries));
     } else {
       const kpis = h('div', 'kpis');
-      const kpi = (label: string, value: string, cls = '', detail?: HTMLElement) => {
+      const kpi = (label: string, value: string, cls = '') => {
         const box = h('div', 'kpi');
         box.append(h('span', 'label', label), h('span', `value ${cls}`, value));
-        if (detail) box.append(detail);
         kpis.append(box);
-      };
-      const triple = (r: { metal: number; crystal: number; deuterium: number }) => {
-        const d = h('div', 'detail');
-        d.append(h('span', 'm', fmt(r.metal)), h('span', 'c', fmt(r.crystal)), h('span', 'd', fmt(r.deuterium)));
-        return d;
       };
       if (isDisc) {
         kpi(t('exp.kind.discovery'), s.discoveries.toLocaleString(locale));
@@ -995,4 +992,37 @@ export function openJournal(o: JournalOptions): void {
   };
   doc.addEventListener('keydown', keyHandler, true);
   draw();
+}
+
+/**
+ * The part of a day chart below the line: what was lost (ships, units), in its own colour and with a legend,
+ * so a day at a loss never looks like a gain. Nothing below the line when nothing was lost in the period.
+ * The bar for one column, from its loss in MSU.
+ */
+/** The column's part below the line, and the key to it (null without losses), to go under the chart. */
+type Losses = ((msu: number) => HTMLElement[]) & { legend: HTMLElement | null };
+function lossScale(chart: HTMLElement, lost: number[], maxUp: number, word: string): Losses {
+  const maxDown = Math.max(0, ...lost);
+  if (!maxDown) return Object.assign(() => [], { legend: null });
+  // One scale for both sides, so a loss reads as large as it was; only losses: a strip above for the totals.
+  const up = maxUp > 0 ? maxUp / (maxUp + maxDown) : 0.15;
+  chart.classList.add('signed');
+  chart.style.setProperty('--up', up.toFixed(3));
+  chart.style.setProperty('--down', (1 - up).toFixed(3));
+  const legend = document.createElement('div');
+  legend.className = 'chart-legend';
+  const sw = document.createElement('i');
+  sw.style.background = CHART_COLORS.down;
+  legend.append(sw, `${word} (MSU)`);
+  // Under the bars: a key to them, not a subtitle.
+  return Object.assign((value: number) => {
+    const box = document.createElement('span');
+    box.className = 'loss';
+    if (value > 0) {
+      const bar = document.createElement('i');
+      bar.style.height = `max(2px, ${Math.round((value / maxDown) * 100)}%)`;
+      box.append(bar);
+    }
+    return [box];
+  }, { legend });
 }

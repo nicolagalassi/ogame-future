@@ -16,6 +16,8 @@ export const RES_PATHS = {
   food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
   // Dark matter: a dark core inside a faint halo.
   darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
+  // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
+  lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>',
 } as const;
 
 export type ResKey = keyof typeof RES_PATHS;

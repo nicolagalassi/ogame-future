@@ -110,7 +110,17 @@ describe('spy panel in the inbox', () => {
     acts.querySelector<HTMLButtonElement>('.fut-sp-more')!.click();
     expect(Array.from(document.querySelectorAll('.fut-sp-wgrid b')).map((x) => x.textContent)).toEqual(['500k', '250k', '125k', '62,5k', '31,3k', '15,6k']);
     const counts = Array.from(document.querySelectorAll<HTMLAnchorElement>('.fut-sp-wgrid a.cnt'));
-    expect(counts.map((a) => a.textContent)).toEqual(['20', '10', '5', '3', '2', '1', '100', '50', '25', '13', '7', '4']);
+    // Large cargo, small cargo and Pathfinder (Nicola, 2026-12-22), at their base load without the fleet page's data.
+    expect(counts.map((a) => a.textContent)).toEqual(['20', '10', '5', '3', '2', '1', '100', '50', '25', '13', '7', '4', '50', '25', '13', '7', '4', '2']);
+    expect(counts[12]!.getAttribute('href')).toContain('&am219=50');
+    // The age's clock time: on the age (hover, a tap on a phone) and in the opened row.
+    // And 15 minutes later, when the planet's activity is back to 15 (Nicola, 2026-12-22): the report at 1 s, so 15:01 later.
+    const spied = /^Spiato alle \d\d:(\d\d):01 · \+15 min alle \d\d:(\d\d):01 \(1 min fa\)$/;
+    expect(panel.querySelectorAll('.fut-sp-list .fut-sp-row > .fut-sp-c')[1]!.getAttribute('title')).toMatch(spied);
+    // In the opened row the later time only, on one line with the rest.
+    expect(document.querySelector('.fut-sp-wres .when')!.textContent).toMatch(/^\+15 min alle \d\d:\d\d:01$/);
+    const [, m0, m15] = panel.querySelectorAll('.fut-sp-list .fut-sp-row > .fut-sp-c')[1]!.getAttribute('title')!.match(spied)!;
+    expect((Number(m15) - Number(m0) + 60) % 60).toBe(15);
     expect(counts[1]!.getAttribute('href')).toBe('/game/index.php?page=ingame&component=fleetdispatch&galaxy=1&system=476&position=11&type=1&mission=1&am203=10');
     expect(counts[6]!.getAttribute('href')).toContain('&am202=100');
     // Columns move: the name goes first.

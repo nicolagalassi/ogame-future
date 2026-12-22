@@ -13,6 +13,7 @@ import { formatUnits } from '../../core/format';
 import { FLAGS, type Flag, type Marks } from '../../engines/marks';
 import { addSources, SOURCES, type Source, type SourceTotals } from '../../engines/expeditions';
 import { markIcon } from '../marks/picker';
+import { el } from '../../core/dom';
 
 export const DOCK_ID = 'fut-dock';
 
@@ -110,13 +111,6 @@ const CSS = `
 #${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
-
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const n = doc.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
 
 export function renderDock(o: DockOptions): void {
   const { doc, t } = o;

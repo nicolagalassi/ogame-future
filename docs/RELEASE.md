@@ -6,14 +6,14 @@ Per un bug che blocca il gioco si può saltare la parte delle prove a mano, ma n
 
 ## 1. Decisioni prima del merge (Nicola)
 
-- [ ] **Il via libera.** Main è congelato dalla 1.19.5 (`docs/PUBLISHING.md`, «Main congelato»): si unisce dopo la
+- [ ] **Il via libera.** Main è congelato dalla richiesta sul forum (`docs/PUBLISHING.md`, «Main congelato»): si unisce dopo la
       risposta dei ToolDev, oppure prima, per un bug grave, avvisando nel thread.
 - [ ] **Cosa vedono di nuovo i ToolDev.** Nella richiesta sul forum c'è scritto «Any bug fixes will be made on a separate
       branch». Su `fixes` però ci sono anche funzioni nuove (vedi le note di rilascio sotto). Prima di unire, nel thread va
       scritto l'elenco delle novità. Va chiesta l'approvazione per l'**area grigia nata dopo la 1.19.5**: in galassia, il
       clic sul valore del campo detriti preme il «Ricicla» del gioco senza aprire la sua scheda (`src/modules/galaxy/index.ts`,
       regola 18 in `docs/OGLIGHT-RULES.md`). Per trovare altre aree grigie: `git grep -n "GRAY AREA" origin/main origin/fixes -- src`.
-- [ ] **Il tetto di `dist`** (1 800 000 byte dal 2026-12-21; `npm run check` lo misura). Il limite esterno vero è Greasy Fork: 2 MB, e lì
+- [ ] **Il tetto di `dist`** (1 900 000 byte, `scripts/constraints.json`; `npm run check` lo misura). Il limite esterno vero è Greasy Fork: 2 MB, e lì
       non si può minificare per starci. Dalla 1.21.7 i commenti di design del CSS escono dallo script (Nicola, 2026-12-11):
       alla 1.22.0 lo script pesa 1 667 109 byte.
 
@@ -88,6 +88,46 @@ la console non ha righe `[Future]`.
 - [ ] Chrome Web Store: versione nuova a mano, con lo zip del run e le note in inglese qui sotto.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
+
+## Note di rilascio: dalla 1.30.1 alla 1.35.11
+
+### Italiano
+
+**Sincronizzazione tra i tuoi dispositivi (nuova)**
+- Spedizioni, Orion, segni, piani e impostazioni uguali su PC e telefono. È spenta finché non crei un codice in
+  Impostazioni › Sincronizza. I dati partono cifrati dal dispositivo e il server di Future non può leggerli.
+- Scegli quali universi sincronizzare; «Elimina dal server» cancella tutto subito.
+- Impostazioni › Dati: elimina da questo dispositivo i dati degli universi che non giochi più.
+
+**Orion**
+- Schede ridisegnate: un cartellino colorato dice quanto rende l'anomalia per litio, con un giudizio in una parola, le
+  ore di produzione che costa e se puoi lanciarla. Le schede non sono più lunghe di quelle del gioco.
+- «Classifica» nello scanner: tutte le offerte in poche righe, con la barra del valore per cui ordini.
+- Il litio libero è grande in cima; sotto, quanto tenerne per le anomalie in corso, ognuna da contare o escludere.
+- Dopo 3 riscatti di un tipo, le schede con navi valgono quello che hai ricevuto davvero.
+- Missioni: una barra con le ondate combattute e quella in arrivo.
+- Diario Orion: bilancio a colori, resa per tipo di anomalia, schede leggibili sul telefono. Il litio pagato per
+  riscattare torna nel conto, anche per i riscatti passati.
+
+**Diario e posta**
+- Esiti delle spedizioni colorati per significato; nel grafico le navi perse stanno sotto la linea.
+- Scheda «Future» nella posta con le novità di ogni versione.
+- Tabella spiate: le razzie successive contano i Pathfinder; ora esatta dello spionaggio e quando il pianeta torna a 15.
+
+**Altro**
+- Future compare subito con i dati salvati, senza aspettare le risposte del gioco.
+- Sul telefono un tocco su una cifra di Future ne mostra la spiegazione.
+- Telefono: la domanda sulla velocità del fleetsave torna sopra la barra in basso.
+
+### English (stores)
+
+```text
+Sync between your devices (new): expeditions, Orion, marks, plans and settings the same on PC and phone. Off until you make a code in Settings › Sync. Data is encrypted on your device before it leaves; Future's server cannot read it. Choose which universes to sync; "Delete from the server" removes everything at once.
+Orion: redesigned cards with a coloured tag (value per lithium, a one-word verdict, hours of production it costs, whether you can launch it), no longer than the game's; a "Ranking" button in the scanner with every offer in a few rows, its bar showing the figure you sort by; free lithium on top, with what to hold back for the anomalies under way; after 3 claims of a type, cards with ships are worth what you really received; a bar with the waves fought.
+Orion journal: a coloured balance, the yield of each anomaly type, readable cards on a phone; the lithium paid to claim is counted again, past claims included.
+Journal and inbox: expedition outcomes coloured by meaning; ships lost drawn below the line; a "Future" tab with what is new in each version; the spy table counts Pathfinders for the next raids and shows the exact time of a report.
+Other: Future shows up at once with the data it kept, without waiting for the game's answers; on a phone a tap on one of Future's figures explains it; delete the data of universes you no longer play from Settings › Data.
+```
 
 ## Note di rilascio: dalla 1.19.5 alla 1.30.1
 

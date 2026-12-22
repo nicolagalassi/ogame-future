@@ -20,16 +20,16 @@ import { resIconSvg } from '../../core/res-icons';
 import { icon } from '../../core/icons';
 import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
-import { shipIcon } from '../../data/ship-icons';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, budgetOf, maxRatio, MAX_WAVES, paidRates, waveBonus, byRank, splitCount, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel } from '../../data/orion-rarity';
+import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type Grade, type GradeModel, type Offers, type RarityModel } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
+import { el as h } from '../../core/dom';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -47,168 +47,216 @@ const STYLE_ID = 'fut-orion-style';
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
 const CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
-.fut-or, .fut-or-box, .fut-or-m, .fut-or-c, .fut-or-d, .fut-or-li, .fut-or-val, .fut-or-x, .fut-or-cap, .fut-or-sim, .fut-or-best, .fut-or-line, .fut-or-dot, .fut-or-sw, .fut-or-head, .fut-or-kline, .fut-or-rows, .fut-or-row, .fut-or-warn, .fut-or-card, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} }
-.fut-or-card, .fut-or-sort { ${PAGE_TOKENS} --tile: ${tint('tile', 9)}; }
-.fut-or, .fut-or-box {
-  ${PAGE_TOKENS} --line: ${tint('tile', 14)};
-  --tile: ${tint('tile', 9)};
-  box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left;
-}
-.fut-or { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; margin: 8px 0 4px; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('veil', 72)}; }
+.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint('tile', 10)}; --line: ${tint('tile', 14)}; }
+.fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
+.fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
+/* The figures in the display face (DESIGN: Printed Once): big, condensed, the ink of the page. */
+.fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
+  font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
+/* The verdict's colours (a tag, a board row): the grades' S gold, A green, B blue, C grey; free is gold. */
+.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-good { --t: var(--ok); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
+.fut-or-t-poor { --t: var(--mute); }
+.fut-or-t-none { --t: var(--dim); }
+/* Tinted, not filled: a dark ground veiled in the verdict's colour, a fine ring, the figure in the colour itself.
+   Light ink on dark stays crisp at small sizes (dark ink on a bright fill looked grainy, Nicola 2026-12-22). */
+.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
+.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+
+/* ---------- the tag, in the card's title row ---------- */
+.fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
+.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
+/* Under the name, from the same edge, never broken: where it does not fit, the tag gives way (fitTitles). */
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { padding-left: 10px; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { justify-content: flex-start; margin-left: 0; white-space: nowrap; }
+.fut-or-snug .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; }
+.fut-or-snugger .fut-or-pips small { display: none; }
+/* The game's title casts a text shadow on everything in it: off in the tag, or its figures blur. */
+.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
+.fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
+/* The tag's hole: a price tag on the card. */
+.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
+.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
+.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
+.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
+.fut-or-tag .fut-or-val small { color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+.fut-or-pay lithium-icon { flex: none; }
+/* On a phone the game's page is drawn scaled down: the unit goes (it is in the tap bubble), the word grows. */
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
+.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
+/* The rarity beside the tag: four gems, as many filled as the type is rare, in the game's rarity colours. */
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-gems { display: inline-flex; gap: 4px; }
+.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
+.fut-or-pips i.on { background: currentColor; opacity: 1; }
+.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
+${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
+/* A mission's waves, a bar under the rarity and the tag, as wide as the two, however many they are: fought light, the one on its way
+   in the pawn's colour (it is the one to act on). The padding is room for the pointer. */
+.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
+.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint('tile', 30)}; }
+.fut-or-waves i.done { background: var(--mute); }
+.fut-or-waves i.now { background: var(--accent); }
+.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-rar.fut-or-rank.none { color: var(--dim); }
+
+/* ---------- the figures, in the rewards row ---------- */
+.scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
+.fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+/* The game's rewards keep their width: squeezed, its figures ran over each other (Nicola, 2026-12-22). */
+.scannerResultCard.fut-or-card .scannerResultRewardsList, .anomalyMission.fut-or-card .possibleRewardsCell { flex-shrink: 0; }
+/* No room on one line: the tick alone says «You can launch it», a short-paid one only «2/6»; the words stay for
+   screen readers and in the tooltip. */
+.fut-or-go .fut-or-goshort { display: none; }
+.fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
+.fut-or-tight .fut-or-go { padding-left: 0; }
+/* Still no room: the total over its hourly figure, figures and units each in a column, in the row's height. */
+.fut-or-tighter .fut-or-total { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 3px; align-items: baseline; padding: 0 8px; line-height: 11px; min-height: 0; margin-block: -3px; font-size: 11px; }
+.fut-or-tighter .fut-or-total b { font-size: 11px; justify-self: end; }
+.fut-or-tighter .fut-or-hour > b { grid-column: 2; }
+.fut-or-tighter .fut-or-total .fut-or-sep { display: none; }
+.fut-or-tighter .fut-or-tot, .fut-or-tighter .fut-or-hour { display: contents; }
+.fut-or-tighter .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
+.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
+.fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
+.fut-or-hour { display: inline-flex; align-items: center; gap: 3px; }
+.fut-or-hour.fut-or-rank { margin: 0 -5px 0 -2px; padding: 0 5px 0 4px; border-radius: calc(9px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
+.fut-or-pill.fut-or-cargo svg { color: var(--mute); }
+.fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
+.fut-or-go { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--mute); white-space: nowrap; }
+.fut-or-go b { font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); font-size: 15px; color: var(--hi); }
+.fut-or-go strong { color: var(--hi); font-weight: 700; }
+.fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
+.fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
+.fut-or-go.short strong { color: var(--warn); }
+/* The game's briefing on one line; the whole text in its tooltip (and the tap bubble). */
+html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden !important; }
+/* Data hidden (the eye): the cards as the game draws them. */
+html[data-fut-or-hidden] .fut-or-x { display: none !important; }
+
+/* ---------- the lithium box ---------- */
+.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-head { display: flex; align-items: center; gap: 10px; }
+.fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
+.fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
+.fut-or-free.neg b { color: var(--neg); }
+.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
+.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fut-or-tank i { display: block; height: 100%; }
+.fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
+.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
+  transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
+.fut-or-fold { width: 26px; padding: 0; }
+.fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
+@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
+.fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
+.fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
+.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
+.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
+.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } }
+.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
+.fut-or-k svg { margin-right: 4px; color: var(--dim); }
+.fut-or-k .fut-or-ring { margin-right: 5px; }
+.fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
+.fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint('tile', 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
+.fut-or-box.folded .fut-or-free b { font-size: 20px; }
+/* The ranking board: one row per offer, the bar in the verdict's colour; a click shows its card. */
+.fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
+.fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
+.fut-or-brow:first-child .rk { color: var(--accent); }
+.fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar i[hidden] { display: none; }
+.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
+.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
+/* Ordered by something else: MSU per lithium stays readable at the bar's end. */
+.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
+.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+/* «27,5M/h» is longer than «×31»: the shortest fill still holds it. */
+.fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow .bar.none b { color: var(--mute); }
+/* The rewards in short stay in their column: what does not fit is cut, the whole list in the row's tooltip. */
+.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.fut-or-brow .rw small { display: none; }
+.fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
+
+.fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
+.fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
+.fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
+/* Small reward chips (board, missions total): symbol and amount, in the resource's colour. */
 .fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
-/* The other kinds, in the inbox summaries' colours (messages/style.ts): artifacts gold, lifeform pink. */
 .fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
-.fut-or-val { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 96px; padding-left: 10px; border-left: 1px solid var(--line); white-space: nowrap; }
-.fut-or-val b { font-size: 15px; line-height: 18px; color: var(--accent); }
-.fut-or-val small { font-size: 11px; color: var(--mute); }
-.fut-or-val.free b { color: var(--ok); }
-.fut-or-val small.fut-or-risk { color: var(--warn); }
-.fut-or-x { color: var(--d); }
-.fut-or-cap { flex-basis: 100%; color: var(--mute); font-size: 11px; }
-.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
-.fut-or-best { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
-.fut-or-best .fut-or-val b { color: var(--accent); }
-.fut-or-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-line b { color: var(--hi); font-weight: 700; }
-.fut-or-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
-/* The text after the dot keeps to its line: on a phone the dot no longer stands alone above it. */
-.fut-or-dot + span { flex: 1 1 200px; min-width: 0; }
-.fut-or-line.short .fut-or-dot { background: var(--warn); }
-.fut-or-line.short { color: var(--warn); }
-.fut-or-line .fut-or-dim { color: var(--mute); }
-.fut-or-sw { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-sw { position: relative; }
-.fut-or-row .fut-or-sw::before { content: ""; position: absolute; inset: -8px -6px; }
+.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
+.fut-or-chip.neg { color: var(--neg); }
+.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip svg { flex: none; }
+.fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
+/* The anomalies held back for (scanner): the lithium's own detail, right under its figures. One tile each, two a
+   line, built like the board's rows; the whole tile is the switch. */
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
+.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-row .n .over { color: var(--warn); }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
+.fut-or-row .v.partial { color: var(--warn); }
+.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint('tile', 12)}; }
+.fut-or-row.off .n { color: var(--mute); }
+.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
+.fut-or-row.off .v svg { opacity: 0.5; }
+.fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
 .fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
 .fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-or-sw[aria-checked="true"] i { background: var(--accent); }
 .fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
 .fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover span { color: var(--hi); } .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
-.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); }
-.fut-or-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
-.fut-or-head > b { font-size: 12px; color: var(--hi); }
-.fut-or-head > span { color: var(--mute); }
-.fut-or-head > span.warn { color: var(--warn); }
-/* Data hidden (the eye): the box down to its head line, the free lithium kept in it, and the figures on the cards
-   gone, the cards as the game draws them (Nicola: they filled the page when he only wanted the missions). */
-html[data-fut-or-hidden] .fut-or.fut-or-compact { display: none !important; }
-.fut-or-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.fut-or-tools .fut-or-sort { margin-left: 0; }
-.fut-or-head > .fut-or-free { color: var(--hi); font-weight: 700; }
-.fut-or-head > .fut-or-free.neg { color: var(--neg); }
-.fut-or-fold { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 1px solid ${tint('tile', 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); cursor: pointer; }
-.fut-or-fold[aria-pressed="true"] { color: var(--mute); }
-.fut-or-box.folded .fut-or-head { margin-bottom: 0; }
-@media (hover: hover) and (pointer: fine) { .fut-or-fold:hover { border-color: ${tint('tile', 55)}; } }
-.fut-or-fold { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 140ms ease; }
-.fut-or-fold:active { transform: scale(0.96); }
-.fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-or-fold { width: 40px; height: 40px; } }
-/* The lithium in one line: the figures before their muted words, dots between them; the free lithium leads.
-   As the cards' facts: every item after a dot of a fixed width, the strip of the first one cut off, so a wrapped
-   line never starts with a dot. */
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; margin-left: -17px; clip-path: inset(-4px -100vw -4px 17px); color: var(--mute); }
-.fut-or-k::before { content: "·"; display: inline-block; width: 17px; text-align: center; color: var(--dim); }
-.fut-or-k b { color: var(--hi); font-weight: 400; }
-.fut-or-k.main b, .fut-or-k.ok b, .fut-or-k.warn b { font-weight: 700; }
-.fut-or-k.main b { font-size: 16px; line-height: 20px; }
-.fut-or-k.neg b { color: var(--neg); } .fut-or-k.ok b { color: var(--ok); } .fut-or-k.warn b { color: var(--warn); }
-.fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 6)}; }
-.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-row .n small { margin-left: 6px; color: var(--mute); }
-.fut-or-row .n .tag { margin-left: 8px; padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint('tile', 12)}; color: var(--mute); font-style: normal; font-size: 11px; }
-.fut-or-row .v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--hi); font-weight: 700; }
-.fut-or-row .v.partial { color: var(--warn); }
-/* Left out of the lithium plan: no longer held back, so quieter, its lithium struck through; the switch stays bright. */
-.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint('tile', 12)}; }
-.fut-or-row.off .n { color: var(--mute); }
-.fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
-.fut-or-row.off .e { color: var(--dim); }
-.fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
-/* The order of the cards: the player's pick, on the right of the lithium head. */
-.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
-.fut-or-sort select { height: 22px; padding: 0 6px; border: 1px solid ${tint('tile', 30)}; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--hi); font: inherit; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { border-color: ${tint('tile', 55)}; } }
-.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* A card, compact (many missions at a glance): value and facts on one line, the mission's rewards in chips under it. */
-.fut-or.fut-or-compact { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
-.fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
-.fut-or-compact .fut-or-val { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; min-width: 0; padding: 0; border: 0; }
-.fut-or-compact .fut-or-val b { font-size: 18px; line-height: 22px; }
-/* The theoretical best beside the ×, quieter: what it is read against. */
-.fut-or-val .fut-or-max { font-size: 13px; color: var(--mute); }
-.fut-or-compact .fut-or-val small { font-size: 11px; }
-/* The other figures as badges (Nicola, 2026-12-21): each whole, its value in bold, so a wrapped line reads as well
-   as the first. The hour of mission in blue; the figure the cards are ordered by framed in gold. */
-.fut-or-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); }
-.fut-or-facts > span { padding: 1px 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); line-height: 18px; white-space: nowrap; }
-.fut-or-facts b { color: var(--hi); }
-.fut-or-facts > .fut-or-hour { background: ${tint('link', 16)}; }
-.fut-or-facts > .fut-or-hour b { color: var(--link); }
-.fut-or-facts > .fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
-.fut-or-facts > .fut-or-rank.none { box-shadow: none; color: var(--dim); }
-/* The grade, a coloured letter in its own square: S gold, A green, B blue, C grey; while learning, how many seen. */
-.fut-or-g { --g: var(--mute); display: inline-flex; align-items: center; justify-content: center; align-self: center; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box;
-  border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--g) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 55%, transparent);
-  color: var(--g); font: 700 14px/1 Verdana, Arial, sans-serif; }
-.fut-or-g-S { --g: var(--accent); } .fut-or-g-A { --g: var(--ok); } .fut-or-g-B { --g: var(--link); }
-.fut-or-g.learn { --g: var(--dim); font-size: 10px; font-weight: 400; }
-/* The rarity closes the value's line, on the right: four pips, as many filled as the type is rare, in the colour
-   of its level (grey, blue, purple as the game's rarities, gold above them); the odds in the tooltip. */
-.fut-or-top > .fut-or-rar { margin-left: auto; color: var(--mute); white-space: nowrap; }
-.fut-or-top > .fut-or-rank { font-weight: 700; }
-.fut-or-top > .fut-or-rank.none { color: var(--dim); font-weight: 400; }
-.fut-or-top > .fut-or-pips { display: inline-flex; align-items: center; gap: 6px; align-self: center; height: 20px; padding: 0 2px; }
-.fut-or-pips i { width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.4; }
-.fut-or-pips i.on { background: currentColor; opacity: 1; }
-${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
-/* A card's value line in three columns (issue 344): the facts wrap fact by fact between the value and the rarity,
-   which stays on the value's line however long they are. Narrow: the facts go under the value. */
-.fut-or-compact > .fut-or-top { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "g val facts rar"; align-items: center; column-gap: 10px; }
-.fut-or-compact > .fut-or-top > .fut-or-g { grid-area: g; }
-.fut-or-compact > .fut-or-top > .fut-or-val { grid-area: val; }
-.fut-or-compact > .fut-or-top > .fut-or-facts { grid-area: facts; }
-.fut-or-compact > .fut-or-top > .fut-or-rar { grid-area: rar; justify-self: end; }
-@media (max-width: 640px) { .fut-or-compact > .fut-or-top { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "g val rar" "facts facts facts"; } }
-/* A mission: under the value, two rows with their label in a narrow column (the whole mission, then now). */
-.fut-or-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 4px 10px; padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-lbl { color: var(--mute); font-size: 11px; line-height: 20px; }
-/* Each wrapped line of a row is 20px high, so the label sits on the first one however many there are. */
-.fut-or-grid > .fut-or-chips, .fut-or-grid > .fut-or-now { align-items: center; }
-.fut-or-grid .fut-or-chip, .fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { min-height: 20px; }
-.fut-or-grid .fut-or-now > b, .fut-or-grid .fut-or-now > .fut-or-dim { display: inline-flex; align-items: center; }
-.fut-or-grid > .fut-or-line.fut-or-now { grid-column: auto; padding-top: 0; border-top: 0; gap: 4px 10px; }
-.fut-or-now > b { color: var(--hi); }
-.fut-or-chip.fut-or-ship { gap: 4px; color: var(--hi); }
-.fut-or-pic { width: 16px; height: 16px; border-radius: calc(3px * var(--fut-t-round, 1)); object-fit: cover; flex: none; align-self: center; }
-.fut-or-pic-none { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); background: var(--tile); }
-.fut-or-chip small { margin-left: 2px; }
-.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -12px; clip-path: inset(-4px -100vw -4px 12px); }
-/* The gap before each chip is its own margin, cut off at the start of a line (as the facts' dots): so the cost's
-   divider, drawn in that gap, never starts a wrapped line. */
-.fut-or-chips > * { margin-left: 12px; }
-.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
-.fut-or-chip.neg { color: var(--neg); }
-.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
-.fut-or-chip svg { flex: none; }
-.fut-or-chip small { font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-chip.fut-or-li.neg { position: relative; }
-.fut-or-chip.fut-or-li.neg::before { content: ""; position: absolute; left: -7px; top: 2px; bottom: 2px; width: 1px; background: ${tint('tile', 25)}; }
-.fut-or-chips .fut-or-dim { color: var(--mute); font-weight: 400; }
-.fut-or-chips .fut-or-wait { margin-left: auto; }
-.fut-or-compact .fut-or-line { padding-top: 6px; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
 /* The missions under way, whole: their sum under the lithium box. */
-.fut-or.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; background: var(--bg); }
-.fut-or-sum .fut-or-cap { flex-basis: auto; color: var(--hi); font-weight: 700; font-size: 11px; }
-.fut-or-sum .fut-or-val { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; padding: 0; border: 0; }
-.fut-or-sum .fut-or-val b { font-size: 16px; line-height: 20px; }
-.fut-or-sum .fut-or-top > .fut-or-risk { margin-left: auto; color: var(--warn); }
-.fut-or-sum .fut-or-top > .fut-or-off { color: var(--mute); }
-.fut-or-sum .fut-or-top > .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
+.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
+.fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
+.fut-or-sum .fut-or-val b { font-size: 20px; line-height: 1; color: var(--hi); }
+.fut-or-sum .fut-or-val small { color: var(--mute); }
+.fut-or-sum .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum .fut-or-off { color: var(--mute); }
+.fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
+.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
 /* The game's figures of a card (level, target, duration, waves, distance, type, cost) as Future's tiles:
    label on top, value under it, one tile per column. CSS only: the game's nodes, links and handlers stay. */
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
@@ -224,14 +272,41 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-top > .fut-or-rar-${k} { color: ${[RARITY_
 .anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: ${themed('glare')}; }
-@media (max-width: 640px) { .fut-or-tools { margin-left: 0; } .fut-or { grid-template-columns: 1fr; } .fut-or-compact .fut-or-val { border-top: 0; padding: 0; } .fut-or-val { align-items: flex-start; padding: 6px 0 0; border-left: 0; border-top: 1px solid var(--line); } .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; } .fut-or-sort { margin-left: 0; } }
+@media (max-width: 640px) {
+  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
+  .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
+  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
+}
 `;
 
-function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = doc.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
+/**
+ * A card's verdict, the colour of its tag: from its grade once the grades are learned (S top … C poor), until then
+ * from its share of the best MSU per lithium seen (Nicola, 2026-12-22: the verdict at a glance, in a word).
+ */
+type Tier = ShareTier | 'free' | 'none';
+const GRADE_TIER: Record<Grade, Tier> = { S: 'top', A: 'good', B: 'fair', C: 'poor' };
+
+/** One offer of the scanner, in short, for the ranking board. */
+interface BoardRow {
+  card: Element;
+  name: string;
+  coords: string;
+  stars: number;
+  mode: string;
+  waves: number;
+  tier: Tier;
+  /** The tag's value (figure and words), drawn again in the row. */
+  value: HTMLElement;
+  /** MSU per lithium, for the bar; null when it has none (free, not valued, no cost). */
+  x: number | null;
+  /** The figure of the order picked (rankMetric); null when the card has none. */
+  metric: number | null;
+  free: boolean;
+  hours: number | null;
+  rewards: Rewards;
+  /** Whether the lithium covers every wave; null where there is no plan. */
+  go: boolean | null;
+  rarity: (typeof RARITY_TIERS)[number] | null;
 }
 
 /** "3h 05m"; over a day "1g 3h". */
@@ -403,15 +478,15 @@ export function watchOrion(o: OrionOptions): void {
 
   // ---------- shared pieces ----------
   /** The player's own switch: count this anomaly in the lithium planning, or leave it out. */
-  const countSwitch = (coords: string) => {
+  const countSwitch = (coords: string, name: string) => {
     const on = !loadIgnored()[coords];
-    const b = h(doc, 'button', 'fut-or-sw');
+    const b = h(doc, 'button', 'fut-or-row fut-or-sw');
     b.type = 'button';
     b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', String(on));
     b.title = t('orion.toggleHint');
     b.append(h(doc, 'i'));
-    b.setAttribute('aria-label', t('orion.countSwitch'));
+    b.setAttribute('aria-label', `${t('orion.countSwitch')}: ${name} [${coords}]`);
     b.dataset.coords = coords;
     b.addEventListener('click', (e) => {
       e.preventDefault();
@@ -452,6 +527,70 @@ export function watchOrion(o: OrionOptions): void {
     if (rest.length) out.push(chip('fut-or-note', null, rest.join(', '), t('orion.notCountedHint')));
     return out;
   };
+  /** The ranking board: the scanner's offers in their order, each in one row (value bar, rewards in short, hours,
+   * whether it can be launched); a click brings its card into view. Nothing here acts on the game. */
+  const boardBox = (rows: BoardRow[]) => {
+    const wrap = h(doc, 'div', 'fut-or-board');
+    // The bar draws the figure of the order picked (#434): MSU per lithium by default, and for the rarity, which
+    // each row already says in words.
+    const by = sortBy();
+    const own = by !== 'lithium' && by !== 'rarity';
+    // A free redemption sorts first with a made-up figure (rankMetric): said in words, no bar.
+    const figure = (r: BoardRow) => (!own ? r.x : r.free && by !== 'hour' ? null : r.metric);
+    const max = Math.max(0, ...rows.map((r) => figure(r) ?? 0));
+    rows.forEach((r, i) => {
+      const row = h(doc, 'button', `fut-or-brow fut-or-t-${r.tier}`);
+      row.type = 'button';
+      row.append(h(doc, 'span', 'rk', String(i + 1)));
+      const n = h(doc, 'span', 'n', r.name);
+      const sub = h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · '));
+      if (r.rarity) sub.append(' · ', h(doc, 'span', `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+      n.append(sub);
+      const bar = h(doc, 'span', 'bar');
+      const fill = h(doc, 'i');
+      const f = figure(r);
+      bar.classList.toggle('hour', by === 'hour');
+      if (own && r.metric === null) bar.classList.add('none');
+      fill.style.width = `${f !== null && max ? Math.max(6, (f / max) * 100) : 0}%`;
+      if (f === null || !max) fill.hidden = true;
+      const perLithium = r.value.querySelector('b')?.textContent ?? '';
+      const main = h(doc, 'b', '', perLithium);
+      if (own) {
+        // Ships, artifacts, experience come by the piece: per 1M lithium, as on the card.
+        const perM = by !== 'hour' && f !== null && f < 1;
+        main.textContent = r.metric === null ? '–' : f === null ? perLithium : by === 'hour' ? t('orion.perHourShort', { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
+        if (perM) main.append(h(doc, 'em', '', '/1M'));
+        if (by !== 'hour' && f !== null) main.prepend(by === 'metal' || by === 'crystal' || by === 'deuterium' ? svg(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+      }
+      bar.append(fill, main);
+      if (by === 'hour' && r.x !== null) bar.append(h(doc, 'small', '', perLithium));
+      const rw = h(doc, 'span', 'rw');
+      rw.append(...rewardChips(r.rewards));
+      const pay = h(doc, 'span', 'pay');
+      if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
+      const go = h(doc, 'span', `go${r.go === false ? ' short' : ''}`);
+      if (r.go !== null) {
+        go.append(icon(doc, r.go ? 'check' : 'warn', 11));
+        go.title = t(r.go ? 'orion.goYes' : 'orion.goNo');
+        go.setAttribute('role', 'img');
+        go.setAttribute('aria-label', go.title);
+      }
+      row.append(n, bar, rw, pay, go);
+      // Every reward in full in the row's tooltip: the column may cut the last ones.
+      const amount = (c: Element) => (c.textContent ?? '').replace(c.querySelector('small')?.textContent ?? '', '');
+      const figures = own ? [`${t(`orion.sort.${by}`)}: ${main.textContent}`, `${t('orion.sort.lithium')}: ${perLithium}`] : [];
+      row.title = [...figures, ...[...rw.children].map((c) => `${(c as HTMLElement).title}: ${amount(c)}`), t('orion.boardGo')].join('\n');
+      row.addEventListener('click', (e) => {
+        e.preventDefault();
+        const still = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        (r.card as HTMLElement).scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+        // Which card it was: a ring that fades (a colour, no movement; WAAPI leaves no class for a redraw to replay).
+        (r.card as HTMLElement).animate?.([{ boxShadow: `0 0 0 2px ${themed('accent')}` }, { boxShadow: '0 0 0 2px transparent' }], { duration: 1200, easing: 'ease-out', delay: still ? 0 : 250 });
+      });
+      wrap.append(row);
+    });
+    return wrap;
+  };
   /** The other rewards (ships…) valued from the type's learned budget: null when they cannot be (type not learned yet). */
   const extraOf = (mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards) =>
     r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
@@ -465,7 +604,41 @@ export function watchOrion(o: OrionOptions): void {
     { card: MISSION_CARD, rewards: '.rewardsCell .rewardLine', after: '.missionActionBar', scanner: false },
   ] as const;
   let rendered: Element[] = [];
+  /** The scanner's offers in their order, for the ranking board in the lithium box. */
+  let board: BoardRow[] = [];
 
+  /**
+   * One line in the rewards row: where Future's figures went under the game's rewards, their shorter form, then the
+   * shortest (Nicola, 2026-12-22). The full form back first, then all the reads, then the writes, for each step.
+   */
+  const fitRows = (groups: HTMLElement[]) => {
+    const under = (p: HTMLElement) => { const prev = p.previousElementSibling as HTMLElement | null; return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2; };
+    for (const p of groups) p.classList.remove('fut-or-tight', 'fut-or-tighter');
+    const wrapped = groups.filter(under);
+    for (const p of wrapped) p.classList.add('fut-or-tight');
+    // Then, on a narrower card, the total over its hourly figure.
+    const still = wrapped.filter(under);
+    for (const p of still) p.classList.add('fut-or-tighter');
+  };
+  /**
+   * A mission's name, level, badges and stars whole beside the tag: where they do not fit, the tag drops its caption,
+   * then the rarity its word (both stay in the tooltips).
+   */
+  const fitTitles = () => {
+    const titles = Array.from(doc.querySelectorAll<HTMLElement>('.missionDetailsTitle.fut-or-titled'));
+    const over = (x: HTMLElement) => Array.from(x.querySelectorAll('.missionNameText, .missionDetailsSubtitle')).some((e) => e.scrollWidth > e.clientWidth);
+    for (const x of titles) x.classList.remove('fut-or-snug', 'fut-or-snugger');
+    const wide = titles.filter(over);
+    for (const x of wide) x.classList.add('fut-or-snug');
+    const still = wide.filter(over);
+    for (const x of still) x.classList.add('fut-or-snugger');
+  };
+  // A window made narrower or wider, or zoomed: fitted again once it settles.
+  let refit = 0;
+  doc.defaultView?.addEventListener('resize', () => {
+    clearTimeout(refit);
+    refit = doc.defaultView!.setTimeout(() => { fitRows(Array.from(doc.querySelectorAll<HTMLElement>('.fut-or-card .fut-or-pills:not(.fut-or-now)'))); fitTitles(); }, 200);
+  });
   const renderKind = (kind: (typeof KINDS)[number], l: Lithium | null, records: LedgerRecord[]): Element[] => {
     const perHour = l?.perHour ?? 0;
     // Each mission type's k (MSU per lithium before the wave bonus), learned from the scanner cards
@@ -477,10 +650,12 @@ export function watchOrion(o: OrionOptions): void {
       if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
     }
     if (learned) store.set(MULT_KEY, mults);
-    // The best MSU per lithium the types seen can give: the reference each card's × is read against.
-    const best = maxRatio(mults);
-    // What each type really paid per lithium in the waves collected: values the cards with ships only.
+    // What each type really paid per lithium in the claims collected: from TRUST_CLAIMS on it values the cards whose
+    // rewards are not all resources, before what the offers promise (Nicola, 2026-12-22); below, the ships-only ones.
     const rates = paidRates(loadArch(), Date.now());
+    // The best MSU per lithium the types can give, promised or paid: the reference each card's × is read against.
+    const best = maxRatio(trustedMults(mults, rates));
+    const bestReal = best ? rates[multKey(best.name, best.mode)] : undefined;
     // Each offer on the scanner counted once, with its MSU per lithium, before its card is drawn: the rarity of its
     // type and its grade among the offers seen are learned from them.
     let offers = store.get<Offers>(OFFERS_KEY, {});
@@ -489,10 +664,11 @@ export function watchOrion(o: OrionOptions): void {
     let grades: GradeModel | null = null;
     const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
+    const boardRows: BoardRow[] = [];
+    const placed: HTMLElement[] = [];
     for (const card of Array.from(doc.querySelectorAll(kind.card))) {
       card.setAttribute('data-fut-or', fingerprint(card, kind.rewards));
-      card.classList.remove('fut-or-best');
-      card.querySelector('.fut-or')?.remove();
+      card.querySelectorAll('.fut-or-x').forEach((n) => n.remove());
       const s = kind.scanner ? readScanCard(card, words) : null;
       const m = kind.scanner ? null : readMissionCard(card, words);
       // The game's own figures (level, target, duration, waves…) drawn in Future's tiles (CSS only).
@@ -503,27 +679,25 @@ export function watchOrion(o: OrionOptions): void {
       const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
       // Rewards that are not resources: their share of the card's budget, at the ship rate (an estimate).
       const waves = s ? s.waves : m?.total ?? 0;
-      const est = extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
+      const typeKey = multKey(data.name, data.mode);
+      // Rewards not all resources and enough claims of this type: what it really paid is its value, not the offers'
+      // estimate. Resources alone are exact on the card.
+      const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : undefined;
+      const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
       const extraMsu = est ? est.extra * SHIP_RATE : 0;
       // What the done waves left on the card (ships at their build cost), for the lithium it costs now.
       const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
       // The possible rewards cannot be valued (ships of a type not learned yet): the whole mission at the
       // MSU per lithium of what is ready.
-      const seen = ready && whole.rewards.other.length && !est ? ready : null;
+      const seen = !real && ready && whole.rewards.other.length && !est ? ready : null;
       // Still nothing (ships only, no budget, no wave done): what this type paid per lithium in your collected waves.
-      const paid = !est && !seen && whole.rewards.other.length ? rates[multKey(data.name, data.mode)] : undefined;
+      const paid = real ?? (!est && !seen && whole.rewards.other.length ? rates[typeKey] : undefined);
       // Not even that: its value is unknown, «×?», not «×0», and it stays out of the grades.
       const blind = !!whole.cost && !est && !seen && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
       const p = seen || paid
         ? profit(whole.cost, { ...noRewards(), metal: seen ? seen.whole : paid!.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour)
         : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
       const combat = isCombat(s ? s.type : m?.kind ?? '', win);
-      // Compact, to read many cards at a glance: the value and what decides it on one line; on a mission its
-      // possible rewards in small chips under it (a scanner card lists them itself, so they are not repeated).
-      const box = h(doc, 'div', 'fut-or fut-or-compact');
-      const top = h(doc, 'div', 'fut-or-top');
-      const val = h(doc, 'div', 'fut-or-val');
-      const facts = h(doc, 'div', 'fut-or-facts');
       if (s && s.coords && s.name) {
         const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...(p.index >= 0 && !blind ? { x: p.index } : {}) }], Date.now());
         if (noted) {
@@ -538,68 +712,89 @@ export function watchOrion(o: OrionOptions): void {
       const by = sortBy();
       const rar = rarity.of(data.name);
       const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
-      if (!whole.cost) val.append(h(doc, 'b', '', m && !msu(whole.rewards) ? '—' : fmt(p.msu)), h(doc, 'small', '', m && !msu(whole.rewards) ? t('orion.waitingShort') : t('orion.msuNoCost')));
-      else if (p.free) {
-        val.classList.add('free');
+      // Everything Future adds to a card is marked: removed together before the next draw. Nothing goes in a strip of
+      // its own: the tag in the title row, the figures in the rewards row, so the list is no longer than the game's
+      // (Nicola, 2026-12-22: on a phone a longer list is unusable).
+      const part = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => h(doc, tag, `fut-or-x ${cls}`, text);
+      // ---------- the tag, in the title row: the value, its verdict, the hours of production that pay it back ----------
+      const g = whole.cost && !blind ? (p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index)) : null;
+      const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
+      const tier: Tier = p.free ? 'free' : g ? GRADE_TIER[g.grade] : share !== null ? shareTier(share) : 'none';
+      const tag = part('span', `fut-or-tag fut-or-t-${tier}`);
+      const val = h(doc, 'span', 'fut-or-val');
+      const tip: string[] = [];
+      if (!whole.cost) {
+        const waiting = !!m && !msu(whole.rewards);
+        val.append(h(doc, 'b', '', waiting ? '—' : `≈${fmt(p.msu)}`), h(doc, 'small', '', waiting ? t('orion.waitingShort') : t('orion.msuNoCost')));
+      } else if (p.free) {
         val.append(h(doc, 'b', '', t('orion.freeWord')), h(doc, 'small', '', t('orion.freeHint')));
       } else if (blind) {
         val.append(h(doc, 'b', '', '×?'), h(doc, 'small', '', t('orion.unitX')));
-        val.title = t('orion.blindHint');
+        tip.push(t('orion.blindHint'));
       } else {
         val.append(h(doc, 'b', '', `×${ratio(p.index)}`));
-        // Not past it: ships counted at their build cost or lithium given back can take a card above the resources' best.
-        if (best && p.index <= best.x) {
-          const x = h(doc, 'span', 'fut-or-max', t('orion.maxShort', { v: ratio(best.x) }));
-          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2]!.toUpperCase()}` : '';
-          x.title = t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(p.index / best.x) });
-          val.append(x);
-        }
-        val.append(h(doc, 'small', '', t('orion.unitX')));
+        const words = h(doc, 'small');
+        if (tier !== 'none') words.append(h(doc, 'span', 'fut-or-word', t(`orion.tier.${tier}`)));
+        words.append(h(doc, 'span', '', t('orion.unitX')));
+        val.append(words);
       }
-      // The grade first: how this offer ranks among the latest seen on the scanner, by MSU per lithium; free is the best.
-      if (whole.cost && !blind) {
-        const g = p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index);
-        const badge = h(doc, 'span', `fut-or-g ${g ? `fut-or-g-${g.grade}` : 'learn'}`, g ? g.grade : `${grades.n}/${LEARN_GRADE}`);
-        badge.title = g ? t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }) : t('orion.gradeLearning', { n: grades.n, of: LEARN_GRADE });
-        top.append(badge);
+      // The grade, once learned: its letter at the start of the tag.
+      if (g && !p.free) {
+        const badge = h(doc, 'span', `fut-or-g fut-or-g-${g.grade}`, g.grade);
+        badge.title = t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
+        tag.append(badge);
       }
-      // The other figures as badges, their value in bold: whole MSU, per hour of the mission, hours of production.
-      const fact = (key: string, vars: Record<string, string>, cls = '', title = '') => {
-        const x = rich(key, vars);
-        if (cls) x.className = cls;
-        if (title) x.title = title;
-        facts.append(x);
-      };
-      // The other rewards' estimate, said where the figure it is part of is: the whole card's MSU.
+      tag.append(val);
+      // The redemption's hours of production, net of the lithium it gives back: on a mission its whole cost.
+      if (whole.cost && !p.free && perHour > 0) {
+        const pay = h(doc, 'span', 'fut-or-pay');
+        // Lithium, not a clock: hours of production, not the mission's length beside it.
+        pay.append(lithiumIcon(), hoursText(p.hours));
+        pay.title = t('orion.redeemHours', { h: hoursText(p.hours) });
+        tag.append(pay);
+      }
+      // The other rewards' estimate, said where the figure it is part of is.
       const extraNote = est ? t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : '';
-      if (whole.cost && p.msu) {
-        const projected = !!seen && !!m && whole.cost > m.cost;
-        fact(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }, 'fut-or-total',
-          [projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
-      } else if (est) fact('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
-      // Per hour of the mission itself (the scanner card gives its length): the other way to choose, with the same weight.
-      if (s && s.hours > 0 && p.msu) fact('orion.perMissionHour', { v: fmt(p.msu / s.hours) }, `fut-or-hour${by === 'hour' ? ' fut-or-rank' : ''}`);
-      // The figure the cards are ordered by, when it is not one already shown: what put this card here.
-      if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
-        const kindName = t(`orion.kind.${by}`);
-        // Ships, artifacts, experience come by the piece, not by the million: per 1M lithium, or they read «×0».
-        const big = metric !== null && metric >= 1;
-        fact(metric === null ? 'orion.rankNone' : big ? 'orion.rankPer' : 'orion.rankPerM', { v: metric === null ? '' : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? ' none' : ''}`);
+      const perMission = s && s.hours > 0 && p.msu ? t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }) : '';
+      if (!blind) tip.push(`${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`);
+      if (perMission) tip.push(perMission);
+      // How far from the best an anomaly can give: the tag's colour while the grades are learning, said in words here.
+      if (best && share !== null) {
+        const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2]!.toUpperCase()}` : '';
+        const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t('orion.maxFromPaid', { n: bestReal.n }) : t('orion.maxFromScan');
+        tip.push(t('orion.maxHint', { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
+        tag.style.setProperty('--share', String(share));
       }
-      // On a mission the redemption's hours go with its lithium cost, in the row of the whole mission.
-      const hoursWithCost = !!m && !!m.totalCost;
-      if (whole.cost && !p.free && perHour > 0 && !hoursWithCost) fact('orion.redeemHours', { h: hoursText(p.hours) });
-      if (!blind) val.title = `${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`;
-      top.append(val, facts);
-      // How often the scanner offers this type (data/orion-rarity.ts), in the game's rarity colours, at the
-      // end of the line; in bold when it is the order picked.
+      if (g && !p.free) tip.push(t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
+      tag.title = tip.join('\n');
+      tag.setAttribute('role', 'img');
+      tag.setAttribute('aria-label', [g && !p.free ? g.grade : '', val.textContent, tag.querySelector('.fut-or-pay')?.textContent, ...tip].filter(Boolean).join('. '));
+      // ---------- the rarity: four gems beside the name, in the game's rarity colours ----------
+      const title = card.querySelector(kind.scanner ? '.scannerResultTitle' : '.missionDetailsTitle, .missionCompletedHeader') ?? card;
+      const tagbox = part('span', 'fut-or-tagbox');
+      // A mission under way: its waves as a bar, the fought ones full, the one on its way outlined.
+      if (m && m.total > 1 && m.incoming > 0) {
+        const bar = h(doc, 'span', 'fut-or-waves');
+        for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(h(doc, 'i', i < m.incoming ? 'done' : i === m.incoming ? 'now' : ''));
+        const label = t('orion.waveOf', { n: m.incoming, of: m.total });
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', label);
+        bar.title = label;
+        tagbox.classList.add('fut-or-waved');
+        tagbox.append(bar);
+      }
       const rank = by === 'rarity' ? ' fut-or-rank' : '';
+      // Common types (one gem of four) are most offers: the gems only where they set a card apart, or when ordered by them.
       if (rar) {
         // Pips, not the odds: how rare it is reads at a glance; the level's word and the odds in the tooltip,
         // with a caution where few were counted (Nicola, 2026-12-11).
-        const x = h(doc, 'span', `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
+        // A badge of its own, as tall as the tag: the gems over the level's word, in the game's rarity colours
+        // (Nicola, 2026-12-22: the rarity deserves its place, not a few dots thrown beside the tag).
+        const x = part('span', `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
         const on = pipsOf(rar.tier);
-        for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(h(doc, 'i', i <= on ? 'on' : ''));
+        const gems = h(doc, 'span', 'fut-or-gems');
+        for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(h(doc, 'i', i <= on ? 'on' : ''));
+        x.append(gems, h(doc, 'small', '', t(`orion.rarity.${rar.tier}`)));
         const label = t('orion.rarity', { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
         x.setAttribute('role', 'img');
         x.setAttribute('aria-label', label);
@@ -611,55 +806,87 @@ export function watchOrion(o: OrionOptions): void {
           on >= 3 && rar.count < 3 ? t('orion.rarityFew') : '',
           rarity.seeded ? `${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : '',
         ].filter(Boolean).join('\n');
-        top.append(x);
-      } else if (rank) top.append(Object.assign(h(doc, 'span', 'fut-or-rar fut-or-rank none', t('orion.rarityUnknown')), { title: t('orion.rarityUnknownHint') }));
-      box.append(top);
-      if (m) {
-        // A mission in two labelled rows under its value: the whole mission (what it was worth when scanned:
-        // its possible rewards, their lithium cost and the production hours it takes), then what is waiting now.
-        const grid = h(doc, 'div', 'fut-or-grid');
-        const row = (label: string, body: HTMLElement) => grid.append(h(doc, 'span', 'fut-or-lbl', label), body);
-        const chips = h(doc, 'div', 'fut-or-chips');
-        chips.append(...rewardChips(m.possible));
-        if (m.totalCost) {
-          const cost = chip('fut-or-li neg', lithiumIcon(), `−${fmt(m.totalCost)}`, t('orion.redeemCost'));
-          // The hours are the redemption net of the lithium it gives back (profit), as the tooltip says.
-          if (!p.free && perHour > 0) {
-            cost.append(h(doc, 'small', '', t('orion.prodHours', { h: hoursText(p.hours) })));
-            cost.title = `${t('orion.redeemCost')}\n${t('orion.redeemHours', { h: hoursText(p.hours) })}`;
-          }
-          chips.append(cost);
+        tagbox.append(x);
+      } else if (rank) tagbox.append(Object.assign(h(doc, 'span', 'fut-or-rar fut-or-rank none', t('orion.rarityUnknown')), { title: t('orion.rarityUnknownHint') }));
+      title.classList.add('fut-or-titled');
+      tagbox.append(tag);
+      title.append(tagbox);
+      // The game's briefing on one line: the whole text in its tooltip, and in the tap bubble on a phone.
+      const brief = card.querySelector<HTMLElement>('.scannerResultBriefingText');
+      if (brief) {
+        brief.classList.add('fut-or-clamp');
+        brief.title = (brief.textContent ?? '').trim();
+      }
+      // ---------- the figures, in the rewards row: whole MSU, the order's figure, whether it can be launched ----------
+      const pills = part('span', 'fut-or-pills');
+      const pill = (key: string, vars: Record<string, string>, cls = '', hint = '') => {
+        const x = rich(key, vars);
+        x.className = `fut-or-pill${cls ? ` ${cls}` : ''}`;
+        if (hint) x.title = hint;
+        pills.append(x);
+        return x;
+      };
+      if (whole.cost && p.msu) {
+        const projected = !!seen && !!m && whole.cost > m.cost;
+        const total = pill(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuShort', { v: fmt(p.msu) }, 'fut-or-total',
+          [m ? '' : t('orion.msuWhole', { v: fmt(p.msu) }), projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
+        // Per hour of the mission, always beside it (Nicola, 2026-12-22); framed when it is the order picked.
+        if (perMission) {
+          const hour = rich('orion.perHourShort', { v: fmt(p.msu / s!.hours) });
+          hour.className = `fut-or-hour${by === 'hour' ? ' fut-or-rank' : ''}`;
+          hour.title = perMission;
+          // The total in a span of its own: on a narrow card it goes over the hourly figure (fut-or-tighter).
+          const sum = h(doc, 'span', 'fut-or-tot');
+          sum.append(...Array.from(total.childNodes));
+          total.append(sum, h(doc, 'i', 'fut-or-sep'), hour);
         }
-        // A completed mission has no details left (nothing expected, no total): no empty row.
-        if (chips.childNodes.length) row(t('orion.rowWhole'), chips);
-        const now = h(doc, 'div', 'fut-or-line fut-or-now');
-        if (m.cost || msu(m.rewards) || m.rewards.lithium) {
-          // Its value first, as on the line above; then what makes it up, the ships as the game's pictures.
-          if (ready) now.append(h(doc, 'b', '', t('orion.nowMsu', { v: fmt(ready.now) })));
-          if (m.cost) now.append(h(doc, 'span', 'fut-or-dim', t('orion.nowCost', { v: fmt(m.cost) })));
-          // Every item in the row itself, so a long list wraps item after item under the label's first line.
-          for (const k of ['metal', 'crystal', 'deuterium'] as const)
-            if (m.rewards[k]) now.append(chip(`fut-or-${k[0]}`, svg(resIconSvg(k, 12)), fmt(m.rewards[k]), t(`msg.res.${k}`)));
-          if (m.rewards.lithium) now.append(chip('fut-or-li', lithiumIcon(), `+${fmt(m.rewards.lithium)}`, t('orion.lithiumBack')));
-          // Artifacts and experience as on the row above; only what has no kind and is no ship goes in the note.
-          const kinds = REWARD_KINDS.filter((k) => m.rewards[k]?.max);
-          for (const k of kinds) now.append(chip(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(m.rewards[k]!), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
-          const loose = new Set(m.rewards.rest ?? (kinds.length ? [] : m.rewards.other));
-          const rest: string[] = [];
-          for (const text of m.rewards.other) {
-            const ship = shipOf?.(text);
-            if (!ship) {
-              if (loose.has(text)) rest.push(text);
-              continue;
-            }
-            const name = splitCount(text)?.[0] ?? text;
-            const x = chip('fut-or-ship', shipIcon(doc, ship.id, name, 'fut-or-pic'), groupInt(ship.n, locale), name);
+      } else if (est) pill('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
+      // The figure the cards are ordered by, when it is not one already shown: what put this card here.
+      if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
+        const kindName = t(`orion.kind.${by}`);
+        // Ships, artifacts, experience come by the piece, not by the million: per 1M lithium, or they read «×0».
+        const big = metric !== null && metric >= 1;
+        pill(metric === null ? 'orion.rankNone' : big ? 'orion.rankPer' : 'orion.rankPerM', { v: metric === null ? '' : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? ' none' : ''}`);
+      }
+      // The launch plan, on scanner cards: the mission's length and waves are on the card.
+      const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
+      if (plan && s) {
+        const all = plan.covered >= plan.waves;
+        const go = h(doc, 'span', `fut-or-go${all ? '' : ' short'}`);
+        go.append(h(doc, 'i', 'fut-or-dot'));
+        go.firstElementChild!.append(icon(doc, all ? 'check' : 'warn', 11));
+        if (all) go.append(h(doc, 'strong', '', t('orion.goYes')));
+        else {
+          go.append(rich('orion.goSome', { covered: plan.covered, waves: plan.waves }));
+          const short = h(doc, 'strong', 'fut-or-goshort', `${plan.covered}/${plan.waves}`);
+          short.setAttribute('aria-hidden', 'true');
+          go.append(short);
+        }
+        const held = plan.reserved > 0 ? t('orion.held', { v: fmt(plan.reserved), n: plan.due.length }) : '';
+        go.title = [
+          // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
+          all ? t('orion.planAll', { free: fmt(plan.free - s.cost), held }) : `${t('orion.planSome', { held, covered: plan.covered, waves: plan.waves })}. ${plan.wait === null ? t(perHour > 0 ? 'orion.planNever' : 'orion.planNoProd', { waves: plan.waves }) : t('orion.planWait', { waves: plan.waves, h: hoursText(plan.wait) })}`,
+          `${t('orion.planTitle', { h: hoursText(s.hours) })}${plan.due.length ? `\n  ${plan.due.map(recordText).join('\n  ')}` : ` ${t('orion.planNone')}`}`,
+          s.rewards.lithium ? t('orion.planOwnBack', { v: fmt(s.rewards.lithium) }) : '',
+        ].filter(Boolean).join('\n');
+        pills.append(go);
+      }
+      if (m) {
+        // A mission: what is waiting now, valued, in the cell of the rewards ready (the game lists them itself).
+        const nowCell = card.querySelector('.rewardsCell');
+        if (nowCell && (m.cost || msu(m.rewards) || m.rewards.lithium)) {
+          const now = part('span', 'fut-or-pills fut-or-now');
+          const x = h(doc, 'span', 'fut-or-pill');
+          if (ready) x.append(h(doc, 'b', '', t('orion.nowMsu', { v: fmt(ready.now) })));
+          if (m.cost) x.append(h(doc, 'span', '', `${ready ? ' ' : ''}${t('orion.nowCost', { v: fmt(m.cost) })}`));
+          // What Future cannot count: named in the tooltip, not repeated (the game lists it above).
+          const loose = m.rewards.rest ?? (REWARD_KINDS.some((k) => m.rewards[k]?.max) ? [] : m.rewards.other.filter((o) => !shipOf?.(o)));
+          if (loose.length) x.title = `${t('orion.notCountedHint')}: ${loose.join(', ')}`;
+          if (x.childNodes.length) {
             now.append(x);
+            nowCell.append(now);
           }
-          if (rest.length) now.append(chip('fut-or-note', null, rest.join(', '), t('orion.notCountedHint')));
-        } else now.append(h(doc, 'span', 'fut-or-dim fut-or-wait', t('orion.waitingShort')));
-        row(t('orion.rowNow'), now);
-        box.append(grid);
+        }
         // A delivery: only cargo ships, at least the capacity of each incoming NPC fleet.
         if (!combat) {
           const waves = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
@@ -667,32 +894,24 @@ export function watchOrion(o: OrionOptions): void {
             const top = waves.reduce((a, b) => (b.cap > a.cap ? b : a));
             const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
             const per = (id: number) => ships[String(id)]?.capacity || BASE_CARGO[id]!;
-            const line = h(doc, 'div', 'fut-or-line');
-            line.append(h(doc, 'i', 'fut-or-dot'), rich('orion.cargoNeed', { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }));
-            line.title = `${t('orion.cargoHint')}\n${waves.map((w) => `${t('orion.waveN', { n: w.n })}: ${fmt(w.cap)}`).join('\n')}`;
-            box.append(line);
+            const x = pill('orion.cargoShort', { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, 'fut-or-cargo');
+            x.prepend(icon(doc, 'deliver', 13));
+            x.title = `${t('orion.cargoNeed', { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, '')}\n${t('orion.cargoHint')}\n${waves.map((w) => `${t('orion.waveN', { n: w.n })}: ${fmt(w.cap)}`).join('\n')}`;
           }
         }
       }
-      // The launch plan, on scanner cards: the mission's length and waves are on the card.
-      const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
-      if (plan && s) {
-        const line = h(doc, 'div', `fut-or-line${plan.covered < plan.waves ? ' short' : ''}`);
-        line.title = `${t('orion.planTitle', { h: hoursText(s.hours) })}${plan.due.length ? `\n  ${plan.due.map(recordText).join('\n  ')}` : ` ${t('orion.planNone')}`}${s.rewards.lithium ? `\n${t('orion.planOwnBack', { v: fmt(s.rewards.lithium) })}` : ''}`;
-        const held = plan.reserved > 0 ? t('orion.held', { v: fmt(plan.reserved), n: plan.due.length }) : '';
-        line.append(h(doc, 'i', 'fut-or-dot'));
-        if (plan.covered >= plan.waves) line.append(rich('orion.planAll', { free: fmt(plan.free), held, waves: plan.waves, msu: blind ? '?' : fmt(plan.msu) }));
-        else {
-          line.append(rich('orion.planSome', { free: fmt(Math.max(0, plan.free)), held, covered: plan.covered, waves: plan.waves, msu: blind ? '?' : fmt(plan.msu) }));
-          line.append(plan.wait === null ? h(doc, 'span', 'fut-or-dim', t(perHour > 0 ? 'orion.planNever' : 'orion.planNoProd', { waves: plan.waves })) : rich('orion.planWait', { waves: plan.waves, h: hoursText(plan.wait) }));
-        }
-        box.append(line);
+      if (pills.childNodes.length) {
+        const home = card.querySelector(kind.scanner ? '.scannerResultRewards, .scannerResultRewardsList' : '.possibleRewardsList, .possibleRewardsCell');
+        if (home) home.append(pills);
+        else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
+        placed.push(pills);
       }
-      const anchor = card.querySelector(kind.after);
-      if (anchor) anchor.after(box);
-      else card.append(box);
+      // For the ranking board: what the card is, in short.
+      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
       scored.push({ card, index: p.index, metric });
     }
+    fitRows(placed);
+    if (!kind.scanner) fitTitles();
     if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
@@ -700,7 +919,8 @@ export function watchOrion(o: OrionOptions): void {
     scored.sort(byRank);
     for (const { card } of scored) card.parentElement?.append(card);
     const shown = scored.filter((x) => isShown(x.card));
-    if (shown.length > 1 && shown[0]!.metric !== null) shown[0]!.card.querySelector('.fut-or')?.classList.add('fut-or-best');
+    // The ranking board lists the scanner's offers in the same order, the ones shown only.
+    if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)!).filter(Boolean);
     return shown.map((x) => x.card);
   };
 
@@ -741,10 +961,16 @@ export function watchOrion(o: OrionOptions): void {
     const read = all.filter((m) => !ignored[m.coords]);
     const off = all.length - read.length;
     if (!read.length) return null;
+    const rates = paidRates(loadArch(), Date.now());
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
-    const rates = paidRates(loadArch(), Date.now());
     const sum = missionsTotal(read.map((m) => {
+      // As on its card: not all resources and enough claims of the type, what it really paid; else the offers' budget.
+      const real = rates[multKey(m.name, m.mode)];
+      if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+        const whole = real.k * m.totalCost * waveBonus(m.total);
+        return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole - msu(m.possible)) };
+      }
       const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
       // Not learned: the whole mission at the MSU per lithium of what its done waves left (as on its card), else of
       // what its type paid in your collected waves.
@@ -809,22 +1035,54 @@ export function watchOrion(o: OrionOptions): void {
     const box = h(doc, 'div', `fut-or-box${folded ? ' folded' : ''}`);
     // The figures on the cards go with it (CSS: they are drawn as usual, ready when shown again).
     doc.documentElement.toggleAttribute('data-fut-or-hidden', folded);
-    const head = h(doc, 'div', 'fut-or-head');
-    head.append(h(doc, 'b', '', t('orion.boxTitle')));
     const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
     const free = scans?.free ?? freeLithium(l, sorted, Date.now());
-    // Folded: the free lithium stays in sight, the one figure that says whether a scan or a launch fits.
-    if (folded) head.append(h(doc, 'span', `fut-or-free${free < 0 ? ' neg' : ''}`, `${t('orion.kFree')} ${fmt(free)}`));
-    // Production: per hour, until the conversion runs dry or the storage is full.
-    if (l.perHour > 0) head.append(h(doc, 'span', '', `${t('orion.prod', { v: fmt(l.perHour) })}${Number.isFinite(l.stopsIn) ? ` · ${t('orion.stopsIn', { h: hoursText(l.stopsIn) })}` : ''}${Number.isFinite(l.cap) && l.now < l.cap ? ` · ${t('orion.fullIn', { h: hoursText((l.cap - l.now) / l.perHour) })}` : ''}`));
-    else head.append(h(doc, 'span', 'warn', Number.isFinite(l.cap) && l.now >= l.cap ? t('orion.prodFull') : t('orion.prodStopped')));
-    // On the right, together: the order and the eye, which never wraps onto a line of its own.
+    // The first line: the free lithium, big, the one figure that says whether a scan or a launch fits; the storage
+    // as a tank beside it; the tools on the right. Folded, this line is all that stays.
+    const head = h(doc, 'div', 'fut-or-head');
+    head.append(lithiumIcon());
+    const freeK = h(doc, 'span', `fut-or-free${free < 0 ? ' neg' : ''}`);
+    freeK.append(h(doc, 'b', '', fmt(free)), h(doc, 'span', '', t('orion.kFree')));
+    freeK.title = `${t('orion.kFree')}: ${t('orion.kFreeSub')}`;
+    head.append(freeK);
+    if (Number.isFinite(l.cap) && l.cap > 0) {
+      // The storage at a glance: held for the anomalies under way (hatched), free, empty.
+      const bar = h(doc, 'span', 'fut-or-tank');
+      const seg = (cls: string, v: number) => {
+        if (v <= 0) return;
+        const i = h(doc, 'i', cls);
+        i.style.width = `${Math.max(1.5, Math.min(100, (v / l.cap) * 100))}%`;
+        bar.append(i);
+      };
+      seg('held', Math.min(toPay, l.now));
+      seg(free < 0 ? 'neg' : 'free', free < 0 ? Math.min(-free, l.cap) : free);
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`);
+      bar.title = [`${t('orion.kFree')}: ${fmt(free)}`, sorted.length ? `${t('orion.kHeld')}: ${fmt(toPay)}` : '', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join('\n');
+      head.append(bar);
+    } else head.append(h(doc, 'span', 'fut-or-grow'));
     const tools = h(doc, 'span', 'fut-or-tools');
+    // The ranking board: every offer of the scanner on one screen, opened on request (Nicola, 2026-12-22).
+    const boardOn = !!scanner && !folded && store.get<boolean>(BOARD_KEY, false);
+    if (scanner && !folded) {
+      const b = h(doc, 'button', 'fut-or-tool fut-or-board-btn');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(boardOn));
+      b.title = t('orion.boardHint');
+      b.append(icon(doc, 'chart', 14), t('orion.board'));
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        store.set(BOARD_KEY, !boardOn);
+        redraw();
+        doc.querySelector<HTMLButtonElement>('.fut-or-board-btn')?.focus();
+      });
+      tools.append(b);
+    }
     const fold = h(doc, 'button', 'fut-or-fold');
     fold.type = 'button';
     fold.title = t(folded ? 'orion.showData' : 'orion.hideData');
     fold.setAttribute('aria-label', t('orion.dataToggle'));
-    fold.setAttribute('aria-pressed', String(folded));
+    fold.setAttribute('aria-pressed', String(!folded));
     fold.append(icon(doc, folded ? 'eyeOff' : 'eye', 16));
     fold.addEventListener('click', (e) => {
       e.preventDefault();
@@ -848,47 +1106,69 @@ export function watchOrion(o: OrionOptions): void {
       holder.before(box);
       return;
     }
-    // One line in place of the tiles (Nicola, 2026-12-11): each figure in bold before its words, the free lithium
-    // first, as the missions' summary under it; what each one means in its tooltip.
+    // The second line: the other figures as pills, each figure in the display face before its words.
     const kline = h(doc, 'div', 'fut-or-kline');
-    // Only the main figure ({v}) in bold; the others are plain words of the line.
-    const k = (cls: string, key: string, vars: Record<string, string | number>, hint: string) => {
+    const k = (cls: string, key: string, vars: Record<string, string | number>, hint: string, ico?: Parameters<typeof icon>[1]) => {
       const x = h(doc, 'span', `fut-or-k${cls ? ` ${cls}` : ''}`);
+      if (ico) x.append(icon(doc, ico, 13));
       t(key, { ...vars, v: '\u0000' }).split('\u0000').forEach((part, i) => {
         if (i) x.append(h(doc, 'b', '', String(vars.v)));
         if (part) x.append(part);
       });
       x.title = hint;
       kline.append(x);
+      return x;
     };
-    if (scans) k(scans.count ? 'ok' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
-    k(`main${free < 0 ? ' neg' : ''}`, 'orion.lnFree', { v: fmt(free) }, `${t('orion.kFree')}: ${t('orion.kFreeSub')}`);
+    // Production: per hour, until the conversion runs dry or the storage is full.
+    if (l.perHour > 0) {
+      k('', 'orion.prod', { v: fmt(l.perHour) }, t('orion.kProd'));
+      if (Number.isFinite(l.stopsIn)) k('', 'orion.stopsInK', { v: hoursText(l.stopsIn) }, t('orion.stopsIn', { h: hoursText(l.stopsIn) }), 'clock');
+      if (Number.isFinite(l.cap) && l.now < l.cap) k('', 'orion.fullInK', { v: hoursText((l.cap - l.now) / l.perHour) }, t('orion.fullIn', { h: hoursText((l.cap - l.now) / l.perHour) }), 'clock');
+    } else k('warn', Number.isFinite(l.cap) && l.now >= l.cap ? 'orion.prodFull' : 'orion.prodStopped', { v: '' }, '', 'warn');
+    if (scans) k(scans.count ? '' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
     const one = sorted.length === 1 ? 'One' : '';
-    k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
-    k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
+    const heldK = sorted.length ? k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
+    // The tank draws the storage; the figure stays in its tooltip.
+    if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k('', 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
+    // The grades are still learning: said here once, not on every card, with how far it is.
+    const learnt = gradeModel(store.get<Offers>(OFFERS_KEY, {})).n;
+    if (scanner && learnt < LEARN_GRADE) {
+      const x = k('learn', 'orion.lnLearn', { v: `${learnt}/${LEARN_GRADE}` }, t('orion.gradeLearning', { n: learnt, of: LEARN_GRADE }));
+      const ring = h(doc, 'span', 'fut-or-ring');
+      ring.style.setProperty('--p', String(learnt / LEARN_GRADE));
+      x.prepend(ring);
+    }
+    // On the scanner it heads the tiles below: last of the line, marked with the tank's own colour for held lithium.
+    if (scanner && heldK) {
+      heldK.prepend(h(doc, 'i', 'held'));
+      kline.append(heldK);
+    }
     box.append(kline);
-    // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the
-    // scanner only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself.
+    // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the scanner
+    // only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself. Under the lithium's
+    // figures and before the board: they say why the free lithium is what it is.
     const all = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
     const ignored = loadIgnored();
     if (all.length) {
       const rows = h(doc, 'div', 'fut-or-rows');
-      // Switch first: what the row is about (counted or not) reads before its figures. A row left out says so
-      // in words, its lithium struck through: it is not held back.
+      // A tile left out says so in words, its lithium struck through: it is not held back.
       for (const r of all) {
         const off = !!ignored[r.coords];
-        const row = h(doc, 'div', `fut-or-row${off ? ' off' : ''}`);
+        const row = countSwitch(r.coords, r.name);
+        row.classList.toggle('off', off);
         const n = h(doc, 'span', 'n', r.name);
-        n.append(h(doc, 'small', '', `[${r.coords}]`));
-        if (off) n.append(h(doc, 'em', 'tag', t('orion.excluded')));
+        const sub = h(doc, 'small', '', `[${r.coords}] · `);
+        sub.append(h(doc, 'span', !off && r.endAt <= Date.now() ? 'over' : '', off ? t('orion.excluded') : endsIn(r)));
+        n.append(sub);
         const v = h(doc, 'span', `v${r.partial ? ' partial' : ''}`, fmt(r.cost));
         v.append(lithiumIcon());
         v.title = r.partial ? t('orion.partial') : `${t('orion.totalCost', { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t('orion.back')}` : ''}`;
-        row.append(countSwitch(r.coords), n, v, h(doc, 'span', 'e', endsIn(r)));
+        row.append(n, v);
         rows.append(row);
       }
       box.append(rows);
     }
+    if (boardOn && board.length) box.append(boardBox(board));
     // No note under the box (Nicola, 2026-12-21): the rarity's source is credited in its tooltip, while it counts.
     // Before the list, not inside it: the game owns that container.
     holder.before(box);

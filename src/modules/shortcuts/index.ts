@@ -1,4 +1,4 @@
-import { MISSION_TONES, tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
+import { tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 /**
  * Shortcuts, as in OGLight: one key or one tap = one action of the player (switch planet, prepare a
@@ -211,6 +211,8 @@ export function glyph(doc: Document, def: Pick<ActionDef, 'glyph'>, size = 18): 
 /* ------------------------------------------------------------------ */
 
 export const TOUCH_ID = 'fut-touchbar';
+/** The class of a message riding on the bar. Not «note»: the game styles that one itself (position: fixed at 80%, issue 396). */
+export const TOUCH_NOTE = 'fut-tnote';
 /** The game's own "next" button on each fleet page (#continueToFleet2 / #sendFleet). */
 const SEND = { fleet1: '#continueToFleet2', fleet2: '#sendFleet' } as const;
 
@@ -271,13 +273,13 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
 .fut-touch-pad { height: 72px; }
 /* A message carried by the bar, standing on top of its keys (it scales and moves with the bar). */
-#${TOUCH_ID} .note { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint('shade', 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${TOUCH_ID} .note .q { flex: 1 1 200px; }
-#${TOUCH_ID} .note .q b, #${TOUCH_ID} .note .q .l { display: block; }
-#${TOUCH_ID} .note .q .l { font-weight: 400; color: var(--text-2); }
-#${TOUCH_ID} .note button { width: auto; height: 38px; padding: 0 16px; }
-#${TOUCH_ID} .note button.yes { background: var(--accent); color: var(--on-accent); }
+#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
+#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
+#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
 `;
 
 /**
@@ -287,14 +289,14 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 const notes = new WeakMap<Document, HTMLElement>();
 /** Shows `node` on the touch bar (null takes it away); false when there is no touch bar on this page. */
 export function setTouchNote(doc: Document, node: HTMLElement | null): boolean {
-  doc.getElementById(TOUCH_ID)?.querySelector(':scope > .note')?.remove();
+  doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
   if (!node) {
     notes.delete(doc);
     return !!doc.getElementById(TOUCH_ID);
   }
   const bar = doc.getElementById(TOUCH_ID);
   if (!bar) return false;
-  node.classList.add('note');
+  node.classList.add(TOUCH_NOTE);
   notes.set(doc, node);
   bar.append(node);
   return true;
