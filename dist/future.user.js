@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.6
+// @version      1.35.7
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3320,6 +3320,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.7",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Orion, missioni: nome, livello e stelle restano interi anche con molte ondate. Le ondate sono ora una barra sottile sotto il cartellino.",
+        en: "Orion, missions: name, level and stars stay whole even with many waves. The waves are now a thin bar under the tag.",
+        fr: "Orion, missions : le nom, le niveau et les étoiles restent entiers même avec beaucoup de vagues. Les vagues sont maintenant une barre fine sous l'étiquette.",
+        de: "Orion, Missionen: Name, Stufe und Sterne bleiben auch bei vielen Wellen vollständig. Die Wellen sind jetzt ein schmaler Balken unter dem Schild."
+      }]]
+    },
     {
       version: "1.35.6",
       date: "2026-12-22",
@@ -29720,6 +29730,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
 .missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { padding-left: 10px; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { justify-content: flex-start; margin-left: 0; white-space: nowrap; }
+.fut-or-snug .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; }
+.fut-or-snugger .fut-or-pips small { display: none; }
 .fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
 .fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
@@ -29740,10 +29754,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 .fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
-.fut-or-waves { display: inline-flex; gap: 3px; }
-.fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
-.fut-or-waves i.done { background: var(--mute); box-shadow: none; }
-.fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
+.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
+.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint("tile", 30)}; }
+.fut-or-waves i.done { background: var(--mute); }
+.fut-or-waves i.now { background: var(--accent); }
 .fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
@@ -30134,10 +30149,22 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       const still = wrapped.filter(under);
       for (const p of still) p.classList.add("fut-or-tighter");
     };
+    const fitTitles = () => {
+      const titles = Array.from(doc.querySelectorAll(".missionDetailsTitle.fut-or-titled"));
+      const over = (x) => Array.from(x.querySelectorAll(".missionNameText, .missionDetailsSubtitle")).some((e) => e.scrollWidth > e.clientWidth);
+      for (const x of titles) x.classList.remove("fut-or-snug", "fut-or-snugger");
+      const wide = titles.filter(over);
+      for (const x of wide) x.classList.add("fut-or-snug");
+      const still = wide.filter(over);
+      for (const x of still) x.classList.add("fut-or-snugger");
+    };
     let refit = 0;
     doc.defaultView?.addEventListener("resize", () => {
       clearTimeout(refit);
-      refit = doc.defaultView.setTimeout(() => fitRows(Array.from(doc.querySelectorAll(".fut-or-card .fut-or-pills:not(.fut-or-now)"))), 200);
+      refit = doc.defaultView.setTimeout(() => {
+        fitRows(Array.from(doc.querySelectorAll(".fut-or-card .fut-or-pills:not(.fut-or-now)")));
+        fitTitles();
+      }, 200);
     });
     const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
@@ -30250,6 +30277,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           bar.setAttribute("role", "img");
           bar.setAttribute("aria-label", label);
           bar.title = label;
+          tagbox.classList.add("fut-or-waved");
           tagbox.append(bar);
         }
         const rank = by === "rarity" ? " fut-or-rank" : "";
@@ -30371,6 +30399,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         scored.push({ card, index: p.index, metric });
       }
       fitRows(placed);
+      if (!kind.scanner) fitTitles();
       if (fresh) store.set(OFFERS_KEY, offers);
       scored.sort(byRank);
       for (const { card } of scored) card.parentElement?.append(card);
