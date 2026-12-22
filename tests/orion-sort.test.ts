@@ -133,10 +133,13 @@ describe('orion page: total and order', () => {
     expect(tag(0).getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
     expect(tag(0).classList.contains('fut-or-t-top')).toBe(true);
     // In the rewards row, not in a strip of its own: the card is no taller than the game's.
-    expect([...card(0).querySelectorAll('.fut-or-pills > .fut-or-pill')].map((x) => x.textContent)).toEqual(['≈943k MSU']);
+    expect([...card(0).querySelectorAll('.fut-or-pills > .fut-or-pill')].map((x) => x.textContent)).toEqual(['≈943k MSU472k/h']);
     expect(card(0).querySelector('.fut-or-total')!.getAttribute('title')).toContain('≈943k MSU in tutto');
+    // MSU per hour of the mission beside the total, always (Nicola, 2026-12-22): not framed until it is the order.
+    expect(card(0).querySelector('.fut-or-total .fut-or-hour')!.getAttribute('title')).toBe('≈472k MSU/h di missione');
+    expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(false);
     expect(card(0).querySelector('.fut-or-pills')!.parentElement!.className).toBe('scannerResultRewardsList');
-    // MSU per hour of the mission: in the tag's tooltip, a pill only when it is the order picked.
+    // And in the tag's tooltip.
     expect(tag(0).getAttribute('title')).toContain('≈472k MSU/h di missione');
     // Enough offers seen, all worth less: the best grade, the share in its tooltip.
     store.set('orion.offers', Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, ['A', i, 1]])));
@@ -290,8 +293,8 @@ describe('orion page: total and order', () => {
     expect([...select.options].map((o) => o.value)).not.toContain('mission');
     expect(names()).toEqual(['La mia missione', 'Incontro alieno', 'Covo dei pirati']);
     expect(rar(0)).toBeNull();
-    // A common type (most offers) shows no gems: they are drawn where they set a card apart.
-    expect(rar(1)).toBeNull();
+    // Every type has its badge, the common one too: the gems over the level's word.
+    expect(rar(1)!.querySelector('small')!.textContent).toBe('comune');
     // Four pips, as many filled as the type is rare; no odds on the card, they are in the tooltip.
     const pips = (n: number) => [...rar(n)!.querySelectorAll('i')].map((i) => (i.classList.contains('on') ? '◆' : '◇')).join('');
     expect(pips(2)).toBe('◆◆◆◇');
@@ -305,9 +308,9 @@ describe('orion page: total and order', () => {
     select.dispatchEvent(new Event('change'));
     expect(names()).toEqual(['Covo dei pirati', 'Incontro alieno', 'La mia missione']);
     expect(rar(0)!.classList.contains('fut-or-rank')).toBe(true);
-    // Ordered by rarity the common type shows its one gem too, with its words.
+    // The common type: one gem, its word, the odds in the tooltip.
     expect(pips(1)).toBe('◆◇◇◇');
-    expect(rar(1)!.textContent).toBe('');
+    expect(rar(1)!.textContent).toBe('comune');
     expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
     expect(rar(1)!.getAttribute('aria-label')).toBe('Rarità: comune (1 su 4)');
     expect(rar(1)!.getAttribute('title')).not.toContain('Pochi casi');

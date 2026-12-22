@@ -1546,5 +1546,6 @@
   "orion.msuShort": "≈{v} MSU",
   "orion.col.yield": "Ertrag",
   "orion.sortK": "Sortieren",
-  "orion.waveOf": "Welle {n} von {of}"
+  "orion.waveOf": "Welle {n} von {of}",
+  "orion.perHourShort": "{v}/h"
 }

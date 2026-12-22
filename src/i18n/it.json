@@ -1546,5 +1546,6 @@
   "orion.msuShort": "≈{v} MSU",
   "orion.col.yield": "Resa",
   "orion.sortK": "Ordina",
-  "orion.waveOf": "Ondata {n} di {of}"
+  "orion.waveOf": "Ondata {n} di {of}",
+  "orion.perHourShort": "{v}/h"
 }
