@@ -56,7 +56,7 @@ const CSS = `
 /* The verdict's colours (a tag, a board row): the grades' S gold, A green, B blue, C grey; free is gold. */
 .fut-or-t-top, .fut-or-t-free { --t: var(--accent); --on: ${themed('on-accent')}; }
 .fut-or-t-good { --t: var(--ok); --on: var(--bg); }
-.fut-or-t-fair { --t: var(--link); --on: var(--bg); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--dim)); --on: var(--bg); }
 .fut-or-t-poor { --t: var(--dim); --on: var(--bg); }
 .fut-or-t-none { --t: ${tint('tile', 22)}; --on: var(--hi); }
 
@@ -72,8 +72,11 @@ const CSS = `
 .fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--on); color: var(--t); font-size: 15px; line-height: 20px; text-align: center; }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
 .fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; }
-.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 700 10px/12px Verdana, Arial, sans-serif; opacity: 0.85; }
-.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; opacity: 1; }
+.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; }
+.fut-or-pay lithium-icon { flex: none; }
+/* On a phone the game's page is drawn scaled down: the unit goes (it is in the tap bubble), the word grows. */
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
 .fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed color-mix(in srgb, var(--on) 40%, transparent); font-size: 17px; }
 .fut-or-t-none .fut-or-pay { border-left-color: ${tint('tile', 40)}; }
 /* The rarity beside the tag: four gems, as many filled as the type is rare, in the game's rarity colours. */
@@ -86,7 +89,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 
 /* ---------- the figures, in the rewards row ---------- */
 .scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
-.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+.fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill.fut-or-hour { background: ${tint('link', 16)}; } .fut-or-pill.fut-or-hour b { color: var(--link); }
@@ -120,40 +123,42 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
   transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
 .fut-or-fold { width: 26px; padding: 0; }
 .fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
-.fut-or-fold[aria-pressed="true"] { color: var(--mute); }
+.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
 .fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
 .fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-or-tool, .fut-or-fold { height: 40px; } .fut-or-fold { width: 40px; } }
+@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
+.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
 .fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
 .fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 8px; }
-.fut-or-k { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
-.fut-or-k svg { color: var(--dim); }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
+.fut-or-k svg { margin-right: 4px; color: var(--dim); }
+.fut-or-k .fut-or-ring { margin-right: 5px; }
 .fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
-.fut-or-k.learn { background: none; padding-left: 2px; }
 .fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint('tile', 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
 .fut-or-box.folded .fut-or-free b { font-size: 20px; }
 /* The ranking board: one row per offer, the bar in the verdict's colour; a click shows its card. */
 .fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(130px, 1.2fr) minmax(80px, 0.9fr) minmax(0, 1.4fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
-  transition: background-color 140ms ease; }
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
 .fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
 .fut-or-brow:first-child .rk { color: var(--accent); }
 .fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); }
 .fut-or-brow .bar b { position: relative; padding-left: 7px; font-size: 15px; line-height: 1; color: var(--on); }
 .fut-or-t-none .bar b { color: var(--hi); }
 .fut-or-brow .rw { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
-.fut-or-brow .pay svg { color: var(--mute); }
+
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
 .fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
 .fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
@@ -477,7 +482,7 @@ export function watchOrion(o: OrionOptions): void {
       row.type = 'button';
       row.append(h(doc, 'span', 'rk', String(i + 1)));
       const n = h(doc, 'span', 'n', r.name);
-      n.append(h(doc, 'small', '', [`${'★'.repeat(r.stars)}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, t(r.waves === 1 ? 'orion.waveOne' : 'orion.wavesK', { n: r.waves })].filter(Boolean).join(' · ')));
+      n.append(h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · ')));
       const bar = h(doc, 'span', 'bar');
       const fill = h(doc, 'i');
       fill.style.width = `${r.x !== null && max ? Math.max(6, (r.x / max) * 100) : 0}%`;
@@ -485,11 +490,13 @@ export function watchOrion(o: OrionOptions): void {
       const rw = h(doc, 'span', 'rw');
       rw.append(...rewardChips(r.rewards));
       const pay = h(doc, 'span', 'pay');
-      if (r.hours !== null) pay.append(icon(doc, 'clock', 12), hoursText(r.hours));
+      if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
       const go = h(doc, 'span', `go${r.go === false ? ' short' : ''}`);
       if (r.go !== null) {
         go.append(icon(doc, r.go ? 'check' : 'warn', 11));
         go.title = t(r.go ? 'orion.goYes' : 'orion.goNo');
+        go.setAttribute('role', 'img');
+        go.setAttribute('aria-label', go.title);
       }
       row.append(n, bar, rw, pay, go);
       row.title = t('orion.boardGo');
@@ -497,6 +504,8 @@ export function watchOrion(o: OrionOptions): void {
         e.preventDefault();
         const still = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
         (r.card as HTMLElement).scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+        // Which card it was: a ring that fades (a colour, no movement; WAAPI leaves no class for a redraw to replay).
+        (r.card as HTMLElement).animate?.([{ boxShadow: `0 0 0 2px ${themed('accent')}` }, { boxShadow: '0 0 0 2px transparent' }], { duration: 1200, easing: 'ease-out', delay: still ? 0 : 250 });
       });
       wrap.append(row);
     });
@@ -620,7 +629,8 @@ export function watchOrion(o: OrionOptions): void {
       // The redemption's hours of production, net of the lithium it gives back: on a mission its whole cost.
       if (whole.cost && !p.free && perHour > 0) {
         const pay = h(doc, 'span', 'fut-or-pay');
-        pay.append(icon(doc, 'clock', 13), hoursText(p.hours));
+        // Lithium, not a clock: hours of production, not the mission's length beside it.
+        pay.append(lithiumIcon(), hoursText(p.hours));
         pay.title = t('orion.redeemHours', { h: hoursText(p.hours) });
         tag.append(pay);
       }
@@ -637,12 +647,14 @@ export function watchOrion(o: OrionOptions): void {
       }
       if (g && !p.free) tip.push(t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
       tag.title = tip.join('\n');
-      tag.setAttribute('aria-label', tip[0] ? `${val.textContent}. ${tip.join(' ')}` : val.textContent ?? '');
+      tag.setAttribute('role', 'img');
+      tag.setAttribute('aria-label', [g && !p.free ? g.grade : '', val.textContent, tag.querySelector('.fut-or-pay')?.textContent, ...tip].filter(Boolean).join('. '));
       // ---------- the rarity: four gems beside the name, in the game's rarity colours ----------
       const title = card.querySelector(kind.scanner ? '.scannerResultTitle' : '.missionDetailsTitle, .missionCompletedHeader') ?? card;
       const tagbox = part('span', 'fut-or-tagbox');
       const rank = by === 'rarity' ? ' fut-or-rank' : '';
-      if (rar) {
+      // Common types (one gem of four) are most offers: the gems only where they set a card apart, or when ordered by them.
+      if (rar && (pipsOf(rar.tier) > 1 || rank)) {
         // Pips, not the odds: how rare it is reads at a glance; the level's word and the odds in the tooltip,
         // with a caution where few were counted (Nicola, 2026-12-11).
         const x = part('span', `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
@@ -681,8 +693,8 @@ export function watchOrion(o: OrionOptions): void {
       };
       if (whole.cost && p.msu) {
         const projected = !!seen && !!m && whole.cost > m.cost;
-        pill(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuWhole', { v: fmt(p.msu) }, 'fut-or-total',
-          [projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
+        pill(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuShort', { v: fmt(p.msu) }, 'fut-or-total',
+          [m ? '' : t('orion.msuWhole', { v: fmt(p.msu) }), projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
       } else if (est) pill('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
       // Per hour of the mission: a pill when it is the order picked (otherwise in the tag's tooltip).
       if (perMission && by === 'hour') pill('orion.perMissionHour', { v: fmt(p.msu / s!.hours) }, 'fut-or-hour fut-or-rank');
@@ -700,11 +712,12 @@ export function watchOrion(o: OrionOptions): void {
         const go = h(doc, 'span', `fut-or-go${all ? '' : ' short'}`);
         go.append(h(doc, 'i', 'fut-or-dot'));
         go.firstElementChild!.append(icon(doc, all ? 'check' : 'warn', 11));
-        if (all) go.append(h(doc, 'strong', '', t('orion.goYes')), rich('orion.goRest', { free: fmt(plan.free) }));
+        if (all) go.append(h(doc, 'strong', '', t('orion.goYes')));
         else go.append(rich('orion.goSome', { covered: plan.covered, waves: plan.waves }));
         const held = plan.reserved > 0 ? t('orion.held', { v: fmt(plan.reserved), n: plan.due.length }) : '';
         go.title = [
-          all ? t('orion.planAll', { free: fmt(plan.free), held }) : `${t('orion.planSome', { held, covered: plan.covered, waves: plan.waves })}. ${plan.wait === null ? t(perHour > 0 ? 'orion.planNever' : 'orion.planNoProd', { waves: plan.waves }) : t('orion.planWait', { waves: plan.waves, h: hoursText(plan.wait) })}`,
+          // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
+          all ? t('orion.planAll', { free: fmt(plan.free - s.cost), held }) : `${t('orion.planSome', { held, covered: plan.covered, waves: plan.waves })}. ${plan.wait === null ? t(perHour > 0 ? 'orion.planNever' : 'orion.planNoProd', { waves: plan.waves }) : t('orion.planWait', { waves: plan.waves, h: hoursText(plan.wait) })}`,
           `${t('orion.planTitle', { h: hoursText(s.hours) })}${plan.due.length ? `\n  ${plan.due.map(recordText).join('\n  ')}` : ` ${t('orion.planNone')}`}`,
           s.rewards.lithium ? t('orion.planOwnBack', { v: fmt(s.rewards.lithium) }) : '',
         ].filter(Boolean).join('\n');
@@ -912,7 +925,7 @@ export function watchOrion(o: OrionOptions): void {
     fold.type = 'button';
     fold.title = t(folded ? 'orion.showData' : 'orion.hideData');
     fold.setAttribute('aria-label', t('orion.dataToggle'));
-    fold.setAttribute('aria-pressed', String(folded));
+    fold.setAttribute('aria-pressed', String(!folded));
     fold.append(icon(doc, folded ? 'eyeOff' : 'eye', 16));
     fold.addEventListener('click', (e) => {
       e.preventDefault();
@@ -957,8 +970,10 @@ export function watchOrion(o: OrionOptions): void {
     } else k('warn', Number.isFinite(l.cap) && l.now >= l.cap ? 'orion.prodFull' : 'orion.prodStopped', { v: '' }, '', 'warn');
     if (scans) k(scans.count ? '' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
     const one = sorted.length === 1 ? 'One' : '';
-    if (sorted.length) k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
-    if (sorted.length) k('', Number.isFinite(l.cap) ? 'orion.lnBarCap' : 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
+    // The held rows below list it on the scanner; said once.
+    if (sorted.length && !scanner) k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
+    // The tank draws the storage; the figure stays in its tooltip.
+    if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k('', 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
     // The grades are still learning: said here once, not on every card, with how far it is.
     const learnt = gradeModel(store.get<Offers>(OFFERS_KEY, {})).n;
     if (scanner && learnt < LEARN_GRADE) {

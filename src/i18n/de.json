@@ -1534,7 +1534,6 @@
   "orion.tier.poor": "Schwach",
   "orion.goYes": "Startbereit",
   "orion.goNo": "Nicht genug Lithium für alle Wellen",
-  "orion.goRest": "{free} bleiben",
   "orion.goSome": "Lithium für {covered} von {waves} Wellen",
   "orion.board": "Rangliste",
   "orion.boardHint": "Alle Scanner-Angebote nebeneinander, in der gewählten Reihenfolge",
@@ -1542,7 +1541,7 @@
   "orion.kProd": "Lithiumproduktion pro Stunde",
   "orion.stopsInK": "stoppt in {v}",
   "orion.fullInK": "voll in {v}",
-  "orion.waveOne": "1 Welle",
   "orion.wavesK": "{n} Wellen",
-  "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT"
+  "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT",
+  "orion.msuShort": "≈{v} MSU"
 }

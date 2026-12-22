@@ -86,6 +86,18 @@ describe('orion page: total and order', () => {
     <div class="missionDetailsRow"><span class="cell possibleRewardsCell"><span class="possibleRewardsList">${rewards}</span></span></div></div>
     <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell rewardsCell"><span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span></span></div></div></div>`;
 
+  it('says the lithium left after paying the anomaly, not the lithium there to pay it (#419)', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder"><div class="scannerResultCard"><div class="scannerResultName">Covo dei pirati</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">300</div><div class="cell"><a>[1:2:3]</a></div><div class="cell">2h</div><div class="cell">3</div><div class="cell">20.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="2.000.000"><lithium-icon></lithium-icon>2M</div></div></div>
+      <div class="scannerResultRewardsList">${METAL('943.352')}</div></div></div>`;
+    watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-left'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    // 7,28M there, 2,0M for the anomaly: 5,28M left at the end.
+    const go = document.querySelector('.fut-or-go')!;
+    expect(go.getAttribute('title')).toContain('alla fine restano 5,3M di litio libero');
+  });
+
   it('counts each scanner offer once for the rarity, however often the page is drawn', () => {
     const scan = (name: string, coords: string, level: number) => `<div class="scannerResultCard"><div class="scannerResultName">${name}</div>
       <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
@@ -121,7 +133,8 @@ describe('orion page: total and order', () => {
     expect(tag(0).getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
     expect(tag(0).classList.contains('fut-or-t-top')).toBe(true);
     // In the rewards row, not in a strip of its own: the card is no taller than the game's.
-    expect([...card(0).querySelectorAll('.fut-or-pills > .fut-or-pill')].map((x) => x.textContent)).toEqual(['≈943k MSU in tutto']);
+    expect([...card(0).querySelectorAll('.fut-or-pills > .fut-or-pill')].map((x) => x.textContent)).toEqual(['≈943k MSU']);
+    expect(card(0).querySelector('.fut-or-total')!.getAttribute('title')).toContain('≈943k MSU in tutto');
     expect(card(0).querySelector('.fut-or-pills')!.parentElement!.className).toBe('scannerResultRewardsList');
     // MSU per hour of the mission: in the tag's tooltip, a pill only when it is the order picked.
     expect(tag(0).getAttribute('title')).toContain('≈472k MSU/h di missione');
@@ -239,7 +252,8 @@ describe('orion page: total and order', () => {
     expect(document.querySelector('.fut-or-box')!.classList.contains('folded')).toBe(true);
     expect(document.querySelector('.fut-or-kline, .fut-or-sum')).toBeNull();
     expect(document.querySelector('.fut-or-free')!.textContent).toContain('Litio libero');
-    expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-pressed')).toBe('true');
+    // Pressed means the figures are shown (the button is named after them): hidden, not pressed.
+    expect(document.querySelector('.fut-or-fold')!.getAttribute('aria-pressed')).toBe('false');
     // The figures on the cards go too (hidden by the page's attribute, still drawn for when they come back).
     expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(true);
     expect(document.querySelector('.anomalyMission .fut-or-tag')).not.toBeNull();
@@ -276,13 +290,10 @@ describe('orion page: total and order', () => {
     expect([...select.options].map((o) => o.value)).not.toContain('mission');
     expect(names()).toEqual(['La mia missione', 'Incontro alieno', 'Covo dei pirati']);
     expect(rar(0)).toBeNull();
+    // A common type (most offers) shows no gems: they are drawn where they set a card apart.
+    expect(rar(1)).toBeNull();
     // Four pips, as many filled as the type is rare; no odds on the card, they are in the tooltip.
     const pips = (n: number) => [...rar(n)!.querySelectorAll('i')].map((i) => (i.classList.contains('on') ? '◆' : '◇')).join('');
-    expect(rar(1)!.textContent).toBe('');
-    expect(pips(1)).toBe('◆◇◇◇');
-    expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
-    expect(rar(1)!.getAttribute('aria-label')).toBe('Rarità: comune (1 su 4)');
-    expect(rar(1)!.getAttribute('title')).not.toContain('Pochi casi');
     expect(pips(2)).toBe('◆◆◆◇');
     expect(rar(2)!.classList.contains('fut-or-rar-rare')).toBe(true);
     // Nothing learned yet on this device: the source's shares, credited in the tooltip (issue: rarity learned, 2026-12-21).
@@ -294,6 +305,12 @@ describe('orion page: total and order', () => {
     select.dispatchEvent(new Event('change'));
     expect(names()).toEqual(['Covo dei pirati', 'Incontro alieno', 'La mia missione']);
     expect(rar(0)!.classList.contains('fut-or-rank')).toBe(true);
+    // Ordered by rarity the common type shows its one gem too, with its words.
+    expect(pips(1)).toBe('◆◇◇◇');
+    expect(rar(1)!.textContent).toBe('');
+    expect(rar(1)!.classList.contains('fut-or-rar-common')).toBe(true);
+    expect(rar(1)!.getAttribute('aria-label')).toBe('Rarità: comune (1 su 4)');
+    expect(rar(1)!.getAttribute('title')).not.toContain('Pochi casi');
     expect(document.querySelectorAll('.anomalyMission')[2]!.querySelector('.fut-or-rank')!.textContent).toBe('rarità sconosciuta');
     // No more "if it comes out low" line on a combat card.
     expect(document.body.textContent).not.toContain('se esce basso');

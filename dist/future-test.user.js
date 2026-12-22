@@ -5750,7 +5750,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Scarsa",
     "orion.goYes": "Puoi lanciarla",
     "orion.goNo": "Il litio non basta per tutte le ondate",
-    "orion.goRest": "restano {free}",
     "orion.goSome": "litio per {covered} su {waves} ondate",
     "orion.board": "Classifica",
     "orion.boardHint": "Tutte le offerte dello scanner a confronto, nell'ordine scelto",
@@ -5758,9 +5757,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.kProd": "Produzione di litio all'ora",
     "orion.stopsInK": "si ferma tra {v}",
     "orion.fullInK": "pieno tra {v}",
-    "orion.waveOne": "1 ondata",
     "orion.wavesK": "{n} ondate",
-    "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL"
+    "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL",
+    "orion.msuShort": "≈{v} MSU"
   };
 
   // src/i18n/en.json
@@ -7300,7 +7299,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Poor",
     "orion.goYes": "Ready to launch",
     "orion.goNo": "Not enough lithium for every wave",
-    "orion.goRest": "{free} left",
     "orion.goSome": "lithium for {covered} of {waves} waves",
     "orion.board": "Ranking",
     "orion.boardHint": "Every scanner offer side by side, in the order picked",
@@ -7308,9 +7306,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.kProd": "Lithium production per hour",
     "orion.stopsInK": "stops in {v}",
     "orion.fullInK": "full in {v}",
-    "orion.waveOne": "1 wave",
     "orion.wavesK": "{n} waves",
-    "orion.cargoShort": "hold {cap}: {lc} LC or {sc} SC"
+    "orion.cargoShort": "hold {cap}: {lc} LC or {sc} SC",
+    "orion.msuShort": "≈{v} MSU"
   };
 
   // src/i18n/fr.json
@@ -8850,7 +8848,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Faible",
     "orion.goYes": "Prête à lancer",
     "orion.goNo": "Pas assez de lithium pour toutes les vagues",
-    "orion.goRest": "il reste {free}",
     "orion.goSome": "lithium pour {covered} vagues sur {waves}",
     "orion.board": "Classement",
     "orion.boardHint": "Toutes les offres du scanner côte à côte, dans l'ordre choisi",
@@ -8858,9 +8855,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.kProd": "Production de lithium par heure",
     "orion.stopsInK": "s'arrête dans {v}",
     "orion.fullInK": "plein dans {v}",
-    "orion.waveOne": "1 vague",
     "orion.wavesK": "{n} vagues",
-    "orion.cargoShort": "soute {cap} : {lc} GT ou {sc} PT"
+    "orion.cargoShort": "soute {cap} : {lc} GT ou {sc} PT",
+    "orion.msuShort": "≈{v} MSU"
   };
 
   // src/i18n/de.json
@@ -10400,7 +10397,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Schwach",
     "orion.goYes": "Startbereit",
     "orion.goNo": "Nicht genug Lithium für alle Wellen",
-    "orion.goRest": "{free} bleiben",
     "orion.goSome": "Lithium für {covered} von {waves} Wellen",
     "orion.board": "Rangliste",
     "orion.boardHint": "Alle Scanner-Angebote nebeneinander, in der gewählten Reihenfolge",
@@ -10408,9 +10404,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.kProd": "Lithiumproduktion pro Stunde",
     "orion.stopsInK": "stoppt in {v}",
     "orion.fullInK": "voll in {v}",
-    "orion.waveOne": "1 Welle",
     "orion.wavesK": "{n} Wellen",
-    "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT"
+    "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT",
+    "orion.msuShort": "≈{v} MSU"
   };
 
   // src/core/i18n.ts
@@ -29458,7 +29454,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
 .fut-or-t-top, .fut-or-t-free { --t: var(--accent); --on: ${themed("on-accent")}; }
 .fut-or-t-good { --t: var(--ok); --on: var(--bg); }
-.fut-or-t-fair { --t: var(--link); --on: var(--bg); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--dim)); --on: var(--bg); }
 .fut-or-t-poor { --t: var(--dim); --on: var(--bg); }
 .fut-or-t-none { --t: ${tint("tile", 22)}; --on: var(--hi); }
 
@@ -29472,8 +29468,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--on); color: var(--t); font-size: 15px; line-height: 20px; text-align: center; }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
 .fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; }
-.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 700 10px/12px Verdana, Arial, sans-serif; opacity: 0.85; }
-.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; opacity: 1; }
+.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; }
+.fut-or-pay lithium-icon { flex: none; }
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
 .fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed color-mix(in srgb, var(--on) 40%, transparent); font-size: 17px; }
 .fut-or-t-none .fut-or-pay { border-left-color: ${tint("tile", 40)}; }
 .fut-or-pips { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
@@ -29484,7 +29482,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
 .scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
-.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+.fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill.fut-or-hour { background: ${tint("link", 16)}; } .fut-or-pill.fut-or-hour b { color: var(--link); }
@@ -29515,39 +29513,41 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
   transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
 .fut-or-fold { width: 26px; padding: 0; }
 .fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
-.fut-or-fold[aria-pressed="true"] { color: var(--mute); }
+.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
 .fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
 .fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-or-tool, .fut-or-fold { height: 40px; } .fut-or-fold { width: 40px; } }
+@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
+.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
 .fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
 .fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 8px; }
-.fut-or-k { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
-.fut-or-k svg { color: var(--dim); }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
+.fut-or-k svg { margin-right: 4px; color: var(--dim); }
+.fut-or-k .fut-or-ring { margin-right: 5px; }
 .fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
-.fut-or-k.learn { background: none; padding-left: 2px; }
 .fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
 .fut-or-box.folded .fut-or-free b { font-size: 20px; }
 .fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(130px, 1.2fr) minmax(80px, 0.9fr) minmax(0, 1.4fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
-  transition: background-color 140ms ease; }
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
 .fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
 .fut-or-brow:first-child .rk { color: var(--accent); }
 .fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); }
 .fut-or-brow .bar b { position: relative; padding-left: 7px; font-size: 15px; line-height: 1; color: var(--on); }
 .fut-or-t-none .bar b { color: var(--hi); }
 .fut-or-brow .rw { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
-.fut-or-brow .pay svg { color: var(--mute); }
+
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
 .fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
 .fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
@@ -29803,7 +29803,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         row3.type = "button";
         row3.append(el(doc, "span", "rk", String(i + 1)));
         const n = el(doc, "span", "n", r.name);
-        n.append(el(doc, "small", "", [`${"★".repeat(r.stars)}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, t(r.waves === 1 ? "orion.waveOne" : "orion.wavesK", { n: r.waves })].filter(Boolean).join(" · ")));
+        n.append(el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · ")));
         const bar = el(doc, "span", "bar");
         const fill = el(doc, "i");
         fill.style.width = `${r.x !== null && max ? Math.max(6, r.x / max * 100) : 0}%`;
@@ -29811,11 +29811,13 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         const rw = el(doc, "span", "rw");
         rw.append(...rewardChips(r.rewards));
         const pay = el(doc, "span", "pay");
-        if (r.hours !== null) pay.append(icon(doc, "clock", 12), hoursText(r.hours));
+        if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
         const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
         if (r.go !== null) {
           go.append(icon(doc, r.go ? "check" : "warn", 11));
           go.title = t(r.go ? "orion.goYes" : "orion.goNo");
+          go.setAttribute("role", "img");
+          go.setAttribute("aria-label", go.title);
         }
         row3.append(n, bar, rw, pay, go);
         row3.title = t("orion.boardGo");
@@ -29823,6 +29825,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           e.preventDefault();
           const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
           r.card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+          r.card.animate?.([{ boxShadow: `0 0 0 2px ${themed("accent")}` }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1200, easing: "ease-out", delay: still ? 0 : 250 });
         });
         wrap.append(row3);
       });
@@ -29917,7 +29920,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         tag.append(val);
         if (whole.cost && !p.free && perHour > 0) {
           const pay = el(doc, "span", "fut-or-pay");
-          pay.append(icon(doc, "clock", 13), hoursText(p.hours));
+          pay.append(lithiumIcon(), hoursText(p.hours));
           pay.title = t("orion.redeemHours", { h: hoursText(p.hours) });
           tag.append(pay);
         }
@@ -29933,11 +29936,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         }
         if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
         tag.title = tip.join("\n");
-        tag.setAttribute("aria-label", tip[0] ? `${val.textContent}. ${tip.join(" ")}` : val.textContent ?? "");
+        tag.setAttribute("role", "img");
+        tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
         const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
         const tagbox = part("span", "fut-or-tagbox");
         const rank = by === "rarity" ? " fut-or-rank" : "";
-        if (rar) {
+        if (rar && (pipsOf(rar.tier) > 1 || rank)) {
           const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
           const on = pipsOf(rar.tier);
           for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(el(doc, "i", i <= on ? "on" : ""));
@@ -29973,10 +29977,10 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         if (whole.cost && p.msu) {
           const projected = !!seen2 && !!m && whole.cost > m.cost;
           pill(
-            projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuWhole",
+            projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuShort",
             { v: fmt(p.msu) },
             "fut-or-total",
-            [projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
+            [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
           );
         } else if (est) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
         if (perMission && by === "hour") pill("orion.perMissionHour", { v: fmt(p.msu / s.hours) }, "fut-or-hour fut-or-rank");
@@ -29991,11 +29995,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
           go.append(el(doc, "i", "fut-or-dot"));
           go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
-          if (all2) go.append(el(doc, "strong", "", t("orion.goYes")), rich("orion.goRest", { free: fmt(plan2.free) }));
+          if (all2) go.append(el(doc, "strong", "", t("orion.goYes")));
           else go.append(rich("orion.goSome", { covered: plan2.covered, waves: plan2.waves }));
           const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
           go.title = [
-            all2 ? t("orion.planAll", { free: fmt(plan2.free), held }) : `${t("orion.planSome", { held, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
+            // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
+            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held }) : `${t("orion.planSome", { held, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
             `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
   ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
             s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
@@ -30179,7 +30184,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       fold2.type = "button";
       fold2.title = t(folded ? "orion.showData" : "orion.hideData");
       fold2.setAttribute("aria-label", t("orion.dataToggle"));
-      fold2.setAttribute("aria-pressed", String(folded));
+      fold2.setAttribute("aria-pressed", String(!folded));
       fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
       fold2.addEventListener("click", (e) => {
         e.preventDefault();
@@ -30220,8 +30225,8 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
       if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
       const one = sorted.length === 1 ? "One" : "";
-      if (sorted.length) k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
-      if (sorted.length) k("", Number.isFinite(l.cap) ? "orion.lnBarCap" : "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      if (sorted.length && !scanner) k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
+      if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
       const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
       if (scanner && learnt < LEARN_GRADE) {
         const x = k("learn", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));

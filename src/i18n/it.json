@@ -1534,7 +1534,6 @@
   "orion.tier.poor": "Scarsa",
   "orion.goYes": "Puoi lanciarla",
   "orion.goNo": "Il litio non basta per tutte le ondate",
-  "orion.goRest": "restano {free}",
   "orion.goSome": "litio per {covered} su {waves} ondate",
   "orion.board": "Classifica",
   "orion.boardHint": "Tutte le offerte dello scanner a confronto, nell'ordine scelto",
@@ -1542,7 +1541,7 @@
   "orion.kProd": "Produzione di litio all'ora",
   "orion.stopsInK": "si ferma tra {v}",
   "orion.fullInK": "pieno tra {v}",
-  "orion.waveOne": "1 ondata",
   "orion.wavesK": "{n} ondate",
-  "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL"
+  "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL",
+  "orion.msuShort": "≈{v} MSU"
 }
