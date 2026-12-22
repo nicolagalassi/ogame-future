@@ -608,3 +608,119 @@ describe('a sync reads only the keys written since the last one', () => {
     expect(pc.kv.keys().some((k) => k.startsWith(MARK_PREFIX))).toBe(false);
   });
 });
+
+describe('a sync never holds the page and never starts over', () => {
+  /** The same browser on another page: nothing of the module's memory is left, only what is stored. */
+  const nextPage = async (raw: MemoryStore) => {
+    vi.resetModules();
+    const mod = await import('../src/data/device-sync');
+    return { mod, kv: mod.markWrites(raw) };
+  };
+  const never = () => new NetworkGuard(() => new Promise<Response>(() => undefined), GAME);
+  const paired = async () => {
+    const srv = server();
+    const raw = new MemoryStore();
+    const phone = { ...device(srv), kv: markWrites(raw) };
+    const pc = device(srv);
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' } });
+    pc.kv.set(`${NS}fleet.settings`, { speed: 7 });
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    return { srv, raw, phone, pc };
+  };
+
+  it('left before the server answers: what waited to go goes from the next page', async () => {
+    const { raw, phone } = await paired();
+    phone.kv.set(`${NS}fleet.settings`, { speed: 9 });
+    phone.tick(SYNC_EVERY);
+    const left = await nextPage(raw);
+    void left.mod.runSync({ ...phone, kv: left.kv, guard: never(), background: true }, 'page-load');
+    await new Promise((r) => setTimeout(r, 40));
+    left.mod.releaseSyncLock(left.kv);
+    const page = await nextPage(raw);
+    expect((await page.mod.runSync({ ...phone, kv: page.kv, background: true }, 'page-load')).sent).toBe(1);
+  });
+
+  it('on a page load what came in is only written, never joined: this device\'s journal is not even read', async () => {
+    const { raw, phone, pc } = await paired();
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, mine: { at: 3, kind: 'exp' } });
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, theirs: { at: 2, kind: 'exp' } });
+    pc.tick(SYNC_EVERY);
+    phone.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    await runSync({ ...phone, background: true }, 'page-load');
+    const read = vi.spyOn(raw, 'get');
+    await applyInbox(phone.kv, 40);
+    expect(read.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(0);
+    read.mockRestore();
+    expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['mine', 'r1', 'theirs']);
+    // This device's own record still goes up, and reaches the other one.
+    expect(syncDue(phone.kv, phone.now())).toBe(true);
+    await runSync({ ...phone, background: true }, 'page-load');
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['mine', 'r1', 'theirs']);
+  });
+
+  it.each([['a small value', 1], ['a large one', 3000]])('%s written here after the sync prepared it keeps both changes', async (_, n) => {
+    const { phone, pc } = await paired();
+    const many = Object.fromEntries(Array.from({ length: n }, (_x, i) => [`p${i}`, { at: 10 + i, kind: 'exp' }]));
+    pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, ...many });
+    pc.tick(SYNC_EVERY);
+    phone.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    await runSync({ ...phone, background: true }, 'page-load');
+    // A report opened on this same page, after the sync read the journal.
+    phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, late: { at: 99, kind: 'exp' } });
+    await applyInbox(phone.kv, 40);
+    expect(phone.kv.get<Record<string, unknown>>(`${NS}exp.journal`, {}).late).toBeDefined();
+    await runSync({ ...phone, background: true }, 'page-load');
+    await applyInbox(phone.kv, 40);
+    expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {}))).toHaveLength(n + 2);
+  });
+
+  it('left while what came in is being prepared: the next page goes on from there', async () => {
+    const { raw, phone, pc } = await paired();
+    for (let i = 0; i < 6; i++) pc.kv.set(`${NS}note.${i}`, { n: i });
+    pc.tick(SYNC_EVERY);
+    phone.tick(SYNC_EVERY);
+    await runSync(pc, 'page-load');
+    // The page goes away after three values: its store takes nothing more.
+    let kept = 0;
+    const set = raw.set.bind(raw);
+    const dying = vi.spyOn(raw, 'set').mockImplementation((k, v) => {
+      if (k.startsWith('future:sync.inbox:') && ++kept > 3) throw new Error('page left');
+      set(k, v);
+    });
+    await runSync({ ...phone, background: true }, 'page-load');
+    dying.mockRestore();
+    await applyInbox(phone.kv, 40);
+    const have = () => phone.kv.keys().filter((k) => k.startsWith(`${NS}note.`)).length;
+    expect(have()).toBe(3);
+    const again = await runSync({ ...phone, background: true }, 'page-load');
+    expect(again.got).toBe(3);
+    await applyInbox(phone.kv, 40);
+    expect(have()).toBe(6);
+  });
+
+  it('the daily full read goes a slice per page and still finds a write no mark was made for', async () => {
+    const { raw, phone } = await paired();
+    for (let i = 0; i < 5; i++) phone.kv.set(`${NS}note.${i}`, { n: i });
+    phone.tick(SYNC_EVERY);
+    await runSync(phone, 'page-load');
+    raw.set(`${NS}note.4`, { n: 44 });
+    phone.tick(25 * 3_600_000);
+    const read = vi.spyOn(raw, 'get');
+    let sent = 0;
+    let pages = 0;
+    do {
+      read.mockClear();
+      sent += (await runSync({ ...phone, background: true, slice: 0 }, 'page-load')).sent;
+      expect(read.mock.calls.filter(([k]) => k.startsWith(NS)).length).toBeLessThanOrEqual(1);
+      pages++;
+    } while (syncDue(phone.kv, phone.now()) && pages < 50);
+    expect(sent).toBe(1);
+    expect(pages).toBeGreaterThan(3);
+    expect(pages).toBeLessThan(50);
+  });
+});

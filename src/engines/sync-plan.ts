@@ -99,14 +99,50 @@ export function hashOf(value: unknown): string {
   return h;
 }
 
-function hashText(s: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
+/**
+ * The sync's own copy of a stored value, its hash worked out on the way, a piece at a time: `pause` runs between
+ * two pieces, so a journal of thousands of records never holds the page. The copy also matters for speed: what a
+ * userscript manager gives back can be slow to walk (each access crosses from its world to the script's), and a
+ * sync walks a value several times; its own copy is walked at full speed.
+ */
+export async function ownCopy<T>(value: T, pause: () => Promise<void>): Promise<T> {
+  if (!value || typeof value !== 'object') return value;
+  const list = Array.isArray(value);
+  const copy: unknown[] | Record<string, unknown> = list ? [] : {};
+  const mix: Mix = [0xdeadbeef, 0x41c6ce57];
+  mixText(mix, list ? '[' : '{');
+  let first = true;
+  // The same text JSON.stringify gives for the whole value, so the same hash.
+  for (const k of Object.keys(value)) {
+    const text = JSON.stringify((value as Record<string, unknown>)[k]) as string | undefined;
+    if (text === undefined && !list) continue;
+    mixText(mix, `${first ? '' : ','}${list ? '' : `${JSON.stringify(k)}:`}${text ?? 'null'}`);
+    first = false;
+    (copy as Record<string, unknown>)[k] = JSON.parse(text ?? 'null');
+    await pause();
+  }
+  mixText(mix, list ? ']' : '}');
+  memo?.set(copy, mixed(mix));
+  return copy as T;
+}
+
+type Mix = [number, number];
+function mixText(m: Mix, s: string): void {
+  let [h1, h2] = m;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
+  m[0] = h1;
+  m[1] = h2;
+}
+function hashText(s: string): string {
+  const m: Mix = [0xdeadbeef, 0x41c6ce57];
+  mixText(m, s);
+  return mixed(m);
+}
+function mixed([h1, h2]: Mix): string {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
