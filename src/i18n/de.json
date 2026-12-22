@@ -1548,6 +1548,6 @@
   "orion.sortK": "Sortieren",
   "orion.waveOf": "Welle {n} von {of}",
   "orion.perHourShort": "{v}/h",
-  "spy.spiedAt": "Spioniert um {time} (vor {age})",
-  "spy.spiedTime": "Spioniert um {time}"
+  "spy.spiedAt": "Spioniert um {time} · +15 Min. um {later} (vor {age})",
+  "spy.spiedTime": "+15 Min. um {later}"
 }

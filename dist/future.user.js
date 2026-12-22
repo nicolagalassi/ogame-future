@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.2
+// @version      1.35.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3312,6 +3312,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.35.3",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Tabella spiate: sull'età trovi anche l'ora in cui il pianeta torna a 15, cioè 15 minuti dopo lo spionaggio (passandoci sopra, o nella riga aperta).",
+        en: "Spy table: the age also shows when the planet is back to 15, 15 minutes after the report (on hover, or in the opened row).",
+        fr: "Tableau d'espionnage : l'âge montre aussi quand la planète revient à 15, 15 minutes après le rapport (au survol, ou dans la ligne ouverte).",
+        de: "Spionagetabelle: Das Alter zeigt auch, wann der Planet wieder bei 15 ist, 15 Minuten nach dem Bericht (beim Überfahren oder in der geöffneten Zeile)."
+      }]]
+    },
+    {
       version: "1.35.2",
       date: "2026-12-22",
       items: [["better", {
@@ -5815,8 +5825,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sortK": "Ordina",
     "orion.waveOf": "Ondata {n} di {of}",
     "orion.perHourShort": "{v}/h",
-    "spy.spiedAt": "Spiato alle {time} ({age} fa)",
-    "spy.spiedTime": "Spiato alle {time}"
+    "spy.spiedAt": "Spiato alle {time} · +15 min alle {later} ({age} fa)",
+    "spy.spiedTime": "+15 min alle {later}"
   };
 
   // src/i18n/en.json
@@ -7370,8 +7380,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sortK": "Sort",
     "orion.waveOf": "Wave {n} of {of}",
     "orion.perHourShort": "{v}/h",
-    "spy.spiedAt": "Spied at {time} ({age} ago)",
-    "spy.spiedTime": "Spied at {time}"
+    "spy.spiedAt": "Spied at {time} · +15 min at {later} ({age} ago)",
+    "spy.spiedTime": "+15 min at {later}"
   };
 
   // src/i18n/fr.json
@@ -8925,8 +8935,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sortK": "Trier",
     "orion.waveOf": "Vague {n} sur {of}",
     "orion.perHourShort": "{v}/h",
-    "spy.spiedAt": "Espionné à {time} (il y a {age})",
-    "spy.spiedTime": "Espionné à {time}"
+    "spy.spiedAt": "Espionné à {time} · +15 min à {later} (il y a {age})",
+    "spy.spiedTime": "+15 min à {later}"
   };
 
   // src/i18n/de.json
@@ -10480,8 +10490,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sortK": "Sortieren",
     "orion.waveOf": "Welle {n} von {of}",
     "orion.perHourShort": "{v}/h",
-    "spy.spiedAt": "Spioniert um {time} (vor {age})",
-    "spy.spiedTime": "Spioniert um {time}"
+    "spy.spiedAt": "Spioniert um {time} · +15 Min. um {later} (vor {age})",
+    "spy.spiedTime": "+15 Min. um {later}"
   };
 
   // src/core/i18n.ts
@@ -16912,14 +16922,17 @@ td.spark-cell { width: 90px; }
       return b;
     };
     const ships = store.get(SHIPS_INFO_KEY, {});
-    const spiedAt = (at, minutes, withAge = true) => {
+    const clockAt = (at) => {
       const d = new Date(at);
       const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      const today = d.toDateString() === new Date(now).toDateString();
-      const when = today ? time : `${d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit" })} ${time}`;
-      if (!withAge) return t("spy.spiedTime", { time: when });
+      return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit" })} ${time}`;
+    };
+    const spiedAt = (at, minutes, withAge = true) => {
+      const when = clockAt(at);
+      const later2 = clockAt(at + 15 * 6e4);
+      if (!withAge) return t("spy.spiedTime", { later: later2 });
       const age = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min` : `${Math.floor(minutes / 1440)} ${t("dash.daysShort")}`;
-      return t("spy.spiedAt", { time: when, age });
+      return t("spy.spiedAt", { time: when, later: later2, age });
     };
     const cap = (id) => ships[String(id)]?.capacity || BASE_LOAD[id];
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));

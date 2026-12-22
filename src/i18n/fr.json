@@ -1548,6 +1548,6 @@
   "orion.sortK": "Trier",
   "orion.waveOf": "Vague {n} sur {of}",
   "orion.perHourShort": "{v}/h",
-  "spy.spiedAt": "Espionné à {time} (il y a {age})",
-  "spy.spiedTime": "Espionné à {time}"
+  "spy.spiedAt": "Espionné à {time} · +15 min à {later} (il y a {age})",
+  "spy.spiedTime": "+15 min à {later}"
 }
