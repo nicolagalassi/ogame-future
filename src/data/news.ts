@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.2',
+    date: '2026-12-22',
+    items: [['better', {
+      it: 'Tabella spiate: le razzie successive contano anche i Pathfinder, e sull\'età trovi l\'ora esatta dello spionaggio (passandoci sopra, o nella riga aperta).',
+      en: 'Spy table: the next raids count Pathfinders too, and the age shows the exact time of the report (on hover, or in the opened row).',
+      fr: 'Tableau d\'espionnage : les pillages suivants comptent aussi les éclaireurs, et l\'âge montre l\'heure exacte du rapport (au survol, ou dans la ligne ouverte).',
+      de: 'Spionagetabelle: Die nächsten Raubzüge zählen auch Pathfinder, und das Alter zeigt die genaue Uhrzeit des Berichts (beim Überfahren oder in der geöffneten Zeile).',
+    }]],
+  },
+  {
     version: '1.35.1',
     date: '2026-12-22',
     items: [['better', {

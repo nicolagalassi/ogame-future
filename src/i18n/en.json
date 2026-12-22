@@ -461,7 +461,7 @@
   "spy.raidBack": "Hit: {n} of your fleets flying home",
   "spy.raidGoingOne": "In flight: one of your attacks, it lands at {time}",
   "spy.raidBackOne": "Hit: one of your fleets flying home",
-  "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large or {small} small cargo",
+  "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large cargo, {small} small cargo or {pf} Pathfinders",
   "msg.spy.counterPill": "Spied on",
   "msg.combat.netHint": "loot minus losses",
   "spy.remove": "Remove from the table and delete the report message",
@@ -1547,5 +1547,7 @@
   "orion.col.yield": "Yield",
   "orion.sortK": "Sort",
   "orion.waveOf": "Wave {n} of {of}",
-  "orion.perHourShort": "{v}/h"
+  "orion.perHourShort": "{v}/h",
+  "spy.spiedAt": "Spied at {time} ({age} ago)",
+  "spy.spiedTime": "Spied at {time}"
 }

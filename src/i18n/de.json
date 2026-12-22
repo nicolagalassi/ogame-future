@@ -461,7 +461,7 @@
   "spy.raidBack": "Angegriffen: {n} deiner Flotten auf dem Rückflug",
   "spy.raidGoingOne": "Unterwegs: einer deiner Angriffe, er landet um {time}",
   "spy.raidBackOne": "Angegriffen: eine deiner Flotten auf dem Rückflug",
-  "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große oder {small} kleine Transporter",
+  "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große Transporter, {small} kleine oder {pf} Pathfinder",
   "msg.spy.counterPill": "Ausspioniert",
   "msg.combat.netHint": "Beute minus Verluste",
   "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
@@ -1547,5 +1547,7 @@
   "orion.col.yield": "Ertrag",
   "orion.sortK": "Sortieren",
   "orion.waveOf": "Welle {n} von {of}",
-  "orion.perHourShort": "{v}/h"
+  "orion.perHourShort": "{v}/h",
+  "spy.spiedAt": "Spioniert um {time} (vor {age})",
+  "spy.spiedTime": "Spioniert um {time}"
 }

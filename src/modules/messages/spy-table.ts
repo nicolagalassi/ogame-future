@@ -152,6 +152,11 @@ export function moveColumn(cols: ColKey[], key: ColKey, to: ColKey): ColKey[] {
   return [...rest.slice(0, at), key, ...rest.slice(at)];
 }
 
+/** The ships a raid's counts are given in: large and small cargo, and the Pathfinder (Nicola, 2026-12-22). */
+const RAID_SHIPS = [203, 202, 219] as const;
+type RaidShip = (typeof RAID_SHIPS)[number];
+const BASE_LOAD: Record<RaidShip, number> = { 202: 5000, 203: 25000, 219: 10000 };
+
 const isSpyTab = (doc: Document) => !!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]');
 
 /**
@@ -236,7 +241,18 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   };
 
   const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
-  const cap = (id: 202 | 203) => ships[String(id)]?.capacity || (id === 202 ? 5000 : 25000);
+  // The report's clock time (with the day when not today) and how long ago, for the age (Nicola, 2026-12-22).
+  const spiedAt = (at: number, minutes: number, withAge = true) => {
+    const d = new Date(at);
+    const time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const today = d.toDateString() === new Date(now).toDateString();
+    const when = today ? time : `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} ${time}`;
+    if (!withAge) return t('spy.spiedTime', { time: when });
+    const age = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min` : `${Math.floor(minutes / 1440)} ${t('dash.daysShort')}`;
+    return t('spy.spiedAt', { time: when, age });
+  };
+  // With the player's hyperspace bonus where the game told it (fleet page), else the ship's base load.
+  const cap = (id: RaidShip) => ships[String(id)]?.capacity || BASE_LOAD[id];
   const universe = universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null));
   const showShared = store.get<boolean>(SPY_SHARED_KEY, true);
   const tool = simTool(store.get<string>(SIM_KEY, 'osims'));
@@ -394,8 +410,8 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
 
     const cellOf: Record<ColKey, () => HTMLElement> = {
       age: () => {
-        const c = el('div', `fut-sp-c ${r.ageMinutes > 360 ? 'old' : r.ageMinutes > 60 ? 'warm' : 'fresh'}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
-        c.title = new Date(e.at).toLocaleString(locale);
+        const c = el('div', `fut-sp-c ${r.ageMinutes > 360 ? 'old' : r.ageMinutes > 60 ? 'warm' : 'fresh'}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}${t('dash.daysShort')}`);
+        c.title = spiedAt(e.at, r.ageMinutes);
         return c;
       },
       act: () => {
@@ -444,6 +460,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
           pct: Math.round(e.loot * 100),
           m: fmt(e.res.metal * e.loot), c: fmt(e.res.crystal * e.loot), d: fmt(e.res.deuterium * e.loot),
           large: Math.ceil(r.lootRes / cap(203)).toLocaleString(locale), small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale),
+          pf: Math.ceil(r.lootRes / cap(219)).toLocaleString(locale),
         });
         return mark(c, r.lootRes, 'loot');
       },
@@ -562,7 +579,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
       const wgrid = el('div', 'fut-sp-wgrid');
       wgrid.append(el('span', 'k'), ...waves.map((_, i) => el('span', 'h', t('spy.wave', { n: i + 1 }))));
       wgrid.append(el('span', 'k', t('spy.col.loot')), ...waves.map((w) => el('b', '', fmt(w))));
-      for (const id of [203, 202] as const) {
+      for (const id of RAID_SHIPS) {
         const label = el('span', 'k');
         label.append(shipIcon(doc, id, shipName(id, ships, t), 'fut-msg-icon'), shipName(id, ships, t));
         wgrid.append(label);
@@ -579,7 +596,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
         }
       }
       const res = el('div', 'fut-sp-wres');
-      res.append(el('span', 'k', t('spy.onPlanet')), el('span', '', `M ${fmt(e.res.metal)}`), el('span', '', `C ${fmt(e.res.crystal)}`), el('span', '', `D ${fmt(e.res.deuterium)}`));
+      res.append(el('span', 'k', t('spy.onPlanet')), el('span', '', `M ${fmt(e.res.metal)}`), el('span', '', `C ${fmt(e.res.crystal)}`), el('span', '', `D ${fmt(e.res.deuterium)}`), el('span', 'when', spiedAt(e.at, r.ageMinutes, false)));
       if (from) res.append(el('span', 'from', t('spy.from', { name: baseName(from), coords: from.coords })));
       cell.append(wgrid, res);
       det.append(cell);
