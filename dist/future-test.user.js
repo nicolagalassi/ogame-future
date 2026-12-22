@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.0
+// @version      1.35.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3312,6 +3312,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.35.1",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Orion: gli MSU all'ora della missione tornano sempre accanto al totale, e la rarità ha una sua targhetta con le gemme e la parola (comune, rara…), anche nella classifica.",
+        en: "Orion: the mission's MSU per hour is back beside the total at all times, and the rarity has a badge of its own with gems and its word (common, rare…), in the ranking too.",
+        fr: "Orion : les MSU par heure de mission reviennent toujours à côté du total, et la rareté a son propre badge avec gemmes et mot (commune, rare…), aussi dans le classement.",
+        de: "Orion: Die MSU pro Missionsstunde stehen wieder immer neben der Summe, und die Seltenheit hat ein eigenes Abzeichen mit Edelsteinen und Wort (häufig, selten…), auch in der Rangliste."
+      }]]
+    },
+    {
       version: "1.35.0",
       date: "2026-12-22",
       items: [
@@ -5793,7 +5803,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Resa",
     "orion.sortK": "Ordina",
-    "orion.waveOf": "Ondata {n} di {of}"
+    "orion.waveOf": "Ondata {n} di {of}",
+    "orion.perHourShort": "{v}/h"
   };
 
   // src/i18n/en.json
@@ -7345,7 +7356,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Yield",
     "orion.sortK": "Sort",
-    "orion.waveOf": "Wave {n} of {of}"
+    "orion.waveOf": "Wave {n} of {of}",
+    "orion.perHourShort": "{v}/h"
   };
 
   // src/i18n/fr.json
@@ -8897,7 +8909,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Rendement",
     "orion.sortK": "Trier",
-    "orion.waveOf": "Vague {n} sur {of}"
+    "orion.waveOf": "Vague {n} sur {of}",
+    "orion.perHourShort": "{v}/h"
   };
 
   // src/i18n/de.json
@@ -10449,7 +10462,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Ertrag",
     "orion.sortK": "Sortieren",
-    "orion.waveOf": "Welle {n} von {of}"
+    "orion.waveOf": "Welle {n} von {of}",
+    "orion.perHourShort": "{v}/h"
   };
 
   // src/core/i18n.ts
@@ -29623,22 +29637,26 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-pay lithium-icon { flex: none; }
 @media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
 .fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
-.fut-or-pips { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
-.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.45; }
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-gems { display: inline-flex; gap: 4px; }
+.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
+.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
 .fut-or-waves { display: inline-flex; gap: 3px; }
 .fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
 .fut-or-waves i.done { background: var(--mute); box-shadow: none; }
 .fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
-.fut-or-pips.fut-or-rank { padding: 3px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
 .scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
 .fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-pill.fut-or-hour { background: ${tint("link", 16)}; } .fut-or-pill.fut-or-hour b { color: var(--link); }
+.fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
+.fut-or-hour { display: inline-flex; align-items: center; gap: 3px; }
+.fut-or-hour.fut-or-rank { margin: 0 -5px 0 -2px; padding: 0 5px 0 4px; border-radius: calc(9px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
 .fut-or-pill.fut-or-cargo svg { color: var(--mute); }
@@ -29956,7 +29974,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         row3.type = "button";
         row3.append(el(doc, "span", "rk", String(i + 1)));
         const n = el(doc, "span", "n", r.name);
-        n.append(el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · ")));
+        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
+        if (r.rarity) sub.append(" · ", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+        n.append(sub);
         const bar = el(doc, "span", "bar");
         const fill = el(doc, "i");
         fill.style.width = `${r.x !== null && max ? Math.max(6, r.x / max * 100) : 0}%`;
@@ -30082,7 +30102,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         const perMission = s && s.hours > 0 && p.msu ? t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }) : "";
         if (!blind) tip.push(`${paid ? `${t("orion.paidHint", { n: paid.n })}
 ` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`);
-        if (perMission && by !== "hour") tip.push(perMission);
+        if (perMission) tip.push(perMission);
         if (best && share !== null) {
           const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
           tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share) }));
@@ -30104,10 +30124,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           tagbox.append(bar);
         }
         const rank = by === "rarity" ? " fut-or-rank" : "";
-        if (rar && (pipsOf(rar.tier) > 1 || rank)) {
+        if (rar) {
           const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
           const on = pipsOf(rar.tier);
-          for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(el(doc, "i", i <= on ? "on" : ""));
+          const gems = el(doc, "span", "fut-or-gems");
+          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on ? "on" : ""));
+          x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
           const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
           x.setAttribute("role", "img");
           x.setAttribute("aria-label", label);
@@ -30139,14 +30161,19 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         };
         if (whole.cost && p.msu) {
           const projected = !!seen2 && !!m && whole.cost > m.cost;
-          pill(
+          const total2 = pill(
             projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuShort",
             { v: fmt(p.msu) },
             "fut-or-total",
             [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
           );
+          if (perMission) {
+            const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
+            hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
+            hour.title = perMission;
+            total2.append(el(doc, "i", "fut-or-sep"), hour);
+          }
         } else if (est) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
-        if (perMission && by === "hour") pill("orion.perMissionHour", { v: fmt(p.msu / s.hours) }, "fut-or-hour fut-or-rank");
         if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
           const kindName = t(`orion.kind.${by}`);
           const big = metric !== null && metric >= 1;
@@ -30203,7 +30230,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
           if (home) home.append(pills);
           else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
         }
-        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null });
+        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
       if (fresh) store.set(OFFERS_KEY, offers);

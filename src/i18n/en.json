@@ -1546,5 +1546,6 @@
   "orion.msuShort": "≈{v} MSU",
   "orion.col.yield": "Yield",
   "orion.sortK": "Sort",
-  "orion.waveOf": "Wave {n} of {of}"
+  "orion.waveOf": "Wave {n} of {of}",
+  "orion.perHourShort": "{v}/h"
 }

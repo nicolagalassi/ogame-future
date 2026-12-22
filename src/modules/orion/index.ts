@@ -87,16 +87,18 @@ const CSS = `
 @media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
 .fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
 /* The rarity beside the tag: four gems, as many filled as the type is rare, in the game's rarity colours. */
-.fut-or-pips { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
-.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.45; }
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-gems { display: inline-flex; gap: 4px; }
+.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
+.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
 /* A mission's waves: fought full, the one on its way outlined in the pawn's colour (it is the one to act on). */
 .fut-or-waves { display: inline-flex; gap: 3px; }
 .fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
 .fut-or-waves i.done { background: var(--mute); box-shadow: none; }
 .fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
-.fut-or-pips.fut-or-rank { padding: 3px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
 /* ---------- the figures, in the rewards row ---------- */
@@ -104,7 +106,9 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-pill.fut-or-hour { background: ${tint('link', 16)}; } .fut-or-pill.fut-or-hour b { color: var(--link); }
+.fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
+.fut-or-hour { display: inline-flex; align-items: center; gap: 3px; }
+.fut-or-hour.fut-or-rank { margin: 0 -5px 0 -2px; padding: 0 5px 0 4px; border-radius: calc(9px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
 .fut-or-pill.fut-or-cargo svg { color: var(--mute); }
@@ -265,6 +269,7 @@ interface BoardRow {
   rewards: Rewards;
   /** Whether the lithium covers every wave; null where there is no plan. */
   go: boolean | null;
+  rarity: (typeof RARITY_TIERS)[number] | null;
 }
 
 /** "3h 05m"; over a day "1g 3h". */
@@ -495,7 +500,9 @@ export function watchOrion(o: OrionOptions): void {
       row.type = 'button';
       row.append(h(doc, 'span', 'rk', String(i + 1)));
       const n = h(doc, 'span', 'n', r.name);
-      n.append(h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · ')));
+      const sub = h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · '));
+      if (r.rarity) sub.append(' · ', h(doc, 'span', `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+      n.append(sub);
       const bar = h(doc, 'span', 'bar');
       const fill = h(doc, 'i');
       fill.style.width = `${r.x !== null && max ? Math.max(6, (r.x / max) * 100) : 0}%`;
@@ -653,7 +660,7 @@ export function watchOrion(o: OrionOptions): void {
       const extraNote = est ? t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : '';
       const perMission = s && s.hours > 0 && p.msu ? t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }) : '';
       if (!blind) tip.push(`${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`);
-      if (perMission && by !== 'hour') tip.push(perMission);
+      if (perMission) tip.push(perMission);
       // How far from the best an anomaly can give: the tag's colour while the grades are learning, said in words here.
       if (best && share !== null) {
         const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2]!.toUpperCase()}` : '';
@@ -679,12 +686,16 @@ export function watchOrion(o: OrionOptions): void {
       }
       const rank = by === 'rarity' ? ' fut-or-rank' : '';
       // Common types (one gem of four) are most offers: the gems only where they set a card apart, or when ordered by them.
-      if (rar && (pipsOf(rar.tier) > 1 || rank)) {
+      if (rar) {
         // Pips, not the odds: how rare it is reads at a glance; the level's word and the odds in the tooltip,
         // with a caution where few were counted (Nicola, 2026-12-11).
+        // A badge of its own, as tall as the tag: the gems over the level's word, in the game's rarity colours
+        // (Nicola, 2026-12-22: the rarity deserves its place, not a few dots thrown beside the tag).
         const x = part('span', `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
         const on = pipsOf(rar.tier);
-        for (let i = 1; i <= RARITY_TIERS.length; i++) x.append(h(doc, 'i', i <= on ? 'on' : ''));
+        const gems = h(doc, 'span', 'fut-or-gems');
+        for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(h(doc, 'i', i <= on ? 'on' : ''));
+        x.append(gems, h(doc, 'small', '', t(`orion.rarity.${rar.tier}`)));
         const label = t('orion.rarity', { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
         x.setAttribute('role', 'img');
         x.setAttribute('aria-label', label);
@@ -718,11 +729,16 @@ export function watchOrion(o: OrionOptions): void {
       };
       if (whole.cost && p.msu) {
         const projected = !!seen && !!m && whole.cost > m.cost;
-        pill(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuShort', { v: fmt(p.msu) }, 'fut-or-total',
+        const total = pill(projected ? 'orion.msuFromWaves' : m ? 'orion.msuWholeMission' : 'orion.msuShort', { v: fmt(p.msu) }, 'fut-or-total',
           [m ? '' : t('orion.msuWhole', { v: fmt(p.msu) }), projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n'));
+        // Per hour of the mission, always beside it (Nicola, 2026-12-22); framed when it is the order picked.
+        if (perMission) {
+          const hour = rich('orion.perHourShort', { v: fmt(p.msu / s!.hours) });
+          hour.className = `fut-or-hour${by === 'hour' ? ' fut-or-rank' : ''}`;
+          hour.title = perMission;
+          total.append(h(doc, 'i', 'fut-or-sep'), hour);
+        }
       } else if (est) pill('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
-      // Per hour of the mission: a pill when it is the order picked (otherwise in the tag's tooltip).
-      if (perMission && by === 'hour') pill('orion.perMissionHour', { v: fmt(p.msu / s!.hours) }, 'fut-or-hour fut-or-rank');
       // The figure the cards are ordered by, when it is not one already shown: what put this card here.
       if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
         const kindName = t(`orion.kind.${by}`);
@@ -783,7 +799,7 @@ export function watchOrion(o: OrionOptions): void {
         else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
       }
       // For the ranking board: what the card is, in short.
-      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null });
+      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
       scored.push({ card, index: p.index, metric });
     }
     if (fresh) store.set(OFFERS_KEY, offers);

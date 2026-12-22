@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.1',
+    date: '2026-12-22',
+    items: [['better', {
+      it: 'Orion: gli MSU all\'ora della missione tornano sempre accanto al totale, e la rarità ha una sua targhetta con le gemme e la parola (comune, rara…), anche nella classifica.',
+      en: 'Orion: the mission\'s MSU per hour is back beside the total at all times, and the rarity has a badge of its own with gems and its word (common, rare…), in the ranking too.',
+      fr: 'Orion : les MSU par heure de mission reviennent toujours à côté du total, et la rareté a son propre badge avec gemmes et mot (commune, rare…), aussi dans le classement.',
+      de: 'Orion: Die MSU pro Missionsstunde stehen wieder immer neben der Summe, und die Seltenheit hat ein eigenes Abzeichen mit Edelsteinen und Wort (häufig, selten…), auch in der Rangliste.',
+    }]],
+  },
+  {
     version: '1.35.0',
     date: '2026-12-22',
     items: [
