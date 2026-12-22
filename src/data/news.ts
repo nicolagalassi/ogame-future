@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.7',
+    date: '2026-12-22',
+    items: [['fix', {
+      it: 'Orion, missioni: nome, livello e stelle restano interi anche con molte ondate. Le ondate sono ora una barra sottile sotto il cartellino.',
+      en: 'Orion, missions: name, level and stars stay whole even with many waves. The waves are now a thin bar under the tag.',
+      fr: 'Orion, missions : le nom, le niveau et les étoiles restent entiers même avec beaucoup de vagues. Les vagues sont maintenant une barre fine sous l\'étiquette.',
+      de: 'Orion, Missionen: Name, Stufe und Sterne bleiben auch bei vielen Wellen vollständig. Die Wellen sind jetzt ein schmaler Balken unter dem Schild.',
+    }]],
+  },
+  {
     version: '1.35.6',
     date: '2026-12-22',
     items: [['new', {

@@ -69,6 +69,11 @@ const CSS = `
 .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
 .missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
+/* Under the name, from the same edge, never broken: where it does not fit, the tag gives way (fitTitles). */
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { padding-left: 10px; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { justify-content: flex-start; margin-left: 0; white-space: nowrap; }
+.fut-or-snug .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; }
+.fut-or-snugger .fut-or-pips small { display: none; }
 /* The game's title casts a text shadow on everything in it: off in the tag, or its figures blur. */
 .fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
@@ -93,11 +98,13 @@ const CSS = `
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 .fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
-/* A mission's waves: fought full, the one on its way outlined in the pawn's colour (it is the one to act on). */
-.fut-or-waves { display: inline-flex; gap: 3px; }
-.fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
-.fut-or-waves i.done { background: var(--mute); box-shadow: none; }
-.fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
+/* A mission's waves, a bar under the rarity and the tag, as wide as the two, however many they are: fought light, the one on its way
+   in the pawn's colour (it is the one to act on). The padding is room for the pointer. */
+.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
+.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint('tile', 30)}; }
+.fut-or-waves i.done { background: var(--mute); }
+.fut-or-waves i.now { background: var(--accent); }
 .fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
@@ -577,11 +584,24 @@ export function watchOrion(o: OrionOptions): void {
     const still = wrapped.filter(under);
     for (const p of still) p.classList.add('fut-or-tighter');
   };
+  /**
+   * A mission's name, level, badges and stars whole beside the tag: where they do not fit, the tag drops its caption,
+   * then the rarity its word (both stay in the tooltips).
+   */
+  const fitTitles = () => {
+    const titles = Array.from(doc.querySelectorAll<HTMLElement>('.missionDetailsTitle.fut-or-titled'));
+    const over = (x: HTMLElement) => Array.from(x.querySelectorAll('.missionNameText, .missionDetailsSubtitle')).some((e) => e.scrollWidth > e.clientWidth);
+    for (const x of titles) x.classList.remove('fut-or-snug', 'fut-or-snugger');
+    const wide = titles.filter(over);
+    for (const x of wide) x.classList.add('fut-or-snug');
+    const still = wide.filter(over);
+    for (const x of still) x.classList.add('fut-or-snugger');
+  };
   // A window made narrower or wider, or zoomed: fitted again once it settles.
   let refit = 0;
   doc.defaultView?.addEventListener('resize', () => {
     clearTimeout(refit);
-    refit = doc.defaultView!.setTimeout(() => fitRows(Array.from(doc.querySelectorAll<HTMLElement>('.fut-or-card .fut-or-pills:not(.fut-or-now)'))), 200);
+    refit = doc.defaultView!.setTimeout(() => { fitRows(Array.from(doc.querySelectorAll<HTMLElement>('.fut-or-card .fut-or-pills:not(.fut-or-now)'))); fitTitles(); }, 200);
   });
   const renderKind = (kind: (typeof KINDS)[number], l: Lithium | null, records: LedgerRecord[]): Element[] => {
     const perHour = l?.perHour ?? 0;
@@ -724,6 +744,7 @@ export function watchOrion(o: OrionOptions): void {
         bar.setAttribute('role', 'img');
         bar.setAttribute('aria-label', label);
         bar.title = label;
+        tagbox.classList.add('fut-or-waved');
         tagbox.append(bar);
       }
       const rank = by === 'rarity' ? ' fut-or-rank' : '';
@@ -854,6 +875,7 @@ export function watchOrion(o: OrionOptions): void {
       scored.push({ card, index: p.index, metric });
     }
     fitRows(placed);
+    if (!kind.scanner) fitTitles();
     if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
