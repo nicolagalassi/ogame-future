@@ -35,7 +35,8 @@ describe('Future tab in the inbox', () => {
     expect(document.getElementById('messages')).not.toBeNull();
     expect(panel.querySelectorAll('section')).toHaveLength(NEWS.length);
     expect(panel.querySelector('section h4')!.textContent).toContain(`Versione ${NEWS[0]!.version}`);
-    expect(panel.querySelector('section .kind')!.textContent).toBe('Corretto');
+    // The first item's kind, in words: read from the newest entry, whatever the release.
+    expect(panel.querySelector('section .kind')!.textContent).toBe({ new: 'Nuovo', better: 'Migliorato', fix: 'Corretto' }[NEWS[0]!.items[0]![0]]);
     // The version running is marked.
     expect(panel.querySelector('section h4 .now')).not.toBeNull();
     expect([...panel.querySelectorAll('.legend .kind')].map((k) => k.textContent)).toEqual(['Nuovo', 'Migliorato', 'Corretto']);

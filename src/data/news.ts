@@ -15,6 +15,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.34.0',
+    date: '2026-12-22',
+    items: [
+      ['new', {
+        it: 'Orion ridisegnato: ogni anomalia ha un cartellino colorato con quanto rende per litio, un giudizio in una parola e le ore di produzione che la ripagano; «Puoi lanciarla» si legge accanto alle ricompense. Le schede non sono più lunghe di quelle del gioco.',
+        en: 'Orion redesigned: each anomaly has a coloured tag with its value per lithium, a one-word verdict and the hours of production that pay it back; «Ready to launch» sits beside the rewards. The cards are no longer than the game\'s.',
+        fr: 'Orion redessiné : chaque anomalie a une étiquette colorée avec sa valeur par lithium, un verdict en un mot et les heures de production qui la remboursent ; « Prête à lancer » se lit à côté des récompenses. Les cartes ne sont pas plus longues que celles du jeu.',
+        de: 'Orion neu gestaltet: Jede Anomalie hat ein farbiges Etikett mit ihrem Wert pro Lithium, einem Urteil in einem Wort und den Produktionsstunden, die sie zurückzahlen; «Startbereit» steht neben den Belohnungen. Die Karten sind nicht länger als die des Spiels.',
+      }],
+      ['new', {
+        it: 'Pulsante «Classifica» nello scanner: tutte le offerte a confronto in poche righe, con barra del valore, ricompense in breve e ore; un clic porta alla scheda.',
+        en: '«Ranking» button in the scanner: every offer side by side in a few rows, with a value bar, the rewards in short and the hours; a click shows its card.',
+        fr: 'Bouton « Classement » dans le scanner : toutes les offres côte à côte en quelques lignes, avec une barre de valeur, les récompenses en bref et les heures ; un clic affiche sa carte.',
+        de: 'Schaltfläche «Rangliste» im Scanner: alle Angebote nebeneinander in wenigen Zeilen, mit Wertbalken, Belohnungen in Kürze und Stunden; ein Klick zeigt ihre Karte.',
+      }],
+      ['better', {
+        it: 'In cima a Orion il litio libero è grande, col deposito come barra accanto; la panoramica delle missioni usa lo stesso cartellino ed è più corta.',
+        en: 'At the top of Orion the free lithium is big, with the storage as a bar beside it; the missions overview uses the same tag and is shorter.',
+        fr: 'En haut d\'Orion, le lithium libre est en grand, avec le stockage en barre à côté ; l\'aperçu des missions utilise la même étiquette et est plus court.',
+        de: 'Oben in Orion steht das freie Lithium groß, mit dem Speicher als Balken daneben; die Missionsübersicht nutzt dasselbe Etikett und ist kürzer.',
+      }],
+    ],
+  },
+  {
     version: '1.33.3',
     date: '2026-12-22',
     items: [['fix', {
