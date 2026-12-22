@@ -1,6 +1,6 @@
 # Pubblicazione di Future for OGame
 
-Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 800 000 byte (alzato il 2026-12-21)
+Stato al 2026-12-08 (1.19.2). Decisioni di Nicola: nome pubblico **Future for OGame**; tetto di `dist` a 1 900 000 byte
 (`scripts/constraints.json`); licenza **MIT** (2026-12-08: `LICENSE` col testo standard, così GitHub e gli store la
 riconoscono; OGLight e i tre font in `NOTICE`). Testi delle schede, permessi e note per i revisori: `docs/STORE-LISTING.md`.
 Informativa privacy: `docs/PRIVACY.md`.
@@ -37,6 +37,7 @@ Informativa privacy: `docs/PRIVACY.md`.
    La richiesta sul forum: col modulo sotto, alla 1.19.5. **Da quel momento main è congelato** (sezione sotto).
    **2026-12-21: il thread è andato perso** con un aggiornamento del forum (anche gli ultimi messaggi di Nicola). La
    richiesta si rifà da capo alla versione di `fixes` portata su main (1.30.1), con il modulo sotto già aggiornato.
+   **2026-12-22: perso di nuovo.** Nicola porta `fixes` su main (1.35.11) e pubblica il modulo sotto, rifatto da capo.
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
    è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -168,7 +169,10 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | 7 | Scheda giocatore al posto del tooltip del gioco sul nome in galassia (azioni del gioco copiate) | `player-card`, `galaxy` | OGLight (sostituisce il contenuto) |
 | 8 | PTRE con team key: invii su clic, «Invii mentre giochi» spento di default | `data/ptre.ts`, `docs/PTRE.md` | tabella di compatibilità PTRE di OGLight |
 | 9 | OStats Sync (solo userscript), dopo che il giocatore collega il suo account OStats: rapporti su clic, pianeti di un giocatore all'apertura della scheda (non prima di 2 minuti), note e ore su clic | `data/ostats-sync.ts`, `core/guard.ts` | OGLight si collega allo stesso servizio (dal commento in `guard.ts`), **non verificato** |
-| 10 | Galassia: un clic sul valore del campo detriti preme il «Ricicla» del gioco nella sua scheda, senza aprirla; un clic, un invio delle riciclatrici del gioco. **Nata dopo la richiesta (1.19.20, su `fixes`)**: va presentata ai ToolDev prima di unire su main (`docs/RELEASE.md`) | `galaxy/index.ts` (`value` in `decorate`) | OGLight 5.4.2 (`updateDebris`, verificato; regola 18 in `docs/OGLIGHT-RULES.md`) |
+| 10 | Galassia: un clic sul valore del campo detriti preme il «Ricicla» del gioco nella sua scheda, senza aprirla; un clic, un invio delle riciclatrici del gioco. Nata alla 1.19.20 | `galaxy/index.ts` (`value` in `decorate`) | OGLight 5.4.2 (`updateDebris`, verificato; regola 18 in `docs/OGLIGHT-RULES.md`) |
+| 11 | Sincronizzazione tra i dispositivi del giocatore su un server di Future, spenta finché non si crea un codice, dati cifrati sul dispositivo; può finire in background dopo il caricamento che l'ha avviata | `data/device-sync.ts`, `core/guard.ts` (`openSyncPass`), `sync/` | nessuno |
+| 12 | Scorciatoie da tastiera e barra touch: un tasto, un'azione; nella barra touch Avanti / Invia preme il pulsante del gioco | `shortcuts/index.ts` | OGLight (barra con Invio) |
+| 13 | Notifica del browser per un promemoria messo a mano, spenta di default | `reminders/index.ts` | non verificato |
 
 ## Autoverifica §7
 
@@ -180,7 +184,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | `accountInfo` una volta per sessione, niente `cp=` in background | sì | `data/account-info.ts`; regola `cp=` in `constraints.mjs` |
 | Niente allarmi automatici | sì | `Notification` solo nei promemoria manuali (regola in `constraints.mjs`) |
 | Niente probe fuori da galassia/posta | sì | AGENTS.md §1.5.1, nessuna chiamata `miniFleet` |
-| Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7, 10 |
+| Niente UI alternativa o scorciatoie di flusso | da approvare | aree grigie 3, 5, 7, 10, 12 |
 | Niente imitazione premium | sì | nessuna coda di costruzione |
 | Monetizzazione intatta | da approvare | aree grigie 1, 2 |
 | Niente costi né pubblicità | sì | solo il link facoltativo a Ko-fi (§1.8: «an optional donation button» è permesso), nel benvenuto e in Impostazioni › Guida |
@@ -192,7 +196,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 ## Main congelato durante la revisione
 
-Dalla richiesta sul forum (1.19.5, 2026-12-08) il codice su main resta quello inviato ai ToolDev: è la versione che
+Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.11) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
@@ -207,83 +211,101 @@ la versione di main supera quella installata, oppure dopo aver tolto lo script).
 
 ## Richiesta di toleration (modulo del forum OGame Origin)
 
-Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegati: le cinque schermate 1280×800.
+Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegati: le cinque schermate 1280×800 e una dello scanner di Orion.
 
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.30.1
+Current Version: 1.35.11
 Author / Team: Nicola Galassi
-Website / Repository: https://github.com/nicolagalassi/ogame-future
+Website / Repository: https://github.com/nicolagalassi/ogame-future (presentation site: https://future.ovalue.net)
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
 License: MIT
-Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension: Chrome Web Store https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn and Firefox https://addons.mozilla.org/addon/future-for-ogame/.
+Download Link: https://greasyfork.org/scripts/609808-future (userscript). Browser extension: Chrome Web Store https://chromewebstore.google.com/detail/future-for-ogame/lmaadejcnechlnfbbbdfckbgbagcijdn and Firefox https://addons.mozilla.org/addon/future-for-ogame/ (the stores review each version on their own, so they can be a few days behind).
 
 TOOL CLASSIFICATION
-Userscript and Browser Extension (same source code).
+Userscript and Browser Extension (same source code). One optional server part: an encrypted sync between the player's own devices (gray area 11).
 
 BROWSER / PLATFORM COMPATIBILITY
-Supported: userscript in Tampermonkey; extension for Chrome and Firefox (desktop).
+Supported: userscript in Tampermonkey; extension for Chrome and Firefox (desktop). On phones: a mobile browser that runs Tampermonkey.
 Minimum: extension Chrome 111, Firefox 140.
 
 SUPPORTED OGAME LANGUAGES / COMMUNITIES
-All communities. Future reads numbers, ids, data attributes and the game's JSON exports, not UI text; names of ships and buildings are learned from the pages in the player's own language. Tested on EN and IT servers. Interface: English, Italian, French, German.
+All communities. Future reads numbers, ids, data attributes and the game's JSON exports rather than UI text; names of ships and buildings are learned from the pages in the player's own language. The rarity of Orion anomalies is matched by name, so in some languages it starts empty and is learned from the player's own scanner. Tested on EN and IT servers. Interface: English, Italian, French, German.
 
 TOOL DESCRIPTION
-Planning and overview tools inside the game's own pages: a construction plan with ROI, an account dashboard, a planet menu with moons, fleet helpers that fill in the game's form (the player always presses Send), inbox summaries and an expedition journal, galaxy helpers, Project Orion tools.
+Planning and overview tools inside the game's own pages: a construction plan with ROI, an account dashboard, a planet menu with moons, fleet helpers that fill in the game's form (the player always presses Send), inbox summaries and a journal of expeditions, raids and Orion anomalies, galaxy helpers, Project Orion tools, and an optional encrypted sync between the player's own devices.
 
 COMPLETE FEATURE LIST
 - Planet menu: each planet next to its moon, with resources, construction timers and fleets in flight; production total in MSU.
 - Dashboard: production, storage, queues, mines, facilities, lifeforms, ships, defences; best investments by payback; history; scrap merchant values.
 - Construction plan: "Plan" button on buildings and research; per-planet list of what is missing, with a button that prepares a transport of the missing resources.
-- Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and reserves; jump gate helper; "Repeat" (see gray areas). The player always presses Send.
-- Inbox: report summaries, spy table (with delete, see gray areas), expedition and raid journal with daily totals and an in-depth page per outcome.
-- Galaxy: system summary, player marks, a player card on player names, target list, debris field contents (see gray areas).
-- Project Orion: anomaly value per lithium spent, how rare each anomaly type is (learned from the player's own scanner offers), lithium planning, archive.
+- Building, research and shipyard panels: costs for several levels, missing resources, end times, an amount field. Enter in that field presses the game's own build button once.
+- Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and resource reserves; jump gate helper; "Repeat" (gray area 3). The player always presses Send.
+- Keyboard shortcuts and a touch bar for phones (gray area 12). Each key or tap does one thing: previous / next planet, open the fleet page, next target, prepare one of the fleets above, the galaxy's arrows, and on the touch bar the game's own Next / Send.
+- Fleet movement and event list: mission colours, return times, a simulator link for an incoming or phalanxed fleet.
+- Reminders: only by hand, a bell the player clicks on one queue item or one fleet. The message shows on the page; a browser notification is possible only if the player turns it on (gray area 13). No sound, e-mail or webhook; nothing is ever set automatically.
+- Inbox: report summaries as cards, spy table (gray area 4), journal of expeditions, raids and Orion anomalies with daily totals, and a "Future" tab with what is new in each version.
+- Galaxy and highscore: system summary, player marks, a player card on player names (gray area 7), target list, debris field contents (gray area 10).
+- Project Orion: value of each anomaly per lithium spent and per hour of mission, a ranking of the scanner's offers, cards sorted by the order the player picks, how rare each anomaly type is, how much lithium to hold back for the missions under way, waves fought, archive and journal. It never scans, discovers or redeems.
+- Battle simulator links (Osims, OGame Simulator): opened in a new tab on the player's click.
 - Diagnostics: Future's latest errors kept on the device, copied by the player for a bug report; nothing is sent.
-- Settings, backup/restore to a file, a guided tour, a touch bar for phones, themes.
-- Optional, off by default: PTRE (with the player's team key) and OStats Sync (userscript only, after the player connects their OStats account).
+- Settings, themes, a guided tour, backup / restore to a file, deleting the data of old universes, an optional donation link (Ko-fi).
+- Optional, off by default: PTRE (with the player's team key), OStats Sync (userscript only, after the player connects their OStats account), sync between the player's own devices (after the player makes a code).
 
 API USAGE
-Yes.
-- Public API on the universe's own server: players.xml, highscore.xml, serverData.xml, playerData.xml. On page load or when the player opens a player's card; results are cached; no cookies. Question: should these go through ogapi.faw-kes.de instead?
-- In-game endpoints, on page load only: externaldataexport accountInfo (once per session), externaldataexport speciesBonuses and importExportInfo, eventList (not within 10 s of the previous), productionqueue.
-- No timers, polling or auto-refresh; no cp= in background requests. Everything else only on a player's click.
+Yes. Every request goes through one file, src/core/guard.ts, which refuses anything not listed there.
+- Public API on the universe's own server: players.xml, highscore.xml, serverData.xml, playerData.xml. On page load or when the player opens something that needs it (a player's card, the target list); cached; no cookies. Question: should these go through ogapi.faw-kes.de instead?
+- In-game endpoints, on page load or when the player presses Future's Sync button: externaldataexport accountInfo (once per session), speciesBonuses and importExportInfo; eventList (not within 10 s of the previous); productionqueue.
+- PTRE: the public rankings on the highscore page, at most every 6 hours; team scripts only with a team key.
+- OStats Sync: only after the player connects their account.
+- Future's own sync server, future-sync.ovalue.net: only after the player makes or enters a sync code. Started by a page load, at most every 5 minutes, or by "Sync now". It may finish after the page is drawn; it talks only to that server, never to the game.
+- No timers that call a server, no polling, no auto-refresh, no cp= in background requests.
 
 UI MODIFICATIONS
-Planet menu widened on the right (the vertical banner is moved, never hidden or covered); dashboard, plan and journal as windows over the page; extra buttons on the fleet page; summaries and a spy table in the inbox; marks and a player card in the galaxy; a small journal box under the left menu. Screenshots attached.
+- Planet menu widened on the right (the vertical banner is moved, never hidden or covered). Some of the game's own marks in that menu, such as the planet count and the construction icon, are replaced by Future's.
+- Dashboard, plan, journal and settings as windows over the page; a small journal box under the left menu; the "Merchant" label coloured (gray area 2).
+- Extra buttons on the fleet page; Future's panel in place of the game's cost list and amount field on buildings, research and shipyard.
+- Inbox: reports drawn as cards, a spy table, the "Future" tab. The game's API button of a report is redrawn in the card.
+- Galaxy: marks, a player card, the debris value over the debris icon.
+- Orion: the cards restyled, figures added and the cards reordered. The game's simulator button on a wave is replaced by one that opens the simulator the player chose. An eye button hides all of Future's figures there.
+- Nothing of the ads, Merchant, Shop or footer is hidden or covered; links are added at the end of the footer.
+Screenshots attached.
 
 SCREENSHOTS / DEMO
-Attached: dashboard, investments, expedition journal, galaxy, fleet page. Demo: install the userscript from the link above.
+Attached: dashboard, investments, expedition journal, galaxy, fleet page, Orion scanner. Demo: install the userscript from the link above.
 
 INSTALLATION INSTRUCTIONS
 Install Tampermonkey, open https://greasyfork.org/scripts/609808-future and click Install. Future appears on the next game page; a short guided tour explains each part.
 
 DATA HANDLING / PRIVACY
 - Stores user data locally: yes, in the browser (Tampermonkey's or the extension's storage).
-- Sends data to external servers: only if the player turns on PTRE (team key) or OStats Sync. No server of our own.
-  (Da 1.31.0 su `fixes`: sincronizzazione tra dispositivi su un server di Future, future-sync.ovalue.net, dati cifrati sul
-  dispositivo. Da dichiarare nella richiesta di toleration e qui prima che arrivi su main: Nicola, 2026-12-21.)
+- Sends data to external servers: only what the player turns on. PTRE (team key), OStats Sync (connected account), and sync between the player's own devices (sync code).
+- What the device sync sends: expeditions, Orion data, marks, plans and settings, only for the universes the player chooses. It is encrypted on the device with a key made from the sync code, which never reaches the server, so the server stores data it cannot read, with no name, email or game login. PTRE keys, OStats tokens and game cookies are never synced. "Delete from the server" removes everything at once; a vault unused for a year is deleted by itself. The server's source is in the repository (sync/).
 - Analytics / telemetry: none.
 Privacy policy: https://github.com/nicolagalassi/ogame-future/blob/main/docs/PRIVACY.md
 
 SOURCE AVAILABILITY
-Open source (MIT). The published file is bundled but not minified; full source on GitHub.
+Open source (MIT). The published file is bundled but not minified; full source on GitHub, sync server included.
 
 GRAY AREAS (for your approval)
+Each one can be changed or removed on its own if you do not approve it.
 1. Vertical banner moved right by the planet menu's extra width (never hidden).
 2. "Merchant" label coloured while the daily offer is unused.
-3. Fleet "Repeat": after the player sends, the next body opens with the same button applied; one click per send.
-4. Spy table: one click removes the row and deletes the report with the game's own delete button.
-5. Fleet page: a click on a body in the planet menu sets it as destination.
+3. Fleet "Repeat": after the player sends, the next planet opens with the same button already applied; one click per send.
+4. Spy table: one click removes the row and presses the game's own delete button of that report.
+5. Fleet page: a click on a planet or moon in the planet menu sets it as destination instead of opening it.
 6. Event list read once on page load.
-7. Player card replaces the game's tooltip on names in the galaxy (game actions kept).
-8. PTRE with team key; "Send while you play" off by default.
+7. Player card in place of the game's tooltip on names in the galaxy (the game's actions are kept).
+8. PTRE with team key; "Send while you play" is a separate switch, off by default.
 9. OStats Sync after the player connects their account.
-10. Galaxy: a click on the debris field's value presses the game's own "Recycle" link of that tooltip without opening it; one click, one send of the game's recyclers (OGLight does the same).
+10. Galaxy: a click on the debris field's value presses the game's own "Recycle" link of that tooltip without opening it; one click, one send of the game's recyclers.
+11. Sync between the player's devices on Future's own server: off until the player makes a code, encrypted on the device. It can finish in the background after the page load that started it.
+12. Keyboard shortcuts and touch bar: one key or tap is one action. The Next / Send key of the touch bar presses the game's own button; keyboard shortcuts only prepare fleets and never send them.
+13. Browser notification for a reminder the player set by hand; off by default.
 
 CHANGELOG
-Version 1.30.1. A first request was posted at 1.19.5 (2026-12-08); that thread was lost in a forum update, so this request replaces it with the current version. Changes since 1.19.5: new message cards, expedition journal by rarity with an in-depth page, Orion anomaly values and rarity learned from the player's scanner, fleet page layout, debris field in the galaxy (gray area 10), a local error log in Settings. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
+Version 1.35.11. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start. New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -294,34 +316,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.30.1) is the one users get, from GitHub and Greasy Fork. Any bug fixes will be made on a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.35.11) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
 ```
-
-### Sincronizzazione tra dispositivi: cosa dichiarare (1.31.0, su `fixes`)
-
-Nicola, 2026-12-21: la sincronizzazione si costruisce su `fixes` e si dichiara dopo. Prima che arrivi su main, la richiesta
-sopra cambia così (testo in inglese, da incollare nel thread):
-
-```
-API USAGE (add)
-- Future's own sync server, future-sync.ovalue.net (Cloudflare Worker), only after the player makes or enters a sync code in
-  Settings › Sync: started by a page load at most every 5 minutes (it may finish after the page is drawn: one request
-  chain to the sync server only, never to the game, no timer), or when the player presses "Sync now". Nothing else is ever sent there.
-
-DATA HANDLING / PRIVACY (replace the second line)
-- Sends data to external servers: PTRE (team key) or OStats Sync if the player turns them on; and, if the player turns on sync
-  between devices, Future's own sync server. What goes there (expeditions, Orion data, marks, plans, settings, only for the universes the player
-  chooses) is encrypted on
-  the device with a key made from the sync code, which never leaves the player's devices: the server stores unreadable data
-  with no name, email or game login. PTRE keys, OStats tokens and game cookies are never synced. "Delete from the server"
-  removes everything at once; a vault unused for a year is deleted by itself.
-
-GRAY AREAS (add)
-11. Sync between devices on Future's own server, off until the player makes a sync code; data encrypted on the device.
-```
-
-Da aggiornare nello stesso momento, perché oggi dicono «nessun server» o «i dati restano nel browser»: `README.md`
-(sezione dati), `docs/STORE-LISTING.md` (descrizioni e dichiarazione privacy), `site/content.mjs` («Your data stays in your
-browser», «I tuoi dati restano nel browser»), il testo `welcome.intro` in quattro lingue, e le dichiarazioni sui dati negli
-store (Chrome, Firefox, Greasy Fork). L'estensione non ha permessi di rete: la chiamata parte dalla pagina del gioco come le
-altre, il server risponde solo alle origini `https://s*-*.ogame.gameforge.com`.

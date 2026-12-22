@@ -306,7 +306,7 @@ export const SCENES = [
     open: ['#fut-dock section.card button.head', 'win:fut-journal .tabs .tab@2'],
     clip: { at: 'win:fut-journal .panel' },
     extra: [
-      { at: 'win:fut-journal .titles', title: 'orion.title', text: ['orion.sub'] },
+      { at: 'win:fut-journal .titles', title: 'orion.title', text: ['orion.byTypeHint'] },
       { at: 'win:fut-journal .card.hero', title: 'orion.balance', text: ['orion.balanceHint'] },
     ],
   },

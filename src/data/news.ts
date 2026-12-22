@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.11',
+    date: '2026-12-22',
+    items: [['better', {
+      it: 'Il benvenuto dice quando i dati escono dal browser: solo se attivi la sincronizzazione o un servizio di squadra.',
+      en: 'The welcome says when data leaves the browser: only if you turn on sync or a team service.',
+      fr: 'L\'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d\'équipe.',
+      de: 'Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest.',
+    }]],
+  },
+  {
     version: '1.35.10',
     date: '2026-12-22',
     items: [['fix', {

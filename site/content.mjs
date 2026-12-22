@@ -128,14 +128,15 @@ export const en = {
     ],
   },
   privacy: {
-    h2: 'Your data stays in your browser',
+    h2: 'Your data stays yours',
     text:
-      'Everything Future stores lives in your browser\'s storage. There is no Future server and no analytics. Backup and restore use a file you save yourself.',
+      'Everything Future stores lives in your browser\'s storage, with no analytics. Backup and restore use a file you save yourself. Future\'s one server is for sync between your devices: off until you make a code, and the data is encrypted before it leaves, so the server cannot read it.',
     optional: 'A few calls go elsewhere, and you can see each one:',
     items: [
       ['Your universe\'s public OGame API', 'The public files of your universe. Nothing of yours is sent.'],
       ['PTRE', 'Your universe\'s rankings. With a team key, only the reports you choose to share.'],
       ['OStats Sync', 'Only after you connect your own OStats account (userscript).'],
+      ['Future\'s sync server', 'Only after you make or enter a sync code: your data, encrypted on your device.'],
     ],
     link: 'Read the full privacy policy',
   },
@@ -171,7 +172,7 @@ export const en = {
       ],
       [
         'Can I move my data to another browser?',
-        'Yes. Settings › Data saves a backup file; restore it in the other browser or in the extension. Data does not travel on its own.',
+        'Yes. Settings › Sync keeps your devices the same with a code, or Settings › Data saves a backup file to restore in the other browser. Without either, data does not travel on its own.',
       ],
       [
         'I used OGLight. Can I bring my data?',
@@ -312,14 +313,15 @@ export const it = {
     ],
   },
   privacy: {
-    h2: 'I tuoi dati restano nel browser',
+    h2: 'I tuoi dati restano tuoi',
     text:
-      'Tutto quello che Future salva sta nella memoria del tuo browser. Non c\'è un server di Future e non ci sono statistiche d\'uso. Backup e ripristino usano un file che salvi tu.',
+      'Tutto quello che Future salva sta nella memoria del tuo browser, senza statistiche d\'uso. Backup e ripristino usano un file che salvi tu. L\'unico server di Future serve a sincronizzare i tuoi dispositivi: è spento finché non crei un codice, e i dati partono già cifrati, quindi il server non può leggerli.',
     optional: 'Poche chiamate vanno altrove, e le vedi tutte:',
     items: [
       ['L\'API pubblica del tuo universo', 'I file pubblici del tuo universo. Non viene inviato niente di tuo.'],
       ['PTRE', 'Le classifiche del tuo universo. Con una chiave di team, solo i rapporti che scegli di condividere.'],
       ['OStats Sync', 'Solo dopo che colleghi il tuo account OStats (userscript).'],
+      ['Il server di sincronizzazione di Future', 'Solo dopo che crei o inserisci un codice: i tuoi dati, cifrati sul dispositivo.'],
     ],
     link: 'Leggi l\'informativa completa',
   },
@@ -355,7 +357,7 @@ export const it = {
       ],
       [
         'Posso portare i miei dati su un altro browser?',
-        'Sì. Impostazioni › Dati salva un file di backup; ripristinalo nell\'altro browser o nell\'estensione. I dati non si spostano da soli.',
+        'Sì. Impostazioni › Sincronizza tiene uguali i tuoi dispositivi con un codice, oppure Impostazioni › Dati salva un file di backup da ripristinare nell\'altro browser. Senza uno dei due, i dati non si spostano da soli.',
       ],
       [
         'Usavo OGLight. Posso portare i miei dati?',

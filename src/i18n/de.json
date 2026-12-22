@@ -1308,7 +1308,7 @@
   "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
   "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
   "welcome.title": "Danke, dass du Future installiert hast",
-  "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, und jede Aktion im Spiel bleibt dein eigener Klick.",
+  "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, außer du schaltest die Synchronisierung oder einen Team-Dienst ein, und jede Aktion im Spiel bleibt dein eigener Klick.",
   "welcome.f.menu": "Planetenmenü|jeder Planet neben seinem Mond, mit Rohstoffen, Bauaufträgen und Flotten im Flug.",
   "welcome.f.plan": "Plan und ROI|was als Nächstes gebaut wird, was noch fehlt und wann es sich amortisiert.",
   "welcome.f.board": "Übersicht|der ganze Account in einem Fenster: Produktion, Speicher, Warteschlangen, Minen und Flotte.",
