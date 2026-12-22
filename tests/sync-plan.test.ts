@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SECRETS } from '../src/core/backup';
-import { baseOf, DELETED, hashOf, idsOf, isSynced, memoHashes, plan, settle, shortName, type Base } from '../src/engines/sync-plan';
+import { baseOf, DELETED, hashOf, idsOf, isSynced, memoHashes, plan, settle, shortName, type Base, ownCopy } from '../src/engines/sync-plan';
 
 const NS = 'future:s1-it.ogame.gameforge.com:42:';
 const JOURNAL = `${NS}exp.journal`;
@@ -133,5 +133,22 @@ describe('device sync: hashes', () => {
     memoHashes(false);
     expect(hashOf(v)).not.toBe(during);
     expect(hashOf({ a: 3 })).toBe(hashOf(v));
+  });
+});
+
+describe('the sync\'s own copy', () => {
+  it('is the same value with the same hash as the whole, whatever it holds, and pauses between pieces', async () => {
+    const values = [{}, [], { b: 1, a: [1, null, { x: 'è "q"' }], 10: 'n', 2: undefined, gone: undefined }, [undefined, 1, [2]], { deep: { a: { b: [] } } }, 'text', 7, null];
+    for (const v of values) {
+      const plain = hashOf(v);
+      memoHashes(true);
+      let pauses = 0;
+      const copy = await ownCopy<unknown>(v, async () => void pauses++);
+      expect(hashOf(copy)).toBe(plain);
+      memoHashes(false);
+      expect(hashOf(copy)).toBe(plain);
+      expect(copy).toEqual(JSON.parse(JSON.stringify(v)));
+      if (v && typeof v === 'object' && Object.keys(v).length) expect(pauses).toBeGreaterThan(0);
+    }
   });
 });

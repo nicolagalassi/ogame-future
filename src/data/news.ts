@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.12',
+    date: '2026-12-22',
+    items: [['fix', {
+      it: 'Sincronizzazione: al login il gioco non resta più fermo, i dati degli altri dispositivi si vedono già dalla pagina dopo e, se cambi pagina prima della fine, riprende da dove era.',
+      en: 'Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.',
+      fr: 'Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.',
+      de: 'Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war.',
+    }]],
+  },
+  {
     version: '1.35.11',
     date: '2026-12-22',
     items: [['better', {

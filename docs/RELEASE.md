@@ -89,7 +89,7 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
-## Note di rilascio: dalla 1.30.1 alla 1.35.11
+## Note di rilascio: dalla 1.30.1 alla 1.35.12
 
 ### Italiano
 
