@@ -897,21 +897,40 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
 
 /**
  * What each type really paid per lithium (before the wave bonus), by "name|mode": the resources and the ships at
- * their build cost of the waves whose ships were read from a reward report. It values the cards no budget can,
- * those that give only ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21).
+ * their build cost of the claims whose rewards were read from a reward report; the typical claim, the median, so
+ * one lucky claim does not move it (Nicola, 2026-12-22). It values the cards no budget can, those that give only
+ * ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21), and from TRUST_CLAIMS on
+ * it is the type's value, before what the scanner's offers promise: the Missione Caos pays about twice its offer.
  */
 export function paidRates(archive: Archive, now: number): Record<string, { k: number; n: number }> {
-  const sum: Record<string, { v: number; c: number; n: number }> = {};
+  const ks: Record<string, number[]> = {};
   // The claims joined to their reward reports, as the journal counts them: the ships are in the reports (issue 384).
   for (const ev of orionEvents(archive, new Set(), now)) {
     const e = archive.entries[ev.entry];
     if (ev.kind !== 'collect' || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-    const x = (sum[multKey(e.name, e.mode)] ??= { v: 0, c: 0, n: 0 });
-    x.v += msu(ev.c) + unitsMsu(ev.c.ships);
-    x.c += ev.c.cost * waveBonus(e.waves);
-    x.n++;
+    (ks[multKey(e.name, e.mode)] ??= []).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
   }
-  return Object.fromEntries(Object.entries(sum).map(([key, x]) => [key, { k: x.v / x.c, n: x.n }]));
+  return Object.fromEntries(Object.entries(ks).map(([key, x]) => [key, { k: median(x), n: x.length }]));
+}
+
+/** The middle value; of an even count, the mean of the middle two. */
+const median = (xs: number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+};
+
+/** Claims of a type from which what it really paid is its value, before its offers (Nicola, 2026-12-22). */
+export const TRUST_CLAIMS = 3;
+
+/**
+ * The best each type can give, for the theoretical best: what its offers promise, or what it really paid where there
+ * are TRUST_CLAIMS claims of it and that is more (the Missione Caos pays about twice its offer; Nicola, 2026-12-22).
+ */
+export function trustedMults(mults: Mults, rates: Record<string, { k: number; n: number }>): Mults {
+  const out = { ...mults };
+  for (const [key, r] of Object.entries(rates)) if (r.n >= TRUST_CLAIMS && r.k > (out[key] ?? 0)) out[key] = r.k;
+  return out;
 }
 
 /**

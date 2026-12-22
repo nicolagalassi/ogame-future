@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
-  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, paidRates, waveBonus, type Mults,
+  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, paidRates, trustedMults, waveBonus, type Mults,
   balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
@@ -209,6 +209,22 @@ describe('orion reward model (s808, General)', () => {
     const report = { at: at + 60_000, coords: '1:2:3', lithium: 0, metal: 0, crystal: 0, deuterium: 0, ships: { 204: 1_000 }, other: [] };
     const archive = { entries: { h: entry }, fuel: [], battles: {}, rewards: { m1: report } } as unknown as Archive;
     expect(paidRates(archive, at + 120_000)).toEqual({ 'Squadrone di caccia|pvp': { k: 4_500_000 / (1_000_000 * waveBonus(2)), n: 1 } });
+  });
+
+  it('takes a type\'s typical claim, the median: one lucky claim does not move it (Nicola, 2026-12-22)', () => {
+    const c = (metal: number) => ({ at: 1, wave: 1, waves: 1, cost: 1_000_000, lithium: 0, metal, crystal: 0, deuterium: 0, other: [], ships: {} });
+    const e = { id: 'a', name: 'Missione Caos', coords: '1:1:1', level: 1, stars: 1, mode: 'PvP', kind: '', spawnedAt: 0, wave: 1, waves: 1, firstSeen: 0, lastSeen: 0, status: 'collected', endedAt: 0,
+      collections: [c(45_000_000), c(46_000_000), c(200_000_000), c(44_000_000)] };
+    const archive = { entries: { a: e }, fuel: [], battles: {}, rewards: {} } as unknown as Archive;
+    // 44, 45, 46 and a lucky 200 per lithium: the middle two, not the mean (83,75).
+    expect(paidRates(archive, 0)).toEqual({ 'Missione Caos|pvp': { k: 45.5, n: 4 } });
+  });
+
+  it('takes for the best what a type really paid only from 3 claims and only when it is more than its offers', () => {
+    const offers = { 'Missione Caos|pvp': 22.2, 'Consegna: Metallo|pvp': 26.3 };
+    const rates = { 'Missione Caos|pvp': { k: 45.6, n: 6 }, 'Consegna: Metallo|pvp': { k: 25.8, n: 5 }, 'Difendere|pvp': { k: 26.1, n: 1 } };
+    // Caos pays about twice its offer; Metallo a little less than its exact card (kept); one claim of Difendere is not enough.
+    expect(trustedMults(offers, rates)).toEqual({ 'Missione Caos|pvp': 45.6, 'Consegna: Metallo|pvp': 26.3 });
   });
 
   it('gives the scanner production', () => {

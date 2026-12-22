@@ -15,6 +15,21 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.6',
+    date: '2026-12-22',
+    items: [['new', {
+      it: 'Orion: dopo 3 riscatti di un tipo di anomalia, le sue schede con navi valgono quanto hai ricevuto davvero (il riscatto tipico) e non più la stima dall\'offerta. Il massimo teorico ne tiene conto: la Missione Caos, che paga circa il doppio di quanto promette, lo alza.',
+      en: 'Orion: after 3 claims of an anomaly type, its cards with ships are worth what you really received (the typical claim), no longer the estimate from the offer. The theoretical best counts it: the Chaos Mission, which pays about twice what it promises, raises it.',
+      fr: 'Orion : après 3 rachats d\'un type d\'anomalie, ses cartes avec vaisseaux valent ce que tu as vraiment reçu (le rachat typique), et non plus l\'estimation de l\'offre. Le maximum théorique en tient compte : la Mission Chaos, qui paie environ le double de ce qu\'elle promet, le relève.',
+      de: 'Orion: Nach 3 Einlösungen eines Anomalietyps sind seine Karten mit Schiffen so viel wert, wie du wirklich erhalten hast (die typische Einlösung), nicht mehr die Schätzung aus dem Angebot. Das theoretische Maximum berücksichtigt es: Die Chaos-Mission, die etwa das Doppelte des Versprochenen zahlt, hebt es an.',
+    }], ['fix', {
+      it: 'Scanner Orion: anche sulle schede strette la riga delle ricompense resta una sola. Il totale e l\'MSU/h si mettono uno sopra l\'altro.',
+      en: 'Orion scanner: on narrow cards too the rewards row stays on one line. The total and the MSU/h stack one above the other.',
+      fr: 'Scanner Orion : même sur les cartes étroites la ligne des récompenses reste sur une seule ligne. Le total et le MSU/h se placent l\'un au-dessus de l\'autre.',
+      de: 'Orion-Scanner: Auch auf schmalen Karten bleibt die Belohnungszeile einzeilig. Summe und MSU/h stehen übereinander.',
+    }]],
+  },
+  {
     version: '1.35.5',
     date: '2026-12-22',
     items: [['fix', {

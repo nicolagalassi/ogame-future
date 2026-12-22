@@ -983,9 +983,9 @@
   "orion.msuNoCost": "MSU · sans coût",
   "orion.freeHint": "le lithium rendu couvre le coût",
   "orion.unitX": "MSU par lithium",
-  "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} (le meilleur type vu au scanner ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
+  "orion.maxHint": "Maximum théorique par lithium : ×{v}, de « {name} » avec {waves} vagues{mode} ({from} ; niveau et étoiles ne comptent pas). Celle-ci rapporte {p} du maximum.",
   "orion.blindHint": "Valeur pas encore estimée : la carte ne donne que des vaisseaux et Future n'a vu aucun rachat de ce type. Rachètes-en un et l'estimation viendra de ce que tu reçois vraiment.",
-  "orion.paidHint": "Estimation d'après tes rachats de ce type : {n} vagues, vaisseaux au coût de construction.",
+  "orion.paidHint": "Valeur d'après tes {n} rachats réels de ce type (le rachat typique), vaisseaux au coût de construction.",
   "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
   "orion.totalCost": "coût total {v}",
   "orion.prod": "+{v}/h",
@@ -1549,5 +1549,7 @@
   "orion.waveOf": "Vague {n} sur {of}",
   "orion.perHourShort": "{v}/h",
   "spy.spiedAt": "Espionné à {time} · +15 min à {later} (il y a {age})",
-  "spy.spiedTime": "+15 min à {later}"
+  "spy.spiedTime": "+15 min à {later}",
+  "orion.maxFromScan": "le meilleur type vu au scanner",
+  "orion.maxFromPaid": "d'après tes {n} rachats réels de ce type"
 }
