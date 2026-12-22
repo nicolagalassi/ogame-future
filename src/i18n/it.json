@@ -461,7 +461,7 @@
   "spy.raidBack": "Attaccato: {n} flotte tue in rientro",
   "spy.raidGoingOne": "In volo: un tuo attacco, arriva alle {time}",
   "spy.raidBackOne": "Attaccato: una tua flotta in rientro",
-  "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti o {small} leggeri",
+  "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti, {small} leggeri o {pf} Pathfinder",
   "msg.spy.counterPill": "Spiato",
   "msg.combat.netHint": "bottino meno perdite",
   "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
@@ -1547,5 +1547,7 @@
   "orion.col.yield": "Resa",
   "orion.sortK": "Ordina",
   "orion.waveOf": "Ondata {n} di {of}",
-  "orion.perHourShort": "{v}/h"
+  "orion.perHourShort": "{v}/h",
+  "spy.spiedAt": "Spiato alle {time} ({age} fa)",
+  "spy.spiedTime": "Spiato alle {time}"
 }

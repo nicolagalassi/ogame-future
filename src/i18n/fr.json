@@ -461,7 +461,7 @@
   "spy.raidBack": "Attaqué : {n} de vos flottes sur le retour",
   "spy.raidGoingOne": "En vol : une de vos attaques, elle arrive à {time}",
   "spy.raidBackOne": "Attaqué : une de vos flottes sur le retour",
-  "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands ou {small} petits transporteurs",
+  "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands transporteurs, {small} petits ou {pf} éclaireurs",
   "msg.spy.counterPill": "Espionné",
   "msg.combat.netHint": "butin moins pertes",
   "spy.remove": "Retirer du tableau et supprimer le message du rapport",
@@ -1547,5 +1547,7 @@
   "orion.col.yield": "Rendement",
   "orion.sortK": "Trier",
   "orion.waveOf": "Vague {n} sur {of}",
-  "orion.perHourShort": "{v}/h"
+  "orion.perHourShort": "{v}/h",
+  "spy.spiedAt": "Espionné à {time} (il y a {age})",
+  "spy.spiedTime": "Espionné à {time}"
 }

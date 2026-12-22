@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.1
+// @version      1.35.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3312,6 +3312,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.35.2",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Tabella spiate: le razzie successive contano anche i Pathfinder, e sull'età trovi l'ora esatta dello spionaggio (passandoci sopra, o nella riga aperta).",
+        en: "Spy table: the next raids count Pathfinders too, and the age shows the exact time of the report (on hover, or in the opened row).",
+        fr: "Tableau d'espionnage : les pillages suivants comptent aussi les éclaireurs, et l'âge montre l'heure exacte du rapport (au survol, ou dans la ligne ouverte).",
+        de: "Spionagetabelle: Die nächsten Raubzüge zählen auch Pathfinder, und das Alter zeigt die genaue Uhrzeit des Berichts (beim Überfahren oder in der geöffneten Zeile)."
+      }]]
+    },
+    {
       version: "1.35.1",
       date: "2026-12-22",
       items: [["better", {
@@ -4718,7 +4728,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "spy.raidBack": "Attaccato: {n} flotte tue in rientro",
     "spy.raidGoingOne": "In volo: un tuo attacco, arriva alle {time}",
     "spy.raidBackOne": "Attaccato: una tua flotta in rientro",
-    "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti o {small} leggeri",
+    "spy.lootHint": "Bottino {pct}%: metallo {m}, cristallo {c}, deuterio {d}. Servono {large} cargo pesanti, {small} leggeri o {pf} Pathfinder",
     "msg.spy.counterPill": "Spiato",
     "msg.combat.netHint": "bottino meno perdite",
     "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
@@ -5804,7 +5814,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.col.yield": "Resa",
     "orion.sortK": "Ordina",
     "orion.waveOf": "Ondata {n} di {of}",
-    "orion.perHourShort": "{v}/h"
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Spiato alle {time} ({age} fa)",
+    "spy.spiedTime": "Spiato alle {time}"
   };
 
   // src/i18n/en.json
@@ -6271,7 +6283,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "spy.raidBack": "Hit: {n} of your fleets flying home",
     "spy.raidGoingOne": "In flight: one of your attacks, it lands at {time}",
     "spy.raidBackOne": "Hit: one of your fleets flying home",
-    "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large or {small} small cargo",
+    "spy.lootHint": "Loot {pct}%: metal {m}, crystal {c}, deuterium {d}. Takes {large} large cargo, {small} small cargo or {pf} Pathfinders",
     "msg.spy.counterPill": "Spied on",
     "msg.combat.netHint": "loot minus losses",
     "spy.remove": "Remove from the table and delete the report message",
@@ -7357,7 +7369,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.col.yield": "Yield",
     "orion.sortK": "Sort",
     "orion.waveOf": "Wave {n} of {of}",
-    "orion.perHourShort": "{v}/h"
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Spied at {time} ({age} ago)",
+    "spy.spiedTime": "Spied at {time}"
   };
 
   // src/i18n/fr.json
@@ -7824,7 +7838,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "spy.raidBack": "Attaqué : {n} de vos flottes sur le retour",
     "spy.raidGoingOne": "En vol : une de vos attaques, elle arrive à {time}",
     "spy.raidBackOne": "Attaqué : une de vos flottes sur le retour",
-    "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands ou {small} petits transporteurs",
+    "spy.lootHint": "Butin {pct} % : métal {m}, cristal {c}, deutérium {d}. Il faut {large} grands transporteurs, {small} petits ou {pf} éclaireurs",
     "msg.spy.counterPill": "Espionné",
     "msg.combat.netHint": "butin moins pertes",
     "spy.remove": "Retirer du tableau et supprimer le message du rapport",
@@ -8910,7 +8924,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.col.yield": "Rendement",
     "orion.sortK": "Trier",
     "orion.waveOf": "Vague {n} sur {of}",
-    "orion.perHourShort": "{v}/h"
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Espionné à {time} (il y a {age})",
+    "spy.spiedTime": "Espionné à {time}"
   };
 
   // src/i18n/de.json
@@ -9377,7 +9393,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "spy.raidBack": "Angegriffen: {n} deiner Flotten auf dem Rückflug",
     "spy.raidGoingOne": "Unterwegs: einer deiner Angriffe, er landet um {time}",
     "spy.raidBackOne": "Angegriffen: eine deiner Flotten auf dem Rückflug",
-    "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große oder {small} kleine Transporter",
+    "spy.lootHint": "Beute {pct} %: Metall {m}, Kristall {c}, Deuterium {d}. Benötigt {large} große Transporter, {small} kleine oder {pf} Pathfinder",
     "msg.spy.counterPill": "Ausspioniert",
     "msg.combat.netHint": "Beute minus Verluste",
     "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
@@ -10463,7 +10479,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.col.yield": "Ertrag",
     "orion.sortK": "Sortieren",
     "orion.waveOf": "Welle {n} von {of}",
-    "orion.perHourShort": "{v}/h"
+    "orion.perHourShort": "{v}/h",
+    "spy.spiedAt": "Spioniert um {time} (vor {age})",
+    "spy.spiedTime": "Spioniert um {time}"
   };
 
   // src/core/i18n.ts
@@ -16548,16 +16566,18 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 .fut-sp-wgrid .h { color: var(--dim); font-size: 11px; }
 .fut-sp-wgrid b { color: var(--loot); }
 .fut-sp-wgrid .cnt { color: var(--txt); }
-#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: end; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
+#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: stretch; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
 #fut-spypanel .fut-sp-wgrid a.cnt:hover, #fut-spypanel .fut-sp-wgrid a.cnt:focus-visible { color: var(--hi); background: rgba(111, 159, 200, 0.18); }
 .fut-sp-wres { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; padding-top: 5px; border-top: 1px solid ${tint("tile", 12)}; color: var(--txt); }
 .fut-sp-wres .k { width: 120px; color: var(--mute); }
-.fut-sp-wres .from { margin-left: auto; color: var(--mute); }
+.fut-sp-wres .when { margin-left: auto; color: var(--mute); font-variant-numeric: tabular-nums; }
+.fut-sp-wres .from { color: var(--mute); }
 .fut-sp-foot { min-height: 24px; color: var(--mute); }
 .fut-sp-foot .fut-sp-c.fut-sp-r { color: var(--loot); font-weight: 700; }
 .fut-sp-note { max-width: 62ch; margin: 8px 4px 0; text-wrap: pretty; color: var(--mute); font-size: 11px; line-height: 1.5; }
 @media (max-width: 640px), (pointer: coarse) {
   .fut-sp-row { min-height: 28px; }
+  .fut-sp-wgrid > * { min-height: 32px; line-height: 32px; }
   #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
   #fut-spypanel .fut-sp-h { min-height: 32px; }
   #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
@@ -16827,6 +16847,8 @@ td.spark-cell { width: 90px; }
     const at = rest.indexOf(to) + (cols.indexOf(key2) < cols.indexOf(to) ? 1 : 0);
     return [...rest.slice(0, at), key2, ...rest.slice(at)];
   }
+  var RAID_SHIPS = [203, 202, 219];
+  var BASE_LOAD = { 202: 5e3, 203: 25e3, 219: 1e4 };
   var isSpyTab = (doc) => !!doc.querySelector('[data-subtab-id="20"].active, [data-subtab-id="20"][aria-selected="true"]');
   function deleteReportInGame(doc, id) {
     if (!id) return false;
@@ -16890,7 +16912,16 @@ td.spark-cell { width: 90px; }
       return b;
     };
     const ships = store.get(SHIPS_INFO_KEY, {});
-    const cap = (id) => ships[String(id)]?.capacity || (id === 202 ? 5e3 : 25e3);
+    const spiedAt = (at, minutes, withAge = true) => {
+      const d = new Date(at);
+      const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const today = d.toDateString() === new Date(now).toDateString();
+      const when = today ? time : `${d.toLocaleDateString(locale, { day: "2-digit", month: "2-digit" })} ${time}`;
+      if (!withAge) return t("spy.spiedTime", { time: when });
+      const age = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min` : `${Math.floor(minutes / 1440)} ${t("dash.daysShort")}`;
+      return t("spy.spiedAt", { time: when, age });
+    };
+    const cap = (id) => ships[String(id)]?.capacity || BASE_LOAD[id];
     const universe = universeOf(doc, store.get(SERVER_DATA_KEY, null));
     const showShared = store.get(SPY_SHARED_KEY, true);
     const tool = simTool(store.get(SIM_KEY, "osims"));
@@ -17023,8 +17054,8 @@ td.spark-cell { width: 90px; }
       const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
       const cellOf = {
         age: () => {
-          const c = el4("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}g`);
-          c.title = new Date(e.at).toLocaleString(locale);
+          const c = el4("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}${t("dash.daysShort")}`);
+          c.title = spiedAt(e.at, r.ageMinutes);
           return c;
         },
         act: () => {
@@ -17069,7 +17100,8 @@ td.spark-cell { width: 90px; }
             c: fmt(e.res.crystal * e.loot),
             d: fmt(e.res.deuterium * e.loot),
             large: Math.ceil(r.lootRes / cap(203)).toLocaleString(locale),
-            small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale)
+            small: Math.ceil(r.lootRes / cap(202)).toLocaleString(locale),
+            pf: Math.ceil(r.lootRes / cap(219)).toLocaleString(locale)
           });
           return mark2(c, r.lootRes, "loot");
         },
@@ -17168,7 +17200,7 @@ td.spark-cell { width: 90px; }
         const wgrid = el4("div", "fut-sp-wgrid");
         wgrid.append(el4("span", "k"), ...waves.map((_, i) => el4("span", "h", t("spy.wave", { n: i + 1 }))));
         wgrid.append(el4("span", "k", t("spy.col.loot")), ...waves.map((w) => el4("b", "", fmt(w))));
-        for (const id of [203, 202]) {
+        for (const id of RAID_SHIPS) {
           const label = el4("span", "k");
           label.append(shipIcon(doc, id, shipName(id, ships, t), "fut-msg-icon"), shipName(id, ships, t));
           wgrid.append(label);
@@ -17185,7 +17217,7 @@ td.spark-cell { width: 90px; }
           }
         }
         const res = el4("div", "fut-sp-wres");
-        res.append(el4("span", "k", t("spy.onPlanet")), el4("span", "", `M ${fmt(e.res.metal)}`), el4("span", "", `C ${fmt(e.res.crystal)}`), el4("span", "", `D ${fmt(e.res.deuterium)}`));
+        res.append(el4("span", "k", t("spy.onPlanet")), el4("span", "", `M ${fmt(e.res.metal)}`), el4("span", "", `C ${fmt(e.res.crystal)}`), el4("span", "", `D ${fmt(e.res.deuterium)}`), el4("span", "when", spiedAt(e.at, r.ageMinutes, false)));
         if (from) res.append(el4("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
         cell.append(wgrid, res);
         det.append(cell);
