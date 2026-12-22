@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.8
+// @version      1.35.9
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3321,6 +3321,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.9",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Scanner di Orion: le anomalie in corso stanno subito sotto il litio libero, con il totale da tenere da parte, e prima della classifica. Un tocco sul riquadro la conta o la esclude.",
+        en: "Orion scanner: the anomalies under way sit right under the free lithium, with the total held back, and before the ranking. A tap on the tile counts one or leaves it out.",
+        fr: "Scanner d'Orion : les anomalies en cours sont juste sous le lithium libre, avec le total à garder, et avant le classement. Un appui sur la case la compte ou l'exclut.",
+        de: "Orion-Scanner: Die laufenden Anomalien stehen direkt unter dem freien Lithium, mit der zurückgehaltenen Summe, und vor der Rangliste. Ein Tippen auf die Kachel zählt sie mit oder nimmt sie aus."
+      }]]
+    },
     {
       version: "1.35.8",
       date: "2026-12-22",
@@ -29933,20 +29943,23 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-chip svg { flex: none; }
 .fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); }
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
 .fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-row .n small { margin-left: 6px; color: var(--mute); }
-.fut-or-row .n .tag { margin-left: 8px; padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("tile", 12)}; color: var(--mute); font-style: normal; font-size: 11px; }
-.fut-or-row .v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--hi); font-weight: 700; }
+.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-row .n .over { color: var(--warn); }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
 .fut-or-row .v.partial { color: var(--warn); }
 .fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
 .fut-or-row.off .n { color: var(--mute); }
-.fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
-.fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
-.fut-or-row.off .e { color: var(--dim); }
+.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
+.fut-or-row.off .v svg { opacity: 0.5; }
 .fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-row .fut-or-sw::before { content: ""; position: absolute; inset: -8px -6px; }
 .fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
 .fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-or-sw[aria-checked="true"] i { background: var(--accent); }
@@ -29981,7 +29994,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 @media (max-width: 640px) {
   .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
   .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
-  .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; }
+  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
 }
 `;
   var GRADE_TIER = { S: "top", A: "good", B: "fair", C: "poor" };
@@ -30123,15 +30136,15 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       },
       true
     );
-    const countSwitch = (coords) => {
+    const countSwitch = (coords, name) => {
       const on = !loadIgnored()[coords];
-      const b = el(doc, "button", "fut-or-sw");
+      const b = el(doc, "button", "fut-or-row fut-or-sw");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(on));
       b.title = t("orion.toggleHint");
       b.append(el(doc, "i"));
-      b.setAttribute("aria-label", t("orion.countSwitch"));
+      b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
       b.dataset.coords = coords;
       b.addEventListener("click", (e) => {
         e.preventDefault();
@@ -30666,7 +30679,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
       if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
       const one = sorted.length === 1 ? "One" : "";
-      if (sorted.length && !scanner) k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
+      const heldK = sorted.length ? k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
       if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
       const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
       if (scanner && learnt < LEARN_GRADE) {
@@ -30675,26 +30688,32 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         ring2.style.setProperty("--p", String(learnt / LEARN_GRADE));
         x.prepend(ring2);
       }
+      if (scanner && heldK) {
+        heldK.prepend(el(doc, "i", "held"));
+        kline.append(heldK);
+      }
       box.append(kline);
-      if (boardOn && board.length) box.append(boardBox(board));
       const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
       const ignored = loadIgnored();
       if (all2.length) {
         const rows = el(doc, "div", "fut-or-rows");
         for (const r of all2) {
           const off = !!ignored[r.coords];
-          const row3 = el(doc, "div", `fut-or-row${off ? " off" : ""}`);
+          const row3 = countSwitch(r.coords, r.name);
+          row3.classList.toggle("off", off);
           const n = el(doc, "span", "n", r.name);
-          n.append(el(doc, "small", "", `[${r.coords}]`));
-          if (off) n.append(el(doc, "em", "tag", t("orion.excluded")));
+          const sub = el(doc, "small", "", `[${r.coords}] · `);
+          sub.append(el(doc, "span", !off && r.endAt <= Date.now() ? "over" : "", off ? t("orion.excluded") : endsIn(r)));
+          n.append(sub);
           const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
           v.append(lithiumIcon());
           v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
-          row3.append(countSwitch(r.coords), n, v, el(doc, "span", "e", endsIn(r)));
+          row3.append(n, v);
           rows.append(row3);
         }
         box.append(rows);
       }
+      if (boardOn && board.length) box.append(boardBox(board));
       holder.before(box);
       if (!scanner && missions) {
         const sum = missionsBox(l.perHour);
