@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.7
+// @version      1.35.8
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1213,6 +1213,7 @@
   };
   var RARITY_COLORS = ["#B57BFF", "#4AA3FF", "#8A9BB0"];
   var CHART_COLORS = { up: "#3987E5", down: "#E66767", ships: "#2E9E7E" };
+  var MIX_COLORS = { metal: "var(--m)", crystal: "var(--c)", deuterium: "var(--d)", ships: CHART_COLORS.ships };
   var SCORE_COLORS = { total: "#F5B547", economy: "#7FB8FF", research: "#4FE0B0", lifeform: "#E58CDB", military: "#FF7A7A", ships: "#C9D4E2" };
   var HIGHLIGHT_COLORS = { yellow: "#E8C547", orange: "#F0973F", red: "#EF6B5E", green: "#4FC77A", blue: "#4AA3FF", purple: "#B57BFF" };
   var STATE_COLORS = { accent: themed("accent"), ok: themed("ok"), warn: themed("warn"), bad: themed("bad") };
@@ -3320,6 +3321,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.8",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Diario Orion: il bilancio ha i colori dello scanner. La resa sul suo cartellino con il litio speso, una barra che dice da dove arriva il guadagno, i simboli delle risorse accanto alle cifre.",
+        en: "Orion journal: the balance has the scanner's colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources' symbols beside the figures.",
+        fr: "Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d'où vient le gain, les symboles des ressources à côté des chiffres.",
+        de: "Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen."
+      }]]
+    },
     {
       version: "1.35.7",
       date: "2026-12-22",
@@ -14197,8 +14208,109 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return changed;
   }
 
+  // src/core/res-icons.ts
+  var RES_PATHS = {
+    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
+    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
+    // Metal: the board game's resource cube.
+    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
+    // Crystal: a cut gem, its table on top.
+    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
+    // Deuterium: a drop, its lit half on the left.
+    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
+    // Food: a leaf, its vein in the second tone.
+    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
+    // Dark matter: a dark core inside a faint halo.
+    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
+    // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
+    lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>'
+  };
+  function resIconSvg(key2, size = 14) {
+    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
+  }
+  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
+  function resToken(doc, key2, size = 12) {
+    const i = doc.createElement("i");
+    i.className = `tok ${key2}`;
+    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
+    return i;
+  }
+
+  // src/modules/fleet/icons.ts
+  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  var ICONS = {
+    // Resource symbols: one source for every place that shows them (core/res-icons).
+    ...RES_PATHS,
+    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
+    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
+    // A crate on its way: three faces in three tones, a solid arrow.
+    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
+    // Ships settling on a world: half a planet, an arrow coming down onto it.
+    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
+    // Many bodies into one: the collection of the expeditions on the main moon.
+    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
+    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
+    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
+    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
+    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
+    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
+    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
+    // Skip ahead: two arrowheads into a bar.
+    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
+    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
+    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
+    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
+    // Espionage: an eye, the pupil in the second tone.
+    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
+    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
+    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
+    // A gem: a lighter crown over a solid point.
+    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
+    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
+    // Totals: the sum of the three (a sigma).
+    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
+    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
+    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
+    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
+    // Eraser: clears the fields.
+    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
+    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
+  };
+  function iconSvg(name, size = 20) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+
   // src/modules/messages/orion-view.ts
   var ORION_CSS = `
+.ohero .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.ohero .hero-v { font-size: 42px; }
+.hero-v.pos { color: var(--ok); }
+.ohero .hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.oyield { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--ok) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 60%, transparent); white-space: nowrap; }
+.oyield > * { align-self: center; }
+.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--ok); }
+.oyield > span:not(.opay) { padding: 0 10px 0 6px; font-size: 11px; }
+.opay { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 11px; color: var(--link); }
+.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--ok) 60%, transparent); }
+.ohero .opay b { font: 700 17px/1 var(--mono); color: var(--text); }
+.opill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--hover); white-space: nowrap; }
+.ohero .opill b { font: 700 15px/1 var(--mono); color: var(--text); }
+.oparts { display: grid; grid-template-columns: 1.35fr 1fr 1.35fr; }
+.oparts .hero-part:first-child { padding-left: 0; border-left: 0; }
+.ochips { display: flex; flex-wrap: wrap; gap: 3px 12px; min-height: 18px; }
+.ochip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ochip svg, .ochip b { color: var(--k, var(--text-2)); }
+.ochip b { font: 700 14px/18px var(--mono); }
+.ochip.m { --k: var(--m); } .ochip.c { --k: var(--c); } .ochip.d { --k: var(--d); } .ochip.sh { --k: ${MIX_COLORS.ships}; } .ochip.lost { --k: var(--bad); }
+.ochip.sh b { color: var(--text-2); }
+@container (max-width: 640px) {
+  .oparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .oparts .hero-part:last-child { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
+  .ohero .hero-v { font-size: 34px; }
+  .oyield > span:not(.opay) { padding-right: 7px; }
+  .opay { padding: 0 8px; }
+}
 .och { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: 200px; }
 .och.dense { gap: 3px; }
 .och .col { display: grid; grid-template-rows: 15px var(--up) var(--down) 14px; gap: 0; }
@@ -14346,39 +14458,77 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const tot = orionTotals(inRange(events, from, to), shipOf);
     const net = balance(tot);
-    const hero = h("div", "card hero");
+    const hero = h("div", "card hero ohero");
     const top = h("div", "hero-top");
     const main2 = h("div", "hero-net");
     main2.append(h("span", "hero-k", `${t("orion.balance")} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
-    const big = h("b", `hero-v${net < 0 ? " neg" : ""}`, sign(net));
+    const big = h("b", `hero-v${net < 0 ? " neg" : net > 0 ? " pos" : ""}`, sign(net));
     big.append(h("small", "", "MSU"));
     main2.title = t("orion.balanceHint");
     main2.append(big);
-    const part = (k, value, note, neg = false) => {
+    const chip2 = (cls, glyph2, value, word = "", title = "") => {
+      const x = h("span", `ochip ${cls}`);
+      x.innerHTML = glyph2;
+      x.append(h("b", "", value));
+      if (word) x.append(` ${word}`);
+      x.title = title;
+      return x;
+    };
+    const part = (k, value, chips, neg = false) => {
       const p = h("div", "hero-part");
       const v = h("b", `hero-pv${neg && value ? " neg" : ""}`, `${neg && value ? "−" : ""}${fmt(value)}`);
       v.append(h("small", "", "MSU"));
-      p.append(h("span", "hero-k", k), v, h("span", "hero-note", note));
+      const row3 = h("span", "ochips");
+      row3.append(...chips);
+      p.append(h("span", "hero-k", k), v, row3);
       return p;
     };
-    top.append(
-      main2,
-      part(t("orion.rewardsK"), tot.gain, `M ${fmt(tot.res.metal)} · C ${fmt(tot.res.crystal)} · D ${fmt(tot.res.deuterium)}`),
-      part(t("orion.shipsGot"), tot.gotMsu, `${fmt(tot.gotN)} ${t("orion.shipsN")}`),
-      part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, `${t("orion.lost")} ${fmt(tot.lostMsu)} (${fmt(tot.lostN)}, ${tot.battles} ${t("orion.battlesN")}) · ${t("orion.fuel")} ${fmt(tot.fuel)} D`, true)
-    );
     const strip = h("p", "hero-sub");
-    strip.append(
-      h("b", "", String(tot.collections)),
-      ` ${t("orion.collectionsN")} · `,
-      h("b", "", String(tot.waves)),
-      ` ${t("orion.wavesN")} · ${t("orion.lithiumNet")} `,
-      h("b", "", fmt(tot.paid - tot.back)),
-      ` (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`
-    );
     const spent = tot.paid - tot.back;
-    if (spent > 0) strip.append(" · ", h("b", "", `×${times(tot, locale)}`), ` ${t("orion.unitX")}`);
-    hero.append(top, strip);
+    if (spent) {
+      const tag = h("span", "oyield");
+      if (spent > 0) tag.append(h("b", "", `×${times(tot, locale)}`), " ", h("span", "", t("orion.unitX")));
+      const cell = h("span", "opay");
+      cell.innerHTML = resIconSvg("lithium", 15);
+      cell.append(h("b", "", fmt(spent)));
+      tag.append(cell);
+      tag.title = `${t("orion.lithiumNet")} ${fmt(spent)} (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`;
+      strip.append(tag);
+    }
+    const count2 = (n, word) => {
+      const x = h("span", "opill");
+      x.append(h("b", "", n.toLocaleString(locale)), ` ${word}`);
+      return x;
+    };
+    strip.append(count2(tot.collections, t("orion.collectionsN")), count2(tot.waves, t("orion.wavesN")));
+    top.append(main2, strip);
+    const none = { metal: 0, crystal: 0, deuterium: 0 };
+    const mix = { metal: msu({ ...none, metal: tot.res.metal }), crystal: msu({ ...none, crystal: tot.res.crystal }), deuterium: msu({ ...none, deuterium: tot.res.deuterium }), ships: tot.gotMsu };
+    const mixTotal = tot.gain + tot.gotMsu;
+    const bar = h("div", "mix");
+    for (const k of ["metal", "crystal", "deuterium", "ships"]) {
+      if (!mix[k]) continue;
+      const seg = h("i");
+      const pct = mix[k] / mixTotal * 100;
+      seg.style.width = `${pct}%`;
+      seg.style.background = MIX_COLORS[k];
+      seg.title = `${k === "ships" ? t("orion.shipsGot") : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(pct)}%)`;
+      bar.append(seg);
+    }
+    const parts = h("div", "oparts");
+    const RES4 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
+    const fleet = iconSvg("fleetValue", 15);
+    parts.append(
+      part(t("orion.rewardsK"), tot.gain, RES4.filter(([k]) => tot.res[k]).map(([k, cls]) => chip2(cls, resIconSvg(k, 14), fmt(tot.res[k]), "", t(`msg.res.${k}`)))),
+      part(t("orion.shipsGot"), tot.gotMsu, tot.gotN ? [chip2("sh", fleet, fmt(tot.gotN), t("orion.shipsN"))] : []),
+      part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, [
+        ...tot.battles || tot.lostN ? [chip2("lost", fleet, fmt(tot.lostN), `${t("orion.shipsN")} · ${tot.battles} ${t("orion.battlesN")}`, `${t("orion.lost")}: ${fmt(tot.lostMsu)} MSU`)] : [],
+        ...tot.fuel ? [chip2("d", resIconSvg("deuterium", 14), fmt(tot.fuel), locale.startsWith("de") ? t("orion.fuel") : t("orion.fuel").toLowerCase(), `${t("orion.fuel")}: ${fmt(tot.fuelMsu)} MSU`)] : []
+      ], true)
+    );
+    hero.append(top);
+    if (mixTotal) hero.append(bar);
+    hero.append(parts);
     out.push(hero);
     const cols = starts.map((s, i) => {
       const x = orionTotals(inRange(events, s, endOf(s, i)), shipOf);
@@ -14462,14 +14612,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const list = h("div", "otypes");
       for (const r of types) {
         const n = balance(r.x);
-        const bar = h("span", `obar ot-${shareTier(rate(r.x) / top2)}`);
+        const bar2 = h("span", `obar ot-${shareTier(rate(r.x) / top2)}`);
         const track2 = h("span");
         const fill = h("i");
         fill.style.width = `${Math.max(2, Math.round(rate(r.x) / top2 * 100))}%`;
         track2.append(fill);
-        bar.append(track2, h("b", "otx", `×${times(r.x, locale)}`));
-        bar.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
-        list.append(h("span", "on", r.name), h("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar, h("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
+        bar2.append(track2, h("b", "otx", `×${times(r.x, locale)}`));
+        bar2.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
+        list.append(h("span", "on", r.name), h("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar2, h("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
       }
       card2.append(list);
       out.push(card2);
@@ -15760,32 +15910,6 @@ ${face("Future Nunito", nunito_700_default)}`;
     unknown: "help"
   };
   var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
-
-  // src/core/res-icons.ts
-  var RES_PATHS = {
-    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
-    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
-    // Metal: the board game's resource cube.
-    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
-    // Crystal: a cut gem, its table on top.
-    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
-    // Deuterium: a drop, its lit half on the left.
-    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
-    // Food: a leaf, its vein in the second tone.
-    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
-    // Dark matter: a dark core inside a faint halo.
-    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>'
-  };
-  function resIconSvg(key2, size = 14) {
-    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
-  }
-  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
-  function resToken(doc, key2, size = 12) {
-    const i = doc.createElement("i");
-    i.className = `tok ${key2}`;
-    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
-    return i;
-  }
 
   // src/data/tech-icons.ts
   var TECH_ICONS_KEY = "tech.icons";
@@ -18060,51 +18184,6 @@ ${key2}`;
     store.set("planetMenu.totalView", s.totalView ?? "msu");
     store.set("planetMenu.card", s.card ?? "future");
     store.set("planetMenu.cardParts", s.cardParts ?? CARD_PARTS);
-  }
-
-  // src/modules/fleet/icons.ts
-  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-  var ICONS = {
-    // Resource symbols: one source for every place that shows them (core/res-icons).
-    ...RES_PATHS,
-    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
-    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
-    // A crate on its way: three faces in three tones, a solid arrow.
-    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
-    // Ships settling on a world: half a planet, an arrow coming down onto it.
-    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
-    // Many bodies into one: the collection of the expeditions on the main moon.
-    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
-    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
-    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
-    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
-    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
-    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
-    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
-    // Skip ahead: two arrowheads into a bar.
-    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
-    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
-    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
-    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
-    // Espionage: an eye, the pupil in the second tone.
-    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
-    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
-    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
-    // A gem: a lighter crown over a solid point.
-    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
-    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
-    // Totals: the sum of the three (a sigma).
-    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
-    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
-    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
-    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
-    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
-    // Eraser: clears the fields.
-    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
-    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
-  };
-  function iconSvg(name, size = 20) {
-    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
   }
 
   // src/engines/planner.ts
@@ -28306,7 +28385,6 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const orion = orionState();
     let focus = null;
     let deep = false;
-    const MIX_COLORS = { metal: "var(--m)", crystal: "var(--c)", deuterium: "var(--d)", ships: CHART_COLORS.ships };
     const svg2 = (html) => {
       const span = h4("span", "gi");
       span.innerHTML = html;

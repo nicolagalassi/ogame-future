@@ -91,6 +91,8 @@ export const OUTCOME_COLORS: Record<string, string> & { unknown: string } = {
 export const RARITY_COLORS = ['#B57BFF', '#4AA3FF', '#8A9BB0'] as const;
 /** Chart series: Orion's gains and losses, the journal's ships beside the resources. */
 export const CHART_COLORS = { up: '#3987E5', down: '#E66767', ships: '#2E9E7E' } as const;
+/** Where a gain came from, in the journal's bars and columns: the resources' own colours, and the ships'. */
+export const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
 
 /** One colour per score category (player card, side panel of targets), and the fleet's own figure. */
 export const SCORE_COLORS = { total: '#F5B547', economy: '#7FB8FF', research: '#4FE0B0', lifeform: '#E58CDB', military: '#FF7A7A', ships: '#C9D4E2' } as const;
