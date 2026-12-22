@@ -9,12 +9,44 @@ import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
-import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
+import { dayStart, msu, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
 import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
-import { CHART_COLORS, themed } from '../../core/sheet';
+import { CHART_COLORS, MIX_COLORS, themed } from '../../core/sheet';
+import { resIconSvg } from '../../core/res-icons';
+import { iconSvg } from '../fleet/icons';
 
 export const ORION_CSS = `
+/* The balance, as the scanner's cards: the net in green, the yield on its tag (grey when the balance is a loss), the gain in one coloured bar, then its parts. */
+.ohero .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.ohero .hero-v { font-size: 42px; }
+.hero-v.pos { color: var(--ok); }
+.ohero .hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.oyield { --y: var(--ok); display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--y) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--y) 60%, transparent); white-space: nowrap; }
+.oyield > * { align-self: center; }
+.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--y); }
+.oyield > span:not(.opay) { padding: 0 10px 0 6px; font-size: 11px; }
+.opay { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 11px; color: var(--link); }
+.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--y) 60%, transparent); }
+.ohero .opay b { font: 700 17px/1 var(--mono); color: var(--text); }
+.oyield.low { --y: var(--muted); }
+.opill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--hover); white-space: nowrap; }
+.ohero .opill b { font: 700 15px/1 var(--mono); color: var(--text); }
+.oparts { display: grid; grid-template-columns: 1.1fr 0.9fr 1.6fr; }
+.oparts .hero-part:first-child { padding-left: 0; border-left: 0; }
+.ochips { display: flex; flex-wrap: wrap; gap: 3px 12px; min-height: 18px; }
+.ochip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ochip svg, .ochip b { color: var(--k, var(--text-2)); }
+.ochip b { font: 700 14px/18px var(--mono); }
+.ochip.m { --k: var(--m); } .ochip.c { --k: var(--c); } .ochip.d { --k: var(--d); } .ochip.sh { --k: ${MIX_COLORS.ships}; } .ochip.lost { --k: var(--bad); }
+.ochip.sh b { color: var(--text-2); }
+@container (max-width: 640px) {
+  .oparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .oparts .hero-part:last-child { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
+  .ohero .hero-v { font-size: 34px; }
+  .oyield > span:not(.opay) { padding-right: 7px; }
+  .opay { padding: 0 8px; }
+}
 .och { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: 200px; }
 .och.dense { gap: 3px; }
 .och .col { display: grid; grid-template-rows: 15px var(--up) var(--down) 14px; gap: 0; }
@@ -215,37 +247,82 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   const net = balance(tot);
 
   // Balance, and where it came from.
-  const hero = h('div', 'card hero');
+  const hero = h('div', 'card hero ohero');
   const top = h('div', 'hero-top');
   const main = h('div', 'hero-net');
   main.append(h('span', 'hero-k', `${t('orion.balance')} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
-  const big = h('b', `hero-v${net < 0 ? ' neg' : ''}`, sign(net));
+  const big = h('b', `hero-v${net < 0 ? ' neg' : net > 0 ? ' pos' : ''}`, sign(net));
   big.append(h('small', '', 'MSU'));
   main.title = t('orion.balanceHint');
   main.append(big);
-  const part = (k: string, value: number, note: string, neg = false) => {
+  // A symbol and its amount, in the resource's colour, as the scanner writes its rewards.
+  const chip = (cls: string, glyph: string, value: string, word = '', title = '') => {
+    const x = h('span', `ochip ${cls}`);
+    x.innerHTML = glyph;
+    x.append(h('b', '', value));
+    if (word) x.append(` ${word}`);
+    x.title = title;
+    return x;
+  };
+  const part = (k: string, value: number, chips: HTMLElement[], neg = false) => {
     const p = h('div', 'hero-part');
     const v = h('b', `hero-pv${neg && value ? ' neg' : ''}`, `${neg && value ? '−' : ''}${fmt(value)}`);
     v.append(h('small', '', 'MSU'));
-    p.append(h('span', 'hero-k', k), v, h('span', 'hero-note', note));
+    const row = h('span', 'ochips');
+    row.append(...chips);
+    p.append(h('span', 'hero-k', k), v, row);
     return p;
   };
-  top.append(
-    main,
-    part(t('orion.rewardsK'), tot.gain, `M ${fmt(tot.res.metal)} · C ${fmt(tot.res.crystal)} · D ${fmt(tot.res.deuterium)}`),
-    part(t('orion.shipsGot'), tot.gotMsu, `${fmt(tot.gotN)} ${t('orion.shipsN')}`),
-    part(t('orion.costs'), tot.lostMsu + tot.fuelMsu, `${t('orion.lost')} ${fmt(tot.lostMsu)} (${fmt(tot.lostN)}, ${tot.battles} ${t('orion.battlesN')}) · ${t('orion.fuel')} ${fmt(tot.fuel)} D`, true),
-  );
+  // What the lithium spent returned, as the scanner reckons its offers: rewards and ships received per lithium. On the
+  // scanner's own tag, with the lithium it took; what was paid and what came back in its tooltip.
   const strip = h('p', 'hero-sub');
-  strip.append(
-    h('b', '', String(tot.collections)), ` ${t('orion.collectionsN')} · `,
-    h('b', '', String(tot.waves)), ` ${t('orion.wavesN')} · ${t('orion.lithiumNet')} `,
-    h('b', '', fmt(tot.paid - tot.back)), ` (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`,
-  );
-  // What the lithium spent returned, as the scanner reckons its offers: rewards and ships received per lithium.
   const spent = tot.paid - tot.back;
-  if (spent > 0) strip.append(' · ', h('b', '', `×${times(tot, locale)}`), ` ${t('orion.unitX')}`);
-  hero.append(top, strip);
+  if (spent) {
+    const tag = h('span', `oyield${net < 0 ? ' low' : ''}`);
+    if (spent > 0) tag.append(h('b', '', `×${times(tot, locale)}`), ' ', h('span', '', t('orion.unitX')));
+    const cell = h('span', 'opay');
+    cell.innerHTML = resIconSvg('lithium', 15);
+    cell.append(h('b', '', spent > 0 ? fmt(spent) : `+${fmt(-spent)}`));
+    tag.append(cell);
+    tag.title = `${t('orion.lithiumNet')} ${sign(spent)} (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`;
+    strip.append(tag);
+  }
+  const count = (n: number, word: string) => {
+    const x = h('span', 'opill');
+    x.append(h('b', '', n.toLocaleString(locale)), ` ${word}`);
+    return x;
+  };
+  strip.append(count(tot.collections, t('orion.collectionsN')), count(tot.waves, t('orion.wavesN')));
+  top.append(main, strip);
+
+  // Where the gain came from, in one bar: each resource and the ships, in their colours (MSU).
+  const none = { metal: 0, crystal: 0, deuterium: 0 };
+  const mix = { metal: msu({ ...none, metal: tot.res.metal }), crystal: msu({ ...none, crystal: tot.res.crystal }), deuterium: msu({ ...none, deuterium: tot.res.deuterium }), ships: tot.gotMsu };
+  const mixTotal = tot.gain + tot.gotMsu;
+  const bar = h('div', 'mix');
+  for (const k of ['metal', 'crystal', 'deuterium', 'ships'] as const) {
+    if (!mix[k]) continue;
+    const seg = h('i');
+    const pct = (mix[k] / mixTotal) * 100;
+    seg.style.width = `${pct}%`;
+    seg.style.background = MIX_COLORS[k];
+    seg.title = `${k === 'ships' ? t('orion.shipsGot') : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(pct)}%)`;
+    bar.append(seg);
+  }
+  const parts = h('div', 'oparts');
+  const RES = [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd']] as const;
+  const fleet = iconSvg('fleetValue', 15);
+  parts.append(
+    part(t('orion.rewardsK'), tot.gain, RES.filter(([k]) => tot.res[k]).map(([k, cls]) => chip(cls, resIconSvg(k, 14), fmt(tot.res[k]), '', t(`msg.res.${k}`)))),
+    part(t('orion.shipsGot'), tot.gotMsu, tot.gotN ? [chip('sh', fleet, fmt(tot.gotN), t('orion.shipsN'))] : []),
+    part(t('orion.costs'), tot.lostMsu + tot.fuelMsu, [
+      ...(tot.battles || tot.lostN ? [chip('lost', fleet, fmt(tot.lostMsu), `${fmt(tot.lostN)} ${t('orion.shipsN')} · ${tot.battles} ${t('orion.battlesN')}`, `${t('orion.lost')} (MSU)`)] : []),
+      ...(tot.fuel ? [chip('d', resIconSvg('deuterium', 14), fmt(tot.fuel), locale.startsWith('de') ? t('orion.fuel') : t('orion.fuel').toLowerCase(), `${t('orion.fuel')}: ${fmt(tot.fuelMsu)} MSU`)] : []),
+    ], true),
+  );
+  hero.append(top);
+  if (mixTotal) hero.append(bar);
+  hero.append(parts);
   out.push(hero);
 
   // One column per hour or day: rewards + ships received above the line, ships lost + fuel below.

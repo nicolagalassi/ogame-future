@@ -73,6 +73,10 @@ describe('Orion journal: by type', () => {
     expect([...root.querySelectorAll('.otypes .obar b')].map((x) => x.textContent)).toEqual(['×40', '×10']);
     // The summary says what the lithium returned in all, as the scanner's ×.
     expect(root.querySelector('.hero-sub')!.textContent).toContain('×25 MSU per litio');
+    // Where the gain came from: one bar whose parts fill it, and a symbol with its amount for each resource received.
+    const segs = [...root.querySelectorAll<HTMLElement>('.ohero .mix i')];
+    expect(segs.reduce((n, x) => n + parseFloat(x.style.width), 0)).toBeCloseTo(100, 3);
+    expect(root.querySelectorAll('.ohero .oparts .hero-part:first-child .ochip')).toHaveLength(segs.filter((x) => !x.title.startsWith('Navi')).length);
     // The verdict's colour, as on the Orion page: the best type top, a quarter of it poor.
     expect([...root.querySelectorAll('.otypes .obar')].map((x) => x.className)).toEqual(['obar ot-top', 'obar ot-poor']);
     // Each anomaly's yield as a tag in the table, and the same rows as cards for a narrow window, with their names.

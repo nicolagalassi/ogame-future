@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.8',
+    date: '2026-12-22',
+    items: [['better', {
+      it: 'Diario Orion: il bilancio ha i colori dello scanner. La resa sul suo cartellino con il litio speso, una barra che dice da dove arriva il guadagno, i simboli delle risorse accanto alle cifre.',
+      en: 'Orion journal: the balance has the scanner\'s colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources\' symbols beside the figures.',
+      fr: 'Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d\'où vient le gain, les symboles des ressources à côté des chiffres.',
+      de: 'Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen.',
+    }]],
+  },
+  {
     version: '1.35.7',
     date: '2026-12-22',
     items: [['fix', {

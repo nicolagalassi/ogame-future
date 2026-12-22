@@ -4,7 +4,7 @@
  */
 import { icon } from '../../core/icons';
 import { helpButton } from '../../core/tour';
-import { CHART_COLORS, OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
+import { CHART_COLORS, MIX_COLORS, OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
@@ -83,7 +83,6 @@ export function openJournal(o: JournalOptions): void {
   let focus: number | null = null;
   /** Expeditions: the «In depth» page (rarity by outcome) in place of the statement. */
   let deep = false;
-  const MIX_COLORS = { metal: 'var(--m)', crystal: 'var(--c)', deuterium: 'var(--d)', ships: CHART_COLORS.ships } as const;
   const svg = (html: string) => {
     const span = h('span', 'gi');
     span.innerHTML = html;
