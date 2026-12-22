@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.11
+// @version      1.35.12
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1966,13 +1966,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function rarityModel(offers) {
     const typeOf = (name) => ID.get(key(name)) ?? key(name);
-    const own = /* @__PURE__ */ new Map();
+    const own2 = /* @__PURE__ */ new Map();
     const list = Object.values(offers);
-    for (const [name] of list) own.set(typeOf(name), (own.get(typeOf(name)) ?? 0) + 1);
+    for (const [name] of list) own2.set(typeOf(name), (own2.get(typeOf(name)) ?? 0) + 1);
     const fill = Math.max(0, LEARN_OFFERS - list.length);
     const total2 = list.length + fill;
-    const eff = new Map(own);
-    if (fill) TYPES.forEach(([count2], i) => eff.set(String(i), (eff.get(String(i)) ?? 0) + count2 * fill / SOURCE_OFFERS));
+    const eff = new Map(own2);
+    if (fill) TYPES.forEach(([count3], i) => eff.set(String(i), (eff.get(String(i)) ?? 0) + count3 * fill / SOURCE_OFFERS));
     const tiers = /* @__PURE__ */ new Map();
     let before = 0;
     let last2 = -1;
@@ -1989,7 +1989,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       of(name) {
         const id = typeOf(name);
         const n = eff.get(id);
-        return name.trim() && n ? { count: own.get(id) ?? 0, oneIn: Math.max(1, Math.round(total2 / n)), tier: tiers.get(id) } : null;
+        return name.trim() && n ? { count: own2.get(id) ?? 0, oneIn: Math.max(1, Math.round(total2 / n)), tier: tiers.get(id) } : null;
       }
     };
   }
@@ -2551,13 +2551,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const next = { ...theirs, ...mine };
     const summaries = Object.keys(next).filter(summaryOf);
     if (summaries.length) {
-      const own = ownByDay(next);
+      const own2 = ownByDay(next);
       const holds = (side) => (id) => !!side[id];
       const sides = [mine, theirs].map((side) => ({ side, has: holds(side) }));
       for (const id of summaries) {
         const e = next[id];
         if (!isMap(e) || !isTime(e.at)) continue;
-        const reports = own.get(dayStart(e.at));
+        const reports = own2.get(dayStart(e.at));
         if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
       }
     }
@@ -2714,14 +2714,41 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (memo && typeof value === "object") memo.set(value, h5);
     return h5;
   }
-  function hashText(s) {
-    let h1 = 3735928559;
-    let h22 = 1103547991;
+  async function ownCopy(value, pause) {
+    if (!value || typeof value !== "object") return value;
+    const list = Array.isArray(value);
+    const copy = list ? [] : {};
+    const mix = [3735928559, 1103547991];
+    mixText(mix, list ? "[" : "{");
+    let first = true;
+    for (const k of Object.keys(value)) {
+      const text = JSON.stringify(value[k]);
+      if (text === void 0 && !list) continue;
+      mixText(mix, `${first ? "" : ","}${list ? "" : `${JSON.stringify(k)}:`}${text ?? "null"}`);
+      first = false;
+      copy[k] = JSON.parse(text ?? "null");
+      await pause();
+    }
+    mixText(mix, list ? "]" : "}");
+    memo?.set(copy, mixed(mix));
+    return copy;
+  }
+  function mixText(m, s) {
+    let [h1, h22] = m;
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i);
       h1 = Math.imul(h1 ^ c, 2654435761);
       h22 = Math.imul(h22 ^ c, 1597334677);
     }
+    m[0] = h1;
+    m[1] = h22;
+  }
+  function hashText(s) {
+    const m = [3735928559, 1103547991];
+    mixText(m, s);
+    return mixed(m);
+  }
+  function mixed([h1, h22]) {
     h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h22 ^ h22 >>> 13, 3266489909);
     h22 = Math.imul(h22 ^ h22 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
     return (4294967296 * (2097151 & h22) + (h1 >>> 0)).toString(36);
@@ -2813,6 +2840,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var LOCK_KEY = "future:sync.lock";
   var INBOX_PREFIX = "future:sync.inbox:";
   var OLD_INBOX = "future:sync.inbox";
+  var SMALL = 2e4;
   var inboxNames = (kv) => kv.keys().filter((k) => k.startsWith(INBOX_PREFIX)).map((k) => k.slice(INBOX_PREFIX.length));
   function clearInbox(kv) {
     kv.delete(OLD_INBOX);
@@ -2820,6 +2848,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   var MARK_PREFIX = "future:sync.dirty:";
   var FULL_EVERY = 24 * 36e5;
+  var FULL_SLICE = 150;
   var track = (kv, on) => {
     if ("tracking" in kv) kv.tracking = on;
   };
@@ -2827,8 +2856,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function clearMarks(kv) {
     for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
   }
+  var WRITTEN = 1;
+  var READ = 2;
+  var markOf = (kv, name) => kv.get(MARK_PREFIX + name, 0);
   var mark = (kv, name) => {
-    if (kv.get(MARK_PREFIX + name, 0) === 0) kv.set(MARK_PREFIX + name, 1);
+    if (markOf(kv, name) !== WRITTEN) kv.set(MARK_PREFIX + name, WRITTEN);
+  };
+  var markRead = (kv, name) => {
+    if (markOf(kv, name) === WRITTEN) kv.set(MARK_PREFIX + name, READ);
+  };
+  var unmark = (kv, name) => {
+    if (markOf(kv, name) === READ) kv.delete(MARK_PREFIX + name);
   };
   function markWrites(kv) {
     const written = (name) => {
@@ -2851,7 +2889,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   var sliceFrom = 0;
   var meter = null;
-  var unmarked = [];
   var newMeter = () => ({ read: 0, write: 0, hash: 0, crypto: 0, merge: 0, longest: 0, worst: "" });
   function timed(phase, step) {
     if (!meter) return step();
@@ -2859,12 +2896,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     try {
       return step();
     } finally {
-      const took = performance.now() - t;
-      meter[phase] += took;
-      if (took > meter.longest) {
-        meter.longest = took;
-        meter.worst = phase;
-      }
+      count(phase, performance.now() - t);
+    }
+  }
+  function count(phase, took) {
+    if (!meter) return;
+    meter[phase] += took;
+    if (took > meter.longest) {
+      meter.longest = took;
+      meter.worst = phase;
     }
   }
   var metered = (kv) => ({
@@ -3020,10 +3060,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     meter = newMeter();
     track(d.kv, true);
     d = { ...d, kv: metered(d.kv) };
-    let s = state;
+    memoHashes(true);
+    let s = { ...state, base: await own(state.base) };
     const total2 = { sent: 0, got: 0, net: 0, bytes: 0 };
     const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === "page-load" ? LOAD_WAIT : CLICK_WAIT));
-    memoHashes(true);
     try {
       if (!d.background) {
         const kept = await applyInbox(d.kv);
@@ -3054,8 +3094,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
       const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
-      for (const name of unmarked) mark(d.kv, name);
-      unmarked = [];
+      for (const name of markNames(d.kv)) mark(d.kv, name);
       if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
       return { ok: false, sent: 0, got: total2.got, error };
     } finally {
@@ -3069,19 +3108,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed = new Set(s.accounts ?? []);
     const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
-    const full = since === 0 || !s.full || (d.now ?? Date.now)() - s.full >= FULL_EVERY;
+    const at = (d.now ?? Date.now)();
+    const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
     const marked = readOnly ? [] : markNames(d.kv);
-    for (const name of marked) d.kv.delete(MARK_PREFIX + name);
-    unmarked = marked;
     const local = /* @__PURE__ */ new Map();
-    for (const name of full ? d.kv.keys() : marked) {
-      if (!isSynced(name, accounts)) continue;
-      const value = d.kv.get(name, null);
-      local.set(name, value);
-      if (!readOnly) timed("hash", () => hashOf(value));
-      await breathe();
+    const read = async (name) => {
+      markRead(d.kv, name);
+      local.set(name, await own(d.kv.get(name, null)));
+    };
+    for (const name of marked) {
+      if (isSynced(name, accounts)) await read(name);
+      else d.kv.delete(MARK_PREFIX + name);
     }
-    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, full ? void 0 : local.keys());
+    let fullFrom;
+    if (full && !readOnly) {
+      const all2 = [.../* @__PURE__ */ new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts)).sort();
+      const from = since === 0 ? "" : s.fullFrom ?? "";
+      const t = performance.now();
+      let done = 0;
+      for (const name of all2) {
+        if (name <= from) continue;
+        if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
+        if (!local.has(name)) await read(name);
+        done++;
+        fullFrom = name;
+      }
+      if (fullFrom === all2.at(-1)) fullFrom = void 0;
+    }
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, local.keys());
     const names = /* @__PURE__ */ new Map();
     const items = [];
     for (const p of pushes) {
@@ -3114,6 +3168,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const name = names.get(k);
       if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
     }
+    const refused = new Set([...names].filter(([k]) => !Object.hasOwn(answer.accepted, k)).map(([, name]) => name));
+    for (const name of marked) if (!refused.has(name)) unmark(d.kv, name);
     const opened2 = [];
     for (const it of answer.items) {
       const o = it.v === null ? null : await unseal(keys, it.v);
@@ -3131,17 +3187,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
       const keep = { ...accounts };
       for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
-      for (const { it, name, value } of opened2) {
-        await breathe();
-        const waiting = d.kv.get(INBOX_PREFIX + name, null);
-        if (!isSynced(name, keep) || waiting && waiting.rev > it.rev) continue;
-        const here = waiting ? null : d.kv.get(name, null);
-        if (!waiting && timed("hash", () => hashOf(here) === hashOf(value))) {
-          base3[name] = baseOf(name, value, it.rev);
+      const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY) || a.size - b.size);
+      for (const { it, name, value } of sized) {
+        if (!isSynced(name, keep)) continue;
+        const waiting = readKept(d.kv.get(INBOX_PREFIX + name, null));
+        if (waiting && waiting.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
+        const theirs = await own(value);
+        const mine = await readMine(d.kv, name);
+        if (hashOf(mine) === hashOf(theirs)) {
+          base3[name] = baseOf(name, theirs, it.rev);
+          d.kv.delete(INBOX_PREFIX + name);
           continue;
         }
-        d.kv.set(INBOX_PREFIX + name, { v: value, rev: it.rev });
+        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining));
+        const ready = { rev: it.rev, base: r.base, pending: r.pending, ...r.write !== void 0 ? { v: r.write } : {} };
+        if (r.write !== theirs && (it.v?.length ?? 0) <= SMALL) {
+          const text3 = JSON.stringify(theirs);
+          if (text3.length <= SMALL) ready.theirs = theirs;
+        }
+        const text2 = timed("merge", () => JSON.stringify(ready));
+        d.kv.set(INBOX_PREFIX + name, text2);
         got++;
+        await breathe();
       }
     } else {
       const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
@@ -3156,16 +3223,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     for (const [k, name] of names) {
       if (Object.hasOwn(answer.accepted, k)) continue;
-      mark(d.kv, name);
+      if (markOf(d.kv, name) === 0) d.kv.set(MARK_PREFIX + name, READ);
       if (!answered.has(k)) pending3 = true;
     }
-    unmarked = [];
     const now = chosen(accounts);
     if (now.some((a) => !before.includes(a))) {
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || d.background && s.joining, accounts: before, ...full && !readOnly ? { full: (d.now ?? Date.now)() } : {} };
+    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at } : {} } : {} };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
   async function joinReceived(kv, items, base3, joining, accounts) {
@@ -3174,9 +3240,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
     for (const { name, value, rev } of ordered) {
       if (!isSynced(name, accounts)) continue;
-      await breathe();
-      const mine = kv.get(name, null);
-      const settled2 = timed("merge", () => settle2(name, mine, value, rev, base3[name], joining));
+      const theirs = await own(value);
+      let mine = await readMine(kv, name);
+      for (let i = 0; i < 3 && markOf(kv, name) === WRITTEN; i++) mine = await readMine(kv, name);
+      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining));
       if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
         if (settled2.write === null) kv.delete(name);
         else kv.set(name, settled2.write);
@@ -3184,11 +3251,33 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       base3[name] = settled2.base;
       pending3 || (pending3 = settled2.pending);
+      if (settled2.pending) mark(kv, name);
+      else kv.delete(MARK_PREFIX + name);
       if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
     }
     return { got, pending: pending3, accounts };
   }
-  var BOOT_BUDGET = 40;
+  async function readMine(kv, name) {
+    markRead(kv, name);
+    return own(kv.get(name, null));
+  }
+  async function own(value) {
+    let from = performance.now();
+    const lap = () => count("hash", performance.now() - from);
+    const copy = await ownCopy(value, async () => {
+      lap();
+      await breathe();
+      from = performance.now();
+    });
+    lap();
+    return copy;
+  }
+  var readKept = (raw) => {
+    if (typeof raw !== "string") return raw;
+    return JSON.parse(raw);
+  };
+  var isReady = (k) => "base" in k;
+  var BOOT_BUDGET = 150;
   async function applyInbox(kv, budget = Infinity) {
     const old = kv.get(OLD_INBOX, null);
     if (old) {
@@ -3208,25 +3297,54 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     let got = 0;
     let pending3 = false;
     let done = 0;
-    let unreadable = false;
+    let since = state.since;
     let longest = 0;
     memoHashes(true);
     try {
       for (const name of names) {
         if (done && performance.now() - t0 > budget) break;
         const t1 = performance.now();
-        const it = kv.get(INBOX_PREFIX + name, null);
-        kv.delete(INBOX_PREFIX + name);
+        const raw = kv.get(INBOX_PREFIX + name, null);
         done++;
-        if (!it) continue;
+        if (raw === null) continue;
         try {
+          let it = readKept(raw);
+          if (isReady(it)) {
+            const taken = isSynced(name, accounts);
+            if (taken && it.v !== void 0 && markOf(kv, name) === WRITTEN) {
+              const theirs = it.theirs !== void 0 ? it.theirs : JSON.stringify(it.v).length <= SMALL && !it.pending ? it.v : void 0;
+              if (theirs === void 0) {
+                since = Math.min(since, it.rev - 1);
+                pending3 = true;
+                kv.delete(INBOX_PREFIX + name);
+                continue;
+              }
+              it = { v: theirs, rev: it.rev };
+            } else {
+              if (taken) {
+                if (it.v === null) kv.delete(name);
+                else if (it.v !== void 0) kv.set(name, it.v);
+                base3[name] = it.base;
+                pending3 || (pending3 = it.pending);
+                if (it.v !== void 0) got++;
+                if (it.pending) mark(kv, name);
+                else if (it.v !== void 0) kv.delete(MARK_PREFIX + name);
+                if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+              }
+              kv.delete(INBOX_PREFIX + name);
+              longest = Math.max(longest, performance.now() - t1);
+              continue;
+            }
+          }
+          kv.delete(INBOX_PREFIX + name);
           const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base3, state.joining, accounts);
           got += r.got;
           pending3 || (pending3 = r.pending);
           accounts = r.accounts;
         } catch (e) {
           recordError("sync.inbox", e);
-          unreadable = true;
+          kv.delete(INBOX_PREFIX + name);
+          since = 0;
         }
         longest = Math.max(longest, performance.now() - t1);
       }
@@ -3234,7 +3352,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       memoHashes(false);
     }
     const left = names.length - done;
-    const next = { ...state, ...unreadable ? { since: 0 } : {}, base: baseFor(base3, accounts), joining: left > 0 && state.joining, pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
+    const next = { ...state, since, base: baseFor(base3, accounts), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
     kv.set(SYNC_STATE_KEY, next);
     return { state: next, got, left };
   }
@@ -3321,6 +3439,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.12",
+      date: "2026-12-22",
+      items: [["fix", {
+        it: "Sincronizzazione: al login il gioco non resta più fermo, i dati degli altri dispositivi si vedono già dalla pagina dopo e, se cambi pagina prima della fine, riprende da dove era.",
+        en: "Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.",
+        fr: "Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.",
+        de: "Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war."
+      }]]
+    },
     {
       version: "1.35.11",
       date: "2026-12-22",
@@ -11091,8 +11219,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   }
   function shipsAfterReserve(available, reserve) {
     const out = {};
-    for (const [id, count2] of Object.entries(available)) {
-      const n = Math.max(0, count2 - (reserve.ships[id] ?? 0));
+    for (const [id, count3] of Object.entries(available)) {
+      const n = Math.max(0, count3 - (reserve.ships[id] ?? 0));
       if (n > 0) out[id] = n;
     }
     return out;
@@ -13416,14 +13544,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     });
     scroll.append(wrap);
     const foot = el(doc, "p", "foot");
-    const count2 = el(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
+    const count3 = el(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
     const astro = store.get(ASTRO_KEY, {})[String(id)];
     if (astro) {
       const a = el(doc, "span", "astro", ` · ${t("ptre.astro", { level: astro.level, n: coloniesFor(astro.level) + 1 })}`);
       a.title = t(astro.spy ? "ptre.astroSpyHint" : "ptre.astroHint", { date: new Date(astro.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" }), n: coloniesFor(astro.level) + 1 });
-      count2.append(a);
+      count3.append(a);
     }
-    foot.append(count2, el(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
+    foot.append(count3, el(doc, "span", "", t("galaxy.apiAge", { time: new Date(data.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })));
     scroll.append(foot);
     const osync = osyncLine(o, id);
     if (osync) scroll.append(osync);
@@ -13822,20 +13950,20 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const picker = { doc, store, t, onChange: redraw };
     for (const r of s.rows) {
       const coords = coordsOf(s, r);
-      const own = r.planetId !== null && o.ownPlanetIds.has(r.planetId);
+      const own2 = r.planetId !== null && o.ownPlanetIds.has(r.planetId);
       const inactive = !r.statuses.includes("vacation") && (r.statuses.includes("inactive") || r.statuses.includes("longinactive"));
-      r.row.classList.toggle("fut-g-own", own);
-      r.row.classList.toggle("fut-g-inactive", inactive && !own);
+      r.row.classList.toggle("fut-g-own", own2);
+      r.row.classList.toggle("fut-g-inactive", inactive && !own2);
       r.row.classList.toggle("fut-g-hl", coords === highlight);
       const playerCell = r.row.querySelector(".cellPlayerName");
       const nameEl = playerCell?.querySelector(".playerName");
-      if (nameEl && r.playerId && !own && o.onPlayer && !nameEl.dataset.futPlayer) {
+      if (nameEl && r.playerId && !own2 && o.onPlayer && !nameEl.dataset.futPlayer) {
         nameEl.dataset.futPlayer = String(r.playerId);
         nameEl.classList.add("fut-g-name");
         const id = r.playerId;
         nameEl.addEventListener("click", () => o.onPlayer?.(id, r.playerName));
       }
-      if (nameEl && r.playerId && !own) {
+      if (nameEl && r.playerId && !own2) {
         quietGameTooltip(nameEl);
         const tip = nameEl.querySelector(".htmlTooltip");
         attachPlayerCard(o, nameEl, r.playerId, r.playerName, () => gameActions(tip));
@@ -13847,7 +13975,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         badge.setAttribute("aria-label", `${t("galaxy.rankTitle", { name: r.playerName })} · ${t("galaxy.rankOpen")}`);
         attachPlayerCard(o, badge, id, r.playerName);
         playerCell.querySelector(".playerName")?.after(badge);
-        if (!own) badge.after(flagButton(picker, id, r.playerName));
+        if (!own2) badge.after(flagButton(picker, id, r.playerName));
       }
       const debrisCell = r.row.querySelector(".cellDebris");
       debrisCell?.querySelector(".fut-g-dval")?.remove();
@@ -13991,10 +14119,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       });
       return b;
     };
-    const head = (glyph2, name, title, onClick, count2 = "") => {
+    const head = (glyph2, name, title, onClick, count3 = "") => {
       const b = button3("head", title, onClick);
       b.append(icon(doc, glyph2, 14), el(doc, "b", "", name));
-      if (count2) b.append(el(doc, "span", "n", count2));
+      if (count3) b.append(el(doc, "span", "n", count3));
       return b;
     };
     const { today, yesterday, prefs } = o.journal;
@@ -14526,12 +14654,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       tag.title = `${t("orion.lithiumNet")} ${sign(spent)} (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`;
       strip.append(tag);
     }
-    const count2 = (n, word) => {
+    const count3 = (n, word) => {
       const x = h("span", "opill");
       x.append(h("b", "", n.toLocaleString(locale)), ` ${word}`);
       return x;
     };
-    strip.append(count2(tot.collections, t("orion.collectionsN")), count2(tot.waves, t("orion.wavesN")));
+    strip.append(count3(tot.collections, t("orion.collectionsN")), count3(tot.waves, t("orion.wavesN")));
     top.append(main2, strip);
     const none = { metal: 0, crystal: 0, deuterium: 0 };
     const mix = { metal: msu({ ...none, metal: tot.res.metal }), crystal: msu({ ...none, crystal: tot.res.crystal }), deuterium: msu({ ...none, deuterium: tot.res.deuterium }), ships: tot.gotMsu };
@@ -15149,7 +15277,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     coords: null
   });
   function convertOglightStats(stats, journal) {
-    const own = new Set(Object.entries(journal).filter(([id, e]) => !id.startsWith("ogl-") && e.kind !== "raid").map(([, e]) => dayStart(e.at)));
+    const own2 = new Set(Object.entries(journal).filter(([id, e]) => !id.startsWith("ogl-") && e.kind !== "raid").map(([, e]) => dayStart(e.at)));
     const next = { ...journal };
     let days2 = 0;
     let expeditions = 0;
@@ -15165,7 +15293,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         next[id] = e;
         used = true;
       };
-      if (!own.has(dayStart(at))) {
+      if (!own2.has(dayStart(at))) {
         if (day.expe?.count || day.debris16?.count) {
           const g = gains(day.expe?.gain);
           const d16 = gains(day.debris16?.gain).res;
@@ -15312,7 +15440,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     return fetchEvents(deps, "user-sync");
   }
   var placeKey = (p) => `${p.coords}|${p.type === "moon" ? "m" : "p"}`;
-  function eventsByBody(list, now, own) {
+  function eventsByBody(list, now, own2) {
     const out = /* @__PURE__ */ new Map();
     const at = (key2) => {
       let b = out.get(key2);
@@ -15326,7 +15454,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (e.side === "hostile") {
         if (e.back || e.to.type === "debris") continue;
         const key3 = placeKey(e.to);
-        if (!own.has(key3)) continue;
+        if (!own2.has(key3)) continue;
         const b = at(key3);
         if (e.mission === 6) b.spy = earliest(b.spy, e.arrival);
         else if (HOSTILE_MISSIONS.includes(e.mission)) b.attack = earliest(b.attack, e.arrival);
@@ -15340,14 +15468,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       (e.back ? g.back : g.out).push(e);
       groups.set(key2, g);
     }
-    const add = (key2, mission, way, count2, first) => {
-      if (!count2 || !own.has(key2)) return;
+    const add = (key2, mission, way, count3, first) => {
+      if (!count3 || !own2.has(key2)) return;
       const entries = at(key2).own;
       const same = entries.find((x) => x.mission === mission && x.way === way);
       if (same) {
-        same.count += count2;
+        same.count += count3;
         same.first = Math.min(same.first, first);
-      } else entries.push({ mission, way, count: count2, first });
+      } else entries.push({ mission, way, count: count3, first });
     };
     for (const g of groups.values()) {
       const outIds = new Set(g.out.map((e) => e.id));
@@ -16337,12 +16465,12 @@ ${face("Future Nunito", nunito_700_default)}`;
     const took = c.loot.metal + c.loot.crystal + c.loot.deuterium > 0;
     return c.attacker && !took && lost.length > 0 && lost.every((u) => Number(u) === PROBE2) ? null : c;
   }
-  function readCombat(id, at, d, own) {
+  function readCombat(id, at, d, own2) {
     const fleets = json2(d.rawFleets, []);
     const rounds = json2(d.rawCombatrounds, []);
     const result = json2(d.rawResult, {});
     const defender = json2(d.rawDefenderspaceobject, {});
-    const mine = (Array.isArray(fleets) ? fleets : []).filter((f) => f.player?.id === own);
+    const mine = (Array.isArray(fleets) ? fleets : []).filter((f) => f.player?.id === own2);
     const ownIds = new Set(mine.map((f) => f.fleetId));
     const sides = new Set(mine.map((f) => f.side));
     const attacker = sides.has("attacker");
@@ -16354,7 +16482,7 @@ ${face("Future Nunito", nunito_700_default)}`;
     let loot = { metal: 0, crystal: 0, deuterium: 0 };
     const taken = pick(result.loot?.resources, "amount");
     if (winner === "won" && attacker) loot = taken;
-    else if (winner === "lost" && defender.owner?.id === own) loot = { metal: -taken.metal, crystal: -taken.crystal, deuterium: -taken.deuterium };
+    else if (winner === "lost" && defender.owner?.id === own2) loot = { metal: -taken.metal, crystal: -taken.crystal, deuterium: -taken.deuterium };
     const lost = {};
     const foeLost = {};
     const last2 = Array.isArray(rounds) ? rounds[rounds.length - 1] : void 0;
@@ -16364,7 +16492,7 @@ ${face("Future Nunito", nunito_700_default)}`;
     }
     const other = (Array.isArray(fleets) ? fleets : []).find((f) => f.side && !sides.has(f.side) && f.player?.name)?.player;
     const foe = other ? `${other.name}${other.alliance?.tag ? ` [${other.alliance.tag}]` : ""}` : "";
-    if (!attacker && defender.owner?.id === own) {
+    if (!attacker && defender.owner?.id === own2) {
       for (const r of result.repairedTechnologies ?? []) if (r.technologyId && lost[r.technologyId]) lost[r.technologyId] = Math.max(0, lost[r.technologyId] - num3(r.amount));
     }
     return { kind: "combat", id, at, coords: d.rawCoords || null, attacker, winner, loot, lost, foeLost, foe, debris: pick(result.debris?.resources, "remaining"), apiKey: d.rawHashcode ?? "", place: { type: defender.type, id: defender.id === void 0 ? void 0 : String(defender.id) } };
@@ -18727,35 +18855,35 @@ ${key2}`;
     const amount = toMove(fd, profile);
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
     const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
-    const count2 = selectShips(fd, ships);
+    const count3 = selectShips(fd, ships);
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = TRANSPORT;
-    const loaded = count2 > 0 ? loadCargo(fd, profile, settings.loadOrder) : void 0;
+    const loaded = count3 > 0 ? loadCargo(fd, profile, settings.loadOrder) : void 0;
     const cargo = loaded ? total(loaded.cargo) : 0;
-    return { ...finish(fd, TRANSPORT, count2, cargo), loaded };
+    return { ...finish(fd, TRANSPORT, count3, cargo), loaded };
   }
   function prepareDeploy(fd, doc, profile, settings, target, hold) {
     profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collectDeploy", hold) };
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
-    const count2 = selectShips(fd, ships);
+    const count3 = selectShips(fd, ships);
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = DEPLOY;
-    const loaded = count2 > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : void 0;
+    const loaded = count3 > 0 && settings.collectDeployRes ? loadCargo(fd, profile, settings.loadOrder) : void 0;
     const cargo = loaded ? total(loaded.cargo) : 0;
-    return { ...finish(fd, DEPLOY, count2, cargo), loaded };
+    return { ...finish(fd, DEPLOY, count3, cargo), loaded };
   }
   function prepareFleetsave(fd, doc, base3, save, universe = {}) {
     const profile = { ...base3, reserve: base3.saveReserve ?? EMPTY_RESERVE };
     const ships = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
-    const count2 = selectShips(fd, ships);
+    const count3 = selectShips(fd, ships);
     setTarget(fd, doc, resolveTarget(save, fd.currentPlanet, universe));
     setSpeedBar(fd, doc, save.speed);
     fd.mission = save.mission;
     if (save.mission === HOLD_MISSION) setHoldingTime(fd, doc, save.hold ?? 0);
-    const loaded = count2 > 0 ? loadCargo(fd, profile) : void 0;
-    return { ...finish(fd, save.mission, count2, loaded ? total(loaded.cargo) : 0), loaded };
+    const loaded = count3 > 0 ? loadCargo(fd, profile) : void 0;
+    return { ...finish(fd, save.mission, count3, loaded ? total(loaded.cargo) : 0), loaded };
   }
   function setHoldingTime(fd, doc, hours) {
     fd.holdingTime = hours;
@@ -18773,19 +18901,19 @@ ${key2}`;
     const free = deliveryLoad(onPlanet(fd), profile.reserve, 0, Number.MAX_SAFE_INTEGER, need);
     const amount = free.metal + free.crystal + free.deuterium;
     if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
-    const count2 = selectShips(fd, cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip));
+    const count3 = selectShips(fd, cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip));
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = TRANSPORT;
     let cargo = 0;
-    if (count2 > 0) {
+    if (count3 > 0) {
       const load = deliveryLoad(onPlanet(fd), profile.reserve, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity(), need);
       fd.cargoMetal = load.metal;
       fd.cargoCrystal = load.crystal;
       fd.cargoDeuterium = load.deuterium;
       cargo = load.metal + load.crystal + load.deuterium;
     }
-    return finish(fd, TRANSPORT, count2, cargo);
+    return finish(fd, TRANSPORT, count3, cargo);
   }
   function expeditionLimits(fd, universe) {
     const cls = fd.apiDataJson?.characterClassId ?? 0;
@@ -18806,7 +18934,7 @@ ${key2}`;
     const base3 = settings.expeditionValue.trim() ? 0 : limits.base;
     const slots = settings.expeditionSplit ? freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) : 0;
     const ships = expeditionFleet(stock(fd, profile), { ship: settings.expeditionShip, target, base: base3, extras: settings.expeditionExtras, big: settings.expeditionBig, slots });
-    const count2 = selectShips(fd, ships);
+    const count3 = selectShips(fd, ships);
     const here = fd.currentPlanet;
     const system = expeditionSystem(here.system, settings.expeditionSpread, { systems: universe.systems ?? 499, donut: universe.donutSystem ?? true }, rand);
     setTarget(fd, doc, { galaxy: here.galaxy, system, position: 16, type: 1 });
@@ -18817,17 +18945,17 @@ ${key2}`;
       $?.("#expeditiontime").val("1");
     } catch {
     }
-    return { ...finish(fd, EXPEDITION, count2, 0), target, system, slots };
+    return { ...finish(fd, EXPEDITION, count3, 0), target, system, slots };
   }
   function prepareLast(fd, doc, profile, settings, last2) {
     profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "last") };
     const left = Object.fromEntries(stock(fd, profile).map((s) => [s.id, s.available]));
     const ships = {};
     for (const [id, n] of Object.entries(last2.ships)) ships[Number(id)] = Math.min(n, left[Number(id)] ?? 0);
-    const count2 = selectShips(fd, ships);
+    const count3 = selectShips(fd, ships);
     setTarget(fd, doc, last2.target);
     setSpeedBar(fd, doc, last2.speed);
-    return finish(fd, last2.mission, count2, 0);
+    return finish(fd, last2.mission, count3, 0);
   }
   function selectionKey(fd) {
     return (fd.shipsToSend ?? []).filter((s) => s.number > 0).map((s) => `${s.id}:${s.number}`).sort().join(",");
@@ -18857,20 +18985,20 @@ ${key2}`;
     if (!stock2.some((x) => x.available > 0) && !Object.keys(manual).length) return { ok: false, reason: "fleet.err.noCargoShip", ships: 0, cargo: 0, missing: 0 };
     if (mission === "transport" && amount <= 0) return { ok: false, reason: "fleet.err.nothingPicked", ships: 0, cargo: 0, missing: 0 };
     const mix = cargoMix(Math.max(0, amount - othersCapacity), order, stock2, minimum);
-    const count2 = selectShips(fd, { ...manual, ...mix.ships });
+    const count3 = selectShips(fd, { ...manual, ...mix.ships });
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     const code = mission === "transport" ? TRANSPORT : DEPLOY;
     fd.mission = code;
     let cargo = 0;
-    if (count2 > 0) {
+    if (count3 > 0) {
       const load = pickedLoad(here, pick, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity());
       fd.cargoMetal = load.metal;
       fd.cargoCrystal = load.crystal;
       fd.cargoDeuterium = load.deuterium;
       cargo = load.metal + load.crystal + load.deuterium;
     }
-    return { ...finish(fd, code, count2, cargo), missing: mix.missing };
+    return { ...finish(fd, code, count3, cargo), missing: mix.missing };
   }
   function aimSend(fd, doc, target, mission) {
     setTarget(fd, doc, target);
@@ -19990,8 +20118,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const saveGrid = el(doc, "div", "fut-fgrid wide");
     const travel = travelOffered(o.store);
     const saved = profile.save && liveFleetsave(profile.save, travel);
-    const own = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
-    const origin = own && own.length === 3 ? { galaxy: own[0], system: own[1] } : originCoords(doc);
+    const own2 = o.bodies.find((b) => b.planetId === o.bodyId || b.moonId === o.bodyId)?.coords.split(":").map(Number);
+    const origin = own2 && own2.length === 3 ? { galaxy: own2[0], system: own2[1] } : originCoords(doc);
     const missions = fleetsaveMissions(travel, saved?.mission);
     const [misWrap, misSel] = selectField(doc, t("fleet.mission"), missions.map((m) => [String(m), t(`mission.${m}`)]), String(saved?.mission ?? missions[0]));
     const [gWrap, gIn] = numberField(doc, t("fleet.galaxy"), saved?.galaxy ?? null, origin ? String(origin.galaxy) : "");
@@ -20128,14 +20256,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const moons = list(true);
     const go = el(doc, "button", "fut-fbtn primary");
     go.type = "button";
-    const count2 = () => {
+    const count3 = () => {
       const n = rows.filter((r) => r.input.checked).length;
       go.disabled = n === 0;
       go.textContent = t(empty ? "fleet.copy.clear" : "fleet.copy.go", { n });
     };
     const pick = (which) => {
       for (const r of rows) r.input.checked = which(r);
-      count2();
+      count3();
     };
     const quick = el(doc, "div", "fut-fcopyquick");
     if (planets.childElementCount) quick.append(button(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
@@ -20146,7 +20274,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (planets.childElementCount) scroll.append(el(doc, "h6", "", t("dash.planets")), planets);
     if (moons.childElementCount) scroll.append(el(doc, "h6", "", t("dash.moons")), moons);
     box.append(quick, scroll);
-    box.addEventListener("change", count2);
+    box.addEventListener("change", count3);
     go.addEventListener("click", (e) => {
       e.preventDefault();
       const chosen2 = rows.filter((r) => r.input.checked).map((r) => r.id);
@@ -20155,7 +20283,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const actions = el(doc, "div", "fut-factions");
     actions.append(go);
     box.append(actions);
-    count2();
+    count3();
     return box;
   }
   function saveCells(o, p, id) {
@@ -20302,12 +20430,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const shown3 = ids.filter((id) => moonIds.includes(id) === (scope === "moon"));
       const switcher = el(doc, "span", "control fut-fscope");
       switcher.setAttribute("role", "group");
-      for (const [key2, label, count2] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
+      for (const [key2, label, count3] of [["planet", t("dash.planets"), ids.length - moonIds.length], ["moon", t("dash.moons"), moonIds.length]]) {
         const b = el(doc, "button", "seg");
         b.type = "button";
-        b.disabled = !count2;
+        b.disabled = !count3;
         b.setAttribute("aria-pressed", String(scope === key2));
-        b.append(icon(doc, key2, 14), el(doc, "span", "", label), el(doc, "i", "", String(count2)));
+        b.append(icon(doc, key2, 14), el(doc, "span", "", label), el(doc, "i", "", String(count3)));
         b.addEventListener("click", () => {
           if (scope === key2) return;
           scope = key2;
@@ -24344,10 +24472,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     };
     const perDay = o.snapshot ? msu3(totals(o.snapshot, o.now).perHour) * 24 : null;
     cell("dashboard", t("bar.prod"), perDay === null ? "—" : `+${fmt(perDay)}`, perDay === null ? "" : t("bar.msuDay"), "", `${t("dash.title")}${perDay === null ? "" : ` · ${t("bar.dashHint")}`}`, o.onOpenDashboard);
-    const count2 = o.planCount ?? 0;
+    const count3 = o.planCount ?? 0;
     const gap = o.planGap;
-    const known = count2 > 0 && gap !== null && gap !== void 0;
-    const planValue = !count2 ? "—" : !known ? "?" : gap > 0 ? `−${fmt(gap)}` : t("bar.ready");
+    const known = count3 > 0 && gap !== null && gap !== void 0;
+    const planValue = !count3 ? "—" : !known ? "?" : gap > 0 ? `−${fmt(gap)}` : t("bar.ready");
     cell(
       "planner",
       // The name alone: with the count beside it («Piano · 60») it did not fit the tile; the count is in the title.
@@ -24355,7 +24483,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       planValue,
       "",
       !known ? "" : gap > 0 ? "fut-warn" : "fut-ok",
-      `${t("plan.title")}${count2 ? ` · ${t("bar.planItems", { n: count2 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count2 && gap ? ` · ${t("bar.planHint")}` : ""}`,
+      `${t("plan.title")}${count3 ? ` · ${t("bar.planItems", { n: count3 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count3 && gap ? ` · ${t("bar.planHint")}` : ""}`,
       () => o.onOpenPlanner?.()
     );
     const side = el3(doc, "div", "fut-side");
@@ -24472,15 +24600,15 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const line = el3(doc, "span", "fut-flights");
     const lines = [];
     const order = { out: 0, in: 1, back: 2 };
-    groups.forEach((own, i) => {
-      if (!own.length) return;
+    groups.forEach((own2, i) => {
+      if (!own2.length) return;
       if (i === 1) {
         const mark2 = el3(doc, "span", "fut-fl-moon");
         mark2.innerHTML = MOON_MARK;
         line.append(mark2);
         lines.push(o.t("flights.moon"));
       }
-      for (const f of [...own].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
+      for (const f of [...own2].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
         const look = MISSION_LOOK[f.mission] ?? { icon: "ships" };
         const chip2 = el3(doc, "span", "fut-fl");
         chip2.dataset.way = f.way;
@@ -24935,7 +25063,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       state.push(p);
     }
     if (!state.length) return [];
-    const count2 = state.length;
+    const count3 = state.length;
     let equip = { ...ZERO_COST };
     for (const p of state) {
       const body = byId.get(p.input.id);
@@ -24943,11 +25071,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const moon = body.siblingId ? byId.get(body.siblingId) : void 0;
       if (moon) equip = addCost(equip, equipment(moon.levels, true));
     }
-    const colonyCost = { metal: equip.metal / count2, crystal: equip.crystal / count2, deuterium: equip.deuterium / count2, energy: 0 };
+    const colonyCost = { metal: equip.metal / count3, crystal: equip.crystal / count3, deuterium: equip.deuterium / count3, energy: 0 };
     let plasma = snapshot.researches[String(PLASMA)] ?? 0;
     let astro = snapshot.researches[String(ASTRO)] ?? 0;
     let extra = 0;
-    const scale = () => (count2 + extra) / count2;
+    const scale = () => (count3 + extra) / count3;
     const accountBase = () => {
       const out2 = zero();
       for (const p of state) for (const k of KEYS4) out2[k] += base2(p, k, speed);
@@ -25023,7 +25151,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       consider({ kind: "plasma", id: PLASMA, from: plasma, to: plasma + 1, cost: levelCost(PLASMA, plasma + 1, plasmaDiscount()), gain: plasmaGain });
       const next = astro % 2 === 1 ? astro + 2 : astro + 1;
       const avg = zero();
-      for (const p2 of state) for (const k of KEYS4) avg[k] += p2.production[k] / count2;
+      for (const p2 of state) for (const k of KEYS4) avg[k] += p2.production[k] / count3;
       consider({ kind: "astro", id: ASTRO, from: astro, to: next, cost: addCost(rangeCost(ASTRO, astro + 1, next), colonyCost), gain: avg });
       const step = best;
       if (!step) break;
@@ -25446,18 +25574,18 @@ td.pos { color: var(--ok); }
     const p = 10 ** Math.floor(Math.log10(v));
     return [1, 2, 5, 10].map((k) => k * p).find((x) => x >= v) ?? 10 * p;
   };
-  var count = (n) => n < 1e6 ? n.toLocaleString(numLocale) : formatUnits(n, numLocale);
+  var count2 = (n) => n < 1e6 ? n.toLocaleString(numLocale) : formatUnits(n, numLocale);
   function unitsValue2(b, ids) {
     let total2 = 0;
-    let count2 = 0;
+    let count3 = 0;
     for (const id of ids) {
       const n = level(b, id);
       if (!n) continue;
       const c = rawCost(id, 1);
       total2 += n * (c.metal + c.crystal + c.deuterium);
-      count2 += n;
+      count3 += n;
     }
-    return { value: total2, count: count2 };
+    return { value: total2, count: count3 };
   }
   var COMBAT = SHIPS.filter((id) => id !== 212 && id !== 217);
   function fleetValueOf(bodies) {
@@ -25629,7 +25757,7 @@ td.pos { color: var(--ok); }
     for (const b of bodies) {
       const tr = h2("tr", b.type);
       tr.append(bodyLink2(doc, b));
-      for (const id of ids) tr.append(levelCell(level(b, id), opts.units ? -1 : max.get(id), opts.units ? count : void 0));
+      for (const id of ids) tr.append(levelCell(level(b, id), opts.units ? -1 : max.get(id), opts.units ? count2 : void 0));
       for (const e of opts.extra ?? []) tr.append(h2("td", `num mono ${e.cls ?? ""}`, e.value(b)));
       tbody.append(tr);
     }
@@ -25640,7 +25768,7 @@ td.pos { color: var(--ok); }
       for (const id of ids) {
         const values = bodies.map((b) => level(b, id));
         const total2 = values.reduce((a, v) => a + v, 0);
-        fr.append(h2("td", "num mono", opts.foot === "sum" ? total2 ? count(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+        fr.append(h2("td", "num mono", opts.foot === "sum" ? total2 ? count2(total2) : "·" : (total2 / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
       }
       for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h2("td"));
       const tfoot = h2("tfoot");
@@ -26584,7 +26712,7 @@ td.pos { color: var(--ok); }
         label.append(h2("span", "", ctx.name(id)));
         picks.set(id, label);
         nameCell.append(label);
-        tr.append(nameCell, h2("td", "num mono", count(n)));
+        tr.append(nameCell, h2("td", "num mono", count2(n)));
         const qty = h2("input", "field qty");
         qty.type = "number";
         qty.min = "0";
@@ -27050,8 +27178,8 @@ td.pos { color: var(--ok); }
     return atTo === null || atFrom === null ? null : gameFirst + atTo - atFrom;
   }
   function perSatellite(book, bodyId, maxTemp) {
-    const own = book[String(bodyId)];
-    if (own && own.perUnit > 0) return { value: own.perUnit, exact: true };
+    const own2 = book[String(bodyId)];
+    if (own2 && own2.perUnit > 0) return { value: own2.perUnit, exact: true };
     if (maxTemp === null) return null;
     const base3 = satelliteBase(maxTemp);
     if (base3 <= 0) return null;
@@ -28478,7 +28606,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         c.append(label);
         return c;
       };
-      const countRow = (cell, n, cls = "", count2 = sum(n), of = 0) => {
+      const countRow = (cell, n, cls = "", count3 = sum(n), of = 0) => {
         const tr = h4("tr", cls);
         tr.append(cell);
         const all2 = sum(n);
@@ -28489,8 +28617,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           tr.append(td);
         }
         const total2 = h4("td", "hi");
-        total2.append(h4("b", "", count2.toLocaleString(locale)));
-        if (of) total2.append(h4("small", "", pct(count2 / of)));
+        total2.append(h4("b", "", count3.toLocaleString(locale)));
+        if (of) total2.append(h4("small", "", pct(count3 / of)));
         tr.append(total2);
         return tr;
       };
@@ -28521,10 +28649,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         table.append(thead);
         const totals2 = [0, 0, 0];
         const all2 = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
-        for (const { label, n, count: count2, subs } of blocks) {
+        for (const { label, n, count: count3, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
           const body = h4("tbody");
-          body.append(countRow(named(label), n, "", count2, all2));
+          body.append(countRow(named(label), n, "", count3, all2));
           for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub", sum(sn), all2));
           table.append(body);
         }
@@ -29071,8 +29199,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const kinds = h4("div", "tabs");
       for (const k of ["expedition", "discovery", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : [], "total"]) {
         const n = periodStats(inPeriod.filter((e) => e.kind === k));
-        const count2 = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
-        const b = h4("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count2.toLocaleString(locale)}`);
+        const count3 = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
+        const b = h4("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count3.toLocaleString(locale)}`);
         b.setAttribute("aria-pressed", String(k === kind));
         b.addEventListener("click", () => {
           kind = k;
@@ -30210,8 +30338,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     const boardBox = (rows) => {
       const wrap = el(doc, "div", "fut-or-board");
       const by = sortBy();
-      const own = by !== "lithium" && by !== "rarity";
-      const figure2 = (r) => !own ? r.x : r.free && by !== "hour" ? null : r.metric;
+      const own2 = by !== "lithium" && by !== "rarity";
+      const figure2 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
       const max = Math.max(0, ...rows.map((r) => figure2(r) ?? 0));
       rows.forEach((r, i) => {
         const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}`);
@@ -30225,12 +30353,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         const fill = el(doc, "i");
         const f = figure2(r);
         bar.classList.toggle("hour", by === "hour");
-        if (own && r.metric === null) bar.classList.add("none");
+        if (own2 && r.metric === null) bar.classList.add("none");
         fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
         if (f === null || !max) fill.hidden = true;
         const perLithium = r.value.querySelector("b")?.textContent ?? "";
         const main2 = el(doc, "b", "", perLithium);
-        if (own) {
+        if (own2) {
           const perM = by !== "hour" && f !== null && f < 1;
           main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
           if (perM) main2.append(el(doc, "em", "", "/1M"));
@@ -30251,7 +30379,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         }
         row3.append(n, bar, rw, pay, go);
         const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
-        const figures = own ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        const figures = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
         row3.title = [...figures, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
         row3.addEventListener("click", (e) => {
           e.preventDefault();
