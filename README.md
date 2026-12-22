@@ -40,6 +40,14 @@ Everything Future stores stays in your browser, in Tampermonkey's storage (or th
 | Future's sync server (future-sync.ovalue.net) | Your expeditions, Orion data, marks, plans and settings of the universes you choose, encrypted on your device with a key the server never gets. Never sent: the PTRE team key, the OStats connection, the sync code | Only after you make or enter a sync code: on a page load, at most every 5 minutes, or when you press "Sync now" |
 | Battle simulators (Osims, OGame Simulator), ostats.eu | Whatever the link carries, such as a report's fleets | Only when you click the link, which opens a new tab |
 
+## Screenshots
+
+| Dashboard | Project Orion scanner |
+|---|---|
+| [![Dashboard](docs/screenshots/dashboard.webp)](docs/SCREENSHOTS.md#dashboard) | [![Orion scanner](docs/screenshots/orion-scanner.webp)](docs/SCREENSHOTS.md#project-orion-scanner) |
+
+[All screenshots](docs/SCREENSHOTS.md)
+
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).

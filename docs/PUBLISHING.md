@@ -211,7 +211,7 @@ la versione di main supera quella installata, oppure dopo aver tolto lo script).
 
 ## Richiesta di toleration (modulo del forum OGame Origin)
 
-Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegati: le cinque schermate 1280×800 e una dello scanner di Orion.
+Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegati: le quattro schermate di `~/Immagini/future-1.35.11/forum/`.
 
 ```text
 TOOL INFORMATION
@@ -273,7 +273,7 @@ UI MODIFICATIONS
 Screenshots attached.
 
 SCREENSHOTS / DEMO
-Attached: dashboard, investments, expedition journal, galaxy, fleet page, Orion scanner. Demo: install the userscript from the link above.
+Attached: dashboard, Orion scanner, fleet page, galaxy (other players' names blurred). More: https://github.com/nicolagalassi/ogame-future/blob/fixes/docs/SCREENSHOTS.md. Demo: install the userscript from the link above.
 
 INSTALLATION INSTRUCTIONS
 Install Tampermonkey, open https://greasyfork.org/scripts/609808-future and click Install. Future appears on the next game page; a short guided tour explains each part.
