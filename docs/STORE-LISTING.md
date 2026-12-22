@@ -41,7 +41,7 @@ Future adds the planning and overview tools a serious OGame player needs, right 
 • Project Orion: anomaly profitability, lithium planning and an archive.
 • Italian, English, French and German; a touch bar for phones.
 
-Built to the OGame team's tool rules: no automation (one click is at most one game action), no polling, no automatic alerts, nothing hidden or covered in the game's ads, Merchant or Shop. Your data stays in your browser; optional team services (PTRE) receive data only after you turn them on.
+Built to the OGame team's tool rules: no automation (one click is at most one game action), no polling, no automatic alerts, nothing hidden or covered in the game's ads, Merchant or Shop. Your data stays in your browser unless you turn on a team service (PTRE) or sync between your devices, which is encrypted before it leaves.
 
 Free, open source (MIT) and readable: https://github.com/nicolagalassi/ogame-future
 Future is not made, run or endorsed by Gameforge or the OGame team.
@@ -61,7 +61,7 @@ Future aggiunge gli strumenti di pianificazione e di sintesi che servono a chi g
 • Progetto Orion: redditività delle anomalie, piano del litio e archivio.
 • Italiano, inglese, francese e tedesco; barra touch per il telefono.
 
-Rispetta le regole del team OGame per gli strumenti: niente automazione (un clic è al massimo un'azione di gioco), niente richieste periodiche, niente avvisi automatici, nulla di nascosto o coperto tra pubblicità, Mercante e Shop. I dati restano nel browser; i servizi di team facoltativi (PTRE) ricevono dati solo dopo che li attivi.
+Rispetta le regole del team OGame per gli strumenti: niente automazione (un clic è al massimo un'azione di gioco), niente richieste periodiche, niente avvisi automatici, nulla di nascosto o coperto tra pubblicità, Mercante e Shop. I dati restano nel browser, a meno che tu non attivi un servizio di team (PTRE) o la sincronizzazione tra i tuoi dispositivi, che parte già cifrata.
 
 Gratis, open source (MIT) e leggibile: https://github.com/nicolagalassi/ogame-future
 Future non è realizzato, gestito o approvato da Gameforge o dal team OGame.
@@ -87,7 +87,8 @@ commerciante / non commerciante (UE; la dichiarazione è di Nicola).
 - **Codice remoto:** No. Tutto il codice è nel pacchetto; le richieste di rete leggono solo dati (XML/JSON).
 - **Uso dei dati** (riquadri da spuntare): «Contenuti del sito web» (rapporti di spionaggio e sistemi della galassia
   inviati a PTRE, solo con la team key e su scelta del giocatore) e «Informazioni di autenticazione» (la team key PTRE,
-  che parte verso PTRE a ogni chiamata del team, come nel manifest per Firefox); poi le tre certificazioni.
+  che parte verso PTRE a ogni chiamata del team, come nel manifest per Firefox); poi le tre certificazioni. Dalla 1.31.0
+  «Contenuti del sito web» copre anche la sincronizzazione tra dispositivi (dati di gioco cifrati, solo con un codice).
 - **Informativa privacy:** l'URL sopra.
 - **Distribuzione:** gratis, pubblica, tutti i paesi; pubblicazione automatica spenta.
 
@@ -128,7 +129,7 @@ Pianifica e fai crescere il tuo account OGame dentro le pagine del gioco: piano,
 ```text
 Future for OGame ("Future") is a free, open-source tool by Nicola Galassi that runs inside the pages of the browser game OGame. It is not made, run or endorsed by Gameforge or the OGame team. Source: https://github.com/nicolagalassi/ogame-future
 
-Future has no server of its own. It does not collect, sell or share your data, and it has no analytics, ads or trackers.
+Future does not collect, sell or share your data, and it has no analytics, ads or trackers. Its one server is for sync between your devices, off until you turn it on; it only receives data encrypted on your device and cannot read it.
 
 WHAT IT STORES
 Future reads the OGame pages you open (planets, resources, buildings, fleets, messages, galaxy) and keeps what it needs to show plans, overviews and your journal, in the extension's local storage in your browser. A script running in the same OGame page can read Future's data and ask that it be changed, including a PTRE team key you saved. Backups are files you save and restore yourself.
@@ -137,11 +138,12 @@ WHAT LEAVES YOUR BROWSER
 - Your universe's public OGame API (Gameforge's servers): nothing of yours; Future downloads the universe's public files, without cookies, when a page loads or when you open a player's card.
 - PTRE public rankings (ptre.chez.gg): your universe's country and number, on the highscore page, at most every 6 hours.
 - PTRE with your team key, only after you save a key: the key, your universe, spy reports you choose to share, the players you flag when you sync the team's target list, the id of a player whose activity you ask for. With "Send while you play" turned on (off by default), also the planets and moons the game shows you in the galaxy, the activity of players you follow and counter-espionage reports you read.
+- Future's sync server (future-sync.ovalue.net), only after you make or enter a sync code: your expeditions, Orion data, marks, plans and settings of the universes you choose, encrypted in your browser with a key made from the code, which the server never gets. Never sent: the PTRE team key, the sync code, game cookies.
 - Battle simulators and ostats.eu: only what a link carries, when you click it.
 OStats Sync is not available in the extension.
 
 YOUR CHOICES
-Delete the PTRE team key in Settings > PTRE to stop sending; turn "Send while you play" off at any time. Settings > Reset settings clears Future's settings; removing the extension removes everything it stored. Data already sent to PTRE is held by PTRE: ask them to remove it.
+Delete the PTRE team key in Settings > PTRE to stop sending; turn "Send while you play" off at any time. Settings > Sync > Disconnect stops syncing; "Delete from the server" removes everything synced. A vault unused for a year is deleted by itself. Settings > Reset settings clears Future's settings; removing the extension removes everything it stored. Data already sent to PTRE is held by PTRE: ask them to remove it.
 
 Questions: https://github.com/nicolagalassi/ogame-future/issues
 ```
@@ -155,9 +157,9 @@ Build: Linux, Node.js 26.15.0 and npm 12.2.3. From the root of the source zip:
   npm run build:extension
 The output folder dist/extension/ is the submitted package (manifest.json, future.js, bridge.js, icons, licences).
 
-Network: every request goes through src/core/guard.ts. The extension has no host or network permissions; future.js runs in the page (world MAIN) and calls only the game's own server, the universe's public API, PTRE's public rankings (ptre.chez.gg, universe country and number only) and, if the player saves a team key, PTRE's team scripts. bridge.js only loads, writes and deletes Future's keys in storage.local.
+Network: every request goes through src/core/guard.ts. The extension has no host or network permissions; future.js runs in the page (world MAIN) and calls only the game's own server, the universe's public API, PTRE's public rankings (ptre.chez.gg, universe country and number only) if the player saves a team key, PTRE's team scripts, and, if the player turns on sync, Future's own sync server (future-sync.ovalue.net, source in sync/), which receives only data encrypted on the device. bridge.js only loads, writes and deletes Future's keys in storage.local.
 
-Data collection: websiteContent and authenticationInfo are declared as required because, once the player saves a PTRE team key, spy reports and galaxy data are sent to PTRE together with that key. Nothing is sent before a key is saved.
+Data collection: websiteContent and authenticationInfo are declared as required because, once the player saves a PTRE team key, spy reports and galaxy data are sent to PTRE together with that key. Sync between devices, off by default, sends the player's own game data encrypted. Nothing of the player's is sent before a key is saved or a sync code is made.
 
 innerHTML warnings: innerHTML is used for Future's own constant SVG icons, and to parse HTML that comes from the game's own server or page into an inert <template> element whose values are then read (src/data/events.ts, src/data/flights.ts).
 

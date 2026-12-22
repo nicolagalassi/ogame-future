@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.10
+// @version      1.35.11
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3322,6 +3322,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.35.11",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Il benvenuto dice quando i dati escono dal browser: solo se attivi la sincronizzazione o un servizio di squadra.",
+        en: "The welcome says when data leaves the browser: only if you turn on sync or a team service.",
+        fr: "L'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d'équipe.",
+        de: "Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest."
+      }]]
+    },
+    {
       version: "1.35.10",
       date: "2026-12-22",
       items: [["fix", {
@@ -5670,7 +5680,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "ptre.astroHint": "Visto dal team su PTRE il {date}: al massimo {n} pianeti con quello madre",
     "ptre.astroSpyHint": "Visto in un rapporto di spionaggio il {date}: al massimo {n} pianeti con quello madre",
     "welcome.title": "Grazie per aver installato Future",
-    "welcome.intro": "Future aggiunge strumenti per pianificare e far crescere l'account dentro le pagine del gioco. I dati restano nel tuo browser e ogni azione nel gioco resta un tuo clic.",
+    "welcome.intro": "Future aggiunge strumenti per pianificare e far crescere l'account dentro le pagine del gioco. I dati restano nel tuo browser, a meno che tu non attivi la sincronizzazione o un servizio di squadra, e ogni azione nel gioco resta un tuo clic.",
     "welcome.f.menu": "Menu pianeti|ogni pianeta accanto alla sua luna, con risorse, cantieri e flotte in volo.",
     "welcome.f.plan": "Piano e ROI|cosa costruire dopo, quanto manca e in quanto tempo si ripaga.",
     "welcome.f.board": "Plancia|tutto l'account in una finestra: produzione, depositi, code, miniere e flotta.",
@@ -7227,7 +7237,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "ptre.astroHint": "Seen by the team on PTRE on {date}: at most {n} planets with the home one",
     "ptre.astroSpyHint": "Seen in a spy report on {date}: at most {n} planets with the home one",
     "welcome.title": "Thanks for installing Future",
-    "welcome.intro": "Future adds tools to plan and grow your account inside the game's own pages. Your data stays in your browser, and every game action is still your own click.",
+    "welcome.intro": "Future adds tools to plan and grow your account inside the game's own pages. Your data stays in your browser unless you turn on sync or a team service, and every game action is still your own click.",
     "welcome.f.menu": "Planet menu|each planet next to its moon, with resources, construction and fleets in flight.",
     "welcome.f.plan": "Plan and ROI|what to build next, what is still missing and how fast it pays back.",
     "welcome.f.board": "Board|your whole account in one window: production, storage, queues, mines and fleet.",
@@ -8784,7 +8794,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "ptre.astroHint": "Vue par l'équipe sur PTRE le {date} : au plus {n} planètes avec la planète mère",
     "ptre.astroSpyHint": "Vu dans un rapport d'espionnage le {date} : au plus {n} planètes avec la planète mère",
     "welcome.title": "Merci d'avoir installé Future",
-    "welcome.intro": "Future ajoute des outils pour planifier et développer votre compte dans les pages du jeu. Vos données restent dans votre navigateur et chaque action dans le jeu reste votre propre clic.",
+    "welcome.intro": "Future ajoute des outils pour planifier et développer votre compte dans les pages du jeu. Vos données restent dans votre navigateur, sauf si vous activez la synchronisation ou un service d'équipe, et chaque action dans le jeu reste votre propre clic.",
     "welcome.f.menu": "Menu des planètes|chaque planète à côté de sa lune, avec ressources, constructions et flottes en vol.",
     "welcome.f.plan": "Plan et ROI|quoi construire ensuite, ce qui manque et en combien de temps c'est rentabilisé.",
     "welcome.f.board": "Tableau de bord|tout le compte dans une fenêtre : production, hangars, files, mines et flotte.",
@@ -10341,7 +10351,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "ptre.astroHint": "Vom Team auf PTRE gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
     "ptre.astroSpyHint": "In einem Spionagebericht gesehen am {date}: höchstens {n} Planeten mit dem Heimatplaneten",
     "welcome.title": "Danke, dass du Future installiert hast",
-    "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, und jede Aktion im Spiel bleibt dein eigener Klick.",
+    "welcome.intro": "Future ergänzt die Spielseiten um Werkzeuge, mit denen du deinen Account planst und ausbaust. Deine Daten bleiben in deinem Browser, außer du schaltest die Synchronisierung oder einen Team-Dienst ein, und jede Aktion im Spiel bleibt dein eigener Klick.",
     "welcome.f.menu": "Planetenmenü|jeder Planet neben seinem Mond, mit Rohstoffen, Bauaufträgen und Flotten im Flug.",
     "welcome.f.plan": "Plan und ROI|was als Nächstes gebaut wird, was noch fehlt und wann es sich amortisiert.",
     "welcome.f.board": "Übersicht|der ganze Account in einem Fenster: Produktion, Speicher, Warteschlangen, Minen und Flotte.",
