@@ -68,7 +68,7 @@ export function watchTapTips(doc: Document): () => void {
       'position:fixed', 'left:0', 'top:0', 'width:max-content', `max-width:${Math.min(320, (area.width - 2 * margin) / k)}px`,
       'z-index:2147483646', 'box-sizing:border-box', 'padding:8px 12px', 'white-space:pre-line', 'pointer-events:none',
       `background:${themed('raised')}`, `color:${themed('text')}`, `border:1px solid ${themed('line-strong')}`,
-      'border-radius:calc(6px * var(--fut-t-round, 1))', 'box-shadow:0 8px 24px rgba(0,0,0,0.5)',
+      'border-radius:calc(6px * var(--fut-t-round, 1))', `box-shadow:${themed('shadow-panel')}`,
       `font:13px/1.4 ${themed('body')}`, 'transform-origin:0 0', `transform:scale(${k})`,
     ].join(';');
     doc.body.append(tip);

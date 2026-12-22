@@ -951,6 +951,8 @@ export const SORT_KEY = 'orion.sort';
 /** Future's figures hidden on the Orion pages: the lithium box down to its head line, the cards as the game draws them
  * (Nicola, 2026-12-09: they filled the page when he only wanted to see the missions). */
 export const FOLD_KEY = 'orion.folded';
+/** Whether the ranking board of the scanner's offers is open in the lithium box. */
+export const BOARD_KEY = 'orion.board';
 /**
  * lithium: MSU per lithium (the default); hour: MSU per hour of the mission (back 2026-12-21, scanner only); rarity: the
  * rarest type first (data/orion-rarity.ts); else that reward per lithium. A saved 'mission' (its old name) falls back to lithium.
