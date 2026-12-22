@@ -10,7 +10,7 @@ import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
 import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
-import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
+import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
 import { CHART_COLORS, themed } from '../../core/sheet';
 
@@ -29,8 +29,31 @@ export const ORION_CSS = `
 .otypes .oc { color: var(--muted); white-space: nowrap; }
 .otypes .obar { display: flex; align-items: center; gap: 8px; }
 .otypes .obar span { flex: 1; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
-.otypes .obar i { display: block; height: 100%; background: ${CHART_COLORS.up}; }
-.otypes .obar b { min-width: 36px; text-align: right; font: 700 12px var(--mono); color: var(--text); }
+.otypes .obar i { display: block; height: 100%; background: var(--t); }
+.otypes .obar b { min-width: 44px; }
+/* The verdict's colour, as on the Orion page: share of the best type of the period. */
+.ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--quiet)); } .ot-poor { --t: var(--quiet); }
+.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--t, var(--line)); color: var(--bg); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+/* The anomalies as cards on a narrow window: the table needs a wide one. */
+.olist { display: none; flex-direction: column; }
+.ocard { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; padding: 10px 2px; }
+.ocard + .ocard { border-top: 1px solid var(--line); }
+.ocard .ost { justify-self: center; }
+.ocard .oname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 700; }
+.ocard .ometa { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; color: var(--muted); font-size: 11px; }
+.ocard .onet { grid-column: 2; margin-top: 2px; font: 700 18px/1.2 var(--mono); color: var(--text); }
+.ocard .onet small { margin-left: 4px; font: 400 11px ${themed('body')}; color: var(--muted); }
+.ocard .onet.neg { color: var(--bad); }
+.ocard .ofig { grid-column: 2 / -1; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.ocard .ofig b { color: var(--text-2); font-family: var(--mono); font-weight: 700; }
+.ocard .odel { grid-column: 3; grid-row: 3; justify-self: end; min-width: 40px; min-height: 40px; }
+.osort { display: none; }
+@container (max-width: 640px) {
+  .scroll:has(> .otable) { display: none; }
+  .olist { display: flex; }
+  .osort { display: inline-flex; align-items: center; gap: 6px; }
+  .ofilters input { width: 100%; }
+}
 .otypes .ov { text-align: right; font-family: var(--mono); white-space: nowrap; }
 .otypes .ov.neg { color: var(--bad); }
 @container (max-width: 640px) {
@@ -304,12 +327,12 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     const list = h('div', 'otypes');
     for (const r of types) {
       const n = balance(r.x);
-      const bar = h('span', 'obar');
+      const bar = h('span', `obar ot-${shareTier(rate(r.x) / top)}`);
       const track = h('span');
       const fill = h('i');
       fill.style.width = `${Math.max(2, Math.round((rate(r.x) / top) * 100))}%`;
       track.append(fill);
-      bar.append(track, h('b', '', `×${times(r.x, locale)}`));
+      bar.append(track, h('b', 'otx', `×${times(r.x, locale)}`));
       bar.title = `${t('orion.unitX')}: ×${times(r.x, locale)}`;
       list.append(h('span', 'on', r.name), h('span', 'oc', `${r.x.collections} ${t('orion.collectionsN')}`), bar, h('span', `ov${n < 0 ? ' neg' : ''}`, `${sign(n)} MSU`));
     }
@@ -341,6 +364,17 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     .filter((e) => { const at = e.spawnedAt || e.firstSeen || 0; return at >= from && at < to; })
     .map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) }))
     .filter((r) => (!q || `${r.name} ${r.coords}`.toLowerCase().includes(q)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
+  // MSU per lithium of each anomaly, its tag coloured by its share of the period's best (as on the Orion page).
+  const yieldOf = (r: Row) => (r.x.paid - r.x.back > 0 ? (r.x.gain + r.x.gotMsu) / (r.x.paid - r.x.back) : null);
+  const best = Math.max(0, ...rows.map((r) => yieldOf(r) ?? 0));
+  const yieldTag = (r: Row) => {
+    const y = yieldOf(r);
+    if (y === null || !best) return '';
+    const tag = h('span', `otx ot-${shareTier(y / best)}`, `×${times(r.x, locale)}`);
+    tag.title = `${t('orion.unitX')}: ×${times(r.x, locale)}`;
+    return tag;
+  };
+  const statusIcon = (r: Row) => { const s = h('span', `ost ost-${r.status}`); const word = t(`orion.status.${r.status}`); s.title = word; s.setAttribute('role', 'img'); s.setAttribute('aria-label', word); const ic = STATUS_ICON[r.status]; s.append(ic ? icon(document, ic, 14) : '–'); return s; };
   const COLS: { k: string; label: string; num?: boolean; v: (r: Row) => number | string; show: (r: Row) => string | HTMLElement }[] = [
     { k: 'date', label: t('orion.col.spawned'), num: true, v: (r) => r.date, show: (r) => (r.date ? new Date(r.date).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') },
     { k: 'coords', label: t('orion.col.coords'), v: (r) => r.coords, show: (r) => r.coords },
@@ -355,7 +389,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
       return cell;
     } },
     { k: 'wave', label: t('orion.col.waves'), num: true, v: (r) => r.wave, show: (r) => (r.waves ? `${r.wave}/${r.waves}` : '') },
-    { k: 'status', label: t('orion.col.status'), v: (r) => r.status, show: (r) => { const s = h('span', `ost ost-${r.status}`); const word = t(`orion.status.${r.status}`); s.title = word; s.setAttribute('role', 'img'); s.setAttribute('aria-label', word); const ic = STATUS_ICON[r.status]; s.append(ic ? icon(document, ic, 14) : '–'); return s; } },
+    { k: 'status', label: t('orion.col.status'), v: (r) => r.status, show: statusIcon },
     { k: 'paid', label: t('orion.col.paid'), num: true, v: (r) => r.x.paid, show: (r) => (r.x.paid ? fmt(r.x.paid) : '') },
     { k: 'back', label: t('orion.col.back'), num: true, v: (r) => r.x.back, show: (r) => (r.x.back ? fmt(r.x.back) : '') },
     { k: 'gain', label: t('orion.rewardsK'), num: true, v: (r) => r.x.gain, show: (r) => (r.x.gain ? fmt(r.x.gain) : '') },
@@ -363,6 +397,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     { k: 'fuel', label: t('orion.fuel'), num: true, v: (r) => r.x.fuel, show: (r) => (r.x.fuel ? fmt(r.x.fuel) : '') },
     { k: 'lost', label: t('orion.lost'), num: true, v: (r) => r.x.lostMsu, show: (r) => (r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : '') },
     { k: 'net', label: t('orion.balance'), num: true, v: (r) => balance(r.x), show: (r) => { const n = balance(r.x); return r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu ? h('span', n < 0 ? 'neg' : '', sign(n)) : ''; } },
+    { k: 'yield', label: t('orion.col.yield'), num: true, v: (r) => yieldOf(r) ?? -1, show: yieldTag },
     { k: 'other', label: t('orion.other'), v: (r) => otherSummary(r.x.other, locale), show: (r) => otherSummary(r.x.other, locale) },
   ];
   const sortCol = COLS.find((x) => x.k === state.sort) ?? COLS[0]!;
@@ -405,10 +440,45 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   select('kind', all.map((e) => e.kind));
   select('stars', all.map((e) => (e.stars ? String(e.stars) : '')));
   select('status', ['running', 'collected', 'expired'], (v) => t(`orion.status.${v}`));
-  filters.append(h('span', '', t('orion.rowsHint')));
+  // On a narrow window the cards have no headers to click: the order as a menu.
+  const sortBy = h('label', 'osort', `${t('orion.sortK')} `);
+  const sortSel = h('select');
+  for (const col of COLS.filter((x) => x.num || x.k === 'kind')) {
+    const opt = h('option', '', col.label);
+    opt.value = col.k;
+    opt.selected = col.k === state.sort;
+    sortSel.append(opt);
+  }
+  sortSel.addEventListener('change', () => {
+    state.sort = sortSel.value;
+    state.desc = !!COLS.find((x) => x.k === sortSel.value)?.num;
+    c.redraw();
+  });
+  sortBy.append(sortSel);
+  filters.append(sortBy, h('span', '', t('orion.rowsHint')));
   tcard.append(filters);
   if (!rows.length) tcard.append(h('p', 'empty', t('orion.noneInPeriod')));
   else {
+    // Two clicks, no browser dialog: the first arms the ×.
+    const delButton = (r: Row) => {
+      const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : undefined);
+      if (state.armed !== r.id) del.append(icon(document, 'close', 12));
+      del.type = 'button';
+      del.title = t('orion.del');
+      del.setAttribute('aria-label', state.armed === r.id ? t('orion.delConfirm') : t('orion.del'));
+      del.addEventListener('click', () => {
+        if (state.armed !== r.id) {
+          state.armed = r.id;
+          return c.redraw();
+        }
+        state.armed = null;
+        const a = loadOrion(c.store);
+        const { [r.id]: _gone, ...entries } = a.entries;
+        c.store.set(ARCHIVE_KEY, { ...a, entries });
+        c.redraw();
+      });
+      return del;
+    };
     const scroll = h('div', 'scroll');
     const table = h('table', 'otable');
     // A figure no anomaly shown has (lithium, rewards, ships…) is not a column: fewer columns to scroll past.
@@ -441,30 +511,46 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
         table.append(tr);
         continue;
       }
-      // Two clicks, no browser dialog: the first arms the ×.
-      const del = h('button', `odel${state.armed === r.id ? ' armed' : ''}`, state.armed === r.id ? t('orion.delConfirm') : undefined);
-      if (state.armed !== r.id) del.append(icon(document, 'close', 12));
-      del.type = 'button';
-      del.title = t('orion.del');
-      del.setAttribute('aria-label', state.armed === r.id ? t('orion.delConfirm') : t('orion.del'));
-      del.addEventListener('click', () => {
-        if (state.armed !== r.id) {
-          state.armed = r.id;
-          return c.redraw();
-        }
-        state.armed = null;
-        const a = loadOrion(c.store);
-        const { [r.id]: _gone, ...entries } = a.entries;
-        c.store.set(ARCHIVE_KEY, { ...a, entries });
-        c.redraw();
-      });
       const td = h('td');
-      td.append(del);
+      td.append(delButton(r));
       tr.append(td);
       table.append(tr);
     }
     scroll.append(table);
-    tcard.append(scroll);
+    // The same rows as cards for a narrow window (CSS picks one): name, tag, balance big, the figures in a line.
+    const list = h('div', 'olist');
+    for (const r of rows) {
+      const card = h('div', 'ocard');
+      const name = h('span', 'oname', r.name || (r.inferred ? t('orion.inferred') : r.coords));
+      if (r.name) name.title = r.name;
+      card.append(statusIcon(r), name, yieldTag(r) || h('span'));
+      const meta = h('span', 'ometa');
+      const date = COLS[0]!.show(r);
+      for (const bit of [date, `[${r.coords}]`, COLS[3]!.show(r), COLS[4]!.show(r), r.waves ? `${t('orion.col.waves')} ${r.wave}/${r.waves}` : '']) if (bit) meta.append(typeof bit === 'string' ? h('span', '', bit) : bit);
+      card.append(meta);
+      const n = balance(r.x);
+      if (r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu) {
+        const net = h('b', `onet${n < 0 ? ' neg' : ''}`, sign(n));
+        net.append(h('small', '', `MSU · ${t('orion.balance')}`));
+        card.append(h('span'), net);
+      }
+      const figs: [string, string][] = [
+        [t('orion.col.paid'), r.x.paid ? fmt(r.x.paid) : ''],
+        [t('orion.rewardsK'), r.x.gain ? fmt(r.x.gain) : ''],
+        [t('orion.shipsGot'), r.x.gotN ? `${fmt(r.x.gotMsu)} (${fmt(r.x.gotN)})` : ''],
+        [t('orion.fuel'), r.x.fuel ? fmt(r.x.fuel) : ''],
+        [t('orion.lost'), r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : ''],
+      ];
+      const shown = figs.filter(([, v]) => v);
+      if (shown.length) {
+        const fig = h('span', 'ofig');
+        shown.forEach(([k, v], i) => fig.append(i ? ' · ' : '', `${k} `, h('b', '', v)));
+        card.append(fig);
+      }
+      if (!r.inferred) card.append(delButton(r));
+      list.append(card);
+    }
+    tcard.append(scroll, list);
   }
   out.push(tcard);
   return out;

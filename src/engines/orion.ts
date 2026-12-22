@@ -951,6 +951,13 @@ export const SORT_KEY = 'orion.sort';
 /** Future's figures hidden on the Orion pages: the lithium box down to its head line, the cards as the game draws them
  * (Nicola, 2026-12-09: they filled the page when he only wanted to see the missions). */
 export const FOLD_KEY = 'orion.folded';
+/**
+ * How an anomaly's MSU per lithium stands against the best one: the verdict's colour on the Orion page (tag, ranking)
+ * and in the journal. Three quarters of the best or more is top, half good, three tenths fair, less poor.
+ */
+export type ShareTier = 'top' | 'good' | 'fair' | 'poor';
+export const shareTier = (share: number): ShareTier => (share >= 0.75 ? 'top' : share >= 0.5 ? 'good' : share >= 0.3 ? 'fair' : 'poor');
+
 /** Whether the ranking board of the scanner's offers is open in the lithium box. */
 export const BOARD_KEY = 'orion.board';
 /**

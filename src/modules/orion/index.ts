@@ -23,7 +23,7 @@ import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dis
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, maxRatio, MAX_WAVES, paidRates, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -231,9 +231,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
  * A card's verdict, the colour of its tag: from its grade once the grades are learned (S top … C poor), until then
  * from its share of the best MSU per lithium seen (Nicola, 2026-12-22: the verdict at a glance, in a word).
  */
-type Tier = 'top' | 'good' | 'fair' | 'poor' | 'free' | 'none';
+type Tier = ShareTier | 'free' | 'none';
 const GRADE_TIER: Record<Grade, Tier> = { S: 'top', A: 'good', B: 'fair', C: 'poor' };
-export const shareTier = (share: number): Tier => (share >= 0.75 ? 'top' : share >= 0.5 ? 'good' : share >= 0.3 ? 'fair' : 'poor');
 
 /** One offer of the scanner, in short, for the ranking board. */
 interface BoardRow {
