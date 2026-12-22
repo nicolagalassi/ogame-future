@@ -54,31 +54,38 @@ const CSS = `
 .fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
   font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
 /* The verdict's colours (a tag, a board row): the grades' S gold, A green, B blue, C grey; free is gold. */
-.fut-or-t-top, .fut-or-t-free { --t: var(--accent); --on: ${themed('on-accent')}; }
-.fut-or-t-good { --t: var(--ok); --on: var(--bg); }
-.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--dim)); --on: var(--bg); }
-.fut-or-t-poor { --t: var(--dim); --on: var(--bg); }
-.fut-or-t-none { --t: ${tint('tile', 22)}; --on: var(--hi); }
+.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-good { --t: var(--ok); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
+.fut-or-t-poor { --t: var(--mute); }
+.fut-or-t-none { --t: var(--dim); }
+/* Tinted, not filled: a dark ground veiled in the verdict's colour, a fine ring, the figure in the colour itself.
+   Light ink on dark stays crisp at small sizes (dark ink on a bright fill looked grainy, Nicola 2026-12-22). */
+.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
+.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
 
 /* ---------- the tag, in the card's title row ---------- */
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
 .missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
+/* The game's title casts a text shadow on everything in it: off in the tag, or its figures blur. */
+.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
-.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--t); color: var(--on); white-space: nowrap; cursor: default; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
 /* The tag's hole: a price tag on the card. */
-.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--bg); }
-.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--on); color: var(--t); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
-.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; }
+.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
+.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
 .fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
-.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; }
+.fut-or-tag .fut-or-val small { color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
 .fut-or-pay lithium-icon { flex: none; }
 /* On a phone the game's page is drawn scaled down: the unit goes (it is in the tap bubble), the word grows. */
 @media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
-.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed color-mix(in srgb, var(--on) 40%, transparent); font-size: 17px; }
-.fut-or-t-none .fut-or-pay { border-left-color: ${tint('tile', 40)}; }
+.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
 /* The rarity beside the tag: four gems, as many filled as the type is rare, in the game's rarity colours. */
 .fut-or-pips { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
 .fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.45; }
@@ -87,7 +94,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 /* A mission's waves: fought full, the one on its way outlined in the pawn's colour (it is the one to act on). */
 .fut-or-waves { display: inline-flex; gap: 3px; }
 .fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
-.fut-or-waves i.done { background: var(--ok); box-shadow: none; }
+.fut-or-waves i.done { background: var(--mute); box-shadow: none; }
 .fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
 .fut-or-pips.fut-or-rank { padding: 3px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
@@ -158,10 +165,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); }
-.fut-or-brow .bar b { position: relative; padding-left: 7px; font-size: 15px; line-height: 1; color: var(--on); }
-.fut-or-t-none .bar b { color: var(--hi); }
-.fut-or-brow .rw { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+/* The rewards in short stay in their column: what does not fit is cut, the whole list in the row's tooltip. */
+.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.fut-or-brow .rw small { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
 
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
@@ -503,7 +512,9 @@ export function watchOrion(o: OrionOptions): void {
         go.setAttribute('aria-label', go.title);
       }
       row.append(n, bar, rw, pay, go);
-      row.title = t('orion.boardGo');
+      // Every reward in full in the row's tooltip: the column may cut the last ones.
+      const amount = (c: Element) => (c.textContent ?? '').replace(c.querySelector('small')?.textContent ?? '', '');
+      row.title = [...[...rw.children].map((c) => `${(c as HTMLElement).title}: ${amount(c)}`), t('orion.boardGo')].join('\n');
       row.addEventListener('click', (e) => {
         e.preventDefault();
         const still = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;

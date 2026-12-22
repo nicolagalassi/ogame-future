@@ -30,6 +30,12 @@ export const NEWS: NewsEntry[] = [
         fr: 'Résultats d\'expédition colorés selon leur sens : gains en couleurs froides, pertes en rouge du retard au trou noir.',
         de: 'Expeditionsergebnisse nach Bedeutung gefärbt: Gewinne in kühlen Farben, Verluste in Rot von der Verspätung bis zum Schwarzen Loch.',
       }],
+      ['fix', {
+        it: 'Orion: i cartellini sono nitidi (prendevano l\'ombra del titolo del gioco) e nella classifica le ricompense non finiscono più sotto le ore.',
+        en: 'Orion: the tags are crisp (they took the game title\'s shadow) and in the ranking the rewards no longer run under the hours.',
+        fr: 'Orion : les étiquettes sont nettes (elles prenaient l\'ombre du titre du jeu) et dans le classement les récompenses ne passent plus sous les heures.',
+        de: 'Orion: Die Etiketten sind scharf (sie übernahmen den Schatten des Spieltitels) und in der Rangliste laufen die Belohnungen nicht mehr unter die Stunden.',
+      }],
       ['new', {
         it: 'Missioni Orion: accanto al cartellino una barra con le ondate combattute e quella in arrivo.',
         en: 'Orion missions: beside the tag, a bar with the waves fought and the one on its way.',

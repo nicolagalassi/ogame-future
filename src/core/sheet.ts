@@ -84,7 +84,7 @@ export const SPECIES_COLORS = ['#7ED48C', '#F2A15C', '#7DB0F2', '#BB9EF2'] as co
  * the worst (late, pirates, aliens, black hole), nothing in grey. No pawn yellow: that is the selection's alone.
  */
 export const OUTCOME_COLORS: Record<string, string> & { unknown: string } = {
-  resource: '#4FD1E8', darkmatter: '#B58CDB', ship: '#4FE0B0', nothing: '#8A9BB0', trader: '#A8C060', item: '#D08A5B', blackhole: '#A33A4A',
+  resource: '#4FD1E8', darkmatter: '#B58CDB', ship: '#4FE0B0', nothing: '#8A9BB0', trader: '#A8C060', item: '#E6D3A0', blackhole: '#A33A4A',
   early: '#7FA7FF', late: '#C98B95', pirate: '#F0855A', alien: '#E0566E', artefact: '#D4A93A', lifeform: '#E07BC8', unknown: '#5B6B80',
 };
 /** Expedition size as game rarity, by size index (0 huge, 1 big, 2 normal): epic purple, rare blue, common grey. */

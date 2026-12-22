@@ -1201,7 +1201,7 @@
     ship: "#4FE0B0",
     nothing: "#8A9BB0",
     trader: "#A8C060",
-    item: "#D08A5B",
+    item: "#E6D3A0",
     blackhole: "#A33A4A",
     early: "#7FA7FF",
     late: "#C98B95",
@@ -3326,6 +3326,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Expedition outcomes coloured by meaning: gains in cool colours, losses in red from a delay to a black hole.",
           fr: "Résultats d'expédition colorés selon leur sens : gains en couleurs froides, pertes en rouge du retard au trou noir.",
           de: "Expeditionsergebnisse nach Bedeutung gefärbt: Gewinne in kühlen Farben, Verluste in Rot von der Verspätung bis zum Schwarzen Loch."
+        }],
+        ["fix", {
+          it: "Orion: i cartellini sono nitidi (prendevano l'ombra del titolo del gioco) e nella classifica le ricompense non finiscono più sotto le ore.",
+          en: "Orion: the tags are crisp (they took the game title's shadow) and in the ranking the rewards no longer run under the hours.",
+          fr: "Orion : les étiquettes sont nettes (elles prenaient l'ombre du titre du jeu) et dans le classement les récompenses ne passent plus sous les heures.",
+          de: "Orion: Die Etiketten sind scharf (sie übernahmen den Schatten des Spieltitels) und in der Rangliste laufen die Belohnungen nicht mehr unter die Stunden."
         }],
         ["new", {
           it: "Missioni Orion: accanto al cartellino una barra con le ondate combattute e quella in arrivo.",
@@ -14103,10 +14109,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .otypes .oc { color: var(--muted); white-space: nowrap; }
 .otypes .obar { display: flex; align-items: center; gap: 8px; }
 .otypes .obar span { flex: 1; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
-.otypes .obar i { display: block; height: 100%; background: var(--t); }
+.otypes .obar i { display: block; height: 100%; background: color-mix(in srgb, var(--t) 55%, var(--bg)); }
 .otypes .obar b { min-width: 44px; }
-.ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--quiet)); } .ot-poor { --t: var(--quiet); }
-.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--t, var(--line)); color: var(--bg); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+.ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .ot-poor { --t: var(--muted); }
+.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--t, var(--line)) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t, var(--line)) 60%, transparent); color: var(--t, var(--text)); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+.ot-poor.otx { color: var(--text); }
 .olist { display: none; flex-direction: column; }
 .ocard { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; padding: 10px 2px; }
 .ocard + .ocard { border-top: 1px solid var(--line); }
@@ -14116,6 +14123,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .ocard .onet { grid-column: 2; margin-top: 2px; font: 700 18px/1.2 var(--mono); color: var(--text); }
 .ocard .onet small { margin-left: 4px; font: 400 11px ${themed("body")}; color: var(--muted); }
 .ocard .onet.neg { color: var(--bad); }
+.ocard .onet.open { color: var(--muted); }
+.ocard .ofig > span { white-space: nowrap; }
 .ocard .ofig { grid-column: 2 / -1; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .ocard .ofig b { color: var(--text-2); font-family: var(--mono); font-weight: 700; }
 .ocard .odel { grid-column: 3; grid-row: 3; justify-self: end; min-width: 40px; min-height: 40px; }
@@ -14125,6 +14134,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   .olist { display: flex; }
   .osort { display: inline-flex; align-items: center; gap: 6px; }
   .ofilters input { width: 100%; }
+  .ofilters input, .ofilters select { height: 36px; font-size: 16px; }
+  .ofilters label { flex: 1 1 140px; }
 }
 .otypes .ov { text-align: right; font-family: var(--mono); white-space: nowrap; }
 .otypes .ov.neg { color: var(--bad); }
@@ -14147,7 +14158,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
 .ost { display: inline-flex; vertical-align: -2px; } .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
 .otable tr[title] { cursor: default; }
-.odel { padding: 0 6px; border: 0; background: none; color: #C06050; font-weight: 700; cursor: pointer; }
+.odel { padding: 0 6px; border: 0; background: none; color: var(--quiet); font-weight: 700; cursor: pointer; }
+.odel:hover, .odel:focus-visible { color: var(--bad); }
 .odel.armed { color: ${themed("glare")}; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
@@ -14379,7 +14391,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       return at >= from && at < to;
     }).map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) })).filter((r) => (!q2 || `${r.name} ${r.coords}`.toLowerCase().includes(q2)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
     const yieldOf = (r) => r.x.paid - r.x.back > 0 ? (r.x.gain + r.x.gotMsu) / (r.x.paid - r.x.back) : null;
-    const best = Math.max(0, ...rows.map((r) => yieldOf(r) ?? 0));
+    const periodYield = (e) => {
+      const x = orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf);
+      return x.paid - x.back > 0 ? (x.gain + x.gotMsu) / (x.paid - x.back) : 0;
+    };
+    const best = Math.max(0, ...all2.filter((e) => {
+      const at = e.spawnedAt || e.firstSeen || 0;
+      return at >= from && at < to;
+    }).map(periodYield));
     const yieldTag = (r) => {
       const y = yieldOf(r);
       if (y === null || !best) return "";
@@ -14449,6 +14468,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     search.placeholder = t("orion.search");
     search.value = state.q;
     search.addEventListener("change", () => {
+      state.armed = null;
       state.q = search.value;
       c.redraw();
     });
@@ -14463,6 +14483,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         s.append(opt);
       }
       s.addEventListener("change", () => {
+        state.armed = null;
         state[k] = s.value;
         c.redraw();
       });
@@ -14482,6 +14503,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       sortSel.append(opt);
     }
     sortSel.addEventListener("change", () => {
+      state.armed = null;
       state.sort = sortSel.value;
       state.desc = !!COLS2.find((x) => x.k === sortSel.value)?.num;
       c.redraw();
@@ -14553,12 +14575,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         card2.append(statusIcon(r), name, yieldTag(r) || h("span"));
         const meta = h("span", "ometa");
         const date = COLS2[0].show(r);
-        for (const bit of [date, `[${r.coords}]`, COLS2[3].show(r), COLS2[4].show(r), r.waves ? `${t("orion.col.waves")} ${r.wave}/${r.waves}` : ""]) if (bit) meta.append(typeof bit === "string" ? h("span", "", bit) : bit);
+        for (const bit of [date, `[${r.coords}]`, COLS2[3].show(r), COLS2[4].show(r), r.waves && r.wave < r.waves ? `${t("orion.col.waves")} ${r.wave}/${r.waves}` : ""]) if (bit) meta.append(typeof bit === "string" ? h("span", "", bit) : bit);
         card2.append(meta);
         const n = balance(r.x);
         if (r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu) {
-          const net2 = h("b", `onet${n < 0 ? " neg" : ""}`, sign(n));
-          net2.append(h("small", "", `MSU · ${t("orion.balance")}`));
+          const net2 = h("b", `onet${r.status === "running" ? " open" : n < 0 ? " neg" : ""}`, sign(n));
+          net2.append(h("small", "", "MSU"));
+          net2.title = t("orion.balance");
           card2.append(h("span"), net2);
         }
         const figs = [
@@ -14571,7 +14594,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         const shown3 = figs.filter(([, v]) => v);
         if (shown3.length) {
           const fig = h("span", "ofig");
-          shown3.forEach(([k, v], i) => fig.append(i ? " · " : "", `${k} `, h("b", "", v)));
+          shown3.forEach(([k, v], i) => {
+            const pair = h("span", "", `${k} `);
+            pair.append(h("b", "", v));
+            fig.append(i ? " · " : "", pair);
+          });
           card2.append(fig);
         }
         if (!r.inferred) card2.append(delButton(r));
@@ -29570,35 +29597,39 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
 .fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
   font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
-.fut-or-t-top, .fut-or-t-free { --t: var(--accent); --on: ${themed("on-accent")}; }
-.fut-or-t-good { --t: var(--ok); --on: var(--bg); }
-.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--dim)); --on: var(--bg); }
-.fut-or-t-poor { --t: var(--dim); --on: var(--bg); }
-.fut-or-t-none { --t: ${tint("tile", 22)}; --on: var(--hi); }
+.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-good { --t: var(--ok); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
+.fut-or-t-poor { --t: var(--mute); }
+.fut-or-t-none { --t: var(--dim); }
+.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
+.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
 
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
 .missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
+.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
-.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--t); color: var(--on); white-space: nowrap; cursor: default; }
-.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--bg); }
-.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--on); color: var(--t); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
+.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
-.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; }
+.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
+.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
 .fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
-.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; }
+.fut-or-tag .fut-or-val small { color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
 .fut-or-pay lithium-icon { flex: none; }
 @media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
-.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed color-mix(in srgb, var(--on) 40%, transparent); font-size: 17px; }
-.fut-or-t-none .fut-or-pay { border-left-color: ${tint("tile", 40)}; }
+.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
 .fut-or-pips { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
 .fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.45; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
 .fut-or-waves { display: inline-flex; gap: 3px; }
 .fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
-.fut-or-waves i.done { background: var(--ok); box-shadow: none; }
+.fut-or-waves i.done { background: var(--mute); box-shadow: none; }
 .fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
 .fut-or-pips.fut-or-rank { padding: 3px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
@@ -29664,10 +29695,11 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); }
-.fut-or-brow .bar b { position: relative; padding-left: 7px; font-size: 15px; line-height: 1; color: var(--on); }
-.fut-or-t-none .bar b { color: var(--hi); }
-.fut-or-brow .rw { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+.fut-or-brow .rw small { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
 
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
@@ -29941,7 +29973,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           go.setAttribute("aria-label", go.title);
         }
         row3.append(n, bar, rw, pay, go);
-        row3.title = t("orion.boardGo");
+        const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
+        row3.title = [...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
         row3.addEventListener("click", (e) => {
           e.preventDefault();
           const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;

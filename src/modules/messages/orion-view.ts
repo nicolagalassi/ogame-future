@@ -29,11 +29,13 @@ export const ORION_CSS = `
 .otypes .oc { color: var(--muted); white-space: nowrap; }
 .otypes .obar { display: flex; align-items: center; gap: 8px; }
 .otypes .obar span { flex: 1; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
-.otypes .obar i { display: block; height: 100%; background: var(--t); }
+.otypes .obar i { display: block; height: 100%; background: color-mix(in srgb, var(--t) 55%, var(--bg)); }
 .otypes .obar b { min-width: 44px; }
 /* The verdict's colour, as on the Orion page: share of the best type of the period. */
-.ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 50%, var(--quiet)); } .ot-poor { --t: var(--quiet); }
-.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--t, var(--line)); color: var(--bg); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+.ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .ot-poor { --t: var(--muted); }
+/* Tinted as on the Orion page: dark ground veiled in the verdict's colour, a fine ring, the figure in the colour. */
+.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--t, var(--line)) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t, var(--line)) 60%, transparent); color: var(--t, var(--text)); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+.ot-poor.otx { color: var(--text); }
 /* The anomalies as cards on a narrow window: the table needs a wide one. */
 .olist { display: none; flex-direction: column; }
 .ocard { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; padding: 10px 2px; }
@@ -44,6 +46,8 @@ export const ORION_CSS = `
 .ocard .onet { grid-column: 2; margin-top: 2px; font: 700 18px/1.2 var(--mono); color: var(--text); }
 .ocard .onet small { margin-left: 4px; font: 400 11px ${themed('body')}; color: var(--muted); }
 .ocard .onet.neg { color: var(--bad); }
+.ocard .onet.open { color: var(--muted); }
+.ocard .ofig > span { white-space: nowrap; }
 .ocard .ofig { grid-column: 2 / -1; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .ocard .ofig b { color: var(--text-2); font-family: var(--mono); font-weight: 700; }
 .ocard .odel { grid-column: 3; grid-row: 3; justify-self: end; min-width: 40px; min-height: 40px; }
@@ -53,6 +57,8 @@ export const ORION_CSS = `
   .olist { display: flex; }
   .osort { display: inline-flex; align-items: center; gap: 6px; }
   .ofilters input { width: 100%; }
+  .ofilters input, .ofilters select { height: 36px; font-size: 16px; }
+  .ofilters label { flex: 1 1 140px; }
 }
 .otypes .ov { text-align: right; font-family: var(--mono); white-space: nowrap; }
 .otypes .ov.neg { color: var(--bad); }
@@ -77,7 +83,8 @@ export const ORION_CSS = `
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
 .ost { display: inline-flex; vertical-align: -2px; } .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
 .otable tr[title] { cursor: default; }
-.odel { padding: 0 6px; border: 0; background: none; color: #C06050; font-weight: 700; cursor: pointer; }
+.odel { padding: 0 6px; border: 0; background: none; color: var(--quiet); font-weight: 700; cursor: pointer; }
+.odel:hover, .odel:focus-visible { color: var(--bad); }
 .odel.armed { color: ${themed('glare')}; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
@@ -366,7 +373,9 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     .filter((r) => (!q || `${r.name} ${r.coords}`.toLowerCase().includes(q)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
   // MSU per lithium of each anomaly, its tag coloured by its share of the period's best (as on the Orion page).
   const yieldOf = (r: Row) => (r.x.paid - r.x.back > 0 ? (r.x.gain + r.x.gotMsu) / (r.x.paid - r.x.back) : null);
-  const best = Math.max(0, ...rows.map((r) => yieldOf(r) ?? 0));
+  // The best of the whole period, not of the rows the filters leave: a tag keeps its colour whatever is filtered.
+  const periodYield = (e: Entry) => { const x = orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf); return x.paid - x.back > 0 ? (x.gain + x.gotMsu) / (x.paid - x.back) : 0; };
+  const best = Math.max(0, ...all.filter((e) => { const at = e.spawnedAt || e.firstSeen || 0; return at >= from && at < to; }).map(periodYield));
   const yieldTag = (r: Row) => {
     const y = yieldOf(r);
     if (y === null || !best) return '';
@@ -416,6 +425,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   search.placeholder = t('orion.search');
   search.value = state.q;
   search.addEventListener('change', () => {
+    state.armed = null;
     state.q = search.value;
     c.redraw();
   });
@@ -430,6 +440,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
       s.append(opt);
     }
     s.addEventListener('change', () => {
+      state.armed = null;
       state[k] = s.value;
       c.redraw();
     });
@@ -450,6 +461,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     sortSel.append(opt);
   }
   sortSel.addEventListener('change', () => {
+    state.armed = null;
     state.sort = sortSel.value;
     state.desc = !!COLS.find((x) => x.k === sortSel.value)?.num;
     c.redraw();
@@ -526,12 +538,14 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
       card.append(statusIcon(r), name, yieldTag(r) || h('span'));
       const meta = h('span', 'ometa');
       const date = COLS[0]!.show(r);
-      for (const bit of [date, `[${r.coords}]`, COLS[3]!.show(r), COLS[4]!.show(r), r.waves ? `${t('orion.col.waves')} ${r.wave}/${r.waves}` : '']) if (bit) meta.append(typeof bit === 'string' ? h('span', '', bit) : bit);
+      for (const bit of [date, `[${r.coords}]`, COLS[3]!.show(r), COLS[4]!.show(r), r.waves && r.wave < r.waves ? `${t('orion.col.waves')} ${r.wave}/${r.waves}` : '']) if (bit) meta.append(typeof bit === 'string' ? h('span', '', bit) : bit);
       card.append(meta);
       const n = balance(r.x);
       if (r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu) {
-        const net = h('b', `onet${n < 0 ? ' neg' : ''}`, sign(n));
-        net.append(h('small', '', `MSU · ${t('orion.balance')}`));
+        // Under way the rewards are still to come: its balance so far is not a loss yet.
+        const net = h('b', `onet${r.status === 'running' ? ' open' : n < 0 ? ' neg' : ''}`, sign(n));
+        net.append(h('small', '', 'MSU'));
+        net.title = t('orion.balance');
         card.append(h('span'), net);
       }
       const figs: [string, string][] = [
@@ -544,7 +558,11 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
       const shown = figs.filter(([, v]) => v);
       if (shown.length) {
         const fig = h('span', 'ofig');
-        shown.forEach(([k, v], i) => fig.append(i ? ' · ' : '', `${k} `, h('b', '', v)));
+        shown.forEach(([k, v], i) => {
+          const pair = h('span', '', `${k} `);
+          pair.append(h('b', '', v));
+          fig.append(i ? ' · ' : '', pair);
+        });
         card.append(fig);
       }
       if (!r.inferred) card.append(delButton(r));
