@@ -1543,5 +1543,8 @@
   "orion.fullInK": "full in {v}",
   "orion.wavesK": "{n} waves",
   "orion.cargoShort": "hold {cap}: {lc} LC or {sc} SC",
-  "orion.msuShort": "≈{v} MSU"
+  "orion.msuShort": "≈{v} MSU",
+  "orion.col.yield": "Yield",
+  "orion.sortK": "Sort",
+  "orion.waveOf": "Wave {n} of {of}"
 }

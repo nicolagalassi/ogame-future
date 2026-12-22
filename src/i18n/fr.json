@@ -1543,5 +1543,8 @@
   "orion.fullInK": "plein dans {v}",
   "orion.wavesK": "{n} vagues",
   "orion.cargoShort": "soute {cap} : {lc} GT ou {sc} PT",
-  "orion.msuShort": "≈{v} MSU"
+  "orion.msuShort": "≈{v} MSU",
+  "orion.col.yield": "Rendement",
+  "orion.sortK": "Trier",
+  "orion.waveOf": "Vague {n} sur {of}"
 }

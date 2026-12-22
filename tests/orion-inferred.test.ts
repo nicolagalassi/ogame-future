@@ -73,6 +73,22 @@ describe('Orion journal: by type', () => {
     expect([...root.querySelectorAll('.otypes .obar b')].map((x) => x.textContent)).toEqual(['×40', '×10']);
     // The summary says what the lithium returned in all, as the scanner's ×.
     expect(root.querySelector('.hero-sub')!.textContent).toContain('×25 MSU per litio');
+    // The verdict's colour, as on the Orion page: the best type top, a quarter of it poor.
+    expect([...root.querySelectorAll('.otypes .obar')].map((x) => x.className)).toEqual(['obar ot-top', 'obar ot-poor']);
+    // Each anomaly's yield as a tag in the table, and the same rows as cards for a narrow window, with their names.
+    expect([...root.querySelectorAll('table.otable .otx')].map((x) => [x.textContent, x.className])).toEqual([['×40', 'otx ot-top'], ['×10', 'otx ot-poor']]);
+    const cards = [...root.querySelectorAll('.olist .ocard')];
+    expect(cards.map((c) => c.querySelector('.oname')!.textContent)).toEqual(['Covo dei pirati', 'Incontro alieno']);
+    expect(cards[0]!.querySelector('.otx')!.textContent).toBe('×40');
+    expect(cards[0]!.querySelector('.onet')!.textContent).toContain('40,0M');
+    expect(cards[0]!.querySelector('.odel')).not.toBeNull();
+    // Their order as a menu (no headers to click on a card).
+    const sort = root.querySelector<HTMLSelectElement>('.osort select')!;
+    sort.value = 'yield';
+    sort.dispatchEvent(new Event('change'));
+    const again = document.getElementById('fut-journal')!.shadowRoot!;
+    expect([...again.querySelectorAll('.olist .oname')].map((x) => x.textContent)).toEqual(['Covo dei pirati', 'Incontro alieno']);
+    expect(again.querySelector<HTMLSelectElement>('.osort select')!.value).toBe('yield');
     closeJournal(document);
   });
 });
