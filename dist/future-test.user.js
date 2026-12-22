@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.2
+// @version      1.35.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3311,6 +3311,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.3",
+      date: "2026-12-22",
+      items: [["better", {
+        it: "Tabella spiate: sull'età trovi anche l'ora in cui il pianeta torna a 15, cioè 15 minuti dopo lo spionaggio (passandoci sopra, o nella riga aperta).",
+        en: "Spy table: the age also shows when the planet is back to 15, 15 minutes after the report (on hover, or in the opened row).",
+        fr: "Tableau d'espionnage : l'âge montre aussi quand la planète revient à 15, 15 minutes après le rapport (au survol, ou dans la ligne ouverte).",
+        de: "Spionagetabelle: Das Alter zeigt auch, wann der Planet wieder bei 15 ist, 15 Minuten nach dem Bericht (beim Überfahren oder in der geöffneten Zeile)."
+      }]]
+    },
     {
       version: "1.35.2",
       date: "2026-12-22",
