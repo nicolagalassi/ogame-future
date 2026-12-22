@@ -241,15 +241,20 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   };
 
   const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
-  // The report's clock time (with the day when not today) and how long ago, for the age (Nicola, 2026-12-22).
-  const spiedAt = (at: number, minutes: number, withAge = true) => {
+  // The report's clock time and 15 minutes later, when the planet's activity is back to 15 (Nicola, 2026-12-22),
+  // with the day when not today; and how long ago, for the age.
+  const clockAt = (at: number) => {
     const d = new Date(at);
     const time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const today = d.toDateString() === new Date(now).toDateString();
-    const when = today ? time : `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} ${time}`;
-    if (!withAge) return t('spy.spiedTime', { time: when });
+    return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} ${time}`;
+  };
+  const spiedAt = (at: number, minutes: number, withAge = true) => {
+    const when = clockAt(at);
+    const later = clockAt(at + 15 * 60_000);
+    // In the opened row the later time only: the report's own is in the age's tooltip, and the row stays one line.
+    if (!withAge) return t('spy.spiedTime', { later });
     const age = minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min` : `${Math.floor(minutes / 1440)} ${t('dash.daysShort')}`;
-    return t('spy.spiedAt', { time: when, age });
+    return t('spy.spiedAt', { time: when, later, age });
   };
   // With the player's hyperspace bonus where the game told it (fleet page), else the ship's base load.
   const cap = (id: RaidShip) => ships[String(id)]?.capacity || BASE_LOAD[id];
