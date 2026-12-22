@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.4',
+    date: '2026-12-22',
+    items: [['fix', {
+      it: 'Diario Orion: il litio pagato per riscattare torna nel conto, anche per i riscatti passati. Il resoconto arriva quando le ricompense raggiungono il pianeta, mezz\'ora dopo, e Future non lo abbinava più al riscatto: mancavano la resa e il bilancio era troppo alto.',
+      en: 'Orion journal: the lithium paid to claim is counted again, past claims included. The report comes when the rewards reach the planet, half an hour later, and Future no longer matched it to the claim: the yield was missing and the balance too high.',
+      fr: 'Journal Orion : le lithium payé pour réclamer est de nouveau compté, réclamations passées comprises. Le rapport arrive quand les récompenses atteignent la planète, une demi-heure plus tard, et Future ne le reliait plus à la réclamation : le rendement manquait et le bilan était trop haut.',
+      de: 'Orion-Tagebuch: Das zum Einlösen gezahlte Lithium wird wieder gezählt, auch für frühere Einlösungen. Der Bericht kommt, wenn die Belohnungen den Planeten erreichen, eine halbe Stunde später, und Future ordnete ihn der Einlösung nicht mehr zu: Der Ertrag fehlte und die Bilanz war zu hoch.',
+    }]],
+  },
+  {
     version: '1.35.3',
     date: '2026-12-22',
     items: [['better', {

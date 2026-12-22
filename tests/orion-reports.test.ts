@@ -132,6 +132,19 @@ describe('Orion collections from the reports', () => {
     expect(costs).toEqual([0, 0, 1]);
   });
 
+  it('a report that comes half an hour after its claim still takes its lithium (issue 426)', () => {
+    // Nicola's backup, 2026-12-22: the report lands when the rewards reach the planet, 28-32 min after the
+    // claim on Celestia, 22-25 min on Veritate.
+    const note = (at: number, cost: number) => ({ at, wave: 1, waves: 1, cost, lithium: 0, metal: 0, crystal: 0, deuterium: 0, other: [], note: true });
+    let a: Archive = { ...emptyArchive(), entries: { A: entry({ collections: [note(AT - 31 * 60_000, 6_221_861), note(AT - 20 * 60_000, 7)] }) } };
+    a = noteReward(a, 'r1', report())!;
+    a = noteReward(a, 'r2', report({ at: AT + 11 * 60_000 }))!;
+    const ev = orionEvents(a, new Set(), AT + 3_600_000);
+    // In order: the first claim's report first, the second's after it (the same flight home).
+    expect(ev.map((e) => (e.kind === 'collect' ? e.c.cost : -1))).toEqual([6_221_861, 7]);
+    expect(orionTotals(ev, () => null).paid).toBe(6_221_868);
+  });
+
   it('collections written before the reports were read count as written', () => {
     const old = { at: AT - 3_600_000, wave: 1, waves: 1, cost: 4, lithium: 0, metal: 7, crystal: 0, deuterium: 0, other: [] };
     const a: Archive = { ...emptyArchive(), entries: { A: entry({ collections: [old] }) } };
