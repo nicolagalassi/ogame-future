@@ -211,21 +211,25 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
 .fut-or-chip svg { flex: none; }
 .fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
-/* The anomalies held back for, each with its switch (scanner). */
-.fut-or-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.fut-or-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); }
+/* The anomalies held back for (scanner): the lithium's own detail, right under its figures. One tile each, two a
+   line, built like the board's rows; the whole tile is the switch. */
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
 .fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-row .n small { margin-left: 6px; color: var(--mute); }
-.fut-or-row .n .tag { margin-left: 8px; padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint('tile', 12)}; color: var(--mute); font-style: normal; font-size: 11px; }
-.fut-or-row .v { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--hi); font-weight: 700; }
+.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-row .n .over { color: var(--warn); }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
 .fut-or-row .v.partial { color: var(--warn); }
 .fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint('tile', 12)}; }
 .fut-or-row.off .n { color: var(--mute); }
-.fut-or-row.off .v { color: var(--dim); font-weight: 400; text-decoration: line-through; }
-.fut-or-row .e { color: var(--mute); text-align: right; white-space: nowrap; }
-.fut-or-row.off .e { color: var(--dim); }
+.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
+.fut-or-row.off .v svg { opacity: 0.5; }
 .fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-row .fut-or-sw::before { content: ""; position: absolute; inset: -8px -6px; }
 .fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
 .fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-or-sw[aria-checked="true"] i { background: var(--accent); }
@@ -263,7 +267,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 @media (max-width: 640px) {
   .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
   .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
-  .fut-or-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fut-or-row .e { grid-column: 2 / -1; text-align: left; }
+  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
 }
 `;
 
@@ -463,15 +467,15 @@ export function watchOrion(o: OrionOptions): void {
 
   // ---------- shared pieces ----------
   /** The player's own switch: count this anomaly in the lithium planning, or leave it out. */
-  const countSwitch = (coords: string) => {
+  const countSwitch = (coords: string, name: string) => {
     const on = !loadIgnored()[coords];
-    const b = h(doc, 'button', 'fut-or-sw');
+    const b = h(doc, 'button', 'fut-or-row fut-or-sw');
     b.type = 'button';
     b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', String(on));
     b.title = t('orion.toggleHint');
     b.append(h(doc, 'i'));
-    b.setAttribute('aria-label', t('orion.countSwitch'));
+    b.setAttribute('aria-label', `${t('orion.countSwitch')}: ${name} [${coords}]`);
     b.dataset.coords = coords;
     b.addEventListener('click', (e) => {
       e.preventDefault();
@@ -1091,8 +1095,7 @@ export function watchOrion(o: OrionOptions): void {
     } else k('warn', Number.isFinite(l.cap) && l.now >= l.cap ? 'orion.prodFull' : 'orion.prodStopped', { v: '' }, '', 'warn');
     if (scans) k(scans.count ? '' : 'warn', 'orion.lnScans', { v: String(scans.count), cost: fmt(scans.cost) }, t('orion.kScans'));
     const one = sorted.length === 1 ? 'One' : '';
-    // The held rows below list it on the scanner; said once.
-    if (sorted.length && !scanner) k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`);
+    const heldK = sorted.length ? k('', `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t('orion.kHeld')}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
     // The tank draws the storage; the figure stays in its tooltip.
     if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k('', 'orion.lnBar', { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : '' }, t('orion.kBar'));
     // The grades are still learning: said here once, not on every card, with how far it is.
@@ -1103,30 +1106,37 @@ export function watchOrion(o: OrionOptions): void {
       ring.style.setProperty('--p', String(learnt / LEARN_GRADE));
       x.prepend(ring);
     }
+    // On the scanner it heads the tiles below: last of the line, marked with the tank's own colour for held lithium.
+    if (scanner && heldK) {
+      heldK.prepend(h(doc, 'i', 'held'));
+      kline.append(heldK);
+    }
     box.append(kline);
-    if (boardOn && board.length) box.append(boardBox(board));
-    // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the
-    // scanner only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself.
+    // The anomalies held back for, each with its own switch (ignored ones greyed, still listed): on the scanner
+    // only, where the choice is made (Nicola, 2026-12-04); the missions tab lists them itself. Under the lithium's
+    // figures and before the board: they say why the free lithium is what it is.
     const all = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
     const ignored = loadIgnored();
     if (all.length) {
       const rows = h(doc, 'div', 'fut-or-rows');
-      // Switch first: what the row is about (counted or not) reads before its figures. A row left out says so
-      // in words, its lithium struck through: it is not held back.
+      // A tile left out says so in words, its lithium struck through: it is not held back.
       for (const r of all) {
         const off = !!ignored[r.coords];
-        const row = h(doc, 'div', `fut-or-row${off ? ' off' : ''}`);
+        const row = countSwitch(r.coords, r.name);
+        row.classList.toggle('off', off);
         const n = h(doc, 'span', 'n', r.name);
-        n.append(h(doc, 'small', '', `[${r.coords}]`));
-        if (off) n.append(h(doc, 'em', 'tag', t('orion.excluded')));
+        const sub = h(doc, 'small', '', `[${r.coords}] · `);
+        sub.append(h(doc, 'span', !off && r.endAt <= Date.now() ? 'over' : '', off ? t('orion.excluded') : endsIn(r)));
+        n.append(sub);
         const v = h(doc, 'span', `v${r.partial ? ' partial' : ''}`, fmt(r.cost));
         v.append(lithiumIcon());
         v.title = r.partial ? t('orion.partial') : `${t('orion.totalCost', { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t('orion.back')}` : ''}`;
-        row.append(countSwitch(r.coords), n, v, h(doc, 'span', 'e', endsIn(r)));
+        row.append(n, v);
         rows.append(row);
       }
       box.append(rows);
     }
+    if (boardOn && board.length) box.append(boardBox(board));
     // No note under the box (Nicola, 2026-12-21): the rarity's source is credited in its tooltip, while it counts.
     // Before the list, not inside it: the game owns that container.
     holder.before(box);

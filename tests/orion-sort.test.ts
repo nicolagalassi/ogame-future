@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, FOLD_KEY, IGNORED_KEY, type Rewards } from '../src/engines/orion';
+import { byRank, missionsTotal, noRewards, profit, rankMetric, sortOf, SORT_KEY, BOARD_KEY, FOLD_KEY, IGNORED_KEY, LEDGER_KEY, type Rewards } from '../src/engines/orion';
 import { parseSpan, readMissionCard, readRewards, rewardWords } from '../src/data/orion';
 import { watchOrion } from '../src/modules/orion';
 import { MemoryStore, Store } from '../src/core/storage';
@@ -324,6 +324,38 @@ describe('orion page: total and order', () => {
     expect(document.documentElement.hasAttribute('data-fut-or-hidden')).toBe(false);
     // The game lists the possible rewards itself: the card gets the tag and the figures, not the rewards again.
     expect(document.querySelector('.anomalyMission')!.querySelectorAll('.fut-or-chip')).toHaveLength(0);
+  });
+
+  it('lists the held anomalies under the lithium\'s figures, before the board; the whole tile switches one off', async () => {
+    const card = `<div class="scannerResultCard"><div class="scannerResultName">Missione Caos</div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <div class="cell">600</div><div class="cell"><a>[1:2:5]</a></div><div class="cell">2h</div><div class="cell">1</div><div class="cell">3.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="2.000.000"><lithium-icon></lithium-icon>2M</div></div></div>
+      <div class="scannerResultRewardsList">${METAL('9.000.000')}</div></div>`;
+    document.body.innerHTML = `<span id="lithiumAmount">60.000.000</span><div id="scannerResultHolder">${card}</div>`;
+    const store = new Store(new MemoryStore(), 't-held');
+    const now = Date.now();
+    const rec = (coords: string, name: string, cost: number, endAt: number) => ({ coords, name, cost, lithium: 0, endAt, source: 'mission', at: now });
+    store.set(LEDGER_KEY, { '3:1:1': rec('3:1:1', 'Incontro alieno', 6_000_000, now + 3_600_000), '3:1:2': rec('3:1:2', 'Covo dei pirati', 2_000_000, now - 1_000) });
+    store.set(BOARD_KEY, true);
+    // jsdom lays nothing out: the board lists only the cards on show.
+    const shown = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as never);
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const order = () => [...document.querySelector('.fut-or-box')!.children].map((x) => x.classList[0]);
+    expect(order()).toEqual(['fut-or-head', 'fut-or-kline', 'fut-or-rows', 'fut-or-board']);
+    // Their sum heads them, last of the figures' line.
+    expect(document.querySelector('.fut-or-kline')!.lastElementChild!.textContent).toBe('8,0M da tenere per 2 anomalie');
+    const tiles = () => [...document.querySelectorAll<HTMLButtonElement>('.fut-or-rows > button[role="switch"]')];
+    expect(tiles().map((x) => x.querySelector('.n')!.textContent)).toEqual(['Covo dei pirati[3:1:2] · finita, da pagare ora', 'Incontro alieno[3:1:1] · finisce tra 1h 00m']);
+    expect(tiles()[1]!.getAttribute('aria-label')).toBe('Conta nel piano del litio: Incontro alieno [3:1:1]');
+    // Anywhere on the tile, not only on the knob.
+    tiles()[1]!.querySelector<HTMLElement>('.v')!.click();
+    expect(store.get(IGNORED_KEY, {})).toEqual({ '3:1:1': true });
+    await vi.waitFor(() => expect(tiles()[1]!.classList.contains('off')).toBe(true));
+    expect(tiles()[1]!.getAttribute('aria-checked')).toBe('false');
+    expect(tiles()[1]!.textContent).toContain('[3:1:1] · esclusa');
+    expect(document.querySelector('.fut-or-kline')!.lastElementChild!.textContent).toBe('2,0M da tenere per 1 anomalia');
+    shown.mockRestore();
   });
 
   it('says «1 anomalia», not «1 anomalie», with one mission under way', () => {
