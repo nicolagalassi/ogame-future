@@ -84,6 +84,11 @@ const CSS = `
 .fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.45; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(' ')}
+/* A mission's waves: fought full, the one on its way outlined in the pawn's colour (it is the one to act on). */
+.fut-or-waves { display: inline-flex; gap: 3px; }
+.fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
+.fut-or-waves i.done { background: var(--ok); box-shadow: none; }
+.fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
 .fut-or-pips.fut-or-rank { padding: 3px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
@@ -651,6 +656,16 @@ export function watchOrion(o: OrionOptions): void {
       // ---------- the rarity: four gems beside the name, in the game's rarity colours ----------
       const title = card.querySelector(kind.scanner ? '.scannerResultTitle' : '.missionDetailsTitle, .missionCompletedHeader') ?? card;
       const tagbox = part('span', 'fut-or-tagbox');
+      // A mission under way: its waves as a bar, the fought ones full, the one on its way outlined.
+      if (m && m.total > 1 && m.incoming > 0) {
+        const bar = h(doc, 'span', 'fut-or-waves');
+        for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(h(doc, 'i', i < m.incoming ? 'done' : i === m.incoming ? 'now' : ''));
+        const label = t('orion.waveOf', { n: m.incoming, of: m.total });
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', label);
+        bar.title = label;
+        tagbox.append(bar);
+      }
       const rank = by === 'rarity' ? ' fut-or-rank' : '';
       // Common types (one gem of four) are most offers: the gems only where they set a card apart, or when ordered by them.
       if (rar && (pipsOf(rar.tier) > 1 || rank)) {

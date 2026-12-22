@@ -1545,5 +1545,6 @@
   "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT",
   "orion.msuShort": "≈{v} MSU",
   "orion.col.yield": "Ertrag",
-  "orion.sortK": "Sortieren"
+  "orion.sortK": "Sortieren",
+  "orion.waveOf": "Welle {n} von {of}"
 }

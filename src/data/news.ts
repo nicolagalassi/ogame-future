@@ -15,6 +15,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.0',
+    date: '2026-12-22',
+    items: [
+      ['better', {
+        it: 'Diario Orion: ogni tipo e ogni anomalia mostrano la resa per litio nel colore del giudizio, come nello scanner; sul telefono le anomalie sono schede leggibili invece di una tabella da scorrere.',
+        en: 'Orion journal: each type and each anomaly shows its yield per lithium in the verdict\'s colour, as in the scanner; on a phone the anomalies are readable cards instead of a table to scroll.',
+        fr: 'Journal Orion : chaque type et chaque anomalie montrent leur rendement par lithium dans la couleur du verdict, comme dans le scanner ; sur téléphone, les anomalies sont des cartes lisibles au lieu d\'un tableau à faire défiler.',
+        de: 'Orion-Tagebuch: Jeder Typ und jede Anomalie zeigt den Ertrag pro Lithium in der Farbe des Urteils, wie im Scanner; auf dem Handy sind die Anomalien lesbare Karten statt einer Tabelle zum Scrollen.',
+      }],
+      ['better', {
+        it: 'Esiti delle spedizioni colorati per significato: guadagni in tinte fredde, perdite in rosso dal ritardo al buco nero.',
+        en: 'Expedition outcomes coloured by meaning: gains in cool colours, losses in red from a delay to a black hole.',
+        fr: 'Résultats d\'expédition colorés selon leur sens : gains en couleurs froides, pertes en rouge du retard au trou noir.',
+        de: 'Expeditionsergebnisse nach Bedeutung gefärbt: Gewinne in kühlen Farben, Verluste in Rot von der Verspätung bis zum Schwarzen Loch.',
+      }],
+      ['new', {
+        it: 'Missioni Orion: accanto al cartellino una barra con le ondate combattute e quella in arrivo.',
+        en: 'Orion missions: beside the tag, a bar with the waves fought and the one on its way.',
+        fr: 'Missions Orion : à côté de l\'étiquette, une barre avec les vagues combattues et celle qui arrive.',
+        de: 'Orion-Missionen: neben dem Etikett ein Balken mit den bekämpften Wellen und der kommenden.',
+      }],
+    ],
+  },
+  {
     version: '1.34.0',
     date: '2026-12-22',
     items: [

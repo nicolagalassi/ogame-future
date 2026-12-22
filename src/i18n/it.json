@@ -1545,5 +1545,6 @@
   "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL",
   "orion.msuShort": "≈{v} MSU",
   "orion.col.yield": "Resa",
-  "orion.sortK": "Ordina"
+  "orion.sortK": "Ordina",
+  "orion.waveOf": "Ondata {n} di {of}"
 }

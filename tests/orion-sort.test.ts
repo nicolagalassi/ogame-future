@@ -341,6 +341,10 @@ describe('orion page: total and order', () => {
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     // 39.797 × 4.500 + 3.716 × 5.000 = 197.666.500 MSU for 15,9M lithium; × 47,8 / 15,9 for the whole mission.
+    // Its waves beside the tag: wave 1 of 6 on its way, none fought yet.
+    const waves = document.querySelector('.anomalyMission .fut-or-tagbox .fut-or-waves')!;
+    expect(waves.getAttribute('aria-label')).toBe('Ondata 1 di 6');
+    expect([...waves.querySelectorAll('i')].map((i) => i.className)).toEqual(['now', '', '', '', '', '']);
     const total = document.querySelector('.anomalyMission .fut-or-total')!;
     expect(total.textContent).toBe('≈594M MSU la missione intera (stima)');
     expect(total.getAttribute('title')).toContain('198M MSU per 15,9M di litio');

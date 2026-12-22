@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.34.0
+// @version      1.35.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3312,6 +3312,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.35.0",
+      date: "2026-12-22",
+      items: [
+        ["better", {
+          it: "Diario Orion: ogni tipo e ogni anomalia mostrano la resa per litio nel colore del giudizio, come nello scanner; sul telefono le anomalie sono schede leggibili invece di una tabella da scorrere.",
+          en: "Orion journal: each type and each anomaly shows its yield per lithium in the verdict's colour, as in the scanner; on a phone the anomalies are readable cards instead of a table to scroll.",
+          fr: "Journal Orion : chaque type et chaque anomalie montrent leur rendement par lithium dans la couleur du verdict, comme dans le scanner ; sur téléphone, les anomalies sont des cartes lisibles au lieu d'un tableau à faire défiler.",
+          de: "Orion-Tagebuch: Jeder Typ und jede Anomalie zeigt den Ertrag pro Lithium in der Farbe des Urteils, wie im Scanner; auf dem Handy sind die Anomalien lesbare Karten statt einer Tabelle zum Scrollen."
+        }],
+        ["better", {
+          it: "Esiti delle spedizioni colorati per significato: guadagni in tinte fredde, perdite in rosso dal ritardo al buco nero.",
+          en: "Expedition outcomes coloured by meaning: gains in cool colours, losses in red from a delay to a black hole.",
+          fr: "Résultats d'expédition colorés selon leur sens : gains en couleurs froides, pertes en rouge du retard au trou noir.",
+          de: "Expeditionsergebnisse nach Bedeutung gefärbt: Gewinne in kühlen Farben, Verluste in Rot von der Verspätung bis zum Schwarzen Loch."
+        }],
+        ["new", {
+          it: "Missioni Orion: accanto al cartellino una barra con le ondate combattute e quella in arrivo.",
+          en: "Orion missions: beside the tag, a bar with the waves fought and the one on its way.",
+          fr: "Missions Orion : à côté de l'étiquette, une barre avec les vagues combattues et celle qui arrive.",
+          de: "Orion-Missionen: neben dem Etikett ein Balken mit den bekämpften Wellen und der kommenden."
+        }]
+      ]
+    },
+    {
       version: "1.34.0",
       date: "2026-12-22",
       items: [
@@ -5762,7 +5786,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL",
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Resa",
-    "orion.sortK": "Ordina"
+    "orion.sortK": "Ordina",
+    "orion.waveOf": "Ondata {n} di {of}"
   };
 
   // src/i18n/en.json
@@ -7313,7 +7338,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.cargoShort": "hold {cap}: {lc} LC or {sc} SC",
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Yield",
-    "orion.sortK": "Sort"
+    "orion.sortK": "Sort",
+    "orion.waveOf": "Wave {n} of {of}"
   };
 
   // src/i18n/fr.json
@@ -8864,7 +8890,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.cargoShort": "soute {cap} : {lc} GT ou {sc} PT",
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Rendement",
-    "orion.sortK": "Trier"
+    "orion.sortK": "Trier",
+    "orion.waveOf": "Vague {n} sur {of}"
   };
 
   // src/i18n/de.json
@@ -10415,7 +10442,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT",
     "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Ertrag",
-    "orion.sortK": "Sortieren"
+    "orion.sortK": "Sortieren",
+    "orion.waveOf": "Welle {n} von {of}"
   };
 
   // src/core/i18n.ts
@@ -29568,6 +29596,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.45; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
 ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
+.fut-or-waves { display: inline-flex; gap: 3px; }
+.fut-or-waves i { width: 9px; height: 9px; border-radius: calc(2px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--dim); }
+.fut-or-waves i.done { background: var(--ok); box-shadow: none; }
+.fut-or-waves i.now { box-shadow: inset 0 0 0 2px var(--accent); }
 .fut-or-pips.fut-or-rank { padding: 3px 5px; border-radius: calc(4px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
@@ -30029,6 +30061,15 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
         const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
         const tagbox = part("span", "fut-or-tagbox");
+        if (m && m.total > 1 && m.incoming > 0) {
+          const bar = el(doc, "span", "fut-or-waves");
+          for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(el(doc, "i", i < m.incoming ? "done" : i === m.incoming ? "now" : ""));
+          const label = t("orion.waveOf", { n: m.incoming, of: m.total });
+          bar.setAttribute("role", "img");
+          bar.setAttribute("aria-label", label);
+          bar.title = label;
+          tagbox.append(bar);
+        }
         const rank = by === "rarity" ? " fut-or-rank" : "";
         if (rar && (pipsOf(rar.tier) > 1 || rank)) {
           const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);

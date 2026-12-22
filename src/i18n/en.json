@@ -1545,5 +1545,6 @@
   "orion.cargoShort": "hold {cap}: {lc} LC or {sc} SC",
   "orion.msuShort": "≈{v} MSU",
   "orion.col.yield": "Yield",
-  "orion.sortK": "Sort"
+  "orion.sortK": "Sort",
+  "orion.waveOf": "Wave {n} of {of}"
 }
