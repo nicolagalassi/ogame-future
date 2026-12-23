@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.14
+// @version      1.35.15
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3513,6 +3513,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.35.15",
+      date: "2026-12-23",
+      items: [["fix", {
+        it: "Orion, missioni in corso: rarità e cartellino hanno le stesse scritte su tutte le card, e la matita torna accanto al nome.",
+        en: "Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.",
+        fr: "Orion, missions en cours : la rareté et l'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.",
+        de: "Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen."
+      }]]
+    },
     {
       version: "1.35.14",
       date: "2026-12-23",
@@ -30094,13 +30104,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
 
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
-.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { padding-left: 10px; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { justify-content: flex-start; margin-left: 0; white-space: nowrap; }
-.fut-or-snug .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; }
-.fut-or-snugger .fut-or-pips small { display: none; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
+.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1 / 3; }
+.missionDetailsTitle.fut-or-titled > .missionNameText { grid-column: 1; grid-row: 1; }
+.missionDetailsTitle.fut-or-titled > .missionNameEdit { grid-column: 2; grid-row: 1; justify-self: start; }
+.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 3; grid-row: 1 / span 2; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionNameText { white-space: normal; overflow-wrap: anywhere; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; margin: 0; white-space: nowrap; }
 .fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
 .fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
@@ -30129,7 +30139,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
-.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 192px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
+.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
 .fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
 .fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
 .fut-or-worth .fut-or-hour b { grid-column: 1; }
@@ -30137,7 +30147,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-worth .fut-or-of { grid-column: 1 / -1; }
 .fut-or-worth .fut-or-go { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin-left: 10px; }
 .anomalyMission .fut-or-worth { width: 212px; }
-.anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
+#orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
 .fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
@@ -30524,20 +30534,6 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     ];
     let rendered = [];
     let board = [];
-    const fitTitles = () => {
-      const titles = Array.from(doc.querySelectorAll(".missionDetailsTitle.fut-or-titled"));
-      const over = (x) => Array.from(x.querySelectorAll(".missionNameText, .missionDetailsSubtitle")).some((e) => e.scrollWidth > e.clientWidth);
-      for (const x of titles) x.classList.remove("fut-or-snug", "fut-or-snugger");
-      const wide = titles.filter(over);
-      for (const x of wide) x.classList.add("fut-or-snug");
-      const still = wide.filter(over);
-      for (const x of still) x.classList.add("fut-or-snugger");
-    };
-    let refit = 0;
-    doc.defaultView?.addEventListener("resize", () => {
-      clearTimeout(refit);
-      refit = doc.defaultView.setTimeout(fitTitles, 200);
-    });
     const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
@@ -30763,7 +30759,6 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
-      if (!kind.scanner) fitTitles();
       if (fresh) store.set(OFFERS_KEY, offers);
       scored.sort(byRank);
       for (const { card } of scored) card.parentElement?.append(card);

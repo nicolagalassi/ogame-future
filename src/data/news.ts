@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.15',
+    date: '2026-12-23',
+    items: [['fix', {
+      it: 'Orion, missioni in corso: rarità e cartellino hanno le stesse scritte su tutte le card, e la matita torna accanto al nome.',
+      en: 'Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.',
+      fr: 'Orion, missions en cours : la rareté et l\'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.',
+      de: 'Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen.',
+    }]],
+  },
+  {
     version: '1.35.14',
     date: '2026-12-23',
     items: [['fix', {
