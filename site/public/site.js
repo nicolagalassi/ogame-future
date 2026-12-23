@@ -244,7 +244,7 @@ for (const film of document.querySelectorAll('.film')) {
     video.muted = true;
     video.setAttribute('aria-hidden', 'true');
     video.tabIndex = -1;
-    video.src = `/film/${film.id.slice(5)}-${wide.matches ? 'pc' : 'phone'}.mp4`;
+    video.src = wide.matches ? film.dataset.pc : film.dataset.phone;
     video.addEventListener('playing', () => { video.classList.add('is-on'); face(); run(); });
     video.addEventListener('pause', face);
     shot.insertBefore(video, toggle);
