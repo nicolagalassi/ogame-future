@@ -67,14 +67,17 @@ export const SCENES = [
   },
   {
     id: 'targets',
-    guide: 'board',
+    guide: 'targets',
     tour: false,
+    heading: { en: 'The list', it: 'La lista' },
     title: 'marks.title',
     url: '/game/index.php?page=ingame&component=overview',
     // The dock's second card (Targets) opens the side bar; Future remembers it open, so it is closed after the shot.
     before: CLOSE_SIDE,
-    open: ['#fut-dock section.card + section.card button.head'],
-    blur: ['win:fut-side .pname', 'win:fut-side .rank', 'win:fut-side .where2'],
+    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .chip@1'],
+    // The round on, as in the film beside it.
+    prep: "(() => { const r = document.getElementById('fut-side').shadowRoot.querySelector('.round .sw'); if (!r.checked) r.click(); return new Promise((r) => setTimeout(r, 500)); })()",
+    blur: ['win:fut-side .pname', 'win:fut-side .where2'],
     clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .ps' },
     extra: [
       { at: 'win:fut-side .chips', title: 'marks.title', text: ['bar.targetsHint'] },
@@ -125,7 +128,7 @@ export const SCENES = [
     tour: false,
     title: 'dash.tab.scrap',
     url: '/game/index.php?page=ingame&component=overview',
-    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="scrap"]'],
+    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="scrap"]', 'win:fut-dashboard .scrap-group@3 button'],
     clip: { at: 'win:fut-dashboard .panel' },
     extra: [
       { at: 'win:fut-dashboard .scrap-group@0', title: 'dash.scrapFrom', text: ['dash.scrapIntro'] },
@@ -292,9 +295,9 @@ export const SCENES = [
     ready: '.fut-or-box',
     // Future redraws Orion on page changes: an empty comment in the results is one, and changes nothing else.
     nudge: "document.querySelector('#scannerResultHolder')?.append(document.createComment(''))",
-    clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-top', pad: 12 },
+    clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-card@1', pad: 12 },
     extra: [
-      { at: '.fut-or-box .fut-or-sw', title: 'orion.kHeld', text: ['orion.toggleHint'] },
+      { at: '.fut-or-board-btn', title: 'orion.board', text: ['orion.boardHint'] },
       { at: '.fut-or-sort', title: 'orion.sortLabel', text: ['orion.sortHint'] },
     ],
   },
@@ -319,7 +322,7 @@ export const SCENES = [
     url: '/game/index.php?page=ingame&component=galaxy',
     ready: '.fut-g-name',
     prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => { if (!r.querySelector('.cellPlayerName')?.textContent.includes('Dalinar')) r.classList.add('fut-shot-other'); })",
-    blur: '#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellAlliance, .fut-g-name, .fut-g-rank, .honorRank)',
+    blur: '#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellAlliance, .fut-g-name, .fut-g-rank, .honorRank), #galaxy_input, #system_input',
     // The flag shows on the row under the pointer: the first other player's row, on its position number.
     hover: '#galaxyContent .ctContentRow:has(.fut-g-name) > .galaxyCell',
     clip: { at: '#galaxyContent', top: '#galaxyHeader', pad: 8 },
@@ -334,15 +337,17 @@ export const SCENES = [
   },
   {
     id: 'sheet',
-    guide: 'galaxy',
+    guide: 'targets',
     tour: false,
     title: 'marks.openSheet',
     url: '/game/index.php?page=ingame&component=overview',
-    // A flagged player's sheet, from the targets side bar: name, ranks, coordinates and planet names blurred.
+    // A flagged player's sheet, from the targets side bar: name, ranks and coordinates blurred.
     before: CLOSE_SIDE,
     open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
-    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .pn', 'win:fut-side .where2'],
-    clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .pl' },
+    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .where2'],
+    // Without the empty room a tall window leaves under the planets.
+    prep: "document.getElementById('fut-side').shadowRoot.querySelector('.scroll').style.flex = '0 0 auto'",
+    clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .actions', pad: 0 },
     extra: [
       { at: 'win:fut-side .sum', title: 'galaxy.score.fleet', text: ['galaxy.splitHint'] },
       { at: 'win:fut-side .fold', title: 'marks.points', text: [] },
@@ -377,4 +382,61 @@ export const SCENES = [
       5: { at: 'win:fut-settings-window .item[data-section="guide"]' },
     },
   },
+  {
+    id: 'sync',
+    guide: 'settings',
+    tour: false,
+    title: 'settings.section.sync',
+    // Before any code exists: a code opens the player's data, it never belongs in a photo. Neither button is pressed.
+    url: '/game/index.php?page=ingame&component=overview',
+    open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="sync"]'],
+    check: "!/[A-Z0-9]{4}-[A-Z0-9]{4}/.test(document.getElementById('fut-settings-window').shadowRoot.querySelector('.page').textContent)",
+    clip: { at: 'win:fut-settings-window .panel' },
+    extra: [
+      { at: 'win:fut-settings-window .page .row:has(.fut-sync-code) ~ .row:not(:has(input, [role="switch"]))', title: 'dsync.create', text: ['dsync.createHint', 'dsync.codeHint'] },
+      { at: 'win:fut-settings-window .page .row:has(.fut-sync-code)', title: 'dsync.join', text: ['dsync.joinHint'] },
+    ],
+  },
+];
+
+/**
+ * The home page's screenshots, same rules: public/img/<img>.webp at the window's own size and <img>-m.webp, the part
+ * a phone shows (`phone`: x, y, width, height in the shot). `h`: only the top of the clip. Sizes go to home.json.
+ * The journal is not here: the dev account has no expeditions, so its photo stays the one of a real month.
+ */
+const DASHBOARD = '.fut-toolbar > button.fut-cell@0';
+const OVERVIEW = '/game/index.php?page=ingame&component=overview';
+const theme = (img, n) => ({
+  id: `home-${img}`,
+  img,
+  url: OVERVIEW,
+  open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="look"]', `win:fut-settings-window .theme@${n}`, 'win:fut-settings-window .close:not(.help)', DASHBOARD],
+  clip: { at: 'win:fut-dashboard .panel', h: 515 },
+  phone: [0, 0, 395, 258],
+});
+export const HOME = [
+  { id: 'home-dashboard', img: 'dashboard', url: OVERVIEW, open: [DASHBOARD], clip: { at: 'win:fut-dashboard .panel' }, phone: [0, 40, 386, 260] },
+  { id: 'home-menu', img: 'menu', url: OVERVIEW, clip: { at: '#rechts' } },
+  { id: 'home-planner', img: 'planner', url: OVERVIEW, open: ['.fut-toolbar > button.fut-cell@1'], clip: { at: 'win:fut-planner .panel' }, phone: [0, 0, 420, 240] },
+  { id: 'home-scrap', img: 'scrap', url: OVERVIEW, open: [DASHBOARD, 'win:fut-dashboard [data-tab="scrap"]', 'win:fut-dashboard .scrap-group@3 button'], clip: { at: 'win:fut-dashboard .panel' }, phone: [0, 40, 440, 380] },
+  { id: 'home-fleet', img: 'fleet', url: '/game/index.php?page=ingame&component=fleetdispatch', clip: { at: '#inhalt', top: '#inhalt > .fleetStatus', bottom: '.fut-freserves', pad: 12 }, phone: [0, 0, 420, 300] },
+  { id: 'home-reserve-settings', img: 'reserve-settings', url: OVERVIEW, open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="bodies"]'], clip: { at: 'win:fut-settings-window .panel' }, phone: [200, 0, 440, 293] },
+  { id: 'home-orion', img: 'orion', url: '/game/index.php?page=ingame&component=orion&tab=scanner', ready: '.fut-or-box', clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-card@1', pad: 12 }, phone: [0, 0, 440, 330] },
+  {
+    id: 'home-galaxy',
+    img: 'galaxy',
+    url: '/game/index.php?page=ingame&component=galaxy',
+    ready: '.fut-g-name',
+    before: CLOSE_SIDE,
+    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
+    prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => r.classList.add('fut-shot-other'))",
+    blur: ['#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellPlayerName, .cellAlliance)', 'win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .coords', '#galaxy_input', '#system_input'],
+    clip: { union: ['win:fut-side .side', '#galaxyContent'], h: 860 },
+    phone: [0, 0, 388, 268],
+    after: CLOSE_SIDE,
+  },
+  theme('theme-plancia', 0),
+  theme('theme-rame', 1),
+  theme('theme-nebula', 2),
+  theme('theme-neon', 3),
 ];

@@ -26,6 +26,7 @@
 //   Options: --tab <substring> picks the tab by URL instead of the first game tab.
 //   Env: FUTDEV_CDP_PORT (9223), FUTDEV_PROFILE (~/.cache/future-dev-chrome), FUTDEV_CHROME (binary),
 //        FUTDEV_SCRIPT (another userscript to run instead of dist/future.user.js).
+//        FUTDEV_HEADLESS=1: no window (films with the screen locked or off; the login is the profile's).
 //   Port and profile differ from PrOGect's harness (9222), so both dev browsers can run side by side.
 //
 // How the script runs (differences from Tampermonkey are deliberate and listed here)
@@ -304,6 +305,9 @@ async function ensureChrome() {
     `--user-data-dir=${PROFILE}`,
     `--remote-debugging-port=${CDP_PORT}`,
     '--no-first-run', '--no-default-browser-check',
+    // Drawn also under other windows or on another desktop: site/film.mjs films a page nobody is looking at.
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
+    ...(process.env.FUTDEV_HEADLESS ? ['--headless=new', '--window-size=1850,1000'] : process.platform === 'linux' ? ['--ozone-platform=x11'] : []),
     START_URL,
   ], { detached: true, stdio: 'ignore' }).unref();
   for (let i = 0; i < 60; i++) {
