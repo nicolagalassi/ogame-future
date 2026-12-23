@@ -24,14 +24,13 @@ const TTL = 3_600_000;
 
 /** `allowEmpty`: a list with no player is an answer (a universe without lifeforms), not a failure. */
 export function parseHighscoreXml(xml: string, now: number, allowEmpty = false): UniverseRanks | null {
-  const doc = new DOMParser().parseFromString(xml, 'text/html');
-  const root = doc.querySelector('highscore');
-  if (!root) return null;
+  if (!/<highscore[\s>]/.test(xml)) return null;
   const ranks: UniverseRanks['ranks'] = {};
-  for (const p of root.querySelectorAll('player')) {
-    const id = p.getAttribute('id');
-    const rank = Number(p.getAttribute('position'));
-    const points = Number(p.getAttribute('score'));
+  // A flat list of thousands of <player …/>: read as text, a page's worth of elements is never built.
+  for (const [tag] of xml.matchAll(/<player\s[^>]*>/g)) {
+    const id = /\sid="([^"]*)"/.exec(tag)?.[1];
+    const rank = Number(/\sposition="([^"]*)"/.exec(tag)?.[1]);
+    const points = Number(/\sscore="([^"]*)"/.exec(tag)?.[1]);
     if (id && rank > 0) ranks[id] = [rank, Number.isFinite(points) ? Math.floor(points) : 0];
   }
   return Object.keys(ranks).length || allowEmpty ? { at: now, ranks } : null;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.12
+// @version      1.35.13
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -29,6 +29,34 @@
 
 "use strict";
 (() => {
+  // src/core/when.ts
+  function onceLaidOut(el4, run) {
+    const Observer = el4.ownerDocument.defaultView?.ResizeObserver;
+    if (!Observer) return run();
+    const once = new Observer(() => {
+      once.disconnect();
+      run();
+    });
+    once.observe(el4);
+  }
+  function whenQuiet(doc, run) {
+    const view2 = doc.defaultView;
+    if (view2?.requestIdleCallback) view2.requestIdleCallback(() => run(), { timeout: 2e3 });
+    else run();
+  }
+  var STRETCH = 20;
+  function pacer(view2, stretch = STRETCH) {
+    let since = view2.performance.now();
+    return async () => {
+      if (view2.performance.now() - since < stretch) return;
+      const scheduler = view2.scheduler;
+      await (scheduler?.yield ? scheduler.yield() : new Promise((done) => {
+        view2.setTimeout(done, 0);
+      }));
+      since = view2.performance.now();
+    };
+  }
+
   // src/data/tech-table.ts
   var TECH_TABLE = {
     1: [60, 15, 0, 1.5, 0, 2, 0, 2],
@@ -354,6 +382,401 @@
   function researchNetwork(here, others, irn, need = 1) {
     const linked = others.filter((l) => l >= need && l > 0).sort((a, b) => b - a).slice(0, Math.max(0, irn));
     return { total: here + linked.reduce((a, b) => a + b, 0), linked, hereOk: here >= need };
+  }
+
+  // src/engines/expeditions.ts
+  var JOURNAL_KEY = "exp.journal";
+  var DAY = 864e5;
+  var KEEP_MS = 550 * DAY;
+  var MAX_ENTRIES = 25e3;
+  var ZERO = () => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0 });
+  function record(journal, messages) {
+    let added = 0;
+    let next = journal;
+    for (const { id, ...entry } of messages) {
+      if (next[id]) continue;
+      if (next === journal) next = { ...journal };
+      next[id] = entry;
+      added++;
+    }
+    return { journal: next, added };
+  }
+  function recordDebris(journal, id, at, res, coords) {
+    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
+    const entry = {
+      kind: "expedition",
+      at,
+      result: "unknown",
+      size: -1,
+      depletion: 0,
+      res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
+      ships: {},
+      lost: {},
+      item: null,
+      lfXp: 0,
+      lifeform: 0,
+      artefacts: 0,
+      coords,
+      debris: true
+    };
+    return { journal: { ...journal, [id]: entry }, added: 1 };
+  }
+  function recordCombat(journal, id, at, lost, coords) {
+    if (journal[id] || !Object.keys(lost).length) return { journal, added: 0 };
+    const entry = {
+      kind: "expedition",
+      at,
+      result: "unknown",
+      size: -1,
+      depletion: 0,
+      res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 },
+      ships: {},
+      lost,
+      item: null,
+      lfXp: 0,
+      lifeform: 0,
+      artefacts: 0,
+      coords,
+      combat: true
+    };
+    return { journal: { ...journal, [id]: entry }, added: 1 };
+  }
+  var PROBE = 210;
+  function recordRaid(journal, id, at, loot, lost, coords) {
+    const res = { metal: Math.max(0, loot.metal), crystal: Math.max(0, loot.crystal), deuterium: Math.max(0, loot.deuterium) };
+    const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
+    if (journal[id] || onlyProbes) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
+  }
+  function recordSuffered(journal, id, at, loot, lost, coords) {
+    const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
+    if (journal[id] || !Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
+  }
+  var raidShare = (e) => e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1;
+  function raidRes(e) {
+    const k = raidShare(e);
+    return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
+  }
+  function setRaidShare(journal, id, pct, at) {
+    const e = journal[id];
+    if (!e || e.kind !== "raid" || e.suffered || !Number.isFinite(pct)) return journal;
+    return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
+  }
+  function recordHarvest(journal, id, at, res, coords) {
+    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: { ...raidEntry(at, res, {}, coords), debris: true } }, added: 1 };
+  }
+  var raidEntry = (at, res, lost, coords) => ({
+    kind: "raid",
+    at,
+    result: "unknown",
+    size: -1,
+    depletion: 0,
+    res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
+    ships: {},
+    lost,
+    item: null,
+    lfXp: 0,
+    lifeform: 0,
+    artefacts: 0,
+    coords
+  });
+  function trim(journal, now) {
+    const entries = Object.entries(journal).filter(([, e]) => e.at > now - KEEP_MS);
+    if (entries.length > MAX_ENTRIES) entries.sort((a, b) => b[1].at - a[1].at).splice(MAX_ENTRIES);
+    return entries.length === Object.keys(journal).length ? journal : Object.fromEntries(entries);
+  }
+  function unitsValue(units3) {
+    const out = ZERO();
+    for (const [id, n] of Object.entries(units3)) {
+      const c = rawCost(Number(id), 1);
+      out.metal += c.metal * n;
+      out.crystal += c.crystal * n;
+      out.deuterium += c.deuterium * n;
+    }
+    return out;
+  }
+  var msu = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+  function periodStats(entries) {
+    const s = {
+      count: 0,
+      discoveries: 0,
+      outcomes: {},
+      res: ZERO(),
+      shipsFound: {},
+      shipsValue: ZERO(),
+      lost: {},
+      lostValue: ZERO(),
+      lfXp: 0,
+      artefacts: 0,
+      items: [],
+      sizes: [0, 0, 0],
+      debris: 0,
+      netMsu: 0
+    };
+    for (const e of entries) {
+      if (e.kind === "raid") continue;
+      const n = e.summary ? e.summary.count : 1;
+      if (e.kind === "discovery") s.discoveries += n;
+      else if (!e.combat && !e.debris) s.count += n;
+      if (e.summary) for (const [k, v] of Object.entries(e.summary.outcomes)) s.outcomes[k] = (s.outcomes[k] ?? 0) + (v ?? 0);
+      else if (!e.combat && !e.debris) s.outcomes[e.result] = (s.outcomes[e.result] ?? 0) + 1;
+      const res = !e.summary && e.result === "ship" ? { metal: 0, crystal: 0, deuterium: 0 } : e.res;
+      s.res.metal += res.metal;
+      s.res.crystal += res.crystal;
+      s.res.deuterium += res.deuterium;
+      s.res.darkMatter += e.res.darkMatter;
+      if (e.debris) s.debris += msu(e.res);
+      for (const [id, n2] of Object.entries(e.ships)) s.shipsFound[Number(id)] = (s.shipsFound[Number(id)] ?? 0) + n2;
+      for (const [id, n2] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n2;
+      s.lfXp += e.lfXp;
+      s.artefacts += e.artefacts;
+      if (e.item) s.items.push(e.item);
+      if (e.size >= 0 && e.size <= 2) s.sizes[e.size]++;
+    }
+    s.shipsValue = unitsValue(s.shipsFound);
+    s.lostValue = unitsValue(s.lost);
+    s.netMsu = msu(s.res) + msu(s.shipsValue) - msu(s.lostValue);
+    return s;
+  }
+  var UNSIZED = /* @__PURE__ */ new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
+  var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
+  function breakdown(entries) {
+    var _a, _b;
+    const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
+    const items = /* @__PURE__ */ new Map();
+    for (const e of entries) {
+      if (e.kind !== "expedition" || e.combat || e.debris) continue;
+      if (e.summary) {
+        b.unsized += e.summary.count;
+        continue;
+      }
+      if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
+      if (UNSIZED.has(e.result)) {
+        b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
+        continue;
+      }
+      const r = (_a = b.outcomes)[_b = e.result] ?? (_a[_b] = row());
+      const kind = e.result === "resource" ? ["metal", "crystal", "deuterium"].reduce((a, k) => e.res[k] > e.res[a] ? k : a) : null;
+      const value = kind ? e.res[kind] : e.result === "darkmatter" ? e.res.darkMatter : e.result === "ship" ? msu(unitsValue(e.ships)) : 0;
+      const size = e.size;
+      if (size !== 0 && size !== 1 && size !== 2) {
+        r.unsized++;
+        if (kind) b.res[kind].unsized++;
+        b.unsized++;
+        continue;
+      }
+      r.n[size]++;
+      if (!kind) r.value[size] += value;
+      else {
+        b.res[kind].n[size]++;
+        b.res[kind].value[size] += value;
+      }
+    }
+    b.items = [...items.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    return b;
+  }
+  function dayStart(at) {
+    const d = new Date(at);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+  function periodRange(period, now) {
+    const today = dayStart(now);
+    switch (period) {
+      case "today":
+        return [today, Infinity];
+      case "yesterday":
+        return [dayStart(today - 1), today];
+      case "week":
+        return [dayStart(today - 6 * DAY), Infinity];
+      case "month":
+        return [dayStart(today - 29 * DAY), Infinity];
+      default:
+        return [0, Infinity];
+    }
+  }
+  function entriesIn(journal, [from, to]) {
+    return Object.values(journal).filter((e) => e.at >= from && e.at < to).sort((a, b) => b.at - a.at);
+  }
+  function byDay(entries, limit = 14) {
+    const days2 = /* @__PURE__ */ new Map();
+    for (const e of entries) {
+      if (e.kind === "raid") continue;
+      const key2 = dayStart(e.at);
+      const list = days2.get(key2) ?? [];
+      list.push(e);
+      days2.set(key2, list);
+    }
+    return [...days2.entries()].sort((a, b) => b[0] - a[0]).slice(0, limit).map(([day, list]) => ({ day, stats: periodStats(list) }));
+  }
+  function hourSeries(entries, day) {
+    const lists = Array.from({ length: 24 }, () => []);
+    for (const e of entries) {
+      if (e.kind === "raid" || dayStart(e.at) !== day) continue;
+      lists[new Date(e.at).getHours()].push(e);
+    }
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
+  }
+  function daySeries(entries, last2, n) {
+    const starts = [];
+    let d = dayStart(last2);
+    for (let i = 0; i < n; i++) {
+      starts.unshift(d);
+      d = dayStart(d - 1);
+    }
+    const lists = new Map(starts.map((s) => [s, []]));
+    for (const e of entries) if (e.kind !== "raid") lists.get(dayStart(e.at))?.push(e);
+    return starts.map((start2) => ({ start: start2, stats: periodStats(lists.get(start2)) }));
+  }
+  function raidHours(entries, day) {
+    const lists = Array.from({ length: 24 }, () => []);
+    for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
+  }
+  function raidDays(entries, last2, n) {
+    const starts = [];
+    for (let i = 0, d = dayStart(last2); i < n; i++, d = dayStart(d - 1)) starts.unshift(d);
+    const lists = new Map(starts.map((s) => [s, []]));
+    for (const e of entries) if (e.kind === "raid") lists.get(dayStart(e.at))?.push(e);
+    return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
+  }
+  function raidTargets(entries) {
+    const by = /* @__PURE__ */ new Map();
+    for (const e of entries) {
+      if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
+      const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
+      t.count++;
+      t.msu += msu(raidRes(e));
+      by.set(e.coords, t);
+    }
+    return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
+  }
+  function netRes(s) {
+    const of = (k) => s.res[k] + s.shipsValue[k] - s.lostValue[k];
+    return { metal: of("metal"), crystal: of("crystal"), deuterium: of("deuterium") };
+  }
+  function valueMix(s) {
+    return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
+  }
+  var SOURCES = ["expedition", "raid", "orion"];
+  function sumSources(list, orion) {
+    const exp = periodStats(list.filter((e) => e.kind === "expedition"));
+    const raid = raidStats(list);
+    const o = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+    for (const v of orion) {
+      o.msu += v.msu;
+      for (const k of RES3) o.res[k] += v.res[k];
+    }
+    const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
+    return {
+      expedition: { msu: exp.netMsu, res: netRes(exp) },
+      raid: { msu: raid.netMsu, res: raidNet },
+      orion: o,
+      artefacts: periodStats(list.filter((e) => e.kind === "discovery")).artefacts,
+      count: exp.count
+    };
+  }
+  var RES3 = ["metal", "crystal", "deuterium"];
+  function sourceTotals(entries, orion, [from, to]) {
+    const inside = (x) => x.at >= from && x.at < to;
+    return sumSources(entries.filter(inside), orion.filter(inside));
+  }
+  function addSources(t, sources) {
+    const out = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+    for (const s of sources) {
+      out.msu += t[s].msu;
+      for (const k of RES3) out.res[k] += t[s].res[k];
+    }
+    return out;
+  }
+  function dayTotals(entries, orion, [from, to]) {
+    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
+    const byDay2 = /* @__PURE__ */ new Map();
+    const at = (t) => {
+      const key2 = dayStart(t);
+      let d = byDay2.get(key2);
+      if (!d) byDay2.set(key2, d = { list: [], orion: [] });
+      return d;
+    };
+    for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
+    for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion.push(o);
+    const sum = blank2(0);
+    const days2 = [...byDay2.entries()].sort((a, b) => b[0] - a[0]).map(([day, d]) => {
+      const t = sumSources(d.list, d.orion);
+      const all2 = addSources(t, SOURCES);
+      const row3 = { day, expedition: t.expedition.msu, raid: t.raid.msu, orion: t.orion.msu, artefacts: t.artefacts, total: all2.msu, res: all2.res };
+      for (const k of ["expedition", "raid", "orion", "artefacts", "total"]) sum[k] += row3[k];
+      for (const k of RES3) sum.res[k] += row3.res[k];
+      return row3;
+    });
+    return { days: days2, sum };
+  }
+  function raidStats(entries) {
+    const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
+    for (const e of entries) {
+      if (e.kind !== "raid") continue;
+      if (e.suffered) {
+        s.suffered++;
+        for (const k of RES3) s.taken[k] -= e.res[k];
+        s.sufferedLost += msu(unitsValue(e.lost));
+      } else {
+        if (!e.debris) s.count += e.summary?.count ?? 1;
+        const got = raidRes(e);
+        for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
+      }
+      for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
+    }
+    s.lostValue = unitsValue(s.lost);
+    s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
+    return s;
+  }
+
+  // src/data/recent-journal.ts
+  var RECENT_KEY = "exp.recent";
+  var DAY2 = 864e5;
+  var isJournal = (key2) => key2.startsWith("future:") && key2.endsWith(`:${JOURNAL_KEY}`);
+  var besideJournal = (key2) => key2.slice(0, -JOURNAL_KEY.length) + RECENT_KEY;
+  function recentOf(journal, now) {
+    const from = dayStart(now - 3 * DAY2);
+    return { from, list: Object.values(journal).filter((e) => e.at >= from) };
+  }
+  function keepRecent(kv, now = Date.now) {
+    return {
+      get: (key2, fallback) => kv.get(key2, fallback),
+      keys: () => kv.keys(),
+      set(key2, value) {
+        kv.set(key2, value);
+        if (!isJournal(key2)) return;
+        if (value && typeof value === "object") kv.set(besideJournal(key2), recentOf(value, now()));
+        else kv.delete(besideJournal(key2));
+      },
+      delete(key2) {
+        kv.delete(key2);
+        if (isJournal(key2)) kv.delete(besideJournal(key2));
+      }
+    };
+  }
+  function recentEntries(store, now) {
+    const kept = store.get(RECENT_KEY, null);
+    if (kept && kept.from <= periodRange("yesterday", now)[0]) return kept.list;
+    return refreshRecent(store, now).list;
+  }
+  function refreshRecent(store, now) {
+    const fresh = recentOf(store.get(JOURNAL_KEY, {}), now);
+    store.set(RECENT_KEY, fresh);
+    return fresh;
+  }
+  function checkRecent(store, session, now) {
+    const mark2 = `${store.namespace}:${RECENT_KEY}`;
+    if (session.getItem(mark2)) return false;
+    session.setItem(mark2, "1");
+    const [from] = periodRange("yesterday", now);
+    const inUse = (list) => JSON.stringify(list.filter((e) => e.at >= from));
+    const before = inUse(recentEntries(store, now));
+    return inUse(refreshRecent(store, now).list) !== before;
   }
 
   // src/core/guard.ts
@@ -724,16 +1147,16 @@
     const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
     for (const body of d.bodies) {
       for (const s of Array.isArray(body?.samples) ? body.samples : []) {
-        const minute = Number(s?.minute);
-        if (!Number.isInteger(minute) || minute < 0 || minute >= 1440) continue;
-        const key2 = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute}|${String(s.activityMinutes)}`;
+        const minute2 = Number(s?.minute);
+        if (!Number.isInteger(minute2) || minute2 < 0 || minute2 >= 1440) continue;
+        const key2 = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute2}|${String(s.activityMinutes)}`;
         if (seen2.has(key2)) continue;
         seen2.add(key2);
-        const hour = Math.floor(minute / 60);
+        const hour = Math.floor(minute2 / 60);
         hours[hour].seen++;
         const ago = s.activityMinutes === null || s.activityMinutes === void 0 ? NaN : Number(s.activityMinutes);
         if (!(ago >= 0 && ago < 60)) continue;
-        const at = Math.floor(((minute - (ago < 15 ? 0 : ago)) % 1440 + 1440) % 1440 / 60);
+        const at = Math.floor(((minute2 - (ago < 15 ? 0 : ago)) % 1440 + 1440) % 1440 / 60);
         hours[at].active++;
         if (at !== hour) hours[at].seen++;
       }
@@ -1069,7 +1492,7 @@
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:") || key2.startsWith("future:sync.dirty:");
-  var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
+  var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
     const data = {};
     for (const key2 of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k) && !deviceOnly(k)).sort()) data[key2] = kv.get(key2, null);
@@ -1520,356 +1943,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       view2.visualViewport?.removeEventListener("resize", hide);
       view2.visualViewport?.removeEventListener("scroll", hide);
     };
-  }
-
-  // src/engines/expeditions.ts
-  var JOURNAL_KEY = "exp.journal";
-  var DAY = 864e5;
-  var KEEP_MS = 550 * DAY;
-  var MAX_ENTRIES = 25e3;
-  var ZERO = () => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0 });
-  function record(journal, messages) {
-    let added = 0;
-    let next = journal;
-    for (const { id, ...entry } of messages) {
-      if (next[id]) continue;
-      if (next === journal) next = { ...journal };
-      next[id] = entry;
-      added++;
-    }
-    return { journal: next, added };
-  }
-  function recordDebris(journal, id, at, res, coords) {
-    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
-    const entry = {
-      kind: "expedition",
-      at,
-      result: "unknown",
-      size: -1,
-      depletion: 0,
-      res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
-      ships: {},
-      lost: {},
-      item: null,
-      lfXp: 0,
-      lifeform: 0,
-      artefacts: 0,
-      coords,
-      debris: true
-    };
-    return { journal: { ...journal, [id]: entry }, added: 1 };
-  }
-  function recordCombat(journal, id, at, lost, coords) {
-    if (journal[id] || !Object.keys(lost).length) return { journal, added: 0 };
-    const entry = {
-      kind: "expedition",
-      at,
-      result: "unknown",
-      size: -1,
-      depletion: 0,
-      res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 },
-      ships: {},
-      lost,
-      item: null,
-      lfXp: 0,
-      lifeform: 0,
-      artefacts: 0,
-      coords,
-      combat: true
-    };
-    return { journal: { ...journal, [id]: entry }, added: 1 };
-  }
-  var PROBE = 210;
-  function recordRaid(journal, id, at, loot, lost, coords) {
-    const res = { metal: Math.max(0, loot.metal), crystal: Math.max(0, loot.crystal), deuterium: Math.max(0, loot.deuterium) };
-    const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
-    if (journal[id] || onlyProbes) return { journal, added: 0 };
-    return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
-  }
-  function recordSuffered(journal, id, at, loot, lost, coords) {
-    const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
-    if (journal[id] || !Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0) return { journal, added: 0 };
-    return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
-  }
-  var raidShare = (e) => e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1;
-  function raidRes(e) {
-    const k = raidShare(e);
-    return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
-  }
-  function setRaidShare(journal, id, pct, at) {
-    const e = journal[id];
-    if (!e || e.kind !== "raid" || e.suffered || !Number.isFinite(pct)) return journal;
-    return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
-  }
-  function recordHarvest(journal, id, at, res, coords) {
-    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
-    return { journal: { ...journal, [id]: { ...raidEntry(at, res, {}, coords), debris: true } }, added: 1 };
-  }
-  var raidEntry = (at, res, lost, coords) => ({
-    kind: "raid",
-    at,
-    result: "unknown",
-    size: -1,
-    depletion: 0,
-    res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
-    ships: {},
-    lost,
-    item: null,
-    lfXp: 0,
-    lifeform: 0,
-    artefacts: 0,
-    coords
-  });
-  function trim(journal, now) {
-    const entries = Object.entries(journal).filter(([, e]) => e.at > now - KEEP_MS);
-    if (entries.length > MAX_ENTRIES) entries.sort((a, b) => b[1].at - a[1].at).splice(MAX_ENTRIES);
-    return entries.length === Object.keys(journal).length ? journal : Object.fromEntries(entries);
-  }
-  function unitsValue(units3) {
-    const out = ZERO();
-    for (const [id, n] of Object.entries(units3)) {
-      const c = rawCost(Number(id), 1);
-      out.metal += c.metal * n;
-      out.crystal += c.crystal * n;
-      out.deuterium += c.deuterium * n;
-    }
-    return out;
-  }
-  var msu = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-  function periodStats(entries) {
-    const s = {
-      count: 0,
-      discoveries: 0,
-      outcomes: {},
-      res: ZERO(),
-      shipsFound: {},
-      shipsValue: ZERO(),
-      lost: {},
-      lostValue: ZERO(),
-      lfXp: 0,
-      artefacts: 0,
-      items: [],
-      sizes: [0, 0, 0],
-      debris: 0,
-      netMsu: 0
-    };
-    for (const e of entries) {
-      if (e.kind === "raid") continue;
-      const n = e.summary ? e.summary.count : 1;
-      if (e.kind === "discovery") s.discoveries += n;
-      else if (!e.combat && !e.debris) s.count += n;
-      if (e.summary) for (const [k, v] of Object.entries(e.summary.outcomes)) s.outcomes[k] = (s.outcomes[k] ?? 0) + (v ?? 0);
-      else if (!e.combat && !e.debris) s.outcomes[e.result] = (s.outcomes[e.result] ?? 0) + 1;
-      const res = !e.summary && e.result === "ship" ? { metal: 0, crystal: 0, deuterium: 0 } : e.res;
-      s.res.metal += res.metal;
-      s.res.crystal += res.crystal;
-      s.res.deuterium += res.deuterium;
-      s.res.darkMatter += e.res.darkMatter;
-      if (e.debris) s.debris += msu(e.res);
-      for (const [id, n2] of Object.entries(e.ships)) s.shipsFound[Number(id)] = (s.shipsFound[Number(id)] ?? 0) + n2;
-      for (const [id, n2] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n2;
-      s.lfXp += e.lfXp;
-      s.artefacts += e.artefacts;
-      if (e.item) s.items.push(e.item);
-      if (e.size >= 0 && e.size <= 2) s.sizes[e.size]++;
-    }
-    s.shipsValue = unitsValue(s.shipsFound);
-    s.lostValue = unitsValue(s.lost);
-    s.netMsu = msu(s.res) + msu(s.shipsValue) - msu(s.lostValue);
-    return s;
-  }
-  var UNSIZED = /* @__PURE__ */ new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
-  var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
-  function breakdown(entries) {
-    var _a, _b;
-    const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
-    const items = /* @__PURE__ */ new Map();
-    for (const e of entries) {
-      if (e.kind !== "expedition" || e.combat || e.debris) continue;
-      if (e.summary) {
-        b.unsized += e.summary.count;
-        continue;
-      }
-      if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
-      if (UNSIZED.has(e.result)) {
-        b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
-        continue;
-      }
-      const r = (_a = b.outcomes)[_b = e.result] ?? (_a[_b] = row());
-      const kind = e.result === "resource" ? ["metal", "crystal", "deuterium"].reduce((a, k) => e.res[k] > e.res[a] ? k : a) : null;
-      const value = kind ? e.res[kind] : e.result === "darkmatter" ? e.res.darkMatter : e.result === "ship" ? msu(unitsValue(e.ships)) : 0;
-      const size = e.size;
-      if (size !== 0 && size !== 1 && size !== 2) {
-        r.unsized++;
-        if (kind) b.res[kind].unsized++;
-        b.unsized++;
-        continue;
-      }
-      r.n[size]++;
-      if (!kind) r.value[size] += value;
-      else {
-        b.res[kind].n[size]++;
-        b.res[kind].value[size] += value;
-      }
-    }
-    b.items = [...items.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
-    return b;
-  }
-  function dayStart(at) {
-    const d = new Date(at);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  }
-  function periodRange(period, now) {
-    const today = dayStart(now);
-    switch (period) {
-      case "today":
-        return [today, Infinity];
-      case "yesterday":
-        return [dayStart(today - 1), today];
-      case "week":
-        return [dayStart(today - 6 * DAY), Infinity];
-      case "month":
-        return [dayStart(today - 29 * DAY), Infinity];
-      default:
-        return [0, Infinity];
-    }
-  }
-  function entriesIn(journal, [from, to]) {
-    return Object.values(journal).filter((e) => e.at >= from && e.at < to).sort((a, b) => b.at - a.at);
-  }
-  function byDay(entries, limit = 14) {
-    const days2 = /* @__PURE__ */ new Map();
-    for (const e of entries) {
-      if (e.kind === "raid") continue;
-      const key2 = dayStart(e.at);
-      const list = days2.get(key2) ?? [];
-      list.push(e);
-      days2.set(key2, list);
-    }
-    return [...days2.entries()].sort((a, b) => b[0] - a[0]).slice(0, limit).map(([day, list]) => ({ day, stats: periodStats(list) }));
-  }
-  function hourSeries(entries, day) {
-    const lists = Array.from({ length: 24 }, () => []);
-    for (const e of entries) {
-      if (e.kind === "raid" || dayStart(e.at) !== day) continue;
-      lists[new Date(e.at).getHours()].push(e);
-    }
-    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
-  }
-  function daySeries(entries, last2, n) {
-    const starts = [];
-    let d = dayStart(last2);
-    for (let i = 0; i < n; i++) {
-      starts.unshift(d);
-      d = dayStart(d - 1);
-    }
-    const lists = new Map(starts.map((s) => [s, []]));
-    for (const e of entries) if (e.kind !== "raid") lists.get(dayStart(e.at))?.push(e);
-    return starts.map((start2) => ({ start: start2, stats: periodStats(lists.get(start2)) }));
-  }
-  function raidHours(entries, day) {
-    const lists = Array.from({ length: 24 }, () => []);
-    for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
-    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
-  }
-  function raidDays(entries, last2, n) {
-    const starts = [];
-    for (let i = 0, d = dayStart(last2); i < n; i++, d = dayStart(d - 1)) starts.unshift(d);
-    const lists = new Map(starts.map((s) => [s, []]));
-    for (const e of entries) if (e.kind === "raid") lists.get(dayStart(e.at))?.push(e);
-    return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
-  }
-  function raidTargets(entries) {
-    const by = /* @__PURE__ */ new Map();
-    for (const e of entries) {
-      if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
-      const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
-      t.count++;
-      t.msu += msu(raidRes(e));
-      by.set(e.coords, t);
-    }
-    return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
-  }
-  function netRes(s) {
-    const of = (k) => s.res[k] + s.shipsValue[k] - s.lostValue[k];
-    return { metal: of("metal"), crystal: of("crystal"), deuterium: of("deuterium") };
-  }
-  function valueMix(s) {
-    return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
-  }
-  var SOURCES = ["expedition", "raid", "orion"];
-  function sumSources(list, orion) {
-    const exp = periodStats(list.filter((e) => e.kind === "expedition"));
-    const raid = raidStats(list);
-    const o = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
-    for (const v of orion) {
-      o.msu += v.msu;
-      for (const k of RES3) o.res[k] += v.res[k];
-    }
-    const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
-    return {
-      expedition: { msu: exp.netMsu, res: netRes(exp) },
-      raid: { msu: raid.netMsu, res: raidNet },
-      orion: o,
-      artefacts: periodStats(list.filter((e) => e.kind === "discovery")).artefacts,
-      count: exp.count
-    };
-  }
-  var RES3 = ["metal", "crystal", "deuterium"];
-  function sourceTotals(entries, orion, [from, to]) {
-    const inside = (x) => x.at >= from && x.at < to;
-    return sumSources(entries.filter(inside), orion.filter(inside));
-  }
-  function addSources(t, sources) {
-    const out = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
-    for (const s of sources) {
-      out.msu += t[s].msu;
-      for (const k of RES3) out.res[k] += t[s].res[k];
-    }
-    return out;
-  }
-  function dayTotals(entries, orion, [from, to]) {
-    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
-    const byDay2 = /* @__PURE__ */ new Map();
-    const at = (t) => {
-      const key2 = dayStart(t);
-      let d = byDay2.get(key2);
-      if (!d) byDay2.set(key2, d = { list: [], orion: [] });
-      return d;
-    };
-    for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
-    for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion.push(o);
-    const sum = blank2(0);
-    const days2 = [...byDay2.entries()].sort((a, b) => b[0] - a[0]).map(([day, d]) => {
-      const t = sumSources(d.list, d.orion);
-      const all2 = addSources(t, SOURCES);
-      const row3 = { day, expedition: t.expedition.msu, raid: t.raid.msu, orion: t.orion.msu, artefacts: t.artefacts, total: all2.msu, res: all2.res };
-      for (const k of ["expedition", "raid", "orion", "artefacts", "total"]) sum[k] += row3[k];
-      for (const k of RES3) sum.res[k] += row3.res[k];
-      return row3;
-    });
-    return { days: days2, sum };
-  }
-  function raidStats(entries) {
-    const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
-    for (const e of entries) {
-      if (e.kind !== "raid") continue;
-      if (e.suffered) {
-        s.suffered++;
-        for (const k of RES3) s.taken[k] -= e.res[k];
-        s.sufferedLost += msu(unitsValue(e.lost));
-      } else {
-        if (!e.debris) s.count += e.summary?.count ?? 1;
-        const got = raidRes(e);
-        for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
-      }
-      for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
-    }
-    s.lostValue = unitsValue(s.lost);
-    s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
-    return s;
   }
 
   // src/engines/history.ts
@@ -2649,6 +2722,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
   var DEVICE_ONLY = /* @__PURE__ */ new Set([
     "errors",
+    "exp.recent",
     "theme",
     "keys.touch",
     "remind.desktop",
@@ -3440,6 +3514,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.35.13",
+      date: "2026-12-23",
+      items: [["better", {
+        it: "Pagine più leggere, soprattutto sul telefono: Future fa meno lavoro a ogni pagina e non la ferma più a lungo mentre si disegna.",
+        en: "Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.",
+        fr: "Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.",
+        de: "Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf."
+      }]]
+    },
+    {
       version: "1.35.12",
       date: "2026-12-22",
       items: [["fix", {
@@ -3919,7 +4003,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
     orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
   };
+  var parsed = /* @__PURE__ */ new WeakMap();
+  function svgOnce(doc, key2, build) {
+    let known = parsed.get(doc);
+    if (!known) parsed.set(doc, known = /* @__PURE__ */ new Map());
+    let svg2 = known.get(key2);
+    if (!svg2) known.set(key2, svg2 = build());
+    return svg2.cloneNode(true);
+  }
   function icon(doc, name, size = 14, cls = "fut-ico") {
+    return svgOnce(doc, `${name} ${size} ${cls}`, () => drawIcon(doc, name, size, cls));
+  }
+  function drawIcon(doc, name, size, cls) {
     const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg2.setAttribute("viewBox", "0 0 24 24");
     svg2.setAttribute("width", String(size));
@@ -10811,11 +10906,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
 
   // src/data/planet-list.ts
   var idFromLink = (a) => {
-    const href = a?.getAttribute("href");
-    if (!href) return null;
-    const cp = new URLSearchParams(href.split("?")[1] ?? "").get("cp");
-    const id = Number(cp?.split("#")[0]);
-    return Number.isFinite(id) && id > 0 ? id : null;
+    const id = Number(/[?&]cp=(\d+)(?=[&#]|$)/.exec(a?.getAttribute("href") ?? "")?.[1]);
+    return id > 0 ? id : null;
   };
   function readPlanetList(doc) {
     return Array.from(doc.querySelectorAll("#planetList .smallplanet")).map((element) => {
@@ -10880,11 +10972,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     if (!link) return null;
     const View = link.ownerDocument.defaultView;
     if (!raw || !View) return null;
-    const parsed = new View.DOMParser().parseFromString(raw, "text/html");
+    const parsed2 = new View.DOMParser().parseFromString(raw, "text/html");
     const base3 = link.ownerDocument.location?.href || "https://localhost/";
     const origin = new URL(base3).origin;
     const links = [];
-    for (const a of Array.from(parsed.querySelectorAll("a"))) {
+    for (const a of Array.from(parsed2.querySelectorAll("a"))) {
       a.remove();
       let url;
       try {
@@ -10896,8 +10988,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       if (url.origin !== origin || !page) continue;
       links.push({ href: url.href, text: a.textContent?.trim() ?? "", page: url.searchParams.get("opengate") ? "jumpgate" : page });
     }
-    parsed.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
-    const facts = (parsed.body.textContent ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
+    parsed2.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    const facts = (parsed2.body.textContent ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
     return { facts, links };
   }
 
@@ -10999,6 +11091,33 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return (visits[key2] ?? 0) >= now ? visits : { ...visits, [key2]: now };
   }
 
+  // src/core/page-watch.ts
+  var watchers = /* @__PURE__ */ new WeakMap();
+  var isText = (n) => n.nodeType === 3;
+  var TICKING = ".OGameClock, .countdown";
+  var elementsChanged = (records2) => records2.some((r) => (![...r.addedNodes].every(isText) || ![...r.removedNodes].every(isText)) && !r.target.matches?.(TICKING));
+  function onPageChange(doc, delay, run) {
+    let set2 = watchers.get(doc);
+    if (!set2) {
+      const all2 = set2 = /* @__PURE__ */ new Set();
+      watchers.set(doc, all2);
+      new MutationObserver((records2) => {
+        if (![...all2].some((w) => !w.queued) || !elementsChanged(records2)) return;
+        for (const w of all2) {
+          if (w.queued) continue;
+          w.queued = true;
+          setTimeout(() => {
+            w.queued = false;
+            if (all2.has(w)) w.run();
+          }, w.delay);
+        }
+      }).observe(doc.body, { childList: true, subtree: true });
+    }
+    const watcher = { delay, run, queued: false };
+    set2.add(watcher);
+    return () => void set2.delete(watcher);
+  }
+
   // src/data/flights.ts
   var FLIGHTS_KEY = "fleet.inFlight";
   var ZERO2 = { metal: 0, crystal: 0, deuterium: 0 };
@@ -11074,15 +11193,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       onRead(list);
     };
     read();
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        read();
-      }, 100);
-    }).observe(doc.body, { childList: true, subtree: true });
+    onPageChange(doc, 100, read);
   }
 
   // src/data/score.ts
@@ -11533,9 +11644,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   // src/engines/reset.ts
   var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "ptre.teamKey", "ptre.auto"];
   var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY];
-  function resetKeys(held, namespace, kind) {
+  function resetKeys(held2, namespace, kind) {
     const names = new Set((kind === "settings" ? RESET_SETTINGS : RESET_STATS).map((k) => `${namespace}:${k}`));
-    return held.filter((k) => names.has(k));
+    return held2.filter((k) => names.has(k));
   }
 
   // src/data/ptre.ts
@@ -11901,6 +12012,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     none: '<rect x="4.2" y="2" width="2.2" height="20" rx="1.1"/><path d="M6.4 3.2h13.4l-3.3 4.9 3.3 4.9H6.4z" opacity=".6"/>'
   };
   function markIcon(doc, flag, size = 14) {
+    return svgOnce(doc, `mark ${flag} ${size}`, () => drawMark(doc, flag, size));
+  }
+  function drawMark(doc, flag, size) {
     const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg2.setAttribute("viewBox", "0 0 24 24");
     svg2.setAttribute("width", String(size));
@@ -11972,14 +12086,14 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   function everyRoot(doc) {
     return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h5) => h5.shadowRoot).filter((r) => !!r)];
   }
-  function flagButton(o, id, name) {
+  function flagButton(o, id, name, marks = readMarks(o.store)) {
     const { doc, store, t } = o;
     const b = doc.createElement("button");
     b.type = "button";
     b.className = "fut-mk fut-mk-flag";
     b.dataset.futFlag = String(id);
     b.setAttribute("aria-haspopup", "menu");
-    paintFlag(b, readMarks(store).players[String(id)]?.flag, t, name);
+    paintFlag(b, marks.players[String(id)]?.flag, t, name);
     const set2 = (flag) => {
       const next = flagPlayer(readMarks(store), id, name, flag, Date.now());
       store.set(MARKS_KEY, next);
@@ -12801,14 +12915,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var ranksKey = (type) => type === "total" ? UNIVERSE_RANKS_KEY : `${UNIVERSE_RANKS_KEY}.${type}`;
   var TTL5 = 36e5;
   function parseHighscoreXml(xml, now, allowEmpty = false) {
-    const doc = new DOMParser().parseFromString(xml, "text/html");
-    const root = doc.querySelector("highscore");
-    if (!root) return null;
+    if (!/<highscore[\s>]/.test(xml)) return null;
     const ranks = {};
-    for (const p of root.querySelectorAll("player")) {
-      const id = p.getAttribute("id");
-      const rank = Number(p.getAttribute("position"));
-      const points = Number(p.getAttribute("score"));
+    for (const [tag] of xml.matchAll(/<player\s[^>]*>/g)) {
+      const id = /\sid="([^"]*)"/.exec(tag)?.[1];
+      const rank = Number(/\sposition="([^"]*)"/.exec(tag)?.[1]);
+      const points = Number(/\sscore="([^"]*)"/.exec(tag)?.[1]);
       if (id && rank > 0) ranks[id] = [rank, Number.isFinite(points) ? Math.floor(points) : 0];
     }
     return Object.keys(ranks).length || allowEmpty ? { at: now, ranks } : null;
@@ -14094,9 +14206,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
+  var drawn = /* @__PURE__ */ new WeakMap();
   function renderDock(o) {
     const { doc, t } = o;
-    doc.getElementById(DOCK_ID)?.remove();
+    const looks = JSON.stringify([o.locale, o.journal, Object.values(o.marks.players).map((p) => p.flag)]);
+    const old = doc.getElementById(DOCK_ID);
+    if (old && drawn.get(doc) === looks) return;
+    drawn.set(doc, looks);
+    old?.remove();
     const menu = doc.getElementById("links");
     const home = menu ?? doc.getElementById("myPlanets");
     if (!home) return;
@@ -15527,15 +15644,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       onRead(list);
     };
     read();
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        read();
-      }, 100);
-    }).observe(doc.body, { childList: true, subtree: true });
+    onPageChange(doc, 100, read);
   }
 
   // src/data/bonuses.ts
@@ -18140,16 +18249,16 @@ ${key2}`;
       if (msg.hasAttribute("data-fut-done") || msg.closest("#fut-journal")) continue;
       msg.setAttribute("data-fut-done", "");
       read++;
-      const parsed = readMessage(msg, o.playerId);
-      if (!parsed) continue;
-      if (parsed.kind === "expedition") msg.setAttribute("data-fut-kind", "expedition");
-      const silent = parsed.kind === "expedition" && silentNow(msg);
+      const parsed2 = readMessage(msg, o.playerId);
+      if (!parsed2) continue;
+      if (parsed2.kind === "expedition") msg.setAttribute("data-fut-kind", "expedition");
+      const silent = parsed2.kind === "expedition" && silentNow(msg);
       if (silent) msg.setAttribute("data-fut-quiet", "");
-      const box = silent ? null : summaryFor(doc, parsed, { locale, t, ships, spy: o.spy, universe, sim });
+      const box = silent ? null : summaryFor(doc, parsed2, { locale, t, ships, spy: o.spy, universe, sim });
       if (box) {
         if (box.dataset.size) box.title = box.dataset.size;
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
-        const combat = parsed.kind === "combat";
+        const combat = parsed2.kind === "combat";
         const more = el(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
         more.type = "button";
         more.append(icon(doc, "chevron", 11));
@@ -18163,7 +18272,7 @@ ${key2}`;
           msg.classList.toggle("fut-msg-folded");
           sync();
         });
-        if (!combat && parsed.kind !== "spy") box.querySelector(".fut-msg-acts").append(more);
+        if (!combat && parsed2.kind !== "spy") box.querySelector(".fut-msg-acts").append(more);
         box.classList.add("fut-msg-b");
         msg.classList.add(combat ? "fut-cr" : "fut-carded");
         const text = combat ? msg.querySelector(":scope > .msgContent") : null;
@@ -18174,62 +18283,62 @@ ${key2}`;
         if (footer?.children.length && acts) footer.after(acts);
         const rar = box.className.match(/fut-rar-([01])/);
         if (rar) msg.classList.add("fut-msgrar", `fut-msgrar-${rar[1]}`);
-        if (fold2 && parsed.kind !== "spy" && !combat) msg.classList.add("fut-msg-folded");
+        if (fold2 && parsed2.kind !== "spy" && !combat) msg.classList.add("fut-msg-folded");
         sync();
       }
       if (sharedAny || sharedBy(msg)) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        if (journal[parsed.id]) {
-          const { [parsed.id]: _gone, ...rest } = journal;
+        if (journal[parsed2.id]) {
+          const { [parsed2.id]: _gone, ...rest } = journal;
           journal = rest;
           dropped++;
         }
-        if (parsed.kind === "spy" && !sharedByMe(msg, o.playerId)) spies.push(parsed);
+        if (parsed2.kind === "spy" && !sharedByMe(msg, o.playerId)) spies.push(parsed2);
         continue;
       }
-      if (parsed.kind === "expedition" || parsed.kind === "discovery") expeditions.push(parsed);
-      if (parsed.kind === "spy") spies.push(parsed);
-      if (parsed.kind === "spy" && parsed.counter) counters.push(parsed);
-      if (parsed.kind === "recycle" && parsed.coords?.replace(/[[\]]/g, "").split(":")[2] === "16") {
+      if (parsed2.kind === "expedition" || parsed2.kind === "discovery") expeditions.push(parsed2);
+      if (parsed2.kind === "spy") spies.push(parsed2);
+      if (parsed2.kind === "spy" && parsed2.counter) counters.push(parsed2);
+      if (parsed2.kind === "recycle" && parsed2.coords?.replace(/[[\]]/g, "").split(":")[2] === "16") {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = recordDebris(journal, parsed.id, parsed.at, parsed.res, parsed.coords);
+        const r = recordDebris(journal, parsed2.id, parsed2.at, parsed2.res, parsed2.coords);
         journal = r.journal;
         added += r.added;
       }
-      if (parsed.kind === "combat") {
+      if (parsed2.kind === "combat") {
         archive ?? (archive = loadArchive(store.get(ARCHIVE_KEY, null)));
-        const next = noteBattle(archive, { id: parsed.id, at: parsed.at, coords: parsed.coords ?? "", targetType: parsed.place?.type, targetId: parsed.place?.id, lost: parsed.lost, won: parsed.winner === "won", draw: parsed.winner === "draw" }, now);
+        const next = noteBattle(archive, { id: parsed2.id, at: parsed2.at, coords: parsed2.coords ?? "", targetType: parsed2.place?.type, targetId: parsed2.place?.id, lost: parsed2.lost, won: parsed2.winner === "won", draw: parsed2.winner === "draw" }, now);
         if (next) {
           archive = next;
           archiveChanged = true;
         }
       }
-      if (parsed.kind === "anomaly" && parsed.coords) {
+      if (parsed2.kind === "anomaly" && parsed2.coords) {
         archive ?? (archive = loadArchive(store.get(ARCHIVE_KEY, null)));
-        const { lithium, ...res } = parsed.res;
-        const next = noteReward(archive, parsed.id, { at: parsed.at, coords: parsed.coords, ...res, lithium, ships: Object.fromEntries(Object.entries(parsed.ships).map(([k, n]) => [k, n])), other: parsed.other });
+        const { lithium, ...res } = parsed2.res;
+        const next = noteReward(archive, parsed2.id, { at: parsed2.at, coords: parsed2.coords, ...res, lithium, ships: Object.fromEntries(Object.entries(parsed2.ships).map(([k, n]) => [k, n])), other: parsed2.other });
         if (next) {
           archive = next;
           archiveChanged = true;
         }
       }
-      const pos = parsed.kind === "combat" || parsed.kind === "recycle" ? parsed.coords?.replace(/[[\]]/g, "").split(":")[2] : void 0;
-      if (pos && pos !== "16" && (parsed.kind === "combat" && parsed.place?.type !== "anomaly" || parsed.kind === "recycle")) {
+      const pos = parsed2.kind === "combat" || parsed2.kind === "recycle" ? parsed2.coords?.replace(/[[\]]/g, "").split(":")[2] : void 0;
+      if (pos && pos !== "16" && (parsed2.kind === "combat" && parsed2.place?.type !== "anomaly" || parsed2.kind === "recycle")) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = parsed.kind !== "combat" ? recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords) : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords) : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords);
+        const r = parsed2.kind !== "combat" ? recordHarvest(journal, parsed2.id, parsed2.at, parsed2.res, parsed2.coords) : parsed2.attacker ? recordRaid(journal, parsed2.id, parsed2.at, parsed2.loot, parsed2.lost, parsed2.coords) : recordSuffered(journal, parsed2.id, parsed2.at, parsed2.loot, parsed2.lost, parsed2.coords);
         journal = r.journal;
         added += r.added;
-        const e = journal[parsed.id];
-        const whole = msu(parsed.kind === "combat" ? parsed.loot : parsed.res);
+        const e = journal[parsed2.id];
+        const whole = msu(parsed2.kind === "combat" ? parsed2.loot : parsed2.res);
         const at = box?.querySelector(".fut-msg-body");
-        if (at && e?.kind === "raid" && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed.id, whole, e.share?.pct ?? 100, o.now));
+        if (at && e?.kind === "raid" && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed2.id, whole, e.share?.pct ?? 100, o.now));
       }
-      if (parsed.kind === "combat" && parsed.coords?.split(":")[2] === "16" && Object.keys(parsed.lost).length) {
+      if (parsed2.kind === "combat" && parsed2.coords?.split(":")[2] === "16" && Object.keys(parsed2.lost).length) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = recordCombat(journal, parsed.id, parsed.at, parsed.lost, parsed.coords);
+        const r = recordCombat(journal, parsed2.id, parsed2.at, parsed2.lost, parsed2.coords);
         journal = r.journal;
         added += r.added;
-        if (r.added) fresh.push(journal[parsed.id]);
+        if (r.added) fresh.push(journal[parsed2.id]);
       }
     }
     if (expeditions.length) {
@@ -18282,16 +18391,7 @@ ${key2}`;
       o.store.set(FOREIGN_KEY, 0);
       redraw();
     }, FOREIGN_CHECK_MS);
-    let queued2 = false;
-    const observer = new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        processMessages(o);
-      }, 50);
-    });
-    observer.observe(doc.body, { childList: true, subtree: true });
+    onPageChange(doc, 50, () => processMessages(o));
     doc.addEventListener("click", (e) => {
       const id = e.target?.closest?.(".msgDeleteBtn[data-message-id]")?.getAttribute("data-message-id");
       if (!id || doc.querySelector("#messagesTrashcanBtns button[disabled]")) return;
@@ -19741,9 +19841,14 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     openSettingsFromBar = open2;
     if (current?.doc === doc) scheduleTouchBar();
   }
+  var held = false;
+  function holdTouchBar(on) {
+    held = on;
+    if (!on && current) scheduleTouchBar();
+  }
   var queued = false;
   function scheduleTouchBar() {
-    if (queued) return;
+    if (queued || held) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;
@@ -19860,7 +19965,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     const pad = doc.createElement("div");
     pad.className = "fut-touch-pad";
     doc.body.append(pad);
-    followViewport(doc, bar, "bottom");
+    onceLaidOut(bar, () => followViewport(doc, bar, "bottom"));
   }
 
   // src/modules/fleet/common.ts
@@ -23458,22 +23563,15 @@ input.field { width: 190px; }
     const { doc } = d;
     if (watching.has(doc) || !doc.body) return;
     watching.add(doc);
-    let queued2 = false;
-    const observer = new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        const left = (pending2.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
-        if (!left.length) {
-          observer.disconnect();
-          watching.delete(doc);
-          return;
-        }
-        if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
-      }, 400);
+    const stop = onPageChange(doc, 400, () => {
+      const left = (pending2.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
+      if (!left.length) {
+        stop();
+        watching.delete(doc);
+        return;
+      }
+      if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
     });
-    observer.observe(doc.body, { childList: true, subtree: true });
   }
   function startWhenReady(d, id) {
     if (guideHere(d.doc, id)) return startGuide(d, id);
@@ -24700,10 +24798,37 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf2(entry, moon, o) }, { t: o.t, techName: techName2, parts });
     };
   }
+  var drawn2 = /* @__PURE__ */ new WeakMap();
+  var minute = (at) => Math.floor(at / 6e4);
+  function looksOf(o) {
+    const amounts = (r) => r && [r.metal, r.crystal, r.deuterium].map((n) => formatUnits(n, o.locale));
+    return JSON.stringify([
+      minute(o.now),
+      o.locale,
+      o.settings,
+      o.offset,
+      o.visits,
+      o.flying,
+      o.moves,
+      o.gates,
+      o.planCount,
+      o.planGap == null ? null : formatUnits(o.planGap, o.locale),
+      o.snapshot && { ...o.snapshot, bodies: o.snapshot.bodies.map((b) => ({ ...b, resourcesAt: minute(b.resourcesAt) })) },
+      o.queues?.bodies,
+      [...o.events ?? []],
+      [...o.moveClash ?? []],
+      Object.entries(o.planMarks ?? {}).map(([id, m]) => [id, m.state, m.items, amounts(m.lack), amounts(m.pending), m.pending.arriveAt]),
+      o.entries.map((e) => [e.planetId, e.moonId, e.name, e.coords, e.current, !!e.construction.planet, !!e.construction.moon]),
+      o.doc.getElementById("countColonies")?.textContent
+    ]);
+  }
   function renderPlanetMenu(o) {
     const { doc } = o;
     const list = doc.getElementById("planetList");
     if (!list) return;
+    const looks = looksOf(o);
+    if (drawn2.get(doc) === looks && doc.querySelector(".fut-toolbar") && o.entries.every((e) => e.element.classList.contains("fut-row"))) return;
+    drawn2.set(doc, looks);
     if (!doc.getElementById(STYLE_ID5)) {
       const style = el3(doc, "style", "");
       style.id = STYLE_ID5;
@@ -26913,12 +27038,16 @@ td.pos { color: var(--ok); }
     let queued2 = false;
     new MutationObserver((records2) => {
       let other = false;
+      let open2 = false;
+      for (let n = doc.body.lastElementChild; n && !open2; n = n.previousElementSibling) open2 = n.hasAttribute("data-tippy-root");
+      if (!open2 && queued2) return;
       for (const r of records2) {
+        if (!open2 && other) break;
         const target = r.target instanceof Element ? r.target : r.target.parentElement;
         if (r.target === doc.body) {
           for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute("data-tippy-root")) decorateTooltip(o, n);
         }
-        const tip = target?.closest("[data-tippy-root]");
+        const tip = open2 ? target?.closest("[data-tippy-root]") : null;
         if (tip) {
           decorateTooltip(o, tip);
           continue;
@@ -27910,7 +28039,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.store.set(QUEUED_KEY, released.queued);
       o.onPlanChange?.();
     }
-    rememberTechIcons(doc, o.store);
+    whenQuiet(doc, () => rememberTechIcons(doc, o.store));
   }
   function watchTechPages(o) {
     const { doc } = o;
@@ -29487,6 +29616,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       age.title = t("hs.ptreAge", { time: since });
       head.append(age);
     }
+    const marks = readMarks(store);
     for (const r of hs.rows) {
       r.row.querySelectorAll(".fut-hs-gap").forEach((n) => n.remove());
       r.row.classList.toggle("fut-hs-top", r.rank <= 3);
@@ -29505,7 +29635,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const nameCell = r.row.querySelector("td.name");
       if (nameCell && !r.mine && !r.row.querySelector(".fut-mk-flag")) {
         nameCell.classList.add("fut-hs-fl");
-        nameCell.append(flagButton({ doc, store, t }, r.playerId, r.name));
+        nameCell.append(flagButton({ doc, store, t }, r.playerId, r.name, marks));
       }
     }
   }
@@ -29543,7 +29673,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     doc.body.append(b);
     const sync = () => b.classList.toggle("on", (doc.defaultView?.scrollY ?? 0) > 400);
     doc.defaultView?.addEventListener("scroll", sync, { passive: true });
-    sync();
+    onceLaidOut(doc.body, sync);
   }
 
   // src/modules/reminders/index.ts
@@ -29650,7 +29780,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function decorateEventList(o) {
     const { doc, store, t } = o;
-    for (const row3 of doc.querySelectorAll("#eventContent tr.eventFleet, #eventContent tr.allianceAttack")) {
+    const list = doc.getElementById("eventContent");
+    if (!list) return;
+    for (const row3 of list.querySelectorAll("tr.eventFleet, tr.allianceAttack")) {
       if (row3.querySelector(".fut-bell")) continue;
       const arrival = Number(row3.dataset.arrivalTime);
       const cell = row3.querySelector("td.arrivalTime");
@@ -29675,15 +29807,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.doc.head.append(style);
     }
     decorateEventList(o);
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        decorateEventList(o);
-      }, 50);
-    }).observe(o.doc.body, { childList: true, subtree: true });
+    onPageChange(o.doc, 50, () => decorateEventList(o));
   }
 
   // src/data/planet-move.ts
@@ -30614,10 +30738,10 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
             short.setAttribute("aria-hidden", "true");
             go.append(short);
           }
-          const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
+          const held2 = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
           go.title = [
             // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
-            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held }) : `${t("orion.planSome", { held, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
+            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held: held2 }) : `${t("orion.planSome", { held: held2, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
             `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
   ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
             s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
@@ -30996,7 +31120,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
-    opened2.kv = markWrites(opened2.kv);
+    opened2.kv = markWrites(keepRecent(opened2.kv));
     await applyInbox(opened2.kv, BOOT_BUDGET).catch((e) => recordError("sync.inbox", e));
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
@@ -31259,6 +31383,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       offerGuides(guide, ["settings"]);
     };
     const moveViews = () => {
+      if (!Object.keys(moves).length) return [];
       const list2 = readPlanetList(document);
       const fleets = store.get(EVENTS_KEY, null)?.list ?? [];
       return Object.entries(moves).flatMap(([id, move]) => {
@@ -31268,7 +31393,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         return [{ planetId: Number(id), name: entry.name, coords: entry.coords, move, endLocal, clash: fleetsAfterMove(fleets, entry.coords, endLocal) }];
       });
     };
-    const ownPlaces = () => new Set(readPlanetList(document).flatMap((e) => [...e.planetId ? [`${e.coords}|p`] : [], ...e.moonId ? [`${e.coords}|m`] : []]));
+    const ownPlaces = (entries = readPlanetList(document)) => new Set(entries.flatMap((e) => [...e.planetId ? [`${e.coords}|p`] : [], ...e.moonId ? [`${e.coords}|m`] : []]));
     const openDash = () => {
       openDashboard({
         doc: document,
@@ -31356,14 +31481,15 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     let drawDock = null;
     const draw = () => {
       drawDock?.();
+      const entries = readPlanetList(document);
       renderPlanetMenu({
         doc: document,
-        entries: readPlanetList(document),
+        entries,
         snapshot,
         queues,
         visits: store.get(VISITED_KEY, {}),
         flying: flyingTotal(store.get(FLIGHTS_KEY, null), Date.now()),
-        events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
+        events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces(entries)),
         moves,
         gates: liveTimers(store.get(GATE_KEY, {}), Date.now()),
         offset: serverOffset,
@@ -31407,11 +31533,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         }
       });
     };
+    const currentId = currentBodyId(document);
+    holdTouchBar(true);
+    const breathe2 = pacer(window);
     safely("menu", () => {
       draw();
       watchPlanetBar(document, draw);
     });
-    const currentId = currentBodyId(document);
+    await breathe2();
     const list = readPlanetList(document);
     if (currentId) safely("keys", () => {
       const go = (backwards) => {
@@ -31477,7 +31606,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
     drawDock = () => {
-      const entries = Object.values(store.get(JOURNAL_KEY, {}));
+      const entries = recentEntries(store, Date.now());
       const prefs = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
       const orion = prefs.sources.includes("orion") ? orionValues(document, store, locale, Date.now()) : [];
       const stats = (period) => sourceTotals(entries, orion, periodRange(period, Date.now()));
@@ -31492,6 +31621,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       });
     };
     safely("dock", drawDock);
+    whenQuiet(document, () => safely("dock", () => {
+      if (checkRecent(store, window.sessionStorage, Date.now())) drawDock?.();
+    }));
     safely("footer", () => addFooterLinks(document));
     safely("movement", () => watchMovement(document, t));
     safely("ping", () => showPing(document, t, locale));
@@ -31534,6 +31666,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         refreshSpyTable?.();
       })
     );
+    await breathe2();
     if (!store.get(IMPORTED_KEY, false)) {
       try {
         const read = (key2) => {
@@ -31654,6 +31787,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       const arrow = (key2) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key2}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });
+    holdTouchBar(false);
+    await breathe2();
     safely("guides", () => {
       const asked2 = guideFromUrl(location.href);
       const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);

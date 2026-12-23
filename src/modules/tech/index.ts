@@ -10,6 +10,7 @@
  * COMPLIANCE: reads the panel the game itself loaded; no request, no game action. The panel
  * is watched with a MutationObserver instead of replacing the game's technologyDetails.
  */
+import { whenQuiet } from '../../core/when';
 import { rememberTechIcons } from '../../data/tech-icons';
 import { iasProduction } from '../../engines/orion';
 import { metalPackages, msu } from '../../engines/account';
@@ -734,7 +735,7 @@ export function syncTechList(o: TechOptions): void {
     o.onPlanChange?.();
   }
   // The game's pictures of these technologies, for the plan window.
-  rememberTechIcons(doc, o.store);
+  whenQuiet(doc, () => rememberTechIcons(doc, o.store));
 }
 
 /**

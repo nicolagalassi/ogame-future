@@ -15,6 +15,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.13',
+    date: '2026-12-23',
+    items: [['better', {
+      it: 'Pagine più leggere, soprattutto sul telefono: Future fa meno lavoro a ogni pagina e non la ferma più a lungo mentre si disegna.',
+      en: 'Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.',
+      fr: 'Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.',
+      de: 'Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf.',
+    }]],
+  },
+  {
     version: '1.35.12',
     date: '2026-12-22',
     items: [['fix', {
