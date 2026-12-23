@@ -19,11 +19,9 @@ export interface PlanetListEntry {
 
 /** The planet or moon id a planet-list link opens (its `cp`), or null. */
 export const idFromLink = (a: HTMLAnchorElement | null): number | null => {
-  const href = a?.getAttribute('href');
-  if (!href) return null;
-  const cp = new URLSearchParams(href.split('?')[1] ?? '').get('cp');
-  const id = Number(cp?.split('#')[0]);
-  return Number.isFinite(id) && id > 0 ? id : null;
+  // Read as text: the list is read several times a page, two links a planet.
+  const id = Number(/[?&]cp=(\d+)(?=[&#]|$)/.exec(a?.getAttribute('href') ?? '')?.[1]);
+  return id > 0 ? id : null;
 };
 
 export function readPlanetList(doc: Document): PlanetListEntry[] {

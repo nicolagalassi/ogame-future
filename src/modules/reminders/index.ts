@@ -1,3 +1,4 @@
+import { onPageChange } from '../../core/page-watch';
 import { themed, tint, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Manual reminders on the page.
@@ -147,7 +148,9 @@ export function bellButton(doc: Document, store: Store, t: T, r: Reminder, cls =
  */
 export function decorateEventList(o: RemindersOptions): void {
   const { doc, store, t } = o;
-  for (const row of doc.querySelectorAll<HTMLElement>('#eventContent tr.eventFleet, #eventContent tr.allianceAttack')) {
+  const list = doc.getElementById('eventContent');
+  if (!list) return;
+  for (const row of list.querySelectorAll<HTMLElement>('tr.eventFleet, tr.allianceAttack')) {
     if (row.querySelector('.fut-bell')) continue;
     const arrival = Number(row.dataset.arrivalTime);
     const cell = row.querySelector('td.arrivalTime');
@@ -176,14 +179,6 @@ export function watchEventList(o: RemindersOptions): void {
     o.doc.head.append(style);
   }
   decorateEventList(o);
-  let queued = false;
   // The game loads and refreshes the event list without a page change.
-  new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    setTimeout(() => {
-      queued = false;
-      decorateEventList(o);
-    }, 50);
-  }).observe(o.doc.body, { childList: true, subtree: true });
+  onPageChange(o.doc, 50, () => decorateEventList(o));
 }

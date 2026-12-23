@@ -56,7 +56,21 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Each drawing is parsed once per page, then copied: a page of reports shows hundreds of the same few. */
+const parsed = new WeakMap<Document, Map<string, SVGSVGElement>>();
+export function svgOnce(doc: Document, key: string, build: () => SVGSVGElement): SVGSVGElement {
+  let known = parsed.get(doc);
+  if (!known) parsed.set(doc, (known = new Map()));
+  let svg = known.get(key);
+  if (!svg) known.set(key, (svg = build()));
+  return svg.cloneNode(true) as SVGSVGElement;
+}
+
 export function icon(doc: Document, name: IconName, size = 14, cls = 'fut-ico'): SVGSVGElement {
+  return svgOnce(doc, `${name} ${size} ${cls}`, () => drawIcon(doc, name, size, cls));
+}
+
+function drawIcon(doc: Document, name: IconName, size: number, cls: string): SVGSVGElement {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', String(size));

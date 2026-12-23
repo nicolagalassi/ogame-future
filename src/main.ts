@@ -2,6 +2,8 @@
  * Future bootstrap. Runs once per game page.
  * Network calls are allowed only until bootstrap ends (see core/guard.ts).
  */
+import { pacer, whenQuiet } from './core/when';
+import { checkRecent, keepRecent, recentEntries } from './data/recent-journal';
 import { IRN, LAB } from './engines/tech';
 import { gmTransport, NetworkGuard } from './core/guard';
 import type { SpyEntry } from './engines/raids';
@@ -59,7 +61,7 @@ import { universeRanks } from './data/universe-ranks';
 import { loadProfiles, renderFleetTools } from './modules/fleet';
 import { gateLevelInList, watchJumpgate } from './modules/fleet/jumpgate';
 import { GATE_KEY, liveTimers, type GateTimers } from './engines/jumpgate';
-import { mountTouchBar, registerActions, setTouchSettings, switchBodyUrl, fleetPageUrl } from './modules/shortcuts';
+import { holdTouchBar, mountTouchBar, registerActions, setTouchSettings, switchBodyUrl, fleetPageUrl } from './modules/shortcuts';
 import { nextBody, SETTINGS_KEY as FLEET_SETTINGS_KEY } from './engines/fleet';
 import { syncTechList, watchTechPages } from './modules/tech';
 import { accountResources, openPlanner } from './modules/tech/planner-view';
@@ -108,7 +110,7 @@ async function bootstrap(): Promise<void> {
   const opened = await openStorage();
   if (!opened) return;
   // While sync is on, each key that travels is marked as it is written: a sync then reads only those.
-  opened.kv = markWrites(opened.kv);
+  opened.kv = markWrites(keepRecent(opened.kv));
   // What the last sync received in the background, joined in first, before any of Future reads its keys (no network).
   await applyInbox(opened.kv, BOOT_BUDGET).catch((e: unknown) => recordError('sync.inbox', e));
   // Nothing stored yet: this install's first game page (read before anything below writes).
@@ -420,6 +422,7 @@ async function bootstrap(): Promise<void> {
   };
   /** Relocations still to land, as the menu and the dashboard show them: the planet, its arrival (local clock), and whether an own fleet would break it off. */
   const moveViews = () => {
+    if (!Object.keys(moves).length) return [];
     const list = readPlanetList(document);
     const fleets = store.get<Events | null>(EVENTS_KEY, null)?.list ?? [];
     return Object.entries(moves).flatMap(([id, move]) => {
@@ -430,7 +433,7 @@ async function bootstrap(): Promise<void> {
     });
   };
   /** The player's planets and moons as event-list places (`coords|p`, `coords|m`). */
-  const ownPlaces = () => new Set(readPlanetList(document).flatMap((e) => [...(e.planetId ? [`${e.coords}|p`] : []), ...(e.moonId ? [`${e.coords}|m`] : [])]));
+  const ownPlaces = (entries = readPlanetList(document)) => new Set(entries.flatMap((e) => [...(e.planetId ? [`${e.coords}|p`] : []), ...(e.moonId ? [`${e.coords}|m`] : [])]));
   // The windows, opened from the planet menu, the dock and the Guide tab; each offers its guide the first time.
   const openDash = () => {
     openDashboard({
@@ -522,14 +525,15 @@ async function bootstrap(): Promise<void> {
   let drawDock: (() => void) | null = null;
   const draw = () => {
     drawDock?.();
+    const entries = readPlanetList(document);
     renderPlanetMenu({
       doc: document,
-      entries: readPlanetList(document),
+      entries,
       snapshot,
       queues,
       visits: store.get<Visits>(VISITED_KEY, {}),
       flying: flyingTotal(store.get<Flights | null>(FLIGHTS_KEY, null), Date.now()),
-      events: eventsByBody(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
+      events: eventsByBody(store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces(entries)),
       moves,
       gates: liveTimers(store.get<GateTimers>(GATE_KEY, {}), Date.now()),
       offset: serverOffset,
@@ -573,6 +577,9 @@ async function bootstrap(): Promise<void> {
       },
     });
   };
+  const currentId = currentBodyId(document);
+  holdTouchBar(true);
+  const breathe = pacer(window);
   // Every part below mounts on its own (core/safely): one that fails on this page leaves the others working.
   safely('menu', () => {
     draw();
@@ -580,7 +587,7 @@ async function bootstrap(): Promise<void> {
     watchPlanetBar(document, draw);
   });
 
-  const currentId = currentBodyId(document);
+  await breathe();
   const list = readPlanetList(document);
 
   // Keyboard, as in OGLight: I / O = previous / next planet (from a moon: previous / next moon).
@@ -650,7 +657,7 @@ async function bootstrap(): Promise<void> {
   const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
   // Dock under the game's menu: journal and targets at a glance; redrawn with the planet menu.
   drawDock = () => {
-    const entries = Object.values(store.get<Journal>(JOURNAL_KEY, {}));
+    const entries = recentEntries(store, Date.now());
     const prefs = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));
     // Orion's events are valued only when the player counts them: the dock redraws on every page.
     const orion = prefs.sources.includes('orion') ? orionValues(document, store, locale, Date.now()) : [];
@@ -666,6 +673,7 @@ async function bootstrap(): Promise<void> {
     });
   };
   safely('dock', drawDock);
+  whenQuiet(document, () => safely('dock', () => { if (checkRecent(store, window.sessionStorage, Date.now())) drawDock?.(); }));
   // Quick links in the game's footer, as OGLight adds its own (ostats.eu).
   safely('footer', () => addFooterLinks(document));
   // Own fleets in their mission's colour (event list, movement page); on the movement page the time a fleet would be home if recalled now.
@@ -721,6 +729,7 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
+  await breathe();
   // Project Orion: one-time copy of what the Orion Calculator userscript kept in this page's
   // localStorage (same origin, nothing leaves the browser), as Nicola chose; then its pages.
   if (!store.get<boolean>(ORION_IMPORTED_KEY, false)) {
@@ -840,6 +849,8 @@ async function bootstrap(): Promise<void> {
     registerActions(document, store, t, { 'galaxy.left': arrow('ArrowLeft'), 'galaxy.right': arrow('ArrowRight'), 'galaxy.down': arrow('ArrowDown'), 'galaxy.up': arrow('ArrowUp') });
   });
 
+  holdTouchBar(false);
+  await breathe();
   // Guides: the one the player asked for on another page (Guide tab), else the welcome of a new install (its
   // button starts the planet menu's guide), else the first-visit invites of what this page shows. Nothing
   // dims or blocks the page; a guide starts only from a click (modules/guide, modules/welcome).

@@ -1,0 +1,439 @@
+#!/usr/bin/env node
+// Speed and look of Future on real game pages, measured offline.
+//
+//   node scripts/bench.mjs record [page,…]        open each page ONCE in the dev Chrome (npm run dev, logged in) and
+//                                                 keep what it loaded in .bench/ (git-ignored: a live session)
+//   node scripts/bench.mjs run [options]          replay them in a separate headless Chrome, no network at all
+//   node scripts/bench.mjs shots <dir> [options]  a screenshot of each page and of every window and tab of Future,
+//                                                 the clock stopped: two versions compare pixel by pixel
+//     --script <file>   userscript to run (default dist/future.user.js), «none» = the game alone
+//     --pages a,b       --device pc|phone   --n 10   --theme <id>   --light (the account's own data, not enlarged)
+//     --idle <s>        instead of the load: Future's work in <s> seconds on the page at rest
+//     Columns (ms): total = Future's CPU, longest = its longest run without a break, main = everything the page's main thread did
+//     (compare with --script none), first / last = when Future's first and last elements came in.
+//     --top <n>         also print the <n> functions of Future that take longest (with what they call, and alone)   --json <file>
+//
+// COMPLIANCE (AGENTS.md §1.3): recording is one normal page load per page, on an explicit command; every repeated
+// load is served from disk, the game's server never sees it. Never part of Future.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DIR = join(ROOT, '.bench');
+const PORT = Number(process.env.FUTDEV_CDP_PORT ?? 9223);
+const PAGES = ['overview', 'resourcesettings', 'supplies', 'facilities', 'research', 'shipyard', 'defenses', 'lfbuildings', 'fleetdispatch', 'movement', 'galaxy', 'messages', 'highscore', 'orion'];
+const args = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const i = args.indexOf(name);
+  return i < 0 ? fallback : args.splice(i, 2)[1];
+};
+const has = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 && !!args.splice(i, 1);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const median = (list) => {
+  const s = [...list].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+};
+
+async function connect(port) {
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const ws = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no DevTools connection')); });
+  let seq = 0;
+  const pending = new Map();
+  const listeners = new Set();
+  ws.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.id === undefined) return listeners.forEach((f) => f(m));
+    const p = pending.get(m.id);
+    pending.delete(m.id);
+    if (m.error) p?.no(new Error(`${p.method}: ${m.error.message}`));
+    else p?.ok(m.result);
+  };
+  return {
+    send: (method, params = {}, sessionId) => new Promise((ok, no) => {
+      pending.set(++seq, { ok, no, method });
+      ws.send(JSON.stringify({ id: seq, method, params, ...(sessionId && { sessionId }) }));
+    }),
+    on: (f) => (listeners.add(f), () => listeners.delete(f)),
+    close: () => ws.close(),
+  };
+}
+
+// ─── record ──────────────────────────────────────────────────────────────────────────────────────
+
+async function record(pages) {
+  await mkdir(join(DIR, 'files'), { recursive: true });
+  const cdp = await connect(PORT);
+  const { targetInfos } = await cdp.send('Target.getTargets');
+  const tab = targetInfos.find((t) => t.type === 'page' && /\/game\/index\.php/.test(t.url));
+  if (!tab) throw new Error('no game tab open: npm run dev, then log in through the lobby');
+  const { sessionId: sid } = await cdp.send('Target.attachToTarget', { targetId: tab.targetId, flatten: true });
+  await cdp.send('Page.enable', {}, sid);
+  await cdp.send('Network.enable', { maxTotalBufferSize: 5e8, maxResourceBufferSize: 1e8 }, sid);
+  for (const page of pages) {
+    const { result } = await cdp.send('Runtime.evaluate', { expression: 'JSON.stringify([{ ...localStorage }, { ...sessionStorage }])', returnByValue: true }, sid);
+    const [local, session] = JSON.parse(result.value);
+    const seen = new Map();
+    let last = Date.now();
+    let loaded = false;
+    const off = cdp.on((m) => {
+      if (m.sessionId !== sid) return;
+      const p = m.params;
+      if (m.method === 'Page.loadEventFired') loaded = true;
+      if (!m.method.startsWith('Network.')) return;
+      last = Date.now();
+      if (m.method === 'Network.requestWillBeSent') seen.set(p.requestId, { url: p.request.url, method: p.request.method, post: p.request.postData ?? '' });
+      if (m.method === 'Network.responseReceived') Object.assign(seen.get(p.requestId) ?? {}, { status: p.response.status, type: p.response.mimeType });
+      if (m.method === 'Network.loadingFinished' && seen.has(p.requestId)) seen.get(p.requestId).done = true;
+    });
+    const at = Date.now();
+    const url = new URL(`/game/index.php?page=ingame&component=${page}`, tab.url).href;
+    await cdp.send('Page.navigate', { url }, sid);
+    while (!loaded || Date.now() - last < 2000) {
+      if (Date.now() - at > 40_000) break;
+      await sleep(100);
+    }
+    off();
+    // The game answered with another page (movement with no fleet in flight): nothing of this one to keep.
+    if (![...seen.values()].some((r) => r.url === url && r.status === 200)) {
+      console.log(`${page}: the game opened another page, skipped`);
+      continue;
+    }
+    const responses = [];
+    for (const [id, r] of seen) {
+      if (!r.done || !r.status || !r.url.startsWith('http')) continue;
+      const got = await cdp.send('Network.getResponseBody', { requestId: id }, sid).catch(() => null);
+      if (!got) continue;
+      const body = Buffer.from(got.body, got.base64Encoded ? 'base64' : 'utf8');
+      const file = createHash('sha1').update(body).digest('hex');
+      if (!existsSync(join(DIR, 'files', file))) await writeFile(join(DIR, 'files', file), body);
+      responses.push({ url: r.url, method: r.method, post: r.post, status: r.status, type: r.type, file });
+    }
+    await writeFile(join(DIR, `${page}.json`), JSON.stringify({ page, url, at, local, session, responses }));
+    console.log(`${page}: ${responses.length} of ${seen.size} responses`);
+  }
+  cdp.close();
+}
+
+// ─── replay ──────────────────────────────────────────────────────────────────────────────────────
+
+const GM = '__futdev_gm:';
+
+/** The account as a player of months has it: thousands of expeditions, the lists of the most used account here. */
+function enlarge(gm, player, at) {
+  const space = Object.keys(gm).find((k) => k.endsWith(`:${player}:account.snapshot`))?.replace(/account\.snapshot$/, '');
+  if (!space) throw new Error('no snapshot of the open account in the recording');
+  const server = space.slice(0, -`${player}:`.length);
+  const others = Object.keys(gm).filter((k) => k.startsWith(server));
+  for (const name of ['positions', 'galaxy.players', 'universe.players', 'universe.ranks', 'ptre.ranks', 'marks', 'spy.board', 'orion.archive', 'planner', 'fleet.profiles']) {
+    const big = others.filter((k) => k.endsWith(`:${name}`)).sort((a, b) => gm[b].length - gm[a].length)[0];
+    if (big && !['planner', 'fleet.profiles'].includes(name)) gm[space + name] = gm[big];
+  }
+  const all = others.filter((k) => k.endsWith(':exp.journal')).flatMap((k) => Object.values(JSON.parse(gm[k]))).filter((e) => !e.summary);
+  const journal = {};
+  for (let i = 0; i < 4500; i++) journal[String(9_000_000 + i)] = { ...all[i % all.length], at: at - i * 25 * 60_000 };
+  gm[`${space}exp.journal`] = JSON.stringify(journal);
+}
+
+/** In the page before anything else: the recorded clock and storage, and the userscript manager's functions. */
+function prepare(cfg) {
+  if (window !== top || !location.pathname.startsWith('/game/')) return;
+  const RealDate = Date;
+  const shift = cfg.at - RealDate.now();
+  const time = () => (cfg.still ? cfg.at : RealDate.now() + shift);
+  window.Date = class extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else super(time()); }
+    static now() { return time(); }
+  };
+  localStorage.clear();
+  sessionStorage.clear();
+  for (const [k, v] of Object.entries(cfg.local)) localStorage.setItem(k, v);
+  for (const [k, v] of Object.entries(cfg.session)) sessionStorage.setItem(k, v);
+  const gm = new Map(Object.entries(cfg.gm));
+  window.__bench = { first: 0, last: 0, draws: 0, errors: [], reads: 0, writes: 0, gm };
+  addEventListener('error', (e) => window.__bench.errors.push(String(e.message)));
+  const ours = (n) => n.nodeType === 1 && n.localName !== 'style' && /(^|\s)fut-/.test(`${n.id} ${n.getAttribute('class') ?? ''}`);
+  new MutationObserver((list) => {
+    if (!list.some((r) => [...r.addedNodes].some(ours))) return;
+    window.__bench.last = performance.now();
+    window.__bench.draws++;
+    window.__bench.first ||= window.__bench.last;
+  }).observe(document, { childList: true, subtree: true });
+  let tab = {};
+  window.__benchApi = {
+    unsafeWindow: window,
+    GM_info: { script: { version: cfg.version } },
+    // As the managers do: text kept in memory, a new value handed out at each read.
+    GM_getValue: (k, d) => { window.__bench.reads++; const v = gm.get(k); return v === undefined ? d : JSON.parse(v); },
+    GM_setValue: (k, v) => { window.__bench.writes++; gm.set(k, JSON.stringify(v)); },
+    GM_deleteValue: (k) => void gm.delete(k),
+    GM_listValues: () => [...gm.keys()],
+    GM_getTab: (cb) => setTimeout(() => cb(tab)),
+    GM_saveTab: (v) => { tab = v; },
+    GM_addStyle: (css) => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); return s; },
+    GM_notification() {},
+    GM_xmlhttpRequest: (d) => { setTimeout(() => d.onerror?.({ status: 0, responseText: '' })); return { abort() {} }; },
+  };
+}
+
+const loose = (url) => {
+  const u = new URL(url);
+  for (const k of ['token', 'ajax', '_', 'cb', 't', 'time', 'timestamp']) u.searchParams.delete(k);
+  return u.origin + u.pathname + [...u.searchParams].map((p) => p.join('=')).sort().join('&');
+};
+
+async function replay({ script, device, theme, light, still = false }) {
+  const profile = mkdtempSync(join(tmpdir(), 'future-bench-'));
+  const chrome = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  const child = spawn(process.env.FUTDEV_CHROME ?? chrome, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', '--force-color-profile=srgb', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
+  const gone = new Promise((r) => child.once('exit', r));
+  let port = 0;
+  for (let i = 0; i < 100 && !port; i++) {
+    await sleep(100);
+    port = Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0]);
+  }
+  const cdp = await connect(port);
+  const { targetInfos } = await cdp.send('Target.getTargets');
+  const { sessionId: sid } = await cdp.send('Target.attachToTarget', { targetId: targetInfos.find((t) => t.type === 'page').targetId, flatten: true });
+  const send = (m, p) => cdp.send(m, p, sid);
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Performance.enable');
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+  const phone = device === 'phone';
+  await send('Emulation.setDeviceMetricsOverride', phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const source = script === 'none' ? '' : await readFile(script, 'utf8');
+  const version = /@version\s+(\S+)/.exec(source)?.[1] ?? '';
+  const names = ['unsafeWindow', 'GM_info', ...[...source.matchAll(/^\/\/ @grant\s+(GM_\w+)/gm)].map((m) => m[1])];
+  const files = new Map();
+  let rec = null;
+  let exact = new Map();
+  let near = new Map();
+  const missed = new Set();
+  let added = [];
+  let state = null;
+  const inject = async () => {
+    for (const identifier of added) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    added = [];
+    const add = async (code) => added.push((await send('Page.addScriptToEvaluateOnNewDocument', { source: code })).identifier);
+    await add(`(${prepare})(${JSON.stringify({ ...state, version, still })})\n//# sourceURL=bench.js`);
+    if (source) await add(`(function(){const p=globalThis.__benchApi;if(!p)return;(function(${names.join(',')}){${source}\n}).apply(window,${JSON.stringify(names)}.map((n)=>p[n]));})();\n//# sourceURL=future.user.js`);
+  };
+  cdp.on(async (m) => {
+    if (m.sessionId !== sid || m.method !== 'Fetch.requestPaused') return;
+    const { requestId, request } = m.params;
+    const hit = exact.get(request.method + request.url) ?? near.get(request.method + loose(request.url));
+    if (!hit) {
+      missed.add(`${request.method} ${request.url.slice(0, 160)}`);
+      return void send('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
+    }
+    if (!files.has(hit.file)) files.set(hit.file, (await readFile(join(DIR, 'files', hit.file))).toString('base64'));
+    const text = /text|json|javascript|xml|svg/.test(hit.type);
+    await send('Fetch.fulfillRequest', { requestId, responseCode: hit.status >= 300 && hit.status < 400 ? 200 : hit.status, responseHeaders: [{ name: 'content-type', value: hit.type + (text ? '; charset=utf-8' : '') }, { name: 'access-control-allow-origin', value: '*' }], body: files.get(hit.file) }).catch(() => {});
+  });
+  return {
+    send, missed,
+    async open(page) {
+      rec = JSON.parse(await readFile(join(DIR, `${page}.json`), 'utf8'));
+      exact = new Map(rec.responses.map((r) => [r.method + r.url, r]));
+      near = new Map(rec.responses.map((r) => [r.method + loose(r.url), r]));
+      const gm = {};
+      const local = {};
+      for (const [k, v] of Object.entries(rec.local)) k.startsWith(GM) ? (gm[k.slice(GM.length)] = v) : (local[k] = v);
+      const html = await readFile(join(DIR, 'files', exact.get(`GET${rec.url}`).file), 'utf8');
+      if (!light) enlarge(gm, /name="ogame-player-id" content="(\d+)"/.exec(html)[1], rec.at);
+      if (theme) gm['future:theme'] = JSON.stringify(theme);
+      state = { at: rec.at, local, session: rec.session, gm };
+      await inject();
+    },
+    /** What the warm-up page stored for the first time is there for the next ones, as for a player going from page to page. */
+    async keepNew() {
+      const now = JSON.parse(await this.eval('JSON.stringify([[...(__bench.gm ?? [])], { ...sessionStorage }])'));
+      for (const [k, v] of now[0]) state.gm[k] ??= v;
+      for (const [k, v] of Object.entries(now[1])) state.session[k] ??= v;
+      await inject();
+    },
+    async load(settle) {
+      const fired = new Promise((r) => { const off = cdp.on((m) => { if (m.sessionId === sid && m.method === 'Page.loadEventFired') { off(); r(); } }); });
+      await send('Page.navigate', { url: rec.url });
+      let timer;
+      await Promise.race([fired, new Promise((r) => { timer = setTimeout(r, 30_000); })]);
+      clearTimeout(timer);
+      await sleep(settle);
+    },
+    /** Everything the page's main thread did so far (ms), whoever asked for it: with and without Future, the true cost. */
+    async task() {
+      const { metrics } = await send('Performance.getMetrics');
+      return metrics.find((m) => m.name === 'TaskDuration').value * 1000;
+    },
+    async eval(expression) {
+      const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      return result.value;
+    },
+    async close() {
+      cdp.close();
+      child.kill();
+      await gone;
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    },
+  };
+}
+
+/** Future's share of a CPU profile: total, the longest single run without giving the page back, time by function. */
+function share(profile) {
+  const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
+  for (const n of profile.nodes) for (const c of n.children ?? []) nodes.get(c).parent = n;
+  const mine = (n) => n.ours ??= n.callFrame.url === 'future.user.js' || (!!n.parent && mine(n.parent));
+  const self = new Map();
+  const alone = new Map();
+  let total = 0;
+  let run = 0;
+  let longest = 0;
+  let before = false;
+  profile.samples.forEach((id, i) => {
+    const n = nodes.get(id);
+    const ms = (profile.timeDeltas[i + 1] ?? 0) / 1000;
+    // Garbage collected right after Future's own work counts as Future's.
+    const ours = mine(n) || (before && n.callFrame.functionName === '(garbage collector)');
+    if (ours) {
+      total += ms;
+      run += ms;
+      longest = Math.max(longest, run);
+      const inside = new Set();
+      let own = n;
+      while (own && own.callFrame.url !== 'future.user.js') own = own.parent;
+      if (own) { const f = `${own.callFrame.functionName || 'anonymous'}:${own.callFrame.lineNumber + 1}`; alone.set(f, (alone.get(f) ?? 0) + ms); }
+      for (let p = n; p; p = p.parent) if (p.callFrame.url === 'future.user.js') inside.add(`${p.callFrame.functionName || 'anonymous'}:${p.callFrame.lineNumber + 1}`);
+      for (const f of inside) self.set(f, (self.get(f) ?? 0) + ms);
+    } else run = 0;
+    before = ours;
+  });
+  return { total, longest, self, alone };
+}
+
+async function measure(o, pages, n, idle, top) {
+  const b = await replay(o);
+  const out = [];
+  try {
+    if (o.device === 'phone') await b.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await b.send('Profiler.enable');
+    await b.send('Profiler.setSamplingInterval', { interval: 200 });
+    for (const page of pages) {
+      await b.open(page);
+      await b.load(idle ? 3000 : 1000); // warm-up: the game's files are in memory from here on
+      if (!idle) await b.keepNew();
+      const runs = [];
+      const by = new Map();
+      const own = new Map();
+      for (let i = 0; i < (idle ? 1 : n); i++) {
+        await b.send('Profiler.start');
+        if (idle) await sleep(idle * 1000);
+        else await b.load(o.device === 'phone' ? 1200 : 700);
+        const { profile } = await b.send('Profiler.stop');
+        const s = { ...share(profile), main: await b.task() };
+        for (const [f, ms] of s.alone) own.set(f, (own.get(f) ?? 0) + ms / (idle ? 1 : n));
+        for (const [f, ms] of s.self) by.set(f, (by.get(f) ?? 0) + ms / (idle ? 1 : n));
+        runs.push({ ...s, ...(await b.eval('({ first: __bench.first, last: __bench.last, reads: __bench.reads, writes: __bench.writes, errors: __bench.errors })')) });
+      }
+      const row = { page, device: o.device, ...Object.fromEntries(['total', 'longest', 'main', 'first', 'last', 'reads', 'writes'].map((k) => [k, Math.round(median(runs.map((r) => r[k])) * 10) / 10])), errors: [...new Set(runs.flatMap((r) => r.errors))] };
+      row.top = [...by].sort((x, y) => y[1] - x[1]).slice(0, top).map(([f, ms]) => `${ms.toFixed(1)} ${(own.get(f) ?? 0).toFixed(1)} ${f}`);
+      out.push(row);
+    }
+  } finally {
+    await b.close();
+  }
+  return { rows: out, missed: [...b.missed] };
+}
+
+// ─── main ────────────────────────────────────────────────────────────────────────────────────────
+
+const cmd = args.shift();
+const pagesArg = opt('--pages', null)?.split(',');
+const device = opt('--device', null);
+const o = { script: opt('--script', join(ROOT, 'dist', 'future.user.js')), theme: opt('--theme', null), light: has('--light') };
+const n = Number(opt('--n', 10));
+const idle = Number(opt('--idle', 0));
+const top = Number(opt('--top', 0));
+const json = opt('--json', null);
+const verbose = has('--missed');
+if (cmd === 'record') {
+  await record(args[0]?.split(',') ?? PAGES);
+  process.exit(0);
+}
+const pages = pagesArg ?? PAGES.filter((p) => existsSync(join(DIR, `${p}.json`)));
+if (cmd === 'run') {
+  // Up to four Chromes at a time, each on its own core: more would slow each other down.
+  const jobs = (device ? [device] : ['pc', 'phone']).flatMap((d) => pages.map((p) => ({ d, p })));
+  const rows = [];
+  const missed = new Set();
+  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const r = await measure({ ...o, device: j.d }, [j.p], n, idle, top);
+      rows.push(...r.rows);
+      r.missed.forEach((m) => missed.add(m));
+    }
+  }));
+  rows.sort((a, b) => a.device.localeCompare(b.device) || pages.indexOf(a.page) - pages.indexOf(b.page));
+  console.log('device page              total longst   main  first   last  reads writes');
+  for (const r of rows) {
+    console.log(`${r.device.padEnd(6)} ${r.page.padEnd(16)} ${[r.total, r.longest, r.main, r.first, r.last, r.reads, r.writes].map((x) => String(x).padStart(6)).join(' ')} ${r.errors.join(' | ')}`);
+    r.top.forEach((t) => console.log(`         ${t}`));
+  }
+  if (verbose) console.log([...missed].join('\n'));
+  if (json) await writeFile(json, JSON.stringify(rows, null, 1));
+} else if (cmd === 'shots') {
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const jobs = (device ? [device] : ['pc', 'phone']);
+  await Promise.all(jobs.map(async (d) => {
+    const b = await replay({ ...o, device: d, still: true });
+    try {
+      const shoot = async (name) => {
+        const { data } = await b.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: d === 'pc' });
+        await writeFile(join(dir, `${name}-${d}${o.theme ? `-${o.theme}` : ''}.png`), Buffer.from(data, 'base64'));
+      };
+      // Nothing moving, and not the ping: its figure is this load's own.
+      const calm = "const css = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; } #fut-ping { visibility: hidden !important; }'; for (const r of [document, ...[...document.querySelectorAll('*')].map((e) => e.shadowRoot).filter(Boolean)]) (r.head ?? r).append(Object.assign(document.createElement('style'), { textContent: css }));";
+      for (const p of pages) {
+        await b.open(p);
+        await b.load(1500);
+        await b.eval(`{ ${calm} }`);
+        await shoot(p);
+      }
+      // Future's windows, each of its tabs (they live in shadow roots under <body>).
+      const windows = { settings: '.fut-tool-settings', dashboard: '.fut-toolbar .fut-cell:nth-of-type(1)', planner: '.fut-toolbar .fut-cell:nth-of-type(2)', journal: '#fut-dock .card:nth-of-type(1) .head', targets: '#fut-dock .card:nth-of-type(2) .head' };
+      await b.open('overview');
+      const roots = "[...document.querySelectorAll('body > *')].flatMap((e) => (e.shadowRoot ? [e.shadowRoot] : /^fut-/.test(e.id) ? [e] : []))";
+      const tabs = `${roots}.flatMap((r) => [...r.querySelectorAll('.tabs button, [role=tab], .item[data-section]')])`;
+      for (const [name, button] of Object.entries(windows)) {
+        await b.load(900);
+        if (!(await b.eval(`{ const e = document.querySelector(${JSON.stringify(button)}); e?.click(); !!e }`))) throw new Error(`no button for ${name}: ${button}`);
+        await sleep(400);
+        const count = await b.eval(`${tabs}.length`);
+        for (let i = 0; i < Math.max(1, count); i++) {
+          await b.eval(`{ ${tabs}[${i}]?.click(); }`);
+          await sleep(120);
+          await b.eval(`{ ${calm} }`);
+          await sleep(60);
+          await shoot(`${name}-${i}`);
+        }
+      }
+    } finally {
+      await b.close();
+    }
+  }));
+  console.log(dir);
+} else {
+  console.error('usage: node scripts/bench.mjs record | run | shots <dir>  (see the top of the file)');
+  process.exit(2);
+}

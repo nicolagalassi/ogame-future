@@ -1,3 +1,4 @@
+import { onceLaidOut } from '../../core/when';
 import { tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 /**
@@ -310,9 +311,16 @@ export function setTouchSettings(doc: Document, open: (() => void) | null): void
   if (current?.doc === doc) scheduleTouchBar();
 }
 
+/** While the page's parts are still being mounted, one after the other, the bar waits for them all: drawn once. */
+let held = false;
+export function holdTouchBar(on: boolean): void {
+  held = on;
+  if (!on && current) scheduleTouchBar();
+}
+
 let queued = false;
 function scheduleTouchBar(): void {
-  if (queued) return;
+  if (queued || held) return;
   queued = true;
   queueMicrotask(() => {
     queued = false;
@@ -443,7 +451,8 @@ export function mountTouchBar(doc: Document, store: Store, t: (k: string) => str
   pad.className = 'fut-touch-pad';
   doc.body.append(pad);
   // At the bottom of what is on screen, readable while the page is zoomed (core/viewport, as OGLight does).
-  followViewport(doc, bar, 'bottom');
+  // Placed with the frame that first shows it: measured now, it would make the browser lay the page out twice.
+  onceLaidOut(bar, () => followViewport(doc, bar, 'bottom'));
 }
 
 

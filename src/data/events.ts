@@ -14,6 +14,7 @@
  * - Not awaited by the page: started inside the load window, the menu is redrawn when it lands (main.ts).
  * - Nothing is sent anywhere and no alarm fires: the planet menu only paints what the game already lists.
  */
+import { onPageChange } from '../core/page-watch';
 import type { CallReason, NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
 
@@ -267,13 +268,5 @@ export function watchPageEvents(doc: Document, offset: number, onRead: (list: Fl
     onRead(list);
   };
   read();
-  let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    setTimeout(() => {
-      queued = false;
-      read();
-    }, 100);
-  }).observe(doc.body, { childList: true, subtree: true });
+  onPageChange(doc, 100, read);
 }
