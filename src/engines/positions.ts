@@ -37,7 +37,7 @@ export type Positions = Record<string, Seen>;
 export const POSITIONS_KEY = 'positions';
 /**
  * Since when the galaxy readings can be trusted (ms). Before 1.35.17 a fast move could store a system under the next
- * one's coordinates (#449): a planet set aside by such a reading goes back in the list, to be checked again.
+ * one's coordinates (issue 449): a planet set aside by such a reading goes back in the list, to be checked again.
  */
 export const POSITIONS_SURE_KEY = 'positions.sure';
 const MAX = 4000;
