@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.12
+// @version      1.36.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -29,6 +29,34 @@
 
 "use strict";
 (() => {
+  // src/core/when.ts
+  function onceLaidOut(el4, run) {
+    const Observer = el4.ownerDocument.defaultView?.ResizeObserver;
+    if (!Observer) return run();
+    const once = new Observer(() => {
+      once.disconnect();
+      run();
+    });
+    once.observe(el4);
+  }
+  function whenQuiet(doc, run) {
+    const view2 = doc.defaultView;
+    if (view2?.requestIdleCallback) view2.requestIdleCallback(() => run(), { timeout: 2e3 });
+    else run();
+  }
+  var STRETCH = 20;
+  function pacer(view2, stretch = STRETCH) {
+    let since = view2.performance.now();
+    return async () => {
+      if (view2.performance.now() - since < stretch) return;
+      const scheduler = view2.scheduler;
+      await (scheduler?.yield ? scheduler.yield() : new Promise((done) => {
+        view2.setTimeout(done, 0);
+      }));
+      since = view2.performance.now();
+    };
+  }
+
   // src/data/tech-table.ts
   var TECH_TABLE = {
     1: [60, 15, 0, 1.5, 0, 2, 0, 2],
@@ -354,6 +382,401 @@
   function researchNetwork(here, others, irn, need = 1) {
     const linked = others.filter((l) => l >= need && l > 0).sort((a, b) => b - a).slice(0, Math.max(0, irn));
     return { total: here + linked.reduce((a, b) => a + b, 0), linked, hereOk: here >= need };
+  }
+
+  // src/engines/expeditions.ts
+  var JOURNAL_KEY = "exp.journal";
+  var DAY = 864e5;
+  var KEEP_MS = 550 * DAY;
+  var MAX_ENTRIES = 25e3;
+  var ZERO = () => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0 });
+  function record(journal, messages) {
+    let added = 0;
+    let next = journal;
+    for (const { id, ...entry } of messages) {
+      if (next[id]) continue;
+      if (next === journal) next = { ...journal };
+      next[id] = entry;
+      added++;
+    }
+    return { journal: next, added };
+  }
+  function recordDebris(journal, id, at, res, coords) {
+    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
+    const entry = {
+      kind: "expedition",
+      at,
+      result: "unknown",
+      size: -1,
+      depletion: 0,
+      res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
+      ships: {},
+      lost: {},
+      item: null,
+      lfXp: 0,
+      lifeform: 0,
+      artefacts: 0,
+      coords,
+      debris: true
+    };
+    return { journal: { ...journal, [id]: entry }, added: 1 };
+  }
+  function recordCombat(journal, id, at, lost, coords) {
+    if (journal[id] || !Object.keys(lost).length) return { journal, added: 0 };
+    const entry = {
+      kind: "expedition",
+      at,
+      result: "unknown",
+      size: -1,
+      depletion: 0,
+      res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 },
+      ships: {},
+      lost,
+      item: null,
+      lfXp: 0,
+      lifeform: 0,
+      artefacts: 0,
+      coords,
+      combat: true
+    };
+    return { journal: { ...journal, [id]: entry }, added: 1 };
+  }
+  var PROBE = 210;
+  function recordRaid(journal, id, at, loot, lost, coords) {
+    const res = { metal: Math.max(0, loot.metal), crystal: Math.max(0, loot.crystal), deuterium: Math.max(0, loot.deuterium) };
+    const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
+    if (journal[id] || onlyProbes) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
+  }
+  function recordSuffered(journal, id, at, loot, lost, coords) {
+    const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
+    if (journal[id] || !Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
+  }
+  var raidShare = (e) => e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1;
+  function raidRes(e) {
+    const k = raidShare(e);
+    return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
+  }
+  function setRaidShare(journal, id, pct, at) {
+    const e = journal[id];
+    if (!e || e.kind !== "raid" || e.suffered || !Number.isFinite(pct)) return journal;
+    return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
+  }
+  function recordHarvest(journal, id, at, res, coords) {
+    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
+    return { journal: { ...journal, [id]: { ...raidEntry(at, res, {}, coords), debris: true } }, added: 1 };
+  }
+  var raidEntry = (at, res, lost, coords) => ({
+    kind: "raid",
+    at,
+    result: "unknown",
+    size: -1,
+    depletion: 0,
+    res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
+    ships: {},
+    lost,
+    item: null,
+    lfXp: 0,
+    lifeform: 0,
+    artefacts: 0,
+    coords
+  });
+  function trim(journal, now) {
+    const entries = Object.entries(journal).filter(([, e]) => e.at > now - KEEP_MS);
+    if (entries.length > MAX_ENTRIES) entries.sort((a, b) => b[1].at - a[1].at).splice(MAX_ENTRIES);
+    return entries.length === Object.keys(journal).length ? journal : Object.fromEntries(entries);
+  }
+  function unitsValue(units3) {
+    const out = ZERO();
+    for (const [id, n] of Object.entries(units3)) {
+      const c = rawCost(Number(id), 1);
+      out.metal += c.metal * n;
+      out.crystal += c.crystal * n;
+      out.deuterium += c.deuterium * n;
+    }
+    return out;
+  }
+  var msu = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+  function periodStats(entries) {
+    const s = {
+      count: 0,
+      discoveries: 0,
+      outcomes: {},
+      res: ZERO(),
+      shipsFound: {},
+      shipsValue: ZERO(),
+      lost: {},
+      lostValue: ZERO(),
+      lfXp: 0,
+      artefacts: 0,
+      items: [],
+      sizes: [0, 0, 0],
+      debris: 0,
+      netMsu: 0
+    };
+    for (const e of entries) {
+      if (e.kind === "raid") continue;
+      const n = e.summary ? e.summary.count : 1;
+      if (e.kind === "discovery") s.discoveries += n;
+      else if (!e.combat && !e.debris) s.count += n;
+      if (e.summary) for (const [k, v] of Object.entries(e.summary.outcomes)) s.outcomes[k] = (s.outcomes[k] ?? 0) + (v ?? 0);
+      else if (!e.combat && !e.debris) s.outcomes[e.result] = (s.outcomes[e.result] ?? 0) + 1;
+      const res = !e.summary && e.result === "ship" ? { metal: 0, crystal: 0, deuterium: 0 } : e.res;
+      s.res.metal += res.metal;
+      s.res.crystal += res.crystal;
+      s.res.deuterium += res.deuterium;
+      s.res.darkMatter += e.res.darkMatter;
+      if (e.debris) s.debris += msu(e.res);
+      for (const [id, n2] of Object.entries(e.ships)) s.shipsFound[Number(id)] = (s.shipsFound[Number(id)] ?? 0) + n2;
+      for (const [id, n2] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n2;
+      s.lfXp += e.lfXp;
+      s.artefacts += e.artefacts;
+      if (e.item) s.items.push(e.item);
+      if (e.size >= 0 && e.size <= 2) s.sizes[e.size]++;
+    }
+    s.shipsValue = unitsValue(s.shipsFound);
+    s.lostValue = unitsValue(s.lost);
+    s.netMsu = msu(s.res) + msu(s.shipsValue) - msu(s.lostValue);
+    return s;
+  }
+  var UNSIZED = /* @__PURE__ */ new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
+  var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
+  function breakdown(entries) {
+    var _a, _b;
+    const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
+    const items = /* @__PURE__ */ new Map();
+    for (const e of entries) {
+      if (e.kind !== "expedition" || e.combat || e.debris) continue;
+      if (e.summary) {
+        b.unsized += e.summary.count;
+        continue;
+      }
+      if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
+      if (UNSIZED.has(e.result)) {
+        b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
+        continue;
+      }
+      const r = (_a = b.outcomes)[_b = e.result] ?? (_a[_b] = row());
+      const kind = e.result === "resource" ? ["metal", "crystal", "deuterium"].reduce((a, k) => e.res[k] > e.res[a] ? k : a) : null;
+      const value = kind ? e.res[kind] : e.result === "darkmatter" ? e.res.darkMatter : e.result === "ship" ? msu(unitsValue(e.ships)) : 0;
+      const size = e.size;
+      if (size !== 0 && size !== 1 && size !== 2) {
+        r.unsized++;
+        if (kind) b.res[kind].unsized++;
+        b.unsized++;
+        continue;
+      }
+      r.n[size]++;
+      if (!kind) r.value[size] += value;
+      else {
+        b.res[kind].n[size]++;
+        b.res[kind].value[size] += value;
+      }
+    }
+    b.items = [...items.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    return b;
+  }
+  function dayStart(at) {
+    const d = new Date(at);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+  function periodRange(period, now) {
+    const today = dayStart(now);
+    switch (period) {
+      case "today":
+        return [today, Infinity];
+      case "yesterday":
+        return [dayStart(today - 1), today];
+      case "week":
+        return [dayStart(today - 6 * DAY), Infinity];
+      case "month":
+        return [dayStart(today - 29 * DAY), Infinity];
+      default:
+        return [0, Infinity];
+    }
+  }
+  function entriesIn(journal, [from, to]) {
+    return Object.values(journal).filter((e) => e.at >= from && e.at < to).sort((a, b) => b.at - a.at);
+  }
+  function byDay(entries, limit = 14) {
+    const days2 = /* @__PURE__ */ new Map();
+    for (const e of entries) {
+      if (e.kind === "raid") continue;
+      const key2 = dayStart(e.at);
+      const list = days2.get(key2) ?? [];
+      list.push(e);
+      days2.set(key2, list);
+    }
+    return [...days2.entries()].sort((a, b) => b[0] - a[0]).slice(0, limit).map(([day, list]) => ({ day, stats: periodStats(list) }));
+  }
+  function hourSeries(entries, day) {
+    const lists = Array.from({ length: 24 }, () => []);
+    for (const e of entries) {
+      if (e.kind === "raid" || dayStart(e.at) !== day) continue;
+      lists[new Date(e.at).getHours()].push(e);
+    }
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
+  }
+  function daySeries(entries, last2, n) {
+    const starts = [];
+    let d = dayStart(last2);
+    for (let i = 0; i < n; i++) {
+      starts.unshift(d);
+      d = dayStart(d - 1);
+    }
+    const lists = new Map(starts.map((s) => [s, []]));
+    for (const e of entries) if (e.kind !== "raid") lists.get(dayStart(e.at))?.push(e);
+    return starts.map((start2) => ({ start: start2, stats: periodStats(lists.get(start2)) }));
+  }
+  function raidHours(entries, day) {
+    const lists = Array.from({ length: 24 }, () => []);
+    for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
+    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
+  }
+  function raidDays(entries, last2, n) {
+    const starts = [];
+    for (let i = 0, d = dayStart(last2); i < n; i++, d = dayStart(d - 1)) starts.unshift(d);
+    const lists = new Map(starts.map((s) => [s, []]));
+    for (const e of entries) if (e.kind === "raid") lists.get(dayStart(e.at))?.push(e);
+    return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
+  }
+  function raidTargets(entries) {
+    const by = /* @__PURE__ */ new Map();
+    for (const e of entries) {
+      if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
+      const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
+      t.count++;
+      t.msu += msu(raidRes(e));
+      by.set(e.coords, t);
+    }
+    return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
+  }
+  function netRes(s) {
+    const of = (k) => s.res[k] + s.shipsValue[k] - s.lostValue[k];
+    return { metal: of("metal"), crystal: of("crystal"), deuterium: of("deuterium") };
+  }
+  function valueMix(s) {
+    return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
+  }
+  var SOURCES = ["expedition", "raid", "orion"];
+  function sumSources(list, orion) {
+    const exp = periodStats(list.filter((e) => e.kind === "expedition"));
+    const raid = raidStats(list);
+    const o = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+    for (const v of orion) {
+      o.msu += v.msu;
+      for (const k of RES3) o.res[k] += v.res[k];
+    }
+    const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
+    return {
+      expedition: { msu: exp.netMsu, res: netRes(exp) },
+      raid: { msu: raid.netMsu, res: raidNet },
+      orion: o,
+      artefacts: periodStats(list.filter((e) => e.kind === "discovery")).artefacts,
+      count: exp.count
+    };
+  }
+  var RES3 = ["metal", "crystal", "deuterium"];
+  function sourceTotals(entries, orion, [from, to]) {
+    const inside = (x) => x.at >= from && x.at < to;
+    return sumSources(entries.filter(inside), orion.filter(inside));
+  }
+  function addSources(t, sources) {
+    const out = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+    for (const s of sources) {
+      out.msu += t[s].msu;
+      for (const k of RES3) out.res[k] += t[s].res[k];
+    }
+    return out;
+  }
+  function dayTotals(entries, orion, [from, to]) {
+    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
+    const byDay2 = /* @__PURE__ */ new Map();
+    const at = (t) => {
+      const key2 = dayStart(t);
+      let d = byDay2.get(key2);
+      if (!d) byDay2.set(key2, d = { list: [], orion: [] });
+      return d;
+    };
+    for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
+    for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion.push(o);
+    const sum = blank2(0);
+    const days2 = [...byDay2.entries()].sort((a, b) => b[0] - a[0]).map(([day, d]) => {
+      const t = sumSources(d.list, d.orion);
+      const all2 = addSources(t, SOURCES);
+      const row3 = { day, expedition: t.expedition.msu, raid: t.raid.msu, orion: t.orion.msu, artefacts: t.artefacts, total: all2.msu, res: all2.res };
+      for (const k of ["expedition", "raid", "orion", "artefacts", "total"]) sum[k] += row3[k];
+      for (const k of RES3) sum.res[k] += row3.res[k];
+      return row3;
+    });
+    return { days: days2, sum };
+  }
+  function raidStats(entries) {
+    const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
+    for (const e of entries) {
+      if (e.kind !== "raid") continue;
+      if (e.suffered) {
+        s.suffered++;
+        for (const k of RES3) s.taken[k] -= e.res[k];
+        s.sufferedLost += msu(unitsValue(e.lost));
+      } else {
+        if (!e.debris) s.count += e.summary?.count ?? 1;
+        const got = raidRes(e);
+        for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
+      }
+      for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
+    }
+    s.lostValue = unitsValue(s.lost);
+    s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
+    return s;
+  }
+
+  // src/data/recent-journal.ts
+  var RECENT_KEY = "exp.recent";
+  var DAY2 = 864e5;
+  var isJournal = (key2) => key2.startsWith("future:") && key2.endsWith(`:${JOURNAL_KEY}`);
+  var besideJournal = (key2) => key2.slice(0, -JOURNAL_KEY.length) + RECENT_KEY;
+  function recentOf(journal, now) {
+    const from = dayStart(now - 3 * DAY2);
+    return { from, list: Object.values(journal).filter((e) => e.at >= from) };
+  }
+  function keepRecent(kv, now = Date.now) {
+    return {
+      get: (key2, fallback) => kv.get(key2, fallback),
+      keys: () => kv.keys(),
+      set(key2, value) {
+        kv.set(key2, value);
+        if (!isJournal(key2)) return;
+        if (value && typeof value === "object") kv.set(besideJournal(key2), recentOf(value, now()));
+        else kv.delete(besideJournal(key2));
+      },
+      delete(key2) {
+        kv.delete(key2);
+        if (isJournal(key2)) kv.delete(besideJournal(key2));
+      }
+    };
+  }
+  function recentEntries(store, now) {
+    const kept = store.get(RECENT_KEY, null);
+    if (kept && kept.from <= periodRange("yesterday", now)[0]) return kept.list;
+    return refreshRecent(store, now).list;
+  }
+  function refreshRecent(store, now) {
+    const fresh = recentOf(store.get(JOURNAL_KEY, {}), now);
+    store.set(RECENT_KEY, fresh);
+    return fresh;
+  }
+  function checkRecent(store, session, now) {
+    const mark2 = `${store.namespace}:${RECENT_KEY}`;
+    if (session.getItem(mark2)) return false;
+    session.setItem(mark2, "1");
+    const [from] = periodRange("yesterday", now);
+    const inUse = (list) => JSON.stringify(list.filter((e) => e.at >= from));
+    const before = inUse(recentEntries(store, now));
+    return inUse(refreshRecent(store, now).list) !== before;
   }
 
   // src/core/guard.ts
@@ -724,16 +1147,16 @@
     const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
     for (const body of d.bodies) {
       for (const s of Array.isArray(body?.samples) ? body.samples : []) {
-        const minute = Number(s?.minute);
-        if (!Number.isInteger(minute) || minute < 0 || minute >= 1440) continue;
-        const key2 = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute}|${String(s.activityMinutes)}`;
+        const minute2 = Number(s?.minute);
+        if (!Number.isInteger(minute2) || minute2 < 0 || minute2 >= 1440) continue;
+        const key2 = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute2}|${String(s.activityMinutes)}`;
         if (seen2.has(key2)) continue;
         seen2.add(key2);
-        const hour = Math.floor(minute / 60);
+        const hour = Math.floor(minute2 / 60);
         hours[hour].seen++;
         const ago = s.activityMinutes === null || s.activityMinutes === void 0 ? NaN : Number(s.activityMinutes);
         if (!(ago >= 0 && ago < 60)) continue;
-        const at = Math.floor(((minute - (ago < 15 ? 0 : ago)) % 1440 + 1440) % 1440 / 60);
+        const at = Math.floor(((minute2 - (ago < 15 ? 0 : ago)) % 1440 + 1440) % 1440 / 60);
         hours[at].active++;
         if (at !== hour) hours[at].seen++;
       }
@@ -1069,7 +1492,7 @@
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:") || key2.startsWith("future:sync.dirty:");
-  var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}`;
+  var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
     const data = {};
     for (const key2 of kv.keys().filter((k) => k.startsWith(PREFIX) && !secret(k) && !deviceOnly(k)).sort()) data[key2] = kv.get(key2, null);
@@ -1236,6 +1659,7 @@
     18: "#7EACB5"
   };
   var NEWS_TONES = { new: STATE_COLORS.ok, better: MISSION_TONES.expedition, fix: MISSION_TONES.fleetsave };
+  var GAME_UNREAD = { ground: "#22313b", mark: "#23d2b7" };
   var toneRules = (sel) => Object.keys(MISSION_TONES).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join("\n");
   var PAGE_TOKENS = `--hi: #F1F4F7; --txt: #C9D2DC; --mute: #A3AFBD; --dim: #8592A1;
   --accent: ${STATE_COLORS.accent}; --ok: ${STATE_COLORS.ok}; --warn: ${STATE_COLORS.warn}; --neg: ${STATE_COLORS.bad};`;
@@ -1520,356 +1944,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       view2.visualViewport?.removeEventListener("resize", hide);
       view2.visualViewport?.removeEventListener("scroll", hide);
     };
-  }
-
-  // src/engines/expeditions.ts
-  var JOURNAL_KEY = "exp.journal";
-  var DAY = 864e5;
-  var KEEP_MS = 550 * DAY;
-  var MAX_ENTRIES = 25e3;
-  var ZERO = () => ({ metal: 0, crystal: 0, deuterium: 0, darkMatter: 0 });
-  function record(journal, messages) {
-    let added = 0;
-    let next = journal;
-    for (const { id, ...entry } of messages) {
-      if (next[id]) continue;
-      if (next === journal) next = { ...journal };
-      next[id] = entry;
-      added++;
-    }
-    return { journal: next, added };
-  }
-  function recordDebris(journal, id, at, res, coords) {
-    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
-    const entry = {
-      kind: "expedition",
-      at,
-      result: "unknown",
-      size: -1,
-      depletion: 0,
-      res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
-      ships: {},
-      lost: {},
-      item: null,
-      lfXp: 0,
-      lifeform: 0,
-      artefacts: 0,
-      coords,
-      debris: true
-    };
-    return { journal: { ...journal, [id]: entry }, added: 1 };
-  }
-  function recordCombat(journal, id, at, lost, coords) {
-    if (journal[id] || !Object.keys(lost).length) return { journal, added: 0 };
-    const entry = {
-      kind: "expedition",
-      at,
-      result: "unknown",
-      size: -1,
-      depletion: 0,
-      res: { metal: 0, crystal: 0, deuterium: 0, darkMatter: 0, food: 0 },
-      ships: {},
-      lost,
-      item: null,
-      lfXp: 0,
-      lifeform: 0,
-      artefacts: 0,
-      coords,
-      combat: true
-    };
-    return { journal: { ...journal, [id]: entry }, added: 1 };
-  }
-  var PROBE = 210;
-  function recordRaid(journal, id, at, loot, lost, coords) {
-    const res = { metal: Math.max(0, loot.metal), crystal: Math.max(0, loot.crystal), deuterium: Math.max(0, loot.deuterium) };
-    const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
-    if (journal[id] || onlyProbes) return { journal, added: 0 };
-    return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
-  }
-  function recordSuffered(journal, id, at, loot, lost, coords) {
-    const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
-    if (journal[id] || !Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0) return { journal, added: 0 };
-    return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
-  }
-  var raidShare = (e) => e.share && !e.suffered ? Math.min(100, Math.max(0, e.share.pct)) / 100 : 1;
-  function raidRes(e) {
-    const k = raidShare(e);
-    return { metal: e.res.metal * k, crystal: e.res.crystal * k, deuterium: e.res.deuterium * k };
-  }
-  function setRaidShare(journal, id, pct, at) {
-    const e = journal[id];
-    if (!e || e.kind !== "raid" || e.suffered || !Number.isFinite(pct)) return journal;
-    return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
-  }
-  function recordHarvest(journal, id, at, res, coords) {
-    if (journal[id] || res.metal + res.crystal + res.deuterium <= 0) return { journal, added: 0 };
-    return { journal: { ...journal, [id]: { ...raidEntry(at, res, {}, coords), debris: true } }, added: 1 };
-  }
-  var raidEntry = (at, res, lost, coords) => ({
-    kind: "raid",
-    at,
-    result: "unknown",
-    size: -1,
-    depletion: 0,
-    res: { metal: res.metal, crystal: res.crystal, deuterium: res.deuterium, darkMatter: 0, food: 0 },
-    ships: {},
-    lost,
-    item: null,
-    lfXp: 0,
-    lifeform: 0,
-    artefacts: 0,
-    coords
-  });
-  function trim(journal, now) {
-    const entries = Object.entries(journal).filter(([, e]) => e.at > now - KEEP_MS);
-    if (entries.length > MAX_ENTRIES) entries.sort((a, b) => b[1].at - a[1].at).splice(MAX_ENTRIES);
-    return entries.length === Object.keys(journal).length ? journal : Object.fromEntries(entries);
-  }
-  function unitsValue(units3) {
-    const out = ZERO();
-    for (const [id, n] of Object.entries(units3)) {
-      const c = rawCost(Number(id), 1);
-      out.metal += c.metal * n;
-      out.crystal += c.crystal * n;
-      out.deuterium += c.deuterium * n;
-    }
-    return out;
-  }
-  var msu = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-  function periodStats(entries) {
-    const s = {
-      count: 0,
-      discoveries: 0,
-      outcomes: {},
-      res: ZERO(),
-      shipsFound: {},
-      shipsValue: ZERO(),
-      lost: {},
-      lostValue: ZERO(),
-      lfXp: 0,
-      artefacts: 0,
-      items: [],
-      sizes: [0, 0, 0],
-      debris: 0,
-      netMsu: 0
-    };
-    for (const e of entries) {
-      if (e.kind === "raid") continue;
-      const n = e.summary ? e.summary.count : 1;
-      if (e.kind === "discovery") s.discoveries += n;
-      else if (!e.combat && !e.debris) s.count += n;
-      if (e.summary) for (const [k, v] of Object.entries(e.summary.outcomes)) s.outcomes[k] = (s.outcomes[k] ?? 0) + (v ?? 0);
-      else if (!e.combat && !e.debris) s.outcomes[e.result] = (s.outcomes[e.result] ?? 0) + 1;
-      const res = !e.summary && e.result === "ship" ? { metal: 0, crystal: 0, deuterium: 0 } : e.res;
-      s.res.metal += res.metal;
-      s.res.crystal += res.crystal;
-      s.res.deuterium += res.deuterium;
-      s.res.darkMatter += e.res.darkMatter;
-      if (e.debris) s.debris += msu(e.res);
-      for (const [id, n2] of Object.entries(e.ships)) s.shipsFound[Number(id)] = (s.shipsFound[Number(id)] ?? 0) + n2;
-      for (const [id, n2] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n2;
-      s.lfXp += e.lfXp;
-      s.artefacts += e.artefacts;
-      if (e.item) s.items.push(e.item);
-      if (e.size >= 0 && e.size <= 2) s.sizes[e.size]++;
-    }
-    s.shipsValue = unitsValue(s.shipsFound);
-    s.lostValue = unitsValue(s.lost);
-    s.netMsu = msu(s.res) + msu(s.shipsValue) - msu(s.lostValue);
-    return s;
-  }
-  var UNSIZED = /* @__PURE__ */ new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
-  var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
-  function breakdown(entries) {
-    var _a, _b;
-    const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
-    const items = /* @__PURE__ */ new Map();
-    for (const e of entries) {
-      if (e.kind !== "expedition" || e.combat || e.debris) continue;
-      if (e.summary) {
-        b.unsized += e.summary.count;
-        continue;
-      }
-      if (e.item) items.set(e.item, (items.get(e.item) ?? 0) + 1);
-      if (UNSIZED.has(e.result)) {
-        b.plain[e.result] = (b.plain[e.result] ?? 0) + 1;
-        continue;
-      }
-      const r = (_a = b.outcomes)[_b = e.result] ?? (_a[_b] = row());
-      const kind = e.result === "resource" ? ["metal", "crystal", "deuterium"].reduce((a, k) => e.res[k] > e.res[a] ? k : a) : null;
-      const value = kind ? e.res[kind] : e.result === "darkmatter" ? e.res.darkMatter : e.result === "ship" ? msu(unitsValue(e.ships)) : 0;
-      const size = e.size;
-      if (size !== 0 && size !== 1 && size !== 2) {
-        r.unsized++;
-        if (kind) b.res[kind].unsized++;
-        b.unsized++;
-        continue;
-      }
-      r.n[size]++;
-      if (!kind) r.value[size] += value;
-      else {
-        b.res[kind].n[size]++;
-        b.res[kind].value[size] += value;
-      }
-    }
-    b.items = [...items.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
-    return b;
-  }
-  function dayStart(at) {
-    const d = new Date(at);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  }
-  function periodRange(period, now) {
-    const today = dayStart(now);
-    switch (period) {
-      case "today":
-        return [today, Infinity];
-      case "yesterday":
-        return [dayStart(today - 1), today];
-      case "week":
-        return [dayStart(today - 6 * DAY), Infinity];
-      case "month":
-        return [dayStart(today - 29 * DAY), Infinity];
-      default:
-        return [0, Infinity];
-    }
-  }
-  function entriesIn(journal, [from, to]) {
-    return Object.values(journal).filter((e) => e.at >= from && e.at < to).sort((a, b) => b.at - a.at);
-  }
-  function byDay(entries, limit = 14) {
-    const days2 = /* @__PURE__ */ new Map();
-    for (const e of entries) {
-      if (e.kind === "raid") continue;
-      const key2 = dayStart(e.at);
-      const list = days2.get(key2) ?? [];
-      list.push(e);
-      days2.set(key2, list);
-    }
-    return [...days2.entries()].sort((a, b) => b[0] - a[0]).slice(0, limit).map(([day, list]) => ({ day, stats: periodStats(list) }));
-  }
-  function hourSeries(entries, day) {
-    const lists = Array.from({ length: 24 }, () => []);
-    for (const e of entries) {
-      if (e.kind === "raid" || dayStart(e.at) !== day) continue;
-      lists[new Date(e.at).getHours()].push(e);
-    }
-    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
-  }
-  function daySeries(entries, last2, n) {
-    const starts = [];
-    let d = dayStart(last2);
-    for (let i = 0; i < n; i++) {
-      starts.unshift(d);
-      d = dayStart(d - 1);
-    }
-    const lists = new Map(starts.map((s) => [s, []]));
-    for (const e of entries) if (e.kind !== "raid") lists.get(dayStart(e.at))?.push(e);
-    return starts.map((start2) => ({ start: start2, stats: periodStats(lists.get(start2)) }));
-  }
-  function raidHours(entries, day) {
-    const lists = Array.from({ length: 24 }, () => []);
-    for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
-    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
-  }
-  function raidDays(entries, last2, n) {
-    const starts = [];
-    for (let i = 0, d = dayStart(last2); i < n; i++, d = dayStart(d - 1)) starts.unshift(d);
-    const lists = new Map(starts.map((s) => [s, []]));
-    for (const e of entries) if (e.kind === "raid") lists.get(dayStart(e.at))?.push(e);
-    return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
-  }
-  function raidTargets(entries) {
-    const by = /* @__PURE__ */ new Map();
-    for (const e of entries) {
-      if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
-      const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
-      t.count++;
-      t.msu += msu(raidRes(e));
-      by.set(e.coords, t);
-    }
-    return [...by.values()].sort((a, b) => b.msu - a.msu || b.count - a.count);
-  }
-  function netRes(s) {
-    const of = (k) => s.res[k] + s.shipsValue[k] - s.lostValue[k];
-    return { metal: of("metal"), crystal: of("crystal"), deuterium: of("deuterium") };
-  }
-  function valueMix(s) {
-    return { metal: s.res.metal, crystal: s.res.crystal * 1.5, deuterium: s.res.deuterium * 3, ships: msu(s.shipsValue) };
-  }
-  var SOURCES = ["expedition", "raid", "orion"];
-  function sumSources(list, orion) {
-    const exp = periodStats(list.filter((e) => e.kind === "expedition"));
-    const raid = raidStats(list);
-    const o = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
-    for (const v of orion) {
-      o.msu += v.msu;
-      for (const k of RES3) o.res[k] += v.res[k];
-    }
-    const raidNet = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const k of RES3) raidNet[k] = raid.res[k] - raid.taken[k] - raid.lostValue[k];
-    return {
-      expedition: { msu: exp.netMsu, res: netRes(exp) },
-      raid: { msu: raid.netMsu, res: raidNet },
-      orion: o,
-      artefacts: periodStats(list.filter((e) => e.kind === "discovery")).artefacts,
-      count: exp.count
-    };
-  }
-  var RES3 = ["metal", "crystal", "deuterium"];
-  function sourceTotals(entries, orion, [from, to]) {
-    const inside = (x) => x.at >= from && x.at < to;
-    return sumSources(entries.filter(inside), orion.filter(inside));
-  }
-  function addSources(t, sources) {
-    const out = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
-    for (const s of sources) {
-      out.msu += t[s].msu;
-      for (const k of RES3) out.res[k] += t[s].res[k];
-    }
-    return out;
-  }
-  function dayTotals(entries, orion, [from, to]) {
-    const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
-    const byDay2 = /* @__PURE__ */ new Map();
-    const at = (t) => {
-      const key2 = dayStart(t);
-      let d = byDay2.get(key2);
-      if (!d) byDay2.set(key2, d = { list: [], orion: [] });
-      return d;
-    };
-    for (const e of entries) if (e.at >= from && e.at < to) at(e.at).list.push(e);
-    for (const o of orion) if (o.at >= from && o.at < to) at(o.at).orion.push(o);
-    const sum = blank2(0);
-    const days2 = [...byDay2.entries()].sort((a, b) => b[0] - a[0]).map(([day, d]) => {
-      const t = sumSources(d.list, d.orion);
-      const all2 = addSources(t, SOURCES);
-      const row3 = { day, expedition: t.expedition.msu, raid: t.raid.msu, orion: t.orion.msu, artefacts: t.artefacts, total: all2.msu, res: all2.res };
-      for (const k of ["expedition", "raid", "orion", "artefacts", "total"]) sum[k] += row3[k];
-      for (const k of RES3) sum.res[k] += row3.res[k];
-      return row3;
-    });
-    return { days: days2, sum };
-  }
-  function raidStats(entries) {
-    const s = { count: 0, res: ZERO(), debris: ZERO(), lost: {}, lostValue: ZERO(), netMsu: 0, suffered: 0, taken: ZERO(), sufferedLost: 0 };
-    for (const e of entries) {
-      if (e.kind !== "raid") continue;
-      if (e.suffered) {
-        s.suffered++;
-        for (const k of RES3) s.taken[k] -= e.res[k];
-        s.sufferedLost += msu(unitsValue(e.lost));
-      } else {
-        if (!e.debris) s.count += e.summary?.count ?? 1;
-        const got = raidRes(e);
-        for (const r of e.debris ? [s.res, s.debris] : [s.res]) for (const k of RES3) r[k] += got[k];
-      }
-      for (const [id, n] of Object.entries(e.lost)) s.lost[Number(id)] = (s.lost[Number(id)] ?? 0) + n;
-    }
-    s.lostValue = unitsValue(s.lost);
-    s.netMsu = msu(s.res) - msu(s.taken) - msu(s.lostValue);
-    return s;
   }
 
   // src/engines/history.ts
@@ -2649,6 +2723,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
   var DEVICE_ONLY = /* @__PURE__ */ new Set([
     "errors",
+    "exp.recent",
     "theme",
     "keys.touch",
     "remind.desktop",
@@ -2670,8 +2745,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     "lf.levels",
     "lf.slots",
     "lf.locked",
+    "marks.round",
     "planetMoves",
+    "player.status",
     "positions",
+    "positions.sure",
     "queues",
     "satEnergy",
     "server.data",
@@ -3106,8 +3184,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var chosen = (accounts) => Object.keys(accounts).filter((a) => accounts[a]).sort();
   async function syncRound(d, keys, s, reason, readOnly, deadline) {
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
-    const followed = new Set(s.accounts ?? []);
-    const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+    const followed2 = new Set(s.accounts ?? []);
+    const since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
     const at = (d.now ?? Date.now)();
     const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
     const marked = readOnly ? [] : markNames(d.kv);
@@ -3440,6 +3518,86 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.36.1",
+      date: "2026-12-23",
+      items: [["better", {
+        it: "Giro di tutti: sotto il giocatore che stai guardando si apre la lista dei suoi pianeti, con quello a schermo in evidenza.",
+        en: "Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.",
+        fr: "Tour de tous : les planètes du joueur que tu regardes s'ouvrent sous sa ligne, celle à l'écran en évidence.",
+        de: "Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben."
+      }]]
+    },
+    {
+      version: "1.36.0",
+      date: "2026-12-23",
+      items: [["new", {
+        it: "Bersagli, «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l'altro. Vedi a che punto sei e puoi saltare chi è in vacanza.",
+        en: 'Targets, "Round of all": M goes through the planets of every player in the list, one after the other. You see how far you are and can skip players on vacation.',
+        fr: "Cibles, « Tour de tous » : M parcourt les planètes de tous les joueurs de la liste, l'un après l'autre. Tu vois où tu en es et peux sauter les joueurs en vacances.",
+        de: "Ziele, „Runde durch alle“: M geht die Planeten aller Spieler der Liste nacheinander durch. Du siehst, wie weit du bist, und kannst Urlauber auslassen."
+      }], ["better", {
+        it: "Bersagli rifatti per chi attacca: prima flotta, spiate e pianeti, i punti con un clic. I detriti si accendono solo se sono cambiati. Sul telefono la lista sta sotto la galassia, a grandezza leggibile.",
+        en: "Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.",
+        fr: "Cibles refaites pour les attaquants : flotte, espionnages et planètes d'abord, les points en un clic. Les débris ne s'allument que s'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.",
+        de: "Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie."
+      }]]
+    },
+    {
+      version: "1.35.17",
+      date: "2026-12-23",
+      items: [["fix", {
+        it: "Bersagli: scorrendo i sistemi velocemente i pianeti restano al loro posto. Quelli dubbi salvati prima tornano nella lista con un «?», da ricontrollare con M.",
+        en: 'Targets: moving through systems fast, planets stay where they belong. Doubtful ones saved before are back in the list with a "?", to be checked again with M.',
+        fr: "Cibles : en parcourant vite les systèmes, les planètes restent à leur place. Les douteuses enregistrées avant reviennent dans la liste avec un « ? », à revérifier avec M.",
+        de: "Ziele: Beim schnellen Blättern bleiben die Planeten an ihrem Platz. Zweifelhafte von früher stehen wieder mit „?“ in der Liste und können mit M erneut geprüft werden."
+      }], ["fix", {
+        it: "Bersagli: vacanza, inattività e ban visti in galassia compaiono subito nella lista e nella scheda del giocatore.",
+        en: "Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player's sheet.",
+        fr: "Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.",
+        de: "Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte."
+      }]]
+    },
+    {
+      version: "1.35.16",
+      date: "2026-12-23",
+      items: [["better", {
+        it: "Novità di Future: una lista corta, le ultime 10 versioni, con l'aspetto dei messaggi del gioco. Quelle ancora da leggere sono in evidenza.",
+        en: "Future news: a short list, the last 10 versions, in the look of the game's messages. The ones you have not read yet stand out.",
+        fr: "Nouveautés de Future : une liste courte, les 10 dernières versions, avec l'aspect des messages du jeu. Celles que tu n'as pas encore lues ressortent.",
+        de: "Neues in Future: eine kurze Liste, die letzten 10 Versionen, im Aussehen der Spielnachrichten. Was du noch nicht gelesen hast, ist hervorgehoben."
+      }]]
+    },
+    {
+      version: "1.35.15",
+      date: "2026-12-23",
+      items: [["fix", {
+        it: "Orion, missioni in corso: rarità e cartellino hanno le stesse scritte su tutte le card, e la matita torna accanto al nome.",
+        en: "Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.",
+        fr: "Orion, missions en cours : la rareté et l'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.",
+        de: "Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen."
+      }]]
+    },
+    {
+      version: "1.35.14",
+      date: "2026-12-23",
+      items: [["fix", {
+        it: "Orion: il valore di una missione (MSU, MSU/h e se puoi lanciarla) sta sempre nello stesso punto, in cifre grandi, e le ricompense si vedono tutte anche quando sono tante.",
+        en: "Orion: what a mission is worth (MSU, MSU/h and whether you can launch it) is always in the same place, in large figures, and all the rewards show even when there are many.",
+        fr: "Orion : la valeur d'une mission (MSU, MSU/h et si vous pouvez la lancer) est toujours au même endroit, en grands chiffres, et toutes les récompenses se voient même quand il y en a beaucoup.",
+        de: "Orion: Der Wert einer Mission (MSU, MSU/h und ob du sie starten kannst) steht immer an derselben Stelle, in großen Ziffern, und alle Belohnungen sind zu sehen, auch wenn es viele sind."
+      }]]
+    },
+    {
+      version: "1.35.13",
+      date: "2026-12-23",
+      items: [["better", {
+        it: "Pagine più leggere, soprattutto sul telefono: Future fa meno lavoro a ogni pagina e non la ferma più a lungo mentre si disegna.",
+        en: "Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.",
+        fr: "Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.",
+        de: "Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf."
+      }]]
+    },
+    {
       version: "1.35.12",
       date: "2026-12-22",
       items: [["fix", {
@@ -3468,396 +3626,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         fr: "Classement d'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.",
         de: "Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium."
       }]]
-    },
-    {
-      version: "1.35.9",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Scanner di Orion: le anomalie in corso stanno subito sotto il litio libero, con il totale da tenere da parte, e prima della classifica. Un tocco sul riquadro la conta o la esclude.",
-        en: "Orion scanner: the anomalies under way sit right under the free lithium, with the total held back, and before the ranking. A tap on the tile counts one or leaves it out.",
-        fr: "Scanner d'Orion : les anomalies en cours sont juste sous le lithium libre, avec le total à garder, et avant le classement. Un appui sur la case la compte ou l'exclut.",
-        de: "Orion-Scanner: Die laufenden Anomalien stehen direkt unter dem freien Lithium, mit der zurückgehaltenen Summe, und vor der Rangliste. Ein Tippen auf die Kachel zählt sie mit oder nimmt sie aus."
-      }]]
-    },
-    {
-      version: "1.35.8",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Diario Orion: il bilancio ha i colori dello scanner. La resa sul suo cartellino con il litio speso, una barra che dice da dove arriva il guadagno, i simboli delle risorse accanto alle cifre.",
-        en: "Orion journal: the balance has the scanner's colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources' symbols beside the figures.",
-        fr: "Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d'où vient le gain, les symboles des ressources à côté des chiffres.",
-        de: "Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen."
-      }]]
-    },
-    {
-      version: "1.35.7",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Orion, missioni: nome, livello e stelle restano interi anche con molte ondate. Le ondate sono ora una barra sottile sotto il cartellino.",
-        en: "Orion, missions: name, level and stars stay whole even with many waves. The waves are now a thin bar under the tag.",
-        fr: "Orion, missions : le nom, le niveau et les étoiles restent entiers même avec beaucoup de vagues. Les vagues sont maintenant une barre fine sous l'étiquette.",
-        de: "Orion, Missionen: Name, Stufe und Sterne bleiben auch bei vielen Wellen vollständig. Die Wellen sind jetzt ein schmaler Balken unter dem Schild."
-      }]]
-    },
-    {
-      version: "1.35.6",
-      date: "2026-12-22",
-      items: [["new", {
-        it: "Orion: dopo 3 riscatti di un tipo di anomalia, le sue schede con navi valgono quanto hai ricevuto davvero (il riscatto tipico) e non più la stima dall'offerta. Il massimo teorico ne tiene conto: la Missione Caos, che paga circa il doppio di quanto promette, lo alza.",
-        en: "Orion: after 3 claims of an anomaly type, its cards with ships are worth what you really received (the typical claim), no longer the estimate from the offer. The theoretical best counts it: the Chaos Mission, which pays about twice what it promises, raises it.",
-        fr: "Orion : après 3 rachats d'un type d'anomalie, ses cartes avec vaisseaux valent ce que tu as vraiment reçu (le rachat typique), et non plus l'estimation de l'offre. Le maximum théorique en tient compte : la Mission Chaos, qui paie environ le double de ce qu'elle promet, le relève.",
-        de: "Orion: Nach 3 Einlösungen eines Anomalietyps sind seine Karten mit Schiffen so viel wert, wie du wirklich erhalten hast (die typische Einlösung), nicht mehr die Schätzung aus dem Angebot. Das theoretische Maximum berücksichtigt es: Die Chaos-Mission, die etwa das Doppelte des Versprochenen zahlt, hebt es an."
-      }], ["fix", {
-        it: "Scanner Orion: anche sulle schede strette la riga delle ricompense resta una sola. Il totale e l'MSU/h si mettono uno sopra l'altro.",
-        en: "Orion scanner: on narrow cards too the rewards row stays on one line. The total and the MSU/h stack one above the other.",
-        fr: "Scanner Orion : même sur les cartes étroites la ligne des récompenses reste sur une seule ligne. Le total et le MSU/h se placent l'un au-dessus de l'autre.",
-        de: "Orion-Scanner: Auch auf schmalen Karten bleibt die Belohnungszeile einzeilig. Summe und MSU/h stehen übereinander."
-      }]]
-    },
-    {
-      version: "1.35.5",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Scanner Orion: con ricompense lunghe la riga resta una sola. Le cifre del gioco non si sovrappongono più, e se manca spazio «Puoi lanciarla» diventa solo la spunta verde.",
-        en: "Orion scanner: with long rewards the row stays on one line. The game's figures no longer overlap, and with no room «You can launch it» becomes the green tick alone.",
-        fr: "Scanner Orion : avec de longues récompenses la ligne reste sur une seule ligne. Les chiffres du jeu ne se chevauchent plus, et faute de place « Vous pouvez la lancer » devient la coche verte seule.",
-        de: "Orion-Scanner: Bei langen Belohnungen bleibt die Zeile einzeilig. Die Zahlen des Spiels überlappen sich nicht mehr, und ohne Platz wird «Kann gestartet werden» zum grünen Haken allein."
-      }]]
-    },
-    {
-      version: "1.35.4",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Diario Orion: il litio pagato per riscattare torna nel conto, anche per i riscatti passati. Il resoconto arriva quando le ricompense raggiungono il pianeta, mezz'ora dopo, e Future non lo abbinava più al riscatto: mancavano la resa e il bilancio era troppo alto.",
-        en: "Orion journal: the lithium paid to claim is counted again, past claims included. The report comes when the rewards reach the planet, half an hour later, and Future no longer matched it to the claim: the yield was missing and the balance too high.",
-        fr: "Journal Orion : le lithium payé pour réclamer est de nouveau compté, réclamations passées comprises. Le rapport arrive quand les récompenses atteignent la planète, une demi-heure plus tard, et Future ne le reliait plus à la réclamation : le rendement manquait et le bilan était trop haut.",
-        de: "Orion-Tagebuch: Das zum Einlösen gezahlte Lithium wird wieder gezählt, auch für frühere Einlösungen. Der Bericht kommt, wenn die Belohnungen den Planeten erreichen, eine halbe Stunde später, und Future ordnete ihn der Einlösung nicht mehr zu: Der Ertrag fehlte und die Bilanz war zu hoch."
-      }]]
-    },
-    {
-      version: "1.35.3",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Tabella spiate: sull'età trovi anche l'ora in cui il pianeta torna a 15, cioè 15 minuti dopo lo spionaggio (passandoci sopra, o nella riga aperta).",
-        en: "Spy table: the age also shows when the planet is back to 15, 15 minutes after the report (on hover, or in the opened row).",
-        fr: "Tableau d'espionnage : l'âge montre aussi quand la planète revient à 15, 15 minutes après le rapport (au survol, ou dans la ligne ouverte).",
-        de: "Spionagetabelle: Das Alter zeigt auch, wann der Planet wieder bei 15 ist, 15 Minuten nach dem Bericht (beim Überfahren oder in der geöffneten Zeile)."
-      }]]
-    },
-    {
-      version: "1.35.2",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Tabella spiate: le razzie successive contano anche i Pathfinder, e sull'età trovi l'ora esatta dello spionaggio (passandoci sopra, o nella riga aperta).",
-        en: "Spy table: the next raids count Pathfinders too, and the age shows the exact time of the report (on hover, or in the opened row).",
-        fr: "Tableau d'espionnage : les pillages suivants comptent aussi les éclaireurs, et l'âge montre l'heure exacte du rapport (au survol, ou dans la ligne ouverte).",
-        de: "Spionagetabelle: Die nächsten Raubzüge zählen auch Pathfinder, und das Alter zeigt die genaue Uhrzeit des Berichts (beim Überfahren oder in der geöffneten Zeile)."
-      }]]
-    },
-    {
-      version: "1.35.1",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Orion: gli MSU all'ora della missione tornano sempre accanto al totale, e la rarità ha una sua targhetta con le gemme e la parola (comune, rara…), anche nella classifica.",
-        en: "Orion: the mission's MSU per hour is back beside the total at all times, and the rarity has a badge of its own with gems and its word (common, rare…), in the ranking too.",
-        fr: "Orion : les MSU par heure de mission reviennent toujours à côté du total, et la rareté a son propre badge avec gemmes et mot (commune, rare…), aussi dans le classement.",
-        de: "Orion: Die MSU pro Missionsstunde stehen wieder immer neben der Summe, und die Seltenheit hat ein eigenes Abzeichen mit Edelsteinen und Wort (häufig, selten…), auch in der Rangliste."
-      }]]
-    },
-    {
-      version: "1.35.0",
-      date: "2026-12-22",
-      items: [
-        ["better", {
-          it: "Diario Orion: ogni tipo e ogni anomalia mostrano la resa per litio nel colore del giudizio, come nello scanner; sul telefono le anomalie sono schede leggibili invece di una tabella da scorrere.",
-          en: "Orion journal: each type and each anomaly shows its yield per lithium in the verdict's colour, as in the scanner; on a phone the anomalies are readable cards instead of a table to scroll.",
-          fr: "Journal Orion : chaque type et chaque anomalie montrent leur rendement par lithium dans la couleur du verdict, comme dans le scanner ; sur téléphone, les anomalies sont des cartes lisibles au lieu d'un tableau à faire défiler.",
-          de: "Orion-Tagebuch: Jeder Typ und jede Anomalie zeigt den Ertrag pro Lithium in der Farbe des Urteils, wie im Scanner; auf dem Handy sind die Anomalien lesbare Karten statt einer Tabelle zum Scrollen."
-        }],
-        ["better", {
-          it: "Esiti delle spedizioni colorati per significato: guadagni in tinte fredde, perdite in rosso dal ritardo al buco nero.",
-          en: "Expedition outcomes coloured by meaning: gains in cool colours, losses in red from a delay to a black hole.",
-          fr: "Résultats d'expédition colorés selon leur sens : gains en couleurs froides, pertes en rouge du retard au trou noir.",
-          de: "Expeditionsergebnisse nach Bedeutung gefärbt: Gewinne in kühlen Farben, Verluste in Rot von der Verspätung bis zum Schwarzen Loch."
-        }],
-        ["fix", {
-          it: "Orion: i cartellini sono nitidi (prendevano l'ombra del titolo del gioco) e nella classifica le ricompense non finiscono più sotto le ore.",
-          en: "Orion: the tags are crisp (they took the game title's shadow) and in the ranking the rewards no longer run under the hours.",
-          fr: "Orion : les étiquettes sont nettes (elles prenaient l'ombre du titre du jeu) et dans le classement les récompenses ne passent plus sous les heures.",
-          de: "Orion: Die Etiketten sind scharf (sie übernahmen den Schatten des Spieltitels) und in der Rangliste laufen die Belohnungen nicht mehr unter die Stunden."
-        }],
-        ["new", {
-          it: "Missioni Orion: accanto al cartellino una barra con le ondate combattute e quella in arrivo.",
-          en: "Orion missions: beside the tag, a bar with the waves fought and the one on its way.",
-          fr: "Missions Orion : à côté de l'étiquette, une barre avec les vagues combattues et celle qui arrive.",
-          de: "Orion-Missionen: neben dem Etikett ein Balken mit den bekämpften Wellen und der kommenden."
-        }]
-      ]
-    },
-    {
-      version: "1.34.0",
-      date: "2026-12-22",
-      items: [
-        ["new", {
-          it: "Orion ridisegnato: ogni anomalia ha un cartellino colorato con quanto rende per litio, un giudizio in una parola e le ore di produzione che la ripagano; «Puoi lanciarla» si legge accanto alle ricompense. Le schede non sono più lunghe di quelle del gioco.",
-          en: "Orion redesigned: each anomaly has a coloured tag with its value per lithium, a one-word verdict and the hours of production that pay it back; «Ready to launch» sits beside the rewards. The cards are no longer than the game's.",
-          fr: "Orion redessiné : chaque anomalie a une étiquette colorée avec sa valeur par lithium, un verdict en un mot et les heures de production qui la remboursent ; « Prête à lancer » se lit à côté des récompenses. Les cartes ne sont pas plus longues que celles du jeu.",
-          de: "Orion neu gestaltet: Jede Anomalie hat ein farbiges Etikett mit ihrem Wert pro Lithium, einem Urteil in einem Wort und den Produktionsstunden, die sie zurückzahlen; «Startbereit» steht neben den Belohnungen. Die Karten sind nicht länger als die des Spiels."
-        }],
-        ["new", {
-          it: "Pulsante «Classifica» nello scanner: tutte le offerte a confronto in poche righe, con barra del valore, ricompense in breve e ore; un clic porta alla scheda.",
-          en: "«Ranking» button in the scanner: every offer side by side in a few rows, with a value bar, the rewards in short and the hours; a click shows its card.",
-          fr: "Bouton « Classement » dans le scanner : toutes les offres côte à côte en quelques lignes, avec une barre de valeur, les récompenses en bref et les heures ; un clic affiche sa carte.",
-          de: "Schaltfläche «Rangliste» im Scanner: alle Angebote nebeneinander in wenigen Zeilen, mit Wertbalken, Belohnungen in Kürze und Stunden; ein Klick zeigt ihre Karte."
-        }],
-        ["better", {
-          it: "In cima a Orion il litio libero è grande, col deposito come barra accanto; la panoramica delle missioni usa lo stesso cartellino ed è più corta.",
-          en: "At the top of Orion the free lithium is big, with the storage as a bar beside it; the missions overview uses the same tag and is shorter.",
-          fr: "En haut d'Orion, le lithium libre est en grand, avec le stockage en barre à côté ; l'aperçu des missions utilise la même étiquette et est plus court.",
-          de: "Oben in Orion steht das freie Lithium groß, mit dem Speicher als Balken daneben; die Missionsübersicht nutzt dasselbe Etikett und ist kürzer."
-        }]
-      ]
-    },
-    {
-      version: "1.33.3",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Sul telefono il fumetto al tocco si apre solo sulle parti di Future, non più sugli elementi del gioco nei messaggi.",
-        en: "On a phone the tap bubble opens only on Future's own parts, no longer on the game's elements in messages.",
-        fr: "Sur téléphone, la bulle au toucher ne s'ouvre que sur les éléments de Future, plus sur ceux du jeu dans les messages.",
-        de: "Auf dem Handy öffnet sich die Tipp-Blase nur noch bei Teilen von Future, nicht mehr bei Elementen des Spiels in Nachrichten."
-      }]]
-    },
-    {
-      version: "1.33.2",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Sul telefono un tocco su una cifra o una barra di Future mostra la sua spiegazione, che prima si vedeva solo col mouse.",
-        en: "On a phone a tap on one of Future's figures or bars shows its explanation, which only a mouse could show before.",
-        fr: "Sur téléphone, toucher un chiffre ou une barre de Future affiche son explication, qu'on ne voyait avant qu'à la souris.",
-        de: "Auf dem Handy zeigt ein Tippen auf eine Zahl oder einen Balken von Future die Erklärung, die vorher nur mit der Maus zu sehen war."
-      }]]
-    },
-    {
-      version: "1.33.1",
-      date: "2026-12-22",
-      items: [
-        ["fix", {
-          it: "Sincronizzazione più leggera: legge solo i dati cambiati dall'ultima volta, così il gioco non rallenta; in Impostazioni si vede dove va il tempo.",
-          en: "Lighter sync: it reads only the data changed since last time, so the game does not slow down; Settings show where the time goes.",
-          fr: "Synchronisation plus légère : elle ne lit que les données changées depuis la dernière fois, le jeu ne ralentit plus ; les Paramètres montrent où va le temps.",
-          de: "Leichtere Synchronisierung: sie liest nur die seit dem letzten Mal geänderten Daten, das Spiel wird nicht langsamer; die Einstellungen zeigen, wohin die Zeit geht."
-        }],
-        ["better", {
-          it: "Scanner Orion e diario più puliti: la legenda delle perdite sotto il grafico, la barra del deposito accanto al litio, meno cifre ripetute.",
-          en: "Cleaner Orion scanner and journal: the losses key under the chart, the storage bar beside the lithium, fewer repeated figures.",
-          fr: "Scanner Orion et journal plus nets : la légende des pertes sous le graphique, la barre du stock à côté du lithium, moins de chiffres répétés.",
-          de: "Aufgeräumter Orion-Scanner und Tagebuch: die Verlust-Legende unter dem Diagramm, der Lagerbalken neben dem Lithium, weniger wiederholte Zahlen."
-        }]
-      ]
-    },
-    {
-      version: "1.33.0",
-      date: "2026-12-22",
-      items: [
-        ["new", {
-          it: "Diario Orion: la sezione «Per tipo» mostra quanto ha reso ogni tipo di anomalia per litio speso, il migliore in cima.",
-          en: "Orion journal: the «By type» section shows what each type of anomaly returned per lithium spent, the best on top.",
-          fr: "Journal Orion : la section « Par type » montre ce que chaque type d'anomalie a rapporté par lithium dépensé, le meilleur en haut.",
-          de: "Orion-Tagebuch: der Abschnitt «Nach Typ» zeigt, was jeder Anomalietyp pro ausgegebenem Lithium eingebracht hat, der beste oben."
-        }],
-        ["better", {
-          it: "Scanner Orion più chiaro: una barra mostra quanto rende ogni offerta rispetto al massimo, una riga sola dice se puoi lanciarla, il litio ha la sua barra.",
-          en: "Clearer Orion scanner: a bar shows how each offer compares with the best, one line says whether you can launch it, the lithium has its own bar.",
-          fr: "Scanner Orion plus clair : une barre montre ce que rapporte chaque offre par rapport au maximum, une seule ligne dit si tu peux la lancer, le lithium a sa barre.",
-          de: "Klarerer Orion-Scanner: ein Balken zeigt, wie jedes Angebot zum Besten steht, eine Zeile sagt, ob du es starten kannst, das Lithium hat seinen Balken."
-        }],
-        ["fix", {
-          it: "Diario: nel grafico giorno per giorno le navi perse compaiono sotto la linea, e un giorno in perdita ha il totale in rosso.",
-          en: "Journal: in the day-by-day chart the ships lost show below the line, and a day at a loss has its total in red.",
-          fr: "Journal : dans le graphique jour par jour, les vaisseaux perdus apparaissent sous la ligne, et un jour en perte a son total en rouge.",
-          de: "Tagebuch: im Tag-für-Tag-Diagramm erscheinen verlorene Schiffe unter der Linie, und ein Verlusttag hat seine Summe in Rot."
-        }]
-      ]
-    },
-    {
-      version: "1.32.6",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Future compare subito con i dati salvati, senza aspettare le risposte del gioco, e si aggiorna quando arrivano; una risposta del gioco che non arriva non blocca più le altre.",
-        en: "Future shows up at once with the data it kept, without waiting for the game's answers, and updates when they arrive; a game answer that never comes no longer holds the others.",
-        fr: "Future s'affiche tout de suite avec les données gardées, sans attendre les réponses du jeu, et se met à jour quand elles arrivent ; une réponse du jeu qui n'arrive pas ne bloque plus les autres.",
-        de: "Future erscheint sofort mit den gespeicherten Daten, ohne auf die Antworten des Spiels zu warten, und aktualisiert sich, wenn sie ankommen; eine Antwort des Spiels, die nicht kommt, hält die anderen nicht mehr auf."
-      }]]
-    },
-    {
-      version: "1.32.5",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Sincronizza: la prima sincronizzazione con molti dati non blocca più il gioco; lavora a pezzi lasciando la pagina libera, e quello che arriva entra un po' per volta nei caricamenti successivi.",
-        en: "Sync: the first sync with lots of data no longer freezes the game; it works in pieces, leaving the page free, and what comes in goes in a little at a time over the next page loads.",
-        fr: "Synchro : la première synchro avec beaucoup de données ne bloque plus le jeu ; elle travaille par morceaux en laissant la page libre, et ce qui arrive entre peu à peu aux chargements suivants.",
-        de: "Sync: Der erste Sync mit vielen Daten friert das Spiel nicht mehr ein; er arbeitet in Stücken und lässt die Seite frei, und was ankommt, fließt nach und nach bei den nächsten Seitenaufrufen ein."
-      }]]
-    },
-    {
-      version: "1.32.4",
-      date: "2026-12-21",
-      items: [["fix", {
-        it: "Sincronizza: un nuovo codice o un altro collegamento non prende più dati arrivati per il codice precedente; «Sincronizza ora» ricarica la pagina anche per i dati arrivati prima.",
-        en: "Sync: a new code or another link no longer takes data received for the previous code; «Sync now» reloads the page also for data received earlier.",
-        fr: "Synchro : un nouveau code ou une autre liaison ne prend plus les données reçues pour le code précédent ; «Synchroniser» recharge la page aussi pour les données reçues avant.",
-        de: "Sync: Ein neuer Code oder eine andere Verbindung übernimmt keine Daten mehr, die für den vorigen Code kamen; «Jetzt synchronisieren» lädt die Seite auch für vorher angekommene Daten neu."
-      }]]
-    },
-    {
-      version: "1.32.3",
-      date: "2026-12-21",
-      items: [["better", {
-        it: "Sincronizza: Future compare subito, la sincronizzazione lavora dopo senza fermare la pagina; quello che arriva dagli altri dispositivi si vede dalla pagina successiva.",
-        en: "Sync: Future shows up at once, the sync works afterwards without holding the page; what comes from your other devices shows from the next page.",
-        fr: "Synchro : Future s’affiche tout de suite, la synchro travaille ensuite sans bloquer la page ; ce qui arrive des autres appareils se voit à la page suivante.",
-        de: "Sync: Future erscheint sofort, der Sync läuft danach, ohne die Seite aufzuhalten; was von anderen Geräten kommt, zeigt sich ab der nächsten Seite."
-      }]]
-    },
-    {
-      version: "1.32.2",
-      date: "2026-12-21",
-      items: [["fix", {
-        it: "Sincronizza: se il server non risponde, Future si carica lo stesso dopo pochi secondi invece di restare fermo; si riprova più tardi.",
-        en: "Sync: if the server does not answer, Future loads anyway after a few seconds instead of waiting; it tries again later.",
-        fr: "Synchro : si le serveur ne répond pas, Future se charge quand même après quelques secondes au lieu d’attendre ; nouvel essai plus tard.",
-        de: "Sync: Antwortet der Server nicht, lädt Future nach wenigen Sekunden trotzdem, statt zu warten; später neuer Versuch."
-      }]]
-    },
-    {
-      version: "1.32.1",
-      date: "2026-12-21",
-      items: [["fix", {
-        it: "Sincronizza: collegando un dispositivo, l'universo aperto passa subito agli altri anche se il codice è stato creato prima della scelta degli universi.",
-        en: "Sync: when you link a device, the universe open on it goes to the others at once, even with a code made before universes could be chosen.",
-        fr: "Synchro : en reliant un appareil, l'univers ouvert passe tout de suite aux autres, même avec un code créé avant le choix des univers.",
-        de: "Sync: Beim Verbinden eines Geräts geht das offene Universum sofort zu den anderen, auch mit einem Code von vor der Universumswahl."
-      }]]
-    },
-    {
-      version: "1.32.0",
-      date: "2026-12-21",
-      items: [["new", {
-        it: "Sincronizza: scegli con un interruttore quali universi passano agli altri dispositivi; un universo nuovo si aggiunge da solo.",
-        en: "Sync: choose with a switch which universes go to your other devices; a new universe is added by itself.",
-        fr: "Synchro : choisis avec un interrupteur les univers qui passent à tes autres appareils ; un nouvel univers s’ajoute tout seul.",
-        de: "Sync: Wähle per Schalter, welche Universen auf deine anderen Geräte gehen; ein neues Universum kommt von selbst dazu."
-      }], ["new", {
-        it: "Impostazioni › Dati: elimina da questo dispositivo i dati degli universi che non giochi più.",
-        en: "Settings › Data: delete from this device the data of universes you no longer play.",
-        fr: "Réglages › Données : supprime de cet appareil les données des univers où tu ne joues plus.",
-        de: "Einstellungen › Daten: Lösche auf diesem Gerät die Daten von Universen, die du nicht mehr spielst."
-      }], ["fix", {
-        it: "Sincronizza: il dispositivo che si collega invia subito anche i suoi dati, non solo al caricamento successivo.",
-        en: "Sync: the device you link sends its own data straight away, not only on the next page load.",
-        fr: "Synchro : l’appareil que tu relies envoie aussi ses données tout de suite, pas seulement au chargement suivant.",
-        de: "Sync: Das verbundene Gerät sendet seine eigenen Daten sofort, nicht erst beim nächsten Laden."
-      }]]
-    },
-    {
-      version: "1.31.1",
-      date: "2026-12-21",
-      items: [["better", {
-        it: "Scheda Future nella posta: sta nell'area dei messaggi del gioco, con l'icona in cornice come le altre e un colore per ogni tipo di novità.",
-        en: "Future tab in the inbox: it sits in the game's message area, its icon framed like the others, with a colour for each kind of change.",
-        fr: "Onglet Future dans la messagerie : il s'affiche dans la zone des messages du jeu, son icône encadrée comme les autres, avec une couleur par type de nouveauté.",
-        de: "Future-Tab im Postfach: Er steht im Nachrichtenbereich des Spiels, das Symbol gerahmt wie die anderen, mit einer Farbe für jede Art von Änderung."
-      }], ["better", {
-        it: "Sincronizzazione: un passaggio di rete in meno, e in Impostazioni › Sincronizza quanto è durata, quanta parte in rete e quanti dati.",
-        en: "Sync: one network round trip less, and Settings › Sync shows how long it took, how much of it was network and how much data.",
-        fr: "Synchro : un aller-retour réseau en moins, et Réglages › Synchro indique sa durée, la part réseau et la quantité de données.",
-        de: "Sync: ein Netzwerk-Umlauf weniger, und Einstellungen › Sync zeigt die Dauer, den Netzanteil und die Datenmenge."
-      }]]
-    },
-    {
-      version: "1.31.0",
-      date: "2026-12-21",
-      items: [
-        ["new", {
-          it: "Sincronizzazione tra i tuoi dispositivi: spedizioni, Orion, scanner, segni, piani e impostazioni uguali su PC e telefono. Si attiva con un codice in Impostazioni › Sincronizza; i dati partono cifrati e il server non può leggerli.",
-          en: "Sync between your devices: expeditions, Orion, scanner, marks, plans and settings the same on PC and phone. Turn it on with a code in Settings › Sync; the data leaves encrypted and the server cannot read it.",
-          fr: "Synchro entre tes appareils : expéditions, Orion, scanner, marques, plans et réglages identiques sur PC et téléphone. À activer avec un code dans Réglages › Synchro ; les données partent chiffrées et le serveur ne peut pas les lire.",
-          de: "Synchronisierung zwischen deinen Geräten: Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen gleich auf PC und Handy. Mit einem Code in Einstellungen › Sync einschalten; die Daten gehen verschlüsselt raus, der Server kann sie nicht lesen."
-        }],
-        ["new", {
-          it: "Questa scheda nella posta: le novità di ogni versione di Future.",
-          en: "This tab in the inbox: what is new in each version of Future.",
-          fr: "Cet onglet dans la messagerie : les nouveautés de chaque version de Future.",
-          de: "Dieser Tab im Postfach: was in jeder Version von Future neu ist."
-        }],
-        ["fix", {
-          it: "Telefono: la domanda sulla velocità del fleetsave torna sopra la barra in basso, con Sì e No a portata di pollice.",
-          en: "Phone: the fleetsave speed question is back above the bottom bar, with Yes and No within thumb reach.",
-          fr: "Téléphone : la question sur la vitesse du fleetsave revient au-dessus de la barre du bas, avec Oui et Non sous le pouce.",
-          de: "Handy: Die Frage zur Fleetsave-Geschwindigkeit steht wieder über der unteren Leiste, Ja und Nein in Daumennähe."
-        }]
-      ]
-    },
-    {
-      version: "1.30.1",
-      date: "2026-12-21",
-      items: [["fix", {
-        it: "Orion: le carte con sole navi restano stimate anche dopo un riscatto.",
-        en: "Orion: cards that give only ships keep their estimate after a redemption.",
-        fr: "Orion : les cartes qui ne donnent que des vaisseaux gardent leur estimation après un rachat.",
-        de: "Orion: Karten, die nur Schiffe geben, behalten ihre Schätzung nach einer Einlösung."
-      }]]
-    },
-    {
-      version: "1.30.0",
-      date: "2026-12-21",
-      items: [["new", {
-        it: "Orion: le carte che danno solo navi stimate da quanto hanno reso i tuoi riscatti.",
-        en: "Orion: cards that give only ships are estimated from what your redemptions paid.",
-        fr: "Orion : les cartes qui ne donnent que des vaisseaux sont estimées d'après ce qu'ont rapporté tes rachats.",
-        de: "Orion: Karten, die nur Schiffe geben, werden nach dem geschätzt, was deine Einlösungen gebracht haben."
-      }]]
-    },
-    {
-      version: "1.29.0",
-      date: "2026-12-21",
-      items: [["new", {
-        it: "Orion: ogni carta dice anche il massimo teorico accanto al suo ×, per vedere quanto è vicina alla migliore.",
-        en: "Orion: each card also shows the theoretical best next to its ×, to see how close it is to the top.",
-        fr: "Orion : chaque carte affiche aussi le maximum théorique à côté de son ×, pour voir à quel point elle s'en approche.",
-        de: "Orion: Jede Karte zeigt neben ihrem × auch das theoretische Maximum, damit du siehst, wie nah sie am Besten ist."
-      }]]
-    },
-    {
-      version: "1.28.2",
-      date: "2026-12-21",
-      items: [["better", {
-        it: "Approfondimenti delle spedizioni: nella colonna Totale anche la quota di ogni esito.",
-        en: "Expedition insights: the Total column also shows each outcome's share.",
-        fr: "Analyses des expéditions : la colonne Total montre aussi la part de chaque résultat.",
-        de: "Expeditions-Auswertung: Die Spalte Gesamt zeigt auch den Anteil jedes Ergebnisses."
-      }]]
-    },
-    {
-      version: "1.28.0",
-      date: "2026-12-21",
-      items: [["new", {
-        it: "Orion: il valore di ogni carta in MSU per litio, con una classe S, A, B o C imparata dalle offerte del tuo scanner.",
-        en: "Orion: each card's value in MSU per lithium, with an S, A, B or C grade learned from your scanner's offers.",
-        fr: "Orion : la valeur de chaque carte en MSU par lithium, avec une classe S, A, B ou C apprise des offres de ton scanner.",
-        de: "Orion: der Wert jeder Karte in MSU pro Lithium, mit einer Klasse S, A, B oder C aus den Angeboten deines Scanners."
-      }]]
-    },
-    {
-      version: "1.27.0",
-      date: "2026-12-21",
-      items: [["new", {
-        it: "Orion: la rarità delle carte si impara dalle offerte che vede il tuo scanner.",
-        en: "Orion: card rarity is learned from the offers your scanner sees.",
-        fr: "Orion : la rareté des cartes s'apprend des offres que voit ton scanner.",
-        de: "Orion: Die Seltenheit der Karten wird aus den Angeboten deines Scanners gelernt."
-      }]]
     }
   ];
   function newerVersion(a, b) {
@@ -3882,6 +3650,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    up: '<path d="M12 19V5.5M6 11.5l6-6 6 6"/>',
+    cup: '<path d="M5 9.5h11.5v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z"/><path d="M16.5 11h1a2.3 2.3 0 0 1 0 4.6h-1.2M8.5 3.5v2.5M13 3.5v2.5"/>',
     back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
     pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
     chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
@@ -3919,7 +3689,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
     orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
   };
+  var parsed = /* @__PURE__ */ new WeakMap();
+  function svgOnce(doc, key2, build) {
+    let known = parsed.get(doc);
+    if (!known) parsed.set(doc, known = /* @__PURE__ */ new Map());
+    let svg2 = known.get(key2);
+    if (!svg2) known.set(key2, svg2 = build());
+    return svg2.cloneNode(true);
+  }
   function icon(doc, name, size = 14, cls = "fut-ico") {
+    return svgOnce(doc, `${name} ${size} ${cls}`, () => drawIcon(doc, name, size, cls));
+  }
+  function drawIcon(doc, name, size, cls) {
     const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg2.setAttribute("viewBox", "0 0 24 24");
     svg2.setAttribute("width", String(size));
@@ -4315,6 +4096,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var PANEL = "fut-news";
   var SITE_URL = "https://future.ovalue.net/";
   var KINDS = ["new", "better", "fix"];
+  var STAMPS = { new: "star", better: "up", fix: "check" };
   var toneRules2 = () => KINDS.map((k) => `--tone-${k}: ${NEWS_TONES[k]};`).join(" ");
   var CSS3 = `
 .${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
@@ -4327,77 +4109,70 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
 .${TAB}:focus-visible { outline: none; }
 .${TAB}:focus-visible .fut-newsimg { outline: 2px solid var(--accent); outline-offset: 2px; }
 #messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
-#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules2()} padding: 10px 12px 4px; color: var(--txt); font: 12px/1.55 Verdana, Arial, sans-serif; }
-#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} .head img { width: 36px; height: 36px; mix-blend-mode: lighten; }
-#${PANEL} .head .who { flex: 1 1 200px; }
-#${PANEL} .head b { display: block; color: var(--hi); font-size: 14px; }
-#${PANEL} .head span { color: var(--mute); font-size: 11px; }
-#${PANEL} .head .links { display: flex; gap: 8px; }
-#${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
-#${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
-#${PANEL} .head a:active { transform: scale(0.97); }
-#${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) {
-  #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-  #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
-}
-@media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
-#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 10px 0 2px; color: var(--mute); font-size: 11px; }
-#${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
-#${PANEL} section { padding: 12px 0 4px; }
-#${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--hi); font-size: 13px; font-weight: 700; }
-#${PANEL} h4 .date { color: var(--mute); font-size: 11px; font-weight: 400; }
-#${PANEL} h4 .now { color: var(--accent); font-size: 11px; font-weight: 400; }
+#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules2()} padding: 5px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--txt); font: 11px/15px Verdana, Arial, sans-serif; }
+#${PANEL} .top { display: flex; align-items: center; gap: 8px; padding: 3px 6px 8px 8px; color: var(--mute); }
+#${PANEL} .top img { width: 24px; height: 24px; mix-blend-mode: lighten; }
+#${PANEL} .top span { flex: 1; }
+#${PANEL} .top a { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--txt); text-decoration: none; transition: transform 140ms var(--ease-out), background-color 150ms ease; }
+#${PANEL} .top a:active { transform: scale(0.97); }
+#${PANEL} .top a.give { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+#${PANEL} .top a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { #${PANEL} .top a:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--hi); } }
+@media (pointer: coarse) { #${PANEL} .top a { padding: 11px 14px; border-radius: calc(19px * var(--fut-t-round, 1)); } }
+@media (prefers-reduced-motion: reduce) { #${PANEL} .top a { transition: none; } #${PANEL} .top a:active { transform: none; } }
+#messagescomponent #${PANEL} .msg { margin: 0 0 6px; padding: 8px 10px 9px; border-radius: calc(7px * var(--fut-t-round, 1)); }
+#messagescomponent #${PANEL} .msg:last-child { margin: 0; }
+#messagescomponent #${PANEL} .msg.unread { background: ${GAME_UNREAD.ground}; }
+#messagescomponent #${PANEL} .msgHead { align-items: baseline; gap: 8px; min-height: 0; padding: 0 0 4px 36px; }
+#messagescomponent #${PANEL} .msgHead .msgTitle { flex: none; margin: 0; }
+#messagescomponent #${PANEL} .msgHead .msgDate { margin: 0 0 0 auto; color: var(--mute); white-space: nowrap; }
+#${PANEL} .unread .msgTitle { font-weight: 700; }
+#${PANEL} .unread .msgTitle::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: ${GAME_UNREAD.mark}; }
+#${PANEL} .now { color: var(--accent); }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
-#${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
-#${PANEL} .kind.new, #${PANEL} .legend .new { --tone: var(--tone-new); }
-#${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
-#${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
-#${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+#${PANEL} li { position: relative; min-height: 15px; padding-left: 36px; }
+#${PANEL} li + li { margin-top: 12px; }
+#${PANEL} li b { font-weight: 700; color: color-mix(in srgb, var(--tone) 70%, var(--hi)); }
+#${PANEL} .stamp { position: absolute; left: 0; top: -9px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 22%, transparent); color: color-mix(in srgb, var(--tone) 70%, var(--hi)); }
+${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
 `;
-  function panel(d) {
+  function panel(d, seen2) {
     const { doc, t, locale } = d;
     const box = el(doc, "div");
     box.id = PANEL;
-    const head = el(doc, "div", "head");
+    const top = el(doc, "div", "top");
     const img = el(doc, "img");
     img.src = `data:image/png;base64,${logo_mark_default}`;
     img.alt = "";
-    const who = el(doc, "div", "who");
-    who.append(el(doc, "b", "", t("news.title")), el(doc, "span", "", t("news.running", { version: d.version })));
-    const links = el(doc, "div", "links");
+    top.append(img, el(doc, "span", "", t("news.running", { version: d.version })));
     for (const [href, label, cls] of [[DONATE_URL, t("news.donate"), "give"], [SITE_URL, t("news.site"), ""]]) {
       const a = el(doc, "a", cls, label);
       a.href = href;
       a.target = "_blank";
       a.rel = "noopener";
-      links.append(a);
+      if (cls) a.prepend(icon(doc, "cup", 14));
+      top.append(a);
     }
-    head.append(img, who, links);
-    const legend = el(doc, "div", "legend");
-    for (const k of KINDS) {
-      const item = el(doc, "span");
-      item.append(el(doc, "span", `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
-      legend.append(item);
-    }
-    box.append(head, legend);
+    box.append(top);
     for (const entry of NEWS) {
-      const sec = el(doc, "section");
-      const h5 = el(doc, "h4", "", t("news.version", { version: entry.version }));
-      h5.append(el(doc, "span", "date", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
-      if (entry.version === d.version) h5.append(el(doc, "span", "now", t("news.current")));
+      const unread = !seen2 || newerVersion(entry.version, seen2);
+      const msg = el(doc, "div", unread ? "msg unread" : "msg");
+      const head = el(doc, "div", "msgHead");
+      const title = el(doc, "div", "msgTitle", t("news.version", { version: entry.version }));
+      if (unread) title.title = t("news.unseen");
+      head.append(title);
+      if (entry.version === d.version) head.append(el(doc, "span", "now", t("news.current")));
+      head.append(el(doc, "div", "msgDate", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
       const list = el(doc, "ul");
       for (const [kind, text] of entry.items) {
-        const li = el(doc, "li");
-        li.append(el(doc, "span", `kind ${kind}`, t(`news.kind.${kind}`)), el(doc, "span", "", text[locale]));
+        const li = el(doc, "li", kind);
+        const stamp = el(doc, "span", "stamp");
+        stamp.append(icon(doc, STAMPS[kind], 15));
+        li.append(stamp, el(doc, "b", "", t(`news.kind.${kind}`)), ` ${text[locale]}`);
         list.append(li);
       }
-      sec.append(h5, list);
-      box.append(sec);
+      msg.append(head, list);
+      box.append(msg);
     }
     return box;
   }
@@ -4411,7 +4186,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       doc.head.append(style);
     }
     const latest = NEWS[0]?.version ?? "";
-    const seen2 = d.shared.get(NEWS_SEEN_KEY, "");
+    const seen2 = () => d.shared.get(NEWS_SEEN_KEY, "");
     const tab2 = el(doc, "div", `singleTab ${TAB}`);
     tab2.setAttribute("role", "button");
     tab2.tabIndex = 0;
@@ -4422,7 +4197,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     mark2.alt = "";
     pic.append(mark2);
     const badge = el(doc, "div", "newMessagesCount", "1");
-    badge.style.display = !seen2 || newerVersion(latest, seen2) ? "" : "none";
+    badge.style.display = !seen2() || newerVersion(latest, seen2()) ? "" : "none";
     badge.setAttribute("aria-label", t("news.unseen"));
     tab2.append(pic, el(doc, "div", "tabLabel", "Future"), badge);
     const content = () => doc.querySelector("#messagescomponent .messageContent");
@@ -4438,8 +4213,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       const c = content();
       if (c) {
         c.classList.add(`${PANEL}-on`);
-        c.append(panel(d));
-      } else tabs.after(panel(d));
+        c.append(panel(d, seen2()));
+      } else tabs.after(panel(d, seen2()));
       d.shared.set(NEWS_SEEN_KEY, latest);
       badge.style.display = "none";
     };
@@ -5025,7 +4800,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.profile": "Profilo",
     "marks.rank": "Classifica",
     "marks.ships": "Navi",
-    "marks.estimate": "stima",
     "marks.planets": "Pianeti {n} · lune {moons}",
     "marks.keyNext": "prossima posizione",
     "marks.footData": "galassia + API pubblica",
@@ -5044,6 +4818,36 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.col.seen": "Visto",
     "marks.gone": "Non più suoi · {n}",
     "marks.goneHint": "L'API pubblica li dà ancora a questo giocatore, ma la galassia li ha mostrati vuoti o di un altro giocatore dopo l'ultimo elenco: distrutti, abbandonati o spostati. Spariscono con il prossimo elenco settimanale dell'API.",
+    "round.title": "Giro di tutti",
+    "round.hint": "M passa tra i pianeti di tutti i giocatori di questa lista, uno dopo l'altro: una pressione, un sistema.",
+    "round.count": "Sistemi visti: {n} su {of}",
+    "round.next": "Prossimo sistema del giro (M)",
+    "round.now": "Ora",
+    "round.then": "poi",
+    "round.over": "giro finito, M ricomincia",
+    "round.empty": "nessun pianeta da vedere",
+    "round.options": "Cosa saltare",
+    "round.skipAway": "Salta chi è in vacanza o bannato",
+    "round.away": "saltati perché in vacanza o bannati: {n}",
+    "round.fresh": "Salta i sistemi visti da meno di",
+    "round.fresh0": "non saltare",
+    "round.unread": "Giocatori di cui Future non ha ancora l'elenco dei pianeti: {n}. Apri la loro scheda per averli tutti nel giro.",
+    "marks.sort": "Ordina",
+    "marks.sort.fleet": "Flotta",
+    "marks.sort.check": "Da rivedere",
+    "marks.sort.name": "Nome",
+    "marks.sort.rank": "Classifica",
+    "marks.col.player": "Giocatore",
+    "marks.points": "Punti e classifiche",
+    "marks.spied": "Spiato",
+    "marks.spiedHint": "Il rapporto di spionaggio più recente su questo giocatore. Future li tiene 72 ore.",
+    "marks.seenHint": "L'ultima volta che hai visto in galassia uno dei suoi pianeti.",
+    "marks.spiedPlanet": "Pianeta: flotta {fleet} punti, risorse {res} · spiato il {time}",
+    "marks.spiedMoon": "Luna: flotta {fleet} punti, risorse {res} · spiata il {time}",
+    "marks.debrisWas": "Detriti cambiati: ora {now}, prima {n} (letti il {time})",
+    "marks.debrisSame": "Detriti: {now}, nessun cambio dalla lettura prima",
+    "marks.planetsUnread": "Solo i pianeti visti in galassia: apri la scheda per averli tutti",
+    "marks.recheck": "Da ricontrollare: non è certo che sia ancora suo. Clic: mostra il sistema in galassia",
     "marks.goneEmpty": "vuota",
     "marks.goneTaken": "di un altro",
     "marks.fromHighscore": "Dalla classifica del gioco, letta il {time}: più recente dell'API",
@@ -5278,7 +5082,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.bigDebrisSaved": "Evidenziati da {n} in su.",
     "settings.bigDebrisBad": "Scrivi un numero, per esempio 1M.",
     "marks.home": "Pianeta madre",
-    "marks.col.name": "Nome",
     "marks.note": "Nota",
     "marks.notePlaceholder": "Nota su questo giocatore…",
     "marks.noteNeedsFlag": "Metti una bandierina per scrivere una nota.",
@@ -5877,8 +5680,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sumHint": "Le ricompense possibili di tutte le missioni in corso, se riscatti ogni ondata. Navi stimate dal budget del tipo (75%); manufatti ed esperienza non hanno un valore MSU e restano a parte.",
     "orion.extraShort": "altre ricompense ≈{v}",
     "orion.msuWhole": "≈{v} MSU in tutto",
-    "orion.msuWholeMission": "≈{v} MSU la missione intera",
-    "orion.msuFromWaves": "≈{v} MSU la missione intera (stima)",
+    "orion.ofMission": "la missione intera",
+    "orion.ofMissionEst": "la missione intera (stima)",
     "orion.fromWavesHint": "Pronto ora, navi al costo di costruzione: {now} MSU per {cost} di litio. Le ondate che mancano sono stimate con lo stesso rapporto tra MSU e litio.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "In corso",
@@ -6003,9 +5806,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kind.better": "Migliorato",
     "news.kind.fix": "Corretto",
     "news.current": "la tua versione",
-    "news.kindHint.new": "una funzione in più",
-    "news.kindHint.better": "funziona meglio di prima",
-    "news.kindHint.fix": "un errore che non c'è più",
     "dsync.took": " · {secs} s, di cui rete {net} s · {size}",
     "dsync.phases": ". Sul dispositivo: lettura {read}, scrittura {write}, impronte {hash}, cifratura {crypto}, unione {merge}; passo più lungo {longest} ({worst})",
     "dsync.ph.read": "lettura",
@@ -6034,7 +5834,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Scarsa",
     "orion.goYes": "Puoi lanciarla",
     "orion.goNo": "Il litio non basta per tutte le ondate",
-    "orion.goSome": "litio per {covered} su {waves} ondate",
     "orion.board": "Classifica",
     "orion.boardHint": "Tutte le offerte dello scanner a confronto, nell'ordine scelto",
     "orion.boardGo": "Mostra la sua scheda",
@@ -6582,7 +6381,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.profile": "Profile",
     "marks.rank": "Highscore",
     "marks.ships": "Ships",
-    "marks.estimate": "estimate",
     "marks.planets": "Planets {n} · moons {moons}",
     "marks.keyNext": "next position",
     "marks.footData": "galaxy + public API",
@@ -6601,6 +6399,36 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.col.seen": "Seen",
     "marks.gone": "No longer theirs · {n}",
     "marks.goneHint": "The public API still gives these to this player, but the galaxy has shown them empty or someone else's since its last list: destroyed, abandoned or relocated. They go away with the API's next weekly list.",
+    "round.title": "Round of all",
+    "round.hint": "M goes through the planets of every player in this list, one after the other: one press, one system.",
+    "round.count": "Systems seen: {n} of {of}",
+    "round.next": "Next system of the round (M)",
+    "round.now": "Now",
+    "round.then": "next",
+    "round.over": "round over, M starts again",
+    "round.empty": "no planet to look at",
+    "round.options": "What to skip",
+    "round.skipAway": "Skip players on vacation or banned",
+    "round.away": "skipped, on vacation or banned: {n}",
+    "round.fresh": "Skip systems seen less than … ago",
+    "round.fresh0": "skip none",
+    "round.unread": "Players whose planet list Future has not read yet: {n}. Open their sheet to have them all in the round.",
+    "marks.sort": "Sort",
+    "marks.sort.fleet": "Fleet",
+    "marks.sort.check": "To check",
+    "marks.sort.name": "Name",
+    "marks.sort.rank": "Rank",
+    "marks.col.player": "Player",
+    "marks.points": "Points and ranks",
+    "marks.spied": "Spied",
+    "marks.spiedHint": "The newest spy report on this player. Future keeps them 72 hours.",
+    "marks.seenHint": "The last time you saw one of their planets in the galaxy.",
+    "marks.spiedPlanet": "Planet: fleet {fleet} points, resources {res} · spied {time}",
+    "marks.spiedMoon": "Moon: fleet {fleet} points, resources {res} · spied {time}",
+    "marks.debrisWas": "Debris changed: now {now}, before {n} (read {time})",
+    "marks.debrisSame": "Debris: {now}, no change since the reading before",
+    "marks.planetsUnread": "Only the planets seen in the galaxy: open the sheet to have them all",
+    "marks.recheck": "To check again: it may no longer be theirs. Click: show the system in the galaxy",
     "marks.goneEmpty": "empty",
     "marks.goneTaken": "someone else's",
     "marks.fromHighscore": "From the game's highscore, read on {time}: newer than the API",
@@ -6835,7 +6663,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.bigDebrisSaved": "Highlighted from {n} up.",
     "settings.bigDebrisBad": "Type a number, for example 1M.",
     "marks.home": "Home planet",
-    "marks.col.name": "Name",
     "marks.note": "Note",
     "marks.notePlaceholder": "Note about this player…",
     "marks.noteNeedsFlag": "Flag the player to write a note.",
@@ -7434,8 +7261,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sumHint": "The possible rewards of every mission under way, if every wave is redeemed. Ships estimated from the type's budget (75%); artefacts and experience have no MSU value and stay apart.",
     "orion.extraShort": "other rewards ≈{v}",
     "orion.msuWhole": "≈{v} MSU in all",
-    "orion.msuWholeMission": "≈{v} MSU the whole mission",
-    "orion.msuFromWaves": "≈{v} MSU the whole mission (estimate)",
+    "orion.ofMission": "the whole mission",
+    "orion.ofMissionEst": "the whole mission (estimate)",
     "orion.fromWavesHint": "Ready now, ships at their build cost: {now} MSU for {cost} lithium. The waves still to come are estimated at the same MSU per lithium.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Under way",
@@ -7560,9 +7387,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kind.better": "Improved",
     "news.kind.fix": "Fixed",
     "news.current": "your version",
-    "news.kindHint.new": "something you can do now",
-    "news.kindHint.better": "works better than before",
-    "news.kindHint.fix": "a bug that is gone",
     "dsync.took": " · {secs} s, network {net} s · {size}",
     "dsync.phases": ". On this device: reading {read}, writing {write}, fingerprints {hash}, encryption {crypto}, merging {merge}; longest step {longest} ({worst})",
     "dsync.ph.read": "reading",
@@ -7591,7 +7415,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Poor",
     "orion.goYes": "Ready to launch",
     "orion.goNo": "Not enough lithium for every wave",
-    "orion.goSome": "lithium for {covered} of {waves} waves",
     "orion.board": "Ranking",
     "orion.boardHint": "Every scanner offer side by side, in the order picked",
     "orion.boardGo": "Show its card",
@@ -8139,7 +7962,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.profile": "Profil",
     "marks.rank": "Classement",
     "marks.ships": "Vaisseaux",
-    "marks.estimate": "estimation",
     "marks.planets": "Planètes {n} · lunes {moons}",
     "marks.keyNext": "position suivante",
     "marks.footData": "galaxie + API publique",
@@ -8158,6 +7980,36 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.col.seen": "Vu",
     "marks.gone": "Plus à ce joueur · {n}",
     "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
+    "round.title": "Tour de tous",
+    "round.hint": "M parcourt les planètes de tous les joueurs de cette liste, l'un après l'autre : une pression, un système.",
+    "round.count": "Systèmes vus : {n} sur {of}",
+    "round.next": "Système suivant du tour (M)",
+    "round.now": "Ici",
+    "round.then": "puis",
+    "round.over": "tour terminé, M recommence",
+    "round.empty": "aucune planète à voir",
+    "round.options": "Que sauter",
+    "round.skipAway": "Sauter les joueurs en vacances ou bannis",
+    "round.away": "sautés, en vacances ou bannis : {n}",
+    "round.fresh": "Sauter les systèmes vus il y a moins de",
+    "round.fresh0": "ne pas sauter",
+    "round.unread": "Joueurs dont Future n'a pas encore la liste des planètes : {n}. Ouvre leur fiche pour les avoir toutes dans le tour.",
+    "marks.sort": "Trier",
+    "marks.sort.fleet": "Flotte",
+    "marks.sort.check": "À revoir",
+    "marks.sort.name": "Nom",
+    "marks.sort.rank": "Rang",
+    "marks.col.player": "Joueur",
+    "marks.points": "Points et classements",
+    "marks.spied": "Espionné",
+    "marks.spiedHint": "Le rapport d'espionnage le plus récent sur ce joueur. Future les garde 72 heures.",
+    "marks.seenHint": "La dernière fois que tu as vu une de ses planètes dans la galaxie.",
+    "marks.spiedPlanet": "Planète : flotte {fleet} points, ressources {res} · espionnée le {time}",
+    "marks.spiedMoon": "Lune : flotte {fleet} points, ressources {res} · espionnée le {time}",
+    "marks.debrisWas": "Débris modifiés : maintenant {now}, avant {n} (lus le {time})",
+    "marks.debrisSame": "Débris : {now}, aucun changement depuis la lecture précédente",
+    "marks.planetsUnread": "Seulement les planètes vues dans la galaxie : ouvre la fiche pour les avoir toutes",
+    "marks.recheck": "À revérifier : pas sûr qu'elle soit encore à lui. Clic : afficher le système dans la galaxie",
     "marks.goneEmpty": "vide",
     "marks.goneTaken": "à un autre",
     "marks.fromHighscore": "Du classement du jeu, lu le {time} : plus récent que l'API",
@@ -8392,7 +8244,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.bigDebrisSaved": "Mis en évidence à partir de {n}.",
     "settings.bigDebrisBad": "Écrivez un nombre, par exemple 1M.",
     "marks.home": "Planète mère",
-    "marks.col.name": "Nom",
     "marks.note": "Note",
     "marks.notePlaceholder": "Note sur ce joueur…",
     "marks.noteNeedsFlag": "Marquez le joueur pour écrire une note.",
@@ -8991,8 +8842,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sumHint": "Les récompenses possibles de toutes les missions en cours, si chaque vague est réclamée. Vaisseaux estimés d'après le budget du type (75 %) ; artefacts et expérience n'ont pas de valeur MSU et restent à part.",
     "orion.extraShort": "autres récompenses ≈{v}",
     "orion.msuWhole": "≈{v} MSU au total",
-    "orion.msuWholeMission": "≈{v} MSU la mission entière",
-    "orion.msuFromWaves": "≈{v} MSU la mission entière (estimation)",
+    "orion.ofMission": "la mission entière",
+    "orion.ofMissionEst": "la mission entière (estimation)",
     "orion.fromWavesHint": "Prêt maintenant, vaisseaux à leur coût de construction : {now} MSU pour {cost} de lithium. Les vagues restantes sont estimées au même rapport MSU/lithium.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "En cours",
@@ -9117,9 +8968,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kind.better": "Amélioré",
     "news.kind.fix": "Corrigé",
     "news.current": "ta version",
-    "news.kindHint.new": "une fonction en plus",
-    "news.kindHint.better": "marche mieux qu'avant",
-    "news.kindHint.fix": "un bug corrigé",
     "dsync.took": " · {secs} s, dont réseau {net} s · {size}",
     "dsync.phases": ". Sur l'appareil : lecture {read}, écriture {write}, empreintes {hash}, chiffrement {crypto}, fusion {merge} ; étape la plus longue {longest} ({worst})",
     "dsync.ph.read": "lecture",
@@ -9148,7 +8996,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Faible",
     "orion.goYes": "Prête à lancer",
     "orion.goNo": "Pas assez de lithium pour toutes les vagues",
-    "orion.goSome": "lithium pour {covered} vagues sur {waves}",
     "orion.board": "Classement",
     "orion.boardHint": "Toutes les offres du scanner côte à côte, dans l'ordre choisi",
     "orion.boardGo": "Afficher sa carte",
@@ -9696,7 +9543,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.profile": "Profil",
     "marks.rank": "Rangliste",
     "marks.ships": "Schiffe",
-    "marks.estimate": "Schätzung",
     "marks.planets": "Planeten {n} · Monde {moons}",
     "marks.keyNext": "nächste Position",
     "marks.footData": "Galaxie + öffentliche API",
@@ -9712,9 +9558,39 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "marks.col.debris": "TF",
     "marks.col.planet": "Plan.",
     "marks.col.moon": "Mond",
-    "marks.col.seen": "Gesehen",
+    "marks.col.seen": "Alter",
     "marks.gone": "Nicht mehr seine · {n}",
     "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
+    "round.title": "Runde durch alle",
+    "round.hint": "M geht die Planeten aller Spieler dieser Liste nacheinander durch: ein Tastendruck, ein System.",
+    "round.count": "Gesehene Systeme: {n} von {of}",
+    "round.next": "Nächstes System der Runde (M)",
+    "round.now": "Jetzt",
+    "round.then": "dann",
+    "round.over": "Runde fertig, M beginnt neu",
+    "round.empty": "kein Planet zu prüfen",
+    "round.options": "Was auslassen",
+    "round.skipAway": "Urlauber und Gesperrte auslassen",
+    "round.away": "ausgelassen, Urlaub oder gesperrt: {n}",
+    "round.fresh": "Systeme auslassen, gesehen vor weniger als",
+    "round.fresh0": "keine auslassen",
+    "round.unread": "Spieler, deren Planetenliste Future noch nicht kennt: {n}. Öffne ihre Karte, damit alle in der Runde sind.",
+    "marks.sort": "Sortieren",
+    "marks.sort.fleet": "Flotte",
+    "marks.sort.check": "Zu prüfen",
+    "marks.sort.name": "Name",
+    "marks.sort.rank": "Rang",
+    "marks.col.player": "Spieler",
+    "marks.points": "Punkte und Ränge",
+    "marks.spied": "Spioniert",
+    "marks.spiedHint": "Der neueste Spionagebericht über diesen Spieler. Future behält sie 72 Stunden.",
+    "marks.seenHint": "Das letzte Mal, dass du einen seiner Planeten in der Galaxie gesehen hast.",
+    "marks.spiedPlanet": "Planet: Flotte {fleet} Punkte, Rohstoffe {res} · spioniert {time}",
+    "marks.spiedMoon": "Mond: Flotte {fleet} Punkte, Rohstoffe {res} · spioniert {time}",
+    "marks.debrisWas": "Trümmer geändert: jetzt {now}, vorher {n} (gelesen {time})",
+    "marks.debrisSame": "Trümmer: {now}, unverändert seit der vorigen Lesung",
+    "marks.planetsUnread": "Nur die in der Galaxie gesehenen Planeten: Karte öffnen, um alle zu haben",
+    "marks.recheck": "Erneut prüfen: gehört ihm vielleicht nicht mehr. Klick: System in der Galaxie zeigen",
     "marks.goneEmpty": "leer",
     "marks.goneTaken": "anderer Spieler",
     "marks.fromHighscore": "Aus der Rangliste des Spiels, gelesen am {time}: neuer als die API",
@@ -9949,7 +9825,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "settings.bigDebrisSaved": "Hervorgehoben ab {n}.",
     "settings.bigDebrisBad": "Gib eine Zahl ein, zum Beispiel 1M.",
     "marks.home": "Heimatplanet",
-    "marks.col.name": "Name",
     "marks.note": "Notiz",
     "marks.notePlaceholder": "Notiz zu diesem Spieler…",
     "marks.noteNeedsFlag": "Markiere den Spieler, um eine Notiz zu schreiben.",
@@ -10548,8 +10423,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.sumHint": "Die möglichen Belohnungen aller laufenden Missionen, wenn jede Welle eingelöst wird. Schiffe aus dem Budget des Typs geschätzt (75 %); Artefakte und Erfahrung haben keinen MSU-Wert und stehen extra.",
     "orion.extraShort": "andere Belohnungen ≈{v}",
     "orion.msuWhole": "≈{v} MSU insgesamt",
-    "orion.msuWholeMission": "≈{v} MSU die ganze Mission",
-    "orion.msuFromWaves": "≈{v} MSU die ganze Mission (Schätzung)",
+    "orion.ofMission": "die ganze Mission",
+    "orion.ofMissionEst": "die ganze Mission (Schätzung)",
     "orion.fromWavesHint": "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt.",
     "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Laufend",
@@ -10674,9 +10549,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "news.kind.better": "Verbessert",
     "news.kind.fix": "Behoben",
     "news.current": "deine Version",
-    "news.kindHint.new": "eine neue Funktion",
-    "news.kindHint.better": "funktioniert besser als vorher",
-    "news.kindHint.fix": "ein Fehler, der weg ist",
     "dsync.took": " · {secs} s, davon Netz {net} s · {size}",
     "dsync.phases": ". Auf dem Gerät: Lesen {read}, Schreiben {write}, Prüfsummen {hash}, Verschlüsselung {crypto}, Zusammenführen {merge}; längster Schritt {longest} ({worst})",
     "dsync.ph.read": "Lesen",
@@ -10705,7 +10577,6 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     "orion.tier.poor": "Schwach",
     "orion.goYes": "Startbereit",
     "orion.goNo": "Nicht genug Lithium für alle Wellen",
-    "orion.goSome": "Lithium für {covered} von {waves} Wellen",
     "orion.board": "Rangliste",
     "orion.boardHint": "Alle Scanner-Angebote nebeneinander, in der gewählten Reihenfolge",
     "orion.boardGo": "Ihre Karte zeigen",
@@ -10811,11 +10682,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
 
   // src/data/planet-list.ts
   var idFromLink = (a) => {
-    const href = a?.getAttribute("href");
-    if (!href) return null;
-    const cp = new URLSearchParams(href.split("?")[1] ?? "").get("cp");
-    const id = Number(cp?.split("#")[0]);
-    return Number.isFinite(id) && id > 0 ? id : null;
+    const id = Number(/[?&]cp=(\d+)(?=[&#]|$)/.exec(a?.getAttribute("href") ?? "")?.[1]);
+    return id > 0 ? id : null;
   };
   function readPlanetList(doc) {
     return Array.from(doc.querySelectorAll("#planetList .smallplanet")).map((element) => {
@@ -10880,11 +10748,11 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     if (!link) return null;
     const View = link.ownerDocument.defaultView;
     if (!raw || !View) return null;
-    const parsed = new View.DOMParser().parseFromString(raw, "text/html");
+    const parsed2 = new View.DOMParser().parseFromString(raw, "text/html");
     const base3 = link.ownerDocument.location?.href || "https://localhost/";
     const origin = new URL(base3).origin;
     const links = [];
-    for (const a of Array.from(parsed.querySelectorAll("a"))) {
+    for (const a of Array.from(parsed2.querySelectorAll("a"))) {
       a.remove();
       let url;
       try {
@@ -10896,8 +10764,8 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       if (url.origin !== origin || !page) continue;
       links.push({ href: url.href, text: a.textContent?.trim() ?? "", page: url.searchParams.get("opengate") ? "jumpgate" : page });
     }
-    parsed.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
-    const facts = (parsed.body.textContent ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
+    parsed2.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    const facts = (parsed2.body.textContent ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(1);
     return { facts, links };
   }
 
@@ -10999,6 +10867,33 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return (visits[key2] ?? 0) >= now ? visits : { ...visits, [key2]: now };
   }
 
+  // src/core/page-watch.ts
+  var watchers = /* @__PURE__ */ new WeakMap();
+  var isText = (n) => n.nodeType === 3;
+  var TICKING = ".OGameClock, .countdown";
+  var elementsChanged = (records2) => records2.some((r) => (![...r.addedNodes].every(isText) || ![...r.removedNodes].every(isText)) && !r.target.matches?.(TICKING));
+  function onPageChange(doc, delay, run) {
+    let set2 = watchers.get(doc);
+    if (!set2) {
+      const all2 = set2 = /* @__PURE__ */ new Set();
+      watchers.set(doc, all2);
+      new MutationObserver((records2) => {
+        if (![...all2].some((w) => !w.queued) || !elementsChanged(records2)) return;
+        for (const w of all2) {
+          if (w.queued) continue;
+          w.queued = true;
+          setTimeout(() => {
+            w.queued = false;
+            if (all2.has(w)) w.run();
+          }, w.delay);
+        }
+      }).observe(doc.body, { childList: true, subtree: true });
+    }
+    const watcher = { delay, run, queued: false };
+    set2.add(watcher);
+    return () => void set2.delete(watcher);
+  }
+
   // src/data/flights.ts
   var FLIGHTS_KEY = "fleet.inFlight";
   var ZERO2 = { metal: 0, crystal: 0, deuterium: 0 };
@@ -11074,15 +10969,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       onRead(list);
     };
     read();
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        read();
-      }, 100);
-    }).observe(doc.body, { childList: true, subtree: true });
+    onPageChange(doc, 100, read);
   }
 
   // src/data/score.ts
@@ -11533,9 +11420,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   // src/engines/reset.ts
   var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "ptre.teamKey", "ptre.auto"];
   var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY];
-  function resetKeys(held, namespace, kind) {
+  function resetKeys(held2, namespace, kind) {
     const names = new Set((kind === "settings" ? RESET_SETTINGS : RESET_STATS).map((k) => `${namespace}:${k}`));
-    return held.filter((k) => names.has(k));
+    return held2.filter((k) => names.has(k));
   }
 
   // src/data/ptre.ts
@@ -11819,9 +11706,73 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return { ...next, lastFlag: m.lastFlag };
   }
 
+  // src/data/universe-players.ts
+  var UNIVERSE_PLAYERS_KEY = "universe.players";
+  var TTL3 = 24 * 36e5;
+  function parsePlayersXml(xml, now) {
+    const doc = new DOMParser().parseFromString(xml, "text/html");
+    const root = doc.querySelector("players");
+    if (!root) return null;
+    const players = {};
+    for (const p of root.querySelectorAll("player")) {
+      const id = p.getAttribute("id");
+      if (id) players[id] = [p.getAttribute("name") ?? "", p.getAttribute("status") ?? ""];
+    }
+    const ts = Number(root.getAttribute("timestamp"));
+    return Object.keys(players).length ? { at: now, ...ts > 0 ? { updated: ts * 1e3 } : {}, players } : null;
+  }
+  function statusNames(letters) {
+    const out = [];
+    if (letters.includes("v")) out.push("vacation");
+    if (letters.includes("b")) out.push("banned");
+    if (letters.includes("I")) out.push("longinactive");
+    else if (letters.includes("i")) out.push("inactive");
+    if (letters.includes("o")) out.push("outlaw");
+    if (letters.includes("a")) out.push("admin");
+    return out;
+  }
+  async function universePlayers(deps) {
+    const now = deps.now ?? Date.now();
+    const cached = deps.store.get(UNIVERSE_PLAYERS_KEY, null);
+    if (cached && now - cached.at < TTL3) return cached;
+    const res = await deps.guard.request(`${deps.origin}/api/players.xml`, "user-view");
+    const fresh = res.ok ? parsePlayersXml(await res.text(), now) : null;
+    if (!fresh) return cached;
+    deps.store.set(UNIVERSE_PLAYERS_KEY, fresh);
+    return fresh;
+  }
+
+  // src/engines/player-status.ts
+  var PLAYER_STATUS_KEY = "player.status";
+  var MAX = 1e3;
+  var DAY3 = 24 * 36e5;
+  var LETTERS = [["vacation", "v"], ["banned", "b"], ["longinactive", "I"], ["inactive", "i"], ["outlaw", "o"], ["admin", "a"]];
+  var lettersOf = (names) => LETTERS.filter(([n]) => names.includes(n)).map(([, l]) => l).join("");
+  function recordStatuses(db, rows, keep, at) {
+    let next = null;
+    for (const r of rows) {
+      if (!r.playerId || !keep(r.playerId) || (db[String(r.playerId)]?.at ?? 0) >= at) continue;
+      next ?? (next = { ...db });
+      next[String(r.playerId)] = { s: LETTERS.map(([n]) => n).filter((n) => r.statuses.includes(n)), at };
+    }
+    if (!next) return null;
+    const all2 = next;
+    const ids = Object.keys(all2);
+    if (ids.length > MAX) for (const id of ids.sort((a, b) => all2[a].at - all2[b].at).slice(0, ids.length - MAX)) delete all2[id];
+    return all2;
+  }
+  function statusOf(id, seen2, list) {
+    const mine = seen2[String(id)];
+    const listAt = list ? list.updated ?? list.at - DAY3 : -Infinity;
+    if (mine && mine.at > listAt) return { names: mine.s, letters: lettersOf(mine.s), at: mine.at, galaxy: true };
+    const names = statusNames(list?.players[String(id)]?.[1] ?? "");
+    return { names, letters: lettersOf(names), at: list ? Math.max(0, listAt) : 0, galaxy: false };
+  }
+
   // src/engines/positions.ts
   var POSITIONS_KEY = "positions";
-  var MAX = 4e3;
+  var POSITIONS_SURE_KEY = "positions.sure";
+  var MAX2 = 4e3;
   function recordSystem(db, galaxy, system, rows, keep, now) {
     let next = null;
     const put = (coords, seen2) => {
@@ -11835,15 +11786,18 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       const r = byPos.get(p);
       const owner = r?.planetId && r.playerId ? r.playerId : 0;
       if (owner && (keep(owner, coords) || db[coords])) {
-        put(coords, { player: owner, name: r.planetName, moon: !!r.moonId, debris: Math.round(r.debris), act: [r.activity.planet, r.moonId ? r.activity.moon : null], at: now });
-      } else if (!owner && (db[coords]?.player || !db[coords] && keep(0, coords))) {
+        const old = db[coords];
+        const debris = Math.round(r.debris);
+        const was = old?.player !== owner ? void 0 : old.at === now ? old.was : old.debris !== debris ? { debris: old.debris, at: old.at } : void 0;
+        put(coords, { player: owner, name: r.planetName, moon: !!r.moonId, debris, act: [r.activity.planet, r.moonId ? r.activity.moon : null], at: now, ...was ? { was } : {} });
+      } else if (!owner && (db[coords] || keep(0, coords))) {
         put(coords, { player: 0, name: "", moon: false, debris: Math.round(r?.debris ?? 0), act: [null, null], at: now });
       }
     }
     if (!next) return null;
     const all2 = next;
     const keys = Object.keys(all2);
-    if (keys.length > MAX) for (const k of keys.sort((a, b) => all2[a].at - all2[b].at).slice(0, keys.length - MAX)) delete all2[k];
+    if (keys.length > MAX2) for (const k of keys.sort((a, b) => all2[a].at - all2[b].at).slice(0, keys.length - MAX2)) delete all2[k];
     return all2;
   }
   var coordsValue = (c) => c.split(":").reduce((s, n) => s * 1e3 + Number(n), 0);
@@ -11854,30 +11808,47 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     const limit = coordsValue(`${here}:999`);
     return sorted.find((c) => coordsValue(c) > limit) ?? sorted[0];
   }
+  var listedAt = (api) => api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
   function lostSince(api) {
-    const listAt = api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
+    const listAt = listedAt(api);
     return (id, seen2) => !!seen2 && seen2.player !== id && seen2.at > listAt;
   }
-  function planetsOf(id, api, db) {
+  var doubtful = (seen2, sure) => !!seen2 && !seen2.ptre && !seen2.ostats && seen2.at < sure;
+  function planetsOf(id, api, db, sure = 0) {
     const out = /* @__PURE__ */ new Map();
     const apiAt = api?.updated ?? api?.at ?? 0;
     const lost = lostSince(api);
     for (const p of api?.planets ?? []) {
       const seen2 = db[p.coords];
-      if (lost(id, seen2)) continue;
-      out.set(p.coords, { coords: p.coords, name: seen2?.player === id ? seen2.name || p.name : p.name, moon: seen2?.player === id && seen2.at > apiAt ? seen2.moon : !!p.moon, seen: seen2?.player === id ? seen2 : null, fresh: false });
+      const gone = lost(id, seen2);
+      if (gone && !doubtful(seen2, sure)) continue;
+      out.set(p.coords, { coords: p.coords, name: seen2?.player === id ? seen2.name || p.name : p.name, moon: seen2?.player === id && seen2.at > apiAt ? seen2.moon : !!p.moon, seen: seen2?.player === id ? seen2 : null, fresh: false, recheck: gone });
     }
     for (const [coords, seen2] of Object.entries(db)) {
-      if (seen2.player === id && !out.has(coords)) out.set(coords, { coords, name: seen2.name, moon: seen2.moon, seen: seen2, fresh: true });
+      if (seen2.player === id && !out.has(coords)) out.set(coords, { coords, name: seen2.name, moon: seen2.moon, seen: seen2, fresh: true, recheck: !!api && seen2.at < listedAt(api) });
     }
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
-  function gonePlanetsOf(id, api, db) {
+  function planetsByPlayer(db, sure = 0) {
+    const own2 = /* @__PURE__ */ new Map();
+    for (const [coords, seen2] of Object.entries(db)) {
+      if (!seen2.player) continue;
+      const mine = own2.get(seen2.player) ?? {};
+      mine[coords] = seen2;
+      own2.set(seen2.player, mine);
+    }
+    return (id, api) => {
+      const part = { ...own2.get(id) };
+      for (const p of api?.planets ?? []) if (db[p.coords]) part[p.coords] = db[p.coords];
+      return planetsOf(id, api, part, sure);
+    };
+  }
+  function gonePlanetsOf(id, api, db, sure = 0) {
     const lost = lostSince(api);
     const out = [];
     for (const p of api?.planets ?? []) {
       const seen2 = db[p.coords];
-      if (seen2 && lost(id, seen2)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen2 });
+      if (seen2 && lost(id, seen2) && !doubtful(seen2, sure)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen2 });
     }
     return out.sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
@@ -11901,6 +11872,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     none: '<rect x="4.2" y="2" width="2.2" height="20" rx="1.1"/><path d="M6.4 3.2h13.4l-3.3 4.9 3.3 4.9H6.4z" opacity=".6"/>'
   };
   function markIcon(doc, flag, size = 14) {
+    return svgOnce(doc, `mark ${flag} ${size}`, () => drawMark(doc, flag, size));
+  }
+  function drawMark(doc, flag, size) {
     const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg2.setAttribute("viewBox", "0 0 24 24");
     svg2.setAttribute("width", String(size));
@@ -11972,14 +11946,14 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   function everyRoot(doc) {
     return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h5) => h5.shadowRoot).filter((r) => !!r)];
   }
-  function flagButton(o, id, name) {
+  function flagButton(o, id, name, marks = readMarks(o.store)) {
     const { doc, store, t } = o;
     const b = doc.createElement("button");
     b.type = "button";
     b.className = "fut-mk fut-mk-flag";
     b.dataset.futFlag = String(id);
     b.setAttribute("aria-haspopup", "menu");
-    paintFlag(b, readMarks(store).players[String(id)]?.flag, t, name);
+    paintFlag(b, marks.players[String(id)]?.flag, t, name);
     const set2 = (flag) => {
       const next = flagPlayer(readMarks(store), id, name, flag, Date.now());
       store.set(MARKS_KEY, next);
@@ -12123,11 +12097,37 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     const min = int(a.textContent);
     return min !== null && min > 0 ? min : null;
   }
+  function rowSystem(row3, position) {
+    const own2 = (g, s, p) => g && s && Number(p) === position ? `${Number(g)}:${Number(s)}` : null;
+    const tip = /\[(\d+):(\d+):(\d+)\]/.exec(row3.querySelector(".galaxyTooltip h1")?.textContent ?? "");
+    const byTip = tip && own2(tip[1], tip[2], tip[3]);
+    if (byTip) return byTip;
+    for (const e of row3.querySelectorAll('[onclick*="system"], [onclick*="sendShips("], a[href*="system="]')) {
+      const text = e.getAttribute("onclick") ?? "";
+      const ship = /sendShips\(\s*\d+,\s*(\d+),\s*(\d+),\s*(\d+)/.exec(text);
+      const field = (k) => new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]?(\\d+)`).exec(text)?.[1];
+      const query = new URLSearchParams((e.getAttribute("href") ?? "").split("?")[1] ?? "");
+      const found = (ship && own2(ship[1], ship[2], ship[3])) ?? own2(field("galaxy"), field("system"), field("position")) ?? own2(query.get("galaxy") ?? "", query.get("system") ?? "", query.get("position") ?? "");
+      if (found) return found;
+    }
+    return null;
+  }
+  function tableSystem(doc) {
+    let system = null;
+    for (const row3 of doc.querySelectorAll("#galaxyContent .galaxyRow.ctContentRow")) {
+      const position = int(row3.querySelector(".cellPosition")?.textContent);
+      const one = position ? rowSystem(row3, position) : null;
+      if (one && system && one !== system) return null;
+      system ?? (system = one);
+    }
+    return system;
+  }
   function readGalaxy(doc) {
     const content = doc.getElementById("galaxyContent");
     if (!content) return null;
-    const galaxy = int(doc.getElementById("galaxy_input")?.value);
-    const system = int(doc.getElementById("system_input")?.value);
+    const table = tableSystem(doc)?.split(":").map(Number);
+    const galaxy = table?.[0] ?? int(doc.getElementById("galaxy_input")?.value);
+    const system = table?.[1] ?? int(doc.getElementById("system_input")?.value);
     if (!galaxy || !system) return null;
     const rows = [];
     for (const row3 of content.querySelectorAll(".galaxyRow.ctContentRow")) {
@@ -12152,13 +12152,13 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
         activity: { planet: readActivity(row3.querySelector(".cellPlanet")), moon: readActivity(row3.querySelector(".cellMoon")) }
       });
     }
-    return { galaxy, system, rows, deepDebris: readDebris(doc.getElementById("expeditionDebrisSlotDebrisContainer")) };
+    return { proven: !!table, galaxy, system, rows, deepDebris: readDebris(doc.getElementById("expeditionDebrisSlotDebrisContainer")) };
   }
   var debrisTotal = (d) => d.metal + d.crystal + d.deuterium;
 
   // src/data/player-api.ts
   var PLAYER_SCORES_KEY = "galaxy.players";
-  var TTL3 = 60 * 60 * 1e3;
+  var TTL4 = 60 * 60 * 1e3;
   var KEEP = 400;
   var SCORE_TYPES = { total: 0, economy: 1, research: 2, military: 3, lifeform: 8 };
   function parsePlayerData(xml, now) {
@@ -12189,7 +12189,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   async function playerScores(guard, store, origin, id, now) {
     const cache = store.get(PLAYER_SCORES_KEY, {});
     const hit = cache[String(id)];
-    if (hit && hit.planets && now - hit.at < TTL3) return hit;
+    if (hit && hit.planets && now - hit.at < TTL4) return hit;
     const res = await guard.request(`${origin}/api/playerData.xml?id=${id}`, "user-view");
     if (!res.ok) return hit ?? null;
     const fresh = parsePlayerData(await res.text(), now);
@@ -12678,6 +12678,410 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return box;
   }
 
+  // src/core/res-icons.ts
+  var RES_PATHS = {
+    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
+    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
+    // Metal: the board game's resource cube.
+    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
+    // Crystal: a cut gem, its table on top.
+    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
+    // Deuterium: a drop, its lit half on the left.
+    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
+    // Food: a leaf, its vein in the second tone.
+    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
+    // Dark matter: a dark core inside a faint halo.
+    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
+    // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
+    lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>'
+  };
+  function resIconSvg(key2, size = 14) {
+    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
+  }
+  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
+  function resToken(doc, key2, size = 12) {
+    const i = doc.createElement("i");
+    i.className = `tok ${key2}`;
+    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
+    return i;
+  }
+
+  // src/modules/fleet/icons.ts
+  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  var ICONS = {
+    // Resource symbols: one source for every place that shows them (core/res-icons).
+    ...RES_PATHS,
+    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
+    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
+    // A crate on its way: three faces in three tones, a solid arrow.
+    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
+    // Ships settling on a world: half a planet, an arrow coming down onto it.
+    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
+    // Many bodies into one: the collection of the expeditions on the main moon.
+    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
+    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
+    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
+    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
+    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
+    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
+    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
+    // Skip ahead: two arrowheads into a bar.
+    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
+    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
+    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
+    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
+    // Espionage: an eye, the pupil in the second tone.
+    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
+    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
+    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
+    // A gem: a lighter crown over a solid point.
+    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
+    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
+    // Totals: the sum of the three (a sigma).
+    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
+    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
+    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
+    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
+    // Eraser: clears the fields.
+    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
+    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
+  };
+  function iconSvg(name, size = 20) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+
+  // src/modules/shortcuts/index.ts
+  var ACTIONS = [
+    { id: "planet.prev", key: "i", label: "shortcut.prev", group: "planet", glyph: { core: "back" } },
+    { id: "planet.next", key: "o", label: "shortcut.next", group: "planet", glyph: { core: "next" } },
+    // Any page but the fleet's: one tap to it (Nicola, 2026-12-08: from the overview on a phone).
+    { id: "page.fleet", key: "f", label: "shortcut.fleet", group: "planet", glyph: { fleet: "ships" }, touchName: "touch.fleet" },
+    // Named in the touch bar: a bare crosshair did not say what it does (Nicola, 2026-12-08).
+    { id: "targets.next", key: "m", label: "shortcut.nextTarget", group: "targets", glyph: { core: "target" }, touchName: "touch.targets" },
+    // In the touch bar only while a round has a next body (fleet/index.ts registers it then); first of
+    // the fleet keys, so a phone shows it without scrolling the bar.
+    { id: "fleet.skip", key: "n", label: "fleet.btn.skip", group: "fleet", glyph: { fleet: "skip" }, touchName: "fleet.btn.skip" },
+    { id: "fleet.moon", key: "l", label: "fleet.btn.moon", group: "fleet", glyph: { fleet: "moon" }, keysOnly: true },
+    { id: "fleet.transport", key: "t", label: "fleet.btn.transport", group: "fleet", glyph: { fleet: "transport" }, keysOnly: true },
+    { id: "fleet.deploy", key: "d", label: "fleet.btn.deploy", group: "fleet", glyph: { fleet: "deploy" }, keysOnly: true },
+    { id: "fleet.collect", key: "c", label: "fleet.btn.collectTransport", group: "fleet", glyph: { fleet: "transport" }, touchName: "fleet.btn.touchCollect", touchSub: "fleet.btn.touchSubTransport", tone: "transport" },
+    { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "deploy" },
+    { id: "fleet.expedition", key: "x", label: "fleet.btn.expedition", group: "fleet", glyph: { fleet: "expedition" }, touchName: "fleet.btn.expedition", tone: "expedition" },
+    { id: "fleet.fleetsave", key: "e", label: "fleet.btn.fleetsave", group: "fleet", glyph: { fleet: "fleetsave" }, touchName: "fleet.btn.fleetsave", tone: "fleetsave" },
+    { id: "fleet.last", key: "p", label: "fleet.btn.last", group: "fleet", glyph: { fleet: "last" }, keysOnly: true },
+    { id: "galaxy.left", key: "ArrowLeft", label: "shortcut.galaxyLeft", group: "galaxy", glyph: { core: "back" }, fixed: true, touchOnly: true },
+    { id: "galaxy.right", key: "ArrowRight", label: "shortcut.galaxyRight", group: "galaxy", glyph: { core: "next" }, fixed: true, touchOnly: true },
+    { id: "galaxy.down", key: "ArrowDown", label: "shortcut.galaxyDown", group: "galaxy", glyph: { core: "chevron" }, fixed: true, touchOnly: true },
+    { id: "galaxy.up", key: "ArrowUp", label: "shortcut.galaxyUp", group: "galaxy", glyph: { core: "chevron", turn: 180 }, fixed: true, touchOnly: true }
+  ];
+  var KEYMAP_KEY = "keys.map";
+  var TOUCH_KEY = "keys.touch";
+  function keymap(store) {
+    const saved = store.get(KEYMAP_KEY, {});
+    return new Map(ACTIONS.map((a) => [a.id, a.fixed ? a.key : a.id in saved ? saved[a.id] ?? null : a.key]));
+  }
+  function usableKey(key2) {
+    return /^[a-z0-9]$/i.test(key2);
+  }
+  function assignKey(store, id, key2) {
+    const k = key2?.toLowerCase() ?? null;
+    const map = keymap(store);
+    const saved = { ...store.get(KEYMAP_KEY, {}) };
+    let taken = null;
+    if (k) {
+      for (const [other, ok] of map) if (other !== id && ok === k && !ACTIONS.find((a) => a.id === other)?.fixed) {
+        saved[other] = null;
+        taken = other;
+      }
+    }
+    saved[id] = k;
+    store.set(KEYMAP_KEY, saved);
+    return taken;
+  }
+  function resetKeys2(store) {
+    store.set(KEYMAP_KEY, {});
+  }
+  var runs = /* @__PURE__ */ new Map();
+  var installed = null;
+  var current = null;
+  var isField = (n) => {
+    const a = n;
+    if (!a || typeof a.tagName !== "string") return false;
+    const tag = a.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || a.isContentEditable;
+  };
+  function typing(doc, e) {
+    if (e && isField(e.composedPath?.()[0])) return true;
+    let a = doc.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    return isField(a);
+  }
+  var WINDOWS = ["fut-tour", "fut-dashboard", "fut-planner", "fut-journal", "fut-settings-window"];
+  function registerActions(doc, store, t, list) {
+    for (const [id, run] of Object.entries(list)) {
+      if (run) runs.set(id, run);
+      else runs.delete(id);
+    }
+    current = { doc, store, t };
+    if (installed !== doc) {
+      installed = doc;
+      doc.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current) return;
+          if (typing(doc, e) || WINDOWS.some((w) => doc.getElementById(w))) return;
+          const k = e.key.toLowerCase();
+          for (const [id, key2] of keymap(current.store)) {
+            const def = ACTIONS.find((a) => a.id === id);
+            if (def.touchOnly || key2 !== k) continue;
+            const run = runs.get(id);
+            if (!run) continue;
+            e.preventDefault();
+            e.stopPropagation();
+            run();
+            return;
+          }
+        },
+        true
+      );
+    }
+    scheduleTouchBar();
+  }
+  function switchBodyUrl(href, cp) {
+    const u = new URL(href);
+    for (const k of [...u.searchParams.keys()]) if (k.startsWith("fut")) u.searchParams.delete(k);
+    u.searchParams.set("cp", String(cp));
+    return u.toString();
+  }
+  function fleetPageUrl(href) {
+    const u = new URL(href);
+    u.search = "?page=ingame&component=fleetdispatch";
+    u.hash = "";
+    return u.toString();
+  }
+  function keyLabel(key2) {
+    if (!key2) return "";
+    return { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", enter: "↵" }[key2.toLowerCase()] ?? key2.toUpperCase();
+  }
+  function glyph(doc, def, size = 18) {
+    if ("fleet" in def.glyph) {
+      const span = doc.createElement("span");
+      span.className = "fut-tb-glyph";
+      span.innerHTML = iconSvg(def.glyph.fleet, size);
+      return span;
+    }
+    const svg2 = icon(doc, def.glyph.core, size, "fut-tb-glyph");
+    if (def.glyph.turn) svg2.style.transform = `rotate(${def.glyph.turn}deg)`;
+    return svg2;
+  }
+  var TOUCH_ID = "fut-touchbar";
+  var placed = null;
+  var onTouchBar = (run) => {
+    placed = run;
+  };
+  var TOUCH_NOTE = "fut-tnote";
+  var SEND = { fleet1: "#continueToFleet2", fleet2: "#sendFleet" };
+  function touchWanted(doc, store) {
+    const mode = store.get(TOUCH_KEY, "auto");
+    if (mode === "on") return true;
+    if (mode === "off") return false;
+    return !!doc.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+  }
+  var TOUCH_CSS = `
+#${TOUCH_ID}, .fut-touch-pad { ${WINDOW_TOKENS} }
+#${TOUCH_ID} { position: fixed; left: 0; top: 0; z-index: 1000000; box-sizing: border-box; transform-origin: 0 0;
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--raised); box-shadow: inset 0 2px 0 var(--line-strong);
+  font: var(--fut-t-display-weight, 600) 13px/1.2 var(--display); color: var(--text-2); }
+#${TOUCH_ID} .keys { flex: 1; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
+#${TOUCH_ID} .keys::-webkit-scrollbar { display: none; }
+#${TOUCH_ID} .sep { flex: none; width: 2px; align-self: stretch; margin: 0 6px; background: var(--line-strong); }
+#${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
+#${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
+#${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
+  font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#${TOUCH_ID} button:active { background: var(--hover); color: var(--text); }
+#${TOUCH_ID} button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#${TOUCH_ID} button .k { position: absolute; top: 3px; right: 4px; color: var(--quiet); font-size: 11px; line-height: 11px; }
+#${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 6px 6px 0 0; }
+@media (pointer: coarse) { #${TOUCH_ID} button .k { display: none; } #${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 0; } }
+#${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
+#${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
+#${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
+#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph { display: block; line-height: 0; }
+#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
+#${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
+${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
+#${TOUCH_ID} button[data-tone] { background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 -2px 0 var(--tone); }
+#${TOUCH_ID} button[data-tone] .fut-tb-glyph { color: var(--tone); }
+#${TOUCH_ID} button[data-tone]:active { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
+#${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; }
+#${TOUCH_ID}[data-page="fleet2"] button.fleet, #${TOUCH_ID}[data-page="fleet2"] .sep.fleet { display: none; }
+#${TOUCH_ID} .gear { margin-left: auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
+#${TOUCH_ID} .send { width: auto; min-width: 88px; padding: 0 12px; gap: 6px; background: var(--accent); color: var(--on-accent); font-size: 14px; }
+#${TOUCH_ID} .send:active { background: var(--accent-hi); color: var(--on-accent); }
+#${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
+.fut-touch-pad { height: 72px; }
+#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint("shade", 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
+#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
+#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
+#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
+`;
+  var notes = /* @__PURE__ */ new WeakMap();
+  function setTouchNote(doc, node) {
+    doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
+    if (!node) {
+      notes.delete(doc);
+      return !!doc.getElementById(TOUCH_ID);
+    }
+    const bar = doc.getElementById(TOUCH_ID);
+    if (!bar) return false;
+    node.classList.add(TOUCH_NOTE);
+    notes.set(doc, node);
+    bar.append(node);
+    return true;
+  }
+  var openSettingsFromBar = null;
+  function setTouchSettings(doc, open2) {
+    openSettingsFromBar = open2;
+    if (current?.doc === doc) scheduleTouchBar();
+  }
+  var held = false;
+  function holdTouchBar(on) {
+    held = on;
+    if (!on && current) scheduleTouchBar();
+  }
+  var queued = false;
+  function scheduleTouchBar() {
+    if (queued || held) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (current) mountTouchBar(current.doc, current.store, current.t);
+    });
+  }
+  function mountTouchBar(doc, store, t) {
+    doc.getElementById(TOUCH_ID)?.remove();
+    doc.querySelector(".fut-touch-pad")?.remove();
+    if (!touchWanted(doc, store) || !doc.body) return;
+    if (!doc.getElementById(`${TOUCH_ID}-style`)) {
+      const style = doc.createElement("style");
+      style.id = `${TOUCH_ID}-style`;
+      style.textContent = TOUCH_CSS;
+      doc.head.append(style);
+    }
+    const bar = doc.createElement("div");
+    bar.id = TOUCH_ID;
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", t("touch.bar"));
+    if (runs.has("galaxy.left")) bar.dataset.view = "galaxy";
+    const keys = doc.createElement("div");
+    keys.className = "keys";
+    const map = keymap(store);
+    let group = "";
+    for (const def of ACTIONS) {
+      const run = runs.get(def.id);
+      if (!run || def.keysOnly) continue;
+      const planetArrow = def.id === "planet.prev" || def.id === "planet.next";
+      if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || planetArrow && runs.has("galaxy.left"))) continue;
+      if (def.group === "targets" && doc.getElementById("fleetdispatchcomponent")) continue;
+      if (group && group !== def.group) {
+        const sep = doc.createElement("span");
+        sep.className = `sep ${def.group}`;
+        keys.append(sep);
+      }
+      group = def.group;
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.className = def.group;
+      const key2 = keyLabel(map.get(def.id) ?? null);
+      b.title = key2 && !def.touchOnly ? `${t(def.label)} [${key2}]` : t(def.label);
+      b.setAttribute("aria-label", t(def.label));
+      b.append(glyph(doc, def, 22));
+      if (def.touchName) {
+        b.classList.add("named");
+        const n = doc.createElement("span");
+        n.className = "tn";
+        n.textContent = t(def.touchName);
+        b.append(n);
+        if (def.touchSub) {
+          const sub = doc.createElement("span");
+          sub.className = "ts";
+          sub.textContent = t(def.touchSub);
+          b.append(sub);
+        }
+      }
+      if (def.tone) b.dataset.tone = def.tone;
+      if (key2 && !def.touchOnly) {
+        const k = doc.createElement("span");
+        k.className = "k";
+        k.setAttribute("aria-hidden", "true");
+        k.textContent = key2;
+        b.append(k);
+      }
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        run();
+      });
+      keys.append(b);
+    }
+    bar.append(keys);
+    const fleet = doc.getElementById("fleetdispatchcomponent");
+    if (fleet) {
+      const send2 = doc.createElement("button");
+      send2.type = "button";
+      send2.className = "send";
+      const label = doc.createElement("span");
+      send2.append(label, icon(doc, "next", 16));
+      const page = () => doc.getElementById("fleet1")?.style.display === "none" ? "fleet2" : "fleet1";
+      const sync = () => {
+        const p = page();
+        bar.dataset.page = p;
+        label.textContent = t(p === "fleet2" ? "touch.send" : "touch.next");
+        const target = doc.querySelector(SEND[p]);
+        send2.setAttribute("aria-disabled", String(!target || target.classList.contains("off") || target.disabled === true));
+      };
+      sync();
+      send2.addEventListener("click", (e) => {
+        e.preventDefault();
+        doc.querySelector(SEND[page()])?.click();
+      });
+      new MutationObserver(sync).observe(fleet, { attributes: true, subtree: true, attributeFilter: ["style", "class", "disabled"] });
+      bar.append(send2);
+    } else if (openSettingsFromBar) {
+      const open2 = openSettingsFromBar;
+      const gear = doc.createElement("button");
+      gear.type = "button";
+      gear.className = "gear";
+      gear.title = t("toolbar.settings");
+      gear.setAttribute("aria-label", t("toolbar.settings"));
+      gear.setAttribute("aria-haspopup", "dialog");
+      gear.append(glyph(doc, { glyph: { fleet: "settings" } }, 22));
+      gear.addEventListener("click", (e) => {
+        e.preventDefault();
+        open2();
+      });
+      bar.append(gear);
+    }
+    if (!keys.childElementCount && !fleet) return;
+    const note = notes.get(doc);
+    if (note) bar.append(note);
+    doc.body.append(bar);
+    const pad = doc.createElement("div");
+    pad.className = "fut-touch-pad";
+    doc.body.append(pad);
+    onceLaidOut(bar, () => {
+      followViewport(doc, bar, "bottom");
+      placed?.();
+    });
+  }
+
   // src/modules/footer-links/index.ts
   var OSTATS = "https://ostats.eu/";
   function ostatsUniverse(host) {
@@ -12761,54 +13165,17 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     return Object.keys(out).length ? out : null;
   }
 
-  // src/data/universe-players.ts
-  var UNIVERSE_PLAYERS_KEY = "universe.players";
-  var TTL4 = 24 * 36e5;
-  function parsePlayersXml(xml, now) {
-    const doc = new DOMParser().parseFromString(xml, "text/html");
-    const root = doc.querySelector("players");
-    if (!root) return null;
-    const players = {};
-    for (const p of root.querySelectorAll("player")) {
-      const id = p.getAttribute("id");
-      if (id) players[id] = [p.getAttribute("name") ?? "", p.getAttribute("status") ?? ""];
-    }
-    return Object.keys(players).length ? { at: now, players } : null;
-  }
-  function statusNames(letters) {
-    const out = [];
-    if (letters.includes("v")) out.push("vacation");
-    if (letters.includes("b")) out.push("banned");
-    if (letters.includes("I")) out.push("longinactive");
-    else if (letters.includes("i")) out.push("inactive");
-    if (letters.includes("o")) out.push("outlaw");
-    if (letters.includes("a")) out.push("admin");
-    return out;
-  }
-  async function universePlayers(deps) {
-    const now = deps.now ?? Date.now();
-    const cached = deps.store.get(UNIVERSE_PLAYERS_KEY, null);
-    if (cached && now - cached.at < TTL4) return cached;
-    const res = await deps.guard.request(`${deps.origin}/api/players.xml`, "user-view");
-    const fresh = res.ok ? parsePlayersXml(await res.text(), now) : null;
-    if (!fresh) return cached;
-    deps.store.set(UNIVERSE_PLAYERS_KEY, fresh);
-    return fresh;
-  }
-
   // src/data/universe-ranks.ts
   var UNIVERSE_RANKS_KEY = "universe.ranks";
   var ranksKey = (type) => type === "total" ? UNIVERSE_RANKS_KEY : `${UNIVERSE_RANKS_KEY}.${type}`;
   var TTL5 = 36e5;
   function parseHighscoreXml(xml, now, allowEmpty = false) {
-    const doc = new DOMParser().parseFromString(xml, "text/html");
-    const root = doc.querySelector("highscore");
-    if (!root) return null;
+    if (!/<highscore[\s>]/.test(xml)) return null;
     const ranks = {};
-    for (const p of root.querySelectorAll("player")) {
-      const id = p.getAttribute("id");
-      const rank = Number(p.getAttribute("position"));
-      const points = Number(p.getAttribute("score"));
+    for (const [tag] of xml.matchAll(/<player\s[^>]*>/g)) {
+      const id = /\sid="([^"]*)"/.exec(tag)?.[1];
+      const rank = Number(/\sposition="([^"]*)"/.exec(tag)?.[1]);
+      const points = Number(/\sscore="([^"]*)"/.exec(tag)?.[1]);
       if (id && rank > 0) ranks[id] = [rank, Number.isFinite(points) ? Math.floor(points) : 0];
     }
     return Object.keys(ranks).length || allowEmpty ? { at: now, ranks } : null;
@@ -12827,6 +13194,218 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     if (!fresh) return cached;
     deps.store.set(key2, fresh);
     return fresh;
+  }
+
+  // src/engines/round.ts
+  var ROUND_KEY = "marks.round";
+  var FRESH_CHOICES = [0, 15, 60, 360, 1440];
+  var loadRound = (stored) => ({
+    on: stored?.on ?? false,
+    tab: stored?.tab ?? "",
+    order: stored?.order ?? [],
+    done: stored?.done ?? [],
+    start: stored?.start ?? 0,
+    skipAway: stored?.skipAway ?? true,
+    fresh: stored?.fresh ?? 0
+  });
+  var beginRound = (r, tab2, order, now) => ({ ...r, on: true, tab: tab2, order, done: [], start: now });
+  var visit = (r, system) => !system || r.done.includes(system) ? r : { ...r, done: [...r.done, system] };
+  var systemOf = (coords) => coords.slice(0, coords.lastIndexOf(":"));
+  function planRound(r, players, planets, away) {
+    const listed = new Set(players);
+    const order = [...r.order.filter((id) => listed.has(id)), ...players.filter((id) => !r.order.includes(id))];
+    const done = new Set(r.done);
+    const taken = /* @__PURE__ */ new Set();
+    const stops = [];
+    let left = 0;
+    for (const player of order) {
+      if (r.skipAway && away(player)) {
+        left++;
+        continue;
+      }
+      for (const p of planets(player)) {
+        const system = systemOf(p.coords);
+        if (taken.has(system)) continue;
+        if (!done.has(system)) {
+          const before = p.seen ? r.start - p.seen.at : -1;
+          if (before >= 0 && before < r.fresh * 6e4) continue;
+        }
+        taken.add(system);
+        stops.push({ player, system, coords: p.coords });
+      }
+    }
+    return { stops, done: stops.filter((s) => done.has(s.system)).length, next: stops.find((s) => !done.has(s.system)) ?? null, away: left };
+  }
+
+  // src/engines/raids.ts
+  function byReport(board) {
+    for (const [k, e] of Object.entries(board)) {
+      if (!e.id || k === e.id) continue;
+      delete board[k];
+      const known = board[e.id];
+      if (!known || known.at < e.at) board[e.id] = e;
+    }
+    const byApiKey = /* @__PURE__ */ new Map();
+    for (const [k, e] of Object.entries(board)) {
+      if (!e.apiKey) continue;
+      const other = byApiKey.get(e.apiKey);
+      if (other === void 0) {
+        byApiKey.set(e.apiKey, k);
+        continue;
+      }
+      const drop = board[other].shared && !e.shared ? other : k;
+      if (drop === other) byApiKey.set(e.apiKey, k);
+      delete board[drop];
+    }
+    return board;
+  }
+  var SPY_BOARD_KEY = "spy.board";
+  var SPY_MAX_AGE = 72 * 36e5;
+  var spyKey = (coords, moon) => `${coords}${moon ? ":m" : ""}`;
+  var SPY_DISMISSED_KEY = "spy.dismissed";
+  function dismissSpy(dismissed, key2, at, now) {
+    const out = {};
+    for (const [k, t] of Object.entries(dismissed)) if (now - t <= SPY_MAX_AGE) out[k] = t;
+    out[key2] = Math.max(out[key2] ?? 0, at);
+    return out;
+  }
+  function latestSpies(board, playerId, now) {
+    const out = /* @__PURE__ */ new Map();
+    for (const e of Object.values(board)) {
+      if (e.playerId !== playerId || now - e.at > SPY_MAX_AGE) continue;
+      const key2 = spyKey(e.coords, e.moon);
+      if ((out.get(key2)?.at ?? 0) < e.at) out.set(key2, e);
+    }
+    return out;
+  }
+  function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
+    const before = Object.keys(board).length;
+    byReport(board);
+    let changed = before - Object.keys(board).length;
+    for (const r of reports) {
+      if (r.counter || !r.playerId || !r.id) continue;
+      const key2 = spyKey(r.coords, r.moon);
+      if (dismissed[r.id] !== void 0 || (dismissed[key2] ?? -1) >= r.at) continue;
+      const known = board[r.id];
+      if (known && shared && !known.shared) {
+        known.shared = true;
+        changed++;
+      }
+      if (known && (known.apiKey || !r.apiKey)) continue;
+      const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : void 0;
+      if (copy) {
+        if (!copy.shared || shared) continue;
+        delete board[copy.id];
+        changed++;
+      }
+      board[r.id] = {
+        key: key2,
+        id: r.id,
+        at: r.at,
+        coords: r.coords,
+        moon: r.moon,
+        playerId: r.playerId,
+        playerName: r.playerName,
+        statuses: r.statuses,
+        activity: r.activity,
+        res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium },
+        loot: r.loot,
+        fleetValue: r.fleetValue,
+        defValue: r.defValue,
+        apiKey: r.apiKey,
+        ...shared ? { shared: true } : {},
+        // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
+        ...r.fleet ? { fleet: r.fleet } : {},
+        ...r.defense ? { defense: r.defense } : {}
+      };
+      changed++;
+    }
+    for (const [key2, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) {
+      delete board[key2];
+      changed++;
+    }
+    return changed;
+  }
+  function dropDeleted(board, page) {
+    let dropped = 0;
+    const shared = !!page.shared;
+    for (const [k, e] of Object.entries(board)) {
+      if (!!e.shared !== shared || page.ids.has(e.id)) continue;
+      const empty = page.ids.size === 0;
+      const gone = empty || e.at > page.min && e.at < page.max || page.oldestEnd && e.at < page.min || page.newestEnd && e.at > page.max;
+      if (gone) {
+        delete board[k];
+        dropped++;
+      }
+    }
+    if (page.olderSlots !== void 0 && !page.oldestEnd) {
+      const older = Object.entries(board).filter(([, e]) => !!e.shared === shared && !page.ids.has(e.id) && e.at <= page.min).sort((a, b) => a[1].at - b[1].at);
+      for (const [k] of older.slice(0, Math.max(0, older.length - page.olderSlots))) {
+        delete board[k];
+        dropped++;
+      }
+    }
+    return dropped;
+  }
+  var parse = (coords) => coords.split(":").map(Number);
+  var ring = (d, size, donut) => donut ? Math.min(d, size - d) : d;
+  function distance(from, to, u) {
+    const [g1, s1, p1] = parse(from);
+    const [g2, s2, p2] = parse(to);
+    if (g1 !== g2) return 2e4 * ring(Math.abs(g1 - g2), u.galaxies, u.donutGalaxy);
+    if (s1 !== s2) return 2700 + 95 * ring(Math.abs(s1 - s2), u.systems, u.donutSystem);
+    if (p1 !== p2) return 1e3 + 5 * Math.abs(p1 - p2);
+    return 5;
+  }
+  function flightSeconds(dist, speed, u, percent = 100) {
+    return Math.round((10 + 3500 * (100 / percent) * Math.sqrt(10 * dist / speed)) / u.fleetSpeed);
+  }
+  function nearestBase(bases, coords, u) {
+    let base3 = null;
+    let dist = Infinity;
+    for (const b of bases) {
+      const d = distance(b.coords, coords, u);
+      if (d < dist) {
+        dist = d;
+        base3 = b;
+      }
+    }
+    return { base: base3, dist };
+  }
+  function targetRows(board, bases, o) {
+    const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
+    const newest = /* @__PURE__ */ new Map();
+    for (const e of live) {
+      const n = newest.get(e.key);
+      if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
+    }
+    return live.map((entry) => {
+      const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
+      const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
+      const { base: base3, dist } = nearestBase(bases, entry.coords, o.universe);
+      const flight = base3 && o.speed > 0 ? flightSeconds(dist, o.speed, o.universe) : null;
+      return {
+        entry,
+        lootRes,
+        lootMsu,
+        ships: o.capacity > 0 ? Math.ceil(lootRes / o.capacity) : 0,
+        base: base3,
+        flight,
+        msuPerHour: flight ? lootMsu / (2 * flight / 3600) : null,
+        ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 6e4)),
+        latest: newest.get(entry.key) === entry
+      };
+    });
+  }
+  function raidWaves(total2, loot, n = 3) {
+    const waves = [];
+    let left = total2;
+    for (let i = 0; i < n; i++) {
+      const take = Math.floor(left * loot);
+      waves.push(take);
+      left -= take;
+    }
+    return waves;
   }
 
   // src/data/ship-icons.ts
@@ -12879,6 +13458,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var BIG_DEBRIS_KEY = "galaxy.bigDebris";
   var BIG_DEBRIS = 1e6;
   var HOUR2 = 36e5;
+  var SORTS2 = ["fleet", "check", "name", "rank"];
   var last = null;
   var ptreOpen = null;
   var ptreFrame = "week";
@@ -12890,10 +13470,12 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   var osyncSync = null;
   var sheetData = /* @__PURE__ */ new Map();
   var uni = null;
+  var uniAsked = /* @__PURE__ */ new WeakSet();
   var osyncBusy = /* @__PURE__ */ new Set();
   var osyncAdded = /* @__PURE__ */ new Map();
   var goneOpen = /* @__PURE__ */ new Set();
   var ranksLoading = false;
+  var roundOptions = false;
   var STATUS_ORDER = ["banned", "vacation", "longinactive", "inactive", "outlaw", "admin"];
   var SCORE_LOOK = [
     ["total", "star", SCORE_COLORS.total],
@@ -12913,6 +13495,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
   padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px ${tint("shade", 45)};
   font: 12px/1.3 var(--body); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden;
 }
+:host([data-phone]) .side { left: var(--x); top: var(--y); bottom: auto; height: var(--h); max-width: none; transform: scale(var(--k)); transform-origin: 0 0; box-shadow: 0 -6px 24px ${tint("shade", 60)}; }
+:host([data-phone]) .side > .foot, :host([data-phone]) .side .foot kbd { display: none; }
+:host([data-phone]) .scroll > :is(.fold, .note, .actions) { margin-top: 6px; }
 button, input, textarea { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mono, .coords, .num { font-family: var(--display); font-stretch: condensed; }
@@ -12933,7 +13518,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 .scores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; flex: none; }
 .score { grid-column: span 2; }
-.score.half { grid-column: span 3; }
 .score { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px 7px; background: var(--surface); }
 .score .k { display: flex; align-items: center; gap: 5px; color: var(--label); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .score b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/19px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -12985,10 +13569,63 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row.gap { border-top-color: var(--line-strong); }
 @media (hover: hover) and (pointer: fine) { .row:hover { background: var(--hover); } }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
-.pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
-.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto auto 30px auto; min-height: 30px; }
-.fleet { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: var(--fut-t-display-stretch, condensed) 12px var(--display); white-space: nowrap; }
-.fleet svg { color: ${SCORE_COLORS.military}; }
+.pl .cols, .pl .row, .ps .pl .cols, .ps .pl .row { grid-template-columns: minmax(68px, 1fr) 44px 50px 36px 36px 30px; gap: 4px; min-height: 30px; }
+.ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 50px 34px 34px 26px; min-height: 34px; }
+.pl .cols, .ps .cols, .ps .pl .cols { min-height: 24px; }
+.ps .pl { border-radius: 0; background: var(--bg); }
+.ps .pl .cols { background: none; color: var(--label); }
+.ps .row.current { background: var(--hover); box-shadow: none; }
+.ps .row.current .pname { font-size: 14px; }
+.row.away .cell-r { opacity: .55; }
+.sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: none; }
+.sum > div { min-width: 0; padding: 5px 7px 6px; background: var(--surface); }
+.sum .k { display: flex; align-items: center; gap: 4px; color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; }
+.sum b, .sum .age { display: block; text-align: left; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/20px var(--display); color: var(--text); white-space: nowrap; }
+.sum .age.fresh { color: var(--fresh); } .sum .age.warm { color: var(--warm); } .sum .age.old { color: var(--old); } .sum .age.none { color: var(--quiet); }
+.cell-r.spied { display: flex; flex-direction: column; align-items: flex-end; line-height: 13px; color: var(--text); }
+.spied .age { font-size: 11px; line-height: 13px; }
+.debris { display: flex; align-items: center; justify-content: flex-end; gap: 1px; }
+.debris.changed { color: var(--warn); font-weight: 700; }
+.debris.down svg { transform: rotate(180deg); }
+.fold { flex: none; background: var(--surface); border-radius: calc(4px * var(--fut-t-round, 1)); overflow: hidden; }
+.fold summary { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fold summary svg { color: var(--label); }
+.fold[open] summary svg { transform: rotate(180deg); }
+.fold summary i { margin-left: auto; font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--label); }
+@media (hover: hover) and (pointer: fine) { .fold summary:hover { background: var(--hover); } }
+.sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 0 4px; color: var(--label); flex: none; }
+.sort button { all: unset; padding: 5px 0; cursor: pointer; }
+.sort button:hover, .sort button[aria-pressed="true"] { color: var(--text); }
+.sort button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+.sort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.round { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); flex: none; }
+.round .line { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.round label { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); cursor: pointer; }
+.round .sw { all: unset; position: relative; flex: none; width: 28px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--line-strong); cursor: pointer; transition: background-color 160ms ease; }
+.round .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--text); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.round .sw:checked { background: var(--accent); } .round .sw:checked::after { transform: translateX(12px); background: var(--on-accent); }
+.round .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.round .count { margin-left: auto; white-space: nowrap; color: var(--label); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
+.round .count b { color: var(--text); font-size: 17px; font-weight: 600; }
+.round .go { all: unset; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .round .go:hover { background: var(--accent-hi); } }
+.round .go:active { transform: scale(0.97); }
+.round .go:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.round .track { height: 3px; background: var(--line); } .round .track i { display: block; height: 3px; background: var(--accent); }
+.round .where2 { display: flex; align-items: center; gap: 6px; color: var(--label); }
+.round .where2 span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.round .where2 span::first-letter { text-transform: uppercase; }
+.round .where2 b { color: var(--text-2); font-weight: 600; }
+.round .where2 .ib { width: 26px; height: 24px; color: var(--label); }
+.round .opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.round .opts label { justify-content: space-between; color: var(--text-2); }
+.round .opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.round .opts select { flex: none; height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text); font: inherit; }
+.round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
+@media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
 .links-tab { display: flex; flex-direction: column; gap: 4px; }
 .lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
@@ -13004,13 +13641,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (hover: hover) and (pointer: fine) { .coords:hover { background: var(--band-2); color: var(--accent-hi); } }
 .row.active .coords { color: var(--accent); }
 .coords.new::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.coords.recheck::after { content: '?'; color: var(--warn); }
 .where { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .home { flex: none; color: var(--warn); }
 .pn { min-width: 0; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell-r { text-align: right; font: var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--quiet); white-space: nowrap; overflow: hidden; }
 .cols .cell-r { font: inherit; color: inherit; }
 .cell-r.has { color: var(--text-2); }
-.cell-r.big { color: var(--warn); font-weight: 700; }
 .txt { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .txt .who { color: var(--label); }
 .who2 { display: flex; flex-direction: column; min-width: 0; padding: 3px 0; }
@@ -13049,13 +13686,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .err { color: var(--old); }
 .fut-mk { margin: 0; }
 @container (max-width: 350px) {
-  .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
-  .pl .idx, .pl .pn { display: none; }
-  .pl:not(.gone) .cols > :first-child, .pl:not(.gone) .cols > :nth-child(3) { display: none; }
+  .pl .cols, .pl .row, .ps .pl .cols, .ps .pl .row { grid-template-columns: minmax(66px, 1fr) 40px 44px 32px 32px 28px; gap: 3px; padding: 0 5px; }
+  .ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 46px 28px 32px 26px; gap: 4px; }
+  .pl .idx { display: none; }
   .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
   .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .score.half { grid-column: span 2; }
   .actions a span { display: none; }
 }
 ` + MARKS_CSS;
@@ -13070,15 +13706,21 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var readView = (o) => {
     const saved = o.store.get(VIEW_KEY, {});
     const tab2 = saved.flagTab === "recent" || saved.flagTab === "links" ? saved.flagTab : asFlag(saved.flagTab ?? "watch");
-    return { open: saved.open ?? false, flagTab: tab2, player: saved.player ?? null };
+    return { open: saved.open ?? false, flagTab: tab2, player: saved.player ?? null, sort: SORTS2.find((x) => x === saved.sort) ?? "fleet", points: saved.points ?? false };
   };
   var readMarks2 = (store) => loadMarks(store.get(MARKS_KEY, null));
   function shownSystem(doc) {
+    const table = tableSystem(doc);
+    if (table) return table;
     const g = doc.getElementById("galaxy_input")?.value;
     const s = doc.getElementById("system_input")?.value;
     return doc.getElementById("galaxyContent") && g && s ? `${Number(g)}:${Number(s)}` : null;
   }
   var onGo = null;
+  var onFollow = null;
+  function onSideFollow(fn) {
+    onFollow = fn;
+  }
   function onSideNavigate(fn) {
     onGo = fn;
   }
@@ -13107,9 +13749,21 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     store.set(VIEW_KEY, { ...store.get(VIEW_KEY, {}), open: false });
   }
   var isEmpire = (doc) => /[?&]component=empire\b/.test(doc.location?.href ?? "");
-  function fitWidth(doc) {
+  var isPhone = (doc) => (doc.defaultView?.visualViewport?.scale ?? 1) < ZOOMED_OUT;
+  function fitSide(doc) {
     const host = doc.getElementById(SIDE_ID);
     if (!host) return;
+    const vv = doc.defaultView?.visualViewport;
+    const phone = isPhone(doc);
+    host.toggleAttribute("data-phone", phone);
+    if (vv && phone) {
+      const bar = doc.getElementById(TOUCH_ID)?.getBoundingClientRect().height ?? 0;
+      const room2 = vv.height - bar;
+      const height = room2 * vv.scale < 560 ? room2 : room2 * 0.6;
+      const vars = { w: `${vv.width * vv.scale}px`, h: `${height * vv.scale}px`, x: `${vv.offsetLeft}px`, y: `${vv.offsetTop + room2 - height}px`, k: String(1 / vv.scale) };
+      for (const [k, v] of Object.entries(vars)) host.style.setProperty(`--${k}`, v);
+      return;
+    }
     const content = doc.getElementById("middle") ?? doc.getElementById("contentWrapper") ?? doc.getElementById("pageContent");
     const room = content ? Math.floor(content.getBoundingClientRect().left) : SIDE_W;
     host.style.setProperty("--w", `${Math.max(300, Math.min(SIDE_W, room))}px`);
@@ -13122,6 +13776,20 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function restoreSide(o) {
     if (readView(o).open && !isEmpire(o.doc)) openSide(o, {});
   }
+  var followed = "";
+  function followRound(scroll, here) {
+    const row3 = scroll.querySelector(".row.current");
+    const key2 = row3 ? `${row3.querySelector(".pname")?.textContent} ${here}` : "";
+    if (key2 === followed) return;
+    followed = key2;
+    const planet = row3?.nextElementSibling?.querySelector(".row.active");
+    if (!row3 || !planet) return;
+    const box = scroll.getBoundingClientRect();
+    const k = scroll.offsetHeight ? box.height / scroll.offsetHeight : 1;
+    const top = (row3.getBoundingClientRect().top - box.top) / k;
+    const under = (planet.getBoundingClientRect().bottom - box.bottom) / k;
+    scroll.scrollTop += Math.max(top, under);
+  }
   function refreshSide() {
     if (last && isSideOpen(last.doc)) openSide(last, {});
   }
@@ -13129,11 +13797,34 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var LOAD_WAIT2 = 3e3;
   function galaxyDrawn() {
     loadingSince = 0;
+    if (last) {
+      const round = readRound(last.store);
+      const seen2 = round.on ? visit(round, shownSystem(last.doc)) : round;
+      if (seen2 !== round) last.store.set(ROUND_KEY, seen2);
+    }
     refreshSide();
   }
   function nextInSide(doc, now = Date.now()) {
     if (loadingSince && now - loadingSince < LOAD_WAIT2) return true;
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
+    const round = last ? readRound(last.store) : null;
+    if (root && last && round?.on) {
+      let now2 = visit(round, shownSystem(doc));
+      let { next } = roundOf(last, now2).plan;
+      if (!next) {
+        now2 = visit(beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now), shownSystem(doc));
+        next = roundOf(last, now2).plan.next;
+      }
+      if (now2 !== round) last.store.set(ROUND_KEY, now2);
+      if (!next) return false;
+      const view2 = readView(last);
+      if (view2.player !== null && view2.player !== next.player) {
+        last.store.set(VIEW_KEY, { ...view2, player: null, flagTab: now2.tab });
+        refreshSide();
+      }
+      if (showInGalaxy(doc, next.coords)) loadingSince = now;
+      return true;
+    }
     const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
     const target = nextCoords(all2, shownSystem(doc));
     if (!target) return false;
@@ -13151,7 +13842,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const marks = readMarks2(store);
     const positions = store.get(POSITIONS_KEY, {});
     const go = (next) => openSide(o, next);
-    const picker = { doc, store, t, onChange: () => openSide(o, {}) };
+    const picker = { doc, store, t, onChange: () => {
+      onFollow?.();
+      openSide(o, {});
+    } };
     const here = shownSystem(doc);
     let host = doc.getElementById(SIDE_ID);
     if (!host) {
@@ -13178,13 +13872,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     x.addEventListener("click", () => closeSide(doc, store));
     head.append(x);
     side.append(head);
+    const round = readRound(store);
+    if (view2.player !== null && round.on) side.append(roundBar(o, round.tab, round));
     const scroll = el(doc, "div", "scroll");
-    if (view2.player !== null) playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
+    let under = [];
+    if (view2.player !== null) under = playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
     else {
       title.append(el(doc, "span", "name", t("marks.title")));
-      playersList(o, side, scroll, view2, marks, picker, go, positions);
+      playersList(o, side, scroll, view2, marks, picker, go, here);
     }
-    side.append(scroll);
+    if (isPhone(doc)) scroll.append(...under);
+    side.append(scroll, ...isPhone(doc) ? [] : under);
     const foot = el(doc, "div", "foot");
     const key2 = el(doc, "span", "");
     key2.append(el(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
@@ -13192,11 +13890,137 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     side.append(foot);
     root.replaceChildren(style, side);
     scroll.scrollTop = keepScroll;
-    fitWidth(doc);
+    followRound(scroll, shownSystem(doc));
+    fitSide(doc);
     if (!fitted.has(doc) && doc.defaultView) {
       fitted.add(doc);
-      doc.defaultView.addEventListener("resize", () => fitWidth(doc));
+      const fit = () => fitSide(doc);
+      doc.defaultView.addEventListener("resize", fit);
+      onTouchBar(fit);
+      doc.defaultView.visualViewport?.addEventListener("resize", fit);
+      doc.defaultView.visualViewport?.addEventListener("scroll", fit);
     }
+  }
+  var readRound = (store) => loadRound(store.get(ROUND_KEY, null));
+  var tablesOf = (store) => Object.fromEntries(Object.keys(SCORE_TYPES).map((ty) => [ty, store.get(ranksKey(ty), null)]));
+  function listOf(o, tab2, sort = readView(o).sort) {
+    const { store } = o;
+    const marks = readMarks2(store);
+    const tables = tablesOf(store);
+    const cache = store.get(PLAYER_SCORES_KEY, {});
+    const planets = planetsByPlayer(store.get(POSITIONS_KEY, {}), store.get(POSITIONS_SURE_KEY, 0));
+    const players = tab2 === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === tab2).map(([id, p]) => ({ id: Number(id), name: p.name }));
+    const list = players.map(({ id, name }) => {
+      const card = cache[String(id)] ?? null;
+      const lines = planets(id, card);
+      return {
+        id,
+        name,
+        fleet: fleetOf(tables, id),
+        rank: tables.total?.ranks[String(id)]?.[0] ?? card?.scores.total?.rank ?? null,
+        planets: lines,
+        checked: lines.reduce((at, l) => Math.max(at, l.seen?.at ?? 0), 0),
+        read: !!card?.planets
+      };
+    });
+    if (tab2 === "recent") return list;
+    const byRank2 = (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name);
+    const by = {
+      fleet: (a, b) => (b.fleet ?? -1) - (a.fleet ?? -1),
+      check: (a, b) => a.checked - b.checked,
+      name: (a, b) => a.name.localeCompare(b.name),
+      rank: byRank2
+    };
+    return list.sort((a, b) => by[sort](a, b) || byRank2(a, b));
+  }
+  var isAway = (names) => names.includes("vacation") || names.includes("banned");
+  var listedPlayers = (o) => uni ?? o.store.get(UNIVERSE_PLAYERS_KEY, null);
+  function roundOf(o, round, list = listOf(o, round.tab)) {
+    const byId = new Map(list.map((p) => [p.id, p]));
+    const statuses = o.store.get(PLAYER_STATUS_KEY, {});
+    const known = listedPlayers(o);
+    return { list, plan: planRound(round, list.map((p) => p.id), (id) => byId.get(id)?.planets ?? [], (id) => isAway(statusOf(id, statuses, known).names)) };
+  }
+  function roundBar(o, tab2, round, listed) {
+    const { doc, store, t } = o;
+    const on = round.on && round.tab === tab2;
+    const save = (next) => {
+      store.set(ROUND_KEY, next);
+      openSide(o, {});
+    };
+    const box = el(doc, "section", "round");
+    box.setAttribute("aria-label", t("round.title"));
+    const line = el(doc, "div", "line");
+    const label = el(doc, "label");
+    const sw = el(doc, "input", "sw");
+    sw.type = "checkbox";
+    sw.setAttribute("role", "switch");
+    sw.checked = on;
+    sw.addEventListener("change", () => save(sw.checked ? visit(beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now()), shownSystem(doc)) : { ...round, on: false }));
+    label.append(sw, el(doc, "span", "", t("round.title")));
+    label.title = t("round.hint");
+    line.append(label);
+    box.append(line);
+    if (!on) return box;
+    const { plan: plan2, list } = roundOf(o, round, listed);
+    const nameOf = (id) => list.find((p) => p.id === id)?.name || `#${id}`;
+    const count3 = el(doc, "span", "count");
+    count3.append(el(doc, "b", "", String(plan2.done)), doc.createTextNode(` / ${plan2.stops.length}`));
+    count3.title = t("round.count", { n: plan2.done, of: plan2.stops.length });
+    const go = el(doc, "button", "go");
+    go.type = "button";
+    go.title = t("round.next");
+    go.setAttribute("aria-label", go.title);
+    go.append(icon(doc, "next", 14), doc.createTextNode("M"));
+    go.addEventListener("click", () => void nextInSide(doc));
+    line.append(count3, go);
+    const track2 = el(doc, "div", "track");
+    const bar = el(doc, "i");
+    bar.style.width = `${plan2.stops.length ? plan2.done / plan2.stops.length * 100 : 0}%`;
+    track2.append(bar);
+    const where = el(doc, "div", "where2");
+    const text = el(doc, "span");
+    const here = shownSystem(doc);
+    const now = plan2.stops.find((s) => s.system === here);
+    const stop = (key2, s) => text.append(doc.createTextNode(`${text.childNodes.length ? " · " : ""}${t(key2)} `), el(doc, "b", "", nameOf(s.player)), doc.createTextNode(` ${s.system}`));
+    if (now) stop("round.now", now);
+    if (plan2.next && plan2.next.player === now?.player) text.append(doc.createTextNode(` · ${t("round.then")} `), el(doc, "b", "", plan2.next.system));
+    else if (plan2.next) stop("round.then", plan2.next);
+    else text.append(doc.createTextNode(`${now ? " · " : ""}${t(plan2.stops.length ? "round.over" : "round.empty")}${plan2.away ? ` · ${t("round.away", { n: plan2.away })}` : ""}`));
+    text.title = text.textContent ?? "";
+    const tune = iconButton(doc, "sliders", t("round.options"));
+    tune.setAttribute("aria-expanded", String(roundOptions));
+    tune.addEventListener("click", () => {
+      roundOptions = !roundOptions;
+      openSide(o, {});
+    });
+    where.append(text, tune);
+    box.append(track2, where);
+    if (!roundOptions) return box;
+    const opts = el(doc, "div", "opts");
+    const away = el(doc, "label");
+    const check = el(doc, "input");
+    check.type = "checkbox";
+    check.checked = round.skipAway;
+    check.addEventListener("change", () => save({ ...round, skipAway: check.checked }));
+    away.append(el(doc, "span", "", t("round.skipAway")), check);
+    const fresh = el(doc, "label");
+    const select = el(doc, "select");
+    for (const min of FRESH_CHOICES) {
+      const c = el(doc, "option", "", min === 0 ? t("round.fresh0") : min < 60 ? `${min} ${t("marks.unit.m")}` : `${min / 60} ${t("marks.unit.h")}`);
+      c.value = String(min);
+      c.selected = round.fresh === min;
+      select.append(c);
+    }
+    for (const ev of ["keydown", "keyup", "keypress"]) select.addEventListener(ev, (e) => e.stopPropagation());
+    select.addEventListener("change", () => save({ ...round, fresh: Number(select.value) }));
+    fresh.append(el(doc, "span", "", t("round.fresh")), select);
+    opts.append(away, fresh);
+    if (plan2.away) opts.append(el(doc, "p", "", t("round.away", { n: plan2.away })));
+    const unread = list.filter((p) => !p.read).length;
+    if (unread) opts.append(el(doc, "p", "", t("round.unread", { n: unread })));
+    box.append(opts);
+    return box;
   }
   function iconButton(doc, name, label) {
     const b = el(doc, "button", "ib");
@@ -13206,7 +14030,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     b.append(icon(doc, name, 16));
     return b;
   }
-  function playersList(o, side, scroll, view2, marks, picker, go, positions) {
+  function playersList(o, side, scroll, view2, marks, picker, go, here) {
     const { doc, t, locale } = o;
     const chips = el(doc, "div", "chips");
     const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
@@ -13234,8 +14058,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       return;
     }
     const types = Object.keys(SCORE_TYPES);
-    const tables = Object.fromEntries(types.map((ty) => [ty, o.store.get(ranksKey(ty), null)]));
-    const ranks = tables.total;
+    const tables = tablesOf(o.store);
     const stale = types.filter((ty) => !tables[ty] || Date.now() - tables[ty].at > 36e5);
     if (stale.length && !ranksLoading) {
       ranksLoading = true;
@@ -13244,45 +14067,60 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         if (got.some((r, i) => r && r.at !== tables[stale[i]]?.at)) refreshSide();
       });
     }
-    if (!uni) void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => {
-      if (u) {
-        uni = u;
-        refreshSide();
-      }
-    });
-    const cache = o.store.get(PLAYER_SCORES_KEY, {});
-    const rankOf = (id) => ranks?.ranks[String(id)]?.[0] ?? cache[String(id)]?.scores.total?.rank ?? null;
-    const byRank2 = (a, b) => (rankOf(a.id) ?? Infinity) - (rankOf(b.id) ?? Infinity) || a.name.localeCompare(b.name);
+    if (!uni && !uniAsked.has(o.store)) {
+      uniAsked.add(o.store);
+      void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => {
+        if (u) {
+          uni = u;
+          refreshSide();
+        }
+      });
+    }
     if (view2.flagTab === "ptre" && ptre) side.append(ptreSyncBar(o, ptre));
     if (view2.flagTab === "ostats" && osync) side.append(osyncSyncBar(o));
-    const list = view2.flagTab === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === view2.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank2);
+    const list = listOf(o, view2.flagTab, view2.sort);
     if (!list.length) {
       scroll.append(el(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
       return;
     }
-    const checked = /* @__PURE__ */ new Map();
-    for (const seen2 of Object.values(positions)) if (seen2.player && seen2.at > (checked.get(seen2.player) ?? 0)) checked.set(seen2.player, seen2.at);
+    const round = readRound(o.store);
+    side.append(roundBar(o, view2.flagTab, round, list));
+    const at = round.on && round.tab === view2.flagTab ? roundOf(o, round, list).plan.stops.find((s) => s.system === here)?.player : void 0;
+    if (view2.flagTab !== "recent") {
+      const bar = el(doc, "div", "sort");
+      bar.setAttribute("role", "group");
+      bar.setAttribute("aria-label", t("marks.sort"));
+      for (const by of SORTS2) {
+        const b = el(doc, "button", "", t(`marks.sort.${by}`));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(view2.sort === by));
+        b.addEventListener("click", () => go({ sort: by }));
+        bar.append(b);
+      }
+      side.append(bar);
+    }
     const now = Date.now();
+    const statuses = o.store.get(PLAYER_STATUS_KEY, {});
+    const cards = o.store.get(PLAYER_SCORES_KEY, {});
     const wrap = el(doc, "div", "ps");
-    list.forEach((p, i) => {
-      const row3 = el(doc, "div", "row");
+    const cols = el(doc, "div", "cols");
+    cols.append(el(doc, "span", "", t("marks.col.player")), el(doc, "span", "cell-r", `≈ ${t("galaxy.score.fleet")}`), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.seen")), el(doc, "span"));
+    wrap.append(cols);
+    list.forEach((p) => {
+      const status = statusOf(p.id, statuses, uni);
+      const row3 = el(doc, "div", `row${isAway(status.names) ? " away" : ""}${here && p.planets.some((l) => l.coords.startsWith(`${here}:`)) ? " active" : ""}`);
       const name = el(doc, "button", "pname", p.name || `#${p.id}`);
       name.type = "button";
       name.title = t("marks.openSheet");
       name.addEventListener("click", () => go({ player: p.id }));
-      const rank = rankOf(p.id);
       const who = el(doc, "span", "who2");
-      const letters = uni?.players[String(p.id)]?.[1] ?? "";
-      const names = statusNames(letters);
-      const top = STATUS_ORDER.find((st) => names.includes(st));
+      const top = STATUS_ORDER.find((st) => status.names.includes(st));
       const line1 = el(doc, "span", "pline");
       if (top) name.classList.add(`st-${top}`);
       line1.append(name);
-      if (letters) {
-        const tag = el(doc, "span", `pst${top ? ` st-${top}` : ""}`, `(${letters})`);
-        tag.title = names.map((st) => t(`marks.st.${st}`)).join(", ");
-        line1.append(tag);
-      }
+      const tag = statusTag2(o, status);
+      if (tag) line1.append(tag);
+      if (view2.sort === "rank" && view2.flagTab !== "recent" && p.rank) line1.append(el(doc, "span", "rank", `#${p.rank.toLocaleString(locale)}`));
       who.append(line1);
       const note = marks.players[String(p.id)]?.note;
       if (note) {
@@ -13290,19 +14128,28 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         line.title = note;
         who.append(line);
       }
-      const at = checked.get(p.id);
-      const age = ageCell(doc, t, at ? { at } : null, now, locale);
-      age.title = at ? t("marks.lastCheck", { time: new Date(at).toLocaleString(locale) }) : t("marks.neverChecked");
-      const fleet = fleetOf(tables, p.id);
-      const badge = el(doc, "span", fleet === null ? "" : "fleet");
-      if (fleet !== null) {
-        badge.title = t("marks.fleetBadge", { n: fleet.toLocaleString(locale) });
-        badge.append(icon(doc, "fleet", 11), doc.createTextNode(formatUnits(fleet, locale)));
-      }
-      row3.append(el(doc, "span", "idx", String(i + 1)), who, badge, el(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
+      const age = ageCell(doc, t, p.checked ? { at: p.checked } : null, now, locale);
+      age.title = p.checked ? t("marks.lastCheck", { time: new Date(p.checked).toLocaleString(locale) }) : t("marks.neverChecked");
+      const fleet = el(doc, "span", `cell-r${p.fleet ? " has" : ""}`, p.fleet === null ? "—" : formatUnits(p.fleet, locale));
+      if (p.fleet !== null) fleet.title = t("marks.fleetBadge", { n: p.fleet.toLocaleString(locale) });
+      const planets = el(doc, "span", "cell-r", p.planets.length ? `${p.planets.length}${p.read ? "" : "+"}` : "—");
+      planets.title = p.read ? t("marks.planets", { n: p.planets.length, moons: p.planets.filter((l) => l.moon).length }) : t("marks.planetsUnread");
+      row3.append(who, fleet, planets, age, flagButton(picker, p.id, p.name));
       wrap.append(row3);
+      if (p.id === at) {
+        row3.classList.add("current");
+        wrap.append(planetTable(o, p.id, cards[String(p.id)] ?? null, p.planets, here, now));
+      }
     });
     scroll.append(wrap);
+  }
+  function statusTag2({ doc, t, locale }, status) {
+    if (!status.letters) return null;
+    const top = STATUS_ORDER.find((st) => status.names.includes(st));
+    const tag = el(doc, "span", `pst${top ? ` st-${top}` : ""}`, `(${status.letters})`);
+    const what = status.names.map((st) => t(`marks.st.${st}`)).join(", ");
+    tag.title = status.galaxy ? `${what} · ${t("marks.lastCheck", { time: new Date(status.at).toLocaleString(locale) })}` : what;
+    return tag;
   }
   function activityCell(doc, t, coords, type, value, seen2, now) {
     const a = el(doc, "a", "act");
@@ -13326,11 +14173,35 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     el4.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
     return el4;
   }
-  function coordsButton(doc, t, coords, fresh = false) {
-    const b = el(doc, "button", `coords${fresh ? " new" : ""}`, coords);
+  function debrisCell({ doc, t, locale }, seen2) {
+    const debris = seen2?.debris ?? 0;
+    const was = seen2?.was;
+    const cell = el(doc, "span", `cell-r debris${debris ? " has" : ""}${was ? ` changed${debris < was.debris ? " down" : ""}` : ""}`);
+    if (was) {
+      cell.append(icon(doc, "up", 10));
+      cell.title = t("marks.debrisWas", { n: was.debris.toLocaleString(locale), now: debris.toLocaleString(locale), time: new Date(was.at).toLocaleString(locale) });
+    } else if (seen2) cell.title = t("marks.debrisSame", { now: debris.toLocaleString(locale) });
+    cell.append(doc.createTextNode(seen2 ? formatUnits(debris, locale) : "—"));
+    return cell;
+  }
+  function spiedCell({ doc, t, locale }, planet, moon, now) {
+    const both2 = [planet, moon].filter((e) => !!e);
+    const top = both2.sort((a, b) => b.fleetValue - a.fleetValue)[0];
+    if (!top) return el(doc, "span", "cell-r", "·");
+    const cell = el(doc, "span", "cell-r spied");
+    cell.append(el(doc, "span", "", top.fleetValue < 0 ? "?" : formatUnits(Math.round(top.fleetValue / 1e3), locale)), ageCell(doc, t, { at: top.at }, now, locale));
+    cell.title = both2.map((e) => t(e.moon ? "marks.spiedMoon" : "marks.spiedPlanet", {
+      fleet: e.fleetValue < 0 ? "?" : Math.round(e.fleetValue / 1e3).toLocaleString(locale),
+      res: formatUnits(e.res.metal + e.res.crystal + e.res.deuterium, locale),
+      time: new Date(e.at).toLocaleString(locale)
+    })).join("\n");
+    return cell;
+  }
+  function coordsButton(doc, t, coords, fresh = false, recheck = false) {
+    const b = el(doc, "button", `coords${recheck ? " recheck" : fresh ? " new" : ""}`, coords);
     b.type = "button";
     b.dataset.coords = coords;
-    b.title = fresh ? t("marks.seenOnly") : t("marks.showSystem");
+    b.title = recheck ? t("marks.recheck") : fresh ? t("marks.seenOnly") : t("marks.showSystem");
     b.addEventListener("click", () => showInGalaxy(doc, coords));
     return b;
   }
@@ -13374,6 +14245,44 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     line.append(label, update, site);
     return line;
   }
+  function planetTable(o, id, card, lines, here, now) {
+    const { doc, store, t, locale } = o;
+    const spies = latestSpies(store.get(SPY_BOARD_KEY, {}), id, now);
+    const first = (card?.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
+    const wrap = el(doc, "div", "pl");
+    const cols = el(doc, "div", "cols");
+    cols.append(el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("galaxy.score.fleet")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
+    wrap.append(cols);
+    let lastSystem = "";
+    lines.forEach((p, i) => {
+      const system = p.coords.split(":").slice(0, 2).join(":");
+      const isHome = first?.coords === p.coords;
+      const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
+      lastSystem = system;
+      const where = el(doc, "span", "where");
+      where.append(coordsButton(doc, t, p.coords, p.fresh, p.recheck));
+      if (isHome) {
+        const mark2 = icon(doc, "home", 12, "home");
+        mark2.setAttribute("role", "img");
+        mark2.setAttribute("aria-label", t("marks.home"));
+        const tip = doc.createElementNS("http://www.w3.org/2000/svg", "title");
+        tip.textContent = t("marks.home");
+        mark2.append(tip);
+        where.append(mark2);
+      }
+      where.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
+      row3.append(
+        where,
+        debrisCell(o, p.seen),
+        spiedCell(o, spies.get(spyKey(p.coords, false)), spies.get(spyKey(p.coords, true)), now),
+        activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
+        p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : el(doc, "span", ""),
+        ageCell(doc, t, p.seen, now, locale)
+      );
+      wrap.append(row3);
+    });
+    return wrap;
+  }
   function playerSheet(o, side, scroll, title, id, marks, positions, picker, here) {
     const { doc, store, t, locale } = o;
     const known = marks.players[String(id)]?.name || marks.recent.find((r) => r.id === id)?.name || "";
@@ -13382,6 +14291,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const pts = live?.scores ?? {};
     const name = data?.name || known || `#${id}`;
     title.append(el(doc, "span", "name", name));
+    const status = statusTag2(o, statusOf(id, store.get(PLAYER_STATUS_KEY, {}), uni ?? store.get(UNIVERSE_PLAYERS_KEY, null)));
+    if (status) title.append(status);
     const rank = pts.total?.rank;
     if (rank) {
       const a = el(doc, "a", "mono", `#${rank.toLocaleString(locale)}`);
@@ -13406,14 +14317,34 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         if (fresh) {
           const m = rememberRecent(readMarks2(store), id, fresh.name || known);
           store.set(MARKS_KEY, fresh.name && renamePlayers(m, [[id, fresh.name]]) || m);
+          onFollow?.();
         }
         refreshSide();
       });
-      return;
+      return [];
     }
+    const now = Date.now();
+    const split = data ? splitMilitary(pts) : null;
+    const spies = latestSpies(store.get(SPY_BOARD_KEY, {}), id, now);
+    const sure = store.get(POSITIONS_SURE_KEY, 0);
+    const lines = data ? planetsOf(id, data, positions, sure) : [];
+    const sum = el(doc, "div", "sum");
+    const fact = (ico, label, value, tip = "") => {
+      const cell = el(doc, "div");
+      const k = el(doc, "span", "k");
+      k.append(icon(doc, ico, 12), doc.createTextNode(label));
+      if (tip) cell.title = tip;
+      cell.append(k, value);
+      sum.append(cell);
+    };
+    const newest = (at) => ageCell(doc, t, at ? { at } : null, now, locale);
+    for (const key2 of ["fleet", "defence"]) fact(key2 === "fleet" ? "fleet" : "shield", t(`galaxy.score.${key2}`), el(doc, "b", "", split ? `≈ ${formatUnits(split[key2], locale)}` : "—"), t("galaxy.splitHint"));
+    fact("eye", t("marks.spied"), newest([...spies.values()].reduce((at, e) => Math.max(at, e.at), 0)), t("marks.spiedHint"));
+    fact("clock", t("marks.col.seen"), newest(lines.reduce((at, l) => Math.max(at, l.seen?.at ?? 0), 0)), t("marks.seenHint"));
+    side.append(sum);
     const scores = el(doc, "div", "scores");
-    const score = (ico, color, label, value, rankText, cls = "") => {
-      const cell = el(doc, "div", `score${cls ? ` ${cls}` : ""}`);
+    const score = (ico, color, label, value, rankText) => {
+      const cell = el(doc, "div", "score");
       const k = el(doc, "span", "k");
       const ic = icon(doc, ico, 12);
       ic.style.color = color;
@@ -13430,13 +14361,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (seenAt2) cell.title = t("marks.fromHighscore", { time: new Date(seenAt2).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
     }
     score("fleet", SCORE_COLORS.ships, t("marks.ships"), data?.ships ? data.ships.toLocaleString(locale) : "—", "");
-    const split = data ? splitMilitary(pts) : null;
-    if (split) {
-      for (const [key2, ico, value] of [["fleet", "fleet", split.fleet], ["defence", "shield", split.defence]]) {
-        score(ico, SCORE_COLORS.military, t(`galaxy.score.${key2}`), formatUnits(value, locale), t("marks.estimate"), "half").title = t("galaxy.splitHint");
-      }
-    }
-    side.append(scores);
+    const fold2 = el(doc, "details", "fold");
+    fold2.open = readView(o).points;
+    const foldHead = el(doc, "summary");
+    foldHead.append(icon(doc, "chevron", 13), el(doc, "span", "", t("marks.points")), el(doc, "i", "", pts.total ? `${formatUnits(pts.total.points, locale)} · #${pts.total.rank.toLocaleString(locale)}` : "—"));
+    fold2.append(foldHead, scores);
+    fold2.addEventListener("toggle", () => {
+      if (fold2.open !== readView(o).points) store.set(VIEW_KEY, { ...store.get(VIEW_KEY, {}), points: fold2.open });
+    });
     const actions = el(doc, "div", "actions");
     const link = (ico, label, href, newTab = false) => {
       const a = el(doc, "a");
@@ -13481,7 +14413,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       });
       actions.append(b);
     }
-    side.append(actions);
     const flagged = marks.players[String(id)];
     const noteBox = el(doc, "label", `note${flagged ? "" : " off"}`);
     noteBox.append(icon(doc, "note", 13));
@@ -13496,53 +14427,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       area.addEventListener("change", () => store.set(MARKS_KEY, notePlayer(readMarks2(store), id, area.value)));
       noteBox.append(area);
     } else noteBox.append(el(doc, "span", "", t("marks.noteNeedsFlag")));
-    side.append(noteBox);
+    const under = [fold2, noteBox, actions];
     if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
     if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
     if (!data) {
       scroll.append(el(doc, "p", "empty err", t("galaxy.apiError")));
-      return;
+      return under;
     }
-    const lines = planetsOf(id, data, positions);
-    const first = (data.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
-    const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-    const now = Date.now();
-    const wrap = el(doc, "div", "pl");
-    const cols = el(doc, "div", "cols");
-    cols.append(el(doc, "span", ""), el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "", t("marks.col.name")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
-    wrap.append(cols);
-    let lastSystem = "";
-    lines.forEach((p, i) => {
-      const system = p.coords.split(":").slice(0, 2).join(":");
-      const isHome = first?.coords === p.coords;
-      const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
-      lastSystem = system;
-      const debris = p.seen?.debris ?? 0;
-      const where = el(doc, "span", "where");
-      where.append(coordsButton(doc, t, p.coords, p.fresh));
-      if (isHome) {
-        const mark2 = icon(doc, "home", 12, "home");
-        mark2.setAttribute("role", "img");
-        mark2.setAttribute("aria-label", t("marks.home"));
-        const tip = doc.createElementNS("http://www.w3.org/2000/svg", "title");
-        tip.textContent = t("marks.home");
-        mark2.append(tip);
-        where.append(mark2);
-      }
-      const pn = el(doc, "span", "pn", p.name);
-      pn.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
-      row3.append(
-        el(doc, "span", "idx", String(i + 1)),
-        where,
-        pn,
-        el(doc, "span", `cell-r${debris ? " has" : ""}${debris >= big ? " big" : ""}`, p.seen ? formatUnits(debris, locale) : "—"),
-        activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
-        p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : el(doc, "span", ""),
-        ageCell(doc, t, p.seen, now, locale)
-      );
-      wrap.append(row3);
-    });
-    scroll.append(wrap);
+    scroll.append(planetTable(o, id, data, lines, here, now));
     const foot = el(doc, "p", "foot");
     const count3 = el(doc, "span", "", t("marks.planets", { n: lines.length, moons: lines.filter((l) => l.moon).length }));
     const astro = store.get(ASTRO_KEY, {})[String(id)];
@@ -13555,7 +14447,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     scroll.append(foot);
     const osync = osyncLine(o, id);
     if (osync) scroll.append(osync);
-    const gone = gonePlanetsOf(id, data, positions);
+    const gone = gonePlanetsOf(id, data, positions, sure);
     if (gone.length) {
       const pull = osyncConnected(store) ? store.get(OSYNC_PULLS_KEY, {})[String(id)] : void 0;
       const apiCount = (data.planets ?? []).length;
@@ -13584,6 +14476,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       scroll.append(box);
     }
+    return under;
   }
   function activityBars(doc, slots, axisLabels) {
     const bars = el(doc, "div", "bars");
@@ -13796,6 +14689,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function highlightPosition(coords) {
     highlight = coords;
   }
+  var rememberShown = null;
   var isGalaxyPage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "galaxy";
   var coordsOf = (s, r) => `${s.galaxy}:${s.system}:${r.position}`;
   function systemSummary(s, ownPlanetIds) {
@@ -13838,17 +14732,21 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       return q2.get("galaxy") && q2.get("system") && q2.get("position") ? `${q2.get("galaxy")}:${q2.get("system")}:${q2.get("position")}` : "";
     })();
     let queued2 = false;
+    let drawnAt = Date.now();
     const run = () => {
       queued2 = false;
       const content = doc.getElementById("galaxyContent");
       if (!content) return;
-      remember(o);
+      remember(o, drawnAt);
       decorate(o, content);
       o.onSystem?.();
     };
+    rememberShown = () => remember(o, drawnAt);
     new doc.defaultView.MutationObserver((records2) => {
       const theirs = records2.some((r) => ![...r.addedNodes, ...r.removedNodes].every(isOurs));
-      if (!theirs || queued2) return;
+      if (!theirs) return;
+      if (records2.some((r) => r.target.matches?.(".galaxyCell, .galaxyRow, #galaxyContent") || r.target === component)) drawnAt = Date.now();
+      if (queued2) return;
       queued2 = true;
       setTimeout(run, 30);
     }).observe(component, { childList: true, subtree: true });
@@ -13867,7 +14765,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function gameActions(tip) {
     return [...tip?.querySelectorAll(".ListLinks > li") ?? []].filter((li) => !li.classList.contains("rank") && li.querySelector("a")).map((li) => li.cloneNode(true));
   }
-  function remember(o) {
+  function remember(o, at) {
     const s = readGalaxy(o.doc);
     if (!s) return;
     const marks = loadMarks(o.store.get(MARKS_KEY, null));
@@ -13878,12 +14776,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (!marks.players[pid] && !recent.has(Number(pid))) continue;
       for (const p of card.planets ?? []) listed.add(p.coords);
     }
-    const keep = (id, coords) => id ? !!marks.players[String(id)] || recent.has(id) : listed.has(coords);
-    const rows = s.rows.filter((r) => !(r.planetId && o.ownPlanetIds.has(r.planetId))).map((r) => ({ ...r, debris: r.debris ? debrisTotal(r.debris) : 0 }));
-    const next = recordSystem(o.store.get(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, Date.now());
-    if (next) o.store.set(POSITIONS_KEY, next);
+    const keep = (id, coords) => id ? followed2(id) : listed.has(coords);
+    const followed2 = (id) => !!marks.players[String(id)] || recent.has(id);
+    const statuses = recordStatuses(o.store.get(PLAYER_STATUS_KEY, {}), s.rows, followed2, at);
+    if (statuses) o.store.set(PLAYER_STATUS_KEY, statuses);
     const renamed = renamePlayers(marks, s.rows.map((r) => [r.playerId ?? 0, r.playerName]));
     if (renamed) o.store.set(MARKS_KEY, renamed);
+    if (!s.proven) return;
+    const rows = s.rows.filter((r) => !(r.planetId && o.ownPlanetIds.has(r.planetId))).map((r) => ({ ...r, debris: r.debris ? debrisTotal(r.debris) : 0 }));
+    const next = recordSystem(o.store.get(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, at);
+    if (next) o.store.set(POSITIONS_KEY, next);
     sendToPtre(o, s, marks, recent, cards);
   }
   function sendToPtre(o, s, marks, recent, cards) {
@@ -13912,7 +14814,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const { doc, store, t, locale } = o;
     const s = readGalaxy(doc);
     if (!s) return;
-    const redraw = () => decorate(o, content);
+    const redraw = () => {
+      rememberShown?.();
+      decorate(o, content);
+    };
     const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
     hideDebrisTip(doc);
     const recycleLink = (box) => box?.querySelector('a[onclick*="sendShips(8"]') ?? null;
@@ -13977,9 +14882,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         playerCell.querySelector(".playerName")?.after(badge);
         if (!own2) badge.after(flagButton(picker, id, r.playerName));
       }
-      const debrisCell = r.row.querySelector(".cellDebris");
-      debrisCell?.querySelector(".fut-g-dval")?.remove();
-      if (debrisCell && r.debris) debrisCell.append(value(r.debris, "", debrisCell));
+      const debrisCell2 = r.row.querySelector(".cellDebris");
+      debrisCell2?.querySelector(".fut-g-dval")?.remove();
+      if (debrisCell2 && r.debris) debrisCell2.append(value(r.debris, "", debrisCell2));
     }
     const deep = doc.getElementById("expeditionDebrisSlotDebrisContainer");
     deep?.querySelector(".fut-g-dval")?.remove();
@@ -14094,9 +14999,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
+  var drawn = /* @__PURE__ */ new WeakMap();
   function renderDock(o) {
     const { doc, t } = o;
-    doc.getElementById(DOCK_ID)?.remove();
+    const looks = JSON.stringify([o.locale, o.journal, Object.values(o.marks.players).map((p) => p.flag)]);
+    const old = doc.getElementById(DOCK_ID);
+    if (old && drawn.get(doc) === looks) return;
+    drawn.set(doc, looks);
+    old?.remove();
     const menu = doc.getElementById("links");
     const home = menu ?? doc.getElementById("myPlanets");
     if (!home) return;
@@ -14364,79 +15274,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       changed = true;
     }
     return changed;
-  }
-
-  // src/core/res-icons.ts
-  var RES_PATHS = {
-    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
-    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
-    // Metal: the board game's resource cube.
-    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
-    // Crystal: a cut gem, its table on top.
-    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
-    // Deuterium: a drop, its lit half on the left.
-    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
-    // Food: a leaf, its vein in the second tone.
-    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
-    // Dark matter: a dark core inside a faint halo.
-    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
-    // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
-    lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>'
-  };
-  function resIconSvg(key2, size = 14) {
-    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
-  }
-  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
-  function resToken(doc, key2, size = 12) {
-    const i = doc.createElement("i");
-    i.className = `tok ${key2}`;
-    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
-    return i;
-  }
-
-  // src/modules/fleet/icons.ts
-  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-  var ICONS = {
-    // Resource symbols: one source for every place that shows them (core/res-icons).
-    ...RES_PATHS,
-    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
-    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
-    // A crate on its way: three faces in three tones, a solid arrow.
-    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
-    // Ships settling on a world: half a planet, an arrow coming down onto it.
-    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
-    // Many bodies into one: the collection of the expeditions on the main moon.
-    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
-    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
-    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
-    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
-    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
-    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
-    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
-    // Skip ahead: two arrowheads into a bar.
-    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
-    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
-    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
-    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
-    // Espionage: an eye, the pupil in the second tone.
-    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
-    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
-    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
-    // A gem: a lighter crown over a solid point.
-    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
-    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
-    // Totals: the sum of the three (a sigma).
-    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
-    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
-    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
-    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
-    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
-    // Eraser: clears the fields.
-    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
-    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
-  };
-  function iconSvg(name, size = 20) {
-    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
   }
 
   // src/modules/messages/orion-view.ts
@@ -15527,15 +16364,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       onRead(list);
     };
     read();
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        read();
-      }, 100);
-    }).observe(doc.body, { childList: true, subtree: true });
+    onPageChange(doc, 100, read);
   }
 
   // src/data/bonuses.ts
@@ -16503,168 +17332,6 @@ ${face("Future Nunito", nunito_700_default)}`;
   function isMessagesPage(doc) {
     const q2 = new URLSearchParams(doc.location?.search ?? "");
     return q2.get("page") === "messages" || q2.get("component") === "messages" || !!doc.querySelector("#messagecontainercomponent, #messagescomponent");
-  }
-
-  // src/engines/raids.ts
-  function byReport(board) {
-    for (const [k, e] of Object.entries(board)) {
-      if (!e.id || k === e.id) continue;
-      delete board[k];
-      const known = board[e.id];
-      if (!known || known.at < e.at) board[e.id] = e;
-    }
-    const byApiKey = /* @__PURE__ */ new Map();
-    for (const [k, e] of Object.entries(board)) {
-      if (!e.apiKey) continue;
-      const other = byApiKey.get(e.apiKey);
-      if (other === void 0) {
-        byApiKey.set(e.apiKey, k);
-        continue;
-      }
-      const drop = board[other].shared && !e.shared ? other : k;
-      if (drop === other) byApiKey.set(e.apiKey, k);
-      delete board[drop];
-    }
-    return board;
-  }
-  var SPY_BOARD_KEY = "spy.board";
-  var SPY_MAX_AGE = 72 * 36e5;
-  var spyKey = (coords, moon) => `${coords}${moon ? ":m" : ""}`;
-  var SPY_DISMISSED_KEY = "spy.dismissed";
-  function dismissSpy(dismissed, key2, at, now) {
-    const out = {};
-    for (const [k, t] of Object.entries(dismissed)) if (now - t <= SPY_MAX_AGE) out[k] = t;
-    out[key2] = Math.max(out[key2] ?? 0, at);
-    return out;
-  }
-  function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
-    const before = Object.keys(board).length;
-    byReport(board);
-    let changed = before - Object.keys(board).length;
-    for (const r of reports) {
-      if (r.counter || !r.playerId || !r.id) continue;
-      const key2 = spyKey(r.coords, r.moon);
-      if (dismissed[r.id] !== void 0 || (dismissed[key2] ?? -1) >= r.at) continue;
-      const known = board[r.id];
-      if (known && shared && !known.shared) {
-        known.shared = true;
-        changed++;
-      }
-      if (known && (known.apiKey || !r.apiKey)) continue;
-      const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : void 0;
-      if (copy) {
-        if (!copy.shared || shared) continue;
-        delete board[copy.id];
-        changed++;
-      }
-      board[r.id] = {
-        key: key2,
-        id: r.id,
-        at: r.at,
-        coords: r.coords,
-        moon: r.moon,
-        playerId: r.playerId,
-        playerName: r.playerName,
-        statuses: r.statuses,
-        activity: r.activity,
-        res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium },
-        loot: r.loot,
-        fleetValue: r.fleetValue,
-        defValue: r.defValue,
-        apiKey: r.apiKey,
-        ...shared ? { shared: true } : {},
-        // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
-        ...r.fleet ? { fleet: r.fleet } : {},
-        ...r.defense ? { defense: r.defense } : {}
-      };
-      changed++;
-    }
-    for (const [key2, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) {
-      delete board[key2];
-      changed++;
-    }
-    return changed;
-  }
-  function dropDeleted(board, page) {
-    let dropped = 0;
-    const shared = !!page.shared;
-    for (const [k, e] of Object.entries(board)) {
-      if (!!e.shared !== shared || page.ids.has(e.id)) continue;
-      const empty = page.ids.size === 0;
-      const gone = empty || e.at > page.min && e.at < page.max || page.oldestEnd && e.at < page.min || page.newestEnd && e.at > page.max;
-      if (gone) {
-        delete board[k];
-        dropped++;
-      }
-    }
-    if (page.olderSlots !== void 0 && !page.oldestEnd) {
-      const older = Object.entries(board).filter(([, e]) => !!e.shared === shared && !page.ids.has(e.id) && e.at <= page.min).sort((a, b) => a[1].at - b[1].at);
-      for (const [k] of older.slice(0, Math.max(0, older.length - page.olderSlots))) {
-        delete board[k];
-        dropped++;
-      }
-    }
-    return dropped;
-  }
-  var parse = (coords) => coords.split(":").map(Number);
-  var ring = (d, size, donut) => donut ? Math.min(d, size - d) : d;
-  function distance(from, to, u) {
-    const [g1, s1, p1] = parse(from);
-    const [g2, s2, p2] = parse(to);
-    if (g1 !== g2) return 2e4 * ring(Math.abs(g1 - g2), u.galaxies, u.donutGalaxy);
-    if (s1 !== s2) return 2700 + 95 * ring(Math.abs(s1 - s2), u.systems, u.donutSystem);
-    if (p1 !== p2) return 1e3 + 5 * Math.abs(p1 - p2);
-    return 5;
-  }
-  function flightSeconds(dist, speed, u, percent = 100) {
-    return Math.round((10 + 3500 * (100 / percent) * Math.sqrt(10 * dist / speed)) / u.fleetSpeed);
-  }
-  function nearestBase(bases, coords, u) {
-    let base3 = null;
-    let dist = Infinity;
-    for (const b of bases) {
-      const d = distance(b.coords, coords, u);
-      if (d < dist) {
-        dist = d;
-        base3 = b;
-      }
-    }
-    return { base: base3, dist };
-  }
-  function targetRows(board, bases, o) {
-    const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
-    const newest = /* @__PURE__ */ new Map();
-    for (const e of live) {
-      const n = newest.get(e.key);
-      if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
-    }
-    return live.map((entry) => {
-      const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
-      const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
-      const { base: base3, dist } = nearestBase(bases, entry.coords, o.universe);
-      const flight = base3 && o.speed > 0 ? flightSeconds(dist, o.speed, o.universe) : null;
-      return {
-        entry,
-        lootRes,
-        lootMsu,
-        ships: o.capacity > 0 ? Math.ceil(lootRes / o.capacity) : 0,
-        base: base3,
-        flight,
-        msuPerHour: flight ? lootMsu / (2 * flight / 3600) : null,
-        ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 6e4)),
-        latest: newest.get(entry.key) === entry
-      };
-    });
-  }
-  function raidWaves(total2, loot, n = 3) {
-    const waves = [];
-    let left = total2;
-    for (let i = 0; i < n; i++) {
-      const take = Math.floor(left * loot);
-      waves.push(take);
-      left -= take;
-    }
-    return waves;
   }
 
   // src/modules/messages/style.ts
@@ -18140,16 +18807,16 @@ ${key2}`;
       if (msg.hasAttribute("data-fut-done") || msg.closest("#fut-journal")) continue;
       msg.setAttribute("data-fut-done", "");
       read++;
-      const parsed = readMessage(msg, o.playerId);
-      if (!parsed) continue;
-      if (parsed.kind === "expedition") msg.setAttribute("data-fut-kind", "expedition");
-      const silent = parsed.kind === "expedition" && silentNow(msg);
+      const parsed2 = readMessage(msg, o.playerId);
+      if (!parsed2) continue;
+      if (parsed2.kind === "expedition") msg.setAttribute("data-fut-kind", "expedition");
+      const silent = parsed2.kind === "expedition" && silentNow(msg);
       if (silent) msg.setAttribute("data-fut-quiet", "");
-      const box = silent ? null : summaryFor(doc, parsed, { locale, t, ships, spy: o.spy, universe, sim });
+      const box = silent ? null : summaryFor(doc, parsed2, { locale, t, ships, spy: o.spy, universe, sim });
       if (box) {
         if (box.dataset.size) box.title = box.dataset.size;
         const cell = () => msg.querySelector(":scope > .msgFilteredHeaderRow .msgFilteredHeaderCell");
-        const combat = parsed.kind === "combat";
+        const combat = parsed2.kind === "combat";
         const more = el(doc, "button", "fut-msg-link fut-msg-more", t("msg.gameText"));
         more.type = "button";
         more.append(icon(doc, "chevron", 11));
@@ -18163,7 +18830,7 @@ ${key2}`;
           msg.classList.toggle("fut-msg-folded");
           sync();
         });
-        if (!combat && parsed.kind !== "spy") box.querySelector(".fut-msg-acts").append(more);
+        if (!combat && parsed2.kind !== "spy") box.querySelector(".fut-msg-acts").append(more);
         box.classList.add("fut-msg-b");
         msg.classList.add(combat ? "fut-cr" : "fut-carded");
         const text = combat ? msg.querySelector(":scope > .msgContent") : null;
@@ -18174,62 +18841,62 @@ ${key2}`;
         if (footer?.children.length && acts) footer.after(acts);
         const rar = box.className.match(/fut-rar-([01])/);
         if (rar) msg.classList.add("fut-msgrar", `fut-msgrar-${rar[1]}`);
-        if (fold2 && parsed.kind !== "spy" && !combat) msg.classList.add("fut-msg-folded");
+        if (fold2 && parsed2.kind !== "spy" && !combat) msg.classList.add("fut-msg-folded");
         sync();
       }
       if (sharedAny || sharedBy(msg)) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        if (journal[parsed.id]) {
-          const { [parsed.id]: _gone, ...rest } = journal;
+        if (journal[parsed2.id]) {
+          const { [parsed2.id]: _gone, ...rest } = journal;
           journal = rest;
           dropped++;
         }
-        if (parsed.kind === "spy" && !sharedByMe(msg, o.playerId)) spies.push(parsed);
+        if (parsed2.kind === "spy" && !sharedByMe(msg, o.playerId)) spies.push(parsed2);
         continue;
       }
-      if (parsed.kind === "expedition" || parsed.kind === "discovery") expeditions.push(parsed);
-      if (parsed.kind === "spy") spies.push(parsed);
-      if (parsed.kind === "spy" && parsed.counter) counters.push(parsed);
-      if (parsed.kind === "recycle" && parsed.coords?.replace(/[[\]]/g, "").split(":")[2] === "16") {
+      if (parsed2.kind === "expedition" || parsed2.kind === "discovery") expeditions.push(parsed2);
+      if (parsed2.kind === "spy") spies.push(parsed2);
+      if (parsed2.kind === "spy" && parsed2.counter) counters.push(parsed2);
+      if (parsed2.kind === "recycle" && parsed2.coords?.replace(/[[\]]/g, "").split(":")[2] === "16") {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = recordDebris(journal, parsed.id, parsed.at, parsed.res, parsed.coords);
+        const r = recordDebris(journal, parsed2.id, parsed2.at, parsed2.res, parsed2.coords);
         journal = r.journal;
         added += r.added;
       }
-      if (parsed.kind === "combat") {
+      if (parsed2.kind === "combat") {
         archive ?? (archive = loadArchive(store.get(ARCHIVE_KEY, null)));
-        const next = noteBattle(archive, { id: parsed.id, at: parsed.at, coords: parsed.coords ?? "", targetType: parsed.place?.type, targetId: parsed.place?.id, lost: parsed.lost, won: parsed.winner === "won", draw: parsed.winner === "draw" }, now);
+        const next = noteBattle(archive, { id: parsed2.id, at: parsed2.at, coords: parsed2.coords ?? "", targetType: parsed2.place?.type, targetId: parsed2.place?.id, lost: parsed2.lost, won: parsed2.winner === "won", draw: parsed2.winner === "draw" }, now);
         if (next) {
           archive = next;
           archiveChanged = true;
         }
       }
-      if (parsed.kind === "anomaly" && parsed.coords) {
+      if (parsed2.kind === "anomaly" && parsed2.coords) {
         archive ?? (archive = loadArchive(store.get(ARCHIVE_KEY, null)));
-        const { lithium, ...res } = parsed.res;
-        const next = noteReward(archive, parsed.id, { at: parsed.at, coords: parsed.coords, ...res, lithium, ships: Object.fromEntries(Object.entries(parsed.ships).map(([k, n]) => [k, n])), other: parsed.other });
+        const { lithium, ...res } = parsed2.res;
+        const next = noteReward(archive, parsed2.id, { at: parsed2.at, coords: parsed2.coords, ...res, lithium, ships: Object.fromEntries(Object.entries(parsed2.ships).map(([k, n]) => [k, n])), other: parsed2.other });
         if (next) {
           archive = next;
           archiveChanged = true;
         }
       }
-      const pos = parsed.kind === "combat" || parsed.kind === "recycle" ? parsed.coords?.replace(/[[\]]/g, "").split(":")[2] : void 0;
-      if (pos && pos !== "16" && (parsed.kind === "combat" && parsed.place?.type !== "anomaly" || parsed.kind === "recycle")) {
+      const pos = parsed2.kind === "combat" || parsed2.kind === "recycle" ? parsed2.coords?.replace(/[[\]]/g, "").split(":")[2] : void 0;
+      if (pos && pos !== "16" && (parsed2.kind === "combat" && parsed2.place?.type !== "anomaly" || parsed2.kind === "recycle")) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = parsed.kind !== "combat" ? recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords) : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords) : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords);
+        const r = parsed2.kind !== "combat" ? recordHarvest(journal, parsed2.id, parsed2.at, parsed2.res, parsed2.coords) : parsed2.attacker ? recordRaid(journal, parsed2.id, parsed2.at, parsed2.loot, parsed2.lost, parsed2.coords) : recordSuffered(journal, parsed2.id, parsed2.at, parsed2.loot, parsed2.lost, parsed2.coords);
         journal = r.journal;
         added += r.added;
-        const e = journal[parsed.id];
-        const whole = msu(parsed.kind === "combat" ? parsed.loot : parsed.res);
+        const e = journal[parsed2.id];
+        const whole = msu(parsed2.kind === "combat" ? parsed2.loot : parsed2.res);
         const at = box?.querySelector(".fut-msg-body");
-        if (at && e?.kind === "raid" && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed.id, whole, e.share?.pct ?? 100, o.now));
+        if (at && e?.kind === "raid" && !e.suffered && whole > 0) at.append(shareControl(doc, store, t, locale, parsed2.id, whole, e.share?.pct ?? 100, o.now));
       }
-      if (parsed.kind === "combat" && parsed.coords?.split(":")[2] === "16" && Object.keys(parsed.lost).length) {
+      if (parsed2.kind === "combat" && parsed2.coords?.split(":")[2] === "16" && Object.keys(parsed2.lost).length) {
         journal ?? (journal = store.get(JOURNAL_KEY, {}));
-        const r = recordCombat(journal, parsed.id, parsed.at, parsed.lost, parsed.coords);
+        const r = recordCombat(journal, parsed2.id, parsed2.at, parsed2.lost, parsed2.coords);
         journal = r.journal;
         added += r.added;
-        if (r.added) fresh.push(journal[parsed.id]);
+        if (r.added) fresh.push(journal[parsed2.id]);
       }
     }
     if (expeditions.length) {
@@ -18282,16 +18949,7 @@ ${key2}`;
       o.store.set(FOREIGN_KEY, 0);
       redraw();
     }, FOREIGN_CHECK_MS);
-    let queued2 = false;
-    const observer = new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        processMessages(o);
-      }, 50);
-    });
-    observer.observe(doc.body, { childList: true, subtree: true });
+    onPageChange(doc, 50, () => processMessages(o));
     doc.addEventListener("click", (e) => {
       const id = e.target?.closest?.(".msgDeleteBtn[data-message-id]")?.getAttribute("data-message-id");
       if (!id || doc.querySelector("#messagesTrashcanBtns button[disabled]")) return;
@@ -19544,325 +20202,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
     draw();
   }
 
-  // src/modules/shortcuts/index.ts
-  var ACTIONS = [
-    { id: "planet.prev", key: "i", label: "shortcut.prev", group: "planet", glyph: { core: "back" } },
-    { id: "planet.next", key: "o", label: "shortcut.next", group: "planet", glyph: { core: "next" } },
-    // Any page but the fleet's: one tap to it (Nicola, 2026-12-08: from the overview on a phone).
-    { id: "page.fleet", key: "f", label: "shortcut.fleet", group: "planet", glyph: { fleet: "ships" }, touchName: "touch.fleet" },
-    // Named in the touch bar: a bare crosshair did not say what it does (Nicola, 2026-12-08).
-    { id: "targets.next", key: "m", label: "shortcut.nextTarget", group: "targets", glyph: { core: "target" }, touchName: "touch.targets" },
-    // In the touch bar only while a round has a next body (fleet/index.ts registers it then); first of
-    // the fleet keys, so a phone shows it without scrolling the bar.
-    { id: "fleet.skip", key: "n", label: "fleet.btn.skip", group: "fleet", glyph: { fleet: "skip" }, touchName: "fleet.btn.skip" },
-    { id: "fleet.moon", key: "l", label: "fleet.btn.moon", group: "fleet", glyph: { fleet: "moon" }, keysOnly: true },
-    { id: "fleet.transport", key: "t", label: "fleet.btn.transport", group: "fleet", glyph: { fleet: "transport" }, keysOnly: true },
-    { id: "fleet.deploy", key: "d", label: "fleet.btn.deploy", group: "fleet", glyph: { fleet: "deploy" }, keysOnly: true },
-    { id: "fleet.collect", key: "c", label: "fleet.btn.collectTransport", group: "fleet", glyph: { fleet: "transport" }, touchName: "fleet.btn.touchCollect", touchSub: "fleet.btn.touchSubTransport", tone: "transport" },
-    { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "deploy" },
-    { id: "fleet.expedition", key: "x", label: "fleet.btn.expedition", group: "fleet", glyph: { fleet: "expedition" }, touchName: "fleet.btn.expedition", tone: "expedition" },
-    { id: "fleet.fleetsave", key: "e", label: "fleet.btn.fleetsave", group: "fleet", glyph: { fleet: "fleetsave" }, touchName: "fleet.btn.fleetsave", tone: "fleetsave" },
-    { id: "fleet.last", key: "p", label: "fleet.btn.last", group: "fleet", glyph: { fleet: "last" }, keysOnly: true },
-    { id: "galaxy.left", key: "ArrowLeft", label: "shortcut.galaxyLeft", group: "galaxy", glyph: { core: "back" }, fixed: true, touchOnly: true },
-    { id: "galaxy.right", key: "ArrowRight", label: "shortcut.galaxyRight", group: "galaxy", glyph: { core: "next" }, fixed: true, touchOnly: true },
-    { id: "galaxy.down", key: "ArrowDown", label: "shortcut.galaxyDown", group: "galaxy", glyph: { core: "chevron" }, fixed: true, touchOnly: true },
-    { id: "galaxy.up", key: "ArrowUp", label: "shortcut.galaxyUp", group: "galaxy", glyph: { core: "chevron", turn: 180 }, fixed: true, touchOnly: true }
-  ];
-  var KEYMAP_KEY = "keys.map";
-  var TOUCH_KEY = "keys.touch";
-  function keymap(store) {
-    const saved = store.get(KEYMAP_KEY, {});
-    return new Map(ACTIONS.map((a) => [a.id, a.fixed ? a.key : a.id in saved ? saved[a.id] ?? null : a.key]));
-  }
-  function usableKey(key2) {
-    return /^[a-z0-9]$/i.test(key2);
-  }
-  function assignKey(store, id, key2) {
-    const k = key2?.toLowerCase() ?? null;
-    const map = keymap(store);
-    const saved = { ...store.get(KEYMAP_KEY, {}) };
-    let taken = null;
-    if (k) {
-      for (const [other, ok] of map) if (other !== id && ok === k && !ACTIONS.find((a) => a.id === other)?.fixed) {
-        saved[other] = null;
-        taken = other;
-      }
-    }
-    saved[id] = k;
-    store.set(KEYMAP_KEY, saved);
-    return taken;
-  }
-  function resetKeys2(store) {
-    store.set(KEYMAP_KEY, {});
-  }
-  var runs = /* @__PURE__ */ new Map();
-  var installed = null;
-  var current = null;
-  var isField = (n) => {
-    const a = n;
-    if (!a || typeof a.tagName !== "string") return false;
-    const tag = a.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || a.isContentEditable;
-  };
-  function typing(doc, e) {
-    if (e && isField(e.composedPath?.()[0])) return true;
-    let a = doc.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return isField(a);
-  }
-  var WINDOWS = ["fut-tour", "fut-dashboard", "fut-planner", "fut-journal", "fut-settings-window"];
-  function registerActions(doc, store, t, list) {
-    for (const [id, run] of Object.entries(list)) {
-      if (run) runs.set(id, run);
-      else runs.delete(id);
-    }
-    current = { doc, store, t };
-    if (installed !== doc) {
-      installed = doc;
-      doc.addEventListener(
-        "keydown",
-        (e) => {
-          if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current) return;
-          if (typing(doc, e) || WINDOWS.some((w) => doc.getElementById(w))) return;
-          const k = e.key.toLowerCase();
-          for (const [id, key2] of keymap(current.store)) {
-            const def = ACTIONS.find((a) => a.id === id);
-            if (def.touchOnly || key2 !== k) continue;
-            const run = runs.get(id);
-            if (!run) continue;
-            e.preventDefault();
-            e.stopPropagation();
-            run();
-            return;
-          }
-        },
-        true
-      );
-    }
-    scheduleTouchBar();
-  }
-  function switchBodyUrl(href, cp) {
-    const u = new URL(href);
-    for (const k of [...u.searchParams.keys()]) if (k.startsWith("fut")) u.searchParams.delete(k);
-    u.searchParams.set("cp", String(cp));
-    return u.toString();
-  }
-  function fleetPageUrl(href) {
-    const u = new URL(href);
-    u.search = "?page=ingame&component=fleetdispatch";
-    u.hash = "";
-    return u.toString();
-  }
-  function keyLabel(key2) {
-    if (!key2) return "";
-    return { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", enter: "↵" }[key2.toLowerCase()] ?? key2.toUpperCase();
-  }
-  function glyph(doc, def, size = 18) {
-    if ("fleet" in def.glyph) {
-      const span = doc.createElement("span");
-      span.className = "fut-tb-glyph";
-      span.innerHTML = iconSvg(def.glyph.fleet, size);
-      return span;
-    }
-    const svg2 = icon(doc, def.glyph.core, size, "fut-tb-glyph");
-    if (def.glyph.turn) svg2.style.transform = `rotate(${def.glyph.turn}deg)`;
-    return svg2;
-  }
-  var TOUCH_ID = "fut-touchbar";
-  var TOUCH_NOTE = "fut-tnote";
-  var SEND = { fleet1: "#continueToFleet2", fleet2: "#sendFleet" };
-  function touchWanted(doc, store) {
-    const mode = store.get(TOUCH_KEY, "auto");
-    if (mode === "on") return true;
-    if (mode === "off") return false;
-    return !!doc.defaultView?.matchMedia?.("(pointer: coarse)").matches;
-  }
-  var TOUCH_CSS = `
-#${TOUCH_ID}, .fut-touch-pad { ${WINDOW_TOKENS} }
-#${TOUCH_ID} { position: fixed; left: 0; top: 0; z-index: 1000000; box-sizing: border-box; transform-origin: 0 0;
-  display: flex; align-items: center; gap: 8px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--raised); box-shadow: inset 0 2px 0 var(--line-strong);
-  font: var(--fut-t-display-weight, 600) 13px/1.2 var(--display); color: var(--text-2); }
-#${TOUCH_ID} .keys { flex: 1; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
-#${TOUCH_ID} .keys::-webkit-scrollbar { display: none; }
-#${TOUCH_ID} .sep { flex: none; width: 2px; align-self: stretch; margin: 0 6px; background: var(--line-strong); }
-#${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
-#${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
-#${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
-  width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
-  font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-#${TOUCH_ID} button:active { background: var(--hover); color: var(--text); }
-#${TOUCH_ID} button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#${TOUCH_ID} button .k { position: absolute; top: 3px; right: 4px; color: var(--quiet); font-size: 11px; line-height: 11px; }
-#${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 6px 6px 0 0; }
-@media (pointer: coarse) { #${TOUCH_ID} button .k { display: none; } #${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 0; } }
-#${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
-#${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
-#${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
-#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph { display: block; line-height: 0; }
-#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
-#${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
-${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
-#${TOUCH_ID} button[data-tone] { background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 -2px 0 var(--tone); }
-#${TOUCH_ID} button[data-tone] .fut-tb-glyph { color: var(--tone); }
-#${TOUCH_ID} button[data-tone]:active { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
-#${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; }
-#${TOUCH_ID}[data-page="fleet2"] button.fleet, #${TOUCH_ID}[data-page="fleet2"] .sep.fleet { display: none; }
-#${TOUCH_ID} .gear { margin-left: auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
-#${TOUCH_ID} .send { width: auto; min-width: 88px; padding: 0 12px; gap: 6px; background: var(--accent); color: var(--on-accent); font-size: 14px; }
-#${TOUCH_ID} .send:active { background: var(--accent-hi); color: var(--on-accent); }
-#${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
-.fut-touch-pad { height: 72px; }
-#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint("shade", 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
-#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
-#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
-#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
-#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
-`;
-  var notes = /* @__PURE__ */ new WeakMap();
-  function setTouchNote(doc, node) {
-    doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
-    if (!node) {
-      notes.delete(doc);
-      return !!doc.getElementById(TOUCH_ID);
-    }
-    const bar = doc.getElementById(TOUCH_ID);
-    if (!bar) return false;
-    node.classList.add(TOUCH_NOTE);
-    notes.set(doc, node);
-    bar.append(node);
-    return true;
-  }
-  var openSettingsFromBar = null;
-  function setTouchSettings(doc, open2) {
-    openSettingsFromBar = open2;
-    if (current?.doc === doc) scheduleTouchBar();
-  }
-  var queued = false;
-  function scheduleTouchBar() {
-    if (queued) return;
-    queued = true;
-    queueMicrotask(() => {
-      queued = false;
-      if (current) mountTouchBar(current.doc, current.store, current.t);
-    });
-  }
-  function mountTouchBar(doc, store, t) {
-    doc.getElementById(TOUCH_ID)?.remove();
-    doc.querySelector(".fut-touch-pad")?.remove();
-    if (!touchWanted(doc, store) || !doc.body) return;
-    if (!doc.getElementById(`${TOUCH_ID}-style`)) {
-      const style = doc.createElement("style");
-      style.id = `${TOUCH_ID}-style`;
-      style.textContent = TOUCH_CSS;
-      doc.head.append(style);
-    }
-    const bar = doc.createElement("div");
-    bar.id = TOUCH_ID;
-    bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", t("touch.bar"));
-    if (runs.has("galaxy.left")) bar.dataset.view = "galaxy";
-    const keys = doc.createElement("div");
-    keys.className = "keys";
-    const map = keymap(store);
-    let group = "";
-    for (const def of ACTIONS) {
-      const run = runs.get(def.id);
-      if (!run || def.keysOnly) continue;
-      const planetArrow = def.id === "planet.prev" || def.id === "planet.next";
-      if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || planetArrow && runs.has("galaxy.left"))) continue;
-      if (def.group === "targets" && doc.getElementById("fleetdispatchcomponent")) continue;
-      if (group && group !== def.group) {
-        const sep = doc.createElement("span");
-        sep.className = `sep ${def.group}`;
-        keys.append(sep);
-      }
-      group = def.group;
-      const b = doc.createElement("button");
-      b.type = "button";
-      b.className = def.group;
-      const key2 = keyLabel(map.get(def.id) ?? null);
-      b.title = key2 && !def.touchOnly ? `${t(def.label)} [${key2}]` : t(def.label);
-      b.setAttribute("aria-label", t(def.label));
-      b.append(glyph(doc, def, 22));
-      if (def.touchName) {
-        b.classList.add("named");
-        const n = doc.createElement("span");
-        n.className = "tn";
-        n.textContent = t(def.touchName);
-        b.append(n);
-        if (def.touchSub) {
-          const sub = doc.createElement("span");
-          sub.className = "ts";
-          sub.textContent = t(def.touchSub);
-          b.append(sub);
-        }
-      }
-      if (def.tone) b.dataset.tone = def.tone;
-      if (key2 && !def.touchOnly) {
-        const k = doc.createElement("span");
-        k.className = "k";
-        k.setAttribute("aria-hidden", "true");
-        k.textContent = key2;
-        b.append(k);
-      }
-      b.addEventListener("click", (e) => {
-        e.preventDefault();
-        run();
-      });
-      keys.append(b);
-    }
-    bar.append(keys);
-    const fleet = doc.getElementById("fleetdispatchcomponent");
-    if (fleet) {
-      const send2 = doc.createElement("button");
-      send2.type = "button";
-      send2.className = "send";
-      const label = doc.createElement("span");
-      send2.append(label, icon(doc, "next", 16));
-      const page = () => doc.getElementById("fleet1")?.style.display === "none" ? "fleet2" : "fleet1";
-      const sync = () => {
-        const p = page();
-        bar.dataset.page = p;
-        label.textContent = t(p === "fleet2" ? "touch.send" : "touch.next");
-        const target = doc.querySelector(SEND[p]);
-        send2.setAttribute("aria-disabled", String(!target || target.classList.contains("off") || target.disabled === true));
-      };
-      sync();
-      send2.addEventListener("click", (e) => {
-        e.preventDefault();
-        doc.querySelector(SEND[page()])?.click();
-      });
-      new MutationObserver(sync).observe(fleet, { attributes: true, subtree: true, attributeFilter: ["style", "class", "disabled"] });
-      bar.append(send2);
-    } else if (openSettingsFromBar) {
-      const open2 = openSettingsFromBar;
-      const gear = doc.createElement("button");
-      gear.type = "button";
-      gear.className = "gear";
-      gear.title = t("toolbar.settings");
-      gear.setAttribute("aria-label", t("toolbar.settings"));
-      gear.setAttribute("aria-haspopup", "dialog");
-      gear.append(glyph(doc, { glyph: { fleet: "settings" } }, 22));
-      gear.addEventListener("click", (e) => {
-        e.preventDefault();
-        open2();
-      });
-      bar.append(gear);
-    }
-    if (!keys.childElementCount && !fleet) return;
-    const note = notes.get(doc);
-    if (note) bar.append(note);
-    doc.body.append(bar);
-    const pad = doc.createElement("div");
-    pad.className = "fut-touch-pad";
-    doc.body.append(pad);
-    followViewport(doc, bar, "bottom");
-  }
-
   // src/modules/fleet/common.ts
   function loadProfiles(store) {
     return store.get(PROFILES_KEY, {});
@@ -20078,7 +20417,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     span.innerHTML = iconSvg("caret", 14);
     return span;
   }
-  function statusOf(panel2) {
+  function statusOf2(panel2) {
     return panel2.closest(".fut-frules-panel")?.querySelector(".fut-fsaved") ?? null;
   }
   function reserveEditor(o, onSaved, kind = "reserves") {
@@ -20096,7 +20435,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         if (e.target.closest(".fut-fcopy")) return;
         store2();
         onSaved("");
-        statusOf(panel2)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
+        statusOf2(panel2)?.replaceChildren(doc.createTextNode(t("fleet.saved")));
       });
       return store2;
     };
@@ -23458,22 +23797,15 @@ input.field { width: 190px; }
     const { doc } = d;
     if (watching.has(doc) || !doc.body) return;
     watching.add(doc);
-    let queued2 = false;
-    const observer = new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        const left = (pending2.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
-        if (!left.length) {
-          observer.disconnect();
-          watching.delete(doc);
-          return;
-        }
-        if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
-      }, 400);
+    const stop = onPageChange(doc, 400, () => {
+      const left = (pending2.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
+      if (!left.length) {
+        stop();
+        watching.delete(doc);
+        return;
+      }
+      if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
     });
-    observer.observe(doc.body, { childList: true, subtree: true });
   }
   function startWhenReady(d, id) {
     if (guideHere(d.doc, id)) return startGuide(d, id);
@@ -24700,10 +25032,37 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf2(entry, moon, o) }, { t: o.t, techName: techName2, parts });
     };
   }
+  var drawn2 = /* @__PURE__ */ new WeakMap();
+  var minute = (at) => Math.floor(at / 6e4);
+  function looksOf(o) {
+    const amounts = (r) => r && [r.metal, r.crystal, r.deuterium].map((n) => formatUnits(n, o.locale));
+    return JSON.stringify([
+      minute(o.now),
+      o.locale,
+      o.settings,
+      o.offset,
+      o.visits,
+      o.flying,
+      o.moves,
+      o.gates,
+      o.planCount,
+      o.planGap == null ? null : formatUnits(o.planGap, o.locale),
+      o.snapshot && { ...o.snapshot, bodies: o.snapshot.bodies.map((b) => ({ ...b, resourcesAt: minute(b.resourcesAt) })) },
+      o.queues?.bodies,
+      [...o.events ?? []],
+      [...o.moveClash ?? []],
+      Object.entries(o.planMarks ?? {}).map(([id, m]) => [id, m.state, m.items, amounts(m.lack), amounts(m.pending), m.pending.arriveAt]),
+      o.entries.map((e) => [e.planetId, e.moonId, e.name, e.coords, e.current, !!e.construction.planet, !!e.construction.moon]),
+      o.doc.getElementById("countColonies")?.textContent
+    ]);
+  }
   function renderPlanetMenu(o) {
     const { doc } = o;
     const list = doc.getElementById("planetList");
     if (!list) return;
+    const looks = looksOf(o);
+    if (drawn2.get(doc) === looks && doc.querySelector(".fut-toolbar") && o.entries.every((e) => e.element.classList.contains("fut-row"))) return;
+    drawn2.set(doc, looks);
     if (!doc.getElementById(STYLE_ID5)) {
       const style = el3(doc, "style", "");
       style.id = STYLE_ID5;
@@ -26913,12 +27272,16 @@ td.pos { color: var(--ok); }
     let queued2 = false;
     new MutationObserver((records2) => {
       let other = false;
+      let open2 = false;
+      for (let n = doc.body.lastElementChild; n && !open2; n = n.previousElementSibling) open2 = n.hasAttribute("data-tippy-root");
+      if (!open2 && queued2) return;
       for (const r of records2) {
+        if (!open2 && other) break;
         const target = r.target instanceof Element ? r.target : r.target.parentElement;
         if (r.target === doc.body) {
           for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute("data-tippy-root")) decorateTooltip(o, n);
         }
-        const tip = target?.closest("[data-tippy-root]");
+        const tip = open2 ? target?.closest("[data-tippy-root]") : null;
         if (tip) {
           decorateTooltip(o, tip);
           continue;
@@ -27910,7 +28273,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.store.set(QUEUED_KEY, released.queued);
       o.onPlanChange?.();
     }
-    rememberTechIcons(doc, o.store);
+    whenQuiet(doc, () => rememberTechIcons(doc, o.store));
   }
   function watchTechPages(o) {
     const { doc } = o;
@@ -29487,6 +29850,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       age.title = t("hs.ptreAge", { time: since });
       head.append(age);
     }
+    const marks = readMarks(store);
     for (const r of hs.rows) {
       r.row.querySelectorAll(".fut-hs-gap").forEach((n) => n.remove());
       r.row.classList.toggle("fut-hs-top", r.rank <= 3);
@@ -29505,7 +29869,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const nameCell = r.row.querySelector("td.name");
       if (nameCell && !r.mine && !r.row.querySelector(".fut-mk-flag")) {
         nameCell.classList.add("fut-hs-fl");
-        nameCell.append(flagButton({ doc, store, t }, r.playerId, r.name));
+        nameCell.append(flagButton({ doc, store, t }, r.playerId, r.name, marks));
       }
     }
   }
@@ -29543,7 +29907,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     doc.body.append(b);
     const sync = () => b.classList.toggle("on", (doc.defaultView?.scrollY ?? 0) > 400);
     doc.defaultView?.addEventListener("scroll", sync, { passive: true });
-    sync();
+    onceLaidOut(doc.body, sync);
   }
 
   // src/modules/reminders/index.ts
@@ -29650,7 +30014,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function decorateEventList(o) {
     const { doc, store, t } = o;
-    for (const row3 of doc.querySelectorAll("#eventContent tr.eventFleet, #eventContent tr.allianceAttack")) {
+    const list = doc.getElementById("eventContent");
+    if (!list) return;
+    for (const row3 of list.querySelectorAll("tr.eventFleet, tr.allianceAttack")) {
       if (row3.querySelector(".fut-bell")) continue;
       const arrival = Number(row3.dataset.arrivalTime);
       const cell = row3.querySelector("td.arrivalTime");
@@ -29675,15 +30041,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       o.doc.head.append(style);
     }
     decorateEventList(o);
-    let queued2 = false;
-    new MutationObserver(() => {
-      if (queued2) return;
-      queued2 = true;
-      setTimeout(() => {
-        queued2 = false;
-        decorateEventList(o);
-      }, 50);
-    }).observe(o.doc.body, { childList: true, subtree: true });
+    onPageChange(o.doc, 50, () => decorateEventList(o));
   }
 
   // src/data/planet-move.ts
@@ -29964,13 +30322,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
 
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1; }
-.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 2; grid-row: 1 / span 3; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { padding-left: 10px; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { justify-content: flex-start; margin-left: 0; white-space: nowrap; }
-.fut-or-snug .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; }
-.fut-or-snugger .fut-or-pips small { display: none; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
+.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1 / 3; }
+.missionDetailsTitle.fut-or-titled > .missionNameText { grid-column: 1; grid-row: 1; }
+.missionDetailsTitle.fut-or-titled > .missionNameEdit { grid-column: 2; grid-row: 1; justify-self: start; }
+.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 3; grid-row: 1 / span 2; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionNameText { white-space: normal; overflow-wrap: anywhere; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; margin: 0; white-space: nowrap; }
 .fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
 .fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
@@ -29999,30 +30357,23 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 .fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-rar.fut-or-rank.none { color: var(--dim); }
 
-.scannerResultCard.fut-or-card .scannerResultRewards, .anomalyMission.fut-or-card .possibleRewardsList { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; }
-.fut-or-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
-.scannerResultCard.fut-or-card .scannerResultRewardsList, .anomalyMission.fut-or-card .possibleRewardsCell { flex-shrink: 0; }
-.fut-or-go .fut-or-goshort { display: none; }
-.fut-or-tight .fut-or-go > :not(.fut-or-dot):not(.fut-or-goshort) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.fut-or-tight .fut-or-go .fut-or-goshort { display: inline; }
-.fut-or-tight .fut-or-go { padding-left: 0; }
-.fut-or-tighter .fut-or-total { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 3px; align-items: baseline; padding: 0 8px; line-height: 11px; min-height: 0; margin-block: -3px; font-size: 11px; }
-.fut-or-tighter .fut-or-total b { font-size: 11px; justify-self: end; }
-.fut-or-tighter .fut-or-hour > b { grid-column: 2; }
-.fut-or-tighter .fut-or-total .fut-or-sep { display: none; }
-.fut-or-tighter .fut-or-tot, .fut-or-tighter .fut-or-hour { display: contents; }
-.fut-or-tighter .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
+.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
+.fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
+.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
+.fut-or-worth .fut-or-hour b { grid-column: 1; }
+.fut-or-worth .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
+.fut-or-worth .fut-or-of { grid-column: 1 / -1; }
+.fut-or-worth .fut-or-go { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin-left: 10px; }
+.anomalyMission .fut-or-worth { width: 212px; }
+#orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
+.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-pill .fut-or-sep { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--line); }
-.fut-or-hour { display: inline-flex; align-items: center; gap: 3px; }
-.fut-or-hour.fut-or-rank { margin: 0 -5px 0 -2px; padding: 0 5px 0 4px; border-radius: calc(9px * var(--fut-t-round, 1)); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
 .fut-or-pill.fut-or-cargo svg { color: var(--mute); }
 .fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
-.fut-or-go { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--mute); white-space: nowrap; }
-.fut-or-go b { font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); font-size: 15px; color: var(--hi); }
+.fut-or-go { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; line-height: 12px; }
 .fut-or-go strong { color: var(--hi); font-weight: 700; }
 .fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
 .fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
@@ -30401,34 +30752,6 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     ];
     let rendered = [];
     let board = [];
-    const fitRows = (groups) => {
-      const under = (p) => {
-        const prev = p.previousElementSibling;
-        return !!prev && p.offsetTop > prev.offsetTop + prev.offsetHeight / 2;
-      };
-      for (const p of groups) p.classList.remove("fut-or-tight", "fut-or-tighter");
-      const wrapped = groups.filter(under);
-      for (const p of wrapped) p.classList.add("fut-or-tight");
-      const still = wrapped.filter(under);
-      for (const p of still) p.classList.add("fut-or-tighter");
-    };
-    const fitTitles = () => {
-      const titles = Array.from(doc.querySelectorAll(".missionDetailsTitle.fut-or-titled"));
-      const over = (x) => Array.from(x.querySelectorAll(".missionNameText, .missionDetailsSubtitle")).some((e) => e.scrollWidth > e.clientWidth);
-      for (const x of titles) x.classList.remove("fut-or-snug", "fut-or-snugger");
-      const wide = titles.filter(over);
-      for (const x of wide) x.classList.add("fut-or-snug");
-      const still = wide.filter(over);
-      for (const x of still) x.classList.add("fut-or-snugger");
-    };
-    let refit = 0;
-    doc.defaultView?.addEventListener("resize", () => {
-      clearTimeout(refit);
-      refit = doc.defaultView.setTimeout(() => {
-        fitRows(Array.from(doc.querySelectorAll(".fut-or-card .fut-or-pills:not(.fut-or-now)")));
-        fitTitles();
-      }, 200);
-    });
     const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
       const mults = { ...store.get(MULT_KEY, {}) };
@@ -30448,7 +30771,6 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       const shipOf = kind.scanner ? null : matcher(store, locale, t);
       const scored = [];
       const boardRows = [];
-      const placed = [];
       for (const card of Array.from(doc.querySelectorAll(kind.card))) {
         card.setAttribute("data-fut-or", fingerprint(card, kind.rewards));
         card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
@@ -30566,11 +30888,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         title.classList.add("fut-or-titled");
         tagbox.append(tag);
         title.append(tagbox);
-        const brief = card.querySelector(".scannerResultBriefingText");
+        const brief = card.querySelector(".scannerResultBriefingText, .briefingCell .briefingText");
         if (brief) {
           brief.classList.add("fut-or-clamp");
           brief.title = (brief.textContent ?? "").trim();
         }
+        const worth = part("span", "fut-or-worth");
         const pills = part("span", "fut-or-pills");
         const pill = (key2, vars, cls = "", hint = "") => {
           const x = rich(key2, vars);
@@ -30579,22 +30902,20 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           pills.append(x);
           return x;
         };
-        if (whole.cost && p.msu) {
+        if (whole.cost && (p.msu || blind)) {
           const projected = !!seen2 && !!m && whole.cost > m.cost;
-          const total2 = pill(
-            projected ? "orion.msuFromWaves" : m ? "orion.msuWholeMission" : "orion.msuShort",
-            { v: fmt(p.msu) },
-            "fut-or-total",
-            [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n")
-          );
-          if (perMission) {
+          const total2 = rich("orion.msuShort", { v: blind ? "?" : fmt(p.msu) });
+          total2.className = "fut-or-total";
+          total2.querySelector("b").prepend(total2.firstChild);
+          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
+          if (perMission && !blind) {
             const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
             hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
             hour.title = perMission;
-            const sum = el(doc, "span", "fut-or-tot");
-            sum.append(...Array.from(total2.childNodes));
-            total2.append(sum, el(doc, "i", "fut-or-sep"), hour);
+            total2.append(hour);
           }
+          if (m) total2.append(el(doc, "span", "fut-or-of", ` ${t(projected ? "orion.ofMissionEst" : "orion.ofMission")}`));
+          worth.append(total2);
         } else if (est) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
         if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
           const kindName = t(`orion.kind.${by}`);
@@ -30607,22 +30928,16 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
           go.append(el(doc, "i", "fut-or-dot"));
           go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
-          if (all2) go.append(el(doc, "strong", "", t("orion.goYes")));
-          else {
-            go.append(rich("orion.goSome", { covered: plan2.covered, waves: plan2.waves }));
-            const short = el(doc, "strong", "fut-or-goshort", `${plan2.covered}/${plan2.waves}`);
-            short.setAttribute("aria-hidden", "true");
-            go.append(short);
-          }
-          const held = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
+          go.append(el(doc, "strong", "", all2 ? t("orion.goYes") : t("orion.wavesK", { n: `${plan2.covered}/${plan2.waves}` })));
+          const held2 = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
           go.title = [
             // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
-            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held }) : `${t("orion.planSome", { held, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
+            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held: held2 }) : `${t("orion.planSome", { held: held2, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
             `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
   ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
             s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
           ].filter(Boolean).join("\n");
-          pills.append(go);
+          worth.append(go);
         }
         if (m) {
           const nowCell = card.querySelector(".rewardsCell");
@@ -30652,17 +30967,16 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
             }
           }
         }
-        if (pills.childNodes.length) {
-          const home = card.querySelector(kind.scanner ? ".scannerResultRewards, .scannerResultRewardsList" : ".possibleRewardsList, .possibleRewardsCell");
-          if (home) home.append(pills);
-          else (card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(pills);
-          placed.push(pills);
+        if (pills.childNodes.length) (card.querySelector(".scannerResultRewardsList, .possibleRewardsList") ?? card.querySelector(kind.after) ?? card).append(pills);
+        if (worth.childNodes.length) {
+          const button3 = card.querySelector(".scannerResultButtonContainer");
+          const text = card.querySelector(".scannerResultBriefing, .briefingCell");
+          if (button3) button3.before(worth);
+          else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
         }
         boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
-      fitRows(placed);
-      if (!kind.scanner) fitTitles();
       if (fresh) store.set(OFFERS_KEY, offers);
       scored.sort(byRank);
       for (const { card } of scored) card.parentElement?.append(card);
@@ -30996,7 +31310,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     listenForErrors(window, SELF);
     const opened2 = await openStorage();
     if (!opened2) return;
-    opened2.kv = markWrites(opened2.kv);
+    opened2.kv = markWrites(keepRecent(opened2.kv));
     await applyInbox(opened2.kv, BOOT_BUDGET).catch((e) => recordError("sync.inbox", e));
     const firstRun = opened2.kv.keys().length === 0;
     installFonts(document);
@@ -31259,6 +31573,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       offerGuides(guide, ["settings"]);
     };
     const moveViews = () => {
+      if (!Object.keys(moves).length) return [];
       const list2 = readPlanetList(document);
       const fleets = store.get(EVENTS_KEY, null)?.list ?? [];
       return Object.entries(moves).flatMap(([id, move]) => {
@@ -31268,7 +31583,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         return [{ planetId: Number(id), name: entry.name, coords: entry.coords, move, endLocal, clash: fleetsAfterMove(fleets, entry.coords, endLocal) }];
       });
     };
-    const ownPlaces = () => new Set(readPlanetList(document).flatMap((e) => [...e.planetId ? [`${e.coords}|p`] : [], ...e.moonId ? [`${e.coords}|m`] : []]));
+    const ownPlaces = (entries = readPlanetList(document)) => new Set(entries.flatMap((e) => [...e.planetId ? [`${e.coords}|p`] : [], ...e.moonId ? [`${e.coords}|m`] : []]));
     const openDash = () => {
       openDashboard({
         doc: document,
@@ -31356,14 +31671,15 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     let drawDock = null;
     const draw = () => {
       drawDock?.();
+      const entries = readPlanetList(document);
       renderPlanetMenu({
         doc: document,
-        entries: readPlanetList(document),
+        entries,
         snapshot,
         queues,
         visits: store.get(VISITED_KEY, {}),
         flying: flyingTotal(store.get(FLIGHTS_KEY, null), Date.now()),
-        events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces()),
+        events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces(entries)),
         moves,
         gates: liveTimers(store.get(GATE_KEY, {}), Date.now()),
         offset: serverOffset,
@@ -31407,11 +31723,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         }
       });
     };
+    const currentId = currentBodyId(document);
+    holdTouchBar(true);
+    const breathe2 = pacer(window);
     safely("menu", () => {
       draw();
       watchPlanetBar(document, draw);
     });
-    const currentId = currentBodyId(document);
+    await breathe2();
     const list = readPlanetList(document);
     if (currentId) safely("keys", () => {
       const go = (backwards) => {
@@ -31477,7 +31796,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
     drawDock = () => {
-      const entries = Object.values(store.get(JOURNAL_KEY, {}));
+      const entries = recentEntries(store, Date.now());
       const prefs = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
       const orion = prefs.sources.includes("orion") ? orionValues(document, store, locale, Date.now()) : [];
       const stats = (period) => sourceTotals(entries, orion, periodRange(period, Date.now()));
@@ -31492,6 +31811,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       });
     };
     safely("dock", drawDock);
+    whenQuiet(document, () => safely("dock", () => {
+      if (checkRecent(store, window.sessionStorage, Date.now())) drawDock?.();
+    }));
     safely("footer", () => addFooterLinks(document));
     safely("movement", () => watchMovement(document, t));
     safely("ping", () => showPing(document, t, locale));
@@ -31501,6 +31823,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     safely("side", () => {
       onSideNavigate(highlightPosition);
+      onSideFollow(() => rememberShown?.());
+      if (!store.get(POSITIONS_SURE_KEY, 0)) store.set(POSITIONS_SURE_KEY, Date.now());
       restoreSide(side);
       registerActions(document, store, t, { "targets.next": () => void nextInSide(document) });
       setTouchSettings(document, () => openFutureSettings());
@@ -31534,6 +31858,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         refreshSpyTable?.();
       })
     );
+    await breathe2();
     if (!store.get(IMPORTED_KEY, false)) {
       try {
         const read = (key2) => {
@@ -31654,6 +31979,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       const arrow = (key2) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key2}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });
+    holdTouchBar(false);
+    await breathe2();
     safely("guides", () => {
       const asked2 = guideFromUrl(location.href);
       const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);

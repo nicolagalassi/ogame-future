@@ -155,11 +155,16 @@ export function watchFleetSim(o: FleetSimOptions): void {
   let queued = false;
   new MutationObserver((records) => {
     let other = false;
+    // Climbing from every change to its tooltip is only worth it while one is open (the last children of <body>).
+    let open = false;
+    for (let n = doc.body.lastElementChild; n && !open; n = n.previousElementSibling) open = n.hasAttribute('data-tippy-root');
+    if (!open && queued) return;
     for (const r of records) {
+      if (!open && other) break;
       const target = r.target instanceof Element ? r.target : r.target.parentElement;
       // Tooltips are drawn straight on <body> (tippy roots); the game may fill one after adding it.
       if (r.target === doc.body) for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute('data-tippy-root')) decorateTooltip(o, n);
-      const tip = target?.closest('[data-tippy-root]');
+      const tip = open ? target?.closest('[data-tippy-root]') : null;
       if (tip) {
         decorateTooltip(o, tip);
         continue;

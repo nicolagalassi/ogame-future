@@ -32,6 +32,11 @@ export interface GalaxyRow {
 export type Activity = '*' | number | null;
 
 export interface GalaxySystem {
+  /**
+   * The rows themselves say they belong to this system. The fields above the table do not: the game writes the next
+   * coordinates there at once and fills the rows only when the answer comes. False: good to look at, never to store.
+   */
+  proven: boolean;
   galaxy: number;
   system: number;
   rows: GalaxyRow[];
@@ -76,12 +81,44 @@ export function readActivity(cell: Element | null): Activity {
   return min !== null && min > 0 ? min : null;
 }
 
+/** The system written in one row ("g:s"), from what the game puts there for its own links; null when none is. */
+function rowSystem(row: Element, position: number): string | null {
+  const own = (g?: string, s?: string, p?: string) => (g && s && Number(p) === position ? `${Number(g)}:${Number(s)}` : null);
+  const tip = /\[(\d+):(\d+):(\d+)\]/.exec(row.querySelector('.galaxyTooltip h1')?.textContent ?? '');
+  const byTip = tip && own(tip[1], tip[2], tip[3]);
+  if (byTip) return byTip;
+  // An empty position has no tooltip, but the game's own actions on it (discover, relocate, colonise) name it.
+  for (const e of row.querySelectorAll('[onclick*="system"], [onclick*="sendShips("], a[href*="system="]')) {
+    const text = e.getAttribute('onclick') ?? '';
+    const ship = /sendShips\(\s*\d+,\s*(\d+),\s*(\d+),\s*(\d+)/.exec(text);
+    const field = (k: string) => new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]?(\\d+)`).exec(text)?.[1];
+    const query = new URLSearchParams((e.getAttribute('href') ?? '').split('?')[1] ?? '');
+    const found = (ship && own(ship[1], ship[2], ship[3])) ?? own(field('galaxy'), field('system'), field('position'))
+      ?? own(query.get('galaxy') ?? '', query.get('system') ?? '', query.get('position') ?? '');
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The system the table's rows belong to, "g:s"; null when no row says, or two disagree. */
+export function tableSystem(doc: Document): string | null {
+  let system: string | null = null;
+  for (const row of doc.querySelectorAll('#galaxyContent .galaxyRow.ctContentRow')) {
+    const position = int(row.querySelector('.cellPosition')?.textContent);
+    const one = position ? rowSystem(row, position) : null;
+    if (one && system && one !== system) return null;
+    system ??= one;
+  }
+  return system;
+}
+
 /** The system on screen, or null when the galaxy table is not there. */
 export function readGalaxy(doc: Document): GalaxySystem | null {
   const content = doc.getElementById('galaxyContent');
   if (!content) return null;
-  const galaxy = int((doc.getElementById('galaxy_input') as HTMLInputElement | null)?.value);
-  const system = int((doc.getElementById('system_input') as HTMLInputElement | null)?.value);
+  const table = tableSystem(doc)?.split(':').map(Number);
+  const galaxy = table?.[0] ?? int((doc.getElementById('galaxy_input') as HTMLInputElement | null)?.value);
+  const system = table?.[1] ?? int((doc.getElementById('system_input') as HTMLInputElement | null)?.value);
   if (!galaxy || !system) return null;
   const rows: GalaxyRow[] = [];
   for (const row of content.querySelectorAll('.galaxyRow.ctContentRow')) {
@@ -107,7 +144,7 @@ export function readGalaxy(doc: Document): GalaxySystem | null {
       activity: { planet: readActivity(row.querySelector('.cellPlanet')), moon: readActivity(row.querySelector('.cellMoon')) },
     });
   }
-  return { galaxy, system, rows, deepDebris: readDebris(doc.getElementById('expeditionDebrisSlotDebrisContainer')) };
+  return { proven: !!table, galaxy, system, rows, deepDebris: readDebris(doc.getElementById('expeditionDebrisSlotDebrisContainer')) };
 }
 
 /** Debris in metal-standard units (metal 1, crystal 1.5, deuterium 3), as elsewhere in Future. */

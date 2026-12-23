@@ -4,6 +4,7 @@
  * Expedition reports also go into the expedition journal. Reads the page only: no network,
  * no game action (the game's own buttons, probe included, stay as they are).
  */
+import { onPageChange } from '../../core/page-watch';
 import { icon, type IconName } from '../../core/icons';
 import { OUTCOME_ICON, SELF_EVIDENT } from './outcomes';
 import { resIconSvg } from '../../core/res-icons';
@@ -788,16 +789,7 @@ export function watchMessages(o: MessagesOptions): () => void {
     redraw();
   }, FOREIGN_CHECK_MS);
   // Tabs and pages are loaded by the game without a page change: watch for new reports.
-  let queued = false;
-  const observer = new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    setTimeout(() => {
-      queued = false;
-      processMessages(o);
-    }, 50);
-  });
-  observer.observe(doc.body, { childList: true, subtree: true });
+  onPageChange(doc, 50, () => processMessages(o));
   // The game's own delete button on a report (list, card or opened report): it leaves the spy table at once.
   // Only off the board, not dismissed: restored from the Trash, the report comes back on the next read.
   doc.addEventListener('click', (e) => {

@@ -5,6 +5,7 @@
  * no timer). Each row's fleet tooltip holds the ships and, after them, the cargo (metal, crystal,
  * deuterium, food), the same table OGLight reads; labels are not needed, only the order.
  */
+import { onPageChange } from '../core/page-watch';
 import type { Resources } from './account-info';
 
 export const FLIGHTS_KEY = 'fleet.inFlight';
@@ -111,13 +112,5 @@ export function watchFlights(doc: Document, offset: number, onRead: (list: Fligh
     onRead(list);
   };
   read();
-  let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    setTimeout(() => {
-      queued = false;
-      read();
-    }, 100);
-  }).observe(doc.body, { childList: true, subtree: true });
+  onPageChange(doc, 100, read);
 }

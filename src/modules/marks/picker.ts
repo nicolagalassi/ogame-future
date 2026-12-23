@@ -5,7 +5,7 @@ import { FLAG_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet';
  *
  * COMPLIANCE: edits Future's own stored list only; no network call, no game action.
  */
-import { icon } from '../../core/icons';
+import { icon, svgOnce } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { osyncConnected } from '../../data/ostats-sync';
 import { teamKeyOf } from '../../data/ptre';
@@ -32,6 +32,10 @@ const MARK_PATHS: Record<Flag | 'none', string> = {
 
 /** A mark's icon, the same everywhere (the flag button, its menu, the targets list, the dock). */
 export function markIcon(doc: Document, flag: Flag | 'none', size = 14): SVGSVGElement {
+  return svgOnce(doc, `mark ${flag} ${size}`, () => drawMark(doc, flag, size));
+}
+
+function drawMark(doc: Document, flag: Flag | 'none', size: number): SVGSVGElement {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', String(size));
@@ -70,7 +74,7 @@ export function ensureMarksStyle(doc: Document): void {
   doc.head.append(style);
 }
 
-const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
+export const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
 
 function closePop(doc: Document): void {
   doc.getElementById(POP_ID)?.remove();
@@ -124,14 +128,15 @@ export interface PickerOptions {
   onChange?: () => void;
 }
 
-export function flagButton(o: PickerOptions, id: number, name: string): HTMLButtonElement {
+/** `marks`: the flags already read, for a list of many buttons. */
+export function flagButton(o: PickerOptions, id: number, name: string, marks = readMarks(o.store)): HTMLButtonElement {
   const { doc, store, t } = o;
   const b = doc.createElement('button');
   b.type = 'button';
   b.className = 'fut-mk fut-mk-flag';
   b.dataset.futFlag = String(id);
   b.setAttribute('aria-haspopup', 'menu');
-  paintFlag(b, readMarks(store).players[String(id)]?.flag, t, name);
+  paintFlag(b, marks.players[String(id)]?.flag, t, name);
   const set = (flag: Flag | null) => {
     const next = flagPlayer(readMarks(store), id, name, flag, Date.now());
     store.set(MARKS_KEY, next);

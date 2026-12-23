@@ -12,6 +12,17 @@ npm run build:extension  # + dist/extension/ (Chrome/Firefox MV3, not committed;
 - Work on a `claude/<topic>` branch off `main`, open a draft PR, merge it into `main` (every push to main bumps `version`).
 - Install `dist/future.user.js` in Tampermonkey to try it in game, or use the dev browser below.
 
+## Speed and look, measured offline
+
+```bash
+node scripts/bench.mjs record                 # each game page once from the dev browser, kept in .bench/ (git-ignored)
+node scripts/bench.mjs run --n 5 --top 20     # Future's ms per page, PC and phone (CPU 4x slower); --idle 6 = page at rest
+node scripts/bench.mjs shots /tmp/after --theme neon   # every page, window and tab, to compare with another version
+```
+
+- Orion's cards: `bench.mjs record scanner,orion` once, then `bench.mjs cards <dir>`: every number of rewards, language, theme and order, measured; it fails if something is cut, overlaps or the value moves.
+- `--script <file>` measures another version: keep a copy of the old `dist/future.user.js` before changing the code.
+
 ## Testing in the real game (dev browser)
 
 ```bash

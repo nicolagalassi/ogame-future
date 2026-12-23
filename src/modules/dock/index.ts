@@ -112,9 +112,17 @@ const CSS = `
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 `;
 
+/** What the dock on the page was drawn from. */
+const drawn = new WeakMap<Document, string>();
+
 export function renderDock(o: DockOptions): void {
   const { doc, t } = o;
-  doc.getElementById(DOCK_ID)?.remove();
+  const looks = JSON.stringify([o.locale, o.journal, Object.values(o.marks.players).map((p) => p.flag)]);
+  const old = doc.getElementById(DOCK_ID);
+  // Redrawn with the planet menu, most often with nothing new: the cards on the page are already right.
+  if (old && drawn.get(doc) === looks) return;
+  drawn.set(doc, looks);
+  old?.remove();
   // Under the game's menu; on a layout without it, under the planet list.
   const menu = doc.getElementById('links');
   const home = menu ?? doc.getElementById('myPlanets');

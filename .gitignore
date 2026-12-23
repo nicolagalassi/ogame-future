@@ -11,3 +11,6 @@ scripts/InfoCompte-*.txt
 dist/extension/
 dist/*.zip
 site/dist/
+
+# game pages recorded by scripts/bench.mjs (live session): never publish
+.bench/

@@ -7,6 +7,7 @@
  * a corner until the player answers. Guides only explain: no game action, no network call. The watcher
  * below reads the page (a guide's surface drawn later, as the galaxy's) and never calls the server.
  */
+import { onPageChange } from '../../core/page-watch';
 import type { Store } from '../../core/storage';
 import type { T } from '../../core/i18n';
 import { icon, type IconName } from '../../core/icons';
@@ -233,23 +234,16 @@ function watchFor(d: GuideDeps): void {
   const { doc } = d;
   if (watching.has(doc) || !doc.body) return;
   watching.add(doc);
-  let queued = false;
-  const observer = new MutationObserver(() => {
-    if (queued) return;
-    queued = true;
-    // Reads the page only, a moment after it settles (no call to the server).
-    setTimeout(() => {
-      queued = false;
-      const left = (pending.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
-      if (!left.length) {
-        observer.disconnect();
-        watching.delete(doc);
-        return;
-      }
-      if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
-    }, 400);
+  // Reads the page only, a moment after it settles (no call to the server).
+  const stop = onPageChange(doc, 400, () => {
+    const left = (pending.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
+    if (!left.length) {
+      stop();
+      watching.delete(doc);
+      return;
+    }
+    if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
   });
-  observer.observe(doc.body, { childList: true, subtree: true });
 }
 
 /** A guide asked for on another page («Mostrami»): starts when its surface is here. Reads the page only. */

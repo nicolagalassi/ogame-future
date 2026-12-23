@@ -98,36 +98,41 @@ describe('orion page: total and order', () => {
     expect(go.getAttribute('title')).toContain('alla fine restano 5,3M di litio libero');
   });
 
-  it('keeps the rewards row on one line: with no room the tick says «Puoi lanciarla» alone', () => {
-    const card = `<div class="scannerResultCard"><div class="scannerResultName">Covo dei pirati</div>
+  it('writes the same words on every mission, also where the title is short of room (#446)', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Covo dei pirati', '1:2:3', METAL('943.352'), '158.095')}${mission('2', 'Squadrone di caccia', '1:2:4', METAL('943.352'), '158.095')}</div>`;
+    const titles = () => [...document.querySelectorAll('.missionDetailsTitle')];
+    // The second title is a few pixels too wide.
+    const wide = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return titles()[1]?.contains(this) ? 230 : 0; });
+    watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-words'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    wide.mockRestore();
+    expect(titles().map((x) => x.className)).toEqual(['missionDetailsTitle fut-or-titled', 'missionDetailsTitle fut-or-titled']);
+    for (const x of titles()) expect(x.querySelector('.fut-or-val small')!.textContent).toContain('MSU per litio');
+  });
+
+  it('has one shape and one place for the value, however many the rewards (#444)', () => {
+    const card = (n: number, rewards: string, cost: string) => `<div class="scannerResultCard"><div class="scannerResultName">Covo dei pirati</div>
       <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
-      <div class="cell">300</div><div class="cell"><a>[1:2:3]</a></div><div class="cell">2h</div><div class="cell">3</div><div class="cell">20.000</div><div class="cell">Battaglia</div>
-      <div class="cell" data-tooltip-title="2.000.000"><lithium-icon></lithium-icon>2M</div></div></div>
-      <div class="scannerResultRewards"><div class="scannerResultRewardsList">${METAL('943.352')}</div></div></div>`;
-    const draw = () => {
-      document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${card}</div>`;
-      watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-tight'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
-      return document.querySelector('.fut-or-pills')!;
-    };
-    // Room enough: the words stay.
-    expect(draw().classList.contains('fut-or-tight')).toBe(false);
-    expect(document.querySelector('.fut-or-go strong')!.textContent).toBe('Puoi lanciarla');
-    // The figures went under the game's rewards (Nicola, 2026-12-22): the short form, one line again.
-    let room = 1;
-    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
-      const steps = Number(this.classList.contains('fut-or-tight')) + Number(this.classList.contains('fut-or-tighter'));
-      return this.classList.contains('fut-or-pills') && steps < room ? 30 : 0;
-    });
-    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
-    let pills = draw();
-    expect([pills.classList.contains('fut-or-tight'), pills.classList.contains('fut-or-tighter')]).toEqual([true, false]);
-    // A narrower card: the total over its hourly figure too.
-    room = 2;
-    pills = draw();
-    expect([pills.classList.contains('fut-or-tight'), pills.classList.contains('fut-or-tighter')]).toEqual([true, true]);
-    expect(pills.querySelector('.fut-or-total .fut-or-tot')!.textContent).toMatch(/MSU/);
-    top.mockRestore();
-    tall.mockRestore();
+      <div class="cell">300</div><div class="cell"><a>[1:2:${n}]</a></div><div class="cell">2h</div><div class="cell">5</div><div class="cell">20.000</div><div class="cell">Battaglia</div>
+      <div class="cell" data-tooltip-title="${cost}"><lithium-icon></lithium-icon>${cost}</div></div></div>
+      <div class="scannerResultRewards"><div class="scannerResultRewardsList">${rewards}</div></div>
+      <div class="scannerResultBriefingRow"><div class="scannerResultBriefing"><div class="scannerResultBriefingText">Una chiamata.</div></div><div class="scannerResultButtonContainer"></div></div></div>`;
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${card(1, METAL('943.352'), '2.000.000')}${card(2, METAL('943.352').repeat(6), '10.000.000')}</div>`;
+    watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-shape'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const values = [...document.querySelectorAll('.scannerResultCard .fut-or-worth')];
+    expect(values).toHaveLength(2);
+    for (const v of values) {
+      // Beside the button that launches it, the same class whatever the card: no narrower shape.
+      expect(v.nextElementSibling!.className).toBe('scannerResultButtonContainer');
+      expect(v.className).toBe('fut-or-x fut-or-worth');
+      expect([...v.children].map((x) => x.className.split(' ')[0])).toEqual(['fut-or-total', 'fut-or-go']);
+      expect(v.querySelector('.fut-or-hour b')).not.toBeNull();
+    }
+    expect(document.querySelectorAll('.scannerResultRewardsList .fut-or-total')).toHaveLength(0);
+    // What the lithium pays is written, not only in the tooltip.
+    const go = [...document.querySelectorAll('.fut-or-go')].map((x) => x.textContent);
+    expect(go).toContain('Puoi lanciarla');
+    expect(go.find((x) => /ondate/.test(x!))).toMatch(/^\d\/5 ondate$/);
   });
 
   it('counts each scanner offer once for the rarity, however often the page is drawn', () => {
@@ -164,13 +169,11 @@ describe('orion page: total and order', () => {
     expect(card(0).querySelector('.fut-or-val')!.textContent).toBe('×6EccellenteMSU per litio');
     expect(tag(0).getAttribute('title')).toMatch(/«Covo dei pirati» con 10 ondate \(.*Questa rende il 88% del massimo/);
     expect(tag(0).classList.contains('fut-or-t-top')).toBe(true);
-    // In the rewards row, not in a strip of its own: the card is no taller than the game's.
-    expect([...card(0).querySelectorAll('.fut-or-pills > .fut-or-pill')].map((x) => x.textContent)).toEqual(['≈943k MSU472k/h']);
+    expect(card(0).querySelector('.fut-or-total')!.textContent).toBe('≈943k MSU472k/h');
     expect(card(0).querySelector('.fut-or-total')!.getAttribute('title')).toContain('≈943k MSU in tutto');
     // MSU per hour of the mission beside the total, always (Nicola, 2026-12-22): not framed until it is the order.
     expect(card(0).querySelector('.fut-or-total .fut-or-hour')!.getAttribute('title')).toBe('≈472k MSU/h di missione');
     expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(false);
-    expect(card(0).querySelector('.fut-or-pills')!.parentElement!.className).toBe('scannerResultRewardsList');
     // And in the tag's tooltip.
     expect(tag(0).getAttribute('title')).toContain('≈472k MSU/h di missione');
     // Enough offers seen, all worth less: the best grade, the share in its tooltip.

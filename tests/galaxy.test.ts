@@ -6,7 +6,9 @@ import { MemoryStore, Store } from '../src/core/storage';
 import { systemSummary } from '../src/modules/galaxy';
 
 // Shape of the game's #galaxyContent (OGame 13), with made-up players.
-const row = (pos: number, inner: string, cls = '') => `<div class="galaxyRow ctContentRow ${cls}" id="galaxyRow${pos}"><div class="galaxyCell cellPosition">${pos}</div>${inner}</div>`;
+/** The game's own link on every row, empty ones too: it carries the row's coordinates. */
+const discover = (system: number, pos: number) => `<a href="#" class="planetDiscover" onclick="discoverPlanet('x', { 'galaxy': 1, 'system': ${system}, 'position':${pos}, 'token': token }); return false;"></a>`;
+const row = (pos: number, inner: string, cls = '') => `<div class="galaxyRow ctContentRow ${cls}" id="galaxyRow${pos}"><div class="galaxyCell cellPosition">${pos}</div>${inner}<div class="galaxyCell cellAction">${discover(300, pos)}</div></div>`;
 const player = (id: number, name: string, status: string, rank: number, abbr = '') =>
   `<div class="galaxyCell cellPlayerName"><span class="playerName tooltipRel status_abbr_${status}" rel="player${id}">${name}
     <div id="player${id}" style="display:none" class="htmlTooltip"><h1><span class="playerName">${name}</span></h1>
@@ -190,6 +192,7 @@ describe('PTRE while playing, in the galaxy', () => {
     await new Promise((r) => setTimeout(r, 80));
     expect(ptreCalls()).toHaveLength(1);
     // The game refills the same rows with the next system: it goes, once.
+    document.querySelectorAll('.ctContentRow .cellAction').forEach((c, i) => { c.innerHTML = discover(301, i + 3); });
     document.querySelector('#galaxyRow5 [data-planet-id]')!.replaceWith(Object.assign(document.createElement('div'), { className: 'microplanet' }));
     document.querySelector('#galaxyRow5 .microplanet')!.setAttribute('data-planet-id', '991');
     await vi.waitFor(() => expect(ptreCalls()).toHaveLength(2));

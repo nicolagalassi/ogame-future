@@ -37,10 +37,10 @@ const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'obje
  * and what the game gives again on every page or session (caches, reading of the account, public data).
  */
 const DEVICE_ONLY = new Set([
-  'errors', 'theme', 'keys.touch', 'remind.desktop', 'settings.tab', 'msg.foreignAt',
+  'errors', 'exp.recent', 'theme', 'keys.touch', 'remind.desktop', 'settings.tab', 'msg.foreignAt',
   'account.snapshot', 'account.score', 'bodies.visitedAt', 'fleet.events', 'fleet.inFlight', 'fleet.travel', 'fleet.expeditionMax',
   'galaxy.players', 'hs.ranks', 'importexport', 'items.active', 'jumpgate.ready', 'lf.bonuses', 'lf.levels', 'lf.slots', 'lf.locked',
-  'planetMoves', 'positions', 'queues', 'satEnergy', 'server.data', 'ships.info', 'tech.icons', 'tech.names', 'tech.seen',
+  'marks.round', 'planetMoves', 'player.status', 'positions', 'positions.sure', 'queues', 'satEnergy', 'server.data', 'ships.info', 'tech.icons', 'tech.names', 'tech.seen',
   'universe.players', 'universe.ranks', 'spy.board',
 ]);
 /** Whole families kept here: the two teams' services (keys, tokens, what was sent from this device) and the sync. */

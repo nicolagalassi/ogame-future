@@ -1,3 +1,4 @@
+import { onceLaidOut } from '../../core/when';
 import { themed, tint, WINDOW_TOKENS } from '../../core/sheet';
 /**
  * Highscore page (players): on the total points, under each score the difference from PTRE's last
@@ -15,7 +16,7 @@ import { readHighscore } from '../../data/highscore';
 import { ptreRanks, type PtreRanks } from '../../data/ptre';
 import type { NetworkGuard } from '../../core/guard';
 import { icon } from '../../core/icons';
-import { ensureMarksStyle, flagButton } from '../marks/picker';
+import { ensureMarksStyle, flagButton, readMarks } from '../marks/picker';
 import { attachPlayerCard } from '../player-card';
 import { recordRanks, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
 import { refreshSide } from '../marks/side';
@@ -104,6 +105,7 @@ export function decorateHighscore(o: HighscoreOptions): void {
     head.append(age);
   }
 
+  const marks = readMarks(store);
   for (const r of hs.rows) {
     r.row.querySelectorAll('.fut-hs-gap').forEach((n) => n.remove());
     r.row.classList.toggle('fut-hs-top', r.rank <= 3);
@@ -127,7 +129,7 @@ export function decorateHighscore(o: HighscoreOptions): void {
     const nameCell = r.row.querySelector('td.name');
     if (nameCell && !r.mine && !r.row.querySelector('.fut-mk-flag')) {
       nameCell.classList.add('fut-hs-fl');
-      nameCell.append(flagButton({ doc, store, t }, r.playerId, r.name));
+      nameCell.append(flagButton({ doc, store, t }, r.playerId, r.name, marks));
     }
   }
 }
@@ -170,5 +172,6 @@ function addTopButton(o: HighscoreOptions): void {
   doc.body.append(b);
   const sync = () => b.classList.toggle('on', (doc.defaultView?.scrollY ?? 0) > 400);
   doc.defaultView?.addEventListener('scroll', sync, { passive: true });
-  sync();
+  // Hidden until the table is scrolled; a page that comes back scrolled shows it with its first frame.
+  onceLaidOut(doc.body, sync);
 }

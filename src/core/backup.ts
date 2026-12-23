@@ -21,7 +21,8 @@ export const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token', 'sync.
 // 'future:sync.dirty:…': keys written since the last sync, for this device only.
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`)) || key.startsWith('future:sync.inbox:') || key.startsWith('future:sync.dirty:');
 /** About this device, not the account: Future's errors (core/errors) neither leave in a file nor arrive from one. */
-const deviceOnly = (key: string) => key === `${PREFIX}${ERRORS_KEY}`;
+// 'exp.recent': the journal's last days, worked out again from the journal (data/recent-journal).
+const deviceOnly = (key: string) => key === `${PREFIX}${ERRORS_KEY}` || key.endsWith(':exp.recent');
 
 export interface BackupFile {
   app: 'future';

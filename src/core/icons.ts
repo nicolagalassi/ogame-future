@@ -16,6 +16,8 @@ const PATHS = {
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  up: '<path d="M12 19V5.5M6 11.5l6-6 6 6"/>',
+  cup: '<path d="M5 9.5h11.5v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z"/><path d="M16.5 11h1a2.3 2.3 0 0 1 0 4.6h-1.2M8.5 3.5v2.5M13 3.5v2.5"/>',
   back: '<path d="M19 12H5.5M11 5.5L4.5 12l6.5 6.5"/>',
   pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="M13.5 7l3.5 3.5"/>',
   chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
@@ -56,7 +58,21 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Each drawing is parsed once per page, then copied: a page of reports shows hundreds of the same few. */
+const parsed = new WeakMap<Document, Map<string, SVGSVGElement>>();
+export function svgOnce(doc: Document, key: string, build: () => SVGSVGElement): SVGSVGElement {
+  let known = parsed.get(doc);
+  if (!known) parsed.set(doc, (known = new Map()));
+  let svg = known.get(key);
+  if (!svg) known.set(key, (svg = build()));
+  return svg.cloneNode(true) as SVGSVGElement;
+}
+
 export function icon(doc: Document, name: IconName, size = 14, cls = 'fut-ico'): SVGSVGElement {
+  return svgOnce(doc, `${name} ${size} ${cls}`, () => drawIcon(doc, name, size, cls));
+}
+
+function drawIcon(doc: Document, name: IconName, size: number, cls: string): SVGSVGElement {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', String(size));

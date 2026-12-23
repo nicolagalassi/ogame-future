@@ -9,6 +9,7 @@
  */
 import { highscoreHref } from '../../core/game-links';
 import { loadMarks, MARKS_KEY, renamePlayers, type Marks } from '../../engines/marks';
+import { PLAYER_STATUS_KEY, recordStatuses, type SeenStatuses } from '../../engines/player-status';
 import { POSITIONS_KEY, recordSystem, type Positions } from '../../engines/positions';
 import { ensureMarksStyle, flagButton } from '../marks/picker';
 import type { NetworkGuard } from '../../core/guard';
@@ -54,6 +55,9 @@ let highlight = '';
 export function highlightPosition(coords: string): void {
   highlight = coords;
 }
+
+/** Reads the system on screen again into Future's memory (set while the galaxy is open). */
+export let rememberShown: (() => void) | null = null;
 
 export const isGalaxyPage = (doc: Document): boolean => new URL(doc.location?.href ?? 'http://x/').searchParams.get('component') === 'galaxy';
 
@@ -105,18 +109,24 @@ export function watchGalaxy(o: GalaxyOptions): void {
     return q.get('galaxy') && q.get('system') && q.get('position') ? `${q.get('galaxy')}:${q.get('system')}:${q.get('position')}` : '';
   })();
   let queued = false;
+  let drawnAt = Date.now();
   const run = () => {
     queued = false;
     const content = doc.getElementById('galaxyContent');
     if (!content) return;
-    remember(o);
+    remember(o, drawnAt);
     decorate(o, content);
     o.onSystem?.();
   };
+  // A player flagged or opened after the table was drawn: what the table says of them is kept too, dated when it was drawn.
+  rememberShown = () => remember(o, drawnAt);
   // Event-driven, not polling: the game redraws the table each time the player moves to another system.
   new doc.defaultView.MutationObserver((records) => {
     const theirs = records.some((r) => ![...r.addedNodes, ...r.removedNodes].every(isOurs));
-    if (!theirs || queued) return;
+    if (!theirs) return;
+    // Cells filled again (or the whole table): a new reading. Anything else around them is not.
+    if (records.some((r) => (r.target as Element).matches?.('.galaxyCell, .galaxyRow, #galaxyContent') || r.target === component)) drawnAt = Date.now();
+    if (queued) return;
     queued = true;
     setTimeout(run, 30);
   }).observe(component, { childList: true, subtree: true });
@@ -148,7 +158,7 @@ function gameActions(tip: Element | null): Node[] {
  * Keeps the system the game drew in Future's position memory, for the players and planets the
  * player marked or opened lately (engines/positions). Only when the game redrew it.
  */
-function remember(o: GalaxyOptions): void {
+function remember(o: GalaxyOptions, at: number): void {
   const s = readGalaxy(o.doc);
   if (!s) return;
   const marks = loadMarks(o.store.get<Partial<Marks> | null>(MARKS_KEY, null));
@@ -160,13 +170,19 @@ function remember(o: GalaxyOptions): void {
     if (!marks.players[pid] && !recent.has(Number(pid))) continue;
     for (const p of card.planets ?? []) listed.add(p.coords);
   }
-  const keep = (id: number, coords: string) => (id ? !!marks.players[String(id)] || recent.has(id) : listed.has(coords));
-  const rows = s.rows.filter((r) => !(r.planetId && o.ownPlanetIds.has(r.planetId))).map((r) => ({ ...r, debris: r.debris ? debrisTotal(r.debris) : 0 }));
-  const next = recordSystem(o.store.get<Positions>(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, Date.now());
-  if (next) o.store.set(POSITIONS_KEY, next);
+  const keep = (id: number, coords: string) => (id ? followed(id) : listed.has(coords));
+  // A status is the player's, whatever the system: it needs no proof of where the row is.
+  const followed = (id: number) => !!marks.players[String(id)] || recent.has(id);
+  const statuses = recordStatuses(o.store.get<SeenStatuses>(PLAYER_STATUS_KEY, {}), s.rows, followed, at);
+  if (statuses) o.store.set(PLAYER_STATUS_KEY, statuses);
   // Marked and recent players under the name the game shows now (the targets list kept the old one).
   const renamed = renamePlayers(marks, s.rows.map((r) => [r.playerId ?? 0, r.playerName] as const));
   if (renamed) o.store.set(MARKS_KEY, renamed);
+  // Not sure which system these rows are: nothing is stored, nothing goes to the team.
+  if (!s.proven) return;
+  const rows = s.rows.filter((r) => !(r.planetId && o.ownPlanetIds.has(r.planetId))).map((r) => ({ ...r, debris: r.debris ? debrisTotal(r.debris) : 0 }));
+  const next = recordSystem(o.store.get<Positions>(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, at);
+  if (next) o.store.set(POSITIONS_KEY, next);
   sendToPtre(o, s, marks, recent, cards);
 }
 
@@ -202,7 +218,10 @@ function decorate(o: GalaxyOptions, content: Element): void {
   const { doc, store, t, locale } = o;
   const s = readGalaxy(doc);
   if (!s) return;
-  const redraw = () => decorate(o, content);
+  const redraw = () => {
+    rememberShown?.();
+    decorate(o, content);
+  };
   // Debris from this size up is lit (the player's own threshold, set in the settings).
   const big = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
   hideDebrisTip(doc); // its figure is drawn again below

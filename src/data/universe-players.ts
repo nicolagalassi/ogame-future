@@ -8,7 +8,10 @@ import type { NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
 
 export interface UniversePlayers {
+  /** When Future read it. */
   at: number;
+  /** When the game wrote it (the file's own timestamp; missing in lists saved before 1.35.17). */
+  updated?: number;
   /** id → [name, status letters as the API gives them: "", "i", "I", "v", "vi", "b", "a", "o" …]. */
   players: Record<string, [string, string]>;
 }
@@ -25,7 +28,8 @@ export function parsePlayersXml(xml: string, now: number): UniversePlayers | nul
     const id = p.getAttribute('id');
     if (id) players[id] = [p.getAttribute('name') ?? '', p.getAttribute('status') ?? ''];
   }
-  return Object.keys(players).length ? { at: now, players } : null;
+  const ts = Number(root.getAttribute('timestamp'));
+  return Object.keys(players).length ? { at: now, ...(ts > 0 ? { updated: ts * 1000 } : {}), players } : null;
 }
 
 /** The API's status letters as Future's status names (same as the galaxy view's). */

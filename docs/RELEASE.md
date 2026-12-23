@@ -89,6 +89,41 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
+## Note di rilascio: dalla 1.35.12 alla 1.36.1
+
+### Italiano
+
+**Bersagli, rifatti per chi attacca**
+- Lista: stato, flotta stimata, pianeti e ultimo controllo di ogni giocatore, da ordinare per flotta, da rivedere, nome
+  o classifica.
+- Scheda del giocatore: prima flotta, difese, spiate e pianeti; punti e classifiche con un clic. I detriti si accendono
+  solo quando sono cambiati.
+- «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l'altro. Una pressione, un sistema.
+  Sotto il giocatore che guardi si apre la lista dei suoi pianeti; chi è in vacanza o bannato si può saltare.
+- Scorrendo i sistemi velocemente i pianeti restano al loro posto; vacanza, inattività e ban visti in galassia compaiono
+  subito.
+- Sul telefono la lista sta sotto la galassia, a grandezza leggibile.
+
+**Più veloce**
+- Sul telefono Future fa circa un terzo del lavoro di prima su ogni pagina, su PC meno della metà.
+
+**Orion**
+- Le ricompense si vedono sempre tutte; valore, resa e «Puoi lanciarla» stanno nello stesso punto su ogni scheda.
+
+**Novità**
+- La scheda «Future» nella posta mostra le ultime 10 versioni, con l'aspetto dei messaggi del gioco.
+
+### English (stores)
+
+```text
+Targets, rebuilt for attackers: each player's status, estimated fleet, planets and last check in one line, sorted by fleet, to check, name or rank. The player's sheet shows fleet, defence, spy reports and planets first, points and ranks one click away; debris lights up only when it has changed.
+"Round of all" (new): M goes through the planets of every player in the list, one after the other. One press, one system. The planets of the player you are looking at open under their line; players on vacation or banned can be skipped.
+Moving through systems fast, planets stay where they belong; vacation, inactivity and bans seen in the galaxy show at once. On a phone the list sits under the galaxy, at a readable size.
+Faster: on a phone Future does about a third of the work it did on each page, on a computer less than half.
+Orion: every reward is always visible; value, yield and "Ready to launch" sit in the same place on every card.
+News: the "Future" tab in the inbox shows the last 10 versions, in the look of the game's messages.
+```
+
 ## Note di rilascio: dalla 1.30.1 alla 1.35.12
 
 ### Italiano

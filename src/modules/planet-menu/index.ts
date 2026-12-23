@@ -830,10 +830,36 @@ function cardBuilder(o: PlanetMenuOptions, byId: Map<number, OwnBody>): (link: H
   };
 }
 
+/** What the menu on the page was drawn from. */
+const drawn = new WeakMap<Document, string>();
+const minute = (at: number) => Math.floor(at / 60_000);
+/**
+ * Everything the menu shows, as text: the same as last time and the menu on the page is already right (each page
+ * load asks for it again when its reads land, most often with nothing new). Moments count by the minute and
+ * amounts as they are written: production moves them every second, never what the player reads.
+ */
+function looksOf(o: PlanetMenuOptions): string {
+  const amounts = (r: { metal: number; crystal: number; deuterium: number } | null) => r && [r.metal, r.crystal, r.deuterium].map((n) => formatUnits(n, o.locale));
+  return JSON.stringify([
+    minute(o.now), o.locale, o.settings, o.offset, o.visits, o.flying, o.moves, o.gates, o.planCount,
+    o.planGap == null ? null : formatUnits(o.planGap, o.locale),
+    o.snapshot && { ...o.snapshot, bodies: o.snapshot.bodies.map((b) => ({ ...b, resourcesAt: minute(b.resourcesAt) })) },
+    o.queues?.bodies,
+    [...(o.events ?? [])],
+    [...(o.moveClash ?? [])],
+    Object.entries(o.planMarks ?? {}).map(([id, m]) => [id, m.state, m.items, amounts(m.lack), amounts(m.pending), m.pending.arriveAt]),
+    o.entries.map((e) => [e.planetId, e.moonId, e.name, e.coords, e.current, !!e.construction.planet, !!e.construction.moon]),
+    o.doc.getElementById('countColonies')?.textContent,
+  ]);
+}
+
 export function renderPlanetMenu(o: PlanetMenuOptions): void {
   const { doc } = o;
   const list = doc.getElementById('planetList');
   if (!list) return;
+  const looks = looksOf(o);
+  if (drawn.get(doc) === looks && doc.querySelector('.fut-toolbar') && o.entries.every((e) => e.element.classList.contains('fut-row'))) return;
+  drawn.set(doc, looks);
 
   if (!doc.getElementById(STYLE_ID)) {
     const style = el(doc, 'style', '');
