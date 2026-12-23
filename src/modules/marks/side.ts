@@ -27,10 +27,12 @@ import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { PLAYER_SCORES_KEY, playerScores, SCORE_TYPES, type PlayerScores, type ScoreType } from '../../data/player-api';
-import { statusNames, universePlayers, type UniversePlayers } from '../../data/universe-players';
+import { UNIVERSE_PLAYERS_KEY, universePlayers, type UniversePlayers } from '../../data/universe-players';
+import { tableSystem } from '../../data/galaxy';
+import { PLAYER_STATUS_KEY, statusOf, type SeenStatuses } from '../../engines/player-status';
 import { ranksKey, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { asFlag, FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
-import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
+import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
 import { OSYNC_ORIGIN, OSYNC_PULLS_KEY, OSYNC_SCOPES, osyncConnected, osyncHours, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncHours, type OsyncPull, type OsyncScope } from '../../data/ostats-sync';
@@ -229,6 +231,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (hover: hover) and (pointer: fine) { .coords:hover { background: var(--band-2); color: var(--accent-hi); } }
 .row.active .coords { color: var(--accent); }
 .coords.new::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.coords.recheck::after { content: '?'; color: var(--warn); }
 .where { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .home { flex: none; color: var(--warn); }
 .pn { min-width: 0; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -305,8 +308,13 @@ const readView = (o: SideOptions): View => {
 };
 const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
 
-/** The system the galaxy view shows, "g:s", or null on other pages. */
+/**
+ * The system the galaxy view shows, "g:s", or null on other pages. The rows say it; the fields (which may already hold
+ * the next one, or what the player is typing) only before the game has drawn any.
+ */
 function shownSystem(doc: Document): string | null {
+  const table = tableSystem(doc);
+  if (table) return table;
   const g = (doc.getElementById('galaxy_input') as HTMLInputElement | null)?.value;
   const s = (doc.getElementById('system_input') as HTMLInputElement | null)?.value;
   return doc.getElementById('galaxyContent') && g && s ? `${Number(g)}:${Number(s)}` : null;
@@ -314,6 +322,11 @@ function shownSystem(doc: Document): string | null {
 
 /** Called with the coordinates the side bar is about to show (the galaxy marks that position). */
 let onGo: ((coords: string) => void) | null = null;
+/** Called when a player starts being followed (the galaxy on screen may already show them). */
+let onFollow: (() => void) | null = null;
+export function onSideFollow(fn: () => void): void {
+  onFollow = fn;
+}
 export function onSideNavigate(fn: (coords: string) => void): void {
   onGo = fn;
 }
@@ -418,7 +431,7 @@ export function openSide(o: SideOptions, change: Partial<View>): void {
   const marks = readMarks(store);
   const positions = store.get<Positions>(POSITIONS_KEY, {});
   const go = (next: Partial<View>) => openSide(o, next);
-  const picker = { doc, store, t, onChange: () => openSide(o, {}) };
+  const picker = { doc, store, t, onChange: () => { onFollow?.(); openSide(o, {}); } };
   const here = shownSystem(doc);
 
   let host = doc.getElementById(SIDE_ID);
@@ -545,6 +558,7 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const checked = new Map<number, number>();
   for (const seen of Object.values(positions)) if (seen.player && seen.at > (checked.get(seen.player) ?? 0)) checked.set(seen.player, seen.at);
   const now = Date.now();
+  const statuses = o.store.get<SeenStatuses>(PLAYER_STATUS_KEY, {});
   const wrap = h(doc, 'div', 'ps');
   list.forEach((p, i) => {
     const row = h(doc, 'div', 'row');
@@ -554,18 +568,14 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
     name.addEventListener('click', () => go({ player: p.id }));
     const rank = rankOf(p.id);
     const who = h(doc, 'span', 'who2');
-    // Status as in the galaxy: the name in the status colour, the API's letters after it.
-    const letters = uni?.players[String(p.id)]?.[1] ?? '';
-    const names = statusNames(letters);
-    const top = STATUS_ORDER.find((st) => names.includes(st));
+    // The name in the status colour, the letters after it: the galaxy's reading or the public list's, the newest.
+    const status = statusOf(p.id, statuses, uni);
+    const top = STATUS_ORDER.find((st) => status.names.includes(st));
     const line1 = h(doc, 'span', 'pline');
     if (top) name.classList.add(`st-${top}`);
     line1.append(name);
-    if (letters) {
-      const tag = h(doc, 'span', `pst${top ? ` st-${top}` : ''}`, `(${letters})`);
-      tag.title = names.map((st) => t(`marks.st.${st}`)).join(', ');
-      line1.append(tag);
-    }
+    const tag = statusTag(o, status);
+    if (tag) line1.append(tag);
     who.append(line1);
     const note = marks.players[String(p.id)]?.note;
     if (note) {
@@ -587,6 +597,16 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
     wrap.append(row);
   });
   scroll.append(wrap);
+}
+
+/** A player's status letters, "(v)", with what they mean and where they were read; null for an active player. */
+function statusTag({ doc, t, locale }: SideOptions, status: ReturnType<typeof statusOf>): HTMLElement | null {
+  if (!status.letters) return null;
+  const top = STATUS_ORDER.find((st) => status.names.includes(st));
+  const tag = h(doc, 'span', `pst${top ? ` st-${top}` : ''}`, `(${status.letters})`);
+  const what = status.names.map((st) => t(`marks.st.${st}`)).join(', ');
+  tag.title = status.galaxy ? `${what} · ${t('marks.lastCheck', { time: new Date(status.at).toLocaleString(locale) })}` : what;
+  return tag;
 }
 
 function activityCell(doc: Document, t: T, coords: string, type: 1 | 3, value: SeenActivity, seen: Seen | null, now: number): HTMLElement {
@@ -615,11 +635,11 @@ function ageCell(doc: Document, t: T, seen: Seen | null, now: number, locale: st
   return el;
 }
 
-function coordsButton(doc: Document, t: T, coords: string, fresh = false): HTMLButtonElement {
-  const b = h(doc, 'button', `coords${fresh ? ' new' : ''}`, coords);
+function coordsButton(doc: Document, t: T, coords: string, fresh = false, recheck = false): HTMLButtonElement {
+  const b = h(doc, 'button', `coords${recheck ? ' recheck' : fresh ? ' new' : ''}`, coords);
   b.type = 'button';
   b.dataset.coords = coords;
-  b.title = fresh ? t('marks.seenOnly') : t('marks.showSystem');
+  b.title = recheck ? t('marks.recheck') : fresh ? t('marks.seenOnly') : t('marks.showSystem');
   b.addEventListener('click', () => showInGalaxy(doc, coords));
   return b;
 }
@@ -692,6 +712,8 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
   const pts = live?.scores ?? {};
   const name = data?.name || known || `#${id}`;
   title.append(h(doc, 'span', 'name', name));
+  const status = statusTag(o, statusOf(id, store.get<SeenStatuses>(PLAYER_STATUS_KEY, {}), uni ?? store.get<UniversePlayers | null>(UNIVERSE_PLAYERS_KEY, null)));
+  if (status) title.append(status);
   const rank = pts.total?.rank;
   if (rank) {
     const a = h(doc, 'a', 'mono', `#${rank.toLocaleString(locale)}`);
@@ -727,6 +749,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
           const m = rememberRecent(readMarks(store), id, fresh.name || known);
           // The card's name is the game's current one: the list shows it too.
           store.set(MARKS_KEY, (fresh.name && renamePlayers(m, [[id, fresh.name]])) || m);
+          onFollow?.();
         }
         refreshSide();
       });
@@ -836,7 +859,8 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     scroll.append(h(doc, 'p', 'empty err', t('galaxy.apiError')));
     return;
   }
-  const lines = planetsOf(id, data, positions);
+  const sure = store.get<number>(POSITIONS_SURE_KEY, 0);
+  const lines = planetsOf(id, data, positions, sure);
   // The home planet is the first one the player ever had: the lowest id in the API's list.
   const first = (data.planets ?? []).reduce<{ id: number; coords: string } | null>((lo, p) => (p.id > 0 && (!lo || p.id < lo.id) ? p : lo), null);
   const big = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
@@ -853,7 +877,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     lastSystem = system;
     const debris = p.seen?.debris ?? 0;
     const where = h(doc, 'span', 'where');
-    where.append(coordsButton(doc, t, p.coords, p.fresh));
+    where.append(coordsButton(doc, t, p.coords, p.fresh, p.recheck));
     if (isHome) {
       const mark = icon(doc, 'home', 12, 'home');
       mark.setAttribute('role', 'img');
@@ -894,7 +918,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
 
   // Planets the API still gives the player but the galaxy has shown empty or someone else's since:
   // apart, under the list, with the API's name, until the API's next list drops them.
-  const gone = gonePlanetsOf(id, data, positions);
+  const gone = gonePlanetsOf(id, data, positions, sure);
   if (gone.length) {
     // When OStats Sync's last answer holds as many planets as the API lists, the team already knows where they
     // all are now: the old positions only matter to find a moved planet, so they fold under one line (Nicola,

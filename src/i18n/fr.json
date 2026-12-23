@@ -544,6 +544,7 @@
   "marks.col.seen": "Vu",
   "marks.gone": "Plus à ce joueur · {n}",
   "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
+  "marks.recheck": "À revérifier : pas sûr qu'elle soit encore à lui. Clic : afficher le système dans la galaxie",
   "marks.goneEmpty": "vide",
   "marks.goneTaken": "à un autre",
   "marks.fromHighscore": "Du classement du jeu, lu le {time} : plus récent que l'API",

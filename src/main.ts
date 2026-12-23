@@ -29,8 +29,8 @@ import { HISTORY_KEY, recordDay, type History } from './engines/history';
 import { resetKeys } from './engines/reset';
 import { ptreSaveSpyReport } from './data/ptre';
 import { loadServerDataOnPageLoad, SERVER_DATA_KEY, type ServerData } from './data/server-data';
-import { highlightPosition, isGalaxyPage, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
-import { galaxyDrawn, nextInSide, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
+import { highlightPosition, isGalaxyPage, rememberShown, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
+import { galaxyDrawn, nextInSide, onSideFollow, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
 import { DOCK_JOURNAL_KEY, dockJournal, renderDock, type DockJournal } from './modules/dock';
 import { orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
@@ -41,7 +41,7 @@ import { fetchImportExport, forgetImportExportRead, importExportOncePerSession }
 import { isTraderPage, markMerchant } from './modules/merchant';
 import { loadMarks, MARKS_KEY, migrateOld, type Marks } from './engines/marks';
 import { convertOglight, convertOglightStats, isOglightDb } from './engines/oglight-import';
-import { POSITIONS_KEY, type Positions } from './engines/positions';
+import { POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions } from './engines/positions';
 import { QUEUES_KEY, loadQueuesOnPageLoad, syncQueuesOnUserClick, type QueueSnapshot } from './data/queues';
 import { EVENTS_KEY, eventsByBody, loadEventsOnPageLoad, syncEventsOnUserClick, watchPageEvents, type Events } from './data/events';
 import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, readActiveItems, type LfBonuses } from './data/bonuses';
@@ -688,6 +688,9 @@ async function bootstrap(): Promise<void> {
   });
   safely('side', () => {
     onSideNavigate(highlightPosition);
+    onSideFollow(() => rememberShown?.());
+    // The first run of the version that reads the system from the rows: earlier readings are to be checked again.
+    if (!store.get<number>(POSITIONS_SURE_KEY, 0)) store.set(POSITIONS_SURE_KEY, Date.now());
     restoreSide(side);
     registerActions(document, store, t, { 'targets.next': () => void nextInSide(document) });
     setTouchSettings(document, () => openFutureSettings());

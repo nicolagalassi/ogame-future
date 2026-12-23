@@ -35,6 +35,11 @@ export interface Seen {
 export type Positions = Record<string, Seen>;
 
 export const POSITIONS_KEY = 'positions';
+/**
+ * Since when the galaxy readings can be trusted (ms). Before 1.35.17 a fast move could store a system under the next
+ * one's coordinates (issue 449): a planet set aside by such a reading goes back in the list, to be checked again.
+ */
+export const POSITIONS_SURE_KEY = 'positions.sure';
 const MAX = 4000;
 
 export interface SeenRow {
@@ -65,9 +70,10 @@ export function recordSystem(db: Positions, galaxy: number, system: number, rows
     const owner = r?.planetId && r.playerId ? r.playerId : 0;
     if (owner && (keep(owner, coords) || db[coords])) {
       put(coords, { player: owner, name: r!.planetName, moon: !!r!.moonId, debris: Math.round(r!.debris), act: [r!.activity.planet, r!.moonId ? r!.activity.moon : null], at: now });
-    } else if (!owner && (db[coords]?.player || (!db[coords] && keep(0, coords)))) {
+    } else if (!owner && (db[coords] || keep(0, coords))) {
       // Emptied (or destroyed): remembered as empty until the API stops listing it. `keep(0, …)` asks
-      // for positions never stored that the API still gives to a player the player follows.
+      // for positions never stored that the API still gives to a player the player follows. One already known
+      // empty takes the new time: it has been checked again.
       put(coords, { player: 0, name: '', moon: false, debris: Math.round(r?.debris ?? 0), act: [null, null], at: now });
     }
   }
@@ -86,6 +92,8 @@ export interface PlanetLine {
   seen: Seen | null;
   /** True when only the galaxy view knows it (newer than the API). */
   fresh: boolean;
+  /** Not sure it is still theirs: the galaxy must show it again (a doubtful old reading, or the API stopped listing it). */
+  recheck: boolean;
 }
 
 export const coordsValue = (c: string): number => c.split(':').reduce((s, n) => s * 1000 + Number(n), 0);
@@ -109,26 +117,30 @@ type PlayerApi = { at: number; updated?: number; planetsSince?: number; planets?
  * The galaxy beats the API until the API's planet list changes (its weekly release): a position seen
  * empty, or someone else's, after the list last changed is not this player's any more.
  */
+const listedAt = (api: PlayerApi): number => api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
 function lostSince(api: PlayerApi): (id: number, seen: Seen | undefined) => boolean {
-  const listAt = api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
+  const listAt = listedAt(api);
   return (id, seen) => !!seen && seen.player !== id && seen.at > listAt;
 }
+/** A reading of Future's own from before `sure` proves nothing (a team's reading was never wrong that way). */
+const doubtful = (seen: Seen | undefined, sure: number): boolean => !!seen && !seen.ptre && !seen.ostats && seen.at < sure;
 
 /**
  * A player's planets: the API list, minus the positions the galaxy has shown empty or owned by
  * someone else since that list last changed, plus the ones the galaxy has shown and the API does not list yet. In coordinate order.
  */
-export function planetsOf(id: number, api: PlayerApi, db: Positions): PlanetLine[] {
+export function planetsOf(id: number, api: PlayerApi, db: Positions, sure = 0): PlanetLine[] {
   const out = new Map<string, PlanetLine>();
   const apiAt = api?.updated ?? api?.at ?? 0;
   const lost = lostSince(api);
   for (const p of api?.planets ?? []) {
     const seen = db[p.coords];
-    if (lost(id, seen)) continue;
-    out.set(p.coords, { coords: p.coords, name: seen?.player === id ? seen.name || p.name : p.name, moon: seen?.player === id && seen.at > apiAt ? seen.moon : !!p.moon, seen: seen?.player === id ? seen : null, fresh: false });
+    const gone = lost(id, seen);
+    if (gone && !doubtful(seen, sure)) continue;
+    out.set(p.coords, { coords: p.coords, name: seen?.player === id ? seen.name || p.name : p.name, moon: seen?.player === id && seen.at > apiAt ? seen.moon : !!p.moon, seen: seen?.player === id ? seen : null, fresh: false, recheck: gone });
   }
   for (const [coords, seen] of Object.entries(db)) {
-    if (seen.player === id && !out.has(coords)) out.set(coords, { coords, name: seen.name, moon: seen.moon, seen, fresh: true });
+    if (seen.player === id && !out.has(coords)) out.set(coords, { coords, name: seen.name, moon: seen.moon, seen, fresh: true, recheck: !!api && seen.at < listedAt(api) });
   }
   return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
 }
@@ -146,12 +158,12 @@ export interface GoneLine {
  * The planets planetsOf leaves out: the API still gives them to the player, but the galaxy has shown the
  * position empty (destroyed, abandoned, relocated) or someone else's since. In coordinate order.
  */
-export function gonePlanetsOf(id: number, api: PlayerApi, db: Positions): GoneLine[] {
+export function gonePlanetsOf(id: number, api: PlayerApi, db: Positions, sure = 0): GoneLine[] {
   const lost = lostSince(api);
   const out: GoneLine[] = [];
   for (const p of api?.planets ?? []) {
     const seen = db[p.coords];
-    if (seen && lost(id, seen)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen });
+    if (seen && lost(id, seen) && !doubtful(seen, sure)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen });
   }
   return out.sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
 }
