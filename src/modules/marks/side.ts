@@ -109,6 +109,7 @@ export function resetSideCache(): void {
   loadingSince = 0;
   uni = null;
   uniAsked = new WeakSet();
+  followed = '';
   roundOptions = false;
   ranksLoading = false;
   ptreAnswers.clear();
@@ -227,9 +228,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row.gap { border-top-color: var(--line-strong); }
 @media (hover: hover) and (pointer: fine) { .row:hover { background: var(--hover); } }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
-.pl .cols, .pl .row { grid-template-columns: minmax(68px, 1fr) 44px 50px 36px 36px 30px; gap: 4px; min-height: 30px; }
+.pl .cols, .pl .row, .ps .pl .cols, .ps .pl .row { grid-template-columns: minmax(68px, 1fr) 44px 50px 36px 36px 30px; gap: 4px; min-height: 30px; }
 .ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 50px 34px 34px 26px; min-height: 34px; }
-.pl .cols, .ps .cols { min-height: 24px; }
+.pl .cols, .ps .cols, .ps .pl .cols { min-height: 24px; }
+/* The planets of the player the round is on, open under their line. */
+.ps .pl { border-radius: 0; background: var(--bg); }
+.ps .pl .cols { background: none; color: var(--label); }
+.ps .row.current { background: var(--hover); box-shadow: none; }
+.ps .row.current .pname { font-size: 14px; }
 .row.away .cell-r { opacity: .55; }
 /* The sheet's first line: what an attacker asks before anything else. */
 .sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: none; }
@@ -348,7 +354,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .fut-mk { margin: 0; }
 /* Narrow screens: the planet's name and the row number give their room to the numbers. */
 @container (max-width: 350px) {
-  .pl .cols, .pl .row { grid-template-columns: minmax(66px, 1fr) 40px 44px 32px 32px 28px; gap: 3px; padding: 0 5px; }
+  .pl .cols, .pl .row, .ps .pl .cols, .ps .pl .row { grid-template-columns: minmax(66px, 1fr) 40px 44px 32px 32px 28px; gap: 3px; padding: 0 5px; }
   .ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 46px 28px 32px 26px; gap: 4px; }
   .pl .idx { display: none; }
   .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
@@ -472,6 +478,25 @@ export function restoreSide(o: SideOptions): void {
   if (readView(o).open && !isEmpire(o.doc)) openSide(o, {});
 }
 
+/** The player and system the list was last scrolled to: a redraw of the same one leaves the player's own scroll alone. */
+let followed = '';
+
+/** The round moved on: its player's line comes to the top of the list, or as far up as keeps the planet on screen in sight. */
+function followRound(scroll: HTMLElement, here: string | null): void {
+  const row = scroll.querySelector<HTMLElement>('.row.current');
+  const key = row ? `${row.querySelector('.pname')?.textContent} ${here}` : '';
+  if (key === followed) return;
+  followed = key;
+  const planet = row?.nextElementSibling?.querySelector<HTMLElement>('.row.active');
+  if (!row || !planet) return;
+  // On a phone the bar is drawn scaled (fitSide): rectangles are on screen, scrollTop is in CSS pixels.
+  const box = scroll.getBoundingClientRect();
+  const k = scroll.offsetHeight ? box.height / scroll.offsetHeight : 1;
+  const top = (row.getBoundingClientRect().top - box.top) / k;
+  const under = (planet.getBoundingClientRect().bottom - box.bottom) / k;
+  scroll.scrollTop += Math.max(top, under);
+}
+
 /** Redraws the open side bar (after the galaxy showed another system). */
 export function refreshSide(): void {
   if (last && isSideOpen(last.doc)) openSide(last, {});
@@ -515,6 +540,12 @@ export function nextInSide(doc: Document, now = Date.now()): boolean {
     }
     if (now2 !== round) last.store.set(ROUND_KEY, now2);
     if (!next) return false;
+    // Someone else's sheet would stay on screen while the galaxy shows this player: back to the list, on their planets.
+    const view = readView(last);
+    if (view.player !== null && view.player !== next.player) {
+      last.store.set(VIEW_KEY, { ...view, player: null, flagTab: now2.tab });
+      refreshSide();
+    }
     if (showInGalaxy(doc, next.coords)) loadingSince = now;
     return true;
   }
@@ -590,6 +621,7 @@ export function openSide(o: SideOptions, change: Partial<View>): void {
 
   root.replaceChildren(style, side);
   scroll.scrollTop = keepScroll;
+  followRound(scroll, shownSystem(doc));
   // Sizes are custom properties on the host: the shadow tree inherits them.
   fitSide(doc);
   if (!fitted.has(doc) && doc.defaultView) {
@@ -699,7 +731,9 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   const now = plan.stops.find((s) => s.system === here);
   const stop = (key: string, s: { player: number; system: string }) => text.append(doc.createTextNode(`${text.childNodes.length ? ' · ' : ''}${t(key)} `), h(doc, 'b', '', nameOf(s.player)), doc.createTextNode(` ${s.system}`));
   if (now) stop('round.now', now);
-  if (plan.next) stop('round.then', plan.next);
+  // The same player again: the coordinates are enough, and they stay in sight.
+  if (plan.next && plan.next.player === now?.player) text.append(doc.createTextNode(` · ${t('round.then')} `), h(doc, 'b', '', plan.next.system));
+  else if (plan.next) stop('round.then', plan.next);
   else text.append(doc.createTextNode(`${now ? ' · ' : ''}${t(plan.stops.length ? 'round.over' : 'round.empty')}${plan.away ? ` · ${t('round.away', { n: plan.away })}` : ''}`));
   text.title = text.textContent ?? '';
   const tune = iconButton(doc, 'sliders', t('round.options'));
@@ -801,7 +835,10 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
     scroll.append(h(doc, 'p', 'empty', t(view.flagTab === 'recent' ? 'marks.noRecent' : 'marks.noPlayers')));
     return;
   }
-  side.append(roundBar(o, view.flagTab, readRound(o.store), list));
+  const round = readRound(o.store);
+  side.append(roundBar(o, view.flagTab, round, list));
+  // Whose planets the round is on: they open under that player's line, from what Future already holds (no request).
+  const at = round.on && round.tab === view.flagTab ? roundOf(o, round, list).plan.stops.find((s) => s.system === here)?.player : undefined;
   if (view.flagTab !== 'recent') {
     const bar = h(doc, 'div', 'sort');
     bar.setAttribute('role', 'group');
@@ -817,6 +854,7 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   }
   const now = Date.now();
   const statuses = o.store.get<SeenStatuses>(PLAYER_STATUS_KEY, {});
+  const cards = o.store.get<Record<string, PlayerScores>>(PLAYER_SCORES_KEY, {});
   const wrap = h(doc, 'div', 'ps');
   const cols = h(doc, 'div', 'cols');
   cols.append(h(doc, 'span', '', t('marks.col.player')), h(doc, 'span', 'cell-r', `≈ ${t('galaxy.score.fleet')}`), h(doc, 'span', 'cell-r', t('marks.col.planet')), h(doc, 'span', 'cell-r', t('marks.col.seen')), h(doc, 'span'));
@@ -854,6 +892,10 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
     planets.title = p.read ? t('marks.planets', { n: p.planets.length, moons: p.planets.filter((l) => l.moon).length }) : t('marks.planetsUnread');
     row.append(who, fleet, planets, age, flagButton(picker, p.id, p.name));
     wrap.append(row);
+    if (p.id === at) {
+      row.classList.add('current');
+      wrap.append(planetTable(o, p.id, cards[String(p.id)] ?? null, p.planets, here, now));
+    }
   });
   scroll.append(wrap);
 }
@@ -988,6 +1030,47 @@ function osyncLine(o: SideOptions, id: number): HTMLElement | null {
   site.title = t('osync.siteHint');
   line.append(label, update, site);
   return line;
+}
+
+/** A player's planets, one line each: debris, spied fleet, activity, age. On the sheet, and in the list under the player the round is on. */
+function planetTable(o: SideOptions, id: number, card: PlayerScores | null, lines: readonly PlanetLine[], here: string | null, now: number): HTMLElement {
+  const { doc, store, t, locale } = o;
+  const spies = latestSpies(store.get<SpyBoard>(SPY_BOARD_KEY, {}), id, now);
+  // The home planet is the first one the player ever had: the lowest id in the API's list.
+  const first = (card?.planets ?? []).reduce<{ id: number; coords: string } | null>((lo, p) => (p.id > 0 && (!lo || p.id < lo.id) ? p : lo), null);
+  const wrap = h(doc, 'div', 'pl');
+  const cols = h(doc, 'div', 'cols');
+  cols.append(h(doc, 'span', '', t('marks.col.coords')), h(doc, 'span', 'cell-r', t('marks.col.debris')), h(doc, 'span', 'cell-r', t('galaxy.score.fleet')), h(doc, 'span', 'cell-r', t('marks.col.planet')), h(doc, 'span', 'cell-r', t('marks.col.moon')), h(doc, 'span', 'cell-r', t('marks.col.seen')));
+  wrap.append(cols);
+  let lastSystem = '';
+  lines.forEach((p, i) => {
+    const system = p.coords.split(':').slice(0, 2).join(':');
+    const isHome = first?.coords === p.coords;
+    const row = h(doc, 'div', `row${i > 0 && system !== lastSystem ? ' gap' : ''}${system === here ? ' active' : ''}${isHome ? ' is-home' : ''}`);
+    lastSystem = system;
+    const where = h(doc, 'span', 'where');
+    where.append(coordsButton(doc, t, p.coords, p.fresh, p.recheck));
+    if (isHome) {
+      const mark = icon(doc, 'home', 12, 'home');
+      mark.setAttribute('role', 'img');
+      mark.setAttribute('aria-label', t('marks.home'));
+      const tip = doc.createElementNS('http://www.w3.org/2000/svg', 'title');
+      tip.textContent = t('marks.home');
+      mark.append(tip);
+      where.append(mark);
+    }
+    where.title = isHome ? `${p.name} · ${t('marks.home')}` : p.name;
+    row.append(
+      where,
+      debrisCell(o, p.seen),
+      spiedCell(o, spies.get(spyKey(p.coords, false)), spies.get(spyKey(p.coords, true)), now),
+      activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
+      p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : h(doc, 'span', ''),
+      ageCell(doc, t, p.seen, now, locale),
+    );
+    wrap.append(row);
+  });
+  return wrap;
 }
 
 function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, title: HTMLElement, id: number, marks: Marks, positions: Positions, picker: Picker, here: string | null): HTMLElement[] {
@@ -1168,41 +1251,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     scroll.append(h(doc, 'p', 'empty err', t('galaxy.apiError')));
     return under;
   }
-  // The home planet is the first one the player ever had: the lowest id in the API's list.
-  const first = (data.planets ?? []).reduce<{ id: number; coords: string } | null>((lo, p) => (p.id > 0 && (!lo || p.id < lo.id) ? p : lo), null);
-  const wrap = h(doc, 'div', 'pl');
-  const cols = h(doc, 'div', 'cols');
-  cols.append(h(doc, 'span', '', t('marks.col.coords')), h(doc, 'span', 'cell-r', t('marks.col.debris')), h(doc, 'span', 'cell-r', t('galaxy.score.fleet')), h(doc, 'span', 'cell-r', t('marks.col.planet')), h(doc, 'span', 'cell-r', t('marks.col.moon')), h(doc, 'span', 'cell-r', t('marks.col.seen')));
-  wrap.append(cols);
-  let lastSystem = '';
-  lines.forEach((p, i) => {
-    const system = p.coords.split(':').slice(0, 2).join(':');
-    const isHome = first?.coords === p.coords;
-    const row = h(doc, 'div', `row${i > 0 && system !== lastSystem ? ' gap' : ''}${system === here ? ' active' : ''}${isHome ? ' is-home' : ''}`);
-    lastSystem = system;
-    const where = h(doc, 'span', 'where');
-    where.append(coordsButton(doc, t, p.coords, p.fresh, p.recheck));
-    if (isHome) {
-      const mark = icon(doc, 'home', 12, 'home');
-      mark.setAttribute('role', 'img');
-      mark.setAttribute('aria-label', t('marks.home'));
-      const tip = doc.createElementNS('http://www.w3.org/2000/svg', 'title');
-      tip.textContent = t('marks.home');
-      mark.append(tip);
-      where.append(mark);
-    }
-    where.title = isHome ? `${p.name} · ${t('marks.home')}` : p.name;
-    row.append(
-      where,
-      debrisCell(o, p.seen),
-      spiedCell(o, spies.get(spyKey(p.coords, false)), spies.get(spyKey(p.coords, true)), now),
-      activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
-      p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : h(doc, 'span', ''),
-      ageCell(doc, t, p.seen, now, locale),
-    );
-    wrap.append(row);
-  });
-  scroll.append(wrap);
+  scroll.append(planetTable(o, id, data, lines, here, now));
   const foot = h(doc, 'p', 'foot');
   const count = h(doc, 'span', '', t('marks.planets', { n: lines.length, moons: lines.filter((l) => l.moon).length }));
   // The astrophysics level last seen in a spy report (the team's on PTRE, or one read here), and the

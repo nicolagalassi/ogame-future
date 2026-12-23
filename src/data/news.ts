@@ -16,6 +16,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.36.1',
+    date: '2026-12-23',
+    items: [['better', {
+      it: 'Giro di tutti: sotto il giocatore che stai guardando si apre la lista dei suoi pianeti, con quello a schermo in evidenza.',
+      en: 'Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.',
+      fr: 'Tour de tous : les planètes du joueur que tu regardes s\'ouvrent sous sa ligne, celle à l\'écran en évidence.',
+      de: 'Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben.',
+    }]],
+  },
+  {
     version: '1.36.0',
     date: '2026-12-23',
     items: [['new', {
@@ -113,16 +123,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Orion ranking: the bar shows the figure you are sorting by (MSU per mission hour, metal, ships…), not always MSU per lithium.',
       fr: 'Classement d\'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.',
       de: 'Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium.',
-    }]],
-  },
-  {
-    version: '1.35.9',
-    date: '2026-12-22',
-    items: [['better', {
-      it: 'Scanner di Orion: le anomalie in corso stanno subito sotto il litio libero, con il totale da tenere da parte, e prima della classifica. Un tocco sul riquadro la conta o la esclude.',
-      en: 'Orion scanner: the anomalies under way sit right under the free lithium, with the total held back, and before the ranking. A tap on the tile counts one or leaves it out.',
-      fr: 'Scanner d\'Orion : les anomalies en cours sont juste sous le lithium libre, avec le total à garder, et avant le classement. Un appui sur la case la compte ou l\'exclut.',
-      de: 'Orion-Scanner: Die laufenden Anomalien stehen direkt unter dem freien Lithium, mit der zurückgehaltenen Summe, und vor der Rangliste. Ein Tippen auf die Kachel zählt sie mit oder nimmt sie aus.',
     }]],
   },
 ];

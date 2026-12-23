@@ -506,7 +506,7 @@ function targetsData(at, n) {
     const id = 900_000 + i;
     players[id] = { flag: 'target', name: names[i % 5], at, ...(i % 3 === 0 ? { note: 'Esce sempre con la flotta dopo le ventidue, occhio alla luna di 4:499:15' } : {}) };
     const size = i === 0 ? 18 : i % 7;
-    const planets = Array.from({ length: size }, (_, p) => ({ id: p + 1, name: 'Avamposto lontanissimo', coords: `${1 + (p % 9)}:${490 - p}:${1 + ((p + i) % 15)}`, moon: p % 2 ? null : { id: p, name: 'm', size: 8000 } }));
+    const planets = Array.from({ length: size }, (_, p) => ({ id: p + 1, name: 'Avamposto lontanissimo', coords: i === 0 && p === 9 ? '1:159:4' : `${1 + (p % 9)}:${490 - p}:${1 + ((p + i) % 15)}`, moon: p % 2 ? null : { id: p, name: 'm', size: 8000 } }));
     if (i % 6 !== 5) cards[id] = { id, name: names[i % 5], at, updated: at - 9 * H, planetsSince: at - 900 * H, scores: { total: { points: 88_888_888_888, rank: 1888 + i }, economy: { points: 44_444_444_444, rank: 2888 }, research: { points: 22_222_222_222, rank: 3888 }, military: { points: 33_333_333_333, rank: 1088 }, lifeform: { points: 0, rank: 2000 } }, ships: 888_888_888, planets };
     planets.forEach((p, k) => {
       if (k % 5 === 4) return;
@@ -530,6 +530,7 @@ async function inspectTargets(view) {
   if (view === 'round') root().querySelector('.round .sw').click();
   if (view === 'options') root().querySelector('.round .where2 button').click();
   if (view === 'rank') { root().querySelector('.round .where2 button').click(); [...root().querySelectorAll('.sort button')].at(-1).click(); }
+  if (view === 'round' && !root().querySelector('.ps .pl .row.active')) return { faults: ['the planets of the round are not open'], rows: 0, ms: 0 };
   if (view === 'sheet') root().querySelector('.ps .pname').click();
   const ms = Math.round(performance.now() - t0);
   if (view === 'sheet') for (let i = 0; i < 40 && !root().querySelector('.pl .row'); i++) await wait(50);
@@ -557,6 +558,8 @@ async function inspectTargets(view) {
     const kids = [...row.children].map((x) => [x, x.getBoundingClientRect()]).filter(([, y]) => y.width);
     kids.forEach(([x, y], i) => { if (i && y.left < kids[i - 1][1].right - 0.5 && y.top < kids[i - 1][1].bottom) faults.push(`over its neighbour: ${label(x)}`); });
   }
+  const on = side.querySelector('.ps .pl .row.active')?.getBoundingClientRect();
+  if (view === 'round' && (on.top < scroll.top - 1 || on.bottom > scroll.bottom + 1)) faults.push('the planet on screen is out of sight');
   const rows = [...side.querySelectorAll('.ps .row, .pl:not(.gone) .row')].filter((x) => { const y = x.getBoundingClientRect(); return y.top >= scroll.top - 1 && y.bottom <= scroll.bottom + 1; }).length;
   return { faults: [...new Set(faults)], rows, ms };
 }
