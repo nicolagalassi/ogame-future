@@ -16,6 +16,21 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.35.17',
+    date: '2026-12-23',
+    items: [['fix', {
+      it: 'Bersagli: scorrendo i sistemi velocemente i pianeti restano al loro posto. Quelli dubbi salvati prima tornano nella lista con un «?», da ricontrollare con M.',
+      en: 'Targets: moving through systems fast, planets stay where they belong. Doubtful ones saved before are back in the list with a "?", to be checked again with M.',
+      fr: 'Cibles : en parcourant vite les systèmes, les planètes restent à leur place. Les douteuses enregistrées avant reviennent dans la liste avec un « ? », à revérifier avec M.',
+      de: 'Ziele: Beim schnellen Blättern bleiben die Planeten an ihrem Platz. Zweifelhafte von früher stehen wieder mit „?“ in der Liste und können mit M erneut geprüft werden.',
+    }], ['fix', {
+      it: 'Bersagli: vacanza, inattività e ban visti in galassia compaiono subito nella lista e nella scheda del giocatore.',
+      en: 'Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player\'s sheet.',
+      fr: 'Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.',
+      de: 'Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte.',
+    }]],
+  },
+  {
     version: '1.35.16',
     date: '2026-12-23',
     items: [['better', {
@@ -103,16 +118,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Orion journal: the balance has the scanner\'s colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources\' symbols beside the figures.',
       fr: 'Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d\'où vient le gain, les symboles des ressources à côté des chiffres.',
       de: 'Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen.',
-    }]],
-  },
-  {
-    version: '1.35.7',
-    date: '2026-12-22',
-    items: [['fix', {
-      it: 'Orion, missioni: nome, livello e stelle restano interi anche con molte ondate. Le ondate sono ora una barra sottile sotto il cartellino.',
-      en: 'Orion, missions: name, level and stars stay whole even with many waves. The waves are now a thin bar under the tag.',
-      fr: 'Orion, missions : le nom, le niveau et les étoiles restent entiers même avec beaucoup de vagues. Les vagues sont maintenant une barre fine sous l\'étiquette.',
-      de: 'Orion, Missionen: Name, Stufe und Sterne bleiben auch bei vielen Wellen vollständig. Die Wellen sind jetzt ein schmaler Balken unter dem Schild.',
     }]],
   },
 ];

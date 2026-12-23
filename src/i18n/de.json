@@ -544,6 +544,7 @@
   "marks.col.seen": "Gesehen",
   "marks.gone": "Nicht mehr seine · {n}",
   "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
+  "marks.recheck": "Erneut prüfen: gehört ihm vielleicht nicht mehr. Klick: System in der Galaxie zeigen",
   "marks.goneEmpty": "leer",
   "marks.goneTaken": "anderer Spieler",
   "marks.fromHighscore": "Aus der Rangliste des Spiels, gelesen am {time}: neuer als die API",
