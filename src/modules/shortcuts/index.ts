@@ -212,6 +212,9 @@ export function glyph(doc: Document, def: Pick<ActionDef, 'glyph'>, size = 18): 
 /* ------------------------------------------------------------------ */
 
 export const TOUCH_ID = 'fut-touchbar';
+let placed: (() => void) | null = null;
+/** Runs whenever the touch bar has been drawn and placed: what sits above it (the targets bar) measures it then. */
+export const onTouchBar = (run: () => void): void => { placed = run; };
 /** The class of a message riding on the bar. Not «note»: the game styles that one itself (position: fixed at 80%, issue 396). */
 export const TOUCH_NOTE = 'fut-tnote';
 /** The game's own "next" button on each fleet page (#continueToFleet2 / #sendFleet). */
@@ -452,7 +455,10 @@ export function mountTouchBar(doc: Document, store: Store, t: (k: string) => str
   doc.body.append(pad);
   // At the bottom of what is on screen, readable while the page is zoomed (core/viewport, as OGLight does).
   // Placed with the frame that first shows it: measured now, it would make the browser lay the page out twice.
-  onceLaidOut(bar, () => followViewport(doc, bar, 'bottom'));
+  onceLaidOut(bar, () => {
+    followViewport(doc, bar, 'bottom');
+    placed?.();
+  });
 }
 
 

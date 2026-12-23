@@ -40,7 +40,7 @@ const DEVICE_ONLY = new Set([
   'errors', 'exp.recent', 'theme', 'keys.touch', 'remind.desktop', 'settings.tab', 'msg.foreignAt',
   'account.snapshot', 'account.score', 'bodies.visitedAt', 'fleet.events', 'fleet.inFlight', 'fleet.travel', 'fleet.expeditionMax',
   'galaxy.players', 'hs.ranks', 'importexport', 'items.active', 'jumpgate.ready', 'lf.bonuses', 'lf.levels', 'lf.slots', 'lf.locked',
-  'planetMoves', 'player.status', 'positions', 'positions.sure', 'queues', 'satEnergy', 'server.data', 'ships.info', 'tech.icons', 'tech.names', 'tech.seen',
+  'marks.round', 'planetMoves', 'player.status', 'positions', 'positions.sure', 'queues', 'satEnergy', 'server.data', 'ships.info', 'tech.icons', 'tech.names', 'tech.seen',
   'universe.players', 'universe.ranks', 'spy.board',
 ]);
 /** Whole families kept here: the two teams' services (keys, tokens, what was sent from this device) and the sync. */

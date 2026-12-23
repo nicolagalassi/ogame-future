@@ -3,7 +3,7 @@ import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet
  * Targets side bar, after OGLight's side panel: it stays open on the left while the player moves in
  * the galaxy, and across pages. Lists the flagged players (one tab per flag, plus the ones opened
  * lately), by rank with their status; a player's sheet shows points and every planet and moon with
- * debris, activity and the age of the last galaxy reading. A click on coordinates (or the M key)
+ * the fleet last spied, activity and the age of the last galaxy reading, before any ranking. A click on coordinates (or the M key)
  * shows that system in the galaxy view.
  *
  * Drawn like the planet menu: dense rows, hairline borders, the cyan frame on the current system.
@@ -18,9 +18,11 @@ import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet
  */
 import { fleetOf, splitMilitary } from '../../engines/military';
 import { linksView } from './links';
+import { onTouchBar, TOUCH_ID } from '../shortcuts';
 import { highscoreHref } from '../../core/game-links';
 import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
 import { ostatsUrl } from '../footer-links';
+import { ZOOMED_OUT } from '../../core/viewport';
 import { icon, type IconName } from '../../core/icons';
 import type { NetworkGuard } from '../../core/guard';
 import type { Store } from '../../core/storage';
@@ -32,7 +34,9 @@ import { tableSystem } from '../../data/galaxy';
 import { PLAYER_STATUS_KEY, statusOf, type SeenStatuses } from '../../engines/player-status';
 import { ranksKey, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { asFlag, FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
-import { ageParts, gonePlanetsOf, nextCoords, planetsOf, POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
+import { ageParts, gonePlanetsOf, nextCoords, planetsByPlayer, planetsOf, type PlanetLine, POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
+import { beginRound, FRESH_CHOICES, loadRound, planRound, ROUND_KEY, visit, type Round, type RoundPlan } from '../../engines/round';
+import { latestSpies, SPY_BOARD_KEY, spyKey, type SpyBoard, type SpyEntry } from '../../engines/raids';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
 import { OSYNC_ORIGIN, OSYNC_PULLS_KEY, OSYNC_SCOPES, osyncConnected, osyncHours, osyncNextAsk, osyncPlayerPlanets, osyncTargets, osyncUniverse, type OsyncHours, type OsyncPull, type OsyncScope } from '../../data/ostats-sync';
@@ -56,7 +60,14 @@ interface View {
   flagTab: Flag | 'recent' | 'links';
   /** Player whose sheet is open. */
   player: number | null;
+  sort: Sort;
+  /** Points and ranks unfolded on the sheet. */
+  points: boolean;
 }
+
+/** The order of a flag's list: who has a fleet, who was not looked at for longest, by name, by rank. */
+const SORTS = ['fleet', 'check', 'name', 'rank'] as const;
+type Sort = (typeof SORTS)[number];
 
 export interface SideOptions {
   doc: Document;
@@ -84,6 +95,7 @@ let osyncSync: { busy: boolean; ok: boolean; text: string } | null = null;
 /** Player sheet data already fetched this page (no second request while redrawing). */
 const sheetData = new Map<number, PlayerScores | null>();
 let uni: UniversePlayers | null = null;
+let uniAsked = new WeakSet<Store>();
 /** OStats Sync in this page: the sheets asking now, and how many positions each answer added or changed. */
 const osyncBusy = new Set<number>();
 const osyncAdded = new Map<number, number>();
@@ -96,6 +108,8 @@ export function resetSideCache(): void {
   goneOpen.clear();
   loadingSince = 0;
   uni = null;
+  uniAsked = new WeakSet();
+  roundOptions = false;
   ranksLoading = false;
   ptreAnswers.clear();
   ptreSync = null;
@@ -109,6 +123,8 @@ export function resetSideCache(): void {
 }
 /** One read of the ranks at a time (the list redraws often). */
 let ranksLoading = false;
+/** The round's settings unfolded (this page only). */
+let roundOptions = false;
 /** Which status colours a name, most telling first. */
 const STATUS_ORDER = ['banned', 'vacation', 'longinactive', 'inactive', 'outlaw', 'admin'];
 
@@ -129,6 +145,9 @@ const CSS = `
   padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px ${tint('shade', 45)};
   font: 12px/1.3 var(--body); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden;
 }
+:host([data-phone]) .side { left: var(--x); top: var(--y); bottom: auto; height: var(--h); max-width: none; transform: scale(var(--k)); transform-origin: 0 0; box-shadow: 0 -6px 24px ${tint('shade', 60)}; }
+:host([data-phone]) .side > .foot, :host([data-phone]) .side .foot kbd { display: none; }
+:host([data-phone]) .scroll > :is(.fold, .note, .actions) { margin-top: 6px; }
 button, input, textarea { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mono, .coords, .num { font-family: var(--display); font-stretch: condensed; }
@@ -152,8 +171,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* Scores: what the number is, the number, the rank. Three per line. */
 .scores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; flex: none; }
 .score { grid-column: span 2; }
-/* Fleet and defences, worked out from the military score: half a row each, under the six scores. */
-.score.half { grid-column: span 3; }
 .score { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px 7px; background: var(--surface); }
 .score .k { display: flex; align-items: center; gap: 5px; color: var(--label); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .score b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/19px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -210,11 +227,64 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row.gap { border-top-color: var(--line-strong); }
 @media (hover: hover) and (pointer: fine) { .row:hover { background: var(--hover); } }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
-.pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
-.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto auto 30px auto; min-height: 30px; }
-/* Fleet points (no defences): a quiet pill, the military colour on its icon only. */
-.fleet { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: var(--fut-t-display-stretch, condensed) 12px var(--display); white-space: nowrap; }
-.fleet svg { color: ${SCORE_COLORS.military}; }
+.pl .cols, .pl .row { grid-template-columns: minmax(68px, 1fr) 44px 50px 36px 36px 30px; gap: 4px; min-height: 30px; }
+.ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 50px 34px 34px 26px; min-height: 34px; }
+.pl .cols, .ps .cols { min-height: 24px; }
+.row.away .cell-r { opacity: .55; }
+/* The sheet's first line: what an attacker asks before anything else. */
+.sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: none; }
+.sum > div { min-width: 0; padding: 5px 7px 6px; background: var(--surface); }
+.sum .k { display: flex; align-items: center; gap: 4px; color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; }
+.sum b, .sum .age { display: block; text-align: left; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/20px var(--display); color: var(--text); white-space: nowrap; }
+.sum .age.fresh { color: var(--fresh); } .sum .age.warm { color: var(--warm); } .sum .age.old { color: var(--old); } .sum .age.none { color: var(--quiet); }
+/* A spied fleet never without its age: under the figure, in the age's colour. */
+.cell-r.spied { display: flex; flex-direction: column; align-items: flex-end; line-height: 13px; color: var(--text); }
+.spied .age { font-size: 11px; line-height: 13px; }
+/* Debris is there to notice a change: quiet, lit only when it is not what it was at the last look. */
+.debris { display: flex; align-items: center; justify-content: flex-end; gap: 1px; }
+.debris.changed { color: var(--warn); font-weight: 700; }
+.debris.down svg { transform: rotate(180deg); }
+/* Points and ranks: one line until asked for. */
+.fold { flex: none; background: var(--surface); border-radius: calc(4px * var(--fut-t-round, 1)); overflow: hidden; }
+.fold summary { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fold summary svg { color: var(--label); }
+.fold[open] summary svg { transform: rotate(180deg); }
+.fold summary i { margin-left: auto; font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--label); }
+@media (hover: hover) and (pointer: fine) { .fold summary:hover { background: var(--hover); } }
+.sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 0 4px; color: var(--label); flex: none; }
+.sort button { all: unset; padding: 5px 0; cursor: pointer; }
+.sort button:hover, .sort button[aria-pressed="true"] { color: var(--text); }
+.sort button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+.sort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The round of the whole list. */
+.round { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); flex: none; }
+.round .line { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.round label { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); cursor: pointer; }
+.round .sw { all: unset; position: relative; flex: none; width: 28px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--line-strong); cursor: pointer; transition: background-color 160ms ease; }
+.round .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--text); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.round .sw:checked { background: var(--accent); } .round .sw:checked::after { transform: translateX(12px); background: var(--on-accent); }
+.round .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.round .count { margin-left: auto; white-space: nowrap; color: var(--label); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
+.round .count b { color: var(--text); font-size: 17px; font-weight: 600; }
+.round .go { all: unset; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .round .go:hover { background: var(--accent-hi); } }
+.round .go:active { transform: scale(0.97); }
+.round .go:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.round .track { height: 3px; background: var(--line); } .round .track i { display: block; height: 3px; background: var(--accent); }
+.round .where2 { display: flex; align-items: center; gap: 6px; color: var(--label); }
+.round .where2 span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.round .where2 span::first-letter { text-transform: uppercase; }
+.round .where2 b { color: var(--text-2); font-weight: 600; }
+.round .where2 .ib { width: 26px; height: 24px; color: var(--label); }
+.round .opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.round .opts label { justify-content: space-between; color: var(--text-2); }
+.round .opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.round .opts select { flex: none; height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text); font: inherit; }
+.round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
+@media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
 /* Links tab: a heading per group, then one line per site (name, what it is, its address). */
 .links-tab { display: flex; flex-direction: column; gap: 4px; }
 .lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
@@ -238,7 +308,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .cell-r { text-align: right; font: var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--quiet); white-space: nowrap; overflow: hidden; }
 .cols .cell-r { font: inherit; color: inherit; }
 .cell-r.has { color: var(--text-2); }
-.cell-r.big { color: var(--warn); font-weight: 700; }
 .txt { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .txt .who { color: var(--label); }
 .who2 { display: flex; flex-direction: column; min-width: 0; padding: 3px 0; }
@@ -279,13 +348,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .fut-mk { margin: 0; }
 /* Narrow screens: the planet's name and the row number give their room to the numbers. */
 @container (max-width: 350px) {
-  .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
-  .pl .idx, .pl .pn { display: none; }
-  .pl:not(.gone) .cols > :first-child, .pl:not(.gone) .cols > :nth-child(3) { display: none; }
+  .pl .cols, .pl .row { grid-template-columns: minmax(66px, 1fr) 40px 44px 32px 32px 28px; gap: 3px; padding: 0 5px; }
+  .ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 46px 28px 32px 26px; gap: 4px; }
+  .pl .idx { display: none; }
   .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
   .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .score.half { grid-column: span 2; }
   .actions a span { display: none; }
 }
 ` + MARKS_CSS;
@@ -304,7 +372,7 @@ const readView = (o: SideOptions): View => {
   const saved = o.store.get<Partial<View>>(VIEW_KEY, {});
   // A tab of a retired flag (farm, trade) opens on the list its players went to.
   const tab = saved.flagTab === 'recent' || saved.flagTab === 'links' ? saved.flagTab : asFlag(saved.flagTab ?? 'watch');
-  return { open: saved.open ?? false, flagTab: tab, player: saved.player ?? null };
+  return { open: saved.open ?? false, flagTab: tab, player: saved.player ?? null, sort: SORTS.find((x) => x === saved.sort) ?? 'fleet', points: saved.points ?? false };
 };
 const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
 
@@ -362,13 +430,31 @@ export function closeSide(doc: Document, store: Store): void {
 /** The game's empire page is a table as wide as the screen: the side bar would only cover it. */
 const isEmpire = (doc: Document): boolean => /[?&]component=empire\b/.test(doc.location?.href ?? '');
 
+/** A phone showing the game's desktop page zoomed out (core/viewport). */
+const isPhone = (doc: Document): boolean => (doc.defaultView?.visualViewport?.scale ?? 1) < ZOOMED_OUT;
+
 /**
- * As wide as the room left of the game's content, so the bar covers the menu at most and never the
+ * On a computer: as wide as the room left of the game's content, so the bar covers the menu at most and never the
  * page being played; never under 300px (the rows need it) nor over SIDE_W.
+ * On a phone the page is drawn at about a third of its size and the galaxy fills the upper part of the screen only:
+ * the bar goes under it, as wide as the screen and at the phone's own size, above the touch bar, so the system and
+ * the list are read together.
  */
-function fitWidth(doc: Document): void {
+function fitSide(doc: Document): void {
   const host = doc.getElementById(SIDE_ID);
   if (!host) return;
+  const vv = doc.defaultView?.visualViewport;
+  const phone = isPhone(doc);
+  host.toggleAttribute('data-phone', phone);
+  if (vv && phone) {
+    const bar = doc.getElementById(TOUCH_ID)?.getBoundingClientRect().height ?? 0;
+    const room = vv.height - bar;
+    // A phone held sideways has no room for both: the bar takes it all.
+    const height = room * vv.scale < 560 ? room : room * 0.6;
+    const vars = { w: `${vv.width * vv.scale}px`, h: `${height * vv.scale}px`, x: `${vv.offsetLeft}px`, y: `${vv.offsetTop + room - height}px`, k: String(1 / vv.scale) };
+    for (const [k, v] of Object.entries(vars)) host.style.setProperty(`--${k}`, v);
+    return;
+  }
   const content = doc.getElementById('middle') ?? doc.getElementById('contentWrapper') ?? doc.getElementById('pageContent');
   const room = content ? Math.floor(content.getBoundingClientRect().left) : SIDE_W;
   host.style.setProperty('--w', `${Math.max(300, Math.min(SIDE_W, room))}px`);
@@ -403,13 +489,35 @@ const LOAD_WAIT = 3000;
 /** The game drew a system (galaxy module): M may move on; the open side bar redraws. */
 export function galaxyDrawn(): void {
   loadingSince = 0;
+  if (last) {
+    const round = readRound(last.store);
+    const seen = round.on ? visit(round, shownSystem(last.doc)) : round;
+    if (seen !== round) last.store.set(ROUND_KEY, seen);
+  }
   refreshSide();
 }
 
-/** M: the next coordinates of the open list after the system on screen, round the end. */
+/**
+ * M: the next coordinates of the open sheet after the system on screen, round the end; with the round of the whole
+ * list on, that round's next system. One press, one system (AGENTS.md §1.1).
+ */
 export function nextInSide(doc: Document, now = Date.now()): boolean {
   if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
   const root = doc.getElementById(SIDE_ID)?.shadowRoot;
+  const round = last ? readRound(last.store) : null;
+  if (root && last && round?.on) {
+    let now2 = visit(round, shownSystem(doc));
+    let { next } = roundOf(last, now2).plan;
+    // Over: the next press begins it again, with the list as it is now.
+    if (!next) {
+      now2 = visit(beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now), shownSystem(doc));
+      next = roundOf(last, now2).plan.next;
+    }
+    if (now2 !== round) last.store.set(ROUND_KEY, now2);
+    if (!next) return false;
+    if (showInGalaxy(doc, next.coords)) loadingSince = now;
+    return true;
+  }
   // The planets of the list only: those no longer the player's (listed apart) are not part of the round.
   const all = [...(root?.querySelectorAll<HTMLElement>('.pl:not(.gone) [data-coords]') ?? [])].map((e) => e.dataset.coords!);
   const target = nextCoords(all, shownSystem(doc));
@@ -460,14 +568,20 @@ export function openSide(o: SideOptions, change: Partial<View>): void {
   x.addEventListener('click', () => closeSide(doc, store));
   head.append(x);
   side.append(head);
+  const round = readRound(store);
+  // On a sheet the round shows only while it is on: M follows it there too.
+  if (view.player !== null && round.on) side.append(roundBar(o, round.tab, round));
 
   const scroll = h(doc, 'div', 'scroll');
-  if (view.player !== null) playerSheet(o, side, scroll, title, view.player, marks, positions, picker, here);
+  let under: HTMLElement[] = [];
+  if (view.player !== null) under = playerSheet(o, side, scroll, title, view.player, marks, positions, picker, here);
   else {
     title.append(h(doc, 'span', 'name', t('marks.title')));
-    playersList(o, side, scroll, view, marks, picker, go, positions);
+    playersList(o, side, scroll, view, marks, picker, go, here);
   }
-  side.append(scroll);
+  // On a phone the planets need the height: what goes under them scrolls with them.
+  if (isPhone(doc)) scroll.append(...under);
+  side.append(scroll, ...(isPhone(doc) ? [] : under));
   const foot = h(doc, 'div', 'foot');
   const key = h(doc, 'span', '');
   key.append(h(doc, 'kbd', '', 'M'), doc.createTextNode(` ${t('marks.keyNext')}`));
@@ -476,12 +590,149 @@ export function openSide(o: SideOptions, change: Partial<View>): void {
 
   root.replaceChildren(style, side);
   scroll.scrollTop = keepScroll;
-  // The width is a custom property on the host: the shadow tree inherits it.
-  fitWidth(doc);
+  // Sizes are custom properties on the host: the shadow tree inherits them.
+  fitSide(doc);
   if (!fitted.has(doc) && doc.defaultView) {
     fitted.add(doc);
-    doc.defaultView.addEventListener('resize', () => fitWidth(doc));
+    const fit = () => fitSide(doc);
+    doc.defaultView.addEventListener('resize', fit);
+    onTouchBar(fit);
+    doc.defaultView.visualViewport?.addEventListener('resize', fit);
+    doc.defaultView.visualViewport?.addEventListener('scroll', fit);
   }
+}
+
+const readRound = (store: Store): Round => loadRound(store.get<Partial<Round> | null>(ROUND_KEY, null));
+
+interface Listed {
+  id: number;
+  name: string;
+  /** Fleet points without the defences (an estimate from the score tables). */
+  fleet: number | null;
+  rank: number | null;
+  planets: PlanetLine[];
+  /** When one of the planets was last seen in the galaxy; 0 never. */
+  checked: number;
+  /** False: the public list of this player's planets was never read (the sheet does), so some may be missing. */
+  read: boolean;
+}
+
+const tablesOf = (store: Store) =>
+  Object.fromEntries((Object.keys(SCORE_TYPES) as ScoreType[]).map((ty) => [ty, store.get<UniverseRanks | null>(ranksKey(ty), null)])) as Record<ScoreType, UniverseRanks | null>;
+
+/** The players of one tab, in the order it shows them. Only what Future already holds: no request. */
+function listOf(o: SideOptions, tab: string, sort: Sort = readView(o).sort): Listed[] {
+  const { store } = o;
+  const marks = readMarks(store);
+  const tables = tablesOf(store);
+  const cache = store.get<Record<string, PlayerScores>>(PLAYER_SCORES_KEY, {});
+  const planets = planetsByPlayer(store.get<Positions>(POSITIONS_KEY, {}), store.get<number>(POSITIONS_SURE_KEY, 0));
+  const players = tab === 'recent' ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === tab).map(([id, p]) => ({ id: Number(id), name: p.name }));
+  const list = players.map(({ id, name }): Listed => {
+    const card = cache[String(id)] ?? null;
+    const lines = planets(id, card);
+    return {
+      id, name, fleet: fleetOf(tables, id), rank: tables.total?.ranks[String(id)]?.[0] ?? card?.scores.total?.rank ?? null, planets: lines,
+      checked: lines.reduce((at, l) => Math.max(at, l.seen?.at ?? 0), 0), read: !!card?.planets,
+    };
+  });
+  // The recent ones stay in the order they were opened.
+  if (tab === 'recent') return list;
+  const byRank = (a: Listed, b: Listed) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name);
+  const by: Record<Sort, (a: Listed, b: Listed) => number> = {
+    fleet: (a, b) => (b.fleet ?? -1) - (a.fleet ?? -1),
+    check: (a, b) => a.checked - b.checked,
+    name: (a, b) => a.name.localeCompare(b.name),
+    rank: byRank,
+  };
+  return list.sort((a, b) => by[sort](a, b) || byRank(a, b));
+}
+
+const isAway = (names: readonly string[]): boolean => names.includes('vacation') || names.includes('banned');
+const listedPlayers = (o: SideOptions): UniversePlayers | null => uni ?? o.store.get<UniversePlayers | null>(UNIVERSE_PLAYERS_KEY, null);
+
+function roundOf(o: SideOptions, round: Round, list = listOf(o, round.tab)): { plan: RoundPlan; list: Listed[] } {
+  const byId = new Map(list.map((p) => [p.id, p]));
+  const statuses = o.store.get<SeenStatuses>(PLAYER_STATUS_KEY, {});
+  const known = listedPlayers(o);
+  return { list, plan: planRound(round, list.map((p) => p.id), (id) => byId.get(id)?.planets ?? [], (id) => isAway(statusOf(id, statuses, known).names)) };
+}
+
+/** The round of a whole list: its switch, how far it is, whose planets are next, what it leaves out. */
+function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]): HTMLElement {
+  const { doc, store, t } = o;
+  const on = round.on && round.tab === tab;
+  const save = (next: Round) => { store.set(ROUND_KEY, next); openSide(o, {}); };
+  const box = h(doc, 'section', 'round');
+  box.setAttribute('aria-label', t('round.title'));
+  const line = h(doc, 'div', 'line');
+  const label = h(doc, 'label');
+  const sw = h(doc, 'input', 'sw');
+  sw.type = 'checkbox';
+  sw.setAttribute('role', 'switch');
+  sw.checked = on;
+  sw.addEventListener('change', () => save(sw.checked ? visit(beginRound(round, tab, listOf(o, tab).map((p) => p.id), Date.now()), shownSystem(doc)) : { ...round, on: false }));
+  label.append(sw, h(doc, 'span', '', t('round.title')));
+  label.title = t('round.hint');
+  line.append(label);
+  box.append(line);
+  if (!on) return box;
+  const { plan, list } = roundOf(o, round, listed);
+  const nameOf = (id: number) => list.find((p) => p.id === id)?.name || `#${id}`;
+  const count = h(doc, 'span', 'count');
+  count.append(h(doc, 'b', '', String(plan.done)), doc.createTextNode(` / ${plan.stops.length}`));
+  count.title = t('round.count', { n: plan.done, of: plan.stops.length });
+  const go = h(doc, 'button', 'go');
+  go.type = 'button';
+  go.title = t('round.next');
+  go.setAttribute('aria-label', go.title);
+  go.append(icon(doc, 'next', 14), doc.createTextNode('M'));
+  go.addEventListener('click', () => void nextInSide(doc));
+  line.append(count, go);
+  const track = h(doc, 'div', 'track');
+  const bar = h(doc, 'i');
+  bar.style.width = `${plan.stops.length ? (plan.done / plan.stops.length) * 100 : 0}%`;
+  track.append(bar);
+  const where = h(doc, 'div', 'where2');
+  const text = h(doc, 'span');
+  const here = shownSystem(doc);
+  const now = plan.stops.find((s) => s.system === here);
+  const stop = (key: string, s: { player: number; system: string }) => text.append(doc.createTextNode(`${text.childNodes.length ? ' · ' : ''}${t(key)} `), h(doc, 'b', '', nameOf(s.player)), doc.createTextNode(` ${s.system}`));
+  if (now) stop('round.now', now);
+  if (plan.next) stop('round.then', plan.next);
+  else text.append(doc.createTextNode(`${now ? ' · ' : ''}${t(plan.stops.length ? 'round.over' : 'round.empty')}${plan.away ? ` · ${t('round.away', { n: plan.away })}` : ''}`));
+  text.title = text.textContent ?? '';
+  const tune = iconButton(doc, 'sliders', t('round.options'));
+  tune.setAttribute('aria-expanded', String(roundOptions));
+  tune.addEventListener('click', () => { roundOptions = !roundOptions; openSide(o, {}); });
+  where.append(text, tune);
+  box.append(track, where);
+  if (!roundOptions) return box;
+  const opts = h(doc, 'div', 'opts');
+  const away = h(doc, 'label');
+  const check = h(doc, 'input');
+  check.type = 'checkbox';
+  check.checked = round.skipAway;
+  check.addEventListener('change', () => save({ ...round, skipAway: check.checked }));
+  away.append(h(doc, 'span', '', t('round.skipAway')), check);
+  const fresh = h(doc, 'label');
+  const select = h(doc, 'select');
+  for (const min of FRESH_CHOICES) {
+    const c = h(doc, 'option', '', min === 0 ? t('round.fresh0') : min < 60 ? `${min} ${t('marks.unit.m')}` : `${min / 60} ${t('marks.unit.h')}`);
+    c.value = String(min);
+    c.selected = round.fresh === min;
+    select.append(c);
+  }
+  // Typing here must not reach the game's keys nor Future's shortcuts.
+  for (const ev of ['keydown', 'keyup', 'keypress'] as const) select.addEventListener(ev, (e) => e.stopPropagation());
+  select.addEventListener('change', () => save({ ...round, fresh: Number(select.value) }));
+  fresh.append(h(doc, 'span', '', t('round.fresh')), select);
+  opts.append(away, fresh);
+  if (plan.away) opts.append(h(doc, 'p', '', t('round.away', { n: plan.away })));
+  const unread = list.filter((p) => !p.read).length;
+  if (unread) opts.append(h(doc, 'p', '', t('round.unread', { n: unread })));
+  box.append(opts);
+  return box;
 }
 
 function iconButton(doc: Document, name: IconName, label: string): HTMLButtonElement {
@@ -495,7 +746,7 @@ function iconButton(doc: Document, name: IconName, label: string): HTMLButtonEle
 
 type Picker = { doc: Document; store: Store; t: T; onChange: () => void };
 
-function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, view: View, marks: Marks, picker: Picker, go: (v: Partial<View>) => void, positions: Positions): void {
+function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, view: View, marks: Marks, picker: Picker, go: (v: Partial<View>) => void, here: string | null): void {
   const { doc, t, locale } = o;
   const chips = h(doc, 'div', 'chips');
   const counts = Object.values(marks.players).reduce<Record<string, number>>((c, p) => ((c[p.flag] = (c[p.flag] ?? 0) + 1), c), {});
@@ -528,8 +779,7 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   // total gives the rank; with economy, research, military and lifeform it gives each player's fleet points.
   // Cards already read fill gaps in the ranks.
   const types = Object.keys(SCORE_TYPES) as ScoreType[];
-  const tables = Object.fromEntries(types.map((ty) => [ty, o.store.get<UniverseRanks | null>(ranksKey(ty), null)])) as Record<ScoreType, UniverseRanks | null>;
-  const ranks = tables.total;
+  const tables = tablesOf(o.store);
   const stale = types.filter((ty) => !tables[ty] || Date.now() - tables[ty]!.at > 3_600_000);
   if (stale.length && !ranksLoading) {
     ranksLoading = true;
@@ -539,43 +789,55 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
         if (got.some((r, i) => r && r.at !== tables[stale[i]!]?.at)) refreshSide();
       });
   }
-  if (!uni) void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => { if (u) { uni = u; refreshSide(); } });
-  const cache = o.store.get<Record<string, PlayerScores>>(PLAYER_SCORES_KEY, {});
-  const rankOf = (id: number) => ranks?.ranks[String(id)]?.[0] ?? cache[String(id)]?.scores.total?.rank ?? null;
-  const byRank = (a: { id: number; name: string }, b: { id: number; name: string }) =>
-    (rankOf(a.id) ?? Infinity) - (rankOf(b.id) ?? Infinity) || a.name.localeCompare(b.name);
-  // Flag lists by rank; the recent ones stay in the order they were opened.
+  // Once per page: the list redraws at every system, and an answer that failed must not be asked for each time.
+  if (!uni && !uniAsked.has(o.store)) {
+    uniAsked.add(o.store);
+    void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => { if (u) { uni = u; refreshSide(); } });
+  }
   if (view.flagTab === 'ptre' && ptre) side.append(ptreSyncBar(o, ptre));
   if (view.flagTab === 'ostats' && osync) side.append(osyncSyncBar(o));
-  const list = view.flagTab === 'recent'
-    ? marks.recent
-    : Object.entries(marks.players).filter(([, p]) => p.flag === view.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank);
+  const list = listOf(o, view.flagTab, view.sort);
   if (!list.length) {
     scroll.append(h(doc, 'p', 'empty', t(view.flagTab === 'recent' ? 'marks.noRecent' : 'marks.noPlayers')));
     return;
   }
-  // When each player was last looked at in the galaxy: the newest reading among their positions.
-  const checked = new Map<number, number>();
-  for (const seen of Object.values(positions)) if (seen.player && seen.at > (checked.get(seen.player) ?? 0)) checked.set(seen.player, seen.at);
+  side.append(roundBar(o, view.flagTab, readRound(o.store), list));
+  if (view.flagTab !== 'recent') {
+    const bar = h(doc, 'div', 'sort');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', t('marks.sort'));
+    for (const by of SORTS) {
+      const b = h(doc, 'button', '', t(`marks.sort.${by}`));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(view.sort === by));
+      b.addEventListener('click', () => go({ sort: by }));
+      bar.append(b);
+    }
+    side.append(bar);
+  }
   const now = Date.now();
   const statuses = o.store.get<SeenStatuses>(PLAYER_STATUS_KEY, {});
   const wrap = h(doc, 'div', 'ps');
-  list.forEach((p, i) => {
-    const row = h(doc, 'div', 'row');
+  const cols = h(doc, 'div', 'cols');
+  cols.append(h(doc, 'span', '', t('marks.col.player')), h(doc, 'span', 'cell-r', `≈ ${t('galaxy.score.fleet')}`), h(doc, 'span', 'cell-r', t('marks.col.planet')), h(doc, 'span', 'cell-r', t('marks.col.seen')), h(doc, 'span'));
+  wrap.append(cols);
+  list.forEach((p) => {
+    const status = statusOf(p.id, statuses, uni);
+    const row = h(doc, 'div', `row${isAway(status.names) ? ' away' : ''}${here && p.planets.some((l) => l.coords.startsWith(`${here}:`)) ? ' active' : ''}`);
     const name = h(doc, 'button', 'pname', p.name || `#${p.id}`);
     name.type = 'button';
     name.title = t('marks.openSheet');
     name.addEventListener('click', () => go({ player: p.id }));
-    const rank = rankOf(p.id);
     const who = h(doc, 'span', 'who2');
     // The name in the status colour, the letters after it: the galaxy's reading or the public list's, the newest.
-    const status = statusOf(p.id, statuses, uni);
     const top = STATUS_ORDER.find((st) => status.names.includes(st));
     const line1 = h(doc, 'span', 'pline');
     if (top) name.classList.add(`st-${top}`);
     line1.append(name);
     const tag = statusTag(o, status);
     if (tag) line1.append(tag);
+    // The rank only where it was asked for: the list is about who can be hit.
+    if (view.sort === 'rank' && view.flagTab !== 'recent' && p.rank) line1.append(h(doc, 'span', 'rank', `#${p.rank.toLocaleString(locale)}`));
     who.append(line1);
     const note = marks.players[String(p.id)]?.note;
     if (note) {
@@ -583,17 +845,14 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
       line.title = note;
       who.append(line);
     }
-    const at = checked.get(p.id);
-    const age = ageCell(doc, t, at ? ({ at } as Seen) : null, now, locale);
-    age.title = at ? t('marks.lastCheck', { time: new Date(at).toLocaleString(locale) }) : t('marks.neverChecked');
+    const age = ageCell(doc, t, p.checked ? ({ at: p.checked } as Seen) : null, now, locale);
+    age.title = p.checked ? t('marks.lastCheck', { time: new Date(p.checked).toLocaleString(locale) }) : t('marks.neverChecked');
     // Fleet points without the defences, from the score tables (the card's same estimate): who has ships out there.
-    const fleet = fleetOf(tables, p.id);
-    const badge = h(doc, 'span', fleet === null ? '' : 'fleet');
-    if (fleet !== null) {
-      badge.title = t('marks.fleetBadge', { n: fleet.toLocaleString(locale) });
-      badge.append(icon(doc, 'fleet', 11), doc.createTextNode(formatUnits(fleet, locale)));
-    }
-    row.append(h(doc, 'span', 'idx', String(i + 1)), who, badge, h(doc, 'span', 'rank', rank ? `#${rank.toLocaleString(locale)}` : ''), age, flagButton(picker, p.id, p.name));
+    const fleet = h(doc, 'span', `cell-r${p.fleet ? ' has' : ''}`, p.fleet === null ? '—' : formatUnits(p.fleet, locale));
+    if (p.fleet !== null) fleet.title = t('marks.fleetBadge', { n: p.fleet.toLocaleString(locale) });
+    const planets = h(doc, 'span', 'cell-r', p.planets.length ? `${p.planets.length}${p.read ? '' : '+'}` : '—');
+    planets.title = p.read ? t('marks.planets', { n: p.planets.length, moons: p.planets.filter((l) => l.moon).length }) : t('marks.planetsUnread');
+    row.append(who, fleet, planets, age, flagButton(picker, p.id, p.name));
     wrap.append(row);
   });
   scroll.append(wrap);
@@ -633,6 +892,34 @@ function ageCell(doc: Document, t: T, seen: Seen | null, now: number, locale: st
   const el = h(doc, 'span', `age ${ms < HOUR ? 'fresh' : ms < 3 * 86_400_000 ? 'warm' : 'old'}`, t('marks.ago', { n, u: t(`marks.unit.${unit}`) }));
   el.title = `${new Date(seen.at).toLocaleString(locale)}${seen.ptre ? ' · PTRE' : seen.ostats ? ' · OStats' : ''}`;
   return el;
+}
+
+/** Debris on a position: quiet, lit with an arrow when it is not what the look before this one showed. */
+function debrisCell({ doc, t, locale }: SideOptions, seen: Seen | null): HTMLElement {
+  const debris = seen?.debris ?? 0;
+  const was = seen?.was;
+  const cell = h(doc, 'span', `cell-r debris${debris ? ' has' : ''}${was ? ` changed${debris < was.debris ? ' down' : ''}` : ''}`);
+  if (was) {
+    cell.append(icon(doc, 'up', 10));
+    cell.title = t('marks.debrisWas', { n: was.debris.toLocaleString(locale), now: debris.toLocaleString(locale), time: new Date(was.at).toLocaleString(locale) });
+  } else if (seen) cell.title = t('marks.debrisSame', { now: debris.toLocaleString(locale) });
+  cell.append(doc.createTextNode(seen ? formatUnits(debris, locale) : '—'));
+  return cell;
+}
+
+/** The fleet of the newest reports on a planet and its moon (the bigger of the two), in points, with that report's age. */
+function spiedCell({ doc, t, locale }: SideOptions, planet: SpyEntry | undefined, moon: SpyEntry | undefined, now: number): HTMLElement {
+  const both = [planet, moon].filter((e): e is SpyEntry => !!e);
+  const top = both.sort((a, b) => b.fleetValue - a.fleetValue)[0];
+  if (!top) return h(doc, 'span', 'cell-r', '·');
+  const cell = h(doc, 'span', 'cell-r spied');
+  // The report gives resources; points, as the player's fleet above, are a thousandth of them.
+  cell.append(h(doc, 'span', '', top.fleetValue < 0 ? '?' : formatUnits(Math.round(top.fleetValue / 1000), locale)), ageCell(doc, t, { at: top.at } as Seen, now, locale));
+  cell.title = both.map((e) => t(e.moon ? 'marks.spiedMoon' : 'marks.spiedPlanet', {
+    fleet: e.fleetValue < 0 ? '?' : Math.round(e.fleetValue / 1000).toLocaleString(locale),
+    res: formatUnits(e.res.metal + e.res.crystal + e.res.deuterium, locale), time: new Date(e.at).toLocaleString(locale),
+  })).join('\n');
+  return cell;
 }
 
 function coordsButton(doc: Document, t: T, coords: string, fresh = false, recheck = false): HTMLButtonElement {
@@ -703,7 +990,7 @@ function osyncLine(o: SideOptions, id: number): HTMLElement | null {
   return line;
 }
 
-function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, title: HTMLElement, id: number, marks: Marks, positions: Positions, picker: Picker, here: string | null): void {
+function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, title: HTMLElement, id: number, marks: Marks, positions: Positions, picker: Picker, here: string | null): HTMLElement[] {
   const { doc, store, t, locale } = o;
   const known = marks.players[String(id)]?.name || marks.recent.find((r) => r.id === id)?.name || '';
   const data = sheetData.get(id);
@@ -753,12 +1040,33 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
         }
         refreshSide();
       });
-    return;
+    return [];
   }
 
+  const now = Date.now();
+  // Military split into fleet and defences, from the other scores (engines/military): an estimate, no rank.
+  const split = data ? splitMilitary(pts) : null;
+  const spies = latestSpies(store.get<SpyBoard>(SPY_BOARD_KEY, {}), id, now);
+  const sure = store.get<number>(POSITIONS_SURE_KEY, 0);
+  const lines = data ? planetsOf(id, data, positions, sure) : [];
+  const sum = h(doc, 'div', 'sum');
+  const fact = (ico: IconName, label: string, value: HTMLElement, tip = '') => {
+    const cell = h(doc, 'div');
+    const k = h(doc, 'span', 'k');
+    k.append(icon(doc, ico, 12), doc.createTextNode(label));
+    if (tip) cell.title = tip;
+    cell.append(k, value);
+    sum.append(cell);
+  };
+  const newest = (at: number) => ageCell(doc, t, at ? ({ at } as Seen) : null, now, locale);
+  for (const key of ['fleet', 'defence'] as const) fact(key === 'fleet' ? 'fleet' : 'shield', t(`galaxy.score.${key}`), h(doc, 'b', '', split ? `≈ ${formatUnits(split[key], locale)}` : '—'), t('galaxy.splitHint'));
+  fact('eye', t('marks.spied'), newest([...spies.values()].reduce((at, e) => Math.max(at, e.at), 0)), t('marks.spiedHint'));
+  fact('clock', t('marks.col.seen'), newest(lines.reduce((at, l) => Math.max(at, l.seen?.at ?? 0), 0)), t('marks.seenHint'));
+  side.append(sum);
+
   const scores = h(doc, 'div', 'scores');
-  const score = (ico: IconName, color: string, label: string, value: string, rankText: string, cls = '') => {
-    const cell = h(doc, 'div', `score${cls ? ` ${cls}` : ''}`);
+  const score = (ico: IconName, color: string, label: string, value: string, rankText: string) => {
+    const cell = h(doc, 'div', 'score');
     const k = h(doc, 'span', 'k');
     const ic = icon(doc, ico, 12);
     ic.style.color = color;
@@ -776,14 +1084,16 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     if (seenAt) cell.title = t('marks.fromHighscore', { time: new Date(seenAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) });
   }
   score('fleet', SCORE_COLORS.ships, t('marks.ships'), data?.ships ? data.ships.toLocaleString(locale) : '—', '');
-  // Military split into fleet and defences, from the other scores (engines/military): an estimate, no rank.
-  const split = data ? splitMilitary(pts) : null;
-  if (split) {
-    for (const [key, ico, value] of [['fleet', 'fleet', split.fleet], ['defence', 'shield', split.defence]] as const) {
-      score(ico, SCORE_COLORS.military, t(`galaxy.score.${key}`), formatUnits(value, locale), t('marks.estimate'), 'half').title = t('galaxy.splitHint');
-    }
-  }
-  side.append(scores);
+  // Points and ranks fold under one line, below the planets: they say who the player is, not whether to attack.
+  const fold = h(doc, 'details', 'fold');
+  fold.open = readView(o).points;
+  const foldHead = h(doc, 'summary');
+  foldHead.append(icon(doc, 'chevron', 13), h(doc, 'span', '', t('marks.points')), h(doc, 'i', '', pts.total ? `${formatUnits(pts.total.points, locale)} · #${pts.total.rank.toLocaleString(locale)}` : '—'));
+  fold.append(foldHead, scores);
+  fold.addEventListener('toggle', () => {
+    // The browser says «toggle» for one drawn open as well: nothing to write then.
+    if (fold.open !== readView(o).points) store.set(VIEW_KEY, { ...store.get<Partial<View>>(VIEW_KEY, {}), points: fold.open });
+  });
 
   const actions = h(doc, 'div', 'actions');
   const link = (ico: IconName, label: string, href: string, newTab = false) => {
@@ -832,8 +1142,6 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     });
     actions.append(b);
   }
-  side.append(actions);
-
   // A note of the player's own on this one: kept with the flag, so it needs one.
   const flagged = marks.players[String(id)];
   const noteBox = h(doc, 'label', `note${flagged ? '' : ' off'}`);
@@ -850,24 +1158,21 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     area.addEventListener('change', () => store.set(MARKS_KEY, notePlayer(readMarks(store), id, area.value)));
     noteBox.append(area);
   } else noteBox.append(h(doc, 'span', '', t('marks.noteNeedsFlag')));
-  side.append(noteBox);
+  // Under the planets, always in reach.
+  const under = [fold, noteBox, actions];
 
   if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
   if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
 
   if (!data) {
     scroll.append(h(doc, 'p', 'empty err', t('galaxy.apiError')));
-    return;
+    return under;
   }
-  const sure = store.get<number>(POSITIONS_SURE_KEY, 0);
-  const lines = planetsOf(id, data, positions, sure);
   // The home planet is the first one the player ever had: the lowest id in the API's list.
   const first = (data.planets ?? []).reduce<{ id: number; coords: string } | null>((lo, p) => (p.id > 0 && (!lo || p.id < lo.id) ? p : lo), null);
-  const big = store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS);
-  const now = Date.now();
   const wrap = h(doc, 'div', 'pl');
   const cols = h(doc, 'div', 'cols');
-  cols.append(h(doc, 'span', ''), h(doc, 'span', '', t('marks.col.coords')), h(doc, 'span', '', t('marks.col.name')), h(doc, 'span', 'cell-r', t('marks.col.debris')), h(doc, 'span', 'cell-r', t('marks.col.planet')), h(doc, 'span', 'cell-r', t('marks.col.moon')), h(doc, 'span', 'cell-r', t('marks.col.seen')));
+  cols.append(h(doc, 'span', '', t('marks.col.coords')), h(doc, 'span', 'cell-r', t('marks.col.debris')), h(doc, 'span', 'cell-r', t('galaxy.score.fleet')), h(doc, 'span', 'cell-r', t('marks.col.planet')), h(doc, 'span', 'cell-r', t('marks.col.moon')), h(doc, 'span', 'cell-r', t('marks.col.seen')));
   wrap.append(cols);
   let lastSystem = '';
   lines.forEach((p, i) => {
@@ -875,7 +1180,6 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     const isHome = first?.coords === p.coords;
     const row = h(doc, 'div', `row${i > 0 && system !== lastSystem ? ' gap' : ''}${system === here ? ' active' : ''}${isHome ? ' is-home' : ''}`);
     lastSystem = system;
-    const debris = p.seen?.debris ?? 0;
     const where = h(doc, 'span', 'where');
     where.append(coordsButton(doc, t, p.coords, p.fresh, p.recheck));
     if (isHome) {
@@ -887,13 +1191,11 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
       mark.append(tip);
       where.append(mark);
     }
-    const pn = h(doc, 'span', 'pn', p.name);
-    pn.title = isHome ? `${p.name} · ${t('marks.home')}` : p.name;
+    where.title = isHome ? `${p.name} · ${t('marks.home')}` : p.name;
     row.append(
-      h(doc, 'span', 'idx', String(i + 1)),
       where,
-      pn,
-      h(doc, 'span', `cell-r${debris ? ' has' : ''}${debris >= big ? ' big' : ''}`, p.seen ? formatUnits(debris, locale) : '—'),
+      debrisCell(o, p.seen),
+      spiedCell(o, spies.get(spyKey(p.coords, false)), spies.get(spyKey(p.coords, true)), now),
       activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
       p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : h(doc, 'span', ''),
       ageCell(doc, t, p.seen, now, locale),
@@ -950,6 +1252,7 @@ function playerSheet(o: SideOptions, side: HTMLElement, scroll: HTMLElement, tit
     }
     scroll.append(box);
   }
+  return under;
 }
 
 /**

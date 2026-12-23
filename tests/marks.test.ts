@@ -185,7 +185,7 @@ describe('public API readers', () => {
 });
 
 describe('targets side bar', () => {
-  it('lists the flagged players by rank, with their status, ranks for all from one public file', async () => {
+  it('lists the flagged players, by rank when asked, with their status, ranks for all from one public file', async () => {
     expect(parseHighscoreXml('<?xml version="1.0"?><highscore category="1" type="0" timestamp="1"><player position="2" id="7" score="900"/><player position="18" id="5" score="20"/></highscore>', 4)).toEqual({ at: 4, ranks: { 7: [2, 900], 5: [18, 20] } });
     const store = new Store(new MemoryStore(), 'rk');
     let m = flagPlayer(EMPTY_MARKS, 5, 'Abubu', 'danger', 1);
@@ -203,6 +203,9 @@ describe('targets side bar', () => {
     openSide({ doc: document, store, guard, t, locale: 'it' }, { flagTab: 'danger', player: null });
     const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
     expect([...root().querySelectorAll('.ps .pname')].map((n) => n.textContent)).toEqual(['Zed', 'Mid', 'Abubu']);
+    // The rank shows only in the list sorted by it.
+    expect(root().querySelector('.ps .rank')).toBeNull();
+    [...root().querySelectorAll<HTMLButtonElement>('.sort button')].find((b) => b.textContent === 'Classifica')!.click();
     expect([...root().querySelectorAll('.ps .rank')].map((n) => n.textContent)).toEqual(['#2', '#9', '#18']);
     expect([...root().querySelectorAll('.ps .age')].map((n) => n.textContent)).toEqual(['2h', '—', '—']);
     // The ranks file is fresh: only players.xml is asked; then Zed shows on vacation.
@@ -319,7 +322,7 @@ describe('next coordinates for M', () => {
 });
 
 describe('player sheet scores', () => {
-  it('fleet and defences under the six scores, worked out from the military one', async () => {
+  it('fleet and defences first, worked out from the military one, the scores folded under the planets', async () => {
     resetSideCache();
     const store = new Store(new MemoryStore(), 'split');
     const xml = '<?xml version="1.0"?><playerData id="6" name="Ars" timestamp="1"><positions>'
@@ -329,10 +332,12 @@ describe('player sheet scores', () => {
     document.body.innerHTML = '';
     openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 6 });
     const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
-    await vi.waitFor(() => expect(root().querySelectorAll('.scores .score.half')).toHaveLength(2));
-    const half = [...root().querySelectorAll('.scores .score.half')].map((c) => [c.querySelector('.k')!.textContent, c.querySelector('b')!.textContent]);
+    await vi.waitFor(() => expect(root().querySelectorAll('.sum > div')).toHaveLength(4));
+    expect(root().querySelector<HTMLDetailsElement>('details.fold')!.open).toBe(false);
+    expect(root().querySelectorAll('details.fold .score')).toHaveLength(6);
+    const half = [...root().querySelectorAll('.sum > div')].slice(0, 2).map((c) => [c.querySelector('.k')!.textContent, c.querySelector('b')!.textContent]);
     // 600k + 300k + 150k + 0 − 1M = 50k in defences, 100k fleet.
-    expect(half).toEqual([['Flotta', '100k'], ['Difese', '50,0k']]);
+    expect(half).toEqual([['Flotta', '≈ 100k'], ['Difese', '≈ 50,0k']]);
     closeSide(document, store);
   });
 });
@@ -378,5 +383,77 @@ describe('PTRE on the player sheet', () => {
     openSide({ doc: document, store, guard, t, locale: 'it', ptre }, { player: 8 });
     expect(button()).toBeUndefined();
     closeSide(document, store);
+  });
+});
+
+describe('the round of the whole list, in the side bar', () => {
+  const card = (id: number, coords: string[]) => ({ id, name: `P${id}`, at: Date.now(), scores: {}, ships: null, planets: coords.map((c, i) => ({ id: i + 1, name: 'x', coords: c, moon: null })) });
+  const setup = () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'round');
+    store.set(MARKS_KEY, [5, 6, 7].reduce((m, id) => flagPlayer(m, id, `P${id}`, 'target', 1), EMPTY_MARKS));
+    store.set('galaxy.players', { 5: card(5, ['1:200:4', '1:300:4']), 6: card(6, ['1:100:4', '1:200:9']), 7: card(7, ['1:50:4']) });
+    store.set('player.status', { 7: { s: ['vacation'], at: Date.now() } });
+    document.body.innerHTML = '<input id="galaxy_input" value="1"><input id="system_input" value="1"><div id="galaxyContent"></div>';
+    const loads: number[] = [];
+    Object.defineProperty(window, 'loadContentNew', { configurable: true, value: (_g: number, s: number) => void loads.push(s) });
+    const fetchImpl = vi.fn(async (_u: string, _i?: RequestInit) => new Response('', { status: 404 }));
+    const o = { doc: document, store, guard: new NetworkGuard(fetchImpl, 'http://localhost:3000'), t, locale: 'it' };
+    openSide(o, { flagTab: 'target', player: null });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    return { store, loads, o, root, fetchImpl, count: () => root().querySelector('.round .count')?.textContent };
+  };
+
+  it('M goes player by player, one system per press, skips who is away, then begins again', async () => {
+    const { loads, root, count, fetchImpl } = setup();
+    expect(nextInSide(document, 1)).toBe(false);
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    expect(count()).toBe('0 / 3');
+    await new Promise((r) => setTimeout(r, 20));
+    const asked = fetchImpl.mock.calls.length;
+    for (let i = 0; i < 4; i++) {
+      nextInSide(document, 1000 + i * 10);
+      nextInSide(document, 1001 + i * 10); // pressed again while it loads: let go
+      galaxyDrawn();
+    }
+    // 1:200 holds two targets: once. P7 is on vacation: left out. Then from the start.
+    expect(loads).toEqual([200, 300, 100, 200]);
+    expect(count()).toBe('2 / 3');
+    expect(root().querySelector('.ps .row.active .pname')?.textContent).toBe('P5');
+    expect(fetchImpl.mock.calls.length).toBe(asked);
+  });
+
+  it('goes on from where it was on another page, and on a player\'s sheet; off, M is the sheet\'s own again', async () => {
+    const { loads, root, o, count, store } = setup();
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    nextInSide(document, 1000);
+    galaxyDrawn();
+    document.body.innerHTML = '<input id="galaxy_input" value="1"><input id="system_input" value="1"><div id="galaxyContent"></div>';
+    restoreSide(o);
+    expect(count()).toBe('1 / 3');
+    openSide(o, { player: 7 });
+    expect(count()).toBe('1 / 3');
+    nextInSide(document, 9000);
+    galaxyDrawn();
+    expect(loads).toEqual([200, 300]);
+    await vi.waitFor(() => expect(root().querySelector('.pl .row')).not.toBeNull());
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    expect(root().querySelector('.round')).toBeNull();
+    expect(store.get<{ on: boolean }>('marks.round', { on: true }).on).toBe(false);
+    nextInSide(document, 20_000);
+    expect(loads).toEqual([200, 300, 50]);
+    closeSide(document, o.store);
+  });
+
+  it('the settings: who is away comes back in, a time leaves out what was just read', () => {
+    const { root, count } = setup();
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    root().querySelector<HTMLButtonElement>('.round .where2 button')!.click();
+    root().querySelector<HTMLInputElement>('.round .opts input')!.click();
+    expect(count()).toBe('0 / 4');
+    const select = root().querySelector<HTMLSelectElement>('.round .opts select')!;
+    select.value = '60';
+    select.dispatchEvent(new Event('change'));
+    expect(root().querySelector<HTMLSelectElement>('.round .opts select')!.value).toBe('60');
   });
 });

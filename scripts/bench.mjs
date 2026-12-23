@@ -275,6 +275,14 @@ async function replay({ script, device, theme, light, still = false, verdana = f
       state = { at: rec.at, local, session: rec.session, gm };
       await inject();
     },
+    /** Writes made-up data over what the recording holds: `make(at, n)` → the account's keys. */
+    async fill(make, n) {
+      const prefix = Object.keys(state.gm).find((k) => k.endsWith(':marks')).replace(/marks$/, '');
+      const own = /name="ogame-player-id" content="(\d+)"/.exec(await readFile(join(DIR, 'files', exact.get(`GET${rec.url}`).file), 'utf8'))[1];
+      const base = prefix.replace(/\d+:$/, `${own}:`);
+      for (const [k, v] of Object.entries(make(state.at, n))) state.gm[base + k] = JSON.stringify(v);
+      await inject();
+    },
     /** What the warm-up page stored for the first time is there for the next ones, as for a player going from page to page. */
     async keepNew() {
       const now = JSON.parse(await this.eval('JSON.stringify([[...(__bench.gm ?? [])], { ...sessionStorage }])'));
@@ -484,6 +492,75 @@ function inspectNews() {
   return { news: news.length, faults, unlike, heights: [...document.querySelectorAll('#fut-news .msg')].map((m) => Math.round(m.getBoundingClientRect().height) || 0) };
 }
 
+/** Made-up targets, the widest and the emptiest of everything. */
+function targetsData(at, n) {
+  const names = ['Capitano Lunghissimo', 'WWWWWWWWWWWWWWWWWWWW', 'Zed', 'Señor Müller-Łódź', 'Ii'];
+  const H = 3_600_000;
+  const players = {};
+  const cards = {};
+  const positions = {};
+  const spies = {};
+  const ranks = Object.fromEntries(['total', 'economy', 'research', 'military', 'lifeform'].map((k) => [k, { at, ranks: {} }]));
+  const status = {};
+  for (let i = 0; i < n; i++) {
+    const id = 900_000 + i;
+    players[id] = { flag: 'target', name: names[i % 5], at, ...(i % 3 === 0 ? { note: 'Esce sempre con la flotta dopo le ventidue, occhio alla luna di 4:499:15' } : {}) };
+    const size = i === 0 ? 18 : i % 7;
+    const planets = Array.from({ length: size }, (_, p) => ({ id: p + 1, name: 'Avamposto lontanissimo', coords: `${1 + (p % 9)}:${490 - p}:${1 + ((p + i) % 15)}`, moon: p % 2 ? null : { id: p, name: 'm', size: 8000 } }));
+    if (i % 6 !== 5) cards[id] = { id, name: names[i % 5], at, updated: at - 9 * H, planetsSince: at - 900 * H, scores: { total: { points: 88_888_888_888, rank: 1888 + i }, economy: { points: 44_444_444_444, rank: 2888 }, research: { points: 22_222_222_222, rank: 3888 }, military: { points: 33_333_333_333, rank: 1088 }, lifeform: { points: 0, rank: 2000 } }, ships: 888_888_888, planets };
+    planets.forEach((p, k) => {
+      if (k % 5 === 4) return;
+      positions[p.coords] = { player: id, name: p.name, moon: !!p.moon, debris: [888_888_888, 0, 88_800, 5][k % 4], act: [k % 3 ? 59 : '*', 45], at: at - [0.1, 7, 60, 2000][k % 4] * H, ...(k % 3 ? {} : { was: { debris: k % 2 ? 999_999_999 : 12, at: at - 90 * H } }) };
+      if (k % 2 === 0) spies[`s${id}.${k}`] = { key: p.coords, id: `s${id}.${k}`, at: at - (k + 0.3) * 3 * H, coords: p.coords, moon: k % 4 === 0, playerId: id, playerName: 'x', statuses: [], activity: 60, res: { metal: 1e9, crystal: 1e9, deuterium: 1e9 }, loot: 0.5, fleetValue: [888_888_000_000, 0, -1][(k / 2) % 3], defValue: 0 };
+    });
+    if (i % 4 === 1) status[id] = { s: [['vacation', 'longinactive'], ['banned'], ['inactive']][(i >> 2) % 3], at };
+    ranks.total.ranks[id] = [1888 + i, 88_888_888_888]; ranks.economy.ranks[id] = [1, 44_444_444_444]; ranks.research.ranks[id] = [1, 22_222_222_222]; ranks.military.ranks[id] = [1, 33_333_333_333 + (n - i) * 1e6]; ranks.lifeform.ranks[id] = [1, 0];
+  }
+  return {
+    marks: { players, recent: [], lastFlag: 'target' }, 'marks.view': { open: true, flagTab: 'target', player: null }, 'marks.round': null, 'galaxy.players': cards, positions, 'spy.board': spies, 'player.status': status, 'positions.sure': 1,
+    'universe.ranks': ranks.total, ...Object.fromEntries(['economy', 'research', 'military', 'lifeform'].map((k) => [`universe.ranks.${k}`, ranks[k]])),
+  };
+}
+
+/** In the page: brings the bar to one view, then looks for anything cut, overlapping, sideways or out of reach. */
+async function inspectTargets(view) {
+  const root = () => document.getElementById('fut-side').shadowRoot;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t0 = performance.now();
+  if (view === 'round') root().querySelector('.round .sw').click();
+  if (view === 'options') root().querySelector('.round .where2 button').click();
+  if (view === 'rank') { root().querySelector('.round .where2 button').click(); [...root().querySelectorAll('.sort button')].at(-1).click(); }
+  if (view === 'sheet') root().querySelector('.ps .pname').click();
+  const ms = Math.round(performance.now() - t0);
+  if (view === 'sheet') for (let i = 0; i < 40 && !root().querySelector('.pl .row'); i++) await wait(50);
+  if (view === 'points') { root().querySelector('.fold summary').click(); await wait(80); }
+  const side = root().querySelector('.side');
+  const box = side.getBoundingClientRect();
+  const scroll = root().querySelector('.scroll').getBoundingClientRect();
+  const faults = [];
+  const label = (x) => `${x.className || x.tagName} «${(x.textContent || '').slice(0, 26)}»`;
+  if (side.scrollWidth > side.clientWidth + 1 || root().querySelector('.scroll').scrollWidth > root().querySelector('.scroll').clientWidth + 1) faults.push('scrolls sideways');
+  const px = root().querySelector('.scroll').clientHeight;
+  if (px < 120) faults.push(`only ${px} px left for the list`);
+  const touch = document.getElementById('fut-touchbar')?.getBoundingClientRect();
+  if (touch?.height && box.bottom > touch.top + 1) faults.push('under the touch bar');
+  // A name, a note and the round's line may end with «…» (their title has it whole); nothing else may.
+  const may = '.pname, .pnote, .where2 span, .pn, .title .name';
+  for (const x of side.querySelectorAll('button, a, .cell-r, .age, .act, .coords, .chip, .sum b, .sum .k, .score b, .score .k, .count, .cols span, .round label span, .sort button, .foot span, .fold summary *, .actions span')) {
+    const y = x.getBoundingClientRect();
+    const st = getComputedStyle(x);
+    if (!y.width || st.visibility === 'hidden') continue;
+    if (y.left < box.left - 0.5 || y.right > box.right + 0.5) faults.push(`out of the bar: ${label(x)}`);
+    if (!x.matches(may) && st.display !== 'inline' && x.scrollWidth > x.clientWidth + 1) faults.push(`cut: ${label(x)} ${x.scrollWidth}>${x.clientWidth}`);
+  }
+  for (const row of side.querySelectorAll('.row, .cols, .round .line, .sum')) {
+    const kids = [...row.children].map((x) => [x, x.getBoundingClientRect()]).filter(([, y]) => y.width);
+    kids.forEach(([x, y], i) => { if (i && y.left < kids[i - 1][1].right - 0.5 && y.top < kids[i - 1][1].bottom) faults.push(`over its neighbour: ${label(x)}`); });
+  }
+  const rows = [...side.querySelectorAll('.ps .row, .pl:not(.gone) .row')].filter((x) => { const y = x.getBoundingClientRect(); return y.top >= scroll.top - 1 && y.bottom <= scroll.bottom + 1; }).length;
+  return { faults: [...new Set(faults)], rows, ms };
+}
+
 const pagesArg = opt('--pages', null)?.split(',');
 const device = opt('--device', null);
 const o = { script: opt('--script', join(ROOT, 'dist', 'future.user.js')), theme: opt('--theme', null), light: has('--light') };
@@ -640,7 +717,46 @@ if (cmd === 'run') {
   console.log(`${seen} news measured, ${found.length} faults`);
   for (const f of found.slice(0, 40)) console.log(f);
   process.exitCode = found.length || !seen ? 1 : 0;
+} else if (cmd === 'targets') {
+  // The targets bar with made-up players: 1, 5 and 100 of them, the longest names, every list and the sheet.
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  const found = [];
+  let views = 0;
+  // Four browsers at a time.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const { theme, d } = j;
+      const b = await replay({ ...o, light: true, theme, device: d, still: true });
+      try {
+        for (const lg of lang ? [lang] : LANGS) {
+          for (const many of [1, 5, 100]) {
+            await b.open('galaxy', (html) => html.replace(/(<meta name="ogame-(?:ui-)?language" content=")\w+/g, `$1${lg}`));
+            await b.fill(targetsData, many);
+            await b.load(many === 100 ? 900 : 700);
+            for (const view of ['list', 'round', 'options', 'rank', 'sheet', 'points']) {
+              const got = await b.eval(`(${inspectTargets})(${JSON.stringify(view)})`);
+              await sleep(60);
+              views++;
+              for (const f of got.faults) found.push(`${d} ${lg} ${theme} ${many} ${view}: ${f}`);
+              if (lg === 'it' && theme === 'plancia' && many === 100) console.log(`${d} ${view}: ${got.rows} rows in sight, drawn in ${got.ms} ms`);
+              if ((lg === 'it' && many === 5 && ['round', 'sheet'].includes(view)) || (theme === 'plancia' && many === 100)) {
+                const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
+                await writeFile(join(dir, `${view}-${many}-${d}-${lg}-${theme}.png`), Buffer.from(data, 'base64'));
+              }
+            }
+          }
+        }
+      } finally {
+        await b.close();
+      }
+    }
+  }));
+  console.log(`${views} views measured, ${found.length} faults`);
+  for (const f of found.slice(0, 40)) console.log(f);
+  process.exitCode = found.length || !views ? 1 : 0;
 } else {
-  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir>  (see the top of the file)');
+  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir> | targets <dir>  (see the top of the file)');
   process.exit(2);
 }
