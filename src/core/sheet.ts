@@ -118,6 +118,8 @@ export const GAME_MISSION_TONES: Record<number, string> = {
 /** The three kinds of change in the inbox's «Future» tab (modules/news): green what is new, blue what got better,
  * violet what was fixed (orange would read as a warning). */
 export const NEWS_TONES = { new: STATE_COLORS.ok, better: MISSION_TONES.expedition, fix: MISSION_TONES.fleetsave };
+/** The game's own look of a message still to read (its `.msg_new`): ground and mark. */
+export const GAME_UNREAD = { ground: '#22313b', mark: '#23d2b7' };
 /** `--tone` for each kind, on the elements `sel(kind)` picks. */
 export const toneRules = (sel: (kind: keyof typeof MISSION_TONES) => string): string =>
   (Object.keys(MISSION_TONES) as (keyof typeof MISSION_TONES)[]).map((k) => `${sel(k)} { --tone: ${MISSION_TONES[k]}; }`).join('\n');

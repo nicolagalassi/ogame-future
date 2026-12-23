@@ -10,6 +10,7 @@
 //                                                 pays all, some or no waves, each order, language, theme and device: measured
 //                                                 (nothing cut, overlapping or out of the card, value always in one place)
 //     --lang it|en|fr|de   --shots-only  (cards) one language; the screenshots without the measure
+//   node scripts/bench.mjs news <dir>             the inbox's «Future» tab against the game's messages: every theme and language, measured and shot
 //     --script <file>   userscript to run (default dist/future.user.js), «none» = the game alone
 //     --pages a,b       --device pc|phone   --n 10   --theme <id>   --light (the account's own data, not enlarged)
 //     --idle <s>        instead of the load: Future's work in <s> seconds on the page at rest
@@ -440,6 +441,49 @@ function inspect() {
 // ─── main ────────────────────────────────────────────────────────────────────────────────────────
 
 const cmd = args.shift();
+/** In the page: opens Future's news and holds one, already read, against a message of the game. */
+function inspectNews() {
+  const style = (x, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(x)[k]]));
+  const parts = [['', ['backgroundColor', 'boxShadow', 'marginBottom', 'borderRadius']], ['.msgTitle', ['color', 'fontSize', 'fontWeight', 'fontFamily']], ['.msgDate', ['fontSize', 'color']]];
+  // A plain message in the game's own list: what no module of Future has dressed.
+  const plain = document.createElement('div');
+  plain.className = 'msg';
+  plain.innerHTML = '<div class="msgHead"><div class="msgHeadItem"><div class="msgTitle">x</div></div><div class="msgHeadItem"><div class="msgDate">x</div></div></div>';
+  document.querySelector('#messages .messagesHolder').append(plain);
+  const read = (m) => parts.map(([q, keys]) => [q, style(q ? m.querySelector(q) : m, keys)]);
+  const game = read(plain);
+  plain.remove();
+  const tab = document.querySelector('.fut-newstab');
+  tab.click();
+  const box = document.getElementById('fut-news');
+  const news = [...box.querySelectorAll('.msg')];
+  document.querySelector('#messagescomponent').scrollIntoView();
+  const faults = [];
+  const r = box.getBoundingClientRect();
+  if (box.scrollWidth > box.clientWidth + 1) faults.push('scrolls sideways');
+  for (const x of box.querySelectorAll('.top > *, .msg, .msgTitle, .msgDate, .now, li, li b, .stamp')) {
+    const y = x.getBoundingClientRect();
+    const name = `${x.className || x.tagName} «${x.textContent.slice(0, 24)}»`;
+    if (!y.width || !y.height) faults.push(`not drawn: ${name}`);
+    if (y.left < r.left - 0.5 || y.right > r.right + 0.5) faults.push(`out of the box: ${name}`);
+    if (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline') faults.push(`cut: ${name}`);
+  }
+  for (const m of news) {
+    const row = [...m.querySelector('.msgHead').children].map((x) => x.getBoundingClientRect());
+    row.forEach((y, i) => { if (i && (y.left < row[i - 1].right || y.top > row[i - 1].bottom)) faults.push(`head on two lines or overlapping: ${m.querySelector('.msgTitle').textContent}`); });
+    for (const li of m.querySelectorAll('li')) if (li.querySelector('.stamp').getBoundingClientRect().right > li.querySelector('b').getBoundingClientRect().left) faults.push('stamp over the text');
+  }
+  // Opened again, all are read: that is the one to hold against the game's.
+  document.querySelector('.mainTabs .singleTab').dispatchEvent(new Event('click'));
+  box.remove();
+  tab.click();
+  const mine = read(document.querySelector('#fut-news .msg:not(.unread)'));
+  const unlike = mine.flatMap(([q, st], i) => Object.keys(st).filter((k) => st[k] !== game[i][1][k]).map((k) => `${q || 'box'} ${k} ${game[i][1][k]} -> ${st[k]}`));
+  // Shown as at the first visit, two of them still to read.
+  [...document.querySelectorAll('#fut-news .msg')].slice(0, 2).forEach((m) => m.classList.add('unread'));
+  return { news: news.length, faults, unlike, heights: [...document.querySelectorAll('#fut-news .msg')].map((m) => Math.round(m.getBoundingClientRect().height) || 0) };
+}
+
 const pagesArg = opt('--pages', null)?.split(',');
 const device = opt('--device', null);
 const o = { script: opt('--script', join(ROOT, 'dist', 'future.user.js')), theme: opt('--theme', null), light: has('--light') };
@@ -569,7 +613,34 @@ if (cmd === 'run') {
   for (const f of [...new Map(found.map((x) => [x.replace(/^(\S+ \S+ \S+) \S+ \S+ card \S+/, '$1'), x])).values()].slice(0, 40)) console.log(f);
   console.log([...seen.tall].sort().map(([k, v]) => `${k}: ${v}`).join('\n'));
   process.exitCode = found.length ? 1 : 0;
+} else if (cmd === 'news') {
+  // The inbox's «Future» tab beside the game's messages: the same ground, title and date, nothing cut, nothing sideways.
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  const found = [];
+  let seen = 0;
+  await Promise.all(jobs.map(async ({ theme, d }) => {
+    const b = await replay({ ...o, theme, device: d, still: true, verdana: true });
+    try {
+      for (const lg of lang ? [lang] : LANGS) {
+        await b.open('messages', (html) => html.replace(/(<meta name="ogame-(?:ui-)?language" content=")\w+/g, `$1${lg}`));
+        await b.load(1200);
+        const got = await b.eval(`(${inspectNews})()`);
+        seen += got.news;
+        for (const f of got.faults) found.push(`${d} ${lg} ${theme}: ${f}`);
+        if (lg === 'it' && theme === jobs[0].theme) console.log(`${d}: heights ${got.heights.join(' ')}; unlike the game's: ${got.unlike.join(', ') || 'nothing'}`);
+        const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(dir, `news-${d}-${lg}-${theme}.png`), Buffer.from(data, 'base64'));
+      }
+    } finally {
+      await b.close();
+    }
+  }));
+  console.log(`${seen} news measured, ${found.length} faults`);
+  for (const f of found.slice(0, 40)) console.log(f);
+  process.exitCode = found.length || !seen ? 1 : 0;
 } else {
-  console.error('usage: node scripts/bench.mjs record | run | shots <dir>  (see the top of the file)');
+  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir>  (see the top of the file)');
   process.exit(2);
 }

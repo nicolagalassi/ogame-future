@@ -7,11 +7,12 @@
  */
 import logo from '../../assets/logo-mark.png';
 import type { Locale, T } from '../../core/i18n';
-import { NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS } from '../../core/sheet';
+import { GAME_UNREAD, NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { NEWS, newerVersion } from '../../data/news';
 import { DONATE_URL } from '../welcome';
 import { el } from '../../core/dom';
+import { icon } from '../../core/icons';
 
 /** The last version whose news the player opened (one per browser). */
 export const NEWS_SEEN_KEY = 'news.seen';
@@ -19,6 +20,7 @@ const TAB = 'fut-newstab';
 const PANEL = 'fut-news';
 const SITE_URL = 'https://future.ovalue.net/';
 const KINDS = ['new', 'better', 'fix'] as const;
+const STAMPS = { new: 'star', better: 'up', fix: 'check' } as const;
 const toneRules = () => KINDS.map((k) => `--tone-${k}: ${NEWS_TONES[k]};`).join(' ');
 
 export interface NewsDeps {
@@ -43,82 +45,80 @@ const CSS = `
 .${TAB}:active .fut-newsimg { filter: brightness(0.9); }
 .${TAB}:focus-visible { outline: none; }
 .${TAB}:focus-visible .fut-newsimg { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Inside the game's message area, on its background and in its type; the game's own content waits hidden. */
+/* Inside the game's message area; the game's own content waits hidden. Each version wears the game's message classes
+   (ground, title, date), so it follows the game's look. Not «messagesHolder» nor «msg_new»: the game empties the first
+   and counts the second. */
 #messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
-#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules()} padding: 10px 12px 4px; color: var(--txt); font: 12px/1.55 Verdana, Arial, sans-serif; }
-#${PANEL} .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 0 0 12px; border-bottom: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} .head img { width: 36px; height: 36px; mix-blend-mode: lighten; }
-#${PANEL} .head .who { flex: 1 1 200px; }
-#${PANEL} .head b { display: block; color: var(--hi); font-size: 14px; }
-#${PANEL} .head span { color: var(--mute); font-size: 11px; }
-#${PANEL} .head .links { display: flex; gap: 8px; }
-#${PANEL} .head a { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--text); font-size: 11px; text-decoration: none;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-band) 30%, transparent); transition: transform 140ms var(--ease-out), background-color 150ms ease, box-shadow 150ms ease; }
-#${PANEL} .head a.give { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 700; }
-#${PANEL} .head a:active { transform: scale(0.97); }
-#${PANEL} .head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) {
-  #${PANEL} .head a:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-  #${PANEL} .head a.give:hover { background: var(--accent-hi); box-shadow: none; }
-}
-@media (prefers-reduced-motion: reduce) { #${PANEL} .head a, .${TAB} .fut-newsimg { transition: none; } #${PANEL} .head a:active { transform: none; } }
-#${PANEL} .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 10px 0 2px; color: var(--mute); font-size: 11px; }
-#${PANEL} .legend span { display: inline-flex; align-items: center; gap: 6px; }
-#${PANEL} section { padding: 12px 0 4px; }
-#${PANEL} section + section { border-top: 1px solid color-mix(in srgb, var(--on-band) 14%, transparent); }
-#${PANEL} h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--hi); font-size: 13px; font-weight: 700; }
-#${PANEL} h4 .date { color: var(--mute); font-size: 11px; font-weight: 400; }
-#${PANEL} h4 .now { color: var(--accent); font-size: 11px; font-weight: 400; }
+#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules()} padding: 5px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--txt); font: 11px/15px Verdana, Arial, sans-serif; }
+#${PANEL} .top { display: flex; align-items: center; gap: 8px; padding: 3px 6px 8px 8px; color: var(--mute); }
+#${PANEL} .top img { width: 24px; height: 24px; mix-blend-mode: lighten; }
+#${PANEL} .top span { flex: 1; }
+#${PANEL} .top a { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--txt); text-decoration: none; transition: transform 140ms var(--ease-out), background-color 150ms ease; }
+#${PANEL} .top a:active { transform: scale(0.97); }
+#${PANEL} .top a.give { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+#${PANEL} .top a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { #${PANEL} .top a:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--hi); } }
+/* The game's page is drawn scaled down on a phone: room for a finger. */
+@media (pointer: coarse) { #${PANEL} .top a { padding: 11px 14px; border-radius: calc(19px * var(--fut-t-round, 1)); } }
+@media (prefers-reduced-motion: reduce) { #${PANEL} .top a { transition: none; } #${PANEL} .top a:active { transform: none; } }
+#messagescomponent #${PANEL} .msg { margin: 0 0 6px; padding: 8px 10px 9px; border-radius: calc(7px * var(--fut-t-round, 1)); }
+#messagescomponent #${PANEL} .msg:last-child { margin: 0; }
+#messagescomponent #${PANEL} .msg.unread { background: ${GAME_UNREAD.ground}; }
+#messagescomponent #${PANEL} .msgHead { align-items: baseline; gap: 8px; min-height: 0; padding: 0 0 4px 36px; }
+#messagescomponent #${PANEL} .msgHead .msgTitle { flex: none; margin: 0; }
+#messagescomponent #${PANEL} .msgHead .msgDate { margin: 0 0 0 auto; color: var(--mute); white-space: nowrap; }
+#${PANEL} .unread .msgTitle { font-weight: 700; }
+/* Still to read: the turquoise the game gives its new messages. */
+#${PANEL} .unread .msgTitle::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: ${GAME_UNREAD.mark}; }
+#${PANEL} .now { color: var(--accent); }
 #${PANEL} ul { margin: 0; padding: 0; list-style: none; }
-#${PANEL} li { display: grid; grid-template-columns: 84px minmax(0, 72ch); column-gap: 10px; align-items: start; margin: 0 0 8px; }
-/* Each kind its colour, on a chip that reads before the text does. */
-#${PANEL} .kind.new, #${PANEL} .legend .new { --tone: var(--tone-new); }
-#${PANEL} .kind.better, #${PANEL} .legend .better { --tone: var(--tone-better); }
-#${PANEL} .kind.fix, #${PANEL} .legend .fix { --tone: var(--tone-fix); }
-#${PANEL} .kind { justify-self: start; padding: 0 8px; border-radius: calc(9px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--tone) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent); color: color-mix(in srgb, var(--tone) 60%, var(--on-band)); font-size: 10px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+#${PANEL} li { position: relative; min-height: 15px; padding-left: 36px; }
+#${PANEL} li + li { margin-top: 12px; }
+/* A round stamp for each kind of change, and its word in the same colour. */
+#${PANEL} li b { font-weight: 700; color: color-mix(in srgb, var(--tone) 70%, var(--hi)); }
+#${PANEL} .stamp { position: absolute; left: 0; top: -9px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 22%, transparent); color: color-mix(in srgb, var(--tone) 70%, var(--hi)); }
+${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join('\n')}
 `;
 
-function panel(d: NewsDeps): HTMLElement {
+/** `seen`: the last version the player had opened the news for; what came after it is still to read. */
+function panel(d: NewsDeps, seen: string): HTMLElement {
   const { doc, t, locale } = d;
   const box = el(doc, 'div');
   box.id = PANEL;
-  const head = el(doc, 'div', 'head');
+  const top = el(doc, 'div', 'top');
   const img = el(doc, 'img');
   img.src = `data:image/png;base64,${logo}`;
   img.alt = '';
-  const who = el(doc, 'div', 'who');
-  who.append(el(doc, 'b', '', t('news.title')), el(doc, 'span', '', t('news.running', { version: d.version })));
-  const links = el(doc, 'div', 'links');
+  top.append(img, el(doc, 'span', '', t('news.running', { version: d.version })));
   for (const [href, label, cls] of [[DONATE_URL, t('news.donate'), 'give'], [SITE_URL, t('news.site'), '']] as const) {
     const a = el(doc, 'a', cls, label);
     a.href = href;
     a.target = '_blank';
     a.rel = 'noopener';
-    links.append(a);
+    if (cls) a.prepend(icon(doc, 'cup', 14));
+    top.append(a);
   }
-  head.append(img, who, links);
-  // What the colours mean, once, above the list.
-  const legend = el(doc, 'div', 'legend');
-  for (const k of KINDS) {
-    const item = el(doc, 'span');
-    item.append(el(doc, 'span', `kind ${k}`, t(`news.kind.${k}`)), doc.createTextNode(t(`news.kindHint.${k}`)));
-    legend.append(item);
-  }
-  box.append(head, legend);
+  box.append(top);
   for (const entry of NEWS) {
-    const sec = el(doc, 'section');
-    const h = el(doc, 'h4', '', t('news.version', { version: entry.version }));
-    h.append(el(doc, 'span', 'date', new Date(`${entry.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })));
-    if (entry.version === d.version) h.append(el(doc, 'span', 'now', t('news.current')));
+    const unread = !seen || newerVersion(entry.version, seen);
+    // No data-msg-id: neither the game nor Future's inbox takes it for a message.
+    const msg = el(doc, 'div', unread ? 'msg unread' : 'msg');
+    const head = el(doc, 'div', 'msgHead');
+    const title = el(doc, 'div', 'msgTitle', t('news.version', { version: entry.version }));
+    if (unread) title.title = t('news.unseen');
+    head.append(title);
+    if (entry.version === d.version) head.append(el(doc, 'span', 'now', t('news.current')));
+    head.append(el(doc, 'div', 'msgDate', new Date(`${entry.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })));
     const list = el(doc, 'ul');
     for (const [kind, text] of entry.items) {
-      const li = el(doc, 'li');
-      li.append(el(doc, 'span', `kind ${kind}`, t(`news.kind.${kind}`)), el(doc, 'span', '', text[locale]));
+      const li = el(doc, 'li', kind);
+      const stamp = el(doc, 'span', 'stamp');
+      stamp.append(icon(doc, STAMPS[kind], 15));
+      li.append(stamp, el(doc, 'b', '', t(`news.kind.${kind}`)), ` ${text[locale]}`);
       list.append(li);
     }
-    sec.append(h, list);
-    box.append(sec);
+    msg.append(head, list);
+    box.append(msg);
   }
   return box;
 }
@@ -134,7 +134,7 @@ export function mountNewsTab(d: NewsDeps): void {
     doc.head.append(style);
   }
   const latest = NEWS[0]?.version ?? '';
-  const seen = d.shared.get<string>(NEWS_SEEN_KEY, '');
+  const seen = () => d.shared.get<string>(NEWS_SEEN_KEY, '');
   const tab = el(doc, 'div', `singleTab ${TAB}`);
   tab.setAttribute('role', 'button');
   tab.tabIndex = 0;
@@ -145,7 +145,7 @@ export function mountNewsTab(d: NewsDeps): void {
   mark.alt = '';
   pic.append(mark);
   const badge = el(doc, 'div', 'newMessagesCount', '1');
-  badge.style.display = !seen || newerVersion(latest, seen) ? '' : 'none';
+  badge.style.display = !seen() || newerVersion(latest, seen()) ? '' : 'none';
   badge.setAttribute('aria-label', t('news.unseen'));
   tab.append(pic, el(doc, 'div', 'tabLabel', 'Future'), badge);
 
@@ -163,8 +163,8 @@ export function mountNewsTab(d: NewsDeps): void {
     const c = content();
     if (c) {
       c.classList.add(`${PANEL}-on`);
-      c.append(panel(d));
-    } else tabs.after(panel(d));
+      c.append(panel(d, seen()));
+    } else tabs.after(panel(d, seen()));
     d.shared.set(NEWS_SEEN_KEY, latest);
     badge.style.display = 'none';
   };
