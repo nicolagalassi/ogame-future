@@ -304,6 +304,9 @@ async function ensureChrome() {
     `--user-data-dir=${PROFILE}`,
     `--remote-debugging-port=${CDP_PORT}`,
     '--no-first-run', '--no-default-browser-check',
+    // Drawn also under other windows or on another desktop: site/film.mjs films a page nobody is looking at.
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
+    ...(process.platform === 'linux' ? ['--ozone-platform=x11'] : []),
     START_URL,
   ], { detached: true, stdio: 'ignore' }).unref();
   for (let i = 0; i < 60; i++) {

@@ -67,14 +67,17 @@ export const SCENES = [
   },
   {
     id: 'targets',
-    guide: 'board',
+    guide: 'targets',
     tour: false,
+    heading: { en: 'The list', it: 'La lista' },
     title: 'marks.title',
     url: '/game/index.php?page=ingame&component=overview',
     // The dock's second card (Targets) opens the side bar; Future remembers it open, so it is closed after the shot.
     before: CLOSE_SIDE,
-    open: ['#fut-dock section.card + section.card button.head'],
-    blur: ['win:fut-side .pname', 'win:fut-side .rank', 'win:fut-side .where2'],
+    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .chip@1'],
+    // The round on, as in the film beside it.
+    prep: "(() => { const r = document.getElementById('fut-side').shadowRoot.querySelector('.round .sw'); if (!r.checked) r.click(); return new Promise((r) => setTimeout(r, 500)); })()",
+    blur: ['win:fut-side .pname', 'win:fut-side .where2'],
     clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .ps' },
     extra: [
       { at: 'win:fut-side .chips', title: 'marks.title', text: ['bar.targetsHint'] },
@@ -334,15 +337,17 @@ export const SCENES = [
   },
   {
     id: 'sheet',
-    guide: 'galaxy',
+    guide: 'targets',
     tour: false,
     title: 'marks.openSheet',
     url: '/game/index.php?page=ingame&component=overview',
-    // A flagged player's sheet, from the targets side bar: name, ranks, coordinates and planet names blurred.
+    // A flagged player's sheet, from the targets side bar: name, ranks and coordinates blurred.
     before: CLOSE_SIDE,
     open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
-    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .pn', 'win:fut-side .where2'],
-    clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .pl' },
+    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .where2'],
+    // Without the empty room a tall window leaves under the planets.
+    prep: "document.getElementById('fut-side').shadowRoot.querySelector('.scroll').style.flex = '0 0 auto'",
+    clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .actions', pad: 0 },
     extra: [
       { at: 'win:fut-side .sum', title: 'galaxy.score.fleet', text: ['galaxy.splitHint'] },
       { at: 'win:fut-side .fold', title: 'marks.points', text: [] },

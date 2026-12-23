@@ -1,5 +1,5 @@
 // Photographs the guide's scans (site/scenes.mjs) in the dev browser: Chrome with Future loaded and a game tab
-// open, remote debugging on port 9224 (`npm run dev`, .claude/QUICK_START.md). For each scene: one navigation,
+// open, remote debugging on its port (`npm run dev`, .claude/QUICK_START.md). For each scene: one navigation,
 // open and hover only, then the points are measured and the shot taken in the same moment, at 2x.
 // Writes public/img/scan-<id>.webp and scans.json (each point as % of its shot). Needs `cwebp` on the PATH.
 //   node site/capture.mjs [scene-id ...]
@@ -9,52 +9,18 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EL, LOOK, openTab, otherPlayers, sleep } from './browser.mjs';
 import { SCENES } from './scenes.mjs';
 
+/** The other players' names, read once, on the first scene. */
+let others = null;
+
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PORT = 9224;
 // Tall enough that a shot never runs under the game's fixed footer bar.
 const W = 1440, H = 1400;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-const tab = list.find((t) => t.type === 'page' && /ogame\.gameforge\.com\/game\//.test(t.url));
-if (!tab) throw new Error('no game tab in the dev browser');
-const ws = new WebSocket(tab.webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener('open', r, { once: true }));
-let seq = 0;
-const pending = new Map();
-const events = [];
-ws.addEventListener('message', (m) => {
-  const msg = JSON.parse(m.data);
-  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); } else events.push(msg);
-});
-const send = (method, params = {}) => new Promise((r) => { const i = ++seq; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expr) => {
-  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
-  if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
-  return r.result?.result?.value;
-};
+const { send, ev, goto, close } = await openTab();
 
-/** In the page: the element a find spec names, or null. */
-const EL = `(spec) => {
-  for (const one of spec.split('||').map((s) => s.trim())) {
-    // 'a@n rest': the n-th a, then rest inside it ('details@1 > summary').
-    const [, path, nth, rest = ''] = one.match(/^(.*?)(?:@(\\d+)(.*))?$/);
-    let all;
-    if (path.startsWith('win:')) {
-      const [host, ...rest] = path.slice(4).split(' ');
-      all = [...(document.getElementById(host)?.shadowRoot?.querySelectorAll(rest.join(' ')) ?? [])];
-    } else all = [...document.querySelectorAll(path)];
-    // '@n': that match; none: the first one on screen (a hidden tab keeps its own copies).
-    const shown = (e) => { const r = e?.getBoundingClientRect(); return !!r && r.width >= 1 && r.height >= 1; };
-    let el = nth === undefined ? all.find(shown) : all[+nth];
-    if (el && rest.trim()) el = el.querySelector(':scope ' + rest.trim());
-    if (!shown(el)) continue;
-    return el;
-  }
-  return null;
-}`;
 /** The same element as a page-coordinate rect. */
 const FIND = `(spec) => { const el = (${EL})(spec); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height }; }`;
 
@@ -77,15 +43,12 @@ let scans = {};
 try { scans = JSON.parse(readFileSync(scansFile, 'utf8')); } catch { /* first run */ }
 const only = process.argv.slice(2);
 
-await send('Page.enable');
 await send('Page.bringToFront');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: false });
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 
 for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
-  events.length = 0;
-  await send('Page.navigate', { url: new URL(scene.url, tab.url).href });
-  for (let i = 0; i < 80 && !events.some((e) => e.method === 'Page.loadEventFired'); i++) await sleep(250);
+  await goto(scene.url);
   await sleep(3000);
   await send('Page.bringToFront');
   await ev(STILL);
@@ -168,6 +131,11 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     if (points[n].some((v, i) => (i < 2 ? v < -1 || v > 101 : v <= 0))) throw new Error(`${scene.id}: step ${n} falls outside the shot`);
   }
 
+  // Same guard as the films: a name or coordinates of another player left readable stops the shot.
+  others ??= await otherPlayers(ev);
+  const seen = await ev(`(${LOOK})(${JSON.stringify(others)})(${JSON.stringify(clip)})`);
+  if (seen.leaks.length) throw new Error(`${scene.id}: readable data of other players: ${seen.leaks.slice(0, 8).join(' | ')}`);
+
   // A tab the game opens by itself (the lobby) can take the front, and a window nobody looks at may paint no
   // frame: the shot is retried in front, with the metrics set again, before giving up.
   let shot = null;
@@ -189,4 +157,4 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
 
 await send('Emulation.clearDeviceMetricsOverride');
 await send('Emulation.setEmulatedMedia', { features: [] });
-ws.close();
+close();

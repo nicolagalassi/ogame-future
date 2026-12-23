@@ -103,6 +103,23 @@ export const en = {
     first_lede: 'Five things to do once, in this order. The Guide tab in Settings ticks them off as you go.',
     where: 'Where',
     link: 'How to use it',
+    film: {
+      play: 'Play the film',
+      pause: 'Pause the film',
+      texts: {
+        round: {
+          title: 'Every target, one key',
+          lede: '«Round of all» takes you through the planets of every player in the list. Filmed in the game; other players are blurred.',
+          alt: 'The targets list beside the galaxy page: four players with their estimated fleet, planets and last check.',
+          steps: {
+            list: ['Your targets in one list', 'Estimated fleet, planets and when you last looked, for each player. Sort by the one you need.'],
+            on: ['Turn on «Round of all»', 'Future lines up the planets of the whole list, player by player.'],
+            press: ['Press M for the next planet', 'One press opens one system. The player\'s planets open under their name, the one on screen lit.'],
+            next: ['Then the next player', 'When a player\'s planets are done, M goes on to the next. The count tells how many are left.'],
+          },
+        },
+      },
+    },
     scan: { hint: 'Click a number on the screenshot, or a title in the list: the point lights up with its explanation and the settings that tune it.', prev: 'Previous point', next: 'Next point', close: 'Close', of: 'of' },
     sections: [
       { id: 'board', img: 'menu', where: 'On every game page: the planet menu on the right, Production, Plan, the sync arrows and the gear above it, the journal and targets under the game\'s menu.' },
@@ -112,6 +129,7 @@ export const en = {
       { id: 'journal', img: 'journal', where: 'Click the journal under the game\'s menu, on the left.' },
       { id: 'orion', title: 'Project Orion', where: 'The game\'s Project Orion page, Scanner tab: the box above the anomalies found.' },
       { id: 'galaxy', img: 'galaxy', where: 'The game\'s Galaxy page.' },
+      { id: 'targets', title: 'Targets', where: 'Click Targets, under the game\'s menu on the left. On a phone, Targets in the bar at the bottom.' },
       { id: 'messages', where: 'The game\'s messages: combat, expedition and spy reports.' },
       { id: 'tech', where: 'Building and research pages, with one picked.' },
       { id: 'settings', img: 'reserve-settings', where: 'The gear above the planet menu.' },
@@ -288,6 +306,23 @@ export const it = {
     first_lede: 'Cinque cose da fare una volta, in quest\'ordine. La scheda Guida delle Impostazioni le spunta man mano.',
     where: 'Dove',
     link: 'Come si usa',
+    film: {
+      play: 'Avvia il video',
+      pause: 'Metti in pausa il video',
+      texts: {
+        round: {
+          title: 'Tutti i bersagli con un tasto',
+          lede: '«Giro di tutti» ti porta sui pianeti di ogni giocatore della lista. Ripreso nel gioco; gli altri giocatori sono sfocati.',
+          alt: 'La lista dei bersagli accanto alla galassia: quattro giocatori con flotta stimata, pianeti e ultimo controllo.',
+          steps: {
+            list: ['I tuoi bersagli in una lista', 'Per ogni giocatore flotta stimata, pianeti e quando l\'hai guardato. Ordina per quello che ti serve.'],
+            on: ['Accendi «Giro di tutti»', 'Future mette in fila i pianeti di tutta la lista, giocatore per giocatore.'],
+            press: ['Premi M per il pianeta dopo', 'Una pressione apre un sistema. Sotto il nome si aprono i pianeti del giocatore, con quello a schermo acceso.'],
+            next: ['Poi il giocatore dopo', 'Finiti i pianeti di uno, M passa al successivo. Il contatore dice quanti ne mancano.'],
+          },
+        },
+      },
+    },
     scan: { hint: 'Fai clic su un numero nella schermata, o su un titolo della lista: il punto si illumina con la spiegazione e le impostazioni che lo regolano.', prev: 'Punto precedente', next: 'Punto successivo', close: 'Chiudi', of: 'di' },
     sections: [
       { id: 'board', img: 'menu', where: 'In ogni pagina del gioco: il menu pianeti a destra, sopra Produzione, Piano, le frecce per sincronizzare e l\'ingranaggio, sotto il menu del gioco il diario e i bersagli.' },
@@ -297,6 +332,7 @@ export const it = {
       { id: 'journal', img: 'journal', where: 'Clic sul diario sotto il menu del gioco, a sinistra.' },
       { id: 'orion', title: 'Project Orion', where: 'La pagina Project Orion del gioco, scheda Scanner: il riquadro sopra le anomalie trovate.' },
       { id: 'galaxy', img: 'galaxy', where: 'La pagina Galassia del gioco.' },
+      { id: 'targets', title: 'Bersagli', where: 'Clic su Bersagli, sotto il menu del gioco a sinistra. Sul telefono, Bersagli nella barra in basso.' },
       { id: 'messages', where: 'La posta del gioco: rapporti di combattimento, di spedizione e di spionaggio.' },
       { id: 'tech', where: 'Pagine di edifici e ricerche, con uno scelto.' },
       { id: 'settings', img: 'reserve-settings', where: 'L\'ingranaggio sopra il menu pianeti.' },

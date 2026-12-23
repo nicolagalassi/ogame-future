@@ -1,0 +1,26 @@
+{
+  "round": {
+    "pc": {
+      "w": 1200,
+      "h": 816,
+      "seconds": 11.93,
+      "chapters": {
+        "list": 0,
+        "on": 0.91,
+        "press": 2.75,
+        "next": 7.82
+      }
+    },
+    "phone": {
+      "w": 780,
+      "h": 1440,
+      "seconds": 12.1,
+      "chapters": {
+        "list": 0,
+        "on": 0.9,
+        "press": 2.37,
+        "next": 8.32
+      }
+    }
+  }
+}

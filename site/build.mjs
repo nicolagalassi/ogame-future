@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LINKS, en, it } from './content.mjs';
+import { FILMS } from './films.mjs';
 import { SCENES } from './scenes.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,8 @@ const I18N = {
 };
 /** Scans measured by site/capture.mjs: shot size in CSS pixels and each point as % of the shot. */
 const SCANS = JSON.parse(readFileSync(join(ROOT, 'scans.json'), 'utf8'));
+/** Films shot by site/film.mjs: size, length and when each caption starts, on a computer and on a phone. */
+const SHOT = JSON.parse(readFileSync(join(ROOT, 'films.json'), 'utf8'));
 /** Guide steps that only make sense beside a lit element in the game (welcome card, hand-over, closing card). */
 const SKIP = { board: [0, 9], fleet: [10] };
 /**
@@ -358,6 +361,34 @@ ${hint ? `        <p class="scan-hint">${esc(g.scan.hint)}</p>
       </div>`;
 }
 
+/**
+ * One film: its first frame as a still (all there is without JavaScript or with less motion asked for) and its
+ * captions. site.js puts the video over the still when it comes into view, at the still's own size: nothing moves.
+ */
+function filmBlock(t, film) {
+  const f = t.guide.film;
+  const text = f.texts[film.id];
+  const { pc, phone } = SHOT[film.id];
+  const keys = Object.keys(pc.chapters);
+  if (keys.join() !== Object.keys(text.steps).join() || keys.join() !== Object.keys(phone.chapters).join()) throw new Error(`film ${film.id}: ${t.lang} captions and film do not match`);
+  const src = (d) => `/film/${film.id}-${d}`;
+  const steps = keys
+    .map((k) => `<li data-pc="${pc.chapters[k]}" data-phone="${phone.chapters[k]}"><button type="button" class="film-pick" disabled>${esc(text.steps[k][0])}</button><p>${esc(text.steps[k][1])}</p></li>`)
+    .join('');
+  return `
+      <div class="film" id="film-${film.id}" data-play="${esc(f.play)}" data-pause="${esc(f.pause)}">
+        <h3 class="film-title">${esc(text.title)}</h3>
+        <p class="film-lede">${esc(text.lede)}</p>
+        <div class="film-shot">
+          <picture>
+            <source media="(max-width: 760px)" srcset="${src('phone')}.webp" width="${phone.w}" height="${phone.h}">
+            <img src="${src('pc')}.webp" width="${pc.w}" height="${pc.h}" alt="${esc(text.alt)}" loading="lazy" decoding="async">
+          </picture>
+        </div>
+        <ol class="film-steps">${steps}</ol>
+      </div>`;
+}
+
 function guidePage(t, other) {
   const g = t.guide;
   const dict = I18N[t.lang];
@@ -374,6 +405,7 @@ function guidePage(t, other) {
       const intro = title0.includes(name(sec.id).toLowerCase()) ? steps.shift().paras : [];
       const scenes = SCENES.filter((sc) => sc.guide === sec.id && SCANS[sc.id]);
       const main = scenes.find((sc) => sc.tour !== false);
+      const films = FILMS.filter((x) => x.guide === sec.id && SHOT[x.id]).map((x) => filmBlock(t, x)).join('');
       let body;
       if (main) body = scanBlock(t, main, scanItems(t, main, steps), name(sec.id));
       else {
@@ -388,13 +420,13 @@ function guidePage(t, other) {
       // Further scans of the section (the planet card, the scrap merchant): their own title, their own points.
       // How to use a scan is said once per section, on its first one.
       for (const [i, sc] of scenes.filter((x) => x.tour === false).entries()) {
-        const sub = sc.title ? word(t.lang, sc.title) : '';
+        const sub = sc.heading?.[t.lang] ?? (sc.title ? word(t.lang, sc.title) : '');
         body += scanBlock(t, sc, scanItems(t, sc, steps), sub || name(sec.id), sub, !main && i === 0);
       }
       return `
     <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
       <h2 id="h-${sec.id}">${esc(name(sec.id))}</h2>
-      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}${body}
+      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}${films}${body}
     </section>`;
     })
     .join('');
