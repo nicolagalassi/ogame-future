@@ -23,6 +23,8 @@ export interface Seen {
   /** Activity of the planet and of the moon. */
   act: [SeenActivity, SeenActivity];
   at: number;
+  /** Debris and time of the reading before this one, when the debris has changed since. */
+  was?: { debris: number; at: number };
   /** Taken from the team's PTRE, not seen here: its activity is not known. */
   ptre?: boolean;
   /**
@@ -69,7 +71,11 @@ export function recordSystem(db: Positions, galaxy: number, system: number, rows
     const r = byPos.get(p);
     const owner = r?.planetId && r.playerId ? r.playerId : 0;
     if (owner && (keep(owner, coords) || db[coords])) {
-      put(coords, { player: owner, name: r!.planetName, moon: !!r!.moonId, debris: Math.round(r!.debris), act: [r!.activity.planet, r!.moonId ? r!.activity.moon : null], at: now });
+      const old = db[coords];
+      const debris = Math.round(r!.debris);
+      // The same table read twice (a player flagged on it) is one look, not two.
+      const was = old?.player !== owner ? undefined : old.at === now ? old.was : old.debris !== debris ? { debris: old.debris, at: old.at } : undefined;
+      put(coords, { player: owner, name: r!.planetName, moon: !!r!.moonId, debris, act: [r!.activity.planet, r!.moonId ? r!.activity.moon : null], at: now, ...(was ? { was } : {}) });
     } else if (!owner && (db[coords] || keep(0, coords))) {
       // Emptied (or destroyed): remembered as empty until the API stops listing it. `keep(0, …)` asks
       // for positions never stored that the API still gives to a player the player follows. One already known
@@ -143,6 +149,22 @@ export function planetsOf(id: number, api: PlayerApi, db: Positions, sure = 0): 
     if (seen.player === id && !out.has(coords)) out.set(coords, { coords, name: seen.name, moon: seen.moon, seen, fresh: true, recheck: !!api && seen.at < listedAt(api) });
   }
   return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
+}
+
+/** `planetsOf` for many players at once: the memory is gone through once, not once per player. */
+export function planetsByPlayer(db: Positions, sure = 0): (id: number, api: PlayerApi) => PlanetLine[] {
+  const own = new Map<number, Positions>();
+  for (const [coords, seen] of Object.entries(db)) {
+    if (!seen.player) continue;
+    const mine = own.get(seen.player) ?? {};
+    mine[coords] = seen;
+    own.set(seen.player, mine);
+  }
+  return (id, api) => {
+    const part: Positions = { ...own.get(id) };
+    for (const p of api?.planets ?? []) if (db[p.coords]) part[p.coords] = db[p.coords]!;
+    return planetsOf(id, api, part, sure);
+  };
 }
 
 export interface GoneLine {

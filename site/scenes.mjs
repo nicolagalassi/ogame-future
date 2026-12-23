@@ -74,10 +74,11 @@ export const SCENES = [
     // The dock's second card (Targets) opens the side bar; Future remembers it open, so it is closed after the shot.
     before: CLOSE_SIDE,
     open: ['#fut-dock section.card + section.card button.head'],
-    blur: ['win:fut-side .pname', 'win:fut-side .rank'],
+    blur: ['win:fut-side .pname', 'win:fut-side .rank', 'win:fut-side .where2'],
     clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .ps' },
     extra: [
       { at: 'win:fut-side .chips', title: 'marks.title', text: ['bar.targetsHint'] },
+      { at: 'win:fut-side .round', title: 'round.title', text: ['round.hint'] },
       // Tight rows: the numbers sit left of these two, not on the row above.
       { at: 'win:fut-side .row .fut-mk-flag', title: 'mark.flag.watch', text: ['mark.change'], mark: 'left' },
       { at: 'win:fut-side .pname', title: 'marks.openSheet', text: [], mark: 'left' },
@@ -340,10 +341,11 @@ export const SCENES = [
     // A flagged player's sheet, from the targets side bar: name, ranks, coordinates and planet names blurred.
     before: CLOSE_SIDE,
     open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
-    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .pn'],
+    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .pn', 'win:fut-side .where2'],
     clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .pl' },
     extra: [
-      { at: 'win:fut-side .scores', title: 'marks.rank', text: ['galaxy.splitHint'] },
+      { at: 'win:fut-side .sum', title: 'galaxy.score.fleet', text: ['galaxy.splitHint'] },
+      { at: 'win:fut-side .fold', title: 'marks.points', text: [] },
       { at: 'win:fut-side label.note', title: 'marks.note', text: ['marks.noteNeedsFlag'] },
     ],
     after: CLOSE_SIDE,

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.35.17
+// @version      1.36.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2745,6 +2745,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     "lf.levels",
     "lf.slots",
     "lf.locked",
+    "marks.round",
     "planetMoves",
     "player.status",
     "positions",
@@ -3517,6 +3518,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.36.0",
+      date: "2026-12-23",
+      items: [["new", {
+        it: "Bersagli, «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l'altro. Vedi a che punto sei e puoi saltare chi è in vacanza.",
+        en: 'Targets, "Round of all": M goes through the planets of every player in the list, one after the other. You see how far you are and can skip players on vacation.',
+        fr: "Cibles, « Tour de tous » : M parcourt les planètes de tous les joueurs de la liste, l'un après l'autre. Tu vois où tu en es et peux sauter les joueurs en vacances.",
+        de: "Ziele, „Runde durch alle“: M geht die Planeten aller Spieler der Liste nacheinander durch. Du siehst, wie weit du bist, und kannst Urlauber auslassen."
+      }], ["better", {
+        it: "Bersagli rifatti per chi attacca: prima flotta, spiate e pianeti, i punti con un clic. I detriti si accendono solo se sono cambiati. Sul telefono la lista sta sotto la galassia, a grandezza leggibile.",
+        en: "Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.",
+        fr: "Cibles refaites pour les attaquants : flotte, espionnages et planètes d'abord, les points en un clic. Les débris ne s'allument que s'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.",
+        de: "Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie."
+      }]]
+    },
+    {
       version: "1.35.17",
       date: "2026-12-23",
       items: [["fix", {
@@ -3609,16 +3625,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Orion scanner: the anomalies under way sit right under the free lithium, with the total held back, and before the ranking. A tap on the tile counts one or leaves it out.",
         fr: "Scanner d'Orion : les anomalies en cours sont juste sous le lithium libre, avec le total à garder, et avant le classement. Un appui sur la case la compte ou l'exclut.",
         de: "Orion-Scanner: Die laufenden Anomalien stehen direkt unter dem freien Lithium, mit der zurückgehaltenen Summe, und vor der Rangliste. Ein Tippen auf die Kachel zählt sie mit oder nimmt sie aus."
-      }]]
-    },
-    {
-      version: "1.35.8",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Diario Orion: il bilancio ha i colori dello scanner. La resa sul suo cartellino con il litio speso, una barra che dice da dove arriva il guadagno, i simboli delle risorse accanto alle cifre.",
-        en: "Orion journal: the balance has the scanner's colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources' symbols beside the figures.",
-        fr: "Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d'où vient le gain, les symboles des ressources à côté des chiffres.",
-        de: "Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen."
       }]]
     }
   ];
@@ -4794,7 +4800,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.profile": "Profilo",
     "marks.rank": "Classifica",
     "marks.ships": "Navi",
-    "marks.estimate": "stima",
     "marks.planets": "Pianeti {n} · lune {moons}",
     "marks.keyNext": "prossima posizione",
     "marks.footData": "galassia + API pubblica",
@@ -4813,6 +4818,35 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.col.seen": "Visto",
     "marks.gone": "Non più suoi · {n}",
     "marks.goneHint": "L'API pubblica li dà ancora a questo giocatore, ma la galassia li ha mostrati vuoti o di un altro giocatore dopo l'ultimo elenco: distrutti, abbandonati o spostati. Spariscono con il prossimo elenco settimanale dell'API.",
+    "round.title": "Giro di tutti",
+    "round.hint": "M passa tra i pianeti di tutti i giocatori di questa lista, uno dopo l'altro: una pressione, un sistema.",
+    "round.count": "Sistemi visti: {n} su {of}",
+    "round.next": "Prossimo sistema del giro (M)",
+    "round.now": "Ora",
+    "round.then": "poi",
+    "round.over": "giro finito, M ricomincia",
+    "round.empty": "nessun pianeta da vedere",
+    "round.options": "Cosa saltare",
+    "round.skipAway": "Salta chi è in vacanza o bannato",
+    "round.away": "saltati perché in vacanza o bannati: {n}",
+    "round.fresh": "Salta i sistemi visti da meno di",
+    "round.fresh0": "non saltare",
+    "round.unread": "Giocatori di cui Future non ha ancora l'elenco dei pianeti: {n}. Apri la loro scheda per averli tutti nel giro.",
+    "marks.sort": "Ordina",
+    "marks.sort.fleet": "Flotta",
+    "marks.sort.check": "Da rivedere",
+    "marks.sort.name": "Nome",
+    "marks.sort.rank": "Classifica",
+    "marks.col.player": "Giocatore",
+    "marks.points": "Punti e classifiche",
+    "marks.spied": "Spiato",
+    "marks.spiedHint": "Il rapporto di spionaggio più recente su questo giocatore. Future li tiene 72 ore.",
+    "marks.seenHint": "L'ultima volta che hai visto in galassia uno dei suoi pianeti.",
+    "marks.spiedPlanet": "Pianeta: flotta {fleet} punti, risorse {res} · spiato il {time}",
+    "marks.spiedMoon": "Luna: flotta {fleet} punti, risorse {res} · spiata il {time}",
+    "marks.debrisWas": "Detriti cambiati: ora {now}, prima {n} (letti il {time})",
+    "marks.debrisSame": "Detriti: {now}, nessun cambio dalla lettura prima",
+    "marks.planetsUnread": "Solo i pianeti visti in galassia: apri la scheda per averli tutti",
     "marks.recheck": "Da ricontrollare: non è certo che sia ancora suo. Clic: mostra il sistema in galassia",
     "marks.goneEmpty": "vuota",
     "marks.goneTaken": "di un altro",
@@ -5048,7 +5082,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.bigDebrisSaved": "Evidenziati da {n} in su.",
     "settings.bigDebrisBad": "Scrivi un numero, per esempio 1M.",
     "marks.home": "Pianeta madre",
-    "marks.col.name": "Nome",
     "marks.note": "Nota",
     "marks.notePlaceholder": "Nota su questo giocatore…",
     "marks.noteNeedsFlag": "Metti una bandierina per scrivere una nota.",
@@ -6348,7 +6381,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.profile": "Profile",
     "marks.rank": "Highscore",
     "marks.ships": "Ships",
-    "marks.estimate": "estimate",
     "marks.planets": "Planets {n} · moons {moons}",
     "marks.keyNext": "next position",
     "marks.footData": "galaxy + public API",
@@ -6367,6 +6399,35 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.col.seen": "Seen",
     "marks.gone": "No longer theirs · {n}",
     "marks.goneHint": "The public API still gives these to this player, but the galaxy has shown them empty or someone else's since its last list: destroyed, abandoned or relocated. They go away with the API's next weekly list.",
+    "round.title": "Round of all",
+    "round.hint": "M goes through the planets of every player in this list, one after the other: one press, one system.",
+    "round.count": "Systems seen: {n} of {of}",
+    "round.next": "Next system of the round (M)",
+    "round.now": "Now",
+    "round.then": "next",
+    "round.over": "round over, M starts again",
+    "round.empty": "no planet to look at",
+    "round.options": "What to skip",
+    "round.skipAway": "Skip players on vacation or banned",
+    "round.away": "skipped, on vacation or banned: {n}",
+    "round.fresh": "Skip systems seen less than … ago",
+    "round.fresh0": "skip none",
+    "round.unread": "Players whose planet list Future has not read yet: {n}. Open their sheet to have them all in the round.",
+    "marks.sort": "Sort",
+    "marks.sort.fleet": "Fleet",
+    "marks.sort.check": "To check",
+    "marks.sort.name": "Name",
+    "marks.sort.rank": "Rank",
+    "marks.col.player": "Player",
+    "marks.points": "Points and ranks",
+    "marks.spied": "Spied",
+    "marks.spiedHint": "The newest spy report on this player. Future keeps them 72 hours.",
+    "marks.seenHint": "The last time you saw one of their planets in the galaxy.",
+    "marks.spiedPlanet": "Planet: fleet {fleet} points, resources {res} · spied {time}",
+    "marks.spiedMoon": "Moon: fleet {fleet} points, resources {res} · spied {time}",
+    "marks.debrisWas": "Debris changed: now {now}, before {n} (read {time})",
+    "marks.debrisSame": "Debris: {now}, no change since the reading before",
+    "marks.planetsUnread": "Only the planets seen in the galaxy: open the sheet to have them all",
     "marks.recheck": "To check again: it may no longer be theirs. Click: show the system in the galaxy",
     "marks.goneEmpty": "empty",
     "marks.goneTaken": "someone else's",
@@ -6602,7 +6663,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.bigDebrisSaved": "Highlighted from {n} up.",
     "settings.bigDebrisBad": "Type a number, for example 1M.",
     "marks.home": "Home planet",
-    "marks.col.name": "Name",
     "marks.note": "Note",
     "marks.notePlaceholder": "Note about this player…",
     "marks.noteNeedsFlag": "Flag the player to write a note.",
@@ -7902,7 +7962,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.profile": "Profil",
     "marks.rank": "Classement",
     "marks.ships": "Vaisseaux",
-    "marks.estimate": "estimation",
     "marks.planets": "Planètes {n} · lunes {moons}",
     "marks.keyNext": "position suivante",
     "marks.footData": "galaxie + API publique",
@@ -7921,6 +7980,35 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.col.seen": "Vu",
     "marks.gone": "Plus à ce joueur · {n}",
     "marks.goneHint": "L'API publique les donne encore à ce joueur, mais la galaxie les a montrées vides ou à un autre joueur depuis sa dernière liste : détruites, abandonnées ou déplacées. Elles disparaissent avec la prochaine liste hebdomadaire de l'API.",
+    "round.title": "Tour de tous",
+    "round.hint": "M parcourt les planètes de tous les joueurs de cette liste, l'un après l'autre : une pression, un système.",
+    "round.count": "Systèmes vus : {n} sur {of}",
+    "round.next": "Système suivant du tour (M)",
+    "round.now": "Ici",
+    "round.then": "puis",
+    "round.over": "tour terminé, M recommence",
+    "round.empty": "aucune planète à voir",
+    "round.options": "Que sauter",
+    "round.skipAway": "Sauter les joueurs en vacances ou bannis",
+    "round.away": "sautés, en vacances ou bannis : {n}",
+    "round.fresh": "Sauter les systèmes vus il y a moins de",
+    "round.fresh0": "ne pas sauter",
+    "round.unread": "Joueurs dont Future n'a pas encore la liste des planètes : {n}. Ouvre leur fiche pour les avoir toutes dans le tour.",
+    "marks.sort": "Trier",
+    "marks.sort.fleet": "Flotte",
+    "marks.sort.check": "À revoir",
+    "marks.sort.name": "Nom",
+    "marks.sort.rank": "Rang",
+    "marks.col.player": "Joueur",
+    "marks.points": "Points et classements",
+    "marks.spied": "Espionné",
+    "marks.spiedHint": "Le rapport d'espionnage le plus récent sur ce joueur. Future les garde 72 heures.",
+    "marks.seenHint": "La dernière fois que tu as vu une de ses planètes dans la galaxie.",
+    "marks.spiedPlanet": "Planète : flotte {fleet} points, ressources {res} · espionnée le {time}",
+    "marks.spiedMoon": "Lune : flotte {fleet} points, ressources {res} · espionnée le {time}",
+    "marks.debrisWas": "Débris modifiés : maintenant {now}, avant {n} (lus le {time})",
+    "marks.debrisSame": "Débris : {now}, aucun changement depuis la lecture précédente",
+    "marks.planetsUnread": "Seulement les planètes vues dans la galaxie : ouvre la fiche pour les avoir toutes",
     "marks.recheck": "À revérifier : pas sûr qu'elle soit encore à lui. Clic : afficher le système dans la galaxie",
     "marks.goneEmpty": "vide",
     "marks.goneTaken": "à un autre",
@@ -8156,7 +8244,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.bigDebrisSaved": "Mis en évidence à partir de {n}.",
     "settings.bigDebrisBad": "Écrivez un nombre, par exemple 1M.",
     "marks.home": "Planète mère",
-    "marks.col.name": "Nom",
     "marks.note": "Note",
     "marks.notePlaceholder": "Note sur ce joueur…",
     "marks.noteNeedsFlag": "Marquez le joueur pour écrire une note.",
@@ -9456,7 +9543,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.profile": "Profil",
     "marks.rank": "Rangliste",
     "marks.ships": "Schiffe",
-    "marks.estimate": "Schätzung",
     "marks.planets": "Planeten {n} · Monde {moons}",
     "marks.keyNext": "nächste Position",
     "marks.footData": "Galaxie + öffentliche API",
@@ -9472,9 +9558,38 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.col.debris": "TF",
     "marks.col.planet": "Plan.",
     "marks.col.moon": "Mond",
-    "marks.col.seen": "Gesehen",
+    "marks.col.seen": "Alter",
     "marks.gone": "Nicht mehr seine · {n}",
     "marks.goneHint": "Die öffentliche API ordnet sie diesem Spieler noch zu, aber die Galaxie hat sie seit ihrer letzten Liste leer oder im Besitz eines anderen gezeigt: zerstört, aufgegeben oder umgesiedelt. Sie verschwinden mit der nächsten wöchentlichen Liste der API.",
+    "round.title": "Runde durch alle",
+    "round.hint": "M geht die Planeten aller Spieler dieser Liste nacheinander durch: ein Tastendruck, ein System.",
+    "round.count": "Gesehene Systeme: {n} von {of}",
+    "round.next": "Nächstes System der Runde (M)",
+    "round.now": "Jetzt",
+    "round.then": "dann",
+    "round.over": "Runde fertig, M beginnt neu",
+    "round.empty": "kein Planet zu prüfen",
+    "round.options": "Was auslassen",
+    "round.skipAway": "Urlauber und Gesperrte auslassen",
+    "round.away": "ausgelassen, Urlaub oder gesperrt: {n}",
+    "round.fresh": "Systeme auslassen, gesehen vor weniger als",
+    "round.fresh0": "keine auslassen",
+    "round.unread": "Spieler, deren Planetenliste Future noch nicht kennt: {n}. Öffne ihre Karte, damit alle in der Runde sind.",
+    "marks.sort": "Sortieren",
+    "marks.sort.fleet": "Flotte",
+    "marks.sort.check": "Zu prüfen",
+    "marks.sort.name": "Name",
+    "marks.sort.rank": "Rang",
+    "marks.col.player": "Spieler",
+    "marks.points": "Punkte und Ränge",
+    "marks.spied": "Spioniert",
+    "marks.spiedHint": "Der neueste Spionagebericht über diesen Spieler. Future behält sie 72 Stunden.",
+    "marks.seenHint": "Das letzte Mal, dass du einen seiner Planeten in der Galaxie gesehen hast.",
+    "marks.spiedPlanet": "Planet: Flotte {fleet} Punkte, Rohstoffe {res} · spioniert {time}",
+    "marks.spiedMoon": "Mond: Flotte {fleet} Punkte, Rohstoffe {res} · spioniert {time}",
+    "marks.debrisWas": "Trümmer geändert: jetzt {now}, vorher {n} (gelesen {time})",
+    "marks.debrisSame": "Trümmer: {now}, unverändert seit der vorigen Lesung",
+    "marks.planetsUnread": "Nur die in der Galaxie gesehenen Planeten: Karte öffnen, um alle zu haben",
     "marks.recheck": "Erneut prüfen: gehört ihm vielleicht nicht mehr. Klick: System in der Galaxie zeigen",
     "marks.goneEmpty": "leer",
     "marks.goneTaken": "anderer Spieler",
@@ -9710,7 +9825,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.bigDebrisSaved": "Hervorgehoben ab {n}.",
     "settings.bigDebrisBad": "Gib eine Zahl ein, zum Beispiel 1M.",
     "marks.home": "Heimatplanet",
-    "marks.col.name": "Name",
     "marks.note": "Notiz",
     "marks.notePlaceholder": "Notiz zu diesem Spieler…",
     "marks.noteNeedsFlag": "Markiere den Spieler, um eine Notiz zu schreiben.",
@@ -11672,7 +11786,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const r = byPos.get(p);
       const owner = r?.planetId && r.playerId ? r.playerId : 0;
       if (owner && (keep(owner, coords) || db[coords])) {
-        put(coords, { player: owner, name: r.planetName, moon: !!r.moonId, debris: Math.round(r.debris), act: [r.activity.planet, r.moonId ? r.activity.moon : null], at: now });
+        const old = db[coords];
+        const debris = Math.round(r.debris);
+        const was = old?.player !== owner ? void 0 : old.at === now ? old.was : old.debris !== debris ? { debris: old.debris, at: old.at } : void 0;
+        put(coords, { player: owner, name: r.planetName, moon: !!r.moonId, debris, act: [r.activity.planet, r.moonId ? r.activity.moon : null], at: now, ...was ? { was } : {} });
       } else if (!owner && (db[coords] || keep(0, coords))) {
         put(coords, { player: 0, name: "", moon: false, debris: Math.round(r?.debris ?? 0), act: [null, null], at: now });
       }
@@ -11711,6 +11828,20 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       if (seen2.player === id && !out.has(coords)) out.set(coords, { coords, name: seen2.name, moon: seen2.moon, seen: seen2, fresh: true, recheck: !!api && seen2.at < listedAt(api) });
     }
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
+  }
+  function planetsByPlayer(db, sure = 0) {
+    const own2 = /* @__PURE__ */ new Map();
+    for (const [coords, seen2] of Object.entries(db)) {
+      if (!seen2.player) continue;
+      const mine = own2.get(seen2.player) ?? {};
+      mine[coords] = seen2;
+      own2.set(seen2.player, mine);
+    }
+    return (id, api) => {
+      const part = { ...own2.get(id) };
+      for (const p of api?.planets ?? []) if (db[p.coords]) part[p.coords] = db[p.coords];
+      return planetsOf(id, api, part, sure);
+    };
   }
   function gonePlanetsOf(id, api, db, sure = 0) {
     const lost = lostSince(api);
@@ -12547,6 +12678,410 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     return box;
   }
 
+  // src/core/res-icons.ts
+  var RES_PATHS = {
+    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
+    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
+    // Metal: the board game's resource cube.
+    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
+    // Crystal: a cut gem, its table on top.
+    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
+    // Deuterium: a drop, its lit half on the left.
+    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
+    // Food: a leaf, its vein in the second tone.
+    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
+    // Dark matter: a dark core inside a faint halo.
+    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
+    // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
+    lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>'
+  };
+  function resIconSvg(key2, size = 14) {
+    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
+  }
+  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
+  function resToken(doc, key2, size = 12) {
+    const i = doc.createElement("i");
+    i.className = `tok ${key2}`;
+    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
+    return i;
+  }
+
+  // src/modules/fleet/icons.ts
+  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  var ICONS = {
+    // Resource symbols: one source for every place that shows them (core/res-icons).
+    ...RES_PATHS,
+    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
+    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
+    // A crate on its way: three faces in three tones, a solid arrow.
+    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
+    // Ships settling on a world: half a planet, an arrow coming down onto it.
+    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
+    // Many bodies into one: the collection of the expeditions on the main moon.
+    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
+    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
+    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
+    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
+    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
+    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
+    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
+    // Skip ahead: two arrowheads into a bar.
+    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
+    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
+    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
+    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
+    // Espionage: an eye, the pupil in the second tone.
+    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
+    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
+    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
+    // A gem: a lighter crown over a solid point.
+    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
+    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
+    // Totals: the sum of the three (a sigma).
+    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
+    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
+    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
+    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
+    // Eraser: clears the fields.
+    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
+    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
+  };
+  function iconSvg(name, size = 20) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+
+  // src/modules/shortcuts/index.ts
+  var ACTIONS = [
+    { id: "planet.prev", key: "i", label: "shortcut.prev", group: "planet", glyph: { core: "back" } },
+    { id: "planet.next", key: "o", label: "shortcut.next", group: "planet", glyph: { core: "next" } },
+    // Any page but the fleet's: one tap to it (Nicola, 2026-12-08: from the overview on a phone).
+    { id: "page.fleet", key: "f", label: "shortcut.fleet", group: "planet", glyph: { fleet: "ships" }, touchName: "touch.fleet" },
+    // Named in the touch bar: a bare crosshair did not say what it does (Nicola, 2026-12-08).
+    { id: "targets.next", key: "m", label: "shortcut.nextTarget", group: "targets", glyph: { core: "target" }, touchName: "touch.targets" },
+    // In the touch bar only while a round has a next body (fleet/index.ts registers it then); first of
+    // the fleet keys, so a phone shows it without scrolling the bar.
+    { id: "fleet.skip", key: "n", label: "fleet.btn.skip", group: "fleet", glyph: { fleet: "skip" }, touchName: "fleet.btn.skip" },
+    { id: "fleet.moon", key: "l", label: "fleet.btn.moon", group: "fleet", glyph: { fleet: "moon" }, keysOnly: true },
+    { id: "fleet.transport", key: "t", label: "fleet.btn.transport", group: "fleet", glyph: { fleet: "transport" }, keysOnly: true },
+    { id: "fleet.deploy", key: "d", label: "fleet.btn.deploy", group: "fleet", glyph: { fleet: "deploy" }, keysOnly: true },
+    { id: "fleet.collect", key: "c", label: "fleet.btn.collectTransport", group: "fleet", glyph: { fleet: "transport" }, touchName: "fleet.btn.touchCollect", touchSub: "fleet.btn.touchSubTransport", tone: "transport" },
+    { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "deploy" },
+    { id: "fleet.expedition", key: "x", label: "fleet.btn.expedition", group: "fleet", glyph: { fleet: "expedition" }, touchName: "fleet.btn.expedition", tone: "expedition" },
+    { id: "fleet.fleetsave", key: "e", label: "fleet.btn.fleetsave", group: "fleet", glyph: { fleet: "fleetsave" }, touchName: "fleet.btn.fleetsave", tone: "fleetsave" },
+    { id: "fleet.last", key: "p", label: "fleet.btn.last", group: "fleet", glyph: { fleet: "last" }, keysOnly: true },
+    { id: "galaxy.left", key: "ArrowLeft", label: "shortcut.galaxyLeft", group: "galaxy", glyph: { core: "back" }, fixed: true, touchOnly: true },
+    { id: "galaxy.right", key: "ArrowRight", label: "shortcut.galaxyRight", group: "galaxy", glyph: { core: "next" }, fixed: true, touchOnly: true },
+    { id: "galaxy.down", key: "ArrowDown", label: "shortcut.galaxyDown", group: "galaxy", glyph: { core: "chevron" }, fixed: true, touchOnly: true },
+    { id: "galaxy.up", key: "ArrowUp", label: "shortcut.galaxyUp", group: "galaxy", glyph: { core: "chevron", turn: 180 }, fixed: true, touchOnly: true }
+  ];
+  var KEYMAP_KEY = "keys.map";
+  var TOUCH_KEY = "keys.touch";
+  function keymap(store) {
+    const saved = store.get(KEYMAP_KEY, {});
+    return new Map(ACTIONS.map((a) => [a.id, a.fixed ? a.key : a.id in saved ? saved[a.id] ?? null : a.key]));
+  }
+  function usableKey(key2) {
+    return /^[a-z0-9]$/i.test(key2);
+  }
+  function assignKey(store, id, key2) {
+    const k = key2?.toLowerCase() ?? null;
+    const map = keymap(store);
+    const saved = { ...store.get(KEYMAP_KEY, {}) };
+    let taken = null;
+    if (k) {
+      for (const [other, ok] of map) if (other !== id && ok === k && !ACTIONS.find((a) => a.id === other)?.fixed) {
+        saved[other] = null;
+        taken = other;
+      }
+    }
+    saved[id] = k;
+    store.set(KEYMAP_KEY, saved);
+    return taken;
+  }
+  function resetKeys2(store) {
+    store.set(KEYMAP_KEY, {});
+  }
+  var runs = /* @__PURE__ */ new Map();
+  var installed = null;
+  var current = null;
+  var isField = (n) => {
+    const a = n;
+    if (!a || typeof a.tagName !== "string") return false;
+    const tag = a.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || a.isContentEditable;
+  };
+  function typing(doc, e) {
+    if (e && isField(e.composedPath?.()[0])) return true;
+    let a = doc.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    return isField(a);
+  }
+  var WINDOWS = ["fut-tour", "fut-dashboard", "fut-planner", "fut-journal", "fut-settings-window"];
+  function registerActions(doc, store, t, list) {
+    for (const [id, run] of Object.entries(list)) {
+      if (run) runs.set(id, run);
+      else runs.delete(id);
+    }
+    current = { doc, store, t };
+    if (installed !== doc) {
+      installed = doc;
+      doc.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current) return;
+          if (typing(doc, e) || WINDOWS.some((w) => doc.getElementById(w))) return;
+          const k = e.key.toLowerCase();
+          for (const [id, key2] of keymap(current.store)) {
+            const def = ACTIONS.find((a) => a.id === id);
+            if (def.touchOnly || key2 !== k) continue;
+            const run = runs.get(id);
+            if (!run) continue;
+            e.preventDefault();
+            e.stopPropagation();
+            run();
+            return;
+          }
+        },
+        true
+      );
+    }
+    scheduleTouchBar();
+  }
+  function switchBodyUrl(href, cp) {
+    const u = new URL(href);
+    for (const k of [...u.searchParams.keys()]) if (k.startsWith("fut")) u.searchParams.delete(k);
+    u.searchParams.set("cp", String(cp));
+    return u.toString();
+  }
+  function fleetPageUrl(href) {
+    const u = new URL(href);
+    u.search = "?page=ingame&component=fleetdispatch";
+    u.hash = "";
+    return u.toString();
+  }
+  function keyLabel(key2) {
+    if (!key2) return "";
+    return { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", enter: "↵" }[key2.toLowerCase()] ?? key2.toUpperCase();
+  }
+  function glyph(doc, def, size = 18) {
+    if ("fleet" in def.glyph) {
+      const span = doc.createElement("span");
+      span.className = "fut-tb-glyph";
+      span.innerHTML = iconSvg(def.glyph.fleet, size);
+      return span;
+    }
+    const svg2 = icon(doc, def.glyph.core, size, "fut-tb-glyph");
+    if (def.glyph.turn) svg2.style.transform = `rotate(${def.glyph.turn}deg)`;
+    return svg2;
+  }
+  var TOUCH_ID = "fut-touchbar";
+  var placed = null;
+  var onTouchBar = (run) => {
+    placed = run;
+  };
+  var TOUCH_NOTE = "fut-tnote";
+  var SEND = { fleet1: "#continueToFleet2", fleet2: "#sendFleet" };
+  function touchWanted(doc, store) {
+    const mode = store.get(TOUCH_KEY, "auto");
+    if (mode === "on") return true;
+    if (mode === "off") return false;
+    return !!doc.defaultView?.matchMedia?.("(pointer: coarse)").matches;
+  }
+  var TOUCH_CSS = `
+#${TOUCH_ID}, .fut-touch-pad { ${WINDOW_TOKENS} }
+#${TOUCH_ID} { position: fixed; left: 0; top: 0; z-index: 1000000; box-sizing: border-box; transform-origin: 0 0;
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--raised); box-shadow: inset 0 2px 0 var(--line-strong);
+  font: var(--fut-t-display-weight, 600) 13px/1.2 var(--display); color: var(--text-2); }
+#${TOUCH_ID} .keys { flex: 1; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
+#${TOUCH_ID} .keys::-webkit-scrollbar { display: none; }
+#${TOUCH_ID} .sep { flex: none; width: 2px; align-self: stretch; margin: 0 6px; background: var(--line-strong); }
+#${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
+#${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
+#${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
+  font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#${TOUCH_ID} button:active { background: var(--hover); color: var(--text); }
+#${TOUCH_ID} button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#${TOUCH_ID} button .k { position: absolute; top: 3px; right: 4px; color: var(--quiet); font-size: 11px; line-height: 11px; }
+#${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 6px 6px 0 0; }
+@media (pointer: coarse) { #${TOUCH_ID} button .k { display: none; } #${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 0; } }
+#${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
+#${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
+#${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
+#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph { display: block; line-height: 0; }
+#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
+#${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
+${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
+#${TOUCH_ID} button[data-tone] { background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 -2px 0 var(--tone); }
+#${TOUCH_ID} button[data-tone] .fut-tb-glyph { color: var(--tone); }
+#${TOUCH_ID} button[data-tone]:active { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
+#${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; }
+#${TOUCH_ID}[data-page="fleet2"] button.fleet, #${TOUCH_ID}[data-page="fleet2"] .sep.fleet { display: none; }
+#${TOUCH_ID} .gear { margin-left: auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
+#${TOUCH_ID} .send { width: auto; min-width: 88px; padding: 0 12px; gap: 6px; background: var(--accent); color: var(--on-accent); font-size: 14px; }
+#${TOUCH_ID} .send:active { background: var(--accent-hi); color: var(--on-accent); }
+#${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
+.fut-touch-pad { height: 72px; }
+#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint("shade", 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
+#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
+#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
+#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
+#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
+`;
+  var notes = /* @__PURE__ */ new WeakMap();
+  function setTouchNote(doc, node) {
+    doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
+    if (!node) {
+      notes.delete(doc);
+      return !!doc.getElementById(TOUCH_ID);
+    }
+    const bar = doc.getElementById(TOUCH_ID);
+    if (!bar) return false;
+    node.classList.add(TOUCH_NOTE);
+    notes.set(doc, node);
+    bar.append(node);
+    return true;
+  }
+  var openSettingsFromBar = null;
+  function setTouchSettings(doc, open2) {
+    openSettingsFromBar = open2;
+    if (current?.doc === doc) scheduleTouchBar();
+  }
+  var held = false;
+  function holdTouchBar(on) {
+    held = on;
+    if (!on && current) scheduleTouchBar();
+  }
+  var queued = false;
+  function scheduleTouchBar() {
+    if (queued || held) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (current) mountTouchBar(current.doc, current.store, current.t);
+    });
+  }
+  function mountTouchBar(doc, store, t) {
+    doc.getElementById(TOUCH_ID)?.remove();
+    doc.querySelector(".fut-touch-pad")?.remove();
+    if (!touchWanted(doc, store) || !doc.body) return;
+    if (!doc.getElementById(`${TOUCH_ID}-style`)) {
+      const style = doc.createElement("style");
+      style.id = `${TOUCH_ID}-style`;
+      style.textContent = TOUCH_CSS;
+      doc.head.append(style);
+    }
+    const bar = doc.createElement("div");
+    bar.id = TOUCH_ID;
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", t("touch.bar"));
+    if (runs.has("galaxy.left")) bar.dataset.view = "galaxy";
+    const keys = doc.createElement("div");
+    keys.className = "keys";
+    const map = keymap(store);
+    let group = "";
+    for (const def of ACTIONS) {
+      const run = runs.get(def.id);
+      if (!run || def.keysOnly) continue;
+      const planetArrow = def.id === "planet.prev" || def.id === "planet.next";
+      if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || planetArrow && runs.has("galaxy.left"))) continue;
+      if (def.group === "targets" && doc.getElementById("fleetdispatchcomponent")) continue;
+      if (group && group !== def.group) {
+        const sep = doc.createElement("span");
+        sep.className = `sep ${def.group}`;
+        keys.append(sep);
+      }
+      group = def.group;
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.className = def.group;
+      const key2 = keyLabel(map.get(def.id) ?? null);
+      b.title = key2 && !def.touchOnly ? `${t(def.label)} [${key2}]` : t(def.label);
+      b.setAttribute("aria-label", t(def.label));
+      b.append(glyph(doc, def, 22));
+      if (def.touchName) {
+        b.classList.add("named");
+        const n = doc.createElement("span");
+        n.className = "tn";
+        n.textContent = t(def.touchName);
+        b.append(n);
+        if (def.touchSub) {
+          const sub = doc.createElement("span");
+          sub.className = "ts";
+          sub.textContent = t(def.touchSub);
+          b.append(sub);
+        }
+      }
+      if (def.tone) b.dataset.tone = def.tone;
+      if (key2 && !def.touchOnly) {
+        const k = doc.createElement("span");
+        k.className = "k";
+        k.setAttribute("aria-hidden", "true");
+        k.textContent = key2;
+        b.append(k);
+      }
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        run();
+      });
+      keys.append(b);
+    }
+    bar.append(keys);
+    const fleet = doc.getElementById("fleetdispatchcomponent");
+    if (fleet) {
+      const send2 = doc.createElement("button");
+      send2.type = "button";
+      send2.className = "send";
+      const label = doc.createElement("span");
+      send2.append(label, icon(doc, "next", 16));
+      const page = () => doc.getElementById("fleet1")?.style.display === "none" ? "fleet2" : "fleet1";
+      const sync = () => {
+        const p = page();
+        bar.dataset.page = p;
+        label.textContent = t(p === "fleet2" ? "touch.send" : "touch.next");
+        const target = doc.querySelector(SEND[p]);
+        send2.setAttribute("aria-disabled", String(!target || target.classList.contains("off") || target.disabled === true));
+      };
+      sync();
+      send2.addEventListener("click", (e) => {
+        e.preventDefault();
+        doc.querySelector(SEND[page()])?.click();
+      });
+      new MutationObserver(sync).observe(fleet, { attributes: true, subtree: true, attributeFilter: ["style", "class", "disabled"] });
+      bar.append(send2);
+    } else if (openSettingsFromBar) {
+      const open2 = openSettingsFromBar;
+      const gear = doc.createElement("button");
+      gear.type = "button";
+      gear.className = "gear";
+      gear.title = t("toolbar.settings");
+      gear.setAttribute("aria-label", t("toolbar.settings"));
+      gear.setAttribute("aria-haspopup", "dialog");
+      gear.append(glyph(doc, { glyph: { fleet: "settings" } }, 22));
+      gear.addEventListener("click", (e) => {
+        e.preventDefault();
+        open2();
+      });
+      bar.append(gear);
+    }
+    if (!keys.childElementCount && !fleet) return;
+    const note = notes.get(doc);
+    if (note) bar.append(note);
+    doc.body.append(bar);
+    const pad = doc.createElement("div");
+    pad.className = "fut-touch-pad";
+    doc.body.append(pad);
+    onceLaidOut(bar, () => {
+      followViewport(doc, bar, "bottom");
+      placed?.();
+    });
+  }
+
   // src/modules/footer-links/index.ts
   var OSTATS = "https://ostats.eu/";
   function ostatsUniverse(host) {
@@ -12661,6 +13196,218 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     return fresh;
   }
 
+  // src/engines/round.ts
+  var ROUND_KEY = "marks.round";
+  var FRESH_CHOICES = [0, 15, 60, 360, 1440];
+  var loadRound = (stored) => ({
+    on: stored?.on ?? false,
+    tab: stored?.tab ?? "",
+    order: stored?.order ?? [],
+    done: stored?.done ?? [],
+    start: stored?.start ?? 0,
+    skipAway: stored?.skipAway ?? true,
+    fresh: stored?.fresh ?? 0
+  });
+  var beginRound = (r, tab2, order, now) => ({ ...r, on: true, tab: tab2, order, done: [], start: now });
+  var visit = (r, system) => !system || r.done.includes(system) ? r : { ...r, done: [...r.done, system] };
+  var systemOf = (coords) => coords.slice(0, coords.lastIndexOf(":"));
+  function planRound(r, players, planets, away) {
+    const listed = new Set(players);
+    const order = [...r.order.filter((id) => listed.has(id)), ...players.filter((id) => !r.order.includes(id))];
+    const done = new Set(r.done);
+    const taken = /* @__PURE__ */ new Set();
+    const stops = [];
+    let left = 0;
+    for (const player of order) {
+      if (r.skipAway && away(player)) {
+        left++;
+        continue;
+      }
+      for (const p of planets(player)) {
+        const system = systemOf(p.coords);
+        if (taken.has(system)) continue;
+        if (!done.has(system)) {
+          const before = p.seen ? r.start - p.seen.at : -1;
+          if (before >= 0 && before < r.fresh * 6e4) continue;
+        }
+        taken.add(system);
+        stops.push({ player, system, coords: p.coords });
+      }
+    }
+    return { stops, done: stops.filter((s) => done.has(s.system)).length, next: stops.find((s) => !done.has(s.system)) ?? null, away: left };
+  }
+
+  // src/engines/raids.ts
+  function byReport(board) {
+    for (const [k, e] of Object.entries(board)) {
+      if (!e.id || k === e.id) continue;
+      delete board[k];
+      const known = board[e.id];
+      if (!known || known.at < e.at) board[e.id] = e;
+    }
+    const byApiKey = /* @__PURE__ */ new Map();
+    for (const [k, e] of Object.entries(board)) {
+      if (!e.apiKey) continue;
+      const other = byApiKey.get(e.apiKey);
+      if (other === void 0) {
+        byApiKey.set(e.apiKey, k);
+        continue;
+      }
+      const drop = board[other].shared && !e.shared ? other : k;
+      if (drop === other) byApiKey.set(e.apiKey, k);
+      delete board[drop];
+    }
+    return board;
+  }
+  var SPY_BOARD_KEY = "spy.board";
+  var SPY_MAX_AGE = 72 * 36e5;
+  var spyKey = (coords, moon) => `${coords}${moon ? ":m" : ""}`;
+  var SPY_DISMISSED_KEY = "spy.dismissed";
+  function dismissSpy(dismissed, key2, at, now) {
+    const out = {};
+    for (const [k, t] of Object.entries(dismissed)) if (now - t <= SPY_MAX_AGE) out[k] = t;
+    out[key2] = Math.max(out[key2] ?? 0, at);
+    return out;
+  }
+  function latestSpies(board, playerId, now) {
+    const out = /* @__PURE__ */ new Map();
+    for (const e of Object.values(board)) {
+      if (e.playerId !== playerId || now - e.at > SPY_MAX_AGE) continue;
+      const key2 = spyKey(e.coords, e.moon);
+      if ((out.get(key2)?.at ?? 0) < e.at) out.set(key2, e);
+    }
+    return out;
+  }
+  function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
+    const before = Object.keys(board).length;
+    byReport(board);
+    let changed = before - Object.keys(board).length;
+    for (const r of reports) {
+      if (r.counter || !r.playerId || !r.id) continue;
+      const key2 = spyKey(r.coords, r.moon);
+      if (dismissed[r.id] !== void 0 || (dismissed[key2] ?? -1) >= r.at) continue;
+      const known = board[r.id];
+      if (known && shared && !known.shared) {
+        known.shared = true;
+        changed++;
+      }
+      if (known && (known.apiKey || !r.apiKey)) continue;
+      const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : void 0;
+      if (copy) {
+        if (!copy.shared || shared) continue;
+        delete board[copy.id];
+        changed++;
+      }
+      board[r.id] = {
+        key: key2,
+        id: r.id,
+        at: r.at,
+        coords: r.coords,
+        moon: r.moon,
+        playerId: r.playerId,
+        playerName: r.playerName,
+        statuses: r.statuses,
+        activity: r.activity,
+        res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium },
+        loot: r.loot,
+        fleetValue: r.fleetValue,
+        defValue: r.defValue,
+        apiKey: r.apiKey,
+        ...shared ? { shared: true } : {},
+        // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
+        ...r.fleet ? { fleet: r.fleet } : {},
+        ...r.defense ? { defense: r.defense } : {}
+      };
+      changed++;
+    }
+    for (const [key2, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) {
+      delete board[key2];
+      changed++;
+    }
+    return changed;
+  }
+  function dropDeleted(board, page) {
+    let dropped = 0;
+    const shared = !!page.shared;
+    for (const [k, e] of Object.entries(board)) {
+      if (!!e.shared !== shared || page.ids.has(e.id)) continue;
+      const empty = page.ids.size === 0;
+      const gone = empty || e.at > page.min && e.at < page.max || page.oldestEnd && e.at < page.min || page.newestEnd && e.at > page.max;
+      if (gone) {
+        delete board[k];
+        dropped++;
+      }
+    }
+    if (page.olderSlots !== void 0 && !page.oldestEnd) {
+      const older = Object.entries(board).filter(([, e]) => !!e.shared === shared && !page.ids.has(e.id) && e.at <= page.min).sort((a, b) => a[1].at - b[1].at);
+      for (const [k] of older.slice(0, Math.max(0, older.length - page.olderSlots))) {
+        delete board[k];
+        dropped++;
+      }
+    }
+    return dropped;
+  }
+  var parse = (coords) => coords.split(":").map(Number);
+  var ring = (d, size, donut) => donut ? Math.min(d, size - d) : d;
+  function distance(from, to, u) {
+    const [g1, s1, p1] = parse(from);
+    const [g2, s2, p2] = parse(to);
+    if (g1 !== g2) return 2e4 * ring(Math.abs(g1 - g2), u.galaxies, u.donutGalaxy);
+    if (s1 !== s2) return 2700 + 95 * ring(Math.abs(s1 - s2), u.systems, u.donutSystem);
+    if (p1 !== p2) return 1e3 + 5 * Math.abs(p1 - p2);
+    return 5;
+  }
+  function flightSeconds(dist, speed, u, percent = 100) {
+    return Math.round((10 + 3500 * (100 / percent) * Math.sqrt(10 * dist / speed)) / u.fleetSpeed);
+  }
+  function nearestBase(bases, coords, u) {
+    let base3 = null;
+    let dist = Infinity;
+    for (const b of bases) {
+      const d = distance(b.coords, coords, u);
+      if (d < dist) {
+        dist = d;
+        base3 = b;
+      }
+    }
+    return { base: base3, dist };
+  }
+  function targetRows(board, bases, o) {
+    const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
+    const newest = /* @__PURE__ */ new Map();
+    for (const e of live) {
+      const n = newest.get(e.key);
+      if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
+    }
+    return live.map((entry) => {
+      const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
+      const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
+      const { base: base3, dist } = nearestBase(bases, entry.coords, o.universe);
+      const flight = base3 && o.speed > 0 ? flightSeconds(dist, o.speed, o.universe) : null;
+      return {
+        entry,
+        lootRes,
+        lootMsu,
+        ships: o.capacity > 0 ? Math.ceil(lootRes / o.capacity) : 0,
+        base: base3,
+        flight,
+        msuPerHour: flight ? lootMsu / (2 * flight / 3600) : null,
+        ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 6e4)),
+        latest: newest.get(entry.key) === entry
+      };
+    });
+  }
+  function raidWaves(total2, loot, n = 3) {
+    const waves = [];
+    let left = total2;
+    for (let i = 0; i < n; i++) {
+      const take = Math.floor(left * loot);
+      waves.push(take);
+      left -= take;
+    }
+    return waves;
+  }
+
   // src/data/ship-icons.ts
   var SHIP_ICONS = {
     202: "https://gf2.geo.gfsrv.net/cdnd9/60555c3c87b9eb3b5ddf76780b5712.jpg",
@@ -12711,6 +13458,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   var BIG_DEBRIS_KEY = "galaxy.bigDebris";
   var BIG_DEBRIS = 1e6;
   var HOUR2 = 36e5;
+  var SORTS2 = ["fleet", "check", "name", "rank"];
   var last = null;
   var ptreOpen = null;
   var ptreFrame = "week";
@@ -12722,10 +13470,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   var osyncSync = null;
   var sheetData = /* @__PURE__ */ new Map();
   var uni = null;
+  var uniAsked = /* @__PURE__ */ new WeakSet();
   var osyncBusy = /* @__PURE__ */ new Set();
   var osyncAdded = /* @__PURE__ */ new Map();
   var goneOpen = /* @__PURE__ */ new Set();
   var ranksLoading = false;
+  var roundOptions = false;
   var STATUS_ORDER = ["banned", "vacation", "longinactive", "inactive", "outlaw", "admin"];
   var SCORE_LOOK = [
     ["total", "star", SCORE_COLORS.total],
@@ -12745,6 +13495,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   padding: 8px; background: var(--raised); border-right: 0; box-shadow: 6px 0 24px ${tint("shade", 45)};
   font: 12px/1.3 var(--body); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden;
 }
+:host([data-phone]) .side { left: var(--x); top: var(--y); bottom: auto; height: var(--h); max-width: none; transform: scale(var(--k)); transform-origin: 0 0; box-shadow: 0 -6px 24px ${tint("shade", 60)}; }
+:host([data-phone]) .side > .foot, :host([data-phone]) .side .foot kbd { display: none; }
+:host([data-phone]) .scroll > :is(.fold, .note, .actions) { margin-top: 6px; }
 button, input, textarea { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mono, .coords, .num { font-family: var(--display); font-stretch: condensed; }
@@ -12765,7 +13518,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 .scores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; flex: none; }
 .score { grid-column: span 2; }
-.score.half { grid-column: span 3; }
 .score { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px 7px; background: var(--surface); }
 .score .k { display: flex; align-items: center; gap: 5px; color: var(--label); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .score b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/19px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -12817,10 +13569,59 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .row.gap { border-top-color: var(--line-strong); }
 @media (hover: hover) and (pointer: fine) { .row:hover { background: var(--hover); } }
 .row.active { background: var(--hover); box-shadow: inset 0 2px 0 var(--accent); }
-.pl .cols, .pl .row { grid-template-columns: 18px 84px minmax(0, 1fr) 46px 40px 40px 34px; }
-.ps .row { grid-template-columns: 18px minmax(0, 1fr) auto auto 30px auto; min-height: 30px; }
-.fleet { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: var(--fut-t-display-stretch, condensed) 12px var(--display); white-space: nowrap; }
-.fleet svg { color: ${SCORE_COLORS.military}; }
+.pl .cols, .pl .row { grid-template-columns: minmax(68px, 1fr) 44px 50px 36px 36px 30px; gap: 4px; min-height: 30px; }
+.ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 50px 34px 34px 26px; min-height: 34px; }
+.pl .cols, .ps .cols { min-height: 24px; }
+.row.away .cell-r { opacity: .55; }
+.sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: none; }
+.sum > div { min-width: 0; padding: 5px 7px 6px; background: var(--surface); }
+.sum .k { display: flex; align-items: center; gap: 4px; color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; }
+.sum b, .sum .age { display: block; text-align: left; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/20px var(--display); color: var(--text); white-space: nowrap; }
+.sum .age.fresh { color: var(--fresh); } .sum .age.warm { color: var(--warm); } .sum .age.old { color: var(--old); } .sum .age.none { color: var(--quiet); }
+.cell-r.spied { display: flex; flex-direction: column; align-items: flex-end; line-height: 13px; color: var(--text); }
+.spied .age { font-size: 11px; line-height: 13px; }
+.debris { display: flex; align-items: center; justify-content: flex-end; gap: 1px; }
+.debris.changed { color: var(--warn); font-weight: 700; }
+.debris.down svg { transform: rotate(180deg); }
+.fold { flex: none; background: var(--surface); border-radius: calc(4px * var(--fut-t-round, 1)); overflow: hidden; }
+.fold summary { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fold summary svg { color: var(--label); }
+.fold[open] summary svg { transform: rotate(180deg); }
+.fold summary i { margin-left: auto; font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--label); }
+@media (hover: hover) and (pointer: fine) { .fold summary:hover { background: var(--hover); } }
+.sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; padding: 0 4px; color: var(--label); flex: none; }
+.sort button { all: unset; padding: 5px 0; cursor: pointer; }
+.sort button:hover, .sort button[aria-pressed="true"] { color: var(--text); }
+.sort button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+.sort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.round { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); flex: none; }
+.round .line { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.round label { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); cursor: pointer; }
+.round .sw { all: unset; position: relative; flex: none; width: 28px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--line-strong); cursor: pointer; transition: background-color 160ms ease; }
+.round .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--text); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.round .sw:checked { background: var(--accent); } .round .sw:checked::after { transform: translateX(12px); background: var(--on-accent); }
+.round .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.round .count { margin-left: auto; white-space: nowrap; color: var(--label); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
+.round .count b { color: var(--text); font-size: 17px; font-weight: 600; }
+.round .go { all: unset; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .round .go:hover { background: var(--accent-hi); } }
+.round .go:active { transform: scale(0.97); }
+.round .go:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.round .track { height: 3px; background: var(--line); } .round .track i { display: block; height: 3px; background: var(--accent); }
+.round .where2 { display: flex; align-items: center; gap: 6px; color: var(--label); }
+.round .where2 span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.round .where2 span::first-letter { text-transform: uppercase; }
+.round .where2 b { color: var(--text-2); font-weight: 600; }
+.round .where2 .ib { width: 26px; height: 24px; color: var(--label); }
+.round .opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
+.round .opts label { justify-content: space-between; color: var(--text-2); }
+.round .opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.round .opts select { flex: none; height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text); font: inherit; }
+.round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
+@media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
 .links-tab { display: flex; flex-direction: column; gap: 4px; }
 .lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
@@ -12843,7 +13644,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .cell-r { text-align: right; font: var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--quiet); white-space: nowrap; overflow: hidden; }
 .cols .cell-r { font: inherit; color: inherit; }
 .cell-r.has { color: var(--text-2); }
-.cell-r.big { color: var(--warn); font-weight: 700; }
 .txt { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .txt .who { color: var(--label); }
 .who2 { display: flex; flex-direction: column; min-width: 0; padding: 3px 0; }
@@ -12882,13 +13682,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 .err { color: var(--old); }
 .fut-mk { margin: 0; }
 @container (max-width: 350px) {
-  .pl .cols, .pl .row { grid-template-columns: 84px minmax(0, 1fr) 40px 40px 34px; }
-  .pl .idx, .pl .pn { display: none; }
-  .pl:not(.gone) .cols > :first-child, .pl:not(.gone) .cols > :nth-child(3) { display: none; }
+  .pl .cols, .pl .row { grid-template-columns: minmax(66px, 1fr) 40px 44px 32px 32px 28px; gap: 3px; padding: 0 5px; }
+  .ps .cols, .ps .row { grid-template-columns: minmax(0, 1fr) 46px 28px 32px 26px; gap: 4px; }
+  .pl .idx { display: none; }
   .pl.gone .row { grid-template-columns: 84px minmax(0, 1fr) auto 34px; }
   .pl.gone .pn { display: block; }
   .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .score.half { grid-column: span 2; }
   .actions a span { display: none; }
 }
 ` + MARKS_CSS;
@@ -12903,7 +13702,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var readView = (o) => {
     const saved = o.store.get(VIEW_KEY, {});
     const tab2 = saved.flagTab === "recent" || saved.flagTab === "links" ? saved.flagTab : asFlag(saved.flagTab ?? "watch");
-    return { open: saved.open ?? false, flagTab: tab2, player: saved.player ?? null };
+    return { open: saved.open ?? false, flagTab: tab2, player: saved.player ?? null, sort: SORTS2.find((x) => x === saved.sort) ?? "fleet", points: saved.points ?? false };
   };
   var readMarks2 = (store) => loadMarks(store.get(MARKS_KEY, null));
   function shownSystem(doc) {
@@ -12946,9 +13745,21 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     store.set(VIEW_KEY, { ...store.get(VIEW_KEY, {}), open: false });
   }
   var isEmpire = (doc) => /[?&]component=empire\b/.test(doc.location?.href ?? "");
-  function fitWidth(doc) {
+  var isPhone = (doc) => (doc.defaultView?.visualViewport?.scale ?? 1) < ZOOMED_OUT;
+  function fitSide(doc) {
     const host = doc.getElementById(SIDE_ID);
     if (!host) return;
+    const vv = doc.defaultView?.visualViewport;
+    const phone = isPhone(doc);
+    host.toggleAttribute("data-phone", phone);
+    if (vv && phone) {
+      const bar = doc.getElementById(TOUCH_ID)?.getBoundingClientRect().height ?? 0;
+      const room2 = vv.height - bar;
+      const height = room2 * vv.scale < 560 ? room2 : room2 * 0.6;
+      const vars = { w: `${vv.width * vv.scale}px`, h: `${height * vv.scale}px`, x: `${vv.offsetLeft}px`, y: `${vv.offsetTop + room2 - height}px`, k: String(1 / vv.scale) };
+      for (const [k, v] of Object.entries(vars)) host.style.setProperty(`--${k}`, v);
+      return;
+    }
     const content = doc.getElementById("middle") ?? doc.getElementById("contentWrapper") ?? doc.getElementById("pageContent");
     const room = content ? Math.floor(content.getBoundingClientRect().left) : SIDE_W;
     host.style.setProperty("--w", `${Math.max(300, Math.min(SIDE_W, room))}px`);
@@ -12968,11 +13779,29 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var LOAD_WAIT2 = 3e3;
   function galaxyDrawn() {
     loadingSince = 0;
+    if (last) {
+      const round = readRound(last.store);
+      const seen2 = round.on ? visit(round, shownSystem(last.doc)) : round;
+      if (seen2 !== round) last.store.set(ROUND_KEY, seen2);
+    }
     refreshSide();
   }
   function nextInSide(doc, now = Date.now()) {
     if (loadingSince && now - loadingSince < LOAD_WAIT2) return true;
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
+    const round = last ? readRound(last.store) : null;
+    if (root && last && round?.on) {
+      let now2 = visit(round, shownSystem(doc));
+      let { next } = roundOf(last, now2).plan;
+      if (!next) {
+        now2 = visit(beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now), shownSystem(doc));
+        next = roundOf(last, now2).plan.next;
+      }
+      if (now2 !== round) last.store.set(ROUND_KEY, now2);
+      if (!next) return false;
+      if (showInGalaxy(doc, next.coords)) loadingSince = now;
+      return true;
+    }
     const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
     const target = nextCoords(all2, shownSystem(doc));
     if (!target) return false;
@@ -13020,13 +13849,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     x.addEventListener("click", () => closeSide(doc, store));
     head.append(x);
     side.append(head);
+    const round = readRound(store);
+    if (view2.player !== null && round.on) side.append(roundBar(o, round.tab, round));
     const scroll = el(doc, "div", "scroll");
-    if (view2.player !== null) playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
+    let under = [];
+    if (view2.player !== null) under = playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
     else {
       title.append(el(doc, "span", "name", t("marks.title")));
-      playersList(o, side, scroll, view2, marks, picker, go, positions);
+      playersList(o, side, scroll, view2, marks, picker, go, here);
     }
-    side.append(scroll);
+    if (isPhone(doc)) scroll.append(...under);
+    side.append(scroll, ...isPhone(doc) ? [] : under);
     const foot = el(doc, "div", "foot");
     const key2 = el(doc, "span", "");
     key2.append(el(doc, "kbd", "", "M"), doc.createTextNode(` ${t("marks.keyNext")}`));
@@ -13034,11 +13867,135 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     side.append(foot);
     root.replaceChildren(style, side);
     scroll.scrollTop = keepScroll;
-    fitWidth(doc);
+    fitSide(doc);
     if (!fitted.has(doc) && doc.defaultView) {
       fitted.add(doc);
-      doc.defaultView.addEventListener("resize", () => fitWidth(doc));
+      const fit = () => fitSide(doc);
+      doc.defaultView.addEventListener("resize", fit);
+      onTouchBar(fit);
+      doc.defaultView.visualViewport?.addEventListener("resize", fit);
+      doc.defaultView.visualViewport?.addEventListener("scroll", fit);
     }
+  }
+  var readRound = (store) => loadRound(store.get(ROUND_KEY, null));
+  var tablesOf = (store) => Object.fromEntries(Object.keys(SCORE_TYPES).map((ty) => [ty, store.get(ranksKey(ty), null)]));
+  function listOf(o, tab2, sort = readView(o).sort) {
+    const { store } = o;
+    const marks = readMarks2(store);
+    const tables = tablesOf(store);
+    const cache = store.get(PLAYER_SCORES_KEY, {});
+    const planets = planetsByPlayer(store.get(POSITIONS_KEY, {}), store.get(POSITIONS_SURE_KEY, 0));
+    const players = tab2 === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === tab2).map(([id, p]) => ({ id: Number(id), name: p.name }));
+    const list = players.map(({ id, name }) => {
+      const card = cache[String(id)] ?? null;
+      const lines = planets(id, card);
+      return {
+        id,
+        name,
+        fleet: fleetOf(tables, id),
+        rank: tables.total?.ranks[String(id)]?.[0] ?? card?.scores.total?.rank ?? null,
+        planets: lines,
+        checked: lines.reduce((at, l) => Math.max(at, l.seen?.at ?? 0), 0),
+        read: !!card?.planets
+      };
+    });
+    if (tab2 === "recent") return list;
+    const byRank2 = (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.name.localeCompare(b.name);
+    const by = {
+      fleet: (a, b) => (b.fleet ?? -1) - (a.fleet ?? -1),
+      check: (a, b) => a.checked - b.checked,
+      name: (a, b) => a.name.localeCompare(b.name),
+      rank: byRank2
+    };
+    return list.sort((a, b) => by[sort](a, b) || byRank2(a, b));
+  }
+  var isAway = (names) => names.includes("vacation") || names.includes("banned");
+  var listedPlayers = (o) => uni ?? o.store.get(UNIVERSE_PLAYERS_KEY, null);
+  function roundOf(o, round, list = listOf(o, round.tab)) {
+    const byId = new Map(list.map((p) => [p.id, p]));
+    const statuses = o.store.get(PLAYER_STATUS_KEY, {});
+    const known = listedPlayers(o);
+    return { list, plan: planRound(round, list.map((p) => p.id), (id) => byId.get(id)?.planets ?? [], (id) => isAway(statusOf(id, statuses, known).names)) };
+  }
+  function roundBar(o, tab2, round, listed) {
+    const { doc, store, t } = o;
+    const on = round.on && round.tab === tab2;
+    const save = (next) => {
+      store.set(ROUND_KEY, next);
+      openSide(o, {});
+    };
+    const box = el(doc, "section", "round");
+    box.setAttribute("aria-label", t("round.title"));
+    const line = el(doc, "div", "line");
+    const label = el(doc, "label");
+    const sw = el(doc, "input", "sw");
+    sw.type = "checkbox";
+    sw.setAttribute("role", "switch");
+    sw.checked = on;
+    sw.addEventListener("change", () => save(sw.checked ? visit(beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now()), shownSystem(doc)) : { ...round, on: false }));
+    label.append(sw, el(doc, "span", "", t("round.title")));
+    label.title = t("round.hint");
+    line.append(label);
+    box.append(line);
+    if (!on) return box;
+    const { plan: plan2, list } = roundOf(o, round, listed);
+    const nameOf = (id) => list.find((p) => p.id === id)?.name || `#${id}`;
+    const count3 = el(doc, "span", "count");
+    count3.append(el(doc, "b", "", String(plan2.done)), doc.createTextNode(` / ${plan2.stops.length}`));
+    count3.title = t("round.count", { n: plan2.done, of: plan2.stops.length });
+    const go = el(doc, "button", "go");
+    go.type = "button";
+    go.title = t("round.next");
+    go.setAttribute("aria-label", go.title);
+    go.append(icon(doc, "next", 14), doc.createTextNode("M"));
+    go.addEventListener("click", () => void nextInSide(doc));
+    line.append(count3, go);
+    const track2 = el(doc, "div", "track");
+    const bar = el(doc, "i");
+    bar.style.width = `${plan2.stops.length ? plan2.done / plan2.stops.length * 100 : 0}%`;
+    track2.append(bar);
+    const where = el(doc, "div", "where2");
+    const text = el(doc, "span");
+    const here = shownSystem(doc);
+    const now = plan2.stops.find((s) => s.system === here);
+    const stop = (key2, s) => text.append(doc.createTextNode(`${text.childNodes.length ? " · " : ""}${t(key2)} `), el(doc, "b", "", nameOf(s.player)), doc.createTextNode(` ${s.system}`));
+    if (now) stop("round.now", now);
+    if (plan2.next) stop("round.then", plan2.next);
+    else text.append(doc.createTextNode(`${now ? " · " : ""}${t(plan2.stops.length ? "round.over" : "round.empty")}${plan2.away ? ` · ${t("round.away", { n: plan2.away })}` : ""}`));
+    text.title = text.textContent ?? "";
+    const tune = iconButton(doc, "sliders", t("round.options"));
+    tune.setAttribute("aria-expanded", String(roundOptions));
+    tune.addEventListener("click", () => {
+      roundOptions = !roundOptions;
+      openSide(o, {});
+    });
+    where.append(text, tune);
+    box.append(track2, where);
+    if (!roundOptions) return box;
+    const opts = el(doc, "div", "opts");
+    const away = el(doc, "label");
+    const check = el(doc, "input");
+    check.type = "checkbox";
+    check.checked = round.skipAway;
+    check.addEventListener("change", () => save({ ...round, skipAway: check.checked }));
+    away.append(el(doc, "span", "", t("round.skipAway")), check);
+    const fresh = el(doc, "label");
+    const select = el(doc, "select");
+    for (const min of FRESH_CHOICES) {
+      const c = el(doc, "option", "", min === 0 ? t("round.fresh0") : min < 60 ? `${min} ${t("marks.unit.m")}` : `${min / 60} ${t("marks.unit.h")}`);
+      c.value = String(min);
+      c.selected = round.fresh === min;
+      select.append(c);
+    }
+    for (const ev of ["keydown", "keyup", "keypress"]) select.addEventListener(ev, (e) => e.stopPropagation());
+    select.addEventListener("change", () => save({ ...round, fresh: Number(select.value) }));
+    fresh.append(el(doc, "span", "", t("round.fresh")), select);
+    opts.append(away, fresh);
+    if (plan2.away) opts.append(el(doc, "p", "", t("round.away", { n: plan2.away })));
+    const unread = list.filter((p) => !p.read).length;
+    if (unread) opts.append(el(doc, "p", "", t("round.unread", { n: unread })));
+    box.append(opts);
+    return box;
   }
   function iconButton(doc, name, label) {
     const b = el(doc, "button", "ib");
@@ -13048,7 +14005,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     b.append(icon(doc, name, 16));
     return b;
   }
-  function playersList(o, side, scroll, view2, marks, picker, go, positions) {
+  function playersList(o, side, scroll, view2, marks, picker, go, here) {
     const { doc, t, locale } = o;
     const chips = el(doc, "div", "chips");
     const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
@@ -13076,8 +14033,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       return;
     }
     const types = Object.keys(SCORE_TYPES);
-    const tables = Object.fromEntries(types.map((ty) => [ty, o.store.get(ranksKey(ty), null)]));
-    const ranks = tables.total;
+    const tables = tablesOf(o.store);
     const stale = types.filter((ty) => !tables[ty] || Date.now() - tables[ty].at > 36e5);
     if (stale.length && !ranksLoading) {
       ranksLoading = true;
@@ -13086,42 +14042,57 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         if (got.some((r, i) => r && r.at !== tables[stale[i]]?.at)) refreshSide();
       });
     }
-    if (!uni) void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => {
-      if (u) {
-        uni = u;
-        refreshSide();
-      }
-    });
-    const cache = o.store.get(PLAYER_SCORES_KEY, {});
-    const rankOf = (id) => ranks?.ranks[String(id)]?.[0] ?? cache[String(id)]?.scores.total?.rank ?? null;
-    const byRank2 = (a, b) => (rankOf(a.id) ?? Infinity) - (rankOf(b.id) ?? Infinity) || a.name.localeCompare(b.name);
+    if (!uni && !uniAsked.has(o.store)) {
+      uniAsked.add(o.store);
+      void universePlayers({ guard: o.guard, store: o.store, origin: doc.location.origin }).catch(() => null).then((u) => {
+        if (u) {
+          uni = u;
+          refreshSide();
+        }
+      });
+    }
     if (view2.flagTab === "ptre" && ptre) side.append(ptreSyncBar(o, ptre));
     if (view2.flagTab === "ostats" && osync) side.append(osyncSyncBar(o));
-    const list = view2.flagTab === "recent" ? marks.recent : Object.entries(marks.players).filter(([, p]) => p.flag === view2.flagTab).map(([id, p]) => ({ id: Number(id), name: p.name })).sort(byRank2);
+    const list = listOf(o, view2.flagTab, view2.sort);
     if (!list.length) {
       scroll.append(el(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
       return;
     }
-    const checked = /* @__PURE__ */ new Map();
-    for (const seen2 of Object.values(positions)) if (seen2.player && seen2.at > (checked.get(seen2.player) ?? 0)) checked.set(seen2.player, seen2.at);
+    side.append(roundBar(o, view2.flagTab, readRound(o.store), list));
+    if (view2.flagTab !== "recent") {
+      const bar = el(doc, "div", "sort");
+      bar.setAttribute("role", "group");
+      bar.setAttribute("aria-label", t("marks.sort"));
+      for (const by of SORTS2) {
+        const b = el(doc, "button", "", t(`marks.sort.${by}`));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(view2.sort === by));
+        b.addEventListener("click", () => go({ sort: by }));
+        bar.append(b);
+      }
+      side.append(bar);
+    }
     const now = Date.now();
     const statuses = o.store.get(PLAYER_STATUS_KEY, {});
     const wrap = el(doc, "div", "ps");
-    list.forEach((p, i) => {
-      const row3 = el(doc, "div", "row");
+    const cols = el(doc, "div", "cols");
+    cols.append(el(doc, "span", "", t("marks.col.player")), el(doc, "span", "cell-r", `≈ ${t("galaxy.score.fleet")}`), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.seen")), el(doc, "span"));
+    wrap.append(cols);
+    list.forEach((p) => {
+      const status = statusOf(p.id, statuses, uni);
+      const row3 = el(doc, "div", `row${isAway(status.names) ? " away" : ""}${here && p.planets.some((l) => l.coords.startsWith(`${here}:`)) ? " active" : ""}`);
       const name = el(doc, "button", "pname", p.name || `#${p.id}`);
       name.type = "button";
       name.title = t("marks.openSheet");
       name.addEventListener("click", () => go({ player: p.id }));
-      const rank = rankOf(p.id);
       const who = el(doc, "span", "who2");
-      const status = statusOf(p.id, statuses, uni);
       const top = STATUS_ORDER.find((st) => status.names.includes(st));
       const line1 = el(doc, "span", "pline");
       if (top) name.classList.add(`st-${top}`);
       line1.append(name);
       const tag = statusTag2(o, status);
       if (tag) line1.append(tag);
+      if (view2.sort === "rank" && view2.flagTab !== "recent" && p.rank) line1.append(el(doc, "span", "rank", `#${p.rank.toLocaleString(locale)}`));
       who.append(line1);
       const note = marks.players[String(p.id)]?.note;
       if (note) {
@@ -13129,16 +14100,13 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         line.title = note;
         who.append(line);
       }
-      const at = checked.get(p.id);
-      const age = ageCell(doc, t, at ? { at } : null, now, locale);
-      age.title = at ? t("marks.lastCheck", { time: new Date(at).toLocaleString(locale) }) : t("marks.neverChecked");
-      const fleet = fleetOf(tables, p.id);
-      const badge = el(doc, "span", fleet === null ? "" : "fleet");
-      if (fleet !== null) {
-        badge.title = t("marks.fleetBadge", { n: fleet.toLocaleString(locale) });
-        badge.append(icon(doc, "fleet", 11), doc.createTextNode(formatUnits(fleet, locale)));
-      }
-      row3.append(el(doc, "span", "idx", String(i + 1)), who, badge, el(doc, "span", "rank", rank ? `#${rank.toLocaleString(locale)}` : ""), age, flagButton(picker, p.id, p.name));
+      const age = ageCell(doc, t, p.checked ? { at: p.checked } : null, now, locale);
+      age.title = p.checked ? t("marks.lastCheck", { time: new Date(p.checked).toLocaleString(locale) }) : t("marks.neverChecked");
+      const fleet = el(doc, "span", `cell-r${p.fleet ? " has" : ""}`, p.fleet === null ? "—" : formatUnits(p.fleet, locale));
+      if (p.fleet !== null) fleet.title = t("marks.fleetBadge", { n: p.fleet.toLocaleString(locale) });
+      const planets = el(doc, "span", "cell-r", p.planets.length ? `${p.planets.length}${p.read ? "" : "+"}` : "—");
+      planets.title = p.read ? t("marks.planets", { n: p.planets.length, moons: p.planets.filter((l) => l.moon).length }) : t("marks.planetsUnread");
+      row3.append(who, fleet, planets, age, flagButton(picker, p.id, p.name));
       wrap.append(row3);
     });
     scroll.append(wrap);
@@ -13172,6 +14140,30 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const el4 = el(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
     el4.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
     return el4;
+  }
+  function debrisCell({ doc, t, locale }, seen2) {
+    const debris = seen2?.debris ?? 0;
+    const was = seen2?.was;
+    const cell = el(doc, "span", `cell-r debris${debris ? " has" : ""}${was ? ` changed${debris < was.debris ? " down" : ""}` : ""}`);
+    if (was) {
+      cell.append(icon(doc, "up", 10));
+      cell.title = t("marks.debrisWas", { n: was.debris.toLocaleString(locale), now: debris.toLocaleString(locale), time: new Date(was.at).toLocaleString(locale) });
+    } else if (seen2) cell.title = t("marks.debrisSame", { now: debris.toLocaleString(locale) });
+    cell.append(doc.createTextNode(seen2 ? formatUnits(debris, locale) : "—"));
+    return cell;
+  }
+  function spiedCell({ doc, t, locale }, planet, moon, now) {
+    const both2 = [planet, moon].filter((e) => !!e);
+    const top = both2.sort((a, b) => b.fleetValue - a.fleetValue)[0];
+    if (!top) return el(doc, "span", "cell-r", "·");
+    const cell = el(doc, "span", "cell-r spied");
+    cell.append(el(doc, "span", "", top.fleetValue < 0 ? "?" : formatUnits(Math.round(top.fleetValue / 1e3), locale)), ageCell(doc, t, { at: top.at }, now, locale));
+    cell.title = both2.map((e) => t(e.moon ? "marks.spiedMoon" : "marks.spiedPlanet", {
+      fleet: e.fleetValue < 0 ? "?" : Math.round(e.fleetValue / 1e3).toLocaleString(locale),
+      res: formatUnits(e.res.metal + e.res.crystal + e.res.deuterium, locale),
+      time: new Date(e.at).toLocaleString(locale)
+    })).join("\n");
+    return cell;
   }
   function coordsButton(doc, t, coords, fresh = false, recheck = false) {
     const b = el(doc, "button", `coords${recheck ? " recheck" : fresh ? " new" : ""}`, coords);
@@ -13259,11 +14251,30 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         }
         refreshSide();
       });
-      return;
+      return [];
     }
+    const now = Date.now();
+    const split = data ? splitMilitary(pts) : null;
+    const spies = latestSpies(store.get(SPY_BOARD_KEY, {}), id, now);
+    const sure = store.get(POSITIONS_SURE_KEY, 0);
+    const lines = data ? planetsOf(id, data, positions, sure) : [];
+    const sum = el(doc, "div", "sum");
+    const fact = (ico, label, value, tip = "") => {
+      const cell = el(doc, "div");
+      const k = el(doc, "span", "k");
+      k.append(icon(doc, ico, 12), doc.createTextNode(label));
+      if (tip) cell.title = tip;
+      cell.append(k, value);
+      sum.append(cell);
+    };
+    const newest = (at) => ageCell(doc, t, at ? { at } : null, now, locale);
+    for (const key2 of ["fleet", "defence"]) fact(key2 === "fleet" ? "fleet" : "shield", t(`galaxy.score.${key2}`), el(doc, "b", "", split ? `≈ ${formatUnits(split[key2], locale)}` : "—"), t("galaxy.splitHint"));
+    fact("eye", t("marks.spied"), newest([...spies.values()].reduce((at, e) => Math.max(at, e.at), 0)), t("marks.spiedHint"));
+    fact("clock", t("marks.col.seen"), newest(lines.reduce((at, l) => Math.max(at, l.seen?.at ?? 0), 0)), t("marks.seenHint"));
+    side.append(sum);
     const scores = el(doc, "div", "scores");
-    const score = (ico, color, label, value, rankText, cls = "") => {
-      const cell = el(doc, "div", `score${cls ? ` ${cls}` : ""}`);
+    const score = (ico, color, label, value, rankText) => {
+      const cell = el(doc, "div", "score");
       const k = el(doc, "span", "k");
       const ic = icon(doc, ico, 12);
       ic.style.color = color;
@@ -13280,13 +14291,14 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (seenAt2) cell.title = t("marks.fromHighscore", { time: new Date(seenAt2).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
     }
     score("fleet", SCORE_COLORS.ships, t("marks.ships"), data?.ships ? data.ships.toLocaleString(locale) : "—", "");
-    const split = data ? splitMilitary(pts) : null;
-    if (split) {
-      for (const [key2, ico, value] of [["fleet", "fleet", split.fleet], ["defence", "shield", split.defence]]) {
-        score(ico, SCORE_COLORS.military, t(`galaxy.score.${key2}`), formatUnits(value, locale), t("marks.estimate"), "half").title = t("galaxy.splitHint");
-      }
-    }
-    side.append(scores);
+    const fold2 = el(doc, "details", "fold");
+    fold2.open = readView(o).points;
+    const foldHead = el(doc, "summary");
+    foldHead.append(icon(doc, "chevron", 13), el(doc, "span", "", t("marks.points")), el(doc, "i", "", pts.total ? `${formatUnits(pts.total.points, locale)} · #${pts.total.rank.toLocaleString(locale)}` : "—"));
+    fold2.append(foldHead, scores);
+    fold2.addEventListener("toggle", () => {
+      if (fold2.open !== readView(o).points) store.set(VIEW_KEY, { ...store.get(VIEW_KEY, {}), points: fold2.open });
+    });
     const actions = el(doc, "div", "actions");
     const link = (ico, label, href, newTab = false) => {
       const a = el(doc, "a");
@@ -13331,7 +14343,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       });
       actions.append(b);
     }
-    side.append(actions);
     const flagged = marks.players[String(id)];
     const noteBox = el(doc, "label", `note${flagged ? "" : " off"}`);
     noteBox.append(icon(doc, "note", 13));
@@ -13346,21 +14357,17 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       area.addEventListener("change", () => store.set(MARKS_KEY, notePlayer(readMarks2(store), id, area.value)));
       noteBox.append(area);
     } else noteBox.append(el(doc, "span", "", t("marks.noteNeedsFlag")));
-    side.append(noteBox);
+    const under = [fold2, noteBox, actions];
     if (ptre && ptreOpen === id) scroll.append(ptrePanel(o, ptre, id, name));
     if (hoursOn && hoursOpen === id) scroll.append(hoursPanel(o, id));
     if (!data) {
       scroll.append(el(doc, "p", "empty err", t("galaxy.apiError")));
-      return;
+      return under;
     }
-    const sure = store.get(POSITIONS_SURE_KEY, 0);
-    const lines = planetsOf(id, data, positions, sure);
     const first = (data.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
-    const big = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-    const now = Date.now();
     const wrap = el(doc, "div", "pl");
     const cols = el(doc, "div", "cols");
-    cols.append(el(doc, "span", ""), el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "", t("marks.col.name")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
+    cols.append(el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("galaxy.score.fleet")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
     wrap.append(cols);
     let lastSystem = "";
     lines.forEach((p, i) => {
@@ -13368,7 +14375,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const isHome = first?.coords === p.coords;
       const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
       lastSystem = system;
-      const debris = p.seen?.debris ?? 0;
       const where = el(doc, "span", "where");
       where.append(coordsButton(doc, t, p.coords, p.fresh, p.recheck));
       if (isHome) {
@@ -13380,13 +14386,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         mark2.append(tip);
         where.append(mark2);
       }
-      const pn = el(doc, "span", "pn", p.name);
-      pn.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
+      where.title = isHome ? `${p.name} · ${t("marks.home")}` : p.name;
       row3.append(
-        el(doc, "span", "idx", String(i + 1)),
         where,
-        pn,
-        el(doc, "span", `cell-r${debris ? " has" : ""}${debris >= big ? " big" : ""}`, p.seen ? formatUnits(debris, locale) : "—"),
+        debrisCell(o, p.seen),
+        spiedCell(o, spies.get(spyKey(p.coords, false)), spies.get(spyKey(p.coords, true)), now),
         activityCell(doc, t, p.coords, 1, p.seen?.act[0] ?? null, p.seen, now),
         p.moon ? activityCell(doc, t, p.coords, 3, p.seen?.act[1] ?? null, p.seen, now) : el(doc, "span", ""),
         ageCell(doc, t, p.seen, now, locale)
@@ -13435,6 +14439,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       scroll.append(box);
     }
+    return under;
   }
   function activityBars(doc, slots, axisLabels) {
     const bars = el(doc, "div", "bars");
@@ -13840,9 +14845,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
         playerCell.querySelector(".playerName")?.after(badge);
         if (!own2) badge.after(flagButton(picker, id, r.playerName));
       }
-      const debrisCell = r.row.querySelector(".cellDebris");
-      debrisCell?.querySelector(".fut-g-dval")?.remove();
-      if (debrisCell && r.debris) debrisCell.append(value(r.debris, "", debrisCell));
+      const debrisCell2 = r.row.querySelector(".cellDebris");
+      debrisCell2?.querySelector(".fut-g-dval")?.remove();
+      if (debrisCell2 && r.debris) debrisCell2.append(value(r.debris, "", debrisCell2));
     }
     const deep = doc.getElementById("expeditionDebrisSlotDebrisContainer");
     deep?.querySelector(".fut-g-dval")?.remove();
@@ -14232,79 +15237,6 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       changed = true;
     }
     return changed;
-  }
-
-  // src/core/res-icons.ts
-  var RES_PATHS = {
-    // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
-    // (lit face full, side .72, shade .5), so they read at 10px and stay one family.
-    // Metal: the board game's resource cube.
-    metal: '<path d="M12 2.5 21 7.5 12 12.5 3 7.5z"/><path d="M3 7.5 12 12.5V22L3 17z" opacity=".72"/><path d="M21 7.5 12 12.5V22l9-5z" opacity=".5"/>',
-    // Crystal: a cut gem, its table on top.
-    crystal: '<path d="M7.2 3h9.6L21 8.4H3z"/><path d="M3 8.4h9V22z" opacity=".72"/><path d="M21 8.4h-9V22z" opacity=".5"/>',
-    // Deuterium: a drop, its lit half on the left.
-    deuterium: '<path d="M12 1.8c4.6 5.2 8 9.3 8 13.2a8 8 0 0 1-8 7.2z" opacity=".5"/><path d="M12 1.8C7.4 7 4 11.1 4 15a8 8 0 0 0 8 7.2z" opacity=".85"/>',
-    // Food: a leaf, its vein in the second tone.
-    food: '<path fill-rule="evenodd" d="M20.5 3.5C11 3.5 4.5 8.6 4.5 15.6c0 1.5.4 2.8 1 3.9l-2 2 1.4 1.4 2-2c1.1.6 2.4 1 3.9 1 7 0 9.7-8.4 9.7-18.4zM7.3 18.5l8.1-9.4.9.8-8.1 9.4z"/>',
-    // Dark matter: a dark core inside a faint halo.
-    darkMatter: '<circle cx="12" cy="12" r="10" opacity=".3"/><circle cx="12" cy="12" r="5.6"/>',
-    // Lithium: the cell the Orion pages draw it as, its band in the lit tone.
-    lithium: '<path d="M9 1.8h6v2.4H9z" opacity=".5"/><path d="M6 5.2A1.6 1.6 0 0 1 7.6 3.6H12v18.6H7.6A1.6 1.6 0 0 1 6 20.6z" opacity=".85"/><path d="M18 5.2a1.6 1.6 0 0 0-1.6-1.6H12v18.6h4.4a1.6 1.6 0 0 0 1.6-1.6z" opacity=".5"/><path d="M6 9.5h12v6H6z"/>'
-  };
-  function resIconSvg(key2, size = 14) {
-    return `<svg class="fut-res-ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${RES_PATHS[key2]}</svg>`;
-  }
-  var TOKEN_KEY = { m: "metal", c: "crystal", d: "deuterium" };
-  function resToken(doc, key2, size = 12) {
-    const i = doc.createElement("i");
-    i.className = `tok ${key2}`;
-    i.innerHTML = resIconSvg(TOKEN_KEY[key2], size);
-    return i;
-  }
-
-  // src/modules/fleet/icons.ts
-  var LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-  var ICONS = {
-    // Resource symbols: one source for every place that shows them (core/res-icons).
-    ...RES_PATHS,
-    moon: '<path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/>',
-    planet: `<circle cx="12" cy="12" r="6.2"/><ellipse cx="12" cy="12" rx="10.4" ry="3.1" transform="rotate(-22 12 12)" ${LINE} stroke-width="1.7" opacity=".7"/>`,
-    // A crate on its way: three faces in three tones, a solid arrow.
-    transport: '<path d="M1.8 8.1 8.8 4.8l7 3.3-7 3.3z" opacity=".5"/><path d="M1.8 9.6l6.3 3V20l-6.3-3z"/><path d="M9.5 12.6l6.3-3V17l-6.3 3z" opacity=".75"/><path d="M17 12.4h2.9V9.6l3.7 4-3.7 4v-2.8H17z"/>',
-    // Ships settling on a world: half a planet, an arrow coming down onto it.
-    deploy: '<path d="M2.5 21.5a9.5 6 0 0 1 19 0z" opacity=".6"/><path d="M10 2.5h4v6.2h3.6L12 14.6 6.4 8.7H10z"/>',
-    // Many bodies into one: the collection of the expeditions on the main moon.
-    collect: '<circle cx="17.5" cy="12" r="4.8"/><circle cx="4.5" cy="4.8" r="2.4" opacity=".55"/><circle cx="3.6" cy="12" r="2.4" opacity=".55"/><circle cx="4.5" cy="19.2" r="2.4" opacity=".55"/><path d="M6.8 6.9l4.9 3.1-.9 1.4-4.9-3.1zM6.8 17.1l4.9-3.1-.9-1.4-4.9 3.1zM6.4 11.2h4.9v1.6H6.4z" opacity=".85"/>',
-    expedition: '<circle cx="12" cy="12" r="10" opacity=".3"/><path d="M17.2 6.8l-3.4 7-3.6-3.6z"/><path d="M6.8 17.2l3.4-7 3.6 3.6z" opacity=".7"/>',
-    fleetsave: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zm-1.4 13.7l5.9-5.9-1.5-1.5-4.4 4.4-2-2-1.5 1.5z"/>',
-    invert: '<path d="M7 2.8 2.4 8H6v13h2V8h3.6zM17 21.2l4.6-5.2H18V3h-2v13h-3.6z"/>',
-    cargo: '<path d="M2.8 13h5l1.6 2.6h5.2l1.6-2.6h5v8.2H2.8z"/><path d="M10.4 2.6h3.2v5.2h3L12 12.6 7.4 7.8h3z" opacity=".75"/>',
-    repeat: `<path d="M4 11.5V9.8A3.6 3.6 0 0 1 7.6 6.2H16" ${LINE} stroke-width="2.4"/><path d="M15.2 2.4 21 6.2l-5.8 3.8z"/><path d="M20 12.5v1.7a3.6 3.6 0 0 1-3.6 3.6H8" ${LINE} stroke-width="2.4"/><path d="M8.8 14 3 17.8l5.8 3.8z"/>`,
-    settings: '<path fill-rule="evenodd" d="M12 4.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zm0 4.3a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="10.4" y="1.4" width="3.2" height="4.2" rx=".8" transform="rotate(${a} 12 12)"/>`).join(""),
-    // Skip ahead: two arrowheads into a bar.
-    skip: '<path d="M2.5 5.2 10.6 12l-8.1 6.8z" opacity=".55"/><path d="M10 5.2 18.1 12 10 18.8z"/><path d="M18.6 5h2.6v14h-2.6z"/>',
-    last: '<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM11 6.5v6.4l4.4 2.6.9-1.5-3.5-2V6.5z"/>',
-    rules: '<rect x="3" y="6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="15.5" cy="7.2" r="3.2"/><rect x="3" y="15.6" width="18" height="2.4" rx="1.2" opacity=".5"/><circle cx="8.5" cy="16.8" r="3.2"/>',
-    caret: '<path d="M6.5 9.5h11L12 15.6z"/>',
-    // Espionage: an eye, the pupil in the second tone.
-    spy: '<path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.4 1.4 12c1.4 2.6 5.2 7 10.6 7s9.2-4.4 10.6-7C21.2 9.4 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><circle cx="12" cy="12" r="2.2" opacity=".6"/>',
-    reserve: '<path fill-rule="evenodd" d="M12 2l8.2 3.1v6.4c0 5-3.5 9.1-8.2 10.5-4.7-1.4-8.2-5.5-8.2-10.5V5.1zM8 11v2h8v-2z"/>',
-    ships: '<path fill-rule="evenodd" d="M12 1.8c2.9 2.3 4.3 5.6 4.3 9.8v5.6L12 20.3l-4.3-3.1v-5.6c0-4.2 1.4-7.5 4.3-9.8zm0 5.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/><path d="M7.3 12.4 3.6 16v4.6l3.7-2.5zM16.7 12.4l3.7 3.6v4.6l-3.7-2.5z" opacity=".6"/>',
-    // A gem: a lighter crown over a solid point.
-    resources: '<path d="M7 3.4h10l4.6 5.6H2.4z" opacity=".55"/><path d="M2.4 9h19.2L12 21.2z"/>',
-    gate: '<path fill-rule="evenodd" d="M8.6 2.5c3.3 0 6 4.3 6 9.5s-2.7 9.5-6 9.5-6-4.3-6-9.5 2.7-9.5 6-9.5zm0 3.6c-1.5 0-2.8 2.6-2.8 5.9s1.3 5.9 2.8 5.9 2.8-2.6 2.8-5.9-1.3-5.9-2.8-5.9z"/><path d="M15.8 10.6h2.8V7.8l4 4.2-4 4.2v-2.8h-2.8z" opacity=".8"/>',
-    // Totals: the sum of the three (a sigma).
-    total: '<path d="M5 3h14v4.2h-2.4V5.6H9.4l5.3 6.4-5.3 6.4h7.2v-1.6H19V21H5v-1.8l6.1-7.2L5 4.8z"/>',
-    // The fleet's worth: a ship seen from the side, wings in the second tone, a lit window.
-    fleetValue: '<path d="M7.5 8.6 10 3.5h3l3.2 5.1z" opacity=".55"/><path d="M7.5 15.4 10 20.5h3l3.2-5.1z" opacity=".55"/><path fill-rule="evenodd" d="M1.8 12 6.5 8.4h9.7c3.2 0 5.6 1.6 6.2 3.6-.6 2-3 3.6-6.2 3.6H6.5zm14.4-1.6a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
-    // All three resources: three stacked layers, each in its resource colour where the button styles them (.l1–.l3).
-    all: '<path class="l3" d="M12 14.6l9 4.4-9 4.4-9-4.4z" opacity=".8"/><path class="l2" d="M12 8.2l9 4.4-9 4.4-9-4.4z" opacity=".9"/><path class="l1" d="M12 1.8l9 4.4-9 4.4-9-4.4z"/>',
-    // Eraser: clears the fields.
-    erase: '<path d="M5 12l4.5-4.5 7 7L12 19z"/><path d="M9.5 7.5 14 3l7 7-4.5 4.5z" opacity=".55"/><path d="M12 19.4h9v1.8h-9z" opacity=".7"/>',
-    food: '<path d="M4.6 2.6H6v5.1h1.1V2.6h1.5v5.1h1.1V2.6h1.4V9a3 3 0 0 1-2.3 2.9v9.5H6.9v-9.5A3 3 0 0 1 4.6 9z" opacity=".75"/><path d="M17.8 2.6c-2 .8-3 3.2-3 6.5 0 2 .8 3.4 2 3.8v8.5H19V2.6z" opacity=".75"/><path d="M3.2 19.4 19.4 3.2l1.4 1.4L4.6 20.8z"/>'
-  };
-  function iconSvg(name, size = 20) {
-    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[name]}</svg>`;
   }
 
   // src/modules/messages/orion-view.ts
@@ -16363,168 +17295,6 @@ ${face("Future Nunito", nunito_700_default)}`;
   function isMessagesPage(doc) {
     const q2 = new URLSearchParams(doc.location?.search ?? "");
     return q2.get("page") === "messages" || q2.get("component") === "messages" || !!doc.querySelector("#messagecontainercomponent, #messagescomponent");
-  }
-
-  // src/engines/raids.ts
-  function byReport(board) {
-    for (const [k, e] of Object.entries(board)) {
-      if (!e.id || k === e.id) continue;
-      delete board[k];
-      const known = board[e.id];
-      if (!known || known.at < e.at) board[e.id] = e;
-    }
-    const byApiKey = /* @__PURE__ */ new Map();
-    for (const [k, e] of Object.entries(board)) {
-      if (!e.apiKey) continue;
-      const other = byApiKey.get(e.apiKey);
-      if (other === void 0) {
-        byApiKey.set(e.apiKey, k);
-        continue;
-      }
-      const drop = board[other].shared && !e.shared ? other : k;
-      if (drop === other) byApiKey.set(e.apiKey, k);
-      delete board[drop];
-    }
-    return board;
-  }
-  var SPY_BOARD_KEY = "spy.board";
-  var SPY_MAX_AGE = 72 * 36e5;
-  var spyKey = (coords, moon) => `${coords}${moon ? ":m" : ""}`;
-  var SPY_DISMISSED_KEY = "spy.dismissed";
-  function dismissSpy(dismissed, key2, at, now) {
-    const out = {};
-    for (const [k, t] of Object.entries(dismissed)) if (now - t <= SPY_MAX_AGE) out[k] = t;
-    out[key2] = Math.max(out[key2] ?? 0, at);
-    return out;
-  }
-  function rememberSpies(board, reports, now, shared = false, dismissed = {}) {
-    const before = Object.keys(board).length;
-    byReport(board);
-    let changed = before - Object.keys(board).length;
-    for (const r of reports) {
-      if (r.counter || !r.playerId || !r.id) continue;
-      const key2 = spyKey(r.coords, r.moon);
-      if (dismissed[r.id] !== void 0 || (dismissed[key2] ?? -1) >= r.at) continue;
-      const known = board[r.id];
-      if (known && shared && !known.shared) {
-        known.shared = true;
-        changed++;
-      }
-      if (known && (known.apiKey || !r.apiKey)) continue;
-      const copy = r.apiKey ? Object.values(board).find((e) => e.apiKey === r.apiKey && e.id !== r.id) : void 0;
-      if (copy) {
-        if (!copy.shared || shared) continue;
-        delete board[copy.id];
-        changed++;
-      }
-      board[r.id] = {
-        key: key2,
-        id: r.id,
-        at: r.at,
-        coords: r.coords,
-        moon: r.moon,
-        playerId: r.playerId,
-        playerName: r.playerName,
-        statuses: r.statuses,
-        activity: r.activity,
-        res: { metal: r.res.metal, crystal: r.res.crystal, deuterium: r.res.deuterium },
-        loot: r.loot,
-        fleetValue: r.fleetValue,
-        defValue: r.defValue,
-        apiKey: r.apiKey,
-        ...shared ? { shared: true } : {},
-        // Kept also when empty (seen, nothing there): a row without them is a report read before 1.4.0.
-        ...r.fleet ? { fleet: r.fleet } : {},
-        ...r.defense ? { defense: r.defense } : {}
-      };
-      changed++;
-    }
-    for (const [key2, e] of Object.entries(board)) if (now - e.at > SPY_MAX_AGE) {
-      delete board[key2];
-      changed++;
-    }
-    return changed;
-  }
-  function dropDeleted(board, page) {
-    let dropped = 0;
-    const shared = !!page.shared;
-    for (const [k, e] of Object.entries(board)) {
-      if (!!e.shared !== shared || page.ids.has(e.id)) continue;
-      const empty = page.ids.size === 0;
-      const gone = empty || e.at > page.min && e.at < page.max || page.oldestEnd && e.at < page.min || page.newestEnd && e.at > page.max;
-      if (gone) {
-        delete board[k];
-        dropped++;
-      }
-    }
-    if (page.olderSlots !== void 0 && !page.oldestEnd) {
-      const older = Object.entries(board).filter(([, e]) => !!e.shared === shared && !page.ids.has(e.id) && e.at <= page.min).sort((a, b) => a[1].at - b[1].at);
-      for (const [k] of older.slice(0, Math.max(0, older.length - page.olderSlots))) {
-        delete board[k];
-        dropped++;
-      }
-    }
-    return dropped;
-  }
-  var parse = (coords) => coords.split(":").map(Number);
-  var ring = (d, size, donut) => donut ? Math.min(d, size - d) : d;
-  function distance(from, to, u) {
-    const [g1, s1, p1] = parse(from);
-    const [g2, s2, p2] = parse(to);
-    if (g1 !== g2) return 2e4 * ring(Math.abs(g1 - g2), u.galaxies, u.donutGalaxy);
-    if (s1 !== s2) return 2700 + 95 * ring(Math.abs(s1 - s2), u.systems, u.donutSystem);
-    if (p1 !== p2) return 1e3 + 5 * Math.abs(p1 - p2);
-    return 5;
-  }
-  function flightSeconds(dist, speed, u, percent = 100) {
-    return Math.round((10 + 3500 * (100 / percent) * Math.sqrt(10 * dist / speed)) / u.fleetSpeed);
-  }
-  function nearestBase(bases, coords, u) {
-    let base3 = null;
-    let dist = Infinity;
-    for (const b of bases) {
-      const d = distance(b.coords, coords, u);
-      if (d < dist) {
-        dist = d;
-        base3 = b;
-      }
-    }
-    return { base: base3, dist };
-  }
-  function targetRows(board, bases, o) {
-    const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
-    const newest = /* @__PURE__ */ new Map();
-    for (const e of live) {
-      const n = newest.get(e.key);
-      if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
-    }
-    return live.map((entry) => {
-      const lootRes = Math.floor((entry.res.metal + entry.res.crystal + entry.res.deuterium) * entry.loot);
-      const lootMsu = (entry.res.metal + entry.res.crystal * 1.5 + entry.res.deuterium * 3) * entry.loot;
-      const { base: base3, dist } = nearestBase(bases, entry.coords, o.universe);
-      const flight = base3 && o.speed > 0 ? flightSeconds(dist, o.speed, o.universe) : null;
-      return {
-        entry,
-        lootRes,
-        lootMsu,
-        ships: o.capacity > 0 ? Math.ceil(lootRes / o.capacity) : 0,
-        base: base3,
-        flight,
-        msuPerHour: flight ? lootMsu / (2 * flight / 3600) : null,
-        ageMinutes: Math.max(0, Math.round((o.now - entry.at) / 6e4)),
-        latest: newest.get(entry.key) === entry
-      };
-    });
-  }
-  function raidWaves(total2, loot, n = 3) {
-    const waves = [];
-    let left = total2;
-    for (let i = 0; i < n; i++) {
-      const take = Math.floor(left * loot);
-      waves.push(take);
-      left -= take;
-    }
-    return waves;
   }
 
   // src/modules/messages/style.ts
@@ -19393,330 +20163,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
     for (const tick of doc.querySelectorAll(".OGameClock, #fleet2 #fleetBriefingPart1")) observer.observe(tick, { childList: true, characterData: true, subtree: true });
     for (const type of ["click", "change", "keyup"]) fleet2.addEventListener(type, () => win2.setTimeout(draw, 0));
     draw();
-  }
-
-  // src/modules/shortcuts/index.ts
-  var ACTIONS = [
-    { id: "planet.prev", key: "i", label: "shortcut.prev", group: "planet", glyph: { core: "back" } },
-    { id: "planet.next", key: "o", label: "shortcut.next", group: "planet", glyph: { core: "next" } },
-    // Any page but the fleet's: one tap to it (Nicola, 2026-12-08: from the overview on a phone).
-    { id: "page.fleet", key: "f", label: "shortcut.fleet", group: "planet", glyph: { fleet: "ships" }, touchName: "touch.fleet" },
-    // Named in the touch bar: a bare crosshair did not say what it does (Nicola, 2026-12-08).
-    { id: "targets.next", key: "m", label: "shortcut.nextTarget", group: "targets", glyph: { core: "target" }, touchName: "touch.targets" },
-    // In the touch bar only while a round has a next body (fleet/index.ts registers it then); first of
-    // the fleet keys, so a phone shows it without scrolling the bar.
-    { id: "fleet.skip", key: "n", label: "fleet.btn.skip", group: "fleet", glyph: { fleet: "skip" }, touchName: "fleet.btn.skip" },
-    { id: "fleet.moon", key: "l", label: "fleet.btn.moon", group: "fleet", glyph: { fleet: "moon" }, keysOnly: true },
-    { id: "fleet.transport", key: "t", label: "fleet.btn.transport", group: "fleet", glyph: { fleet: "transport" }, keysOnly: true },
-    { id: "fleet.deploy", key: "d", label: "fleet.btn.deploy", group: "fleet", glyph: { fleet: "deploy" }, keysOnly: true },
-    { id: "fleet.collect", key: "c", label: "fleet.btn.collectTransport", group: "fleet", glyph: { fleet: "transport" }, touchName: "fleet.btn.touchCollect", touchSub: "fleet.btn.touchSubTransport", tone: "transport" },
-    { id: "fleet.collectDeploy", key: "v", label: "fleet.btn.collectDeploy", group: "fleet", glyph: { fleet: "deploy" }, touchName: "fleet.btn.touchDeploy", touchSub: "fleet.btn.touchSubDeploy", tone: "deploy" },
-    { id: "fleet.expedition", key: "x", label: "fleet.btn.expedition", group: "fleet", glyph: { fleet: "expedition" }, touchName: "fleet.btn.expedition", tone: "expedition" },
-    { id: "fleet.fleetsave", key: "e", label: "fleet.btn.fleetsave", group: "fleet", glyph: { fleet: "fleetsave" }, touchName: "fleet.btn.fleetsave", tone: "fleetsave" },
-    { id: "fleet.last", key: "p", label: "fleet.btn.last", group: "fleet", glyph: { fleet: "last" }, keysOnly: true },
-    { id: "galaxy.left", key: "ArrowLeft", label: "shortcut.galaxyLeft", group: "galaxy", glyph: { core: "back" }, fixed: true, touchOnly: true },
-    { id: "galaxy.right", key: "ArrowRight", label: "shortcut.galaxyRight", group: "galaxy", glyph: { core: "next" }, fixed: true, touchOnly: true },
-    { id: "galaxy.down", key: "ArrowDown", label: "shortcut.galaxyDown", group: "galaxy", glyph: { core: "chevron" }, fixed: true, touchOnly: true },
-    { id: "galaxy.up", key: "ArrowUp", label: "shortcut.galaxyUp", group: "galaxy", glyph: { core: "chevron", turn: 180 }, fixed: true, touchOnly: true }
-  ];
-  var KEYMAP_KEY = "keys.map";
-  var TOUCH_KEY = "keys.touch";
-  function keymap(store) {
-    const saved = store.get(KEYMAP_KEY, {});
-    return new Map(ACTIONS.map((a) => [a.id, a.fixed ? a.key : a.id in saved ? saved[a.id] ?? null : a.key]));
-  }
-  function usableKey(key2) {
-    return /^[a-z0-9]$/i.test(key2);
-  }
-  function assignKey(store, id, key2) {
-    const k = key2?.toLowerCase() ?? null;
-    const map = keymap(store);
-    const saved = { ...store.get(KEYMAP_KEY, {}) };
-    let taken = null;
-    if (k) {
-      for (const [other, ok] of map) if (other !== id && ok === k && !ACTIONS.find((a) => a.id === other)?.fixed) {
-        saved[other] = null;
-        taken = other;
-      }
-    }
-    saved[id] = k;
-    store.set(KEYMAP_KEY, saved);
-    return taken;
-  }
-  function resetKeys2(store) {
-    store.set(KEYMAP_KEY, {});
-  }
-  var runs = /* @__PURE__ */ new Map();
-  var installed = null;
-  var current = null;
-  var isField = (n) => {
-    const a = n;
-    if (!a || typeof a.tagName !== "string") return false;
-    const tag = a.tagName;
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || a.isContentEditable;
-  };
-  function typing(doc, e) {
-    if (e && isField(e.composedPath?.()[0])) return true;
-    let a = doc.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return isField(a);
-  }
-  var WINDOWS = ["fut-tour", "fut-dashboard", "fut-planner", "fut-journal", "fut-settings-window"];
-  function registerActions(doc, store, t, list) {
-    for (const [id, run] of Object.entries(list)) {
-      if (run) runs.set(id, run);
-      else runs.delete(id);
-    }
-    current = { doc, store, t };
-    if (installed !== doc) {
-      installed = doc;
-      doc.addEventListener(
-        "keydown",
-        (e) => {
-          if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !current) return;
-          if (typing(doc, e) || WINDOWS.some((w) => doc.getElementById(w))) return;
-          const k = e.key.toLowerCase();
-          for (const [id, key2] of keymap(current.store)) {
-            const def = ACTIONS.find((a) => a.id === id);
-            if (def.touchOnly || key2 !== k) continue;
-            const run = runs.get(id);
-            if (!run) continue;
-            e.preventDefault();
-            e.stopPropagation();
-            run();
-            return;
-          }
-        },
-        true
-      );
-    }
-    scheduleTouchBar();
-  }
-  function switchBodyUrl(href, cp) {
-    const u = new URL(href);
-    for (const k of [...u.searchParams.keys()]) if (k.startsWith("fut")) u.searchParams.delete(k);
-    u.searchParams.set("cp", String(cp));
-    return u.toString();
-  }
-  function fleetPageUrl(href) {
-    const u = new URL(href);
-    u.search = "?page=ingame&component=fleetdispatch";
-    u.hash = "";
-    return u.toString();
-  }
-  function keyLabel(key2) {
-    if (!key2) return "";
-    return { arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓", enter: "↵" }[key2.toLowerCase()] ?? key2.toUpperCase();
-  }
-  function glyph(doc, def, size = 18) {
-    if ("fleet" in def.glyph) {
-      const span = doc.createElement("span");
-      span.className = "fut-tb-glyph";
-      span.innerHTML = iconSvg(def.glyph.fleet, size);
-      return span;
-    }
-    const svg2 = icon(doc, def.glyph.core, size, "fut-tb-glyph");
-    if (def.glyph.turn) svg2.style.transform = `rotate(${def.glyph.turn}deg)`;
-    return svg2;
-  }
-  var TOUCH_ID = "fut-touchbar";
-  var TOUCH_NOTE = "fut-tnote";
-  var SEND = { fleet1: "#continueToFleet2", fleet2: "#sendFleet" };
-  function touchWanted(doc, store) {
-    const mode = store.get(TOUCH_KEY, "auto");
-    if (mode === "on") return true;
-    if (mode === "off") return false;
-    return !!doc.defaultView?.matchMedia?.("(pointer: coarse)").matches;
-  }
-  var TOUCH_CSS = `
-#${TOUCH_ID}, .fut-touch-pad { ${WINDOW_TOKENS} }
-#${TOUCH_ID} { position: fixed; left: 0; top: 0; z-index: 1000000; box-sizing: border-box; transform-origin: 0 0;
-  display: flex; align-items: center; gap: 8px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--raised); box-shadow: inset 0 2px 0 var(--line-strong);
-  font: var(--fut-t-display-weight, 600) 13px/1.2 var(--display); color: var(--text-2); }
-#${TOUCH_ID} .keys { flex: 1; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); padding-right: 22px; }
-#${TOUCH_ID} .keys::-webkit-scrollbar { display: none; }
-#${TOUCH_ID} .sep { flex: none; width: 2px; align-self: stretch; margin: 0 6px; background: var(--line-strong); }
-#${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
-#${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
-#${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
-  width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
-  font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-#${TOUCH_ID} button:active { background: var(--hover); color: var(--text); }
-#${TOUCH_ID} button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#${TOUCH_ID} button .k { position: absolute; top: 3px; right: 4px; color: var(--quiet); font-size: 11px; line-height: 11px; }
-#${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 6px 6px 0 0; }
-@media (pointer: coarse) { #${TOUCH_ID} button .k { display: none; } #${TOUCH_ID} button:has(.k) .fut-tb-glyph { margin: 0; } }
-#${TOUCH_ID} button.named { flex-direction: column; gap: 3px; width: auto; min-width: 56px; padding: 0 5px; color: var(--text); }
-#${TOUCH_ID} button.named .tn { font: var(--fut-t-display-weight, 600) 11px/1 var(--display); white-space: nowrap; }
-#${TOUCH_ID} button.named:has(.ts) { gap: 2px; }
-#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph { display: block; line-height: 0; }
-#${TOUCH_ID} button.named:has(.ts) .fut-tb-glyph svg { width: 17px; height: 17px; }
-#${TOUCH_ID} button.named .ts { color: var(--text-2); font: 500 10px/1 var(--display); white-space: nowrap; }
-${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
-#${TOUCH_ID} button[data-tone] { background: color-mix(in srgb, var(--tone) 14%, var(--surface)); box-shadow: inset 0 -2px 0 var(--tone); }
-#${TOUCH_ID} button[data-tone] .fut-tb-glyph { color: var(--tone); }
-#${TOUCH_ID} button[data-tone]:active { background: color-mix(in srgb, var(--tone) 26%, var(--surface)); }
-#${TOUCH_ID} button.named:has(.k) .fut-tb-glyph { margin: 0; }
-#${TOUCH_ID}[data-page="fleet2"] button.fleet, #${TOUCH_ID}[data-page="fleet2"] .sep.fleet { display: none; }
-#${TOUCH_ID} .gear { margin-left: auto; box-shadow: inset 0 0 0 1px var(--line-strong); }
-#${TOUCH_ID} .send { width: auto; min-width: 88px; padding: 0 12px; gap: 6px; background: var(--accent); color: var(--on-accent); font-size: 14px; }
-#${TOUCH_ID} .send:active { background: var(--accent-hi); color: var(--on-accent); }
-#${TOUCH_ID} .send[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--quiet); text-decoration: line-through; }
-.fut-touch-pad { height: 72px; }
-#${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint("shade", 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
-#${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
-#${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
-#${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }
-#${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
-#${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
-`;
-  var notes = /* @__PURE__ */ new WeakMap();
-  function setTouchNote(doc, node) {
-    doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
-    if (!node) {
-      notes.delete(doc);
-      return !!doc.getElementById(TOUCH_ID);
-    }
-    const bar = doc.getElementById(TOUCH_ID);
-    if (!bar) return false;
-    node.classList.add(TOUCH_NOTE);
-    notes.set(doc, node);
-    bar.append(node);
-    return true;
-  }
-  var openSettingsFromBar = null;
-  function setTouchSettings(doc, open2) {
-    openSettingsFromBar = open2;
-    if (current?.doc === doc) scheduleTouchBar();
-  }
-  var held = false;
-  function holdTouchBar(on) {
-    held = on;
-    if (!on && current) scheduleTouchBar();
-  }
-  var queued = false;
-  function scheduleTouchBar() {
-    if (queued || held) return;
-    queued = true;
-    queueMicrotask(() => {
-      queued = false;
-      if (current) mountTouchBar(current.doc, current.store, current.t);
-    });
-  }
-  function mountTouchBar(doc, store, t) {
-    doc.getElementById(TOUCH_ID)?.remove();
-    doc.querySelector(".fut-touch-pad")?.remove();
-    if (!touchWanted(doc, store) || !doc.body) return;
-    if (!doc.getElementById(`${TOUCH_ID}-style`)) {
-      const style = doc.createElement("style");
-      style.id = `${TOUCH_ID}-style`;
-      style.textContent = TOUCH_CSS;
-      doc.head.append(style);
-    }
-    const bar = doc.createElement("div");
-    bar.id = TOUCH_ID;
-    bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", t("touch.bar"));
-    if (runs.has("galaxy.left")) bar.dataset.view = "galaxy";
-    const keys = doc.createElement("div");
-    keys.className = "keys";
-    const map = keymap(store);
-    let group = "";
-    for (const def of ACTIONS) {
-      const run = runs.get(def.id);
-      if (!run || def.keysOnly) continue;
-      const planetArrow = def.id === "planet.prev" || def.id === "planet.next";
-      if (def.group === "planet" && (doc.getElementById("fleetdispatchcomponent") || planetArrow && runs.has("galaxy.left"))) continue;
-      if (def.group === "targets" && doc.getElementById("fleetdispatchcomponent")) continue;
-      if (group && group !== def.group) {
-        const sep = doc.createElement("span");
-        sep.className = `sep ${def.group}`;
-        keys.append(sep);
-      }
-      group = def.group;
-      const b = doc.createElement("button");
-      b.type = "button";
-      b.className = def.group;
-      const key2 = keyLabel(map.get(def.id) ?? null);
-      b.title = key2 && !def.touchOnly ? `${t(def.label)} [${key2}]` : t(def.label);
-      b.setAttribute("aria-label", t(def.label));
-      b.append(glyph(doc, def, 22));
-      if (def.touchName) {
-        b.classList.add("named");
-        const n = doc.createElement("span");
-        n.className = "tn";
-        n.textContent = t(def.touchName);
-        b.append(n);
-        if (def.touchSub) {
-          const sub = doc.createElement("span");
-          sub.className = "ts";
-          sub.textContent = t(def.touchSub);
-          b.append(sub);
-        }
-      }
-      if (def.tone) b.dataset.tone = def.tone;
-      if (key2 && !def.touchOnly) {
-        const k = doc.createElement("span");
-        k.className = "k";
-        k.setAttribute("aria-hidden", "true");
-        k.textContent = key2;
-        b.append(k);
-      }
-      b.addEventListener("click", (e) => {
-        e.preventDefault();
-        run();
-      });
-      keys.append(b);
-    }
-    bar.append(keys);
-    const fleet = doc.getElementById("fleetdispatchcomponent");
-    if (fleet) {
-      const send2 = doc.createElement("button");
-      send2.type = "button";
-      send2.className = "send";
-      const label = doc.createElement("span");
-      send2.append(label, icon(doc, "next", 16));
-      const page = () => doc.getElementById("fleet1")?.style.display === "none" ? "fleet2" : "fleet1";
-      const sync = () => {
-        const p = page();
-        bar.dataset.page = p;
-        label.textContent = t(p === "fleet2" ? "touch.send" : "touch.next");
-        const target = doc.querySelector(SEND[p]);
-        send2.setAttribute("aria-disabled", String(!target || target.classList.contains("off") || target.disabled === true));
-      };
-      sync();
-      send2.addEventListener("click", (e) => {
-        e.preventDefault();
-        doc.querySelector(SEND[page()])?.click();
-      });
-      new MutationObserver(sync).observe(fleet, { attributes: true, subtree: true, attributeFilter: ["style", "class", "disabled"] });
-      bar.append(send2);
-    } else if (openSettingsFromBar) {
-      const open2 = openSettingsFromBar;
-      const gear = doc.createElement("button");
-      gear.type = "button";
-      gear.className = "gear";
-      gear.title = t("toolbar.settings");
-      gear.setAttribute("aria-label", t("toolbar.settings"));
-      gear.setAttribute("aria-haspopup", "dialog");
-      gear.append(glyph(doc, { glyph: { fleet: "settings" } }, 22));
-      gear.addEventListener("click", (e) => {
-        e.preventDefault();
-        open2();
-      });
-      bar.append(gear);
-    }
-    if (!keys.childElementCount && !fleet) return;
-    const note = notes.get(doc);
-    if (note) bar.append(note);
-    doc.body.append(bar);
-    const pad = doc.createElement("div");
-    pad.className = "fut-touch-pad";
-    doc.body.append(pad);
-    onceLaidOut(bar, () => followViewport(doc, bar, "bottom"));
   }
 
   // src/modules/fleet/common.ts

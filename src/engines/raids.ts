@@ -90,6 +90,17 @@ export function dismissSpy(dismissed: SpyDismissed, key: string, at: number, now
   return out;
 }
 
+/** A player's newest report on each body (`spyKey`), none older than the board keeps them. */
+export function latestSpies(board: SpyBoard, playerId: number, now: number): Map<string, SpyEntry> {
+  const out = new Map<string, SpyEntry>();
+  for (const e of Object.values(board)) {
+    if (e.playerId !== playerId || now - e.at > SPY_MAX_AGE) continue;
+    const key = spyKey(e.coords, e.moon);
+    if ((out.get(key)?.at ?? 0) < e.at) out.set(key, e);
+  }
+  return out;
+}
+
 /** Adds every report not on the board yet, drops old ones. Returns how many entries changed. */
 export function rememberSpies(board: SpyBoard, reports: SpyMessage[], now: number, shared = false, dismissed: SpyDismissed = {}): number {
   const before = Object.keys(board).length;

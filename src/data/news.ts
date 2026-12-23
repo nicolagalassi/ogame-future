@@ -16,6 +16,21 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.36.0',
+    date: '2026-12-23',
+    items: [['new', {
+      it: 'Bersagli, «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l\'altro. Vedi a che punto sei e puoi saltare chi è in vacanza.',
+      en: 'Targets, "Round of all": M goes through the planets of every player in the list, one after the other. You see how far you are and can skip players on vacation.',
+      fr: 'Cibles, « Tour de tous » : M parcourt les planètes de tous les joueurs de la liste, l\'un après l\'autre. Tu vois où tu en es et peux sauter les joueurs en vacances.',
+      de: 'Ziele, „Runde durch alle“: M geht die Planeten aller Spieler der Liste nacheinander durch. Du siehst, wie weit du bist, und kannst Urlauber auslassen.',
+    }], ['better', {
+      it: 'Bersagli rifatti per chi attacca: prima flotta, spiate e pianeti, i punti con un clic. I detriti si accendono solo se sono cambiati. Sul telefono la lista sta sotto la galassia, a grandezza leggibile.',
+      en: 'Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.',
+      fr: 'Cibles refaites pour les attaquants : flotte, espionnages et planètes d\'abord, les points en un clic. Les débris ne s\'allument que s\'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.',
+      de: 'Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie.',
+    }]],
+  },
+  {
     version: '1.35.17',
     date: '2026-12-23',
     items: [['fix', {
@@ -108,16 +123,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Orion scanner: the anomalies under way sit right under the free lithium, with the total held back, and before the ranking. A tap on the tile counts one or leaves it out.',
       fr: 'Scanner d\'Orion : les anomalies en cours sont juste sous le lithium libre, avec le total à garder, et avant le classement. Un appui sur la case la compte ou l\'exclut.',
       de: 'Orion-Scanner: Die laufenden Anomalien stehen direkt unter dem freien Lithium, mit der zurückgehaltenen Summe, und vor der Rangliste. Ein Tippen auf die Kachel zählt sie mit oder nimmt sie aus.',
-    }]],
-  },
-  {
-    version: '1.35.8',
-    date: '2026-12-22',
-    items: [['better', {
-      it: 'Diario Orion: il bilancio ha i colori dello scanner. La resa sul suo cartellino con il litio speso, una barra che dice da dove arriva il guadagno, i simboli delle risorse accanto alle cifre.',
-      en: 'Orion journal: the balance has the scanner\'s colours. The yield on its tag with the lithium spent, a bar that says where the gain came from, the resources\' symbols beside the figures.',
-      fr: 'Journal Orion : le bilan a les couleurs du scanner. Le rendement sur son étiquette avec le lithium dépensé, une barre qui dit d\'où vient le gain, les symboles des ressources à côté des chiffres.',
-      de: 'Orion-Tagebuch: Die Bilanz hat die Farben des Scanners. Der Ertrag auf seinem Schild mit dem ausgegebenen Lithium, ein Balken, der zeigt, woher der Gewinn kommt, die Symbole der Ressourcen neben den Zahlen.',
     }]],
   },
 ];
