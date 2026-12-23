@@ -16,6 +16,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.36.2',
+    date: '2026-12-23',
+    items: [['fix', {
+      it: 'Bersagli: via le linee gialle tra i giocatori della lista. Chi ha un pianeta nel sistema aperto ha solo lo sfondo più chiaro.',
+      en: 'Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.',
+      fr: 'Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.',
+      de: 'Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile.',
+    }]],
+  },
+  {
     version: '1.36.1',
     date: '2026-12-23',
     items: [['better', {
@@ -113,16 +123,6 @@ export const NEWS: NewsEntry[] = [
       en: 'The welcome says when data leaves the browser: only if you turn on sync or a team service.',
       fr: 'L\'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d\'équipe.',
       de: 'Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest.',
-    }]],
-  },
-  {
-    version: '1.35.10',
-    date: '2026-12-22',
-    items: [['fix', {
-      it: 'Classifica di Orion: la barra mostra il valore per cui stai ordinando (MSU/h di missione, metallo, navi…), non sempre gli MSU per litio.',
-      en: 'Orion ranking: the bar shows the figure you are sorting by (MSU per mission hour, metal, ships…), not always MSU per lithium.',
-      fr: 'Classement d\'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.',
-      de: 'Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium.',
     }]],
   },
 ];

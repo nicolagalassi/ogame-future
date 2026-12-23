@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.36.1
+// @version      1.36.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.36.2",
+      date: "2026-12-23",
+      items: [["fix", {
+        it: "Bersagli: via le linee gialle tra i giocatori della lista. Chi ha un pianeta nel sistema aperto ha solo lo sfondo più chiaro.",
+        en: "Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.",
+        fr: "Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.",
+        de: "Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile."
+      }]]
+    },
+    {
       version: "1.36.1",
       date: "2026-12-23",
       items: [["better", {
@@ -3615,16 +3625,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "The welcome says when data leaves the browser: only if you turn on sync or a team service.",
         fr: "L'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d'équipe.",
         de: "Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest."
-      }]]
-    },
-    {
-      version: "1.35.10",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Classifica di Orion: la barra mostra il valore per cui stai ordinando (MSU/h di missione, metallo, navi…), non sempre gli MSU per litio.",
-        en: "Orion ranking: the bar shows the figure you are sorting by (MSU per mission hour, metal, ships…), not always MSU per lithium.",
-        fr: "Classement d'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.",
-        de: "Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium."
       }]]
     }
   ];
@@ -4796,6 +4796,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.noRecent": "Nessun giocatore aperto di recente.",
     "marks.noPlayers": "Nessun giocatore con questa bandierina. Mettila dalla galassia, dalla classifica o dalla tabella spiate.",
     "marks.openSheet": "Apri la scheda del giocatore",
+    "marks.onScreen": "Ha un pianeta nel sistema aperto in galassia",
     "marks.back": "Torna all'elenco",
     "marks.profile": "Profilo",
     "marks.rank": "Classifica",
@@ -6377,6 +6378,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.noRecent": "No player opened lately.",
     "marks.noPlayers": "No player with this flag. Set it from the galaxy, the highscore or the spy table.",
     "marks.openSheet": "Open the player's sheet",
+    "marks.onScreen": "Has a planet in the system open in the galaxy",
     "marks.back": "Back to the list",
     "marks.profile": "Profile",
     "marks.rank": "Highscore",
@@ -7958,6 +7960,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.noRecent": "Aucun joueur ouvert récemment.",
     "marks.noPlayers": "Aucun joueur avec ce drapeau. Ajoutez-le depuis la galaxie, le classement ou le tableau d'espionnage.",
     "marks.openSheet": "Ouvrir la fiche du joueur",
+    "marks.onScreen": "A une planète dans le système ouvert dans la galaxie",
     "marks.back": "Retour à la liste",
     "marks.profile": "Profil",
     "marks.rank": "Classement",
@@ -9539,6 +9542,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.noRecent": "Zuletzt kein Spieler geöffnet.",
     "marks.noPlayers": "Kein Spieler mit dieser Flagge. Setze sie in der Galaxie, der Rangliste oder der Spionagetabelle.",
     "marks.openSheet": "Spielerblatt öffnen",
+    "marks.onScreen": "Hat einen Planeten im geöffneten System der Galaxie",
     "marks.back": "Zurück zur Liste",
     "marks.profile": "Profil",
     "marks.rank": "Rangliste",
@@ -13574,7 +13578,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .pl .cols, .ps .cols, .ps .pl .cols { min-height: 24px; }
 .ps .pl { border-radius: 0; background: var(--bg); }
 .ps .pl .cols { background: none; color: var(--label); }
-.ps .row.current { background: var(--hover); box-shadow: none; }
+.ps > .row.active { box-shadow: none; }
+.ps .row.current { background: var(--hover); }
 .ps .row.current .pname { font-size: 14px; }
 .row.away .cell-r { opacity: .55; }
 .sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: none; }
@@ -14108,7 +14113,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     wrap.append(cols);
     list.forEach((p) => {
       const status = statusOf(p.id, statuses, uni);
-      const row3 = el(doc, "div", `row${isAway(status.names) ? " away" : ""}${here && p.planets.some((l) => l.coords.startsWith(`${here}:`)) ? " active" : ""}`);
+      const onScreen = here !== null && p.planets.some((l) => l.coords.startsWith(`${here}:`));
+      const row3 = el(doc, "div", `row${isAway(status.names) ? " away" : ""}${onScreen ? " active" : ""}`);
+      if (onScreen) row3.title = t("marks.onScreen");
       const name = el(doc, "button", "pname", p.name || `#${p.id}`);
       name.type = "button";
       name.title = t("marks.openSheet");

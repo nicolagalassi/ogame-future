@@ -234,7 +234,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* The planets of the player the round is on, open under their line. */
 .ps .pl { border-radius: 0; background: var(--bg); }
 .ps .pl .cols { background: none; color: var(--label); }
-.ps .row.current { background: var(--hover); box-shadow: none; }
+/* In the list several players can share the system on screen: a line over each read as a stray divider. */
+.ps > .row.active { box-shadow: none; }
+.ps .row.current { background: var(--hover); }
 .ps .row.current .pname { font-size: 14px; }
 .row.away .cell-r { opacity: .55; }
 /* The sheet's first line: what an attacker asks before anything else. */
@@ -861,7 +863,9 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   wrap.append(cols);
   list.forEach((p) => {
     const status = statusOf(p.id, statuses, uni);
-    const row = h(doc, 'div', `row${isAway(status.names) ? ' away' : ''}${here && p.planets.some((l) => l.coords.startsWith(`${here}:`)) ? ' active' : ''}`);
+    const onScreen = here !== null && p.planets.some((l) => l.coords.startsWith(`${here}:`));
+    const row = h(doc, 'div', `row${isAway(status.names) ? ' away' : ''}${onScreen ? ' active' : ''}`);
+    if (onScreen) row.title = t('marks.onScreen');
     const name = h(doc, 'button', 'pname', p.name || `#${p.id}`);
     name.type = 'button';
     name.title = t('marks.openSheet');

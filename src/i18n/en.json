@@ -521,6 +521,7 @@
   "marks.noRecent": "No player opened lately.",
   "marks.noPlayers": "No player with this flag. Set it from the galaxy, the highscore or the spy table.",
   "marks.openSheet": "Open the player's sheet",
+  "marks.onScreen": "Has a planet in the system open in the galaxy",
   "marks.back": "Back to the list",
   "marks.profile": "Profile",
   "marks.rank": "Highscore",
