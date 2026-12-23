@@ -90,6 +90,8 @@ for (const scan of document.querySelectorAll('.scan')) {
   card.setAttribute('aria-live', 'polite');
   shot.append(card);
   let current = null;
+  let tour = 0;
+  const stop = () => { clearTimeout(tour); tour = -1; };
 
   const button = (cls, label, icon, fn) => {
     const b = document.createElement('button');
@@ -134,6 +136,7 @@ for (const scan of document.querySelectorAll('.scan')) {
   };
 
   const pick = (p, from) => {
+    if (from !== 'tour') stop();
     if (p === null || p === current) {
       current = null;
       scan.classList.remove('has-pick');
@@ -167,7 +170,10 @@ for (const scan of document.querySelectorAll('.scan')) {
     next.disabled = i === order.length - 1;
     nav.append(prev, next, button('scan-x', scan.dataset.close, ICONS.close, () => { pick(null); scan.querySelector(`.hs[data-p="${p}"]`).focus(); }));
     card.append(count, title, ...item.querySelector('.scan-text').cloneNode(true).childNodes, nav);
-    card.hidden = false;
+    // On a phone the card would push the page down by itself: there the points only light up, one after the other.
+    card.hidden = from === 'tour' && !wide.matches;
+    // Read out only what the reader asked for.
+    card.setAttribute('aria-live', from === 'tour' ? 'off' : 'polite');
     place(r);
     if (from === 'nav') card.querySelector(i + 1 < order.length ? '.scan-next' : '.scan-prev').focus();
     if (from === 'list' && shot.getBoundingClientRect().top < 0) shot.scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' });
@@ -176,6 +182,25 @@ for (const scan of document.querySelectorAll('.scan')) {
   for (const m of markers) m.addEventListener('click', () => pick(m.dataset.p, 'marker'));
   for (const b of scan.querySelectorAll('.scan-pick:not(:disabled)')) b.addEventListener('click', () => pick(b.dataset.p, 'list'));
   scan.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) { const p = current; pick(null); scan.querySelector(`.hs[data-p="${p}"]`).focus(); } });
+  // The points introduce themselves once, one at a time, while the shot is in view; the first touch, click or key
+  // on it stops them. Never with less motion asked for.
+  if (order.length > 1 && !still.matches) {
+    let i = 0;
+    const step = () => {
+      if (tour === -1) return;
+      if (i === order.length) { pick(null, 'tour'); tour = -1; see.disconnect(); return; }
+      pick(order[i++], 'tour');
+      const words = scan.querySelector(`.scan-list li[data-p="${current}"]`).textContent.trim().split(/\s+/).length;
+      tour = setTimeout(step, wide.matches ? Math.min(7000, 1800 + words * 160) : 1800);
+    };
+    const see = new IntersectionObserver(([e]) => {
+      if (tour === -1) { see.disconnect(); return; }
+      clearTimeout(tour);
+      if (e.isIntersecting) tour = setTimeout(step, 600);
+    }, { threshold: 0.6 });
+    see.observe(shot);
+    for (const type of ['pointerdown', 'keydown', 'focusin']) scan.addEventListener(type, stop);
+  }
   wide.addEventListener('change', () => { fit(); if (current) place(rect(current)); });
   window.addEventListener('resize', () => current && wide.matches && place(rect(current)));
   scan.classList.add('is-live');

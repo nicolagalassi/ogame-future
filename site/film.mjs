@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EL, LOOK, openTab, otherPlayers, sleep } from './browser.mjs';
 import { FILMS } from './films.mjs';
+import { putBack, remembered } from './stage.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT = join(ROOT, 'public', 'film');
@@ -31,8 +32,8 @@ const devices = at < 0 ? Object.keys(DEVICES) : [args.splice(at, 2)[1]];
 const films = FILMS.filter((f) => !args.length || args.includes(f.id));
 
 /** In the page, before anything else: Future's windows are born with the blur; the guard counts what escapes it. */
-const GUARD = ({ page, side }, names) => {
-  const css = (sel) => `:is(${sel}) { filter: blur(5px) !important; }`;
+const GUARD = ({ page = null, side = null } = {}, names) => {
+  const css = (sel) => `:is(${sel}) { filter: blur(9px) !important; }`;
   const attach = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function (init) {
     const root = attach.call(this, init);
@@ -40,7 +41,7 @@ const GUARD = ({ page, side }, names) => {
     return root;
   };
   const s = new CSSStyleSheet();
-  s.replaceSync(css(page));
+  if (page) s.replaceSync(css(page));
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];
   const film = (window.__film = { on: false, frames: 0, seen: 0, leaks: new Set() });
   const look = window.__look(names);
@@ -80,6 +81,8 @@ let meta = {};
 try { meta = JSON.parse(readFileSync(JSON_FILE, 'utf8')); } catch { /* first run */ }
 mkdirSync(OUT, { recursive: true });
 const others = await otherPlayers(ev);
+/** Each take starts from what Future remembers now, and leaves it so. */
+const stage = await remembered(b);
 
 async function shoot(film, device) {
   const d = DEVICES[device];
@@ -87,23 +90,41 @@ async function shoot(film, device) {
   await send('Page.bringToFront');
   await send('Emulation.setDeviceMetricsOverride', { width: d.w, height: d.h, deviceScaleFactor: d.dpr, mobile: phone });
   await send('Emulation.setTouchEmulationEnabled', { enabled: phone, maxTouchPoints: 5 });
-  const guard = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__look = ${LOOK}; (${GUARD})(${JSON.stringify(film.hide)}, ${JSON.stringify(others)})`, runImmediately: false })).result.identifier;
+  const guard = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__look = ${LOOK}; (${GUARD})(${JSON.stringify(film.hide ?? {})}, ${JSON.stringify(others)})`, runImmediately: false })).result.identifier;
   const dir = mkdtempSync(join(tmpdir(), 'future-film-'));
   const frames = [];
   let rolling = false;
   try {
     await b.goto(film.url);
     await sleep(3500);
-    await ev(film.prep);
-    // Started again from its first page: the camera finds everything as the page draws it.
-    await b.goto(film.url);
-    await sleep(3500);
+    if (film.prep) {
+      await ev(film.prep);
+      // Started again from its first page: the camera finds everything as the page draws it.
+      await b.goto(film.url);
+      await sleep(3500);
+    }
+    // `ready`: a part Future draws late.
+    for (let i = 0; film.ready && i < 40 && !(await ev(`!!document.querySelector(${JSON.stringify(film.ready)})`)); i++) await sleep(250);
+    // On a phone the game's page is wider than the screen: the player zooms on the part they use.
+    if (phone && film.phoneZoom) {
+      const w = await ev(`(${EL})(${JSON.stringify(film.phoneZoom)}).getBoundingClientRect().width`);
+      await send('Emulation.setPageScaleFactor', { pageScaleFactor: (d.w / w) * (film.phoneScale ?? 1) });
+      await sleep(400);
+      await ev(`(${EL})(${JSON.stringify(film.phoneAt ?? film.phoneZoom)}).scrollIntoView({ block: 'start', inline: ${JSON.stringify(film.phoneScale ? 'start' : 'center')} })`);
+      await sleep(400);
+    }
+    // Windows open before the camera rolls.
+    for (const spec of film.open ?? []) {
+      if (!(await ev(`(() => { const e = (${EL})(${JSON.stringify(spec)}); e?.click(); return !!e; })()`))) throw new Error(`${film.id}: nothing to open at ${spec}`);
+      await sleep(1800);
+    }
     // `scroll`: the page starts at that element, the game's header out of the shot (a computer's; a phone shows it all).
     if (film.scroll && !phone) await ev(`scrollTo(0, (${EL})(${JSON.stringify(film.scroll)}).getBoundingClientRect().top + scrollY - 8)`);
     await ev(`(${HAND})(${phone})`);
     const rect = (spec) => ev(`(() => { const e = (${EL})(${JSON.stringify(spec)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
     const clip = { x: 0, y: 0, w: d.w, h: d.h };
-    if (film.clip[device]) {
+    if (film.clip?.[device]?.w) Object.assign(clip, film.clip[device]);
+    else if (film.clip?.[device]) {
       const all = await Promise.all(film.clip[device].map(rect));
       if (all.some((r) => !r)) throw new Error(`${film.id}: no clip element`);
       clip.x = Math.max(0, Math.min(...all.map((r) => r.x)));
@@ -124,14 +145,34 @@ async function shoot(film, device) {
     start = Date.now() / 1000;
     for (const s of film.steps) {
       if (s.chapter) marks.push([s.chapter, now()]);
-      if (s.click || (s.key && phone)) {
-        // On a phone there is no keyboard: the same step is a tap on the key's own button.
-        const r = await rect(s.click ?? 'win:fut-side .round .go');
-        if (!r) throw new Error(`${film.id}: nothing to press at ${s.click}`);
+      // On a phone there is no keyboard: the same step is a tap on the key's own button.
+      const spec = (phone && s.tap) || (s.click ?? s.point ?? s.type?.at ?? s.choose?.at ?? null);
+      if (s.key && phone && !spec) throw new Error(`${film.id}: ${s.key} has no button to tap on a phone`);
+      if (spec) {
+        const el = `(${EL})(${JSON.stringify(spec)})`;
+        // Already on screen, the page stays still: on a zoomed phone the call would jump it sideways.
+        await ev(`(() => { const e = ${el}, v = visualViewport; if (!e) return; const r = e.getBoundingClientRect();
+          if (e.getRootNode() === document && r.left >= v.offsetLeft && r.right <= v.offsetLeft + v.width && r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height) return;
+          e.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); })()`);
+        await sleep(s.far ? 700 : 60);
+        const r = await rect(spec);
+        if (!r) throw new Error(`${film.id}: nothing to press at ${spec}`);
         await ev(`window.__hand.to(${r.x + r.w / 2}, ${r.y + r.h / 2})`);
-        await ev('void window.__hand.press()');
-        await sleep(90);
-        await ev(`(${EL})(${JSON.stringify(s.click ?? 'win:fut-side .round .go')}).click()`);
+        if (!s.point) {
+          await ev('void window.__hand.press()');
+          await sleep(90);
+          // The game's own buttons are out of reach: Future's only (its windows, its .fut- controls), or the galaxy's.
+          if (!(await ev(`(() => { const e = ${el}; return e.getRootNode() !== document || !!e.closest('[class*="fut-"], [id^="fut-"]'); })()`))) throw new Error(`${film.id}: ${spec} is the game's, not Future's`);
+          if (s.type) {
+            await ev(`(${el}.focus(), ${el}.select())`);
+            for (const c of s.type.text) { await send('Input.insertText', { text: c }); await sleep(110); }
+            await ev(`${el}.blur()`);
+            if ((await ev(`${el}?.value.replace(/\\D/g, '')`)) !== s.type.text) throw new Error(`${film.id}: ${spec} did not take ${s.type.text}`);
+          } else if (s.choose) await ev(`(() => { const e = ${el}; e.value = ${JSON.stringify(s.choose.value)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+          else await ev(`${el}.click()`);
+        }
+      } else if (s.scroll) {
+        await ev(`(window.__hand.leave(), (${EL})(${JSON.stringify(s.scroll)}).scrollIntoView({ block: 'start', behavior: 'smooth' }))`);
       } else if (s.key) {
         await ev(`void (window.__hand.leave(), window.__hand.key(${JSON.stringify(s.key)}))`);
         await sleep(120);
@@ -145,7 +186,7 @@ async function shoot(film, device) {
     await send('Page.stopScreencast');
     rolling = false;
     const seen = await ev('({ frames: __film.frames, seen: __film.seen, leaks: [...__film.leaks] })');
-    if (!seen.seen || seen.frames < length * 5) throw new Error(`${film.id} ${device}: the guard saw nothing (${JSON.stringify(seen)})`);
+    if ((film.hide && !seen.seen) || seen.frames < length * 5) throw new Error(`${film.id} ${device}: the guard saw nothing (${JSON.stringify(seen)})`);
     if (seen.leaks.length) throw new Error(`${film.id} ${device}: readable data of other players: ${seen.leaks.slice(0, 8).join(' | ')}`);
 
     // Frames come when something changes: each one lasts until the next.
@@ -181,6 +222,8 @@ async function shoot(film, device) {
   } finally {
     await send('Page.stopScreencast');
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: guard });
+    await send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await putBack(b, stage);
   }
 }
 

@@ -58,18 +58,11 @@ for (const [lang, rows] of Object.entries(PATCH)) {
 /** Steps whose later lines talk to the player inside the tour: only their first paragraph is kept. */
 const FIRST_LINE = { fleet: [0] };
 
-/** Pixel sizes of the screenshots in public/img, so the page reserves their space before they load. */
-const IMG = {
-  dashboard: [1121, 1102], menu: [230, 818], planner: [793, 704], scrap: [1120, 751], journal: [860, 1114],
-  fleet: [664, 702], orion: [860, 1163], 'reserve-settings': [880, 760], galaxy: [1800, 914],
-  'theme-plancia': [1119, 515], 'theme-rame': [1119, 515], 'theme-nebula': [1119, 515], 'theme-neon': [1119, 515],
-};
-/** Narrow crops of each screenshot's focal zone, shown on phones instead of the whole window shrunk down. */
-const PHONE = {
-  dashboard: [772, 330], planner: [553, 263], fleet: [370, 259], scrap: [553, 525], journal: [832, 385], orion: [832, 385],
-  'reserve-settings': [660, 440], galaxy: [385, 760],
-  'theme-plancia': [790, 515], 'theme-rame': [790, 515], 'theme-nebula': [790, 515], 'theme-neon': [790, 515],
-};
+/** Pixel sizes of the home's screenshots, so the page reserves their space before they load: whole, and the part a phone shows. */
+const HOME = JSON.parse(readFileSync(join(ROOT, 'home.json'), 'utf8'));
+// The journal's photo is older and stays (scenes.mjs, HOME).
+const IMG = { journal: [860, 1114], ...Object.fromEntries(Object.entries(HOME).map(([k, v]) => [k, v.size])) };
+const PHONE = { journal: [832, 385], ...Object.fromEntries(Object.entries(HOME).filter(([, v]) => v.phone).map(([k, v]) => [k, v.phone])) };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -376,7 +369,7 @@ function filmBlock(t, film) {
     .map((k) => `<li data-pc="${pc.chapters[k]}" data-phone="${phone.chapters[k]}"><button type="button" class="film-pick" disabled>${esc(text.steps[k][0])}</button><p>${esc(text.steps[k][1])}</p></li>`)
     .join('');
   return `
-      <div class="film" id="film-${film.id}" data-play="${esc(f.play)}" data-pause="${esc(f.pause)}">
+      <div class="film${pc.h > pc.w ? ' film-tall' : ''}" id="film-${film.id}" data-play="${esc(f.play)}" data-pause="${esc(f.pause)}">
         <h3 class="film-title">${esc(text.title)}</h3>
         <p class="film-lede">${esc(text.lede)}</p>
         <div class="film-shot">

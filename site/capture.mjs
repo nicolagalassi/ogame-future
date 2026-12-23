@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EL, LOOK, openTab, otherPlayers, sleep } from './browser.mjs';
-import { SCENES } from './scenes.mjs';
+import { HOME, SCENES } from './scenes.mjs';
 
 /** The other players' names, read once, on the first scene. */
 let others = null;
@@ -47,7 +47,11 @@ await send('Page.bringToFront');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 2, mobile: false });
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 
-for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
+const homeFile = join(ROOT, 'home.json');
+let home = {};
+try { home = JSON.parse(readFileSync(homeFile, 'utf8')); } catch { /* first run */ }
+
+for (const scene of [...SCENES, ...HOME].filter((s) => !only.length || only.includes(s.id))) {
   await goto(scene.url);
   await sleep(3000);
   await send('Page.bringToFront');
@@ -91,7 +95,7 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     const root = host ? `document.getElementById(${JSON.stringify(host)})?.shadowRoot` : 'document';
     const n = await ev(`(${root})?.querySelectorAll(${JSON.stringify(sel)}).length ?? 0`);
     if (!n) throw new Error(`${scene.id}: blur matches nothing (${spec})`);
-    await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${sel} { filter: blur(5px) !important; }`)}; const r = ${root}; (r === document ? document.head : r).append(s); })()`);
+    await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${sel} { filter: blur(9px) !important; }`)}; const r = ${root}; (r === document ? document.head : r).append(s); })()`);
   }
 
   // `union`: the box around several elements (the menu and the journal under the game's menu, say).
@@ -114,6 +118,7 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
     if (!b) throw new Error(`${scene.id}: no clip bottom ${scene.clip.bottom}`);
     bottom = b.y + b.h;
   }
+  if (scene.clip.h) bottom = Math.min(bottom, top + scene.clip.h);
   const side = scene.clip.side ?? 0;
   // `pad` is vertical only: sideways the shot keeps the element's own edges, without the game around it.
   const clip = { x: Math.round(area.x - side), y: Math.round(top - pad), width: Math.round(area.w + 2 * side), height: Math.round(bottom - top + 2 * pad), scale: 1 };
@@ -147,6 +152,21 @@ for (const scene of SCENES.filter((s) => !only.length || only.includes(s.id))) {
   if (!shot) throw new Error(`${scene.id}: the shot never came`);
   const png = join(outDir, `${scene.id}.png`);
   writeFileSync(png, Buffer.from(shot.result.data, 'base64'));
+  if (scene.img) {
+    // A home screenshot: at the window's own size, and for phones its focal part at twice that.
+    const out = (tail) => join(ROOT, 'public', 'img', `${scene.img}${tail}.webp`);
+    execFileSync('cwebp', ['-quiet', '-q', '84', '-resize', String(clip.width), '0', png, '-o', out('')]);
+    home[scene.img] = { size: [clip.width, clip.height] };
+    if (scene.phone) {
+      const [x, y, w] = scene.phone, h = Math.min(scene.phone[3], clip.height - y);
+      execFileSync('cwebp', ['-quiet', '-q', '80', '-crop', ...[x, y, w, h].map((v) => String(v * 2)), png, '-o', out('-m')]);
+      home[scene.img].phone = [w * 2, h * 2];
+    }
+    if (scene.after) await ev(scene.after);
+    writeFileSync(homeFile, `${JSON.stringify(home, null, 2)}\n`);
+    console.log(`${scene.id}: ${clip.width}x${clip.height}`);
+    continue;
+  }
   execFileSync('cwebp', ['-quiet', '-q', '84', png, '-o', join(ROOT, 'public', 'img', `scan-${scene.id}.webp`)]);
   // `after`: run once the shot is taken, to leave Future as it was (a side bar it remembers open).
   if (scene.after) await ev(scene.after);

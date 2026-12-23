@@ -44,7 +44,7 @@ const browser = (method, params) => new Promise((r) => {
   main.send(JSON.stringify({ id, method, params }));
 });
 
-async function visit(path, w, h, { calm = false } = {}) {
+async function visit(path, w, h, { calm = false, part = 0 } = {}) {
   const name = `${path} ${w}${calm ? ' less motion' : ''}`;
   // A window of its own: a tab behind another plays no film.
   const { targetId } = await browser('Target.createTarget', { url: 'about:blank', newWindow: true });
@@ -68,7 +68,7 @@ async function visit(path, w, h, { calm = false } = {}) {
   for (const x of ['Page', 'Network', 'Runtime', 'Log']) await send(`${x}.enable`);
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: w < 700 ? 2 : 1, mobile: w < 700 });
   if (calm) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) __cls += e.value; }).observe({ type: "layout-shift", buffered: true });' });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__cls = 0; window.__moved = ""; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput && e.sources.some((x) => !(/^scan-(focus|card)/.test(x.node?.className) && getComputedStyle(x.node).position === "absolute"))) { __cls += e.value; __moved = e.sources.map((x) => (x.node?.className || x.node?.nodeName) + " " + x.previousRect.y + ">" + x.currentRect.y).join(", "); } }).observe({ type: "layout-shift", buffered: true });' });
   await send('Page.navigate', { url: origin + path });
   await sleep(1800);
   const first = { bytes, films, load: await ev('Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd)') };
@@ -78,16 +78,18 @@ async function visit(path, w, h, { calm = false } = {}) {
     return out; })()`);
   for (const f of wide) faults.push(`${name}: ${f}`);
   const n = await ev("document.querySelectorAll('.film').length");
-  for (let i = 0; i < n; i++) {
+  // Two tabs share a page's films: each still gets every check.
+  for (let i = part; i < n; i += 2) {
     const film = `document.querySelectorAll('.film')[${i}]`;
     await ev(`document.documentElement.style.scrollBehavior = 'auto', ${film}.querySelector('.film-shot').scrollIntoView({ block: 'center' })`);
     await sleep(700);
     const cls = await ev('__cls');
+    const asked = films;
     await sleep(1300);
     const state = `(() => { const v = ${film}.querySelector('video'); return { on: !!v && v.classList.contains('is-on') && !v.paused, at: v?.currentTime ?? 0, end: v?.duration ?? 0, step: [...${film}.querySelectorAll('.film-steps li')].findIndex((l) => l.classList.contains('is-on')), label: ${film}.querySelector('.film-toggle').getAttribute('aria-label'), box: v ? Math.abs(v.offsetHeight - ${film}.querySelector('img').offsetHeight) : 0 }; })()`;
     let s = await ev(state);
     if (calm) {
-      if (s.on || films) faults.push(`${name}: a film moves though less motion is asked for`);
+      if (s.on || films > asked) faults.push(`${name}: a film moves though less motion is asked for`);
       await ev(`${film}.querySelector('.film-toggle').click()`);
       await sleep(900);
       if (!(await ev(state)).on) faults.push(`${name}: play does not start the film`);
@@ -110,10 +112,30 @@ async function visit(path, w, h, { calm = false } = {}) {
       await sleep(400);
       if ((await ev(state)).on) faults.push(`${name}: the film goes on out of view`);
     }
-    const tall = await ev(`${film}.querySelector('.film-shot').offsetHeight + ${film}.querySelector('.film-steps').offsetHeight`);
+    const tall = await ev(`(() => { const a = ${film}.querySelector('.film-shot').getBoundingClientRect(), b = ${film}.querySelector('.film-steps').getBoundingClientRect(); return Math.round(Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top)); })()`);
     if (w !== 780 && tall > h - 64) faults.push(`${name}: film and captions do not fit one screen (${tall} px)`);
     const jump = (await ev('__cls')) - cls;
     if (jump > 0.001) faults.push(`${name}: the page moves with the film (${jump.toFixed(4)})`);
+  }
+  // The photos: their points come forward by themselves, once, without moving the page; a click takes over.
+  const scan = "[...document.querySelectorAll('.scan')].find((s) => s.querySelectorAll('.hs').length > 1)";
+  if (part === 0 && await ev(`!!(${scan})`)) {
+    await ev(`(${scan}).querySelector('.scan-shot').scrollIntoView({ block: 'center' })`);
+    await sleep(500);
+    const cls = await ev('__cls');
+    await sleep(1300);
+    const lit = `(${scan}).querySelector('.hs[aria-pressed="true"]')?.dataset.p ?? null`;
+    const first = await ev(lit);
+    if (calm ? first !== null : first === null) faults.push(`${name}: the points ${calm ? 'move though less motion is asked for' : 'do not come forward'}`);
+    if (!calm) {
+      await sleep(w < 761 ? 2200 : 7000);
+      if ((await ev(lit)) === first) faults.push(`${name}: the points stop at the first`);
+      if ((await ev('__cls')) - cls > 0.001) faults.push(`${name}: the page moves with the points (${await ev('__moved')})`);
+      await ev(`(${scan}).querySelector('.hs').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+      const held = await ev(lit);
+      await sleep(w < 761 ? 2200 : 7000);
+      if ((await ev(lit)) !== held) faults.push(`${name}: the points go on after a touch`);
+    }
   }
   ws.close();
   await browser('Target.closeTarget', { targetId });
@@ -122,8 +144,8 @@ async function visit(path, w, h, { calm = false } = {}) {
 
 try {
   const pages = ['/guide/', '/it/guida/'];
-  await Promise.all(pages.flatMap((p) => [visit(p, 1440, 900), visit(p, 780, 1000), visit(p, 390, 844)]));
-  await Promise.all([...pages.map((p) => visit(p, 1440, 900, { calm: true })), visit('/', 1440, 900), visit('/it/', 390, 844)]);
+  await Promise.all(pages.flatMap((p) => [0, 1].flatMap((part) => [visit(p, 1440, 900, { part }), visit(p, 780, 1000, { part }), visit(p, 390, 844, { part })])));
+  await Promise.all([...pages.flatMap((p) => [0, 1].map((part) => visit(p, 1440, 900, { calm: true, part }))), visit('/', 1440, 900), visit('/it/', 390, 844)]);
 } finally {
   server.close();
   server.closeAllConnections();

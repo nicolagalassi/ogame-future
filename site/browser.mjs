@@ -25,7 +25,7 @@ export const EL = `(spec) => {
 /** The game tab: `send` a protocol command, `ev` an expression in the page, `on` an event, `goto` a page of the game. */
 export async function openTab(port = Number(process.env.FUTDEV_CDP_PORT) || 9223) {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const tab = list.find((t) => t.type === 'page' && /ogame\.gameforge\.com\/game\//.test(t.url));
+  const tab = list.find((t) => t.type === 'page' && /\/\/s\d+-[a-z]+\.ogame\.gameforge\.com\//.test(t.url));
   if (!tab) throw new Error('no game tab in the dev browser');
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
@@ -72,18 +72,19 @@ export async function otherPlayers(ev) {
 /**
  * In the page: given the other players' names, a look at everything drawn (Future's windows too, `clip` alone if
  * given, in page pixels) that counts names and coordinates and lists the ones not blurred. The account's own planets
- * are the player's to show.
+ * are the player's to show, and Orion's anomalies belong to nobody.
  */
 export const LOOK = `(names) => {
+  // Coordinates never have a leading zero: 3:07:41 PM is a clock. Position 16 is deep space, nobody's.
   const known = new Set(names);
-  const long = names.filter((n) => n.includes(' '));
+  const long = names.filter((n) => n.length > 7 && n.includes(' '));
   const memo = new Map();
-  const blurred = (el) => { for (let e = el; e; e = e.parentElement ?? e.getRootNode().host) if (getComputedStyle(e).filter.includes('blur')) return true; return false; };
+  const blurred = (el) => { for (let e = el; e; e = e.parentElement ?? e.getRootNode().host) if (parseFloat(getComputedStyle(e).filter.match(/blur\\((.+?)px/)?.[1]) >= 8) return true; return false; };
   return (clip) => {
     const out = { seen: 0, leaks: [] };
     const own = new Set([...document.querySelectorAll('#planetList .planet-koords')].map((e) => e.textContent.replace(/[^\\d:]/g, '')));
     const theirs = (text) => {
-      if (!memo.has(text)) memo.set(text, known.has(text) || long.some((n) => text.includes(n)) || (text.match(/\\b[1-9]:\\d{1,3}(:\\d{1,2})?\\b/g) ?? []).some((c) => !own.has(c)));
+      if (!memo.has(text)) memo.set(text, known.has(text) || long.some((n) => text.includes(n)) || (text.match(/\\b[1-9]:[1-9]\\d{0,2}(:[1-9]\\d?)?\\b(?!:|\\s*[AP]M)/g) ?? []).some((c) => !own.has(c) && !c.endsWith(':16')));
       return memo.get(text);
     };
     const look = (root) => {
@@ -92,7 +93,7 @@ export const LOOK = `(names) => {
         if (n.nodeType === 1) { if (n.shadowRoot) look(n.shadowRoot); continue; }
         const text = n.data.trim();
         const el = n.parentElement;
-        if (!text || !el || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(el.tagName) || el.closest('#planetList, #playerName') || !theirs(text)) continue;
+        if (!text || !el || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(el.tagName) || el.closest('#planetList, #playerName, .scannerResultCard, .scannerConfigSection, .fut-or-box') || !theirs(text)) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') continue;
         const x = r.x + scrollX, y = r.y + scrollY;

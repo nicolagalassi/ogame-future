@@ -162,6 +162,9 @@ a.store:active { transform: scale(0.97); }
 .ch-scrap .ch-media { grid-column: 1 / -1; }
 
 .ch-plan .ch-media { grid-column: 1 / span 8; grid-row: 1; }
+.ch-orion .ch-media { grid-column: 6 / span 7; grid-row: 1; }
+.ch-orion .ch-copy { grid-column: 1 / span 5; grid-row: 1; }
+.ch-orion .shot { max-width: 670px; }
 .ch-plan .ch-copy { grid-column: 9 / span 4; grid-row: 1; }
 
 .ch-fleet .ch-copy { grid-column: 1 / span 5; }
@@ -432,14 +435,15 @@ a.store:active { transform: scale(0.97); }
 .film-shot video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .film-shot video.is-on { opacity: 1; }
 .film-toggle {
-  position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  position: absolute; left: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid var(--line-2); border-radius: 50%; background: rgba(10, 16, 26, 0.88); color: var(--text); cursor: pointer;
   transition: transform 160ms var(--ease-out), border-color 160ms ease;
 }
 .film-toggle:active { transform: scale(0.95); }
 .film-toggle:focus-visible, .film-pick:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .film-toggle .ic { width: 20px; height: 20px; }
-.film-steps { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.film-steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.film-steps:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 /* The line over each caption fills while the film is on it. */
 .film-steps li { position: relative; padding-top: 14px; border-top: 2px solid var(--line-2); }
 .film-steps li::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: var(--accent); transform: scaleX(var(--done, 0)); transform-origin: 0 50%; }
@@ -449,12 +453,19 @@ a.store:active { transform: scale(0.97); }
 .film.is-live .film-steps li { transition: opacity 200ms ease; }
 .film.is-live .film-steps li:not(.is-on) p { color: var(--label); }
 @media (hover: hover) and (pointer: fine) { .film-pick:not(:disabled):hover { color: var(--accent-hi); } .film-toggle:hover { border-color: var(--text-2); } }
-@media (max-width: 1160px) and (min-width: 761px) { .film-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A film taller than wide: at the game's own size, its captions beside it. */
+@media (min-width: 1161px) {
+  .film-tall { display: grid; grid-template-columns: minmax(0, 640px) minmax(200px, 1fr); column-gap: 32px; }
+  .film-tall :is(.film-title, .film-lede) { grid-column: 1 / -1; }
+  .film-tall .film-steps, .film-tall .film-steps:has(> :nth-child(5)) { grid-template-columns: 1fr; align-content: start; margin-top: 24px; }
+}
+@media (max-width: 1160px) and (min-width: 761px) { .film-steps, .film-steps:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .film-steps { grid-template-columns: 1fr; }
+  .film-steps, .film-steps:has(> :nth-child(5)) { grid-template-columns: 1fr; }
   /* The film fills a phone's screen: its captions take turns above it, all in one place, so the page never moves. */
   .film.is-live { display: grid; }
   .film.is-live .film-steps { order: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 6px; margin-top: 24px; }
+  .film.is-live .film-steps:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .film.is-live .film-shot { order: 2; margin-top: 16px; }
   .film.is-live .film-steps li { display: contents; }
   .film.is-live .film-steps li::before { position: static; grid-row: 1; height: 3px; transform: none; background: linear-gradient(var(--accent), var(--accent)) 0 0 / calc(var(--done, 0) * 100%) 100% no-repeat, var(--line-2); }
