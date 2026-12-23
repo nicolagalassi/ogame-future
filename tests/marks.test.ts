@@ -431,18 +431,49 @@ describe('the round of the whole list, in the side bar', () => {
     document.body.innerHTML = '<input id="galaxy_input" value="1"><input id="system_input" value="1"><div id="galaxyContent"></div>';
     restoreSide(o);
     expect(count()).toBe('1 / 3');
-    openSide(o, { player: 7 });
+    openSide(o, { player: 5 });
     expect(count()).toBe('1 / 3');
     nextInSide(document, 9000);
     galaxyDrawn();
     expect(loads).toEqual([200, 300]);
+    // P5 has the next planet too: the sheet stays. Then it is P6's turn, and the list comes back on P6's planets.
+    await vi.waitFor(() => expect(root().querySelector('.sum')).not.toBeNull());
+    nextInSide(document, 15_000);
+    galaxyDrawn();
+    expect(root().querySelector('.sum')).toBeNull();
+    expect(root().querySelector('.ps .row.current .pname')?.textContent).toBe('P6');
+    openSide(o, { player: 7 });
     await vi.waitFor(() => expect(root().querySelector('.pl .row')).not.toBeNull());
     root().querySelector<HTMLInputElement>('.round .sw')!.click();
     expect(root().querySelector('.round')).toBeNull();
     expect(store.get<{ on: boolean }>('marks.round', { on: true }).on).toBe(false);
     nextInSide(document, 20_000);
-    expect(loads).toEqual([200, 300, 50]);
+    expect(loads).toEqual([200, 300, 100, 50]);
     closeSide(document, o.store);
+  });
+
+  it('opens the planets of the player it is on under their line, one player at a time, asking nothing', async () => {
+    const { root, fetchImpl } = setup();
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const asked = fetchImpl.mock.calls.length;
+    const open = () => [...root().querySelectorAll('.ps .pl')].map((pl) => [pl.previousElementSibling!.querySelector('.pname')!.textContent, [...pl.querySelectorAll<HTMLElement>('.row [data-coords]')].map((c) => c.dataset.coords), pl.querySelector<HTMLElement>('.row.active [data-coords]')?.dataset.coords]);
+    expect(open()).toEqual([]);
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      nextInSide(document, 1000 + i * 10);
+      galaxyDrawn();
+      seen.push(open());
+      if (i === 0) expect(root().querySelector('.round .where2 span')!.textContent).toBe('Ora P5 1:200 · poi 1:300');
+    }
+    expect(seen).toEqual([
+      [['P5', ['1:200:4', '1:300:4'], '1:200:4']],
+      [['P5', ['1:200:4', '1:300:4'], '1:300:4']],
+      [['P6', ['1:100:4', '1:200:9'], '1:100:4']],
+    ]);
+    expect(fetchImpl.mock.calls.length).toBe(asked);
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    expect(open()).toEqual([]);
   });
 
   it('the settings: who is away comes back in, a time leaves out what was just read', () => {
