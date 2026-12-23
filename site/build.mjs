@@ -1,6 +1,7 @@
 // Builds the presentation site into site/dist: one page per language from site/content.mjs, plus the files
 // in site/public. No dependencies: `node site/build.mjs`. Deployed as Cloudflare Worker static assets
 // (site/wrangler.jsonc), never by this script.
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -369,7 +370,7 @@ function filmBlock(t, film) {
     .map((k) => `<li data-pc="${pc.chapters[k]}" data-phone="${phone.chapters[k]}"><button type="button" class="film-pick" disabled>${esc(text.steps[k][0])}</button><p>${esc(text.steps[k][1])}</p></li>`)
     .join('');
   return `
-      <div class="film${pc.h > pc.w ? ' film-tall' : ''}" id="film-${film.id}" data-play="${esc(f.play)}" data-pause="${esc(f.pause)}">
+      <div class="film${pc.h > pc.w ? ' film-tall' : ''}" id="film-${film.id}" data-pc="${src('pc')}.mp4" data-phone="${src('phone')}.mp4" data-play="${esc(f.play)}" data-pause="${esc(f.pause)}">
         <h3 class="film-title">${esc(text.title)}</h3>
         <p class="film-lede">${esc(text.lede)}</p>
         <div class="film-shot">
@@ -453,14 +454,16 @@ function notFound() {
 rmSync(OUT, { recursive: true, force: true });
 // Provenance sidecars (img/*.json, impeccable embed-prompt) stay in the repo and are not served.
 cpSync(join(ROOT, 'public'), OUT, { recursive: true, filter: (src) => !src.endsWith('.webp.json') });
-writeFileSync(join(OUT, 'index.html'), page(en, it));
+/** Every image, film, style and script is asked for with its own fingerprint: a new one never waits for old copies to expire. */
+const stamp = (html) => html.replace(/(["\s])(\/(?:img|film)\/[\w.-]+|\/site\.(?:css|js))(?=["\s])/g, (_, before, path) => `${before}${path}?v=${createHash('sha256').update(readFileSync(join(OUT, path))).digest('hex').slice(0, 10)}`);
+writeFileSync(join(OUT, 'index.html'), stamp(page(en, it)));
 mkdirSync(join(OUT, 'it'), { recursive: true });
-writeFileSync(join(OUT, 'it', 'index.html'), page(it, en));
+writeFileSync(join(OUT, 'it', 'index.html'), stamp(page(it, en)));
 for (const [t, other] of [[en, it], [it, en]]) {
   mkdirSync(join(OUT, t.guide.path), { recursive: true });
-  writeFileSync(join(OUT, t.guide.path, 'index.html'), guidePage(t, other));
+  writeFileSync(join(OUT, t.guide.path, 'index.html'), stamp(guidePage(t, other)));
 }
-writeFileSync(join(OUT, '404.html'), notFound());
+writeFileSync(join(OUT, '404.html'), stamp(notFound()));
 writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(
   join(OUT, 'sitemap.xml'),
