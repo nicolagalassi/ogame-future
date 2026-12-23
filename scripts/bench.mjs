@@ -6,6 +6,10 @@
 //   node scripts/bench.mjs run [options]          replay them in a separate headless Chrome, no network at all
 //   node scripts/bench.mjs shots <dir> [options]  a screenshot of each page and of every window and tab of Future,
 //                                                 the clock stopped: two versions compare pixel by pixel
+//   node scripts/bench.mjs cards <dir> [options]  Orion's cards with every number of rewards, short and long figures, lithium that
+//                                                 pays all, some or no waves, each order, language, theme and device: measured
+//                                                 (nothing cut, overlapping or out of the card, value always in one place)
+//     --lang it|en|fr|de   --shots-only  (cards) one language; the screenshots without the measure
 //     --script <file>   userscript to run (default dist/future.user.js), «none» = the game alone
 //     --pages a,b       --device pc|phone   --n 10   --theme <id>   --light (the account's own data, not enlarged)
 //     --idle <s>        instead of the load: Future's work in <s> seconds on the page at rest
@@ -22,11 +26,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LANGS, missionCard, MOST, scanCard } from './orion-cards.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = join(ROOT, '.bench');
 const PORT = Number(process.env.FUTDEV_CDP_PORT ?? 9223);
 const PAGES = ['overview', 'resourcesettings', 'supplies', 'facilities', 'research', 'shipyard', 'defenses', 'lfbuildings', 'fleetdispatch', 'movement', 'galaxy', 'messages', 'highscore', 'orion'];
+/** Pages that are a tab of another one. */
+const TABS = { scanner: 'orion&tab=scanner' };
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
   const i = args.indexOf(name);
@@ -95,7 +102,7 @@ async function record(pages) {
       if (m.method === 'Network.loadingFinished' && seen.has(p.requestId)) seen.get(p.requestId).done = true;
     });
     const at = Date.now();
-    const url = new URL(`/game/index.php?page=ingame&component=${page}`, tab.url).href;
+    const url = new URL(`/game/index.php?page=ingame&component=${TABS[page] ?? page}`, tab.url).href;
     await cdp.send('Page.navigate', { url }, sid);
     while (!loaded || Date.now() - last < 2000) {
       if (Date.now() - at > 40_000) break;
@@ -242,14 +249,19 @@ async function replay({ script, device, theme, light, still = false }) {
   });
   return {
     send, missed,
-    async open(page) {
+    /** `edit`: changes the page's own HTML before the browser gets it. */
+    async open(page, edit) {
       rec = JSON.parse(await readFile(join(DIR, `${page}.json`), 'utf8'));
+      // Cards put in by hand show icons this page did not need: from the scanner's recording.
+      if (edit && page !== 'scanner') rec.responses.unshift(...JSON.parse(await readFile(join(DIR, 'scanner.json'), 'utf8')).responses.filter((r) => r.type.startsWith('image/')));
       exact = new Map(rec.responses.map((r) => [r.method + r.url, r]));
       near = new Map(rec.responses.map((r) => [r.method + loose(r.url), r]));
       const gm = {};
       const local = {};
       for (const [k, v] of Object.entries(rec.local)) k.startsWith(GM) ? (gm[k.slice(GM.length)] = v) : (local[k] = v);
-      const html = await readFile(join(DIR, 'files', exact.get(`GET${rec.url}`).file), 'utf8');
+      const own = exact.get(`GET${rec.url}`);
+      const html = await readFile(join(DIR, 'files', own.file), 'utf8');
+      if (edit) files.set(own.file, Buffer.from(edit(html)).toString('base64'));
       if (!light) enlarge(gm, /name="ogame-player-id" content="(\d+)"/.exec(html)[1], rec.at);
       if (theme) gm['future:theme'] = JSON.stringify(theme);
       state = { at: rec.at, local, session: rec.session, gm };
@@ -355,6 +367,53 @@ async function measure(o, pages, n, idle, top) {
   return { rows: out, missed: [...b.missed] };
 }
 
+// ─── Orion's cards ───────────────────────────────────────────────────────────────────────────────
+
+/** In the page: these cards in place of the tab's own, as the game puts them in (Future sees them come). */
+function fill(html, page) {
+  let box = document.querySelector(page === 'scanner' ? '#scannerResultHolder' : '.orionTabContentWrapper');
+  if (page !== 'scanner') box.className = 'orionTabContentWrapper anomalyMissions';
+  box.innerHTML = html;
+}
+
+/** In the page: every card's reward figures and Future's, read as drawn. */
+function inspect() {
+  const faults = [];
+  const heights = [];
+  const places = new Set();
+  const cards = [...document.querySelectorAll('.fut-or-card')];
+  for (const card of cards) {
+    const name = `card ${card.querySelector('.scannerResultRow:not(.header) a, .nodeCoords')?.textContent} (${card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length} rewards)`;
+    const zone = card.querySelector('.scannerResultContentData, .anomalyMissionDetails').getBoundingClientRect();
+    const parts = [...card.querySelectorAll('.scannerResultRewardsTitle, .possibleRewardsCell .cellLabel, .scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine, .fut-or-worth, .fut-or-worth b, .fut-or-worth strong, .fut-or-of, .fut-or-pills:not(.fut-or-now) > *, .scannerResultBriefing, .briefingText, .scannerResultButtonContainer')].map((e) => ({ e, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 1);
+    for (const { e, r } of parts) {
+      const what = `${e.className.slice(0, 40)} «${e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30)}»`;
+      if (r.left < zone.left - 0.5 || r.right > zone.right + 0.5 || r.bottom > zone.bottom + 0.5) faults.push(`${name}: out of the card: ${what}`);
+      if (!e.matches('.scannerResultBriefing, .briefingText') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') faults.push(`${name}: cut: ${what}`);
+    }
+    const worth = card.querySelector('.fut-or-worth');
+    if (worth) {
+      const w = worth.getBoundingClientRect();
+      const c = card.getBoundingClientRect();
+      places.add([w.left - c.left, c.right - w.right, w.height].map(Math.round).join('/'));
+      for (const x of worth.querySelectorAll('b, strong, .fut-or-of')) {
+        const y = x.getBoundingClientRect();
+        if (y.left < w.left || y.right > w.right || y.top < w.top - 0.5 || y.bottom > w.bottom + 0.5) faults.push(`${name}: out of the value's box: «${x.textContent}»`);
+      }
+      for (const x of worth.querySelectorAll('b')) if (parseFloat(getComputedStyle(x).fontSize) < 15) faults.push(`${name}: «${x.textContent}» under 15 px`);
+    } else faults.push(`${name}: no value`);
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
+      if (a.e.contains(b.e) || b.e.contains(a.e)) return;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w > 1 && h > 1) faults.push(`${name}: ${a.e.className.slice(0, 30)} over ${b.e.className.slice(0, 30)}`);
+    }));
+    heights.push([card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length, Math.round(card.offsetHeight)]);
+  }
+  if (places.size > 1) faults.push(`value not in one place: ${[...places].join(' ')}`);
+  return { cards: cards.length, faults, heights };
+}
+
 // ─── main ────────────────────────────────────────────────────────────────────────────────────────
 
 const cmd = args.shift();
@@ -366,6 +425,8 @@ const idle = Number(opt('--idle', 0));
 const top = Number(opt('--top', 0));
 const json = opt('--json', null);
 const verbose = has('--missed');
+const lang = opt('--lang', null);
+const shotsOnly = has('--shots-only');
 if (cmd === 'record') {
   await record(args[0]?.split(',') ?? PAGES);
   process.exit(0);
@@ -433,6 +494,56 @@ if (cmd === 'run') {
     }
   }));
   console.log(dir);
+} else if (cmd === 'cards') {
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const themes = o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon'];
+  const langs = lang ? [lang] : LANGS;
+  // Lithium stored in the recording is about 100M: a cost it pays, one it pays in part, one it never pays.
+  const costs = [12_773_000, 260_000_000, 9_900_000_000];
+  const grid = [];
+  for (const long of [false, true]) for (let k = 1; k <= MOST; k++) grid.push({ rewards: k, long, cost: costs[grid.length % 3] });
+  // Then the kinds alone, and a mission without a value of its own.
+  grid.push({ rewards: [5], cost: costs[0] }, { rewards: [3, 4], cost: costs[1] }, { rewards: [0, 5], long: true, cost: costs[2] });
+  const small = [{ rewards: 6, cost: costs[0] }, { rewards: [2], long: true, cost: costs[0], delivery: true }, { rewards: [0, 1, 5], cost: costs[1] }];
+  const jobs = themes.flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  const found = [];
+  const seen = { cards: 0, tall: new Map() };
+  await Promise.all(jobs.map(async ({ theme, d }) => {
+    const b = await replay({ ...o, theme, device: d, still: true });
+    try {
+      for (const lg of langs) for (const page of ['scanner', 'orion']) {
+        await b.open(page, (html) => html.replace(/(<meta name="ogame-(?:ui-)?language" content=")\w+/g, `$1${lg}`));
+        await b.load(900);
+        const make = page === 'scanner' ? scanCard : missionCard;
+        const show = (set) => b.eval(`(${fill})(${JSON.stringify(set.map((c, i) => make({ ...c, lang: lg, n: i + 1 })).join('\n'))}, ${JSON.stringify(page)})`);
+        await show(small);
+        await sleep(500);
+        await b.eval(`document.querySelector('.fut-or-card').scrollIntoView()`);
+        const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(dir, `${page}-${d}-${lg}-${theme}.png`), Buffer.from(data, 'base64'));
+        if (shotsOnly) continue;
+        await show(grid);
+        await sleep(400);
+        const orders = await b.eval(`[...document.querySelector('.fut-or-box select').options].map((x) => x.value)`);
+        for (const by of orders) {
+          await b.eval(`{ const s = document.querySelector('.fut-or-box select'); s.value = ${JSON.stringify(by)}; s.dispatchEvent(new Event('change', { bubbles: true })); }`);
+          await sleep(120);
+          const got = await b.eval(`(${inspect})()`);
+          seen.cards += got.cards;
+          for (const [k, v] of got.heights) seen.tall.set(`${page}-${d}-${k}`, Math.max(v, seen.tall.get(`${page}-${d}-${k}`) ?? 0));
+          for (const f of got.faults) found.push(`${page} ${d} ${lg} ${theme} ${by}: ${f}`);
+        }
+      }
+    } finally {
+      await b.close();
+    }
+  }));
+  console.log(`${seen.cards} cards measured, ${found.length} faults`);
+  // The same fault on several cards once: a sample of each.
+  for (const f of [...new Map(found.map((x) => [x.replace(/^(\S+ \S+ \S+) \S+ \S+ card \S+/, '$1'), x])).values()].slice(0, 40)) console.log(f);
+  console.log([...seen.tall].sort().map(([k, v]) => `${k}: ${v}`).join('\n'));
+  process.exitCode = found.length ? 1 : 0;
 } else {
   console.error('usage: node scripts/bench.mjs record | run | shots <dir>  (see the top of the file)');
   process.exit(2);
