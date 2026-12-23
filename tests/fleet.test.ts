@@ -1411,7 +1411,8 @@ describe("the game's all-resources on page 2", () => {
       store.set('fleet.settings', settings);
       renderFleetTools({ doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string) => k, locale: 'en', href });
       // A round's own preparation (futfirst) runs once the page has loaded: the player presses the button after it.
-      await new Promise((r) => setTimeout(r, 5));
+      // Well past its timers: with 5 ms a busy computer ran it after the press.
+      await new Promise((r) => setTimeout(r, 100));
       doc.getElementById('allresources')!.click();
       await new Promise((r) => setTimeout(r, 5));
       return [fd.cargoMetal, fd.cargoCrystal, fd.cargoDeuterium];
