@@ -197,7 +197,7 @@ const loose = (url) => {
   return u.origin + u.pathname + [...u.searchParams].map((p) => p.join('=')).sort().join('&');
 };
 
-async function replay({ script, device, theme, light, still = false }) {
+async function replay({ script, device, theme, light, still = false, verdana = false }) {
   const profile = mkdtempSync(join(tmpdir(), 'future-bench-'));
   const chrome = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
   const child = spawn(process.env.FUTDEV_CHROME ?? chrome, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', '--force-color-profile=srgb', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
@@ -218,7 +218,9 @@ async function replay({ script, device, theme, light, still = false }) {
   const phone = device === 'phone';
   await send('Emulation.setDeviceMetricsOverride', phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  const source = script === 'none' ? '' : await readFile(script, 'utf8');
+  // Where Verdana is not installed (Linux) a narrower face takes its place: DejaVu Sans has its widths, as players see it.
+  const wide = (text) => text.replace(/\bVerdana\b/g, "'DejaVu Sans'");
+  const source = script === 'none' ? '' : (verdana ? wide : String)(await readFile(script, 'utf8'));
   const version = /@version\s+(\S+)/.exec(source)?.[1] ?? '';
   const names = ['unsafeWindow', 'GM_info', ...[...source.matchAll(/^\/\/ @grant\s+(GM_\w+)/gm)].map((m) => m[1])];
   const files = new Map();
@@ -243,7 +245,10 @@ async function replay({ script, device, theme, light, still = false }) {
       missed.add(`${request.method} ${request.url.slice(0, 160)}`);
       return void send('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
     }
-    if (!files.has(hit.file)) files.set(hit.file, (await readFile(join(DIR, 'files', hit.file))).toString('base64'));
+    if (!files.has(hit.file)) {
+      const body = await readFile(join(DIR, 'files', hit.file));
+      files.set(hit.file, verdana && hit.type.includes('css') ? Buffer.from(wide(body.toString('utf8'))).toString('base64') : body.toString('base64'));
+    }
     const text = /text|json|javascript|xml|svg/.test(hit.type);
     await send('Fetch.fulfillRequest', { requestId, responseCode: hit.status >= 300 && hit.status < 400 ? 200 : hit.status, responseHeaders: [{ name: 'content-type', value: hit.type + (text ? '; charset=utf-8' : '') }, { name: 'access-control-allow-origin', value: '*' }], body: files.get(hit.file) }).catch(() => {});
   });
@@ -264,6 +269,8 @@ async function replay({ script, device, theme, light, still = false }) {
       if (edit) files.set(own.file, Buffer.from(edit(html)).toString('base64'));
       if (!light) enlarge(gm, /name="ogame-player-id" content="(\d+)"/.exec(html)[1], rec.at);
       if (theme) gm['future:theme'] = JSON.stringify(theme);
+      // Orion's grades (S, A…) show after 100 offers seen: the widest tag.
+      if (edit) for (const k of Object.keys(gm)) if (k.endsWith(':orion.offers')) gm[k] = JSON.stringify(Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`k${i}`, ['A', i, 1]])));
       state = { at: rec.at, local, session: rec.session, gm };
       await inject();
     },
@@ -381,6 +388,7 @@ function inspect() {
   const faults = [];
   const heights = [];
   const places = new Set();
+  const shapes = new Set();
   const cards = [...document.querySelectorAll('.fut-or-card')];
   for (const card of cards) {
     const name = `card ${card.querySelector('.scannerResultRow:not(.header) a, .nodeCoords')?.textContent} (${card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length} rewards)`;
@@ -391,6 +399,20 @@ function inspect() {
       if (r.left < zone.left - 0.5 || r.right > zone.right + 0.5 || r.bottom > zone.bottom + 0.5) faults.push(`${name}: out of the card: ${what}`);
       if (!e.matches('.scannerResultBriefing, .briefingText') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') faults.push(`${name}: cut: ${what}`);
     }
+    // The title: the same words on every card, nothing cut or under the tag.
+    const title = card.querySelector('.fut-or-titled');
+    const tag = title.querySelector('.fut-or-tagbox').getBoundingClientRect();
+    for (const [kind, q] of [['rarity', '.fut-or-pips small'], ['verdict', '.fut-or-val .fut-or-word'], ['unit', '.fut-or-val small > span:not(.fut-or-word)']]) {
+      const x = title.querySelector(q);
+      if (x) shapes.add(`${kind} ${x.getBoundingClientRect().width > 0 ? 'shown' : 'hidden'}`);
+    }
+    for (const x of title.querySelectorAll('.missionNameText, .missionNameEdit, .missionLevel, .titleTypeIcon, .missionDifficultyStars')) {
+      const y = x.getBoundingClientRect();
+      if (y.right > tag.left && y.bottom > tag.top && y.top < tag.bottom) faults.push(`${name}: under the tag: ${x.className}`);
+      if (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline') faults.push(`${name}: cut: ${x.className} «${x.textContent}»`);
+    }
+    const edit = title.querySelector('.missionNameEdit');
+    if (edit && edit.getBoundingClientRect().top > title.querySelector('.missionNameText').getBoundingClientRect().bottom - 4) faults.push(`${name}: the pencil is under the name`);
     const worth = card.querySelector('.fut-or-worth');
     if (worth) {
       const w = worth.getBoundingClientRect();
@@ -410,6 +432,7 @@ function inspect() {
     }));
     heights.push([card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length, Math.round(card.offsetHeight)]);
   }
+  for (const k of ['rarity', 'verdict', 'unit']) if (shapes.has(`${k} shown`) && shapes.has(`${k} hidden`)) faults.push(`the ${k}'s words on some cards only`);
   if (places.size > 1) faults.push(`value not in one place: ${[...places].join(' ')}`);
   return { cards: cards.length, faults, heights };
 }
@@ -505,12 +528,14 @@ if (cmd === 'run') {
   for (const long of [false, true]) for (let k = 1; k <= MOST; k++) grid.push({ rewards: k, long, cost: costs[grid.length % 3] });
   // Then the kinds alone, and a mission without a value of its own.
   grid.push({ rewards: [5], cost: costs[0] }, { rewards: [3, 4], cost: costs[1] }, { rewards: [0, 5], long: true, cost: costs[2] });
-  const small = [{ rewards: 6, cost: costs[0] }, { rewards: [2], long: true, cost: costs[0], delivery: true }, { rewards: [0, 1, 5], cost: costs[1] }];
+  // Titles short and long, one star to five.
+  grid.forEach((c, i) => { c.stars = 1 + (i % 5); if (i % 3) c.name = ['Difendere', 'Consegna: Metallo'][i % 3 - 1]; });
+  const small = [{ rewards: 6, cost: costs[0], stars: 5 }, { rewards: [2], long: true, cost: costs[0], delivery: true, name: 'Consegna: Metallo', stars: 1 }, { rewards: [0, 1, 5], cost: costs[1], name: 'Difendere', stars: 2 }];
   const jobs = themes.flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
   const found = [];
   const seen = { cards: 0, tall: new Map() };
   await Promise.all(jobs.map(async ({ theme, d }) => {
-    const b = await replay({ ...o, theme, device: d, still: true });
+    const b = await replay({ ...o, theme, device: d, still: true, verdana: true });
     try {
       for (const lg of langs) for (const page of ['scanner', 'orion']) {
         await b.open(page, (html) => html.replace(/(<meta name="ogame-(?:ui-)?language" content=")\w+/g, `$1${lg}`));

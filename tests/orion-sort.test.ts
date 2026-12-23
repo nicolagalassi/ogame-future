@@ -98,6 +98,18 @@ describe('orion page: total and order', () => {
     expect(go.getAttribute('title')).toContain('alla fine restano 5,3M di litio libero');
   });
 
+  it('writes the same words on every mission, also where the title is short of room (#446)', () => {
+    document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
+      ${mission('1', 'Covo dei pirati', '1:2:3', METAL('943.352'), '158.095')}${mission('2', 'Squadrone di caccia', '1:2:4', METAL('943.352'), '158.095')}</div>`;
+    const titles = () => [...document.querySelectorAll('.missionDetailsTitle')];
+    // The second title is a few pixels too wide.
+    const wide = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) { return titles()[1]?.contains(this) ? 230 : 0; });
+    watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-words'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    wide.mockRestore();
+    expect(titles().map((x) => x.className)).toEqual(['missionDetailsTitle fut-or-titled', 'missionDetailsTitle fut-or-titled']);
+    for (const x of titles()) expect(x.querySelector('.fut-or-val small')!.textContent).toContain('MSU per litio');
+  });
+
   it('has one shape and one place for the value, however many the rewards (#444)', () => {
     const card = (n: number, rewards: string, cost: string) => `<div class="scannerResultCard"><div class="scannerResultName">Covo dei pirati</div>
       <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
