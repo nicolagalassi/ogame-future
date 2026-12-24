@@ -74,6 +74,9 @@ export const AGE_COLORS = { fresh: '#38C56E', warm: '#E3BB28', old: '#EF7676' };
 /** One colour per player mark, the same on every page (chosen by meaning, not by theme). */
 export const FLAG_COLORS = { watch: '#4FD1E8', target: '#FF7A7A', danger: '#F5B547', friend: '#7FB8FF', ptre: '#3FC9A0', ostats: '#E5975C' } as const;
 
+/** Where a day's gain comes from (journal card): none of them a resource's colour, the two are read side by side. */
+export const SOURCE_COLORS = { expedition: RES_COLORS.darkMatter, raid: FLAG_COLORS.ostats, orion: FLAG_COLORS.watch } as const;
+
 /** Species chips on the Dashboard, one colour each (Nicola: humans green, Rock'tal orange, Mecha blue, Kaelesh violet). */
 export const SPECIES_COLORS = ['#7ED48C', '#F2A15C', '#7DB0F2', '#BB9EF2'] as const;
 

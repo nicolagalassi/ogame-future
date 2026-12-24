@@ -18,7 +18,7 @@ import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TAR
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
 import { TOTALS_CSS } from '../planet-menu/style';
-import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS, DOCK_TARGETS_KEY, dockTargets, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
+import { DOCK_CSS, DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_SHOWS, DOCK_TARGETS, DOCK_TARGETS_KEY, dockJournal, dockTargets, shownPart, type DockJournal, type DockShow } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, EXPEDITION_SHIPS, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
@@ -84,6 +84,8 @@ export interface SettingsOptions {
   notes?: string[];
   /** Called after a choice about the journal card under the game menu, so it redraws. */
   onDockChange?: () => void;
+  /** The journal card drawn in each of its forms with the player's own day (dock/journalPreview). */
+  dockPreviews?: () => ((show: DockShow) => HTMLElement) | null;
   /** Called after an inbox choice, so the open inbox redraws. */
   onMailChange?: () => void;
   /** The player's planets and moons, for the fleet favourites. */
@@ -291,6 +293,17 @@ input.field { width: 190px; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
+/* A choice made by looking: each option is a small picture of what it gives. */
+.row .control.gallery { grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 12px/1.3 var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.shot .fut-dock-still { min-height: 77px; pointer-events: none; }
+.shot[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); font-weight: 700; }
+.shot:disabled { cursor: not-allowed; } .shot:disabled > .fut-dock-still, .shot:disabled > .shot-name { opacity: 0.45; }
+.shot-why { max-width: 150px; margin-top: -4px; font-size: 11px; font-weight: 400; }
+.shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shot:not(:disabled):active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
+@media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
 .sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
 .sum-preview .fut-totals { width: 225px; margin: 0; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
@@ -1127,7 +1140,7 @@ export function openSettings(o: SettingsOptions): void {
         row(t('settings.totalView'), t('settings.totalViewHint'), choice([['msu', 'MSU 3:2:1'], ['sum', '1:1:1']], menu.totalView ?? 'msu', (v) => setMenu({ totalView: v as MenuSettings['totalView'] }), !isOn(menu, 'showTotals'))),
       );
       // The journal card under the game menu: how it reads and what it counts.
-      const dock = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));
+      const dock = dockJournal(store.get<unknown>(DOCK_JOURNAL_KEY, null));
       const setDock = (next: Partial<DockJournal>) => {
         store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
         o.onDockChange?.();
@@ -1155,13 +1168,38 @@ export function openSettings(o: SettingsOptions): void {
         });
         sources.append(b);
       }
+      // What the card says, picked by looking at it.
+      const shows = el('span', 'control gallery');
+      shows.setAttribute('role', 'group');
+      shows.setAttribute('aria-label', t('settings.dockShow'));
+      const preview = o.dockPreviews?.();
+      if (preview) {
+        const style = el('style');
+        style.textContent = DOCK_CSS;
+        shows.append(style);
+      }
+      for (const v of DOCK_SHOWS) {
+        const b = el('button', 'shot');
+        b.type = 'button';
+        // Where the gain came from needs two sources at least to say anything.
+        const alone = v === 'sources' && dock.sources.length < 2;
+        b.disabled = !journalOn || alone;
+        b.setAttribute('aria-pressed', String(v === shownPart(dock)));
+        if (preview) b.append(preview(v));
+        b.append(el('span', 'shot-name', t(`settings.dockShow.${v}`)));
+        if (alone) b.append(el('span', 'shot-why', t('settings.dockShowAlone')));
+        b.addEventListener('click', () => {
+          setDock({ show: v });
+          draw();
+        });
+        shows.append(b);
+      }
       body.append(
         group(t('settings.dockGroup'), icon(doc, 'chart', 16)),
         row(t('settings.dockTargets'), t('settings.dockTargetsHint'), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, 'top')), (v) => setPlace(DOCK_TARGETS_KEY, v))),
         row(t('settings.dockJournal'), t('settings.dockJournalHint'), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
-        row(t('settings.dockView'), t('settings.dockViewHint'), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }), !journalOn)),
+        row(t('settings.dockShow'), t('settings.dockShowHint'), shows),
         row(t('settings.dockSources'), t('settings.dockSourcesHint'), sources),
-        row(t('settings.dockRes'), t('settings.dockResHint'), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }), !journalOn)),
       );
       // Reminders: the bells set by hand also as the computer's notification (opt-in, see modules/reminders).
       const N = (doc.defaultView as (Window & { Notification?: typeof Notification }) | null)?.Notification;

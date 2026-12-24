@@ -7,6 +7,7 @@ import { estimateResources } from '../src/engines/resources';
 import { loadMenuSettings, saveMenuSettings, type MenuSettings } from '../src/modules/planet-menu/prefs';
 import { MemoryStore, Store } from '../src/core/storage';
 import { DOCK_ID, dockJournal, renderDock } from '../src/modules/dock';
+import { journalPreview } from '../src/modules/dock';
 import { loadMarks } from '../src/engines/marks';
 
 const t = translator('it');
@@ -209,11 +210,12 @@ describe('renderPlanetMenu', () => {
     renderDock(o);
     expect(document.querySelectorAll(`#${DOCK_ID}`)).toHaveLength(1);
     const dock = links.querySelector(`#${DOCK_ID}`)!;
-    // Today's gain with M/C/D under it, yesterday to compare; the counts in the heads.
-    expect(dock.querySelector('.jday.today .v')!.textContent).toBe('+40,0M');
-    expect([...dock.querySelectorAll('.res span')].map((s) => s.textContent)).toEqual(['M20,0M', 'C8,0M', 'D2,0M']);
-    expect(dock.querySelector('.jday.yesterday .v')!.textContent).toBe('—');
-    expect([...dock.querySelectorAll('.head .n')].map((n) => n.textContent)).toEqual(['3', '25']);
+    // Today's gain with its unit, the resources by name under it (a single source has nothing to split); the count of the lists in the head.
+    expect(dock.querySelector('.gain')!.textContent).toBe('+40,0M');
+    expect(dock.querySelector('.unit')!.textContent).toBe('MSU');
+    expect([...dock.querySelectorAll('.part')].map((s) => s.textContent)).toEqual(['Metallo20,0M', 'Cristallo8,0M', 'Deuterio2,0M']);
+    expect(dock.querySelector<HTMLElement>('.jday')!.title).toMatch(/^25 spedizioni[^]*Ieri: —$/);
+    expect([...dock.querySelectorAll('.head .n')].map((n) => n.textContent)).toEqual(['3']);
     expect([...dock.querySelectorAll('.flag')].map((f) => f.getAttribute('aria-label'))).toEqual(['Bersaglio: 2', 'Pericolo: 1']);
     dock.querySelector<HTMLButtonElement>('.jday')!.click();
     expect(onOpenJournal).toHaveBeenCalledOnce();
@@ -224,39 +226,76 @@ describe('renderPlanetMenu', () => {
     links.remove();
   });
 
-  it('the dock journal reads as the player chose: by source, today only, resources in a column or hidden', () => {
+  const day = (exp: number, raid = 0, orion = 0, count = 25) => {
+    const r = (msu: number) => ({ msu, res: { metal: msu / 2, crystal: msu / 6, deuterium: msu / 12 } });
+    return { expedition: r(exp), raid: r(raid), orion: r(orion), artefacts: 0, count };
+  };
+  const journal = (today: ReturnType<typeof day>, yesterday: ReturnType<typeof day>, prefs: unknown, onOpenJournal = vi.fn()) => {
+    renderDock({ doc: document, t, locale: 'it', journal: { today, yesterday, prefs: dockJournal(prefs) }, marks: loadMarks(null), onOpenJournal, onOpenTargets: vi.fn() });
+    const card = document.querySelector<HTMLElement>(`#${DOCK_ID} [data-fut-dock="journal"]`)!;
+    const text = (sel: string) => [...card.querySelectorAll(sel)].map((x) => x.textContent);
+    return { card, gain: text('.gain')[0], parts: text('.part'), lost: card.querySelectorAll('.bar .lost').length, bars: card.querySelectorAll('.bar i').length };
+  };
+  const ALL = ['expedition', 'raid', 'orion'];
+
+  it('the journal card says one thing about today as the player chose, every figure with its name', () => {
     const links = document.createElement('div');
     links.id = 'links';
     document.body.append(links);
-    const r = (metal: number, crystal = 0, deuterium = 0) => ({ metal, crystal, deuterium });
-    const today = { expedition: { msu: 4e7, res: r(4e7) }, raid: { msu: -2e6, res: r(-2e6) }, orion: { msu: 0, res: r(0) }, artefacts: 0, count: 25 };
-    const yesterday = { expedition: { msu: 1e6, res: r(1e6) }, raid: { msu: 0, res: r(0) }, orion: { msu: 0, res: r(0) }, artefacts: 0, count: 3 };
-    const draw = (prefs: unknown) => {
-      renderDock({ doc: document, t, locale: 'it', journal: { today, yesterday, prefs: dockJournal(prefs as never) }, marks: loadMarks(null), onOpenJournal: vi.fn(), onOpenTargets: vi.fn() });
-      return links.querySelector(`#${DOCK_ID}`)!;
-    };
-    // By source: the chosen ones added up, then one line each; a source with nothing in it is a dash; no yesterday.
-    let dock = draw({ view: 'sources', sources: ['raid', 'expedition', 'orion'], res: 'chips' });
-    expect(dock.querySelector('.head .v')!.textContent).toBe('+38,0M');
-    expect([...dock.querySelectorAll('.src .row')].map((x) => x.textContent)).toEqual(['Spedizioni+40,0M', 'Raid−2,0M', 'Orion—']);
-    expect(dock.querySelector('.src .row:nth-child(2) .v')!.classList.contains('neg')).toBe(true);
-    expect(dock.querySelector('.jday.yesterday')).toBeNull();
-    expect([...dock.querySelectorAll('.res span')].map((x) => x.textContent)).toEqual(['M38,0M', 'C0', 'D0']);
-    // A single source: no line repeating the total.
-    dock = draw({ view: 'sources', sources: ['raid'], res: 'chips' });
-    expect(dock.querySelector('.src')).toBeNull();
-    expect(dock.querySelector('.head .v')!.textContent).toBe('−2,0M');
-    // Today only, resources one per line with their names.
-    dock = draw({ view: 'today', sources: ['expedition'], res: 'rows' });
-    expect(dock.querySelector('.src')).toBeNull();
-    expect(dock.querySelector('.jday.yesterday')).toBeNull();
-    expect(dock.querySelector('.res')!.classList.contains('rows')).toBe(true);
-    expect([...dock.querySelectorAll('.res span')].map((x) => x.textContent)).toEqual(['Metallo40,0M', 'Cristallo0', 'Deuterio0']);
-    // Standard with resources hidden: today and yesterday.
-    dock = draw({ view: 'standard', sources: ['expedition'], res: 'off' });
-    expect(dock.querySelector('.res')).toBeNull();
-    expect(dock.querySelector('.jday.yesterday .v')!.textContent).toBe('+1,0M');
+    // Where it came from: the chosen sources; one with nothing in it takes no room, a loss is striped and keeps its minus.
+    let c = journal(day(4e7, -2e6), day(1e6), { show: 'sources', sources: ALL });
+    expect(c.gain).toBe('+38,0M');
+    expect(c.parts).toEqual(['Spedizioni40,0M', 'Raid−2,0M']);
+    expect([c.bars, c.lost]).toEqual([2, 1]);
+    // A single source: the total is not printed twice, the resources stand in.
+    c = journal(day(4e7, -1.2e7), day(1e6), { show: 'sources', sources: ['raid'] });
+    expect(c.gain).toBe('−12,0M');
+    expect(c.card.querySelector('.gain')!.classList.contains('neg')).toBe(true);
+    expect(c.parts).toEqual(['Metallo−6,0M', 'Cristallo−2,0M', 'Deuterio−1,0M']);
+    // Beside yesterday: more, less, and from a loss.
+    expect(journal(day(4e7), day(1e7), { show: 'yesterday' }).parts).toEqual(['Ieri10,0M', 'In più30,0M']);
+    c = journal(day(1e7), day(4e7), { show: 'yesterday' });
+    expect(c.parts).toEqual(['Ieri40,0M', 'In meno30,0M']);
+    expect(c.lost).toBe(1);
+    expect(journal(day(1e7), day(-1e7), { show: 'yesterday' }).parts).toEqual(['Ieri−10,0M', 'In più20,0M']);
+    // Nothing yet today: a line saying so, or yesterday where it was asked for.
+    c = journal(day(0, 0, 0, 0), day(1e7), { show: 'resources' });
+    expect(c.gain).toBe('—');
+    expect(c.card.querySelector('.jday')!.textContent).toBe('Ancora niente oggi');
+    expect(journal(day(0, 0, 0, 0), day(1e7), { show: 'yesterday' }).parts).toEqual(['Ieri10,0M']);
     links.remove();
+  });
+
+  it('whatever the journal card shows, every figure of the day is said on both its keys, which open the journal', () => {
+    const links = document.createElement('div');
+    links.id = 'links';
+    document.body.append(links);
+    const open = vi.fn();
+    for (const show of ['sources', 'resources', 'yesterday']) {
+      const { card } = journal(day(3.6e7, -1.2e7, 2.4e7), day(1.2e7), { show, sources: ALL }, open);
+      const keys = [...card.querySelectorAll('button')];
+      expect(keys).toHaveLength(2);
+      for (const k of keys) {
+        for (const part of ['25 spedizioni', 'Spedizioni: +36,0M', 'Raid: −12,0M', 'Orion: +24,0M', 'Metallo: +24,0M', 'Cristallo: +8,0M', 'Deuterio: +4,0M', 'Ieri: +12,0M']) expect(k.title).toContain(part);
+        k.click();
+      }
+      expect(card.querySelector('.parts')!.childElementCount).toBeLessThanOrEqual(3);
+    }
+    expect(open).toHaveBeenCalledTimes(6);
+    links.remove();
+  });
+
+  it('all 63 choices made before the card changed keep their sources and take the nearest form', () => {
+    const near = { standard: () => 'yesterday', today: (res: string) => (res === 'off' ? 'sources' : 'resources'), sources: () => 'sources' };
+    let n = 0;
+    for (const view of ['standard', 'today', 'sources'] as const)
+      for (const res of ['chips', 'rows', 'off'])
+        for (let bits = 1; bits < 8; bits++) {
+          const sources = ALL.filter((_, i) => bits & (1 << i));
+          expect(dockJournal({ view, sources, res })).toEqual({ show: near[view](res), sources });
+          n++;
+        }
+    expect(n).toBe(63);
   });
 
   it('the targets go over the planets, under the menu or nowhere; the journal can go too', () => {
@@ -303,24 +342,22 @@ describe('renderPlanetMenu', () => {
     links.remove();
   });
 
-  it('with several sources the total says on hover what each brought, in every view', () => {
-    const links = document.createElement('div');
-    links.id = 'links';
-    document.body.append(links);
-    const r = (msu: number) => ({ msu, res: { metal: msu, crystal: 0, deuterium: 0 } });
-    const today = { expedition: r(4e7), raid: r(-2e6), orion: r(5e6), artefacts: 0, count: 25 };
-    for (const view of ['standard', 'today', 'sources'] as const) {
-      renderDock({ doc: document, t, locale: 'it', journal: { today, yesterday: today, prefs: dockJournal({ view, sources: ['expedition', 'raid', 'orion'], res: 'chips' }) }, marks: loadMarks(null), onOpenJournal: vi.fn(), onOpenTargets: vi.fn() });
-      const said = document.querySelector<HTMLElement>(`#${DOCK_ID} .jday.today`)!.title;
-      for (const part of ['Spedizioni: +40,0M', 'Raid: −2,0M', 'Orion: +5,0M']) expect(said).toContain(part);
-    }
-    links.remove();
+  it('a preview of the journal card uses the day, or an example with nothing to split, and has nothing to press', () => {
+    const at = (today: ReturnType<typeof day>, sources: string[], show: 'sources' | 'resources') =>
+      journalPreview({ doc: document, t, locale: 'it', journal: { today, yesterday: day(1e6), prefs: dockJournal({ sources }) } }, show);
+    const own = at(day(4e7, 2e7), ALL, 'sources');
+    expect(own.querySelector('.gain')!.textContent).toBe('+60,0M');
+    expect(own.querySelector('button')).toBeNull();
+    expect(own.getAttribute('aria-hidden')).toBe('true');
+    expect(at(day(0, 0, 0, 0), ALL, 'resources').querySelectorAll('.part')).toHaveLength(3);
+    expect(at(day(4e7), ['expedition'], 'sources').querySelectorAll('.part')).toHaveLength(3);
   });
 
   it('a stored dock choice that makes no sense falls back to the default', () => {
-    expect(dockJournal(null)).toEqual({ view: 'standard', sources: ['expedition'], res: 'chips' });
-    expect(dockJournal({ view: 'x' as never, sources: [], res: 'y' as never })).toEqual({ view: 'standard', sources: ['expedition'], res: 'chips' });
-    expect(dockJournal({ view: 'today', sources: ['orion', 'nope' as never, 'expedition'], res: 'off' })).toEqual({ view: 'today', sources: ['expedition', 'orion'], res: 'off' });
+    expect(dockJournal(null)).toEqual({ show: 'sources', sources: ['expedition'] });
+    expect(dockJournal({ show: 'x', sources: [], view: 'y' })).toEqual({ show: 'sources', sources: ['expedition'] });
+    expect(dockJournal({ show: 'resources', sources: ['orion', 'nope', 'expedition'], view: 'standard' })).toEqual({ show: 'resources', sources: ['expedition', 'orion'] });
+    expect(dockJournal({ sources: 'raid' })).toEqual({ show: 'sources', sources: ['expedition'] });
   });
 
   it('sync runs only from the button click', () => {

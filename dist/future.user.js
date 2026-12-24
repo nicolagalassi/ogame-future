@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.39.0
+// @version      1.40.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1101,12 +1101,12 @@
     const d = data;
     const list = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
     const out = [];
-    const seen2 = /* @__PURE__ */ new Set();
+    const seen3 = /* @__PURE__ */ new Set();
     for (const raw of list) {
       if (!raw || typeof raw !== "object") continue;
       const id = Number(raw.player_id ?? raw.target_player_id ?? raw.targetPlayerId ?? raw.playerId);
-      if (!Number.isInteger(id) || id <= 0 || seen2.has(id)) continue;
-      seen2.add(id);
+      if (!Number.isInteger(id) || id <= 0 || seen3.has(id)) continue;
+      seen3.add(id);
       const name = String(raw.player_name ?? raw.playerName ?? raw.label ?? raw.name ?? "").trim().slice(0, 40);
       const note = String(raw.notes_md ?? raw.notesMd ?? raw.note ?? raw.notes ?? "");
       out.push({ id, name, note });
@@ -1141,7 +1141,7 @@
   var TEAMS_MAX = 3;
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var OSYNC_SCOPES = ["all", 0, 1, 2, 3, 4, 5, 6];
-  function parseOsyncMatrix(data, seen2 = /* @__PURE__ */ new Set()) {
+  function parseOsyncMatrix(data, seen3 = /* @__PURE__ */ new Set()) {
     const d = data;
     if (!d || typeof d !== "object" || !Array.isArray(d.bodies)) return null;
     const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
@@ -1150,8 +1150,8 @@
         const minute2 = Number(s?.minute);
         if (!Number.isInteger(minute2) || minute2 < 0 || minute2 >= 1440) continue;
         const key2 = `${String(body?.coords ?? "")}|${s.isMoon === true ? "m" : "p"}|${minute2}|${String(s.activityMinutes)}`;
-        if (seen2.has(key2)) continue;
-        seen2.add(key2);
+        if (seen3.has(key2)) continue;
+        seen3.add(key2);
         const hour = Math.floor(minute2 / 60);
         hours[hour].seen++;
         const ago = s.activityMinutes === null || s.activityMinutes === void 0 ? NaN : Number(s.activityMinutes);
@@ -1617,6 +1617,7 @@
   var RES_COLORS = { metal: "#B8C2CC", crystal: "#7FB8FF", deuterium: "#4FE0B0", darkMatter: "#B58CDB", food: "#D6A8C8", energy: "#F5D547" };
   var AGE_COLORS = { fresh: "#38C56E", warm: "#E3BB28", old: "#EF7676" };
   var FLAG_COLORS = { watch: "#4FD1E8", target: "#FF7A7A", danger: "#F5B547", friend: "#7FB8FF", ptre: "#3FC9A0", ostats: "#E5975C" };
+  var SOURCE_COLORS = { expedition: RES_COLORS.darkMatter, raid: FLAG_COLORS.ostats, orion: FLAG_COLORS.watch };
   var SPECIES_COLORS = ["#7ED48C", "#F2A15C", "#7DB0F2", "#BB9EF2"];
   var OUTCOME_COLORS = {
     resource: "#4FD1E8",
@@ -2011,8 +2012,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var OFFERS_KEY = "orion.offers";
   var LEARN_OFFERS = 650;
   var OFFERS_WINDOW = 2e3;
-  function noteOffers(offers, seen2, now) {
-    const add = seen2.filter((o) => o.key && o.name && !offers[o.key]);
+  function noteOffers(offers, seen3, now) {
+    const add = seen3.filter((o) => o.key && o.name && !offers[o.key]);
     if (!add.length) return null;
     return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, o.x === void 0 ? [o.name, now] : [o.name, now, o.x]])) });
   }
@@ -2191,12 +2192,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function loadArchive(raw) {
     return { entries: raw?.entries ?? {}, fuel: raw?.fuel ?? [], battles: raw?.battles ?? {}, rewards: raw?.rewards ?? {} };
   }
-  function syncArchive(archive, seen2, now) {
+  function syncArchive(archive, seen3, now) {
     const entries = { ...archive.entries };
     const reported = reportedEntries(archive, now);
     const claimed = (e) => e.collections.length > 0 || reported.has(e.id);
     const listed = /* @__PURE__ */ new Set();
-    for (const s of seen2) {
+    for (const s of seen3) {
       if (!s.id) continue;
       listed.add(s.id);
       const old = entries[s.id] ?? { id: s.id, name: "", coords: "", level: 0, stars: 0, mode: "", kind: "", spawnedAt: 0, wave: 0, waves: 0, firstSeen: now, lastSeen: now, status: "running", endedAt: 0, collections: [] };
@@ -3518,6 +3519,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.40.0",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "Il Diario sotto il menu si legge a colpo d’occhio: il guadagno di oggi, una barra e ogni cifra con il suo nome.",
+          en: "The Journal under the menu reads at a glance: today’s gain, a bar, and every figure with its name.",
+          fr: "Le Journal sous le menu se lit d’un coup d’œil : le gain du jour, une barre et chaque chiffre avec son nom.",
+          de: "Das Tagebuch unter dem Menü ist auf einen Blick lesbar: der heutige Gewinn, ein Balken und jede Zahl mit ihrem Namen."
+        }],
+        ["better", {
+          it: "In Impostazioni, Menu pianeti scegli cosa mostra guardando le anteprime: da dove arriva, quali risorse o rispetto a ieri.",
+          en: "In Settings, Planet menu you pick what it shows from previews: where it came from, which resources, or compared with yesterday.",
+          fr: "Dans Réglages, Menu des planètes, tu choisis ce qu’il montre avec des aperçus : d’où il vient, quelles ressources ou par rapport à hier.",
+          de: "In Einstellungen, Planetenmenü wählst du per Vorschau, was es zeigt: woher er kommt, welche Rohstoffe oder im Vergleich zu gestern."
+        }]
+      ]
+    },
+    {
       version: "1.39.0",
       date: "2026-12-24",
       items: [
@@ -3625,21 +3644,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.",
         fr: "Tour de tous : les planètes du joueur que tu regardes s'ouvrent sous sa ligne, celle à l'écran en évidence.",
         de: "Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben."
-      }]]
-    },
-    {
-      version: "1.36.0",
-      date: "2026-12-23",
-      items: [["new", {
-        it: "Bersagli, «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l'altro. Vedi a che punto sei e puoi saltare chi è in vacanza.",
-        en: 'Targets, "Round of all": M goes through the planets of every player in the list, one after the other. You see how far you are and can skip players on vacation.',
-        fr: "Cibles, « Tour de tous » : M parcourt les planètes de tous les joueurs de la liste, l'un après l'autre. Tu vois où tu en es et peux sauter les joueurs en vacances.",
-        de: "Ziele, „Runde durch alle“: M geht die Planeten aller Spieler der Liste nacheinander durch. Du siehst, wie weit du bist, und kannst Urlauber auslassen."
-      }], ["better", {
-        it: "Bersagli rifatti per chi attacca: prima flotta, spiate e pianeti, i punti con un clic. I detriti si accendono solo se sono cambiati. Sul telefono la lista sta sotto la galassia, a grandezza leggibile.",
-        en: "Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.",
-        fr: "Cibles refaites pour les attaquants : flotte, espionnages et planètes d'abord, les points en un clic. Les débris ne s'allument que s'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.",
-        de: "Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie."
       }]]
     }
   ];
@@ -4151,7 +4155,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
 #${PANEL} .stamp { position: absolute; left: 0; top: -9px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 22%, transparent); color: color-mix(in srgb, var(--tone) 70%, var(--hi)); }
 ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
 `;
-  function panel(d, seen2) {
+  function panel(d, seen3) {
     const { doc, t, locale } = d;
     const box = el(doc, "div");
     box.id = PANEL;
@@ -4170,7 +4174,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     }
     box.append(top);
     for (const entry of NEWS) {
-      const unread = !seen2 || newerVersion(entry.version, seen2);
+      const unread = !seen3 || newerVersion(entry.version, seen3);
       const msg = el(doc, "div", unread ? "msg unread" : "msg");
       const head2 = el(doc, "div", "msgHead");
       const title = el(doc, "div", "msgTitle", t("news.version", { version: entry.version }));
@@ -4201,7 +4205,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       doc.head.append(style);
     }
     const latest = NEWS[0]?.version ?? "";
-    const seen2 = () => d.shared.get(NEWS_SEEN_KEY, "");
+    const seen3 = () => d.shared.get(NEWS_SEEN_KEY, "");
     const tab2 = el(doc, "div", `singleTab ${TAB}`);
     tab2.setAttribute("role", "button");
     tab2.tabIndex = 0;
@@ -4212,7 +4216,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     mark2.alt = "";
     pic.append(mark2);
     const badge = el(doc, "div", "newMessagesCount", "1");
-    badge.style.display = !seen2() || newerVersion(latest, seen2()) ? "" : "none";
+    badge.style.display = !seen3() || newerVersion(latest, seen3()) ? "" : "none";
     badge.setAttribute("aria-label", t("news.unseen"));
     tab2.append(pic, el(doc, "div", "tabLabel", "Future"), badge);
     const content = () => doc.querySelector("#messagescomponent .messageContent");
@@ -4228,8 +4232,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const c = content();
       if (c) {
         c.classList.add(`${PANEL}-on`);
-        c.append(panel(d, seen2()));
-      } else tabs.after(panel(d, seen2()));
+        c.append(panel(d, seen3()));
+      } else tabs.after(panel(d, seen3()));
       d.shared.set(NEWS_SEEN_KEY, latest);
       badge.style.display = "none";
     };
@@ -5046,8 +5050,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "totals.day": "Al giorno",
     "totals.flying": "In volo",
     "totals.flyingHint": "Carico delle tue flotte in volo (già compreso nelle righe sopra): metallo {metal}, cristallo {crystal}, deuterio {deuterium}. Letto dalla lista eventi del gioco: aprila per aggiornarlo.",
-    "dock.journal": "Diario",
     "dock.today": "Oggi",
+    "dock.expeditions": "Spedizioni",
+    "dock.nothingYet": "Ancora niente oggi",
+    "dock.more": "In più",
+    "dock.less": "In meno",
     "dock.journalHint": "{n} spedizioni lette dalla posta; guadagno netto in MSU. Clic: apre il diario.",
     "dock.targetsEmpty": "Nessun bersaglio: segna giocatori e pianeti dalla galassia.",
     "dash.scrapPick": "Clic: tutte, di nuovo clic: nessuna",
@@ -5080,18 +5087,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockTargets.off": "Spenti",
     "settings.dockJournal": "Diario",
     "settings.dockJournalHint": "Il guadagno di oggi, sotto il menu del gioco.",
-    "settings.dockView": "Vista",
-    "settings.dockViewHint": "Cosa mostra il riquadro Diario sotto il menu del gioco.",
-    "settings.dockView.standard": "Oggi e ieri",
-    "settings.dockView.today": "Solo oggi",
-    "settings.dockView.sources": "Per fonte",
+    "settings.dockShow": "Cosa mostra",
+    "settings.dockShowHint": "Sotto il guadagno di oggi. Le anteprime usano i tuoi numeri, o un esempio quando mancano.",
+    "settings.dockShow.sources": "Da dove arriva",
+    "settings.dockShow.resources": "Quali risorse",
+    "settings.dockShow.yesterday": "Rispetto a ieri",
+    "settings.dockShowAlone": "Con almeno due fonti",
     "settings.dockSources": "Fonti",
-    "settings.dockSourcesHint": "Cosa entra nel guadagno netto: spedizioni, raid e Orion. «Per fonte» li mostra uno accanto all’altro.",
-    "settings.dockRes": "Risorse",
-    "settings.dockResHint": "Metallo, cristallo e deuterio di oggi.",
-    "settings.dockRes.chips": "Compatte",
-    "settings.dockRes.rows": "In colonna",
-    "settings.dockRes.off": "Nascoste",
+    "settings.dockSourcesHint": "Cosa entra nel guadagno netto di oggi: spedizioni, raid e Orion.",
     "totals.sum": "Totale",
     "totals.perDay": "{v} al giorno",
     "totals.storage": "magazzini pieni al {pct}%",
@@ -5510,7 +5513,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.board.3": "Una riga per pianeta|Risorse in cassa (la barra è il deposito), minuti dall'ultima visita, code in corso. Sotto, le flotte in volo da e per quel corpo.\nRosso con spada o occhio: attacco o spiata in arrivo, letti al caricamento della pagina.",
     "tour.board.4": "Sincronizza|Rilegge dal gioco i dati di tutto l'account: livelli, ricerche, forme di vita. Premilo dopo aver costruito o ricercato.",
     "tour.board.5": "Impostazioni|Tutte le scelte di Future, divise per schede. Nella scheda Guida trovi i primi passi e ogni guida da rivedere.",
-    "tour.board.6": "Diario spedizioni|Spedizioni di oggi e di ieri e cosa hanno reso. Si riempie da solo quando apri i rapporti nella posta. Clic: il diario completo.",
+    "tour.board.6": "Guadagno di oggi|Quanto hai guadagnato oggi e da dove arriva. Si riempie da solo quando apri i rapporti nella posta. Clic: il diario completo.",
     "tour.board.7": "Bersagli|I giocatori segnati con le bandierine in Galassia. Clic: la barra laterale; tasto M: la prossima posizione.",
     "tour.board.8": "Barra dei tasti|Le scorciatoie da toccare: pianeta precedente e successivo, missioni della flotta, ingranaggio delle impostazioni.",
     "tour.board.9": "Primo passo: la Flotta|Apri la pagina Flotta: lì ti guido a impostare fleetsave, nave principale e riserve.\nOgni finestra di Future ha un ? in alto per rivedere la sua guida.",
@@ -6656,8 +6659,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "totals.day": "Per day",
     "totals.flying": "In flight",
     "totals.flyingHint": "Cargo of your fleets in flight (already included in the lines above): metal {metal}, crystal {crystal}, deuterium {deuterium}. Read from the game's event list: open it to update.",
-    "dock.journal": "Journal",
     "dock.today": "Today",
+    "dock.expeditions": "Expeditions",
+    "dock.nothingYet": "Nothing yet today",
+    "dock.more": "More",
+    "dock.less": "Less",
     "dock.journalHint": "{n} expeditions read from the inbox; net gain in MSU. Click: opens the journal.",
     "dock.targetsEmpty": "No targets yet: mark players and planets in the galaxy.",
     "dash.scrapPick": "Click: all of them, click again: none",
@@ -6690,18 +6696,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockTargets.off": "Off",
     "settings.dockJournal": "Journal",
     "settings.dockJournalHint": "Today’s gain, under the game menu.",
-    "settings.dockView": "View",
-    "settings.dockViewHint": "What the Journal card under the game menu shows.",
-    "settings.dockView.standard": "Today and yesterday",
-    "settings.dockView.today": "Today only",
-    "settings.dockView.sources": "By source",
+    "settings.dockShow": "What it shows",
+    "settings.dockShowHint": "Under today’s gain. The previews use your own figures, or an example when there are none.",
+    "settings.dockShow.sources": "Where it came from",
+    "settings.dockShow.resources": "Which resources",
+    "settings.dockShow.yesterday": "Compared with yesterday",
+    "settings.dockShowAlone": "With at least two sources",
     "settings.dockSources": "Sources",
-    "settings.dockSourcesHint": "What counts in the net gain: expeditions, raids and Orion. «By source» shows them side by side.",
-    "settings.dockRes": "Resources",
-    "settings.dockResHint": "Today's metal, crystal and deuterium.",
-    "settings.dockRes.chips": "Compact",
-    "settings.dockRes.rows": "In a column",
-    "settings.dockRes.off": "Hidden",
+    "settings.dockSourcesHint": "What counts in today’s net gain: expeditions, raids and Orion.",
     "totals.sum": "Total",
     "totals.perDay": "{v} a day",
     "totals.storage": "storages {pct}% full",
@@ -7120,7 +7122,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.board.3": "One row per planet|Resources in stock (the bar is the storage), minutes since your last visit, running queues. Below, fleets flying from and to that body.\nRed with a sword or an eye: attack or spy probe incoming, read when a page loads.",
     "tour.board.4": "Sync|Reads the whole account again from the game: levels, research, lifeforms. Press it after building or researching.",
     "tour.board.5": "Settings|All of Future's choices, in tabs. The Guide tab has the first steps and every guide to see again.",
-    "tour.board.6": "Expedition journal|Today's and yesterday's expeditions and what they brought. It fills itself when you open reports in your messages. Click: the full journal.",
+    "tour.board.6": "Today’s gain|What you gained today and where it came from. It fills itself when you open reports in your messages. Click: the full journal.",
     "tour.board.7": "Targets|Players you marked with flags in Galaxy. Click: the side bar; M key: the next position.",
     "tour.board.8": "Key bar|Shortcuts to tap: previous and next planet, fleet missions, the settings gear.",
     "tour.board.9": "First step: the Fleet|Open the Fleet page: there I'll help you set fleetsave, main ship and reserves.\nEvery Future window has a ? at the top to see its guide again.",
@@ -8266,8 +8268,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "totals.day": "Par jour",
     "totals.flying": "En vol",
     "totals.flyingHint": "Cargaison de vos flottes en vol (déjà comprise dans les lignes ci-dessus) : métal {metal}, cristal {crystal}, deutérium {deuterium}. Lue dans la liste des événements du jeu : ouvrez-la pour la mettre à jour.",
-    "dock.journal": "Journal",
-    "dock.today": "Aujourd'hui",
+    "dock.today": "Ce jour",
+    "dock.expeditions": "Expéditions",
+    "dock.nothingYet": "Encore rien aujourd’hui",
+    "dock.more": "En plus",
+    "dock.less": "En moins",
     "dock.journalHint": "{n} expéditions lues dans la messagerie ; gain net en MSU. Clic : ouvre le journal.",
     "dock.targetsEmpty": "Aucune cible : marquez joueurs et planètes dans la galaxie.",
     "dash.scrapPick": "Clic : tous, nouveau clic : aucun",
@@ -8300,18 +8305,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockTargets.off": "Masquées",
     "settings.dockJournal": "Journal",
     "settings.dockJournalHint": "Le gain du jour, sous le menu du jeu.",
-    "settings.dockView": "Vue",
-    "settings.dockViewHint": "Ce que montre la carte Journal sous le menu du jeu.",
-    "settings.dockView.standard": "Aujourd'hui et hier",
-    "settings.dockView.today": "Aujourd'hui seul",
-    "settings.dockView.sources": "Par source",
+    "settings.dockShow": "Ce qu’elle montre",
+    "settings.dockShowHint": "Sous le gain du jour. Les aperçus utilisent tes chiffres, ou un exemple s’il n’y en a pas.",
+    "settings.dockShow.sources": "D’où il vient",
+    "settings.dockShow.resources": "Quelles ressources",
+    "settings.dockShow.yesterday": "Par rapport à hier",
+    "settings.dockShowAlone": "Avec au moins deux sources",
     "settings.dockSources": "Sources",
-    "settings.dockSourcesHint": "Ce qui compte dans le gain net : expéditions, raids et Orion. « Par source » les montre côte à côte.",
-    "settings.dockRes": "Ressources",
-    "settings.dockResHint": "Métal, cristal et deutérium du jour.",
-    "settings.dockRes.chips": "Compactes",
-    "settings.dockRes.rows": "En colonne",
-    "settings.dockRes.off": "Masquées",
+    "settings.dockSourcesHint": "Ce qui compte dans le gain net du jour : expéditions, raids et Orion.",
     "totals.sum": "Total",
     "totals.perDay": "{v} par jour",
     "totals.storage": "entrepôts pleins à {pct} %",
@@ -8730,7 +8731,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.board.3": "Une ligne par planète|Ressources en stock (la barre est le hangar), minutes depuis ta dernière visite, files en cours. Dessous, les flottes en vol depuis et vers ce corps.\nRouge avec épée ou œil : attaque ou espionnage en approche, lu au chargement.",
     "tour.board.4": "Synchroniser|Relit tout le compte depuis le jeu : niveaux, recherches, formes de vie. À faire après une construction ou une recherche.",
     "tour.board.5": "Réglages|Tous les choix de Future, en onglets. L'onglet Guide contient les premiers pas et chaque guide à revoir.",
-    "tour.board.6": "Journal des expéditions|Les expéditions d'aujourd'hui et d'hier et leur gain. Se remplit seul quand tu ouvres les rapports. Clic : le journal complet.",
+    "tour.board.6": "Gain du jour|Ce que tu as gagné aujourd’hui et d’où cela vient. Se remplit seul quand tu ouvres les rapports. Clic : le journal complet.",
     "tour.board.7": "Cibles|Les joueurs marqués de drapeaux dans la Galaxie. Clic : la barre latérale ; touche M : la position suivante.",
     "tour.board.8": "Barre de touches|Les raccourcis à toucher : planète précédente et suivante, missions de flotte, roue des réglages.",
     "tour.board.9": "Premier pas : la Flotte|Ouvre la page Flotte : je t'y aide à régler fleetsave, vaisseau principal et réserves.\nChaque fenêtre de Future a un ? en haut pour revoir son guide.",
@@ -9876,8 +9877,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "totals.day": "Pro Tag",
     "totals.flying": "Unterwegs",
     "totals.flyingHint": "Ladung deiner Flotten unterwegs (schon in den Zeilen oben enthalten): Metall {metal}, Kristall {crystal}, Deuterium {deuterium}. Aus der Ereignisliste des Spiels gelesen: öffne sie zum Aktualisieren.",
-    "dock.journal": "Tagebuch",
     "dock.today": "Heute",
+    "dock.expeditions": "Expos",
+    "dock.nothingYet": "Heute noch nichts",
+    "dock.more": "Mehr",
+    "dock.less": "Weniger",
     "dock.journalHint": "{n} Expeditionen aus dem Postfach; Nettogewinn in MSU. Klick: öffnet das Tagebuch.",
     "dock.targetsEmpty": "Noch keine Ziele: markiere Spieler und Planeten in der Galaxie.",
     "dash.scrapPick": "Klick: alle, erneut klicken: keine",
@@ -9910,18 +9914,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockTargets.off": "Aus",
     "settings.dockJournal": "Tagebuch",
     "settings.dockJournalHint": "Der heutige Gewinn, unter dem Spielmenü.",
-    "settings.dockView": "Ansicht",
-    "settings.dockViewHint": "Was die Tagebuch-Karte unter dem Spielmenü zeigt.",
-    "settings.dockView.standard": "Heute und gestern",
-    "settings.dockView.today": "Nur heute",
-    "settings.dockView.sources": "Nach Quelle",
+    "settings.dockShow": "Was es zeigt",
+    "settings.dockShowHint": "Unter dem heutigen Gewinn. Die Vorschau nutzt deine Zahlen oder ein Beispiel, wenn keine da sind.",
+    "settings.dockShow.sources": "Woher er kommt",
+    "settings.dockShow.resources": "Welche Rohstoffe",
+    "settings.dockShow.yesterday": "Im Vergleich zu gestern",
+    "settings.dockShowAlone": "Mit mindestens zwei Quellen",
     "settings.dockSources": "Quellen",
-    "settings.dockSourcesHint": "Was im Nettogewinn zählt: Expeditionen, Raids und Orion. «Nach Quelle» zeigt sie nebeneinander.",
-    "settings.dockRes": "Rohstoffe",
-    "settings.dockResHint": "Metall, Kristall und Deuterium von heute.",
-    "settings.dockRes.chips": "Kompakt",
-    "settings.dockRes.rows": "Untereinander",
-    "settings.dockRes.off": "Ausgeblendet",
+    "settings.dockSourcesHint": "Was im heutigen Nettogewinn zählt: Expeditionen, Raids und Orion.",
     "totals.sum": "Summe",
     "totals.perDay": "{v} pro Tag",
     "totals.storage": "Speicher zu {pct} % voll",
@@ -10340,7 +10340,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.board.3": "Eine Zeile pro Planet|Rohstoffe im Lager (der Balken ist der Speicher), Minuten seit dem letzten Besuch, laufende Aufträge. Darunter die Flotten von und zu diesem Körper.\nRot mit Schwert oder Auge: Angriff oder Spionage im Anflug, beim Laden gelesen.",
     "tour.board.4": "Abgleichen|Liest das ganze Konto neu aus dem Spiel: Stufen, Forschung, Lebensformen. Drücke es nach dem Bauen oder Forschen.",
     "tour.board.5": "Einstellungen|Alle Optionen von Future, in Reitern. Im Reiter Anleitung findest du die ersten Schritte und jede Anleitung.",
-    "tour.board.6": "Expeditionstagebuch|Expeditionen von heute und gestern und ihr Ertrag. Füllt sich selbst, wenn du Berichte öffnest. Klick: das ganze Tagebuch.",
+    "tour.board.6": "Heutiger Gewinn|Was du heute gewonnen hast und woher es kommt. Füllt sich selbst, wenn du Berichte öffnest. Klick: das ganze Tagebuch.",
     "tour.board.7": "Ziele|Spieler, die du in der Galaxie markiert hast. Klick: die Seitenleiste; Taste M: die nächste Position.",
     "tour.board.8": "Tastenleiste|Kürzel zum Tippen: vorheriger und nächster Planet, Flottenmissionen, das Zahnrad der Einstellungen.",
     "tour.board.9": "Erster Schritt: die Flotte|Öffne die Flottenseite: dort helfe ich dir mit Fleetsave, Hauptschiff und Reserven.\nJedes Future-Fenster hat oben ein ? für seine Anleitung.",
@@ -11117,8 +11117,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const field = doc.getElementById("scoreContentField");
     if (!field) return;
     const typed = () => /\)\s*$/.test(field.textContent ?? "");
-    const seen2 = typed() ? readScore(doc, now()) : null;
-    if (seen2) return onScore(seen2);
+    const seen3 = typed() ? readScore(doc, now()) : null;
+    if (seen3) return onScore(seen3);
     const view2 = doc.defaultView;
     if (!view2) return;
     const observer = new view2.MutationObserver(() => {
@@ -11817,9 +11817,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     else delete next.note;
     return { ...m, players: { ...m.players, [String(id)]: next } };
   }
-  function renamePlayers(m, seen2) {
+  function renamePlayers(m, seen3) {
     let next = null;
-    for (const [id, name] of seen2) {
+    for (const [id, name] of seen3) {
       if (!id || !name) continue;
       const mark2 = (next ?? m).players[String(id)];
       const recentAt = (next ?? m).recent.findIndex((r) => r.id === id && r.name !== name);
@@ -11899,8 +11899,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     if (ids.length > MAX) for (const id of ids.sort((a, b) => all2[a].at - all2[b].at).slice(0, ids.length - MAX)) delete all2[id];
     return all2;
   }
-  function statusOf(id, seen2, list) {
-    const mine = seen2[String(id)];
+  function statusOf(id, seen3, list) {
+    const mine = seen3[String(id)];
     const listAt = list ? list.updated ?? list.at - DAY3 : -Infinity;
     if (mine && mine.at > listAt) return { names: mine.s, letters: lettersOf(mine.s), at: mine.at, galaxy: true };
     const names = statusNames(list?.players[String(id)]?.[1] ?? "");
@@ -11913,9 +11913,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   var MAX2 = 4e3;
   function recordSystem(db, galaxy, system, rows, keep, now) {
     let next = null;
-    const put = (coords, seen2) => {
+    const put = (coords, seen3) => {
       next ?? (next = { ...db });
-      if (seen2) next[coords] = seen2;
+      if (seen3) next[coords] = seen3;
       else delete next[coords];
     };
     const byPos = new Map(rows.map((r) => [r.position, r]));
@@ -11949,31 +11949,31 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   var listedAt = (api) => api?.planetsSince ?? api?.updated ?? api?.at ?? 0;
   function lostSince(api) {
     const listAt = listedAt(api);
-    return (id, seen2) => !!seen2 && seen2.player !== id && seen2.at > listAt;
+    return (id, seen3) => !!seen3 && seen3.player !== id && seen3.at > listAt;
   }
-  var doubtful = (seen2, sure) => !!seen2 && !seen2.ptre && !seen2.ostats && seen2.at < sure;
+  var doubtful = (seen3, sure) => !!seen3 && !seen3.ptre && !seen3.ostats && seen3.at < sure;
   function planetsOf(id, api, db, sure = 0) {
     const out = /* @__PURE__ */ new Map();
     const apiAt = api?.updated ?? api?.at ?? 0;
     const lost = lostSince(api);
     for (const p of api?.planets ?? []) {
-      const seen2 = db[p.coords];
-      const gone = lost(id, seen2);
-      if (gone && !doubtful(seen2, sure)) continue;
-      out.set(p.coords, { coords: p.coords, name: seen2?.player === id ? seen2.name || p.name : p.name, moon: seen2?.player === id && seen2.at > apiAt ? seen2.moon : !!p.moon, seen: seen2?.player === id ? seen2 : null, fresh: false, recheck: gone });
+      const seen3 = db[p.coords];
+      const gone = lost(id, seen3);
+      if (gone && !doubtful(seen3, sure)) continue;
+      out.set(p.coords, { coords: p.coords, name: seen3?.player === id ? seen3.name || p.name : p.name, moon: seen3?.player === id && seen3.at > apiAt ? seen3.moon : !!p.moon, seen: seen3?.player === id ? seen3 : null, fresh: false, recheck: gone });
     }
-    for (const [coords, seen2] of Object.entries(db)) {
-      if (seen2.player === id && !out.has(coords)) out.set(coords, { coords, name: seen2.name, moon: seen2.moon, seen: seen2, fresh: true, recheck: !!api && seen2.at < listedAt(api) });
+    for (const [coords, seen3] of Object.entries(db)) {
+      if (seen3.player === id && !out.has(coords)) out.set(coords, { coords, name: seen3.name, moon: seen3.moon, seen: seen3, fresh: true, recheck: !!api && seen3.at < listedAt(api) });
     }
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
   function planetsByPlayer(db, sure = 0) {
     const own2 = /* @__PURE__ */ new Map();
-    for (const [coords, seen2] of Object.entries(db)) {
-      if (!seen2.player) continue;
-      const mine = own2.get(seen2.player) ?? {};
-      mine[coords] = seen2;
-      own2.set(seen2.player, mine);
+    for (const [coords, seen3] of Object.entries(db)) {
+      if (!seen3.player) continue;
+      const mine = own2.get(seen3.player) ?? {};
+      mine[coords] = seen3;
+      own2.set(seen3.player, mine);
     }
     return (id, api) => {
       const part = { ...own2.get(id) };
@@ -11985,8 +11985,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const lost = lostSince(api);
     const out = [];
     for (const p of api?.planets ?? []) {
-      const seen2 = db[p.coords];
-      if (seen2 && lost(id, seen2) && !doubtful(seen2, sure)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen2 });
+      const seen3 = db[p.coords];
+      if (seen3 && lost(id, seen3) && !doubtful(seen3, sure)) out.push({ coords: p.coords, name: p.name, moon: !!p.moon, seen: seen3 });
     }
     return out.sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
@@ -12179,7 +12179,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       if (out === raw) return;
       input.value = out;
       let pos = 0;
-      for (let seen2 = 0; pos < out.length && seen2 < before; pos++) if (/\d/.test(out[pos])) seen2++;
+      for (let seen3 = 0; pos < out.length && seen3 < before; pos++) if (/\d/.test(out[pos])) seen3++;
       try {
         input.setSelectionRange(pos, pos);
       } catch {
@@ -12473,11 +12473,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     }
     return next;
   }
-  function latestScores(api, seen2) {
+  function latestScores(api, seen3) {
     const apiAt = api.updated ?? api.at;
     const scores = { ...api.scores };
     const fromPage = {};
-    for (const [key2, s] of Object.entries(seen2 ?? {})) {
+    for (const [key2, s] of Object.entries(seen3 ?? {})) {
       if (!s || s.at <= apiAt) continue;
       scores[key2] = { points: s.points, rank: s.rank };
       fromPage[key2] = s.at;
@@ -12661,7 +12661,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   function galaxyPayloads(s, memory, c) {
     const key2 = `${s.galaxy}:${s.system}`;
     const before = memory[key2] ?? {};
-    const seen2 = {};
+    const seen3 = {};
     const positions = {};
     const activities = {};
     const byPos = new Map(s.rows.map((r) => [r.position, r]));
@@ -12670,7 +12670,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const r = byPos.get(p);
       const old = before[String(p)] ?? [-1, -1, -1];
       if (r?.statuses.includes("admin")) {
-        if (before[String(p)]) seen2[String(p)] = before[String(p)];
+        if (before[String(p)]) seen3[String(p)] = before[String(p)];
         continue;
       }
       const player = r?.playerId && r.planetId ? r.playerId : -1;
@@ -12680,7 +12680,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       }
       const planet = r.planetId;
       const moon = r.moonId ?? -1;
-      seen2[String(p)] = [player, planet, moon];
+      seen3[String(p)] = [player, planet, moon];
       if (old[1] !== planet || old[2] !== moon) {
         const sc = c.scores(player);
         positions[coords] = {
@@ -12712,10 +12712,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
         };
       }
     }
-    const changed = JSON.stringify(seen2) !== JSON.stringify(memory[key2] ?? null);
+    const changed = JSON.stringify(seen3) !== JSON.stringify(memory[key2] ?? null);
     const ids = { ...memory };
     delete ids[key2];
-    ids[key2] = seen2;
+    ids[key2] = seen3;
     const keys = Object.keys(ids);
     for (const k of keys.slice(0, Math.max(0, keys.length - IDS_MAX))) delete ids[k];
     return { positions, activities, ids, changed };
@@ -12747,9 +12747,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       if (mine?.player === p.playerId) {
         if (p.act && p.at > mine.at) {
           next ?? (next = { ...db });
-          const seen2 = { ...mine, moon: mine.moon || p.moon, act: p.act, debris: p.debris ?? mine.debris, at: p.at, [source]: true };
-          delete seen2.ptre;
-          next[p.coords] = seen2;
+          const seen3 = { ...mine, moon: mine.moon || p.moon, act: p.act, debris: p.debris ?? mine.debris, at: p.at, [source]: true };
+          delete seen3.ptre;
+          next[p.coords] = seen3;
           continue;
         }
         if (p.moon && !mine.moon && p.at > mine.at) {
@@ -13878,8 +13878,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     loadingSince = 0;
     if (last) {
       const round = readRound(last.store);
-      const seen2 = round.on ? arrive(round, shownSystem(last.doc)) : round;
-      if (seen2 !== round) last.store.set(ROUND_KEY, seen2);
+      const seen3 = round.on ? arrive(round, shownSystem(last.doc)) : round;
+      if (seen3 !== round) last.store.set(ROUND_KEY, seen3);
     }
     refreshSide();
   }
@@ -14222,12 +14222,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     tag.title = status.galaxy ? `${what} · ${t("marks.lastCheck", { time: new Date(status.at).toLocaleString(locale) })}` : what;
     return tag;
   }
-  function activityCell(doc, t, coords, type, value, seen2, now) {
+  function activityCell(doc, t, coords, type, value, seen3, now) {
     const a = el(doc, "a", "act");
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen2 || seen2.ptre || value === "?" || now - seen2.at > HOUR2) {
+    if (!seen3 || seen3.ptre || value === "?" || now - seen3.at > HOUR2) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -14236,23 +14236,23 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     return a;
   }
-  function ageCell(doc, t, seen2, now, locale) {
-    if (!seen2) return el(doc, "span", "age none", "—");
-    const ms = now - seen2.at;
+  function ageCell(doc, t, seen3, now, locale) {
+    if (!seen3) return el(doc, "span", "age none", "—");
+    const ms = now - seen3.at;
     const { n, unit } = ageParts(ms);
     const el4 = el(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-    el4.title = `${new Date(seen2.at).toLocaleString(locale)}${seen2.ptre ? " · PTRE" : seen2.ostats ? " · OStats" : ""}`;
+    el4.title = `${new Date(seen3.at).toLocaleString(locale)}${seen3.ptre ? " · PTRE" : seen3.ostats ? " · OStats" : ""}`;
     return el4;
   }
-  function debrisCell({ doc, t, locale }, seen2) {
-    const debris = seen2?.debris ?? 0;
-    const was = seen2?.was;
+  function debrisCell({ doc, t, locale }, seen3) {
+    const debris = seen3?.debris ?? 0;
+    const was = seen3?.was;
     const cell = el(doc, "span", `cell-r debris${debris ? " has" : ""}${was ? ` changed${debris < was.debris ? " down" : ""}` : ""}`);
     if (was) {
       cell.append(icon(doc, "up", 10));
       cell.title = t("marks.debrisWas", { n: was.debris.toLocaleString(locale), now: debris.toLocaleString(locale), time: new Date(was.at).toLocaleString(locale) });
-    } else if (seen2) cell.title = t("marks.debrisSame", { now: debris.toLocaleString(locale) });
-    cell.append(doc.createTextNode(seen2 ? formatUnits(debris, locale) : "—"));
+    } else if (seen3) cell.title = t("marks.debrisSame", { now: debris.toLocaleString(locale) });
+    cell.append(doc.createTextNode(seen3 ? formatUnits(debris, locale) : "—"));
     return cell;
   }
   function spiedCell({ doc, t, locale }, planet, moon, now) {
@@ -15012,73 +15012,67 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   // src/modules/dock/index.ts
   var DOCK_ID = "fut-dock";
   var DOCK_JOURNAL_KEY = "dock.journal";
-  var DOCK_VIEWS = ["standard", "today", "sources"];
-  var DOCK_RES = ["chips", "rows", "off"];
+  var DOCK_SHOWS = ["sources", "resources", "yesterday"];
   function dockJournal(raw) {
-    const sources = SOURCES.filter((k) => raw?.sources?.includes(k));
+    const r = raw ?? {};
+    const picked2 = SOURCES.filter((k) => Array.isArray(r.sources) && r.sources.includes(k));
+    const before = r.view === "standard" ? "yesterday" : r.view === "today" && r.res !== "off" ? "resources" : "sources";
     return {
-      view: DOCK_VIEWS.includes(raw?.view) ? raw.view : "standard",
-      sources: sources.length ? sources : ["expedition"],
-      res: DOCK_RES.includes(raw?.res) ? raw.res : "chips"
+      show: DOCK_SHOWS.includes(r.show) ? r.show : before,
+      sources: picked2.length ? picked2 : ["expedition"]
     };
   }
+  var shownPart = (p) => p.show === "sources" && p.sources.length < 2 ? "resources" : p.show;
   var DOCK_TARGETS = ["top", "menu", "off"];
   var DOCK_TARGETS_KEY = "dock.targets";
   var DOCK_JOURNAL_ON_KEY = "dock.journalOn";
   var dockTargets = (raw) => DOCK_TARGETS.includes(raw) ? raw : "top";
   var STYLE_ID = "fut-dock-style";
-  var CSS6 = `
-#${DOCK_ID} { ${WINDOW_TOKENS} }
-#${DOCK_ID} {
-  box-sizing: border-box; clear: both; display: flex; flex-direction: column; gap: 6px; width: 150px; margin: 10px 0 0 13px;
+  var AT = `:is(#${DOCK_ID}, .fut-dock-still)`;
+  var DOCK_CSS = `
+${AT} { ${WINDOW_TOKENS} }
+${AT} {
+  box-sizing: border-box; clear: both; display: flex; flex-direction: column; gap: 6px; width: 150px;
   font: 12px/1.3 var(--body); color: var(--text-2); font-variant-numeric: tabular-nums; text-align: left;
 }
-#${DOCK_ID} * { box-sizing: border-box; }
-#${DOCK_ID} button { margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-#${DOCK_ID} button:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
-#${DOCK_ID} .card { border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden; }
-#${DOCK_ID} .head { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px; border: 0; background: var(--band); }
-#${DOCK_ID} .head b { flex: 1; min-width: 0; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#${DOCK_ID} .head svg { flex: none; color: var(--on-band); }
-#${DOCK_ID} .head .n { color: var(--on-band); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
+#${DOCK_ID} { margin: 10px 0 0 13px; }
+${AT} * { box-sizing: border-box; }
+${AT} button { margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+${AT} button:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+${AT} .card { display: block; margin: 0; padding: 0; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden; }
+${AT} .head { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; min-height: 0; margin: 0; padding: 0 8px; border: 0; border-radius: 0; background: var(--band); }
+${AT} .head b { flex: 1; min-width: 0; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${AT} .head svg { flex: none; color: var(--on-band); }
+${AT} .head .n { color: var(--on-band); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
 @media (hover: hover) and (pointer: fine) {
-  #${DOCK_ID} .head:hover { background: var(--band-2); }
-  #${DOCK_ID} .jday:hover { background: var(--hover); }
-  #${DOCK_ID} .flag:hover { background: var(--hover); box-shadow: inset 0 0 0 1px currentColor; }
+  ${AT} .head:hover { background: var(--band-2); }
+  ${AT} .jday:hover { background: var(--hover); }
+  ${AT} .flag:hover { background: var(--hover); box-shadow: inset 0 0 0 1px currentColor; }
 }
-#${DOCK_ID} .head:active { background: var(--band-2); }
-#${DOCK_ID} .jday:active, #${DOCK_ID} .flag:active { background: var(--hover); }
-#${DOCK_ID} .flag { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
-#${DOCK_ID} .flag:active { transform: scale(0.97); }
-@media (prefers-reduced-motion: reduce) { #${DOCK_ID} .flag:active { transform: none; } }
-#${DOCK_ID} .jday { position: relative; display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px 6px; border: 0; background: none; }
-#${DOCK_ID} .jday .row { display: flex; align-items: baseline; gap: 6px; }
-#${DOCK_ID} .jday .k { flex: 1; min-width: 0; color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#${DOCK_ID} .v { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); color: var(--text-2); white-space: nowrap; }
-#${DOCK_ID} .jday.today > .row .v { font-size: 18px; line-height: 20px; color: var(--text); }
-#${DOCK_ID} .head .v { flex: none; font-size: 16px; color: var(--text); }
-#${DOCK_ID} .v.neg, #${DOCK_ID} .head .v.neg { color: var(--bad); } #${DOCK_ID} .v.none, #${DOCK_ID} .head .v.none { color: var(--quiet); font-weight: 400; }
-#${DOCK_ID} .src .row .v { font-size: 12px; line-height: 15px; }
-#${DOCK_ID} .res:not(.rows), #${DOCK_ID} .src { display: flex; flex-direction: row; justify-content: space-between; gap: 2px; }
-#${DOCK_ID} .res:not(.rows) span { display: inline-flex; white-space: nowrap; }
-#${DOCK_ID} .res:not(.rows) i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/15px var(--display); color: var(--rc); }
-#${DOCK_ID} .res:not(.rows) b, #${DOCK_ID} .src .k, #${DOCK_ID} .today > .row .k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#${DOCK_ID} .src .row { position: relative; align-items: center; gap: 1px; }
-#${DOCK_ID} .src .row svg { flex: none; color: var(--on-band); }
-#${DOCK_ID} .days { position: relative; }
-#${DOCK_ID} .days .yesterday { position: absolute; top: 5px; right: 0; width: auto; padding: 0 8px; }
-#${DOCK_ID} .days .yesterday .row { gap: 3px; line-height: 20px; }
-#${DOCK_ID} .days .yesterday .k { flex: none; }
-#${DOCK_ID} .days .yesterday .v { font-weight: 400; font-size: 12px; color: var(--label); }
-#${DOCK_ID} .res.rows { display: flex; flex-direction: column; gap: 2px; }
-#${DOCK_ID} .res.rows span { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 2px 6px 2px 8px; background: var(--surface); box-shadow: inset 2px 0 0 var(--rc); white-space: nowrap; overflow: hidden; }
-#${DOCK_ID} .res.rows b { flex: 1; min-width: 0; font: 11px var(--body); color: var(--label); overflow: hidden; text-overflow: ellipsis; }
-#${DOCK_ID} .res.rows i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); color: var(--text); }
-#${DOCK_ID} .res:not(.rows) i.neg, #${DOCK_ID} .res.rows i.neg { color: var(--bad); }
-#${DOCK_ID} .flags { display: flex; gap: 1px; padding: 3px 4px 4px; }
-#${DOCK_ID} .flag { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 1px; min-width: 0; height: 31px; padding: 3px 0 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; }
-#${DOCK_ID} .flag i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/14px var(--display); color: var(--text); }
-#${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
+${AT} .head:active { background: var(--band-2); }
+${AT} .jday:active, ${AT} .flag:active { background: var(--hover); }
+${AT} .flag { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+${AT} .flag:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { ${AT} .flag:active { transform: none; } }
+${AT} .gain { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px var(--display); color: var(--text); white-space: nowrap; }
+${AT} .gain.none { color: var(--quiet); }
+${AT} .unit { flex: none; align-self: flex-end; margin: 0 0 7px -3px; font: 500 var(--fut-t-display-stretch, condensed) 11px/13px var(--display); color: var(--on-band); }
+${AT} .jday { display: block; width: 100%; padding: 6px 8px 5px; border: 0; background: none; }
+${AT} .bar { display: flex; gap: 2px; height: 6px; margin-bottom: 3px; }
+${AT} .bar i { flex: 1 1 0; min-width: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--k); }
+${AT} .bar i.lost { background: repeating-linear-gradient(135deg, var(--bad) 0 2px, transparent 2px 4px); }
+${AT} .parts { display: flex; justify-content: space-between; gap: 4px; }
+${AT} .part { display: flex; flex-direction: column; flex: none; white-space: nowrap; }
+${AT} .part + .part:last-child { text-align: right; }
+${AT} .part b { font: 500 var(--fut-t-display-stretch, condensed) 12px/13px var(--display); color: var(--k, var(--label)); }
+${AT} .part i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); color: var(--text); }
+${AT} .part:nth-last-child(3) i, ${AT} .part:nth-last-child(3) ~ .part i { font-size: 13px; }
+${AT} .gain.neg, ${AT} .part i.neg { color: var(--bad); }
+${AT} .quiet { display: block; font-size: 12px; line-height: 17px; color: var(--text-2); }
+${AT} .flags { display: flex; gap: 1px; padding: 3px 4px 4px; }
+${AT} .flag { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 1px; min-width: 0; height: 31px; padding: 3px 0 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; }
+${AT} .flag i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/14px var(--display); color: var(--text); }
+${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 #planetbarcomponent .fut-tgline { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: stretch; height: 30px; padding: 0 4px 0 0; border-top: 2px solid var(--bg); }
 #planetbarcomponent .fut-tgline button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 #planetbarcomponent .fut-tgline .fut-tgopen { flex: none; gap: 6px; padding: 0 6px 0 8px; font: 11px/14px var(--body); color: var(--on-band); }
@@ -15105,11 +15099,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (!doc.getElementById(STYLE_ID)) {
       const style = el(doc, "style");
       style.id = STYLE_ID;
-      style.textContent = CSS6;
+      style.textContent = DOCK_CSS;
       doc.head.append(style);
     }
     if (where === "top") bar.append(targetsLine(o));
-    const cards = [...where === "menu" ? [targetsCard(o)] : [], ...journalOn ? [journalCard(o)] : []];
+    const cards = [...where === "menu" ? [targetsCard(o)] : [], ...journalOn ? [journalCard(o, o.onOpenJournal)] : []];
     const home = doc.getElementById("links") ?? doc.getElementById("myPlanets");
     if (!home || !cards.length) return;
     const dock = el(doc, "div");
@@ -15133,66 +15127,91 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (count3) b.append(el(doc, "span", "n", count3));
     return b;
   }
-  function journalCard(o) {
+  var SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
+  var RES = ["metal", "crystal", "deuterium"];
+  var WORTH = { metal: 1, crystal: 1.5, deuterium: 3 };
+  var seen = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
+  function journalCard(o, open2) {
     const { doc, t } = o;
     const { today, yesterday, prefs } = o.journal;
-    const fmt = (n) => formatUnits(n, o.locale);
+    const amount = (n) => `${n < 0 ? "−" : ""}${formatUnits(Math.abs(n), o.locale)}`;
+    const signed = (n) => `${n > 0 ? "+" : ""}${amount(n)}`;
+    const sum = addSources(today, prefs.sources);
+    const before = addSources(yesterday, prefs.sources);
+    const used = prefs.sources.filter((k) => seen(today, k));
+    const hadBefore = prefs.sources.some((k) => seen(yesterday, k));
+    const said = [
+      t("dock.journalHint", { n: today.count }),
+      ...prefs.sources.length > 1 ? prefs.sources.map((k) => `${t(SOURCE_LABEL[k])}: ${seen(today, k) ? signed(today[k].msu) : "—"}`) : [],
+      ...used.length ? RES.map((k) => `${t(`res.${k}`)}: ${signed(sum.res[k])}`) : [],
+      `${t("exp.period.yesterday")}: ${hadBefore ? signed(before.msu) : "—"}`
+    ].join("\n");
+    const area = (cls) => open2 ? button(doc, cls, said, open2) : el(doc, "div", cls);
     const card = el(doc, "section", "card");
     card.dataset.futDock = "journal";
-    const signed = (n) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
-    const seen2 = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
-    const line = (label, value, any) => {
-      const row3 = el(doc, "span", "row");
-      row3.append(el(doc, "span", "k", label), el(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
-      return row3;
-    };
-    const SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
-    const split = (d) => prefs.sources.length > 1 ? `
-${prefs.sources.map((k) => `${t(SOURCE_LABEL[k])}: ${seen2(d, k) ? signed(d[k].msu) : "—"}`).join("\n")}` : "";
-    const day = (cls, label, d) => {
-      const sum = addSources(d, prefs.sources);
-      const b = button(doc, `jday ${cls}`, `${t("dock.journalHint", { n: d.count })}${split(d)}`, o.onOpenJournal);
-      b.append(line(label, sum.msu, prefs.sources.some((k) => seen2(d, k))));
-      return { b, sum };
-    };
-    const days2 = el(doc, "div", "days");
-    const todayDay = day("today", t("dock.today"), today);
-    const alone = prefs.view !== "standard";
-    const gain = todayDay.b.querySelector(".v");
-    const top = head(doc, "chart", t("dock.journal"), alone ? `${t("exp.title")}
-${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? String(today.count) : "");
-    if (alone) {
-      todayDay.b.replaceChildren();
-      top.append(gain);
-    }
-    card.append(top);
-    if (prefs.res !== "off" && prefs.sources.some((k) => seen2(today, k))) {
-      const res = el(doc, "span", prefs.res === "rows" ? "res rows" : "res");
-      for (const k of ["metal", "crystal", "deuterium"]) {
-        const v = todayDay.sum.res[k];
-        const cell = el(doc, "span");
-        cell.title = `${t(`res.${k}`)}: ${signed(v)}`;
-        cell.style.setProperty("--rc", RES_COLORS[k]);
-        cell.append(el(doc, "b", "", t(prefs.res === "rows" ? `res.${k}` : `res.short.${k}`)), el(doc, "i", v < 0 ? "neg" : "", v < 0 ? signed(v) : fmt(v)));
-        res.append(cell);
+    const top = area("head");
+    top.append(icon(doc, "chart", 14), el(doc, "b", "", t("dock.today")));
+    top.append(el(doc, "span", `gain${used.length ? sum.msu < 0 ? " neg" : "" : " none"}`, used.length ? signed(sum.msu) : "—"));
+    if (used.length) top.append(el(doc, "span", "unit", "MSU"));
+    const body = area("jday");
+    card.append(top, body);
+    const bar = (parts2) => {
+      const all2 = parts2.reduce((n, [v]) => n + Math.abs(v), 0);
+      if (!all2) return;
+      const box = el(doc, "span", "bar");
+      for (const [v, colour] of parts2) {
+        if (!v) continue;
+        const i = el(doc, "i", v < 0 ? "lost" : "");
+        i.style.flexGrow = String(Math.abs(v) / all2);
+        i.style.setProperty("--k", colour);
+        box.append(i);
       }
-      todayDay.b.append(res);
-    }
-    if (prefs.view === "sources" && prefs.sources.length > 1) {
-      const src = el(doc, "span", "src");
-      for (const k of prefs.sources) {
-        const row3 = line(t(SOURCE_LABEL[k]), today[k].msu, seen2(today, k));
-        row3.title = `${t(SOURCE_LABEL[k])}: ${seen2(today, k) ? signed(today[k].msu) : "—"}`;
-        if (k === "expedition") row3.insertAdjacentHTML("afterbegin", iconSvg("expedition", 11));
-        else row3.prepend(icon(doc, k === "raid" ? "sword" : "orbit", 11));
-        src.append(row3);
+      body.append(box);
+    };
+    const parts = (list) => {
+      const box = el(doc, "span", "parts");
+      for (const [name, value, colour] of list) {
+        const p = el(doc, "span", "part");
+        p.style.setProperty("--k", colour);
+        p.append(el(doc, "b", "", name), el(doc, "i", value < 0 ? "neg" : "", amount(value)));
+        box.append(p);
       }
-      todayDay.b.append(src);
+      body.append(box);
+    };
+    const show3 = shownPart(prefs);
+    const calm = "var(--label)";
+    const was = [t("exp.period.yesterday"), before.msu, calm];
+    if (!used.length) {
+      if (show3 === "yesterday" && hadBefore) parts([was]);
+      else body.append(el(doc, "span", "quiet", t("dock.nothingYet")));
+    } else if (show3 === "sources") {
+      bar(used.map((k) => [today[k].msu, SOURCE_COLORS[k]]));
+      parts(used.map((k) => [t(k === "expedition" ? "dock.expeditions" : SOURCE_LABEL[k]), today[k].msu, SOURCE_COLORS[k]]));
+    } else if (show3 === "resources") {
+      bar(RES.map((k) => [sum.res[k] * WORTH[k], RES_COLORS[k]]));
+      parts(RES.map((k) => [t(`res.${k}`), sum.res[k], RES_COLORS[k]]));
+    } else {
+      const more = sum.msu - before.msu;
+      const colour = more < 0 ? "var(--bad)" : "var(--ok)";
+      bar([[Math.min(sum.msu, before.msu), calm], [more, colour]]);
+      parts([was, [t(more < 0 ? "dock.less" : "dock.more"), Math.abs(more), colour]]);
     }
-    if (todayDay.b.childElementCount) days2.append(todayDay.b);
-    if (!alone) days2.append(day("yesterday", t("exp.period.yesterday"), yesterday).b);
-    if (days2.childElementCount) card.append(days2);
     return card;
+  }
+  var EXAMPLE = (() => {
+    const of = (metal, crystal, deuterium) => ({ msu: metal * WORTH.metal + crystal * WORTH.crystal + deuterium * WORTH.deuterium, res: { metal, crystal, deuterium } });
+    const day = (k) => ({ expedition: of(12e7 * k, 6e7 * k, 2e7 * k), raid: of(7e7 * k, 3e7 * k, 1e7 * k), orion: of(3e7 * k, 1e7 * k, 5e6 * k), artefacts: 0, count: 12 });
+    return { today: day(1), yesterday: day(0.6) };
+  })();
+  function journalPreview(o, show3) {
+    const { today, prefs } = o.journal;
+    const own2 = prefs.sources.some((k) => seen(today, k)) && (show3 !== "sources" || prefs.sources.length > 1);
+    const journal = own2 ? { ...o.journal, prefs: { ...prefs, show: show3 } } : { ...EXAMPLE, prefs: { show: show3, sources: prefs.sources.length > 1 ? prefs.sources : SOURCES } };
+    const box = el(o.doc, "div", "fut-dock-still");
+    box.inert = true;
+    box.setAttribute("aria-hidden", "true");
+    box.append(journalCard({ ...o, journal }));
+    return box;
   }
   function flagKeys(o) {
     const { doc, t } = o;
@@ -15393,8 +15412,8 @@ ${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? 
   };
   var BUILT_IN = { it: IT };
   function techName(id, locale, learned = {}, t) {
-    const seen2 = learned[String(id)];
-    if (seen2) return seen2;
+    const seen3 = learned[String(id)];
+    if (seen3) return seen3;
     const local = BUILT_IN[locale]?.[id];
     if (local) return local;
     if (t && id >= 202 && id <= 219) {
@@ -15654,10 +15673,10 @@ ${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? 
       bar.append(seg);
     }
     const parts = h("div", "oparts");
-    const RES4 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
+    const RES5 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
     const fleet = iconSvg("fleetValue", 15);
     parts.append(
-      part(t("orion.rewardsK"), tot.gain, RES4.filter(([k]) => tot.res[k]).map(([k, cls]) => chip2(cls, resIconSvg(k, 14), fmt(tot.res[k]), "", t(`msg.res.${k}`)))),
+      part(t("orion.rewardsK"), tot.gain, RES5.filter(([k]) => tot.res[k]).map(([k, cls]) => chip2(cls, resIconSvg(k, 14), fmt(tot.res[k]), "", t(`msg.res.${k}`)))),
       part(t("orion.shipsGot"), tot.gotMsu, tot.gotN ? [chip2("sh", fleet, fmt(tot.gotN), t("orion.shipsN"))] : []),
       part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, [
         ...tot.battles || tot.lostN ? [chip2("lost", fleet, fmt(tot.lostMsu), `${fmt(tot.lostN)} ${t("orion.shipsN")} · ${tot.battles} ${t("orion.battlesN")}`, `${t("orion.lost")} (MSU)`)] : [],
@@ -16185,13 +16204,13 @@ ${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? 
   var MERCHANT_CLASS = "fut-ie-open";
   var STYLE_ID2 = "fut-merchant-style";
   var MERCHANT = '.menubutton[data-ipi-hint="ipiToolbarTrader"]';
-  var CSS7 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
+  var CSS6 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
   var isTraderPage = (href) => /[?&]component=trader/i.test(href);
   function markMerchant(doc, state) {
     if (!doc.getElementById(STYLE_ID2)) {
       const style = doc.createElement("style");
       style.id = STYLE_ID2;
-      style.textContent = CSS7;
+      style.textContent = CSS6;
       doc.head.append(style);
     }
     doc.body.classList.toggle(MERCHANT_CLASS, state?.available === true);
@@ -16219,14 +16238,14 @@ ${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? 
     for (const id of db.lastPinnedList ?? []) if (!recent.some((r) => r.id === Number(id))) recent.push({ id: Number(id), name: udb[String(id)]?.name ?? "" });
     m = { ...m, recent: recent.slice(0, RECENT_MAX), lastFlag: marks.lastFlag };
     const next = { ...positions };
-    let seen2 = 0;
+    let seen3 = 0;
     for (const [coords, x] of Object.entries(pdb)) {
       const uid = Number(x.uid);
       if (!coordsOk(coords) || !(uid > 0) || next[coords] || !(m.players[String(uid)] || m.recent.some((r) => r.id === uid))) continue;
       next[coords] = { player: uid, name: "", moon: (x.mid ?? -1) > 0, debris: Math.round(Number(x.debris) || 0), act: [act(x.acti?.[0]), act(x.acti?.[1])], at: Number(x.acti?.[2]) || Number(x.api) || 0 };
-      seen2++;
+      seen3++;
     }
-    return { marks: m, positions: next, players, seen: seen2 };
+    return { marks: m, positions: next, players, seen: seen3 };
   }
   var OUTCOMES = ["resource", "darkmatter", "ship", "nothing", "trader", "item", "blackhole", "early", "late", "pirate", "alien", "artefact", "lifeform"];
   function gains(g = {}) {
@@ -16317,11 +16336,11 @@ ${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? 
     const bodies = {};
     for (const id of ids) {
       const items = [];
-      const seen2 = /* @__PURE__ */ new Set();
+      const seen3 = /* @__PURE__ */ new Set();
       for (const [kind, cls, mecha] of SELECTORS) {
         const time = doc.querySelector(`time.${cls}${id}`);
-        if (!time || seen2.has(time)) continue;
-        seen2.add(time);
+        if (!time || seen3.has(time)) continue;
+        seen3.add(time);
         const details = time.closest(".productionDetails") ?? time.closest(".planetQueues");
         const name = (details?.querySelector(".productionName") ?? details?.querySelector(".researchName"))?.childNodes[0]?.textContent?.trim() ?? "";
         const level2 = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
@@ -17069,10 +17088,10 @@ ${face("Future Nunito", nunito_700_default)}`;
   }
   function rememberTechIcons(doc, store) {
     const known = store.get(TECH_ICONS_KEY, {});
-    const seen2 = readTechIcons(doc, known);
-    if (!Object.keys(seen2).length) return;
-    if (Object.entries(seen2).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
-    store.set(TECH_ICONS_KEY, { ...known, ...seen2 });
+    const seen3 = readTechIcons(doc, known);
+    if (!Object.keys(seen3).length) return;
+    if (Object.entries(seen3).every(([id, i]) => JSON.stringify(known[id]) === JSON.stringify(i))) return;
+    store.set(TECH_ICONS_KEY, { ...known, ...seen3 });
   }
   var TILE_CLASS = {
     1: "metalMine",
@@ -17414,8 +17433,8 @@ ${face("Future Nunito", nunito_700_default)}`;
     if (type === 33 || type === 34 || cargo.metal + cargo.crystal + cargo.deuterium + cargo.food > 0) {
       let from = place3("source");
       if (!from) {
-        const seen2 = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent")?.textContent ?? "");
-        if (seen2) from = { name: "", coords: seen2[1], moon: false };
+        const seen3 = /\[(\d+:\d+:\d+)\]/.exec(msg.querySelector(".msgContent")?.textContent ?? "");
+        if (seen3) from = { name: "", coords: seen3[1], moon: false };
       }
       const back = type === 34 && from?.coords.split(":")[2] === "16";
       return {
@@ -18930,8 +18949,8 @@ ${key2}`;
       quiet(msg);
       store.set(FOREIGN_KEY, now);
     }
-    const seen2 = store.get(FOREIGN_KEY, 0);
-    const silentNow = (msg) => style === "never" || style === "auto" && (seen2 > 0 && now - seen2 < FOREIGN_MS || foreignTool(msg));
+    const seen3 = store.get(FOREIGN_KEY, 0);
+    const silentNow = (msg) => style === "never" || style === "auto" && (seen3 > 0 && now - seen3 < FOREIGN_MS || foreignTool(msg));
     const sharedTab = !!doc.querySelector('[data-subtab-id="11"].active, [data-subtab-id="11"][aria-selected="true"]');
     const sharedAny = !!doc.querySelector(["11", "12", "13"].map((n) => `[data-subtab-id="${n}"].active, [data-subtab-id="${n}"][aria-selected="true"]`).join(", "));
     const trash = !!doc.querySelector("#messagesTrashcanBtns button[disabled]");
@@ -19159,7 +19178,7 @@ ${key2}`;
   // src/modules/planet-menu/summary.ts
   var KEYS3 = ["metal", "crystal", "deuterium"];
   var CLS = { metal: "fut-m", crystal: "fut-c", deuterium: "fut-d" };
-  var WORTH = { msu: { metal: 1, crystal: 1.5, deuterium: 3 }, sum: { metal: 1, crystal: 1, deuterium: 1 } };
+  var WORTH2 = { msu: { metal: 1, crystal: 1.5, deuterium: 3 }, sum: { metal: 1, crystal: 1, deuterium: 1 } };
   var ribbonDay = false;
   function accountFill(snapshot, now) {
     const held2 = { metal: 0, crystal: 0, deuterium: 0 };
@@ -19190,7 +19209,7 @@ ${key2}`;
       e.innerHTML = iconSvg(name2, 13);
       return e;
     };
-    const worth = WORTH[o.totalView];
+    const worth = WORTH2[o.totalView];
     const add = (r) => KEYS3.reduce((sum, k) => sum + r[k] * worth[k], 0);
     const base3 = totals(o.snapshot, o.now);
     const stock2 = { metal: base3.stock.metal + o.flying.metal, crystal: base3.stock.crystal + o.flying.crystal, deuterium: base3.stock.deuterium + o.flying.deuterium };
@@ -20015,9 +20034,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     }
     return changed;
   }
-  function withSeenLevels(bodies, seen2, ids) {
+  function withSeenLevels(bodies, seen3, ids) {
     return bodies.map((b) => {
-      const page = seen2[String(b.id)] ?? {};
+      const page = seen3[String(b.id)] ?? {};
       const levels2 = { ...b.levels };
       for (const id of ids) {
         const v = Math.max(levels2[String(id)] ?? 0, page[String(id)] ?? 0);
@@ -23042,7 +23061,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
   var OLD_TABS = { ptre: "team", ostats: "team" };
-  var CSS8 = `
+  var CSS7 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -23187,6 +23206,16 @@ input.field { width: 190px; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
+.row .control.gallery { grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 12px/1.3 var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.shot .fut-dock-still { min-height: 77px; pointer-events: none; }
+.shot[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); font-weight: 700; }
+.shot:disabled { cursor: not-allowed; } .shot:disabled > .fut-dock-still, .shot:disabled > .shot-name { opacity: 0.45; }
+.shot-why { max-width: 150px; margin-top: -4px; font-size: 11px; font-weight: 400; }
+.shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shot:not(:disabled):active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
+@media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
 .sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
 .sum-preview .fut-totals { width: 225px; margin: 0; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
@@ -23237,7 +23266,7 @@ input.field { width: 190px; }
       return input;
     };
     const style = el4("style");
-    style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
+    style.textContent = WINDOW_SHEET + CSS7 + (o.rules ? RULES_CSS : "");
     const backdrop = el4("div", "backdrop");
     const panel2 = el4("div", "panel");
     panel2.setAttribute("role", "dialog");
@@ -23387,9 +23416,9 @@ input.field { width: 190px; }
       input.setAttribute("aria-label", t("fleet.expeditionValue"));
       input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
       value.append(input);
-      const seen2 = store.get(EXPEDITION_MAX_KEY, null);
-      const calc = el4("small", "calc", seen2 ? t("fleet.expCalc", { value: formatUnits(seen2.max, uiLang) }) : t("fleet.expCalcUnknown"));
-      if (seen2) calc.title = new Date(seen2.at).toLocaleString(uiLang);
+      const seen3 = store.get(EXPEDITION_MAX_KEY, null);
+      const calc = el4("small", "calc", seen3 ? t("fleet.expCalc", { value: formatUnits(seen3.max, uiLang) }) : t("fleet.expCalcUnknown"));
+      if (seen3) calc.title = new Date(seen3.at).toLocaleString(uiLang);
       value.append(calc);
       const spread = el4("span", "control");
       const spreadIn = el4("input", "field");
@@ -23401,7 +23430,7 @@ input.field { width: 190px; }
       spreadIn.addEventListener("change", () => set2({ expeditionSpread: Math.min(499, Math.max(0, Math.floor(parseAmount(spreadIn.value) || 0))) }));
       spread.append(spreadIn);
       const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
-      const shares = seen2?.cargo && seen2.free ? Object.entries(seen2.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(uiLang), slots: seen2.free, each: expeditionShare(n, seen2.free).toLocaleString(uiLang) })) : [];
+      const shares = seen3?.cargo && seen3.free ? Object.entries(seen3.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(uiLang), slots: seen3.free, each: expeditionShare(n, seen3.free).toLocaleString(uiLang) })) : [];
       const splitCalc = el4("div", "calc wide");
       if (shares.length) for (const line of shares) splitCalc.append(el4("div", "", line));
       else splitCalc.textContent = t("fleet.expSplitUnknown");
@@ -23967,13 +23996,36 @@ input.field { width: 190px; }
           });
           sources.append(b);
         }
+        const shows = el4("span", "control gallery");
+        shows.setAttribute("role", "group");
+        shows.setAttribute("aria-label", t("settings.dockShow"));
+        const preview = o.dockPreviews?.();
+        if (preview) {
+          const style2 = el4("style");
+          style2.textContent = DOCK_CSS;
+          shows.append(style2);
+        }
+        for (const v of DOCK_SHOWS) {
+          const b = el4("button", "shot");
+          b.type = "button";
+          const alone = v === "sources" && dock.sources.length < 2;
+          b.disabled = !journalOn || alone;
+          b.setAttribute("aria-pressed", String(v === shownPart(dock)));
+          if (preview) b.append(preview(v));
+          b.append(el4("span", "shot-name", t(`settings.dockShow.${v}`)));
+          if (alone) b.append(el4("span", "shot-why", t("settings.dockShowAlone")));
+          b.addEventListener("click", () => {
+            setDock({ show: v });
+            draw();
+          });
+          shows.append(b);
+        }
         body.append(
           group(t("settings.dockGroup"), icon(doc, "chart", 16)),
           row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => setPlace(DOCK_TARGETS_KEY, v))),
           row3(t("settings.dockJournal"), t("settings.dockJournalHint"), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
-          row3(t("settings.dockView"), t("settings.dockViewHint"), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }), !journalOn)),
-          row3(t("settings.dockSources"), t("settings.dockSourcesHint"), sources),
-          row3(t("settings.dockRes"), t("settings.dockResHint"), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }), !journalOn))
+          row3(t("settings.dockShow"), t("settings.dockShowHint"), shows),
+          row3(t("settings.dockSources"), t("settings.dockSourcesHint"), sources)
         );
         const N = doc.defaultView?.Notification;
         const desktopOn = store.get(REMIND_DESKTOP_KEY, false) && N?.permission === "granted";
@@ -24446,8 +24498,8 @@ input.field { width: 190px; }
     close: t("tour.close"),
     count: (n, total2) => t("tour.count", { n, total: total2 })
   });
-  var seen = (d) => d.store.get(SEEN_KEY, {});
-  var markSeen = (d, id) => d.store.set(SEEN_KEY, { ...seen(d), [id]: Date.now() });
+  var seen2 = (d) => d.store.get(SEEN_KEY, {});
+  var markSeen = (d, id) => d.store.set(SEEN_KEY, { ...seen2(d), [id]: Date.now() });
   var pending2 = /* @__PURE__ */ new WeakMap();
   var LATER_KEY = "tour.later";
   var LATER_MS = 6 * 36e5;
@@ -24478,7 +24530,7 @@ input.field { width: 190px; }
     pending2.set(doc, [.../* @__PURE__ */ new Set([...ids, ...pending2.get(doc) ?? []])]);
     if (!d.store.get(OFFER_KEY, true)) return;
     if (doc.getElementById(INVITE_ID) || tourOpen(doc)) return;
-    const done = seen(d);
+    const done = seen2(d);
     const waiting = (pending2.get(doc) ?? []).filter((id2) => !done[id2] && !putOff(d, id2));
     const id = waiting.find((g) => guideHere(doc, g) && liveSteps(doc, guideSteps(g, t)).length > 1);
     if (!id) {
@@ -24539,7 +24591,7 @@ input.field { width: 190px; }
     if (watching.has(doc) || !doc.body) return;
     watching.add(doc);
     const stop = onPageChange(doc, 400, () => {
-      const left = (pending2.get(doc) ?? []).filter((id) => !seen(d)[id] && !putOff(d, id));
+      const left = (pending2.get(doc) ?? []).filter((id) => !seen2(d)[id] && !putOff(d, id));
       if (!left.length) {
         stop();
         watching.delete(doc);
@@ -25669,10 +25721,10 @@ input.field { width: 190px; }
     if (!SPECIES.includes(s)) return [];
     return lfBuildings(s).map((id) => ({ id, level: lvl(body, id), guessed: false }));
   }
-  function activeLfResearch(body, seen2) {
+  function activeLfResearch(body, seen3) {
     const out = [];
     for (let slot = 1; slot <= 18; slot++) {
-      const known = seen2?.find((id) => slotOf(id) === slot);
+      const known = seen3?.find((id) => slotOf(id) === slot);
       if (known) {
         out.push({ id: known, level: lvl(body, known), guessed: false });
         continue;
@@ -25822,8 +25874,8 @@ input.field { width: 190px; }
   var INVEST_KINDS = ["metal", "crystal", "deuterium", "lfBuilding", "lfResearch", "plasma", "astro"];
   function open(locked, planetId, id, level2) {
     if (level2 > 0) return true;
-    const seen2 = locked[String(planetId)]?.[techKind(id) === "lfBuilding" ? "b" : "r"];
-    return seen2 !== void 0 && !seen2.includes(id);
+    const seen3 = locked[String(planetId)]?.[techKind(id) === "lfBuilding" ? "b" : "r"];
+    return seen3 !== void 0 && !seen3.includes(id);
   }
   function amortizationPlan({ snapshot, planets, speed, rates = DEFAULT_RATES, steps = 20, lfSlots = {}, lfLevels = {}, lfLocked = {}, exclude = [] }) {
     if (!snapshot) return [];
@@ -27630,12 +27682,12 @@ td.pos { color: var(--ok); }
     const cols = h2("div", "scrap-cols");
     for (const part of [unitTable(units3.filter((id) => id < 400), t("dash.tab.ships")), unitTable(units3.filter((id) => id >= 400), t("dash.tab.defence"))]) if (part) cols.append(part);
     s.append(cols);
-    const RES4 = ["metal", "crystal", "deuterium"];
+    const RES5 = ["metal", "crystal", "deuterium"];
     const totalCells = [h2("b", "mono m"), h2("b", "mono c"), h2("b", "mono d")];
-    const storeCells = RES4.map(() => h2("span", "store"));
+    const storeCells = RES5.map(() => h2("span", "store"));
     const msuCell = h2("b", "mono msu");
     const totalLine = h2("div", "scrap-total");
-    RES4.forEach((k, i) => {
+    RES5.forEach((k, i) => {
       const cell = h2("div", "part");
       const top = h2("span", "part-head");
       top.append(resToken(document, ["m", "c", "d"][i], 14), h2("small", "", t(`res.${k}`)));
@@ -27666,7 +27718,7 @@ td.pos { color: var(--ok); }
       totalCells[2].textContent = ctx.fmt(total2.deuterium);
       msuCell.textContent = `${ctx.fmt(msu2(total2))} MSU`;
       const fit = storageAfter(storeBody, ctx.o.now, total2);
-      RES4.forEach((k, i) => {
+      RES5.forEach((k, i) => {
         const f = fit[k];
         const cell = storeCells[i];
         cell.classList.remove("over");
@@ -27787,7 +27839,7 @@ td.pos { color: var(--ok); }
       if (age.textContent !== text) age.textContent = text;
     };
   }
-  var CSS9 = `
+  var CSS8 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
@@ -27800,7 +27852,7 @@ td.pos { color: var(--ok); }
     if (!doc.getElementById("fut-fsim-style")) {
       const style = doc.createElement("style");
       style.id = "fut-fsim-style";
-      style.textContent = CSS9;
+      style.textContent = CSS8;
       doc.head.append(style);
     }
     const clock2 = phalanxClock(o);
@@ -28286,7 +28338,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
   // src/modules/tech/index.ts
   var IAS = 45;
   var PHALANX = 42;
-  var RES = [
+  var RES2 = [
     ["metal", "m"],
     ["crystal", "c"],
     ["deuterium", "d"],
@@ -28367,7 +28419,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
     g.append(el(doc, "span", "fut-tp-h"));
     view2.heads.forEach((h5, i) => g.append(el(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h5)));
-    const rows = RES.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
+    const rows = RES2.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
     const cell = (value, cls) => {
       const c = el(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
       c.title = Math.round(value).toLocaleString(locale);
@@ -28855,7 +28907,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
 
   // src/modules/tech/planner-view.ts
-  var RES2 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
+  var RES4 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
   var toggled = /* @__PURE__ */ new Set();
   var view = "body";
   var picked = /* @__PURE__ */ new Map();
@@ -28928,7 +28980,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const refs = o.entries.map((e) => ({ planetId: e.planetId, moonId: e.moonId }));
     const triple = (cost, short) => {
       const out = [];
-      for (const [key2, c] of RES2) {
+      for (const [key2, c] of RES4) {
         const lack = short ? short[key2] : 0;
         const v = h3("span", `num ${c}${lack > 0 ? " short" : ""}`, cost[key2] ? fmt(cost[key2]) : "—");
         v.title = `${t(`tech.res.${key2}`)}: ${Math.round(cost[key2]).toLocaleString(locale)}${lack > 0 ? ` · ${t("plan.lacksHere", { n: fmt(lack) })}` : ""}`;
@@ -29000,7 +29052,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const box = h3("div", `kpi ${cls}`);
         box.append(h3("span", "label", label));
         const line = h3("div", "kpi-line");
-        if (cost) for (const [key2, c] of RES2) {
+        if (cost) for (const [key2, c] of RES4) {
           const v = h3("span", `num ${c}`, fmt(cost[key2]));
           v.title = Math.round(cost[key2]).toLocaleString(locale);
           line.append(v);
@@ -30331,7 +30383,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS10 = `
+  var CSS9 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -30414,7 +30466,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS10;
+      style.textContent = CSS9;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -30605,12 +30657,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const here = (p) => p.coords === coords && p.type !== "debris";
     return list.some((f) => f.side === "own" && f.arrival >= endLocal && (here(f.from) || here(f.to)));
   }
-  function recordPlanetMove(moves, seen2, serverNow2) {
+  function recordPlanetMove(moves, seen3, serverNow2) {
     const next = {};
     for (const [id, m] of Object.entries(moves)) if (m.end > serverNow2) next[id] = m;
-    if (seen2) {
-      if (seen2.move && seen2.move.end > serverNow2) next[seen2.planetId] = seen2.move;
-      else delete next[seen2.planetId];
+    if (seen3) {
+      if (seen3.move && seen3.move.end > serverNow2) next[seen3.planetId] = seen3.move;
+      else delete next[seen3.planetId];
     }
     return next;
   }
@@ -30631,7 +30683,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     b.addEventListener("click", say);
     return b;
   }
-  var CSS11 = `
+  var CSS10 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -30645,7 +30697,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS11;
+      style.textContent = CSS10;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -30843,7 +30895,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
-  var CSS12 = `
+  var CSS11 = `
 .fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
 .fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
 .fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
@@ -31078,7 +31130,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     if (!doc.getElementById(STYLE_ID6)) {
       const style = el(doc, "style");
       style.id = STYLE_ID6;
-      style.textContent = CSS12;
+      style.textContent = CSS11;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -31321,10 +31373,10 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const extraMsu = est ? est.extra * SHIP_RATE : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const seen2 = !real && ready && whole.rewards.other.length && !est ? ready : null;
-        const paid = real ?? (!est && !seen2 && whole.rewards.other.length ? rates[typeKey] : void 0);
-        const blind = !!whole.cost && !est && !seen2 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
-        const p = seen2 || paid ? profit(whole.cost, { ...noRewards(), metal: seen2 ? seen2.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const seen3 = !real && ready && whole.rewards.other.length && !est ? ready : null;
+        const paid = real ?? (!est && !seen3 && whole.rewards.other.length ? rates[typeKey] : void 0);
+        const blind = !!whole.cost && !est && !seen3 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
+        const p = seen3 || paid ? profit(whole.cost, { ...noRewards(), metal: seen3 ? seen3.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
         const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
         if (s && s.coords && s.name) {
           const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
@@ -31439,11 +31491,11 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           return x;
         };
         if (whole.cost && (p.msu || blind)) {
-          const projected = !!seen2 && !!m && whole.cost > m.cost;
+          const projected = !!seen3 && !!m && whole.cost > m.cost;
           const total2 = rich("orion.msuShort", { v: blind ? "?" : fmt(p.msu) });
           total2.className = "fut-or-total";
           total2.querySelector("b").prepend(total2.firstChild);
-          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen2.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
+          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
           if (perMission && !blind) {
             const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
             hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
@@ -31562,9 +31614,9 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
           return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
         }
         const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
-        const seen2 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
-        const paid = est || seen2 ? void 0 : rates[multKey(m.name, m.mode)];
-        const whole = seen2 ? seen2.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
+        const seen3 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
+        const paid = est || seen3 ? void 0 : rates[multKey(m.name, m.mode)];
+        const whole = seen3 ? seen3.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
         return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
       }));
       const box = el(doc, "div", "fut-or fut-or-sum");
@@ -31953,14 +32005,14 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     if (seenSlots && bodyId && rememberLfSlots(lfSlots, bodyId, seenSlots)) store.set(LF_SLOTS_KEY, lfSlots);
     const rememberLevels = (list2) => {
       if (!bodyId || !list2.length) return;
-      const seen2 = store.get(SEEN_LEVELS_KEY, {});
-      const mine = { ...seen2[String(bodyId)] };
+      const seen3 = store.get(SEEN_LEVELS_KEY, {});
+      const mine = { ...seen3[String(bodyId)] };
       let changed = false;
       for (const e of list2) if (mine[String(e.id)] !== e.level) {
         mine[String(e.id)] = e.level;
         changed = true;
       }
-      if (changed) store.set(SEEN_LEVELS_KEY, { ...seen2, [String(bodyId)]: mine });
+      if (changed) store.set(SEEN_LEVELS_KEY, { ...seen3, [String(bodyId)]: mine });
     };
     rememberLevels(techList);
     const seenLocked = readLfLocked(document);
@@ -32036,6 +32088,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         onDockChange: () => drawDock?.(),
+        dockPreviews: () => journalPreviews?.() ?? null,
         theme: {
           current: theme,
           onPick: (id) => {
@@ -32205,6 +32258,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       else startGuide(guide, id);
     };
     let drawDock = null;
+    let journalPreviews = null;
     const draw = () => {
       const entries = readPlanetList(document);
       renderPlanetMenu({
@@ -32331,16 +32385,23 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       }
     });
     const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
-    drawDock = () => {
+    const journalDays = () => {
       const entries = recentEntries(store, Date.now());
       const prefs = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
       const orion = prefs.sources.includes("orion") ? orionValues(document, store, locale, Date.now()) : [];
       const stats = (period) => sourceTotals(entries, orion, periodRange(period, Date.now()));
+      return { today: stats("today"), yesterday: stats("yesterday"), prefs };
+    };
+    journalPreviews = () => {
+      const journal = journalDays();
+      return (show3) => journalPreview({ doc: document, t, locale, journal }, show3);
+    };
+    drawDock = () => {
       renderDock({
         doc: document,
         t,
         locale,
-        journal: { today: stats("today"), yesterday: stats("yesterday"), prefs },
+        journal: journalDays(),
         marks: loadMarks(store.get(MARKS_KEY, null)),
         targets: dockTargets(store.get(DOCK_TARGETS_KEY, "top")),
         journalOn: store.get(DOCK_JOURNAL_ON_KEY, true),

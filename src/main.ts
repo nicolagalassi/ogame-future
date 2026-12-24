@@ -31,7 +31,7 @@ import { ptreSaveSpyReport } from './data/ptre';
 import { loadServerDataOnPageLoad, SERVER_DATA_KEY, type ServerData } from './data/server-data';
 import { highlightPosition, isGalaxyPage, rememberShown, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
 import { galaxyDrawn, nextInSide, onSideFollow, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
-import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS_KEY, dockJournal, dockTargets, renderDock, type DockJournal } from './modules/dock';
+import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS_KEY, dockJournal, dockTargets, journalPreview, renderDock, type DockShow } from './modules/dock';
 import { orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
 import { watchMovement } from './modules/movement';
@@ -350,6 +350,7 @@ async function bootstrap(): Promise<void> {
         },
       },
       onDockChange: () => drawDock?.(),
+      dockPreviews: () => journalPreviews?.() ?? null,
       theme: {
         current: theme,
         onPick: (id) => {
@@ -523,6 +524,8 @@ async function bootstrap(): Promise<void> {
   };
   /** Draws the dock under the game's menu (set once the targets side bar is ready, below). */
   let drawDock: (() => void) | null = null;
+  /** The journal card's previews for the settings window: the day is read once for all of them. */
+  let journalPreviews: (() => (show: DockShow) => HTMLElement) | null = null;
   const draw = () => {
     const entries = readPlanetList(document);
     renderPlanetMenu({
@@ -657,17 +660,24 @@ async function bootstrap(): Promise<void> {
   // Targets side bar: stays open across pages as the player left it; M = next position of its list.
   const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
   // Dock under the game's menu: journal and targets at a glance; redrawn with the planet menu.
-  drawDock = () => {
+  const journalDays = () => {
     const entries = recentEntries(store, Date.now());
-    const prefs = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));
+    const prefs = dockJournal(store.get<unknown>(DOCK_JOURNAL_KEY, null));
     // Orion's events are valued only when the player counts them: the dock redraws on every page.
     const orion = prefs.sources.includes('orion') ? orionValues(document, store, locale, Date.now()) : [];
     const stats = (period: 'today' | 'yesterday') => sourceTotals(entries, orion, periodRange(period, Date.now()));
+    return { today: stats('today'), yesterday: stats('yesterday'), prefs };
+  };
+  journalPreviews = () => {
+    const journal = journalDays();
+    return (show) => journalPreview({ doc: document, t, locale, journal }, show);
+  };
+  drawDock = () => {
     renderDock({
       doc: document,
       t,
       locale,
-      journal: { today: stats('today'), yesterday: stats('yesterday'), prefs },
+      journal: journalDays(),
       marks: loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)),
       targets: dockTargets(store.get(DOCK_TARGETS_KEY, 'top')),
       journalOn: store.get<boolean>(DOCK_JOURNAL_ON_KEY, true),
