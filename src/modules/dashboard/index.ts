@@ -32,6 +32,7 @@ import {
 import { activeLfBuildings, activeLfResearch, type ActiveTech, type LfLocked, type LfSlots } from '../../data/lf-slots';
 import { SHIP_ICONS, shipIcon } from '../../data/ship-icons';
 import { techIconEl, type TechIcon } from '../../data/tech-icons';
+import { LINKS_CSS, linksView } from './links';
 import { DASHBOARD_CSS } from './style';
 import { followViewport, revealActiveTabs } from '../../core/viewport';
 
@@ -70,7 +71,7 @@ export interface DashboardOptions {
   onHelp?: () => void;
 }
 
-export const TABS = ['summary', 'investments', 'history', 'mines', 'facilities', 'lifeforms', 'ships', 'defence', 'scrap'] as const;
+export const TABS = ['summary', 'investments', 'history', 'mines', 'facilities', 'lifeforms', 'ships', 'defence', 'scrap', 'links'] as const;
 export type Tab = (typeof TABS)[number];
 
 const HOST_ID = 'fut-dashboard';
@@ -198,7 +199,7 @@ export function openDashboard(o: DashboardOptions): void {
   host.lang = locale; // column headers hyphenate in the player's language
   const root = host.attachShadow({ mode: 'open' });
   const style = h('style');
-  style.textContent = WINDOW_SHEET + DASHBOARD_CSS;
+  style.textContent = WINDOW_SHEET + DASHBOARD_CSS + LINKS_CSS;
   root.append(style);
 
   const backdrop = h('div', again ? 'backdrop again' : 'backdrop');
@@ -245,6 +246,7 @@ export function openDashboard(o: DashboardOptions): void {
     const b = h('button', 'tab', t(`dash.tab.${id}`));
     b.type = 'button';
     b.dataset.tab = id;
+    if (id === 'links') b.prepend(icon(doc, 'link', 14));
     b.setAttribute('aria-pressed', String(id === tab));
     b.addEventListener('click', () => {
       tab = id;
@@ -277,7 +279,8 @@ export function openDashboard(o: DashboardOptions): void {
     },
   };
   const body = h('div', 'tab-body');
-  if (!o.snapshot) body.append(h('p', 'empty', t('dash.noData')));
+  if (tab === 'links') body.append(...linksView(doc, t));
+  else if (!o.snapshot) body.append(h('p', 'empty', t('dash.noData')));
   else if (tab === 'summary') summaryTab(body, ctx);
   else if (tab === 'investments') investmentsTab(body, ctx);
   else if (tab === 'history') historyTab(body, ctx);

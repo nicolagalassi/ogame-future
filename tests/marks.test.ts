@@ -185,6 +185,18 @@ describe('public API readers', () => {
 });
 
 describe('targets side bar', () => {
+  it('has only lists of players; whoever left the old links tab open finds the first list', () => {
+    const store = new Store(new MemoryStore(), 'lk');
+    store.set('marks.view', { open: true, flagTab: 'links', player: null });
+    const guard = new NetworkGuard(vi.fn(async () => new Response('')), 'http://localhost:3000');
+    openSide({ doc: document, store, guard, t, locale: 'it' }, {});
+    const root = document.getElementById(SIDE_ID)!.shadowRoot!;
+    const chips = [...root.querySelectorAll<HTMLElement>('.chips .chip')];
+    expect(chips.map((c) => c.getAttribute('aria-pressed')).indexOf('true')).toBe(0);
+    expect(chips.every((c) => c.querySelector('.n'))).toBe(true);
+    expect(root.querySelector('a[target="_blank"][href*="proxyforgame"]')).toBeNull();
+  });
+
   it('lists the flagged players, by rank when asked, with their status, ranks for all from one public file', async () => {
     expect(parseHighscoreXml('<?xml version="1.0"?><highscore category="1" type="0" timestamp="1"><player position="2" id="7" score="900"/><player position="18" id="5" score="20"/></highscore>', 4)).toEqual({ at: 4, ranks: { 7: [2, 900], 5: [18, 20] } });
     const store = new Store(new MemoryStore(), 'rk');
