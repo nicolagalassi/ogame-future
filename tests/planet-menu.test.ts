@@ -269,6 +269,23 @@ describe('renderPlanetMenu', () => {
     expect(onSync).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the planets held out of those allowed, and how many are still free', () => {
+    const line = (text: string) => {
+      document.body.innerHTML = PLANET_LIST_HTML;
+      document.getElementById('countColonies')?.remove();
+      if (text) document.getElementById('planetList')!.insertAdjacentHTML('beforebegin', `<div id="countColonies"><p class="textCenter"><span>${text}</span></p></div>`);
+      draw();
+      return document.querySelector('.fut-toolbar .fut-colonies')?.textContent ?? null;
+    };
+    expect(line('3/7</span> Pianeti<span>')).toBe('Pianeti3/74 da colonizzare');
+    // Full, or over the limit: nothing to colonise.
+    expect(line('16/16</span> Planets<span>')).toBe('Planets16/16');
+    expect(line('9/8</span> Planets<span>')).toBe('Planets9/8');
+    // A counter written another way is shown as the game wrote it; none at all, no line.
+    expect(line('nove pianeti')).toBe('nove pianeti');
+    expect(line('')).toBeNull();
+  });
+
   it('the gear opens the settings window with the colony count', () => {
     const onOpenSettings = vi.fn();
     draw(onOpenSettings);

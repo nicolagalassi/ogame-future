@@ -357,6 +357,8 @@
   "bar.planItems": "{n} voci",
   "bar.planEmpty": "Piano",
   "bar.ready": "Pronto",
+  "bar.coloniesFree": "{n} da colonizzare",
+  "bar.coloniesHint": "Pianeti colonizzati su quelli possibili con la tua astrofisica",
   "bar.planHint": "quanto manca all'account, in MSU, contando le risorse in viaggio",
   "dash.tab.summary": "Riepilogo",
   "dash.tab.mines": "Miniere",

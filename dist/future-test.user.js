@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.36.3
+// @version      1.36.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.36.4",
+      date: "2026-12-24",
+      items: [["new", {
+        it: "Menu dei pianeti: sotto Produzione e Piano leggi quanti pianeti hai su quelli possibili e quanti ne puoi ancora colonizzare.",
+        en: "Planet menu: under Production and Plan you read how many planets you have out of those allowed, and how many you can still colonise.",
+        fr: "Menu des planètes : sous Production et Plan, tu vois combien de planètes tu as sur celles possibles et combien il en reste à coloniser.",
+        de: "Planetenmenü: Unter Produktion und Plan steht, wie viele Planeten du von den möglichen hast und wie viele noch frei sind."
+      }]]
+    },
+    {
       version: "1.36.3",
       date: "2026-12-24",
       items: [["fix", {
@@ -3615,16 +3625,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.",
         fr: "Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.",
         de: "Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf."
-      }]]
-    },
-    {
-      version: "1.35.12",
-      date: "2026-12-22",
-      items: [["fix", {
-        it: "Sincronizzazione: al login il gioco non resta più fermo, i dati degli altri dispositivi si vedono già dalla pagina dopo e, se cambi pagina prima della fine, riprende da dove era.",
-        en: "Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.",
-        fr: "Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.",
-        de: "Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war."
       }]]
     }
   ];
@@ -4632,6 +4632,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.planItems": "{n} voci",
     "bar.planEmpty": "Piano",
     "bar.ready": "Pronto",
+    "bar.coloniesFree": "{n} da colonizzare",
+    "bar.coloniesHint": "Pianeti colonizzati su quelli possibili con la tua astrofisica",
     "bar.planHint": "quanto manca all'account, in MSU, contando le risorse in viaggio",
     "dash.tab.summary": "Riepilogo",
     "dash.tab.mines": "Miniere",
@@ -6212,6 +6214,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.planItems": "{n} items",
     "bar.planEmpty": "Plan",
     "bar.ready": "Ready",
+    "bar.coloniesFree": "{n} to colonise",
+    "bar.coloniesHint": "Planets colonised out of those your astrophysics allows",
     "bar.planHint": "what the account still misses, in MSU, resources on the way included",
     "dash.tab.summary": "Summary",
     "dash.tab.mines": "Mines",
@@ -7792,6 +7796,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.planItems": "{n} éléments",
     "bar.planEmpty": "Plan",
     "bar.ready": "Prêt",
+    "bar.coloniesFree": "{n} à coloniser",
+    "bar.coloniesHint": "Planètes colonisées sur celles que permet ton astrophysique",
     "bar.planHint": "ce qui manque au compte, en MSU, ressources en route comprises",
     "dash.tab.summary": "Résumé",
     "dash.tab.mines": "Mines",
@@ -9372,6 +9378,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.planItems": "{n} Einträge",
     "bar.planEmpty": "Plan",
     "bar.ready": "Bereit",
+    "bar.coloniesFree": "{n} noch frei",
+    "bar.coloniesHint": "Kolonisierte Planeten von denen, die deine Astrophysik erlaubt",
     "bar.planHint": "was dem Konto fehlt, in MSU, inkl. unterwegs",
     "dash.tab.summary": "Übersicht",
     "dash.tab.mines": "Minen",
@@ -24138,6 +24146,12 @@ ${L} .smallplanet a.alert {
 #planetbarcomponent .fut-cell-v small { margin-left: 2px; font: 11px/14px var(--body); color: var(--on-band); font-weight: 400; }
 #planetbarcomponent .fut-cell-v.fut-warn { color: var(--warn); } #planetbarcomponent .fut-cell-v.fut-ok { color: var(--ok); }
 #planetbarcomponent .fut-side { display: flex; grid-column: 3; grid-row: 1; }
+#planetbarcomponent .fut-colonies {
+  grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px;
+  border-top: 2px solid var(--bg); font: 11px/14px var(--body); color: var(--on-band); white-space: nowrap; cursor: default;
+}
+#planetbarcomponent .fut-colonies b { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+#planetbarcomponent .fut-colonies-free { flex: none; margin-left: auto; color: var(--ok); }
 #planetbarcomponent .fut-tool {
   position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 32px; padding: 0;
   border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-band); cursor: pointer; height: auto !important; min-height: 0 !important;
@@ -24777,10 +24791,25 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   function formatTime(at, locale) {
     return new Date(at).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   }
+  function colonyLine(o, colonies) {
+    const { doc } = o;
+    const line = el3(doc, "div", "fut-colonies");
+    const ico = el3(doc, "span", "fut-cell-i");
+    ico.innerHTML = iconSvg("planet", 12);
+    const [figures, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
+    if (!figures) {
+      line.append(ico, el3(doc, "span", "fut-cell-k", colonies));
+      return line;
+    }
+    line.title = o.t("bar.coloniesHint");
+    line.append(ico, el3(doc, "span", "fut-cell-k", colonies.replace(figures, "").trim()), el3(doc, "b", "", `${used}/${most}`));
+    const free = Number(most) - Number(used);
+    if (free > 0) line.append(el3(doc, "span", "fut-colonies-free", o.t("bar.coloniesFree", { n: free })));
+    return line;
+  }
   function toolbar(o, colonies) {
     const { doc, t } = o;
     const bar = el3(doc, "div", "fut-toolbar");
-    if (colonies) bar.title = colonies;
     const fmt = (n) => formatUnits(n, o.locale);
     const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
@@ -24832,6 +24861,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     gear.setAttribute("aria-haspopup", "dialog");
     side.append(sync, gear);
     bar.append(side);
+    if (colonies) bar.append(colonyLine(o, colonies));
     return bar;
   }
   function watchPlanetBar(doc, redraw) {

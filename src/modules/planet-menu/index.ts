@@ -514,6 +514,27 @@ function formatTime(at: number, locale: string): string {
 }
 
 /**
+ * The game's own colony counter («3/7 Planets», hidden to make room), as a thin line under the toolbar: its word for
+ * planets, the planets held out of those astrophysics allows, and how many are still to colonise.
+ */
+function colonyLine(o: PlanetMenuOptions, colonies: string): HTMLElement {
+  const { doc } = o;
+  const line = el(doc, 'div', 'fut-colonies');
+  const ico = el(doc, 'span', 'fut-cell-i');
+  ico.innerHTML = iconSvg('planet', 12);
+  const [figures, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
+  if (!figures) {
+    line.append(ico, el(doc, 'span', 'fut-cell-k', colonies));
+    return line;
+  }
+  line.title = o.t('bar.coloniesHint');
+  line.append(ico, el(doc, 'span', 'fut-cell-k', colonies.replace(figures, '').trim()), el(doc, 'b', '', `${used}/${most}`));
+  const free = Number(most) - Number(used);
+  if (free > 0) line.append(el(doc, 'span', 'fut-colonies-free', o.t('bar.coloniesFree', { n: free })));
+  return line;
+}
+
+/**
  * Toolbar: two lines that already say something and open their window (what the account produces
  * a day, what the construction plan still misses); sync and settings stacked on the right.
  * The journal and the targets live in the dock under the game's menu (../dock).
@@ -521,7 +542,6 @@ function formatTime(at: number, locale: string): string {
 function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   const { doc, t } = o;
   const bar = el(doc, 'div', 'fut-toolbar');
-  if (colonies) bar.title = colonies;
   const fmt = (n: number) => formatUnits(n, o.locale);
   const msu = (r: { metal: number; crystal: number; deuterium: number }) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
 
@@ -583,6 +603,7 @@ function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   gear.setAttribute('aria-haspopup', 'dialog');
   side.append(sync, gear);
   bar.append(side);
+  if (colonies) bar.append(colonyLine(o, colonies));
   return bar;
 }
 

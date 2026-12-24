@@ -357,6 +357,8 @@
   "bar.planItems": "{n} items",
   "bar.planEmpty": "Plan",
   "bar.ready": "Ready",
+  "bar.coloniesFree": "{n} to colonise",
+  "bar.coloniesHint": "Planets colonised out of those your astrophysics allows",
   "bar.planHint": "what the account still misses, in MSU, resources on the way included",
   "dash.tab.summary": "Summary",
   "dash.tab.mines": "Mines",
