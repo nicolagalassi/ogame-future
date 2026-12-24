@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.43.0
+// @version      1.43.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.43.1",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta corpo».",
+          en: "Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip body».",
+          fr: "Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ce corps ».",
+          de: "Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen»."
+        }]
+      ]
+    },
+    {
       version: "1.43.0",
       date: "2026-12-24",
       items: [
@@ -3994,24 +4006,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "In Settings, Planet menu you pick what it shows from previews: where it came from, which resources, or compared with yesterday.",
           fr: "Dans Réglages, Menu des planètes, tu choisis ce qu’il montre avec des aperçus : d’où il vient, quelles ressources ou par rapport à hier.",
           de: "In Einstellungen, Planetenmenü wählst du per Vorschau, was es zeigt: woher er kommt, welche Rohstoffe oder im Vergleich zu gestern."
-        }]
-      ]
-    },
-    {
-      version: "1.39.0",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "I Bersagli stanno sopra i pianeti, sempre in vista. In Impostazioni, Menu pianeti puoi rimetterli sotto il menu o spegnerli.",
-          en: "Targets now sit above the planets, always in sight. In Settings, Planet menu you can move them back under the menu or switch them off.",
-          fr: "Les Cibles sont au-dessus des planètes, toujours visibles. Dans Réglages, Menu des planètes, tu peux les remettre sous le menu ou les masquer.",
-          de: "Die Ziele stehen über den Planeten, immer im Blick. In Einstellungen, Planetenmenü kannst du sie wieder unter das Menü setzen oder ausblenden."
-        }],
-        ["better", {
-          it: "Il Diario sotto il menu è più basso, anche con raid e Orion, e si può spegnere.",
-          en: "The Journal under the menu is shorter, raids and Orion included, and can be switched off.",
-          fr: "Le Journal sous le menu est moins haut, même avec les raids et Orion, et peut être masqué.",
-          de: "Das Tagebuch unter dem Menü ist niedriger, auch mit Raids und Orion, und lässt sich ausblenden."
         }]
       ]
     }
@@ -17813,7 +17807,7 @@ ${TONED.split(", ").map((x) => `${x} .ico`).join(", ")} { color: var(--tone); }
 .fut-fbar > .fut-fread { flex: none; }
 .fut-fread span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
 .fut-fread .tip { color: var(--mute); }
-.fut-fread .tip:not(:empty) { position: absolute; inset: 0; z-index: 3; display: block; align-content: center; background: var(--raised); pointer-events: none; }
+.fut-fread .tip:not(:empty) { position: absolute; inset: 0 0 auto; min-height: 100%; display: block; align-content: center; background: var(--raised); pointer-events: none; }
 .fut-fask { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid #6B5A1E; border-radius: calc(8px * var(--fut-t-round, 1)); background: ${tint("amber", 8)}; }
 .fut-fask[hidden] { display: none; }
 .fut-fask-q { color: #F5D9A0; white-space: nowrap; }
@@ -17821,6 +17815,7 @@ ${TONED.split(", ").map((x) => `${x} .ico`).join(", ")} { color: var(--tone); }
 .fut-fask-b.yes { border-color: var(--warn); color: var(--warn); font-weight: 700; }
 .fut-fask-b:hover { color: ${themed("glare")}; border-color: var(--accent); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.fut-frow:has(> .fut-fread > .tip:not(:empty)) > .fut-fround { opacity: 0; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
 .fut-finfo { color: var(--mute); }
