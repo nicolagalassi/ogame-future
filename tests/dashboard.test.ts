@@ -470,8 +470,8 @@ describe('figures written one way', () => {
     expect(rung.querySelector('.track i.gh')).toBeTruthy();
   });
 
-  it('marks the best level only when it stands out', () => {
-    expect(bestLevel([10, 10, 9])).toBe(-1);
+  it('marks the best level when a body is behind it, nothing when all are even', () => {
+    expect(bestLevel([10, 10, 9])).toBe(10);
     expect(bestLevel([10, 9, 9])).toBe(10);
     expect(bestLevel([7, 7])).toBe(-1);
     expect(bestLevel([0, 0])).toBe(-1);
@@ -489,5 +489,41 @@ describe('figures written one way', () => {
       const words = (await import(`../src/i18n/${lang}.json`)).default as Record<string, string>;
       expect(Object.entries(words).filter(([, v]) => /[^.]\.\.$/.test(v)).map(([k]) => k)).toEqual([]);
     }
+  });
+});
+
+describe('one window for every tab', () => {
+  const root = () => document.getElementById('fut-dashboard')!.shadowRoot!;
+  // Every body with a few ships: the Rottamatore has something to count.
+  const withUnits = { ...SNAPSHOT, bodies: SNAPSHOT.bodies.map((b) => ({ ...b, levels: { ...b.levels, 202: 10 } })) };
+  const go = (tab: string) => root().querySelector<HTMLButtonElement>(`.tab[data-tab="${tab}"]`)!.click();
+  const history = [0, 1].map((i) => ({ at: i * 86_400_000, day: `1970-01-0${i + 1}`, points: 5 + i, rank: 3, prodDay: 10, fleet: 10 }));
+  beforeEach(() => openDashboard({ doc: document, snapshot: withUnits, entries: readPlanetList(document), score: { points: 5, rank: 1, of: 2, at: 0 }, history, now: 86_400_000, locale: 'it', t }));
+  afterEach(() => closeDashboard(document));
+
+  it('the result on the left where there is one; the planet tables keep the whole width', () => {
+    for (const tab of ['summary', 'investments', 'history', 'scrap']) {
+      go(tab);
+      expect(root().querySelectorAll('.pair > .side .card').length, tab).toBeGreaterThan(0);
+      expect(root().querySelectorAll('.pair > .main .card').length, tab).toBeGreaterThan(0);
+    }
+    for (const tab of ['mines', 'facilities', 'lifeforms', 'ships', 'defence', 'links']) {
+      go(tab);
+      expect(root().querySelector('.pair'), tab).toBeNull();
+    }
+  });
+
+  it('a choice keeps the place in the sheet and the keyboard; another tab starts from the top', () => {
+    go('investments');
+    root().querySelector<HTMLElement>('.tab-body')!.scrollTop = 120;
+    const kind = root().querySelector<HTMLButtonElement>('.kind')!;
+    const key = kind.dataset.key;
+    kind.focus();
+    kind.click();
+    expect(root().querySelector('.tab-body')!.scrollTop).toBe(120);
+    expect((root().activeElement as HTMLElement).dataset.key).toBe(key);
+    root().querySelector<HTMLButtonElement>('.kind')!.click();
+    go('mines');
+    expect(root().querySelector('.tab-body')!.scrollTop).toBe(0);
   });
 });

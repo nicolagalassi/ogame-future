@@ -75,6 +75,8 @@
   "queue.lfbuilding": "Lifeform building",
   "queue.lfresearch": "Lifeform research",
   "queue.endsAt": "Ends {time}",
+  "dash.fastest": "Fastest payback",
+  "dash.toComplete": "To complete",
   "dash.moves": "Best investments",
   "dash.rates": "Rates M : C : D",
   "dash.newColony": "new colony",

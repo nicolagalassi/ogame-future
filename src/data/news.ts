@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.44.0',
+    date: '2026-12-24',
+    items: [
+      ['new', {
+        it: 'Dashboard ridisegnata: in Riepilogo, Investimenti, Storico e Rottamatore il risultato sta sempre a sinistra e i dettagli a destra, e la finestra non cambia più altezza.',
+        en: 'Dashboard redesigned: in Summary, Investments, History and Scrap the result is always on the left and the details on the right, and the window keeps its height.',
+        fr: 'Tableau de bord redessiné : dans Résumé, Investissements, Historique et Ferrailleur, le résultat est toujours à gauche et les détails à droite, et la fenêtre garde sa hauteur.',
+        de: 'Dashboard neu gestaltet: In Übersicht, Investitionen, Verlauf und Schrotthändler steht das Ergebnis immer links und die Details rechts, und das Fenster behält seine Höhe.',
+      }],
+    ],
+  },
+  {
     version: '1.43.4',
     date: '2026-12-24',
     items: [
@@ -132,24 +144,6 @@ export const NEWS: NewsEntry[] = [
         en: '“Sync now” no longer reads all your data again in one go: the daily check goes on in pieces, page after page.',
         fr: '« Synchroniser » ne relit plus toutes les données d’un coup : le contrôle du jour avance par morceaux, page après page.',
         de: '„Jetzt synchronisieren“ liest nicht mehr alle Daten auf einmal neu: Die tägliche Prüfung läuft stückweise, Seite für Seite.',
-      }],
-    ],
-  },
-  {
-    version: '1.40.3',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Sincronizza più leggera: una spedizione nuova manda circa 2 kB invece di tutto il Diario. Vale anche per Orion e per lo storico.',
-        en: 'Lighter sync: a new expedition sends about 2 kB instead of the whole Journal. The same goes for Orion and the history.',
-        fr: 'Synchro plus légère : une nouvelle expédition envoie environ 2 Ko au lieu de tout le Journal. Pareil pour Orion et l’historique.',
-        de: 'Leichterer Sync: Eine neue Expedition sendet etwa 2 kB statt des ganzen Journals. Das gilt auch für Orion und den Verlauf.',
-      }],
-      ['better', {
-        it: 'Un dispositivo con una versione più vecchia riceve le novità una volta al giorno: aggiorna Future ovunque.',
-        en: 'A device with an older version gets the news once a day: update Future everywhere.',
-        fr: 'Un appareil avec une version plus ancienne reçoit les nouveautés une fois par jour : mets Future à jour partout.',
-        de: 'Ein Gerät mit einer älteren Version erhält Neues einmal am Tag: Aktualisiere Future überall.',
       }],
     ],
   },

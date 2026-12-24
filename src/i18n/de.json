@@ -75,6 +75,8 @@
   "queue.lfbuilding": "Lebensform-Gebäude",
   "queue.lfresearch": "Lebensform-Forschung",
   "queue.endsAt": "Endet {time}",
+  "dash.fastest": "Schnellste Amortisation",
+  "dash.toComplete": "Zu ergänzen",
   "dash.moves": "Lohnendste Investitionen",
   "dash.rates": "Kurse M : K : D",
   "dash.newColony": "neue Kolonie",

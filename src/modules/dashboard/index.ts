@@ -136,6 +136,9 @@ const niceCeil = (v: number): number => {
 };
 const count = (n: number): string => (n < 1e6 ? groupInt(n, numLocale) : formatUnits(n, numLocale));
 
+/** An average with one decimal, its thousands grouped like every other figure («4.503,1»). */
+const average = (n: number, locale: string): string => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions);
+
 /** Value of a set of units (ships or defences): their cost, the three resources summed 1:1:1. */
 export function unitsValue(b: OwnBody, ids: readonly number[]): { value: number; count: number } {
   let total = 0;
@@ -190,7 +193,14 @@ export function scrapReturn(amounts: Record<number, number>, rate: number): { me
 export function openDashboard(o: DashboardOptions): void {
   const { doc, t, locale } = o;
   numLocale = locale;
-  const keepScroll = doc.getElementById(HOST_ID)?.shadowRoot?.querySelector('.backdrop')?.scrollTop ?? 0;
+  const before = doc.getElementById(HOST_ID)?.shadowRoot;
+  const keepScroll = before?.querySelector('.backdrop')?.scrollTop ?? 0;
+  // The sheet inside keeps its place on a choice, and starts from the top on another tab; the keyboard stays on what was pressed.
+  const old = before?.querySelector<HTMLElement>('.tab-body');
+  const keepSheet = old?.dataset.of === tab ? old.scrollTop : 0;
+  const pressed = (before?.activeElement as HTMLElement | null)?.dataset;
+  const pressedOn = pressed && (['key', 'tab', 'scope'] as const).find((k) => pressed[k]);
+  const focus = pressedOn ? `[data-${pressedOn}="${pressed[pressedOn]}"]` : null;
   // A redraw (a tab, a choice) replaces the window: it must not play the opening again.
   const again = !!doc.getElementById(HOST_ID);
   closeDashboard(doc);
@@ -279,6 +289,7 @@ export function openDashboard(o: DashboardOptions): void {
     },
   };
   const body = h('div', 'tab-body');
+  body.dataset.of = tab;
   if (tab === 'links') body.append(...linksView(doc, t));
   else if (!o.snapshot) body.append(h('p', 'empty', t('dash.noData')));
   else if (tab === 'summary') summaryTab(body, ctx);
@@ -297,6 +308,8 @@ export function openDashboard(o: DashboardOptions): void {
   followViewport(doc, backdrop, 'cover');
   revealActiveTabs(panel);
   backdrop.scrollTop = keepScroll;
+  body.scrollTop = keepSheet;
+  if (focus) root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
 }
 
 interface Ctx {
@@ -307,6 +320,19 @@ interface Ctx {
   redraw: () => void;
   /** The game's picture of a technology, or null when it was never seen. */
   pic: (id: number, px: number) => HTMLElement | null;
+}
+
+/**
+ * The Diario's layout, for the tabs that have a result: on the left the figure that counts and what it is made of, always
+ * in sight; its details on the right. The planet tables (mines, buildings, units) keep the whole width instead.
+ */
+function pair(parent: HTMLElement): { side: HTMLElement; main: HTMLElement } {
+  const box = h('div', 'pair');
+  const side = h('div', 'side');
+  const main = h('div', 'main');
+  box.append(side, main);
+  parent.append(box);
+  return { side, main };
 }
 
 function section(parent: HTMLElement, title: string, hint?: string): HTMLElement {
@@ -329,14 +355,17 @@ function bodyLink(doc: Document, b: OwnBody, tag: 'td' | 'div' = 'td'): HTMLElem
 }
 
 function levelCell(v: number, max: number, fmt?: (v: number) => string): HTMLTableCellElement {
-  const cell = h('td', `num mono${v === 0 ? ' zero' : v === max && max > 0 ? ' top' : ''}`, v === 0 ? '·' : fmt ? fmt(v) : String(v));
+  const cell = h('td', `num mono${v === 0 ? ' zero' : v === max && max > 0 ? ' top' : ''}`, v === 0 ? '·' : (fmt ?? count)(v));
   return cell;
 }
 
-/** The level to mark as the account's best: only when at most half of the bodies have it, else the mark says nothing (-1). */
+/**
+ * The level to mark as the account's best, or -1 when every body has it. Marked however many have it (Nicola, 2026-12-24):
+ * a column without yellow is even, a white figure among yellow ones is the planet left behind.
+ */
 export function bestLevel(values: readonly number[]): number {
   const top = Math.max(0, ...values);
-  return top && values.filter((v) => v === top).length * 2 <= values.length ? top : -1;
+  return values.every((v) => v === top) ? -1 : top;
 }
 
 /** A table with one row per body and one column per technology. */
@@ -377,7 +406,7 @@ function bodyMatrix(
     for (const id of ids) {
       const values = bodies.map((b) => level(b, id));
       const total = values.reduce((a, v) => a + v, 0);
-      fr.append(h('td', 'num mono', opts.foot === 'sum' ? (total ? count(total) : '·') : (total / values.length).toLocaleString(ctx.o.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+      fr.append(h('td', 'num mono', opts.foot === 'sum' ? (total ? count(total) : '·') : average(total / values.length, ctx.o.locale)));
     }
     for (let i = 0; i < (opts.extra ?? []).length; i++) fr.append(h('td'));
     const tfoot = h('tfoot');
@@ -397,16 +426,17 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   const alerts = accountAlerts(rows, o.snapshot, o.entries, alertContext(ctx, order));
   const plural = new Intl.PluralRules(o.locale);
 
-  // The account's figures, each printed once on one line under the tabs (the board's score strip).
-  const facts = h('p', 'facts');
-  const fact = (value: string, label: string, title?: string) => {
-    const f = h('span', 'fact');
-    f.append(h('b', '', value), document.createTextNode(` ${label}`));
+  const { side, main } = pair(parent);
+  // The account's figures: the points large, the others one per line.
+  const facts = h('div', 'facts card');
+  const fact = (value: string, label: string, title?: string, cls = '') => {
+    const f = h('p', `fact ${cls}`.trim());
+    f.append(h('b', '', value), document.createTextNode(' '), h('span', '', label));
     if (title) f.title = title;
     facts.append(f);
   };
-  if (o.score) fact(groupInt(o.score.points, o.locale), t('dash.factPoints'));
-  if (o.score?.rank != null) fact(`${groupInt(o.score.rank, o.locale)}°`, t('dash.factRank', { of: o.score.of == null ? '?' : groupInt(o.score.of, o.locale) }));
+  if (o.score) fact(groupInt(o.score.points, o.locale), t('dash.factPoints'), undefined, 'lead');
+  if (o.score?.rank != null) fact(`${groupInt(o.score.rank, o.locale)}°`, t('dash.factRank', { of: o.score.of == null ? '?' : groupInt(o.score.of, o.locale) }), undefined, 'rank');
   fact(fmt(msu(sum.stock)), t('dash.factStock'), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
   const fleet = fleetValueOf(ctx.bodies);
   let def = { value: 0, count: 0 };
@@ -416,9 +446,8 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   }
   fact(fmt(fleet.value), t('dash.factFleet'), t('dash.unitsNote', { n: fmt(fleet.count) }));
   fact(fmt(def.value), t('dash.factDefence'), t('dash.unitsNote', { n: fmt(def.count) }));
-  parent.append(facts);
+  side.append(facts);
 
-  const cols = h('div', 'cols');
   const prod = h('div', 'card');
   prod.append(h('h3', '', t('dash.production')));
   // Income tracks, like a board game's: 20 cells on one scale for all three, the pawn on today's income,
@@ -467,9 +496,12 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     prod.append(h('h4', '', t('dash.tab.lifeforms')), lf);
   }
 
-  const movesCard = buildOrderCard(ctx, order);
+  side.append(prod);
 
-  const checks = h('div', 'card');
+  const cols = h('div', 'cols');
+  const left = h('div');
+  left.append(buildOrderCard(ctx, order));
+  const checks = h('div', 'card checks');
   checks.append(h('h3', '', t('dash.checks')));
   // Relocations first: they land at a set time, and a fleet still flying then breaks them off.
   for (const m of o.moves ?? []) {
@@ -518,8 +550,8 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     item.append(text);
     checks.append(item);
   }
-  cols.append(prod, movesCard, checks);
-  parent.append(cols);
+  cols.append(left, checks);
+  main.append(cols);
 
   // Running queues, one small card per planet or moon (both shipyards together), soonest first,
   // each queue with its end time and a reminder bell.
@@ -533,7 +565,8 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     // otherwise squash every other tape to a sliver. Longer queues fill their tape and stay open at the end.
     const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
     const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
-    const qs = section(parent, t('dash.queuesTitle'), o.bell ? t('dash.queuesHint') : undefined);
+    const qs = section(left, t('dash.queuesTitle'), o.bell ? t('dash.queuesHint') : undefined);
+    qs.classList.add('queues');
     qs.querySelector('h3')?.append(h('small', 'q-scale', t('dash.queuesScale', { h: span })));
     const grid = h('div', 'qgrid');
     for (const { body: b, items } of groups) {
@@ -571,13 +604,15 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   }
 
   // Research: account-wide, one compact list.
-  const research = section(parent, t('dash.research'));
-  const grid = h('div', 'levels');
+  const research = section(side, t('dash.research'));
+  // A picture never seen: names and levels in lines, the names would not fit a tile.
+  const grid = h('div', `levels${RESEARCH.every((id) => ctx.pic(id, 24)) ? '' : ' named'}`);
   for (const id of RESEARCH) {
     const v = o.snapshot?.researches[String(id)] ?? 0;
     const item = h('div', `lv${v ? '' : ' zero'}`);
     item.title = ctx.name(id);
-    item.append(ctx.pic(id, 40) ?? h('span', 'lv-name', ctx.name(id)), h('b', 'mono', String(v)));
+    const pic = grid.classList.contains('named') ? null : ctx.pic(id, 24);
+    item.append(pic ?? h('span', 'lv-name', ctx.name(id)), h('b', 'mono', String(v)));
     grid.append(item);
   }
   research.append(grid);
@@ -672,27 +707,29 @@ function historyTab(parent: HTMLElement, ctx: Ctx): void {
     return;
   }
   const signed = (v: number, f: (n: number) => string) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : '0');
-  const kpis = h('div', 'kpis');
+  const { side, main } = pair(parent);
+  // The week is the result (large, first); the day and the month under it.
+  const kpis = h('div', 'card spans');
   for (const span of [1, 7, 30]) {
     const c = changeOver(days, span);
-    const box = h('div', 'kpi');
+    const box = h('div', span === 7 ? 'kpi lead' : 'kpi');
     box.append(h('span', 'label', t(span === 1 ? 'dash.historySpan.one' : 'dash.historySpan', { n: span })));
     box.append(h('span', `value ${c && c.points < 0 ? 'neg' : ''}`, c ? signed(c.points, (n) => groupInt(n, locale)) : '—'));
     const rank = c?.rank ? t(c.rank > 0 ? 'dash.historyUp' : 'dash.historyDown', { n: Math.abs(c.rank) }) : '';
     box.append(h('span', 'note', c ? [t('dash.historyPerDay', { v: signed(c.perDay, fmt) }), rank, c.days !== span ? t('dash.historyReal', { n: c.days }) : ''].filter(Boolean).join(' · ') : t('dash.historyFew')));
     kpis.append(box);
   }
-  parent.append(kpis);
+  side.append(kpis);
 
-  const charts = h('div', 'cols charts');
+  const charts = h('div', 'card charts');
   charts.append(
     lineChart(o.doc, days, (d) => d.points, (v) => formatUnits(v, locale), t('dash.points'), locale),
     lineChart(o.doc, days, (d) => d.prodDay, (v) => formatUnits(v, locale), t('dash.historyProd'), locale),
   );
-  parent.append(charts);
+  main.append(charts);
 
   // The same numbers as a table: newest day first.
-  const s = section(parent, t('dash.historyDays'));
+  const s = section(main, t('dash.historyDays'));
   const wrap = h('div', 'table-wrap');
   const table = h('table', 'history');
   const head = h('tr');
@@ -892,7 +929,7 @@ function groupLine(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
   const pic = ctx.pic(m.id, 28);
   line.append(pic ?? h('span', 'n', String(i + 1)));
   const text = h('div', 'move-text');
-  text.append(h('strong', '', `${stepWhat(ctx, m)} ${m.from} → ${g.steps[g.steps.length - 1]!.to}${m.kind === 'astro' ? ` · ${t('dash.newColony')}` : ''}`));
+  text.append(h('strong', '', groupName(ctx, g)));
   const tokens = costTokens(ctx, groupTotal(g));
   if (m.planetId) {
     const more = h('button', 'pl more');
@@ -919,6 +956,9 @@ function groupLine(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
 }
 
 const stepWhat = (ctx: Ctx, m: AmortStep): string => (m.kind === 'mine' ? ctx.o.t(`mine.${m.mine}`) : ctx.name(m.id));
+
+const groupLevels = (ctx: Ctx, g: StepGroup): string => `${g.first.from} → ${g.steps[g.steps.length - 1]!.to}${g.first.kind === 'astro' ? ` · ${ctx.o.t('dash.newColony')}` : ''}`;
+const groupName = (ctx: Ctx, g: StepGroup): string => `${stepWhat(ctx, g.first)} ${groupLevels(ctx, g)}`;
 
 /** The cost printed in resource tokens, as on a board game's upgrade track. */
 function costTokens(ctx: Ctx, total: { metal: number; crystal: number; deuterium: number }): HTMLElement {
@@ -948,7 +988,7 @@ function investRow(ctx: Ctx, g: StepGroup, i: number): HTMLElement {
   const what = h('div', 'inv-what');
   what.append(ctx.pic(m.id, 28) ?? techIconEl(document, undefined, 28, 'pic'));
   const label = h('div', 'inv-name');
-  label.append(h('strong', '', stepWhat(ctx, m)), h('span', 'inv-lv', `${m.from} → ${g.steps[g.steps.length - 1]!.to}${m.kind === 'astro' ? ` · ${t('dash.newColony')}` : ''}`));
+  label.append(h('strong', '', stepWhat(ctx, m)), h('span', 'inv-lv', groupLevels(ctx, g)));
   what.append(label);
   row.append(what);
   const where = h('div', 'inv-where');
@@ -1017,7 +1057,7 @@ function alertContext(ctx: Ctx, order: AmortStep[]): AlertContext {
 function buildOrderCard(ctx: Ctx, order: AmortStep[]): HTMLElement {
   const { o } = ctx;
   const { t, doc } = o;
-  const s = h('div', 'card');
+  const s = h('div', 'card moves');
   const head = h('h3', '');
   const go = h('button', 'head-toggle');
   go.type = 'button';
@@ -1042,12 +1082,25 @@ function buildOrderCard(ctx: Ctx, order: AmortStep[]): HTMLElement {
 function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
   const { o } = ctx;
   const { t } = o;
+  const { side, main } = pair(parent);
+  const groups = groupSteps(buildOrder(ctx, 60));
+  const best = groups[0];
+  if (best) {
+    const top = h('div', 'card best');
+    top.append(h('span', 'hs', t('dash.fastest')), paybackEl(ctx, best), h('strong', '', groupName(ctx, best)));
+    side.append(top);
+  }
+  const choices = h('div', 'card choices');
+  side.append(choices);
   const s = h('div', 'card');
-  parent.append(s);
+  main.append(s);
+  s.append(h('h3', '', t('dash.moves')));
+  // On a PC the options are always open; on a phone they stay behind this button, so the list is not pushed down.
   const head = h('div', 'table-head');
-  head.append(h('h3', '', t('dash.moves')));
+  head.append(h('h3', '', t('dash.investOptions')));
   const optsBtn = h('button', 'chip opts-btn');
   optsBtn.type = 'button';
+  optsBtn.dataset.key = 'opts';
   optsBtn.setAttribute('aria-expanded', String(investOpts));
   optsBtn.append(icon(o.doc, 'sliders', 14), h('span', '', t('dash.investOptions')));
   optsBtn.addEventListener('click', () => {
@@ -1055,13 +1108,13 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
     ctx.redraw();
   });
   head.append(optsBtn);
-  s.append(head);
+  choices.append(head);
 
   const rates = loadRates(o);
   const excluded = loadExclude(o);
   const fmtRate = (v: number) => v.toLocaleString(o.locale, { maximumFractionDigits: 2 });
   const intro = h('p', 'inv-intro');
-  intro.append(document.createTextNode(t('dash.investIntro', { rates: `${fmtRate(rates.metal)} : ${fmtRate(rates.crystal)} : ${fmtRate(rates.deuterium)}` })));
+  intro.append(document.createTextNode(t('dash.investIntro', { rates: [rates.metal, rates.crystal, rates.deuterium].map(fmtRate).join('\u00a0:\u00a0') })));
   if (excluded.length) intro.append(h('span', 'inv-off', ` ${t('dash.investLeftOut', { kinds: excluded.map((k) => t(`dash.invest.${k}`)).join(', ') })}`));
   intro.title = t('dash.movesHint');
   s.append(intro);
@@ -1077,6 +1130,7 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
     input.type = 'text';
     input.inputMode = 'decimal';
     input.value = String(rates[k]);
+    input.dataset.key = `rate:${k}`;
     input.setAttribute('aria-label', `${t('dash.rates')}: ${t(`res.${k}`)}`);
     input.addEventListener('change', () => {
       const v = Number(input.value.replace(',', '.'));
@@ -1104,6 +1158,7 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
   for (const k of INVEST_KINDS) {
     const b = h('button', 'kind');
     b.type = 'button';
+    b.dataset.key = `kind:${k}`;
     b.setAttribute('aria-pressed', String(!excluded.includes(k)));
     b.append(h('span', 'box'), h('span', '', t(`dash.invest.${k}`)));
     b.addEventListener('click', () => {
@@ -1117,11 +1172,14 @@ function investmentsTab(parent: HTMLElement, ctx: Ctx): void {
   }
   kindGroup.append(kinds);
   opts.append(rateGroup, kindGroup);
-  s.append(opts);
+  choices.append(opts);
 
   const missing = missingData(ctx);
-  if (missing) s.append(missing);
-  const groups = groupSteps(buildOrder(ctx, 60));
+  if (missing) {
+    const todo = h('div', 'card');
+    todo.append(h('h3', '', t('dash.toComplete')), missing);
+    side.append(todo);
+  }
   if (!groups.length) {
     s.append(h('p', 'hint', t('dash.movesNone')));
     return;
@@ -1372,13 +1430,14 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const { t } = ctx.o;
   const units = [...SHIPS, ...DEFENCES.filter((id) => id < 500)];
   const owners = ctx.bodies.filter((b) => units.some((id) => level(b, id) > 0));
-  const s = section(parent, t('dash.tab.scrap'), t('dash.scrapHint'));
   if (!owners.length) {
-    s.append(h('p', 'hint', t('dash.unitsNone')));
+    section(parent, t('dash.tab.scrap'), t('dash.scrapHint')).append(h('p', 'hint', t('dash.unitsNone')));
     return;
   }
-  // Tall enough for the planet list to open whole, however few units the body has.
-  s.classList.add('scrap-card');
+  const { side, main } = pair(parent);
+  // What comes back stays in sight on the left while the amounts are typed on the right.
+  side.parentElement!.classList.add('scrap-card');
+  const s = section(main, t('dash.tab.scrap'), t('dash.scrapHint'));
   s.append(h('p', 'inv-intro', t('dash.scrapIntro')));
   if (!owners.some((b) => b.id === scrapBody)) scrapBody = owners[0]!.id;
   // One body's units, or the whole fleet as one: every planet's and moon's ships, without what cannot fly
@@ -1441,9 +1500,9 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
     return g;
   };
   bar.append(group(t('dash.scrapFrom'), pick), group(t('dash.scrapStore'), storePick), group(t('dash.scrapRate'), quick, rateLabel), group(t('dash.scrapPickAll'), all, none));
-  s.append(bar);
+  bar.classList.add('card');
 
-  // Ships on the left, defences on the right (one column on a narrow window): half the height of one long list.
+  // Ships, then defences.
   // Every typed amount lives in its input and the total below sums both columns.
   const inputs = new Map<number, HTMLInputElement>();
   const outs = new Map<number, HTMLElement[]>();
@@ -1500,7 +1559,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const totalCells = [h('b', 'mono m'), h('b', 'mono c'), h('b', 'mono d')];
   const storeCells = RES.map(() => h('span', 'store'));
   const msuCell = h('b', 'mono msu');
-  const totalLine = h('div', 'scrap-total');
+  const totalLine = h('div', 'scrap-total card');
   RES.forEach((k, i) => {
     const cell = h('div', 'part');
     const top = h('span', 'part-head');
@@ -1511,7 +1570,7 @@ function scrapTab(parent: HTMLElement, ctx: Ctx): void {
   const sumCell = h('div', 'part sum');
   sumCell.append(h('span', 'part-head', t('dash.total')), msuCell, h('span', 'store', t('dash.scrapStoreNote')));
   totalLine.append(sumCell);
-  s.append(totalLine);
+  side.append(totalLine, bar);
 
   const update = () => {
     scrapRate = Math.min(SCRAP_MAX, Math.max(35, Number(rate.value) || 35));

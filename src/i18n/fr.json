@@ -75,6 +75,8 @@
   "queue.lfbuilding": "Bâtiment forme de vie",
   "queue.lfresearch": "Recherche forme de vie",
   "queue.endsAt": "Se termine {time}",
+  "dash.fastest": "Le retour le plus rapide",
+  "dash.toComplete": "À compléter",
   "dash.moves": "Investissements les plus rentables",
   "dash.rates": "Taux M : C : D",
   "dash.newColony": "nouvelle colonie",
