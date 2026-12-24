@@ -881,6 +881,22 @@ describe('nothing is lost that the player did not delete (issues 477, 478)', () 
       expect(idsOn(phone)).toEqual(['a', 'b']);
     });
 
+    it('a click does not do the whole daily look at once: a slice each sync, until it has gone round (issue 481)', async () => {
+      const notes = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`${NS}note.${i}`, { n: i }]));
+      const { pc } = await pair(notes);
+      pc.tick(25 * 3_600_000);
+      const read = vi.spyOn(pc.raw, 'get');
+      const looked = () => new Set(read.mock.calls.map(([k]) => k).filter((k) => k.startsWith(`${NS}note.`))).size;
+      const before = loadSyncState(pc.kv)!.full!;
+      // Written here meanwhile: it goes with the click all the same.
+      pc.kv.set(`${NS}note.29`, { n: 'new' });
+      expect(await runSync({ ...pc, slice: 0 }, 'user-sync')).toMatchObject({ ok: true, sent: 1 });
+      expect(looked()).toBeLessThan(4);
+      for (let i = 0; i < 60 && loadSyncState(pc.kv)!.full === before; i++) await runSync({ ...pc, slice: 0 }, 'user-sync');
+      expect(loadSyncState(pc.kv)!.full).toBeGreaterThan(before);
+      expect(looked()).toBe(30);
+    });
+
     it('news that came while an older Future ran are joined after the update', async () => {
       const { pc, phone } = await pair({ [J]: { a: rec(1) } });
       pc.kv.set(J, { a: rec(1), b: rec(2) });

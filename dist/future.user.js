@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.40.3
+// @version      1.40.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3447,7 +3447,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       let done = 0;
       for (const name of all2) {
         if (name <= from) continue;
-        if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
+        if ((d.background || since > 0 && s.full) && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
         if (waits.has(name)) isKept(name) && whole.add(name);
         else if (!local.has(name)) await read(name);
         done++;
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.40.4",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "«Sincronizza ora» non rilegge più tutti i dati in una volta: il controllo del giorno va avanti a pezzi, una pagina dopo l’altra.",
+          en: "“Sync now” no longer reads all your data again in one go: the daily check goes on in pieces, page after page.",
+          fr: "« Synchroniser » ne relit plus toutes les données d’un coup : le contrôle du jour avance par morceaux, page après page.",
+          de: "„Jetzt synchronisieren“ liest nicht mehr alle Daten auf einmal neu: Die tägliche Prüfung läuft stückweise, Seite für Seite."
+        }]
+      ]
+    },
+    {
       version: "1.40.3",
       date: "2026-12-24",
       items: [
@@ -3993,16 +4005,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Planet menu: on a phone a tap only opens the planet, the details of fleets and relocations open and close with a tap, no more cut figures or «+-».",
         fr: "Menu des planètes : sur téléphone, toucher n'ouvre que la planète, les détails des flottes et déplacements s'ouvrent et se ferment au toucher, plus de chiffres coupés ni de « +- ».",
         de: "Planetenmenü: Am Handy öffnet ein Tippen nur den Planeten, Details zu Flotten und Umsiedlungen gehen per Tippen auf und zu, keine abgeschnittenen Zahlen und kein «+-» mehr."
-      }]]
-    },
-    {
-      version: "1.36.4",
-      date: "2026-12-24",
-      items: [["new", {
-        it: "Menu dei pianeti: sotto Produzione e Piano leggi quanti pianeti hai su quelli possibili e quanti ne puoi ancora colonizzare.",
-        en: "Planet menu: under Production and Plan you read how many planets you have out of those allowed, and how many you can still colonise.",
-        fr: "Menu des planètes : sous Production et Plan, tu vois combien de planètes tu as sur celles possibles et combien il en reste à coloniser.",
-        de: "Planetenmenü: Unter Produktion und Plan steht, wie viele Planeten du von den möglichen hast und wie viele noch frei sind."
       }]]
     }
   ];
