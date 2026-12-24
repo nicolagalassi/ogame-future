@@ -31,7 +31,7 @@ import { ptreSaveSpyReport } from './data/ptre';
 import { loadServerDataOnPageLoad, SERVER_DATA_KEY, type ServerData } from './data/server-data';
 import { highlightPosition, isGalaxyPage, rememberShown, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
 import { galaxyDrawn, nextInSide, onSideFollow, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
-import { DOCK_JOURNAL_KEY, dockJournal, renderDock, type DockJournal } from './modules/dock';
+import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS_KEY, dockJournal, dockTargets, renderDock, type DockJournal } from './modules/dock';
 import { orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
 import { watchMovement } from './modules/movement';
@@ -524,7 +524,6 @@ async function bootstrap(): Promise<void> {
   /** Draws the dock under the game's menu (set once the targets side bar is ready, below). */
   let drawDock: (() => void) | null = null;
   const draw = () => {
-    drawDock?.();
     const entries = readPlanetList(document);
     renderPlanetMenu({
       doc: document,
@@ -576,6 +575,8 @@ async function bootstrap(): Promise<void> {
         }
       },
     });
+    // After the menu: the targets' line lives in the toolbar just drawn.
+    drawDock?.();
   };
   const currentId = currentBodyId(document);
   holdTouchBar(true);
@@ -668,6 +669,8 @@ async function bootstrap(): Promise<void> {
       locale,
       journal: { today: stats('today'), yesterday: stats('yesterday'), prefs },
       marks: loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)),
+      targets: dockTargets(store.get(DOCK_TARGETS_KEY, 'top')),
+      journalOn: store.get<boolean>(DOCK_JOURNAL_ON_KEY, true),
       onOpenJournal: () => openJour(),
       onOpenTargets: (view) => (view ? openSide(side, view) : toggleSide(side)),
     });
