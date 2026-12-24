@@ -1059,7 +1059,6 @@
   "orion.lnHeld": "{v} zurückgehalten für {n} Anomalien",
   "orion.lnHeldOne": "{v} zurückgehalten für 1 Anomalie",
   "orion.lnBar": "{v} Vorrat",
-  "orion.lnBarCap": "{v} Vorrat von {cap}",
   "orion.lnLearn": "{v} Angebote gesehen, dann Klassen S–C",
   "orion.wholeMission": "ganze Mission",
   "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",

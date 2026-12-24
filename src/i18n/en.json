@@ -1059,7 +1059,6 @@
   "orion.lnHeld": "{v} held back for {n} anomalies",
   "orion.lnHeldOne": "{v} held back for 1 anomaly",
   "orion.lnBar": "{v} in the bar",
-  "orion.lnBarCap": "{v} in the bar of {cap}",
   "orion.lnLearn": "{v} offers seen, then grades S–C",
   "orion.wholeMission": "whole mission",
   "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",

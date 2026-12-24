@@ -1059,7 +1059,6 @@
   "orion.lnHeld": "{v} da tenere per {n} anomalie",
   "orion.lnHeldOne": "{v} da tenere per 1 anomalia",
   "orion.lnBar": "{v} in cassa",
-  "orion.lnBarCap": "{v} in cassa su {cap}",
   "orion.lnLearn": "{v} offerte viste: poi le classi S–C",
   "orion.wholeMission": "intera missione",
   "orion.extraHint": "Budget della scheda ≈{budget} MSU (dal moltiplicatore imparato per questo tipo e modalità); le risorse ne prendono una parte, il resto ≈{extra} va alle altre ricompense, contate al {rate}%.",

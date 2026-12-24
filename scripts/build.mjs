@@ -5,6 +5,7 @@
 import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { stripCssComments } from './css-comments.mjs';
+import { withoutSame } from './same-text.mjs';
 
 // Read on every build: the watcher must not write an older version over a newer one.
 const readPkg = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -73,6 +74,15 @@ const ctx = await context({
         const source = readFileSync(args.path, 'utf8');
         const contents = stripCssComments(source, args.path);
         return contents === source ? undefined : { contents, loader: 'ts' };
+      });
+    },
+  }, {
+    // Texts equal to the English ones travel once (./same-text.mjs).
+    name: 'same-text',
+    setup(build) {
+      build.onLoad({ filter: /[\\/]i18n[\\/](it|fr|de)\.json$/ }, (args) => {
+        const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+        return { contents: JSON.stringify(withoutSame(read(args.path), read(args.path.replace(/\w+\.json$/, 'en.json'))), null, 2), loader: 'json' };
       });
     },
   }, {
