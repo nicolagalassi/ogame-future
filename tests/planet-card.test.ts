@@ -141,7 +141,7 @@ describe('Future’s card on the planet list', () => {
 
   it('opens on keyboard focus and closes with Escape', () => {
     draw();
-    planet().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    planet().focus();
     expect(card()).not.toBeNull();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(card()).toBeNull();

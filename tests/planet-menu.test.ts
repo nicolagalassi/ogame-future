@@ -3,6 +3,7 @@ import { readCurrentResources, readPlanetList } from '../src/data/planet-list';
 import { dataAge, renderPlanetMenu } from '../src/modules/planet-menu';
 import { translator } from '../src/core/i18n';
 import { PLANET_LIST_HTML, SNAPSHOT } from './fixtures';
+import { estimateResources } from '../src/engines/resources';
 import { DOCK_ID, dockJournal, renderDock } from '../src/modules/dock';
 import { loadMarks } from '../src/engines/marks';
 
@@ -458,5 +459,78 @@ describe('fleets in flight on the planet menu', () => {
     expect(line.querySelector<HTMLElement>('.fut-fl-moon')!.hidden).toBe(true);
     // The tooltip still lists every fleet.
     expect(line.title.split('\n')).toHaveLength(6);
+  });
+});
+
+describe('what the menu grid found (scripts/bench.mjs menu)', () => {
+  const H = 3_600_000;
+  const render = (o: Partial<Parameters<typeof renderPlanetMenu>[0]> = {}) =>
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), ...o });
+
+  it('an account that burns more than it makes reads «−», never «+-», and its stock goes down to zero', () => {
+    const [first, ...rest] = SNAPSHOT.bodies;
+    const burning = { ...first!, production: { metal: 0, crystal: 0, deuterium: -1_000_000 }, resources: { metal: 0, crystal: 0, deuterium: 1_500_000 } };
+    render({ snapshot: { ...SNAPSHOT, bodies: [burning, ...rest] } });
+    expect(document.querySelector('.fut-toolbar .fut-cell-v')!.textContent).toBe('−72,0M MSU/g');
+    expect(document.getElementById('planetbarcomponent')?.textContent ?? document.body.textContent).not.toContain('+-');
+    expect(document.querySelectorAll('.fut-totals .fut-d .fut-tnum')[1]!.textContent).toBe('−24,0M');
+    for (const cap of [0, 9_000_000]) {
+      const body = { ...burning, storage: { metal: 0, crystal: 0, deuterium: cap } };
+      expect(estimateResources(body, H).deuterium).toBe(500_000);
+      expect(estimateResources(body, 5 * H).deuterium).toBe(0);
+    }
+  });
+
+  it('a second click on the fleets in flight closes their details; a relocation shows its own', async () => {
+    const e = readPlanetList(document).find((x) => x.moonId)!;
+    render({
+      events: new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: H }] }]]),
+      moves: { [String(e.planetId)]: { to: '1:2:3', end: 5 * H, problem: null } } as never,
+    });
+    const tip = () => document.getElementById('fut-plan-tip');
+    const click = (sel: string) => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      e.element.querySelector(sel)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(click('.fut-flights')).toBe(true);
+    expect(tip()).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 5));
+    click('.fut-flights');
+    expect(tip()).toBeNull();
+    // The planet stays closed: the click was for the relocation's details.
+    expect(click('.fut-move')).toBe(true);
+    expect(tip()!.textContent).toContain('1:2:3');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(tip()).toBeNull();
+  });
+
+  it('a finger on a planet does not open the card: only the mouse at rest and the keyboard do', () => {
+    render();
+    const link = document.querySelector<HTMLAnchorElement>('#planet-1 a.planetlink')!;
+    const matches = link.matches.bind(link);
+    let keyboard = false;
+    link.matches = (sel: string) => (sel === ':focus-visible' ? keyboard : matches(sel));
+    link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(document.getElementById('fut-planet-card')).toBeNull();
+    keyboard = true;
+    link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(document.getElementById('fut-planet-card')).not.toBeNull();
+  });
+
+  it('on a crowded third line the fleet\'s worth gives way, and the details still say it', () => {
+    const e = readPlanetList(document).find((x) => x.moonId)!;
+    const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('fut-line3') && this.querySelector('.fut-fleet:not([hidden])') ? 200 : 0;
+    });
+    render({
+      snapshot: { ...SNAPSHOT, bodies: SNAPSHOT.bodies.map((b) => ({ ...b, levels: { 203: 10 } })) }, settings: { showTotals: true, showFleet: true },
+      events: new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: H }] }]]),
+    });
+    wide.mockRestore();
+    expect(e.element.querySelector<HTMLElement>('.fut-line3 > .fut-fleet')!.hidden).toBe(true);
+    expect(e.element.querySelector<HTMLElement>('.fut-fl')!.hidden).toBe(false);
+    e.element.querySelector('.fut-flights')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(document.getElementById('fut-plan-tip')!.textContent).toMatch(/Flotta: \d.* · Luna \d/);
   });
 });
