@@ -118,8 +118,8 @@ export const SCENES = [
       3: { at: 'win:fut-dashboard [data-tab="mines"]' },
     },
     extra: [
-      { at: 'win:fut-dashboard .card@1', title: 'dash.moves', text: ['dash.movesHint'] },
-      { at: 'win:fut-dashboard .card@3', title: 'dash.queuesTitle', text: ['dash.queuesHint'] },
+      { at: 'win:fut-dashboard .card.moves', title: 'dash.moves', text: ['dash.movesHint'] },
+      { at: 'win:fut-dashboard .card.queues', title: 'dash.queuesTitle', text: ['dash.queuesHint'] },
     ],
   },
   {
