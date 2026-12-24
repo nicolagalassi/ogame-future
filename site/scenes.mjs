@@ -283,8 +283,8 @@ export const SCENES = [
     clip: { at: 'win:fut-journal .panel' },
     points: {
       1: { at: 'win:fut-journal .tabs@1' },
-      2: { at: 'win:fut-journal .card.hero' },
-      3: { at: 'win:fut-journal .card-head' },
+      2: { at: 'win:fut-journal .hero' },
+      3: { at: 'win:fut-journal .time' },
     },
   },
   {
@@ -311,7 +311,7 @@ export const SCENES = [
     clip: { at: 'win:fut-journal .panel' },
     extra: [
       { at: 'win:fut-journal .titles', title: 'orion.title', text: ['orion.byTypeHint'] },
-      { at: 'win:fut-journal .card.hero', title: 'orion.balance', text: ['orion.balanceHint'] },
+      { at: 'win:fut-journal .hero', title: 'orion.balance', text: ['orion.balanceHint'] },
     ],
   },
   {

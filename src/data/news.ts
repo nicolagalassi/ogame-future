@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.41.0',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Il Diario è tutto nuovo: ogni scheda ha la stessa forma, il risultato a sinistra e i dettagli a destra, e la finestra non cambia più altezza.',
+        en: 'The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.',
+        fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
+        de: 'Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe.',
+      }],
+    ],
+  },
+  {
     version: '1.40.4',
     date: '2026-12-24',
     items: [
@@ -152,16 +164,6 @@ export const NEWS: NewsEntry[] = [
         de: 'Größeres Planetenmenü für bessere Lesbarkeit: zwei weitere Größen, hoher Kontrast und eine ausblendbare Plan-Spalte.',
       }],
     ],
-  },
-  {
-    version: '1.36.5',
-    date: '2026-12-24',
-    items: [['fix', {
-      it: 'Menu dei pianeti: sul telefono il tocco apre solo il pianeta, i dettagli di flotte e trasferimenti si aprono e si chiudono con un tocco, niente più cifre tagliate né «+-».',
-      en: 'Planet menu: on a phone a tap only opens the planet, the details of fleets and relocations open and close with a tap, no more cut figures or «+-».',
-      fr: 'Menu des planètes : sur téléphone, toucher n\'ouvre que la planète, les détails des flottes et déplacements s\'ouvrent et se ferment au toucher, plus de chiffres coupés ni de « +- ».',
-      de: 'Planetenmenü: Am Handy öffnet ein Tippen nur den Planeten, Details zu Flotten und Umsiedlungen gehen per Tippen auf und zu, keine abgeschnittenen Zahlen und kein «+-» mehr.',
-    }]],
   },
 ];
 

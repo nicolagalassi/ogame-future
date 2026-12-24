@@ -4,7 +4,6 @@
  * received and lost, and the anomalies that appeared in the period with the period's own figures.
  * Stored data only: no network, no game action.
  */
-import { formatUnits } from '../../core/format';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
@@ -12,51 +11,16 @@ import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech
 import { dayStart, msu, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
 import { noteErased } from '../../engines/erased';
 import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
-import type { T } from '../../core/i18n';
-import { CHART_COLORS, MIX_COLORS, themed } from '../../core/sheet';
+import { themed } from '../../core/sheet';
 import { resIconSvg } from '../../core/res-icons';
-import { iconSvg } from '../fleet/icons';
+import { h, KIND_COLORS, RES3, svg, type Line, type Parts, type View } from './journal-parts';
 
 export const ORION_CSS = `
-/* The balance, as the scanner's cards: the net in green, the yield on its tag (grey when the balance is a loss), the gain in one coloured bar, then its parts. */
-.ohero .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-.ohero .hero-v { font-size: 42px; }
-.hero-v.pos { color: var(--ok); }
-.ohero .hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-.oyield { --y: var(--ok); display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--y) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--y) 60%, transparent); white-space: nowrap; }
-.oyield > * { align-self: center; }
-.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--y); }
-.oyield > span:not(.opay) { padding: 0 10px 0 6px; font-size: 11px; }
-.opay { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 11px; color: var(--link); }
-.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--y) 60%, transparent); }
-.ohero .opay b { font: 700 17px/1 var(--mono); color: var(--text); }
-.oyield.low { --y: var(--muted); }
-.opill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--hover); white-space: nowrap; }
-.ohero .opill b { font: 700 15px/1 var(--mono); color: var(--text); }
-.oparts { display: grid; grid-template-columns: 1.1fr 0.9fr 1.6fr; }
-.oparts .hero-part:first-child { padding-left: 0; border-left: 0; }
-.ochips { display: flex; flex-wrap: wrap; gap: 3px 12px; min-height: 18px; }
-.ochip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.ochip svg, .ochip b { color: var(--k, var(--text-2)); }
-.ochip b { font: 700 14px/18px var(--mono); }
-.ochip.m { --k: var(--m); } .ochip.c { --k: var(--c); } .ochip.d { --k: var(--d); } .ochip.sh { --k: ${MIX_COLORS.ships}; } .ochip.lost { --k: var(--bad); }
-.ochip.sh b { color: var(--text-2); }
-@container (max-width: 640px) {
-  .oparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
-  .oparts .hero-part:last-child { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
-  .ohero .hero-v { font-size: 34px; }
-  .oyield > span:not(.opay) { padding-right: 7px; }
-  .opay { padding: 0 8px; }
-}
-.och { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: 200px; }
-.och.dense { gap: 3px; }
-.och .col { display: grid; grid-template-rows: 15px var(--up) var(--down) 14px; gap: 0; }
-.och .up { display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
-.och .down { display: flex; align-items: flex-start; justify-content: center; }
-.och .up i, .och .down i { display: block; width: 72%; max-width: 34px; }
-.och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
-.och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
-.och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
+/* What the lithium returned, under the result. */
+.oyield { display: block; margin-top: 4px; }
+.oyield b { color: var(--ok); }
+.oyield.low b { color: var(--muted); }
+.oyield .gi { vertical-align: -3px; margin: 0 4px 0 0; color: var(--link); }
 .otypes { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(120px, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
 .otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .otypes .oc { color: var(--muted); white-space: nowrap; }
@@ -99,8 +63,6 @@ export const ORION_CSS = `
   .otypes { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; }
   .otypes .on { grid-column: 1 / -1; margin-top: 6px; }
 }
-.olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
-.olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
 .ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px ${themed('body')}; }
 .ofilters input { width: 200px; }
@@ -141,20 +103,13 @@ export const orionState = (): OrionState => ({ q: '', mode: '', kind: '', stars:
 export interface OrionViewContext {
   doc: Document;
   store: Store;
-  t: T;
   locale: string;
   now: number;
   period: Period;
   state: OrionState;
   redraw: () => void;
-  shipGrid: (units: [string, number][], lost: boolean) => HTMLElement;
-}
-
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
+  /** The parts every tab is made of. */
+  ui: Parts;
 }
 
 /** The game's anomaly type as a badge: its first word, cut to three letters when long («Battaglia» → «Bat»). */
@@ -213,18 +168,16 @@ const inRange = (events: OrionEvent[], from: number, to: number) => events.filte
 /** Rewards and ships received per lithium spent (net of what came back), one decimal. */
 const times = (x: OrionTotals, locale: string) => ((x.gain + x.gotMsu) / (x.paid - x.back)).toLocaleString(locale, { maximumFractionDigits: 1 });
 
-export function orionView(c: OrionViewContext): HTMLElement[] {
-  const { t, locale, now, period, state } = c;
-  const fmt = (n: number) => formatUnits(n, locale);
-  const sign = (n: number) => `${n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
+/** The Orion tab; null when the period has nothing. */
+export function orionView(c: OrionViewContext): View | null {
+  const { locale, now, period, state, ui } = c;
+  const { t, fmt, sign, single } = ui;
   const { archive, events, shipOf } = orionData(c.doc, c.store, locale, now);
-  const out: HTMLElement[] = [];
   // A device that only read the reports (never the Orion page) has rewards and battles without anomalies.
-  if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h('p', 'empty', t('orion.empty'))];
+  if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return null;
 
   // The columns: hours of the day (today / yesterday), else days (7, or the last 30).
   const [pFrom, pTo] = periodRange(period, now);
-  const single = period === 'today' || period === 'yesterday';
   const starts: number[] = [];
   if (single) for (let i = 0; i < 24; i++) starts.push(new Date(pFrom).setHours(i, 0, 0, 0));
   else {
@@ -238,156 +191,46 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   if (state.focus !== null && !starts.includes(state.focus)) state.focus = null;
   const fi = state.focus !== null ? starts.indexOf(state.focus) : -1;
   const [from, to] = fi >= 0 ? [starts[fi]!, endOf(starts[fi]!, fi)] : [pFrom, pTo];
-  const label = (s: number, short: boolean) => {
-    const d = new Date(s);
-    if (single) return short ? (d.getHours() % 3 === 0 ? String(d.getHours()) : '') : `${String(d.getHours()).padStart(2, '0')}:00`;
-    if (starts.length <= 7) return d.toLocaleDateString(locale, { weekday: 'short', day: '2-digit' });
-    return short ? ((starts.length - 1 - starts.indexOf(s)) % 5 === 0 ? String(d.getDate()) : '') : d.toLocaleDateString(locale, { weekday: 'short', day: '2-digit', month: '2-digit' });
-  };
   const tot: OrionTotals = orionTotals(inRange(events, from, to), shipOf);
   const net = balance(tot);
 
-  // Balance, and where it came from.
-  const hero = h('div', 'card hero ohero');
-  const top = h('div', 'hero-top');
-  const main = h('div', 'hero-net');
-  main.append(h('span', 'hero-k', `${t('orion.balance')} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
-  const big = h('b', `hero-v${net < 0 ? ' neg' : net > 0 ? ' pos' : ''}`, sign(net));
-  big.append(h('small', '', 'MSU'));
-  main.title = t('orion.balanceHint');
-  main.append(big);
-  // A symbol and its amount, in the resource's colour, as the scanner writes its rewards.
-  const chip = (cls: string, glyph: string, value: string, word = '', title = '') => {
-    const x = h('span', `ochip ${cls}`);
-    x.innerHTML = glyph;
-    x.append(h('b', '', value));
-    if (word) x.append(` ${word}`);
-    x.title = title;
-    return x;
-  };
-  const part = (k: string, value: number, chips: HTMLElement[], neg = false) => {
-    const p = h('div', 'hero-part');
-    const v = h('b', `hero-pv${neg && value ? ' neg' : ''}`, `${neg && value ? '−' : ''}${fmt(value)}`);
-    v.append(h('small', '', 'MSU'));
-    const row = h('span', 'ochips');
-    row.append(...chips);
-    p.append(h('span', 'hero-k', k), v, row);
-    return p;
-  };
-  // What the lithium spent returned, as the scanner reckons its offers: rewards and ships received per lithium. On the
-  // scanner's own tag, with the lithium it took; what was paid and what came back in its tooltip.
-  const strip = h('p', 'hero-sub');
+  const inPeriod = (e: Entry) => { const at = e.spawnedAt || e.firstSeen || 0; return at >= from && at < to; };
+  const all = anomalies(archive, now);
+  if (fi < 0 && !inRange(events, from, to).length && !all.some(inPeriod)) return null;
+  const suffix = fi >= 0 ? ` · ${ui.when(from)}` : '';
+
+  // The balance, what made it, and what the lithium spent returned (as the scanner reckons its offers).
+  const sub = ui.words([ui.count(tot.collections), t('orion.collectionsN')], [ui.count(tot.waves), t('orion.wavesN')]);
   const spent = tot.paid - tot.back;
   if (spent) {
-    const tag = h('span', `oyield${net < 0 ? ' low' : ''}`);
-    if (spent > 0) tag.append(h('b', '', `×${times(tot, locale)}`), ' ', h('span', '', t('orion.unitX')));
-    const cell = h('span', 'opay');
-    cell.innerHTML = resIconSvg('lithium', 15);
-    cell.append(h('b', '', spent > 0 ? fmt(spent) : `+${fmt(-spent)}`));
-    tag.append(cell);
-    tag.title = `${t('orion.lithiumNet')} ${sign(spent)} (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`;
-    strip.append(tag);
+    const back = h('span', `oyield${net < 0 ? ' low' : ''}`);
+    if (spent > 0) back.append(h('b', '', `×${times(tot, locale)}`), ` ${t('orion.unitX')} · `);
+    back.append(svg(resIconSvg('lithium', 14)), spent > 0 ? fmt(spent) : `+${fmt(-spent)}`);
+    back.title = `${t('orion.lithiumNet')} ${sign(spent)} (${t('orion.paid')} ${fmt(tot.paid)} · ${t('orion.back')} ${fmt(tot.back)})`;
+    sub.append(back);
   }
-  const count = (n: number, word: string) => {
-    const x = h('span', 'opill');
-    x.append(h('b', '', n.toLocaleString(locale)), ` ${word}`);
-    return x;
-  };
-  strip.append(count(tot.collections, t('orion.collectionsN')), count(tot.waves, t('orion.wavesN')));
-  top.append(main, strip);
-
-  // Where the gain came from, in one bar: each resource and the ships, in their colours (MSU).
-  const none = { metal: 0, crystal: 0, deuterium: 0 };
-  const mix = { metal: msu({ ...none, metal: tot.res.metal }), crystal: msu({ ...none, crystal: tot.res.crystal }), deuterium: msu({ ...none, deuterium: tot.res.deuterium }), ships: tot.gotMsu };
-  const mixTotal = tot.gain + tot.gotMsu;
-  const bar = h('div', 'mix');
-  for (const k of ['metal', 'crystal', 'deuterium', 'ships'] as const) {
-    if (!mix[k]) continue;
-    const seg = h('i');
-    const pct = (mix[k] / mixTotal) * 100;
-    seg.style.width = `${pct}%`;
-    seg.style.background = MIX_COLORS[k];
-    seg.title = `${k === 'ships' ? t('orion.shipsGot') : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(pct)}%)`;
-    bar.append(seg);
-  }
-  const parts = h('div', 'oparts');
-  const RES = [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd']] as const;
-  const fleet = iconSvg('fleetValue', 15);
-  parts.append(
-    part(t('orion.rewardsK'), tot.gain, RES.filter(([k]) => tot.res[k]).map(([k, cls]) => chip(cls, resIconSvg(k, 14), fmt(tot.res[k]), '', t(`msg.res.${k}`)))),
-    part(t('orion.shipsGot'), tot.gotMsu, tot.gotN ? [chip('sh', fleet, fmt(tot.gotN), t('orion.shipsN'))] : []),
-    part(t('orion.costs'), tot.lostMsu + tot.fuelMsu, [
-      ...(tot.battles || tot.lostN ? [chip('lost', fleet, fmt(tot.lostMsu), `${fmt(tot.lostN)} ${t('orion.shipsN')} · ${tot.battles} ${t('orion.battlesN')}`, `${t('orion.lost')} (MSU)`)] : []),
-      ...(tot.fuel ? [chip('d', resIconSvg('deuterium', 14), fmt(tot.fuel), locale.startsWith('de') ? t('orion.fuel') : t('orion.fuel').toLowerCase(), `${t('orion.fuel')}: ${fmt(tot.fuelMsu)} MSU`)] : []),
-    ], true),
-  );
-  hero.append(top);
-  if (mixTotal) hero.append(bar);
-  hero.append(parts);
-  out.push(hero);
-
-  // One column per hour or day: rewards + ships received above the line, ships lost + fuel below.
+  const color = KIND_COLORS.orion;
+  const costs = `${t('orion.costs')}: ${ui.msuWord(-(tot.lostMsu + tot.fuelMsu))}`;
+  const made: Line[] = [
+    { name: t('orion.rewardsK'), value: tot.gain, color },
+    { name: t('orion.shipsGot'), value: tot.gotMsu, color, title: ui.shareOf(t('orion.shipsGot'), tot.gotMsu, tot.gain + tot.gotMsu), ...(tot.gotN ? { note: `${fmt(tot.gotN)} ${t('orion.shipsN')}` } : {}) },
+    ...(tot.battles || tot.lostN ? [{ name: t('orion.lost'), value: -tot.lostMsu, color, title: costs, note: `${fmt(tot.lostN)} ${t('orion.shipsN')} · ${ui.count(tot.battles)} ${t('orion.battlesN')}` }] : []),
+    ...(tot.fuel ? [{ name: t('orion.fuel'), value: -tot.fuelMsu, color, title: costs, note: `${fmt(tot.fuel)} ${t('msg.res.deuterium')}` }] : []),
+  ];
   const cols = starts.map((s, i) => {
     const x = orionTotals(inRange(events, s, endOf(s, i)), shipOf);
-    return { s, x, up: x.gain + x.gotMsu, down: x.lostMsu + x.fuelMsu };
+    return { start: s, up: ui.mixParts({ metal: x.res.metal, crystal: x.res.crystal * 1.5, deuterium: x.res.deuterium * 3, ships: x.gotMsu }, t('orion.shipsGot')), down: x.lostMsu + x.fuelMsu, net: balance(x), what: `${ui.count(x.collections)} ${t('orion.collectionsN')} · ${t('orion.rewardsK')} ${fmt(x.gain)}`, busy: x.gain + x.gotMsu + x.lostMsu + x.fuelMsu > 0 };
   });
-  const maxUp = Math.max(0, ...cols.map((x) => x.up));
-  const maxDown = Math.max(0, ...cols.map((x) => x.down));
-  const H = 165;
-  const upH = maxUp + maxDown ? Math.max(30, Math.round((H * maxUp) / (maxUp + maxDown))) : H;
-  const downH = Math.max(0, H - upH);
-  const card = h('div', 'card');
-  const head = h('div', 'card-head');
-  head.append(h('h3', '', t(single ? 'exp.byHour' : 'exp.byDay')));
-  if (state.focus !== null) {
-    const all = h('button', 'act ghost', t('exp.focusAll'));
-    all.addEventListener('click', () => {
-      state.focus = null;
-      c.redraw();
-    });
-    head.append(all);
-  }
-  const legend = h('div', 'olegend');
-  const key = (color: string, text: string) => {
-    const s = h('span');
-    const sw = h('i');
-    sw.style.background = color;
-    s.append(sw, text);
-    legend.append(s);
+  const pick = (start: number | null) => {
+    state.focus = start;
+    c.redraw();
   };
-  key(CHART_COLORS.up, t('orion.legendUp'));
-  key(CHART_COLORS.down, t('orion.legendDown'));
-  card.append(head, legend);
-  const chart = h('div', `och${cols.length > 14 ? ' dense' : ''}`);
-  chart.style.setProperty('--n', String(cols.length));
-  chart.style.setProperty('--up', `${upH}px`);
-  chart.style.setProperty('--down', `${downH}px`);
-  for (const col of cols) {
-    const b = h('button', `col${state.focus === col.s ? ' on' : ''}`);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(state.focus === col.s));
-    b.title = [label(col.s, false), `${t('orion.rewardsK')}: ${fmt(col.x.gain)} MSU`, `${t('orion.shipsGot')}: ${fmt(col.x.gotMsu)} MSU`, `${t('orion.lost')}: ${fmt(col.x.lostMsu)} MSU`, `${t('orion.fuel')}: ${fmt(col.x.fuel)} D`, `${t('orion.balance')}: ${sign(balance(col.x))} MSU`].join('\n');
-    const up = h('span', 'up');
-    const down = h('span', 'down');
-    if (col.up > 0) {
-      const i = h('i');
-      i.style.height = `${Math.max(2, Math.round((upH * col.up) / (maxUp || 1)))}px`;
-      up.append(i);
-    }
-    if (col.down > 0) {
-      const i = h('i');
-      i.style.height = `${Math.max(2, Math.round((downH * col.down) / (maxDown || 1)))}px`;
-      down.append(i);
-    }
-    b.append(h('span', 'tot', cols.length <= 14 && (col.up || col.down) ? sign(balance(col.x)) : ''), up, down, h('span', 'lbl', label(col.s, true)));
-    b.addEventListener('click', () => {
-      state.focus = state.focus === col.s ? null : col.s;
-      c.redraw();
-    });
-    chart.append(b);
-  }
-  card.append(chart);
-  out.push(card);
+  const side = [
+    ui.hero({ kind: 'orion', value: net, res: Object.fromEntries(RES3.map((k) => [k, tot.res[k]])) as Record<(typeof RES3)[number], number>, ships: tot.gotMsu, sub, title: t('orion.balanceHint') }),
+    ui.lines(made),
+    ...ui.timeline(cols, state.focus, pick, t('orion.costs')),
+  ];
+  const main: HTMLElement[] = [];
 
   // Which types pay: per type of anomaly, what the period's redemptions returned per lithium (the scanner's
   // estimate, checked), how many, and the balance; the best first.
@@ -403,12 +246,6 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     const rate = (x: OrionTotals) => (x.gain + x.gotMsu) / (x.paid - x.back);
     types.sort((a, b) => rate(b.x) - rate(a.x));
     const top = rate(types[0]!.x) || 1;
-    const card = h('div', 'card');
-    const head = h('div', 'card-head');
-    const title = h('h3', '', t('orion.byType'));
-    title.title = t('orion.byTypeHint');
-    head.append(title);
-    card.append(head);
     const list = h('div', 'otypes');
     for (const r of types) {
       const n = balance(r.x);
@@ -421,39 +258,29 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
       bar.title = `${t('orion.unitX')}: ×${times(r.x, locale)}`;
       list.append(h('span', 'on', r.name), h('span', 'oc', `${r.x.collections} ${t('orion.collectionsN')}`), bar, h('span', `ov${n < 0 ? ' neg' : ''}`, `${sign(n)} MSU`));
     }
-    card.append(list);
-    out.push(card);
+    const box = ui.section(`${t('orion.byType')}${suffix}`, [list]);
+    box.querySelector('h3')!.title = t('orion.byTypeHint');
+    main.push(box);
   }
 
   // Ships received and lost, other rewards.
   const got = Object.entries(tot.got);
   const lost = Object.entries(tot.lost);
-  if (got.length || lost.length || tot.other.length) {
-    const two = h('div', 'two');
-    const a = h('div', 'card');
-    a.append(h('h3', '', t('orion.shipsGot')));
-    a.append(got.length ? c.shipGrid(got, false) : h('p', 'empty', t('exp.noneHere')));
-    if (tot.other.length) a.append(h('p', 'oother', `${t('orion.other')}: ${otherSummary(tot.other, locale)}`));
-    const b = h('div', 'card');
-    b.append(h('h3', '', t('orion.lost')));
-    b.append(lost.length ? c.shipGrid(lost, true) : h('p', 'empty', t('exp.noneHere')));
-    two.append(a, b);
-    out.push(two);
-  }
+  main.push(ui.section(`${t('orion.shipsGot')}${suffix}`, [got.length ? ui.shipGrid(got, false) : h('p', 'none', t('exp.noneHere')), ...(tot.other.length ? [h('p', 'oother', `${t('orion.other')}: ${otherSummary(tot.other, locale)}`)] : [])]));
+  if (lost.length) main.push(ui.section(`${t('orion.lost')}${suffix}`, [ui.shipGrid(lost, true)]));
 
   // The anomalies that appeared in the period (or column), with that period's own figures.
-  const all = anomalies(archive, now);
   const q = state.q.toLowerCase();
   type Row = Entry & { date: number; x: OrionTotals };
   const rows: Row[] = all
-    .filter((e) => { const at = e.spawnedAt || e.firstSeen || 0; return at >= from && at < to; })
+    .filter(inPeriod)
     .map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) }))
     .filter((r) => (!q || `${r.name} ${r.coords}`.toLowerCase().includes(q)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
   // MSU per lithium of each anomaly, its tag coloured by its share of the period's best (as on the Orion page).
   const yieldOf = (r: Row) => (r.x.paid - r.x.back > 0 ? (r.x.gain + r.x.gotMsu) / (r.x.paid - r.x.back) : null);
   // The best of the whole period, not of the rows the filters leave: a tag keeps its colour whatever is filtered.
   const periodYield = (e: Entry) => { const x = orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf); return x.paid - x.back > 0 ? (x.gain + x.gotMsu) / (x.paid - x.back) : 0; };
-  const best = Math.max(0, ...all.filter((e) => { const at = e.spawnedAt || e.firstSeen || 0; return at >= from && at < to; }).map(periodYield));
+  const best = Math.max(0, ...all.filter(inPeriod).map(periodYield));
   const yieldTag = (r: Row) => {
     const y = yieldOf(r);
     if (y === null || !best) return '';
@@ -495,8 +322,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     return state.desc ? -d : d;
   });
 
-  const tcard = h('div', 'card');
-  tcard.append(h('h3', '', `${t('orion.anomalies')} · ${rows.length}`));
+  const tcard = ui.section(`${t('orion.anomalies')} · ${rows.length}${suffix}`, []);
   const filters = h('div', 'ofilters');
   const search = h('input');
   search.type = 'search';
@@ -547,7 +373,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
   sortBy.append(sortSel);
   filters.append(sortBy, h('span', '', t('orion.rowsHint')));
   tcard.append(filters);
-  if (!rows.length) tcard.append(h('p', 'empty', t('orion.noneInPeriod')));
+  if (!rows.length) tcard.append(h('p', 'none', t('orion.noneInPeriod')));
   else {
     // Two clicks, no browser dialog: the first arms the ×.
     const delButton = (r: Row) => {
@@ -649,8 +475,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
     }
     tcard.append(scroll, list);
   }
-  out.push(tcard);
-  return out;
+  return { side, main, wide: [tcard] };
 }
 
 /** One line per day, the same figures as the strip: lithium, rewards, ships, fuel, balance. */

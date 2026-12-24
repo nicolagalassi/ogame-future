@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.40.4
+// @version      1.41.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -356,8 +356,8 @@
   function isoDurationMs(value) {
     const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(value.trim());
     if (!m) return null;
-    const [w = 0, d = 0, h5 = 0, min = 0, s = 0] = m.slice(1).map((x) => Number(x ?? 0));
-    return ((((w * 7 + d) * 24 + h5) * 60 + min) * 60 + s) * 1e3;
+    const [w = 0, d = 0, h4 = 0, min = 0, s = 0] = m.slice(1).map((x) => Number(x ?? 0));
+    return ((((w * 7 + d) * 24 + h4) * 60 + min) * 60 + s) * 1e3;
   }
   var LAB = 31;
   var IRN = 123;
@@ -617,7 +617,7 @@
       if (e.kind === "raid" || dayStart(e.at) !== day) continue;
       lists[new Date(e.at).getHours()].push(e);
     }
-    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: periodStats(list) }));
+    return lists.map((list, h4) => ({ start: new Date(day).setHours(h4, 0, 0, 0), stats: periodStats(list) }));
   }
   function daySeries(entries, last2, n) {
     const starts = [];
@@ -633,7 +633,7 @@
   function raidHours(entries, day) {
     const lists = Array.from({ length: 24 }, () => []);
     for (const e of entries) if (e.kind === "raid" && dayStart(e.at) === day) lists[new Date(e.at).getHours()].push(e);
-    return lists.map((list, h5) => ({ start: new Date(day).setHours(h5, 0, 0, 0), stats: raidStats(list) }));
+    return lists.map((list, h4) => ({ start: new Date(day).setHours(h4, 0, 0, 0), stats: raidStats(list) }));
   }
   function raidDays(entries, last2, n) {
     const starts = [];
@@ -1211,7 +1211,7 @@
           failed = `HTTP ${r.status}`;
           continue;
         }
-        out = !out ? one : { hours: out.hours.map((h5, i) => ({ active: h5.active + one.hours[i].active, seen: h5.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
+        out = !out ? one : { hours: out.hours.map((h4, i) => ({ active: h4.active + one.hours[i].active, seen: h4.seen + one.hours[i].seen })), days: Math.max(out.days, one.days), lastAt: Math.max(out.lastAt, one.lastAt) };
       }
       return { hours: out, message: out ? "" : failed };
     } catch {
@@ -1927,12 +1927,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       doc.body.append(tip);
       const box = at.getBoundingClientRect();
       const w = tip.offsetWidth * k;
-      const h5 = tip.offsetHeight * k;
+      const h4 = tip.offsetHeight * k;
       const gap = 6 / s;
-      const below = box.bottom + gap + h5 <= area.top + area.height - margin;
+      const below = box.bottom + gap + h4 <= area.top + area.height - margin;
       const left = Math.max(area.left + margin, Math.min(box.left + box.width / 2 - w / 2, area.left + area.width - w - margin));
       tip.style.left = `${left}px`;
-      tip.style.top = `${below ? box.bottom + gap : Math.max(area.top + margin, box.top - gap - h5)}px`;
+      tip.style.top = `${below ? box.bottom + gap : Math.max(area.top + margin, box.top - gap - h4)}px`;
       const still = view2.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const from = still ? `scale(${k})` : `translateY(${(below ? -4 : 4) / s}px) scale(${k})`;
       tip.animate?.([{ opacity: 0, transform: from }, { opacity: 1, transform: `scale(${k})` }], { duration: 140, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
@@ -2138,7 +2138,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function dueList(records2, now) {
     return records2.map((r) => ({ h: Math.max(0, (r.endAt - now) / HOUR), net: (r.cost || 0) - (r.lithium || 0), record: r })).sort((a, b) => a.h - b.h);
   }
-  function poolAt(l, due, h5) {
+  function poolAt(l, due, h4) {
     let pool = l.now;
     let t = 0;
     const run = (to) => {
@@ -2147,17 +2147,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       t = Math.max(t, to);
     };
     for (const d of due) {
-      if (d.h > h5) break;
+      if (d.h > h4) break;
       run(d.h);
       pool -= d.net;
     }
-    run(h5);
+    run(h4);
     return pool;
   }
   function launchPlan(card, hours, waves, l, records2, ownCoords, now) {
     if (!(hours > 0) || !(waves > 0) || !card.cost) return null;
     const due = dueList(records2.filter((r) => r.coords !== ownCoords), now);
-    const freeAt = (h5) => Math.min(poolAt(l, due, h5), ...due.filter((d) => d.h > h5).map((d) => poolAt(l, due, d.h) + card.lithium));
+    const freeAt = (h4) => Math.min(poolAt(l, due, h4), ...due.filter((d) => d.h > h4).map((d) => poolAt(l, due, d.h) + card.lithium));
     const free = freeAt(hours);
     const covered = Math.max(0, Math.min(waves, Math.floor(free / (card.cost / waves))));
     let wait = 0;
@@ -2884,9 +2884,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (value === void 0 || value === null) return DELETED;
     const known = memo && typeof value === "object" ? memo.get(value) : void 0;
     if (known) return known;
-    const h5 = hashText(JSON.stringify(value));
-    if (memo && typeof value === "object") memo.set(value, h5);
-    return h5;
+    const h4 = hashText(JSON.stringify(value));
+    if (memo && typeof value === "object") memo.set(value, h4);
+    return h4;
   }
   async function ownCopy(value, pause) {
     if (!value || typeof value !== "object") return value;
@@ -3372,7 +3372,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       const keys = await vaultKeys(state.code);
       let readOnly = state.joining;
-      for (let round = 1; ; round++) {
+      for (let round2 = 1; ; round2++) {
         const r = await syncRound(d, keys, s, reason, readOnly, deadline);
         total2.sent += r.sent;
         total2.got += r.got;
@@ -3384,7 +3384,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error: void 0 });
           return { ok: true, sent: 0, got: 0 };
         }
-        if (round >= ROUNDS || d.background || !(readOnly || r.again)) break;
+        if (round2 >= ROUNDS || d.background || !(readOnly || r.again)) break;
         readOnly = false;
       }
       const took = Math.round(performance.now() - t0);
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.41.0",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "Il Diario è tutto nuovo: ogni scheda ha la stessa forma, il risultato a sinistra e i dettagli a destra, e la finestra non cambia più altezza.",
+          en: "The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.",
+          fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
+          de: "Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe."
+        }]
+      ]
+    },
+    {
       version: "1.40.4",
       date: "2026-12-24",
       items: [
@@ -3996,16 +4008,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           de: "Größeres Planetenmenü für bessere Lesbarkeit: zwei weitere Größen, hoher Kontrast und eine ausblendbare Plan-Spalte."
         }]
       ]
-    },
-    {
-      version: "1.36.5",
-      date: "2026-12-24",
-      items: [["fix", {
-        it: "Menu dei pianeti: sul telefono il tocco apre solo il pianeta, i dettagli di flotte e trasferimenti si aprono e si chiudono con un tocco, niente più cifre tagliate né «+-».",
-        en: "Planet menu: on a phone a tap only opens the planet, the details of fleets and relocations open and close with a tap, no more cut figures or «+-».",
-        fr: "Menu des planètes : sur téléphone, toucher n'ouvre que la planète, les détails des flottes et déplacements s'ouvrent et se ferment au toucher, plus de chiffres coupés ni de « +- ».",
-        de: "Planetenmenü: Am Handy öffnet ein Tippen nur den Planeten, Details zu Flotten und Umsiedlungen gehen per Tippen auf und zu, keine abgeschnittenen Zahlen und kein «+-» mehr."
-      }]]
     }
   ];
   function newerVersion(a, b) {
@@ -4073,27 +4075,27 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function svgOnce(doc, key2, build) {
     let known = parsed.get(doc);
     if (!known) parsed.set(doc, known = /* @__PURE__ */ new Map());
-    let svg2 = known.get(key2);
-    if (!svg2) known.set(key2, svg2 = build());
-    return svg2.cloneNode(true);
+    let svg3 = known.get(key2);
+    if (!svg3) known.set(key2, svg3 = build());
+    return svg3.cloneNode(true);
   }
   function icon(doc, name, size = 14, cls = "fut-ico") {
     return svgOnce(doc, `${name} ${size} ${cls}`, () => drawIcon(doc, name, size, cls));
   }
   function drawIcon(doc, name, size, cls) {
-    const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg2.setAttribute("viewBox", "0 0 24 24");
-    svg2.setAttribute("width", String(size));
-    svg2.setAttribute("height", String(size));
-    svg2.setAttribute("fill", "none");
-    svg2.setAttribute("stroke", "currentColor");
-    svg2.setAttribute("stroke-width", "2.2");
-    svg2.setAttribute("stroke-linecap", "round");
-    svg2.setAttribute("stroke-linejoin", "round");
-    svg2.setAttribute("aria-hidden", "true");
-    svg2.setAttribute("class", cls);
-    svg2.innerHTML = PATHS[name];
-    return svg2;
+    const svg3 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg3.setAttribute("viewBox", "0 0 24 24");
+    svg3.setAttribute("width", String(size));
+    svg3.setAttribute("height", String(size));
+    svg3.setAttribute("fill", "none");
+    svg3.setAttribute("stroke", "currentColor");
+    svg3.setAttribute("stroke-width", "2.2");
+    svg3.setAttribute("stroke-linecap", "round");
+    svg3.setAttribute("stroke-linejoin", "round");
+    svg3.setAttribute("aria-hidden", "true");
+    svg3.setAttribute("class", cls);
+    svg3.innerHTML = PATHS[name];
+    return svg3;
   }
 
   // src/core/dom.ts
@@ -4206,7 +4208,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       const zoomed = !!vv && vv.scale < ZOOMED_OUT;
       if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
       const r = target?.getBoundingClientRect();
-      const box = (v, l, t, w, h5) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h5)}px` });
+      const box = (v, l, t, w, h4) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h4)}px` });
       if (!r) {
         box(v0, 0, 0, vw, vh);
         for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
@@ -4215,14 +4217,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         const x = r.left - PAD;
         const y = r.top - PAD;
         const w = r.width + PAD * 2;
-        const h5 = r.height + PAD * 2;
+        const h4 = r.height + PAD * 2;
         box(v0, 0, 0, vw, y);
-        box(v1, 0, y + h5, vw, vh - y - h5);
-        box(v2, 0, y, x, h5);
-        box(v3, x + w, y, vw - x - w, h5);
+        box(v1, 0, y + h4, vw, vh - y - h4);
+        box(v2, 0, y, x, h4);
+        box(v3, x + w, y, vw - x - w, h4);
         ring2.style.display = shield.style.display = "";
-        box(ring2, x, y, w, h5);
-        box(shield, x, y, w, h5);
+        box(ring2, x, y, w, h4);
+        box(shield, x, y, w, h4);
       }
       card.removeAttribute("style");
       if (zoomed && vv) {
@@ -4425,9 +4427,9 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     img.src = `data:image/png;base64,${logo_mark_default}`;
     img.alt = "";
     const titles = el4("div");
-    const h5 = el4("h3", "", t("welcome.title"));
-    h5.id = "fut-welcome-title";
-    titles.append(h5, el4("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+    const h4 = el4("h3", "", t("welcome.title"));
+    h4.id = "fut-welcome-title";
+    titles.append(h4, el4("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
     head2.append(img, titles);
     const list = el4("ul");
     for (const [key2, glyph2] of FEATURES) {
@@ -5137,7 +5139,25 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.combat.raided": ["Raided", "Razziati", "Pillé", "Geplündert"],
     "msg.combat.losses": ["Losses", "Perdite", "Pertes", "Verluste"],
     "msg.combat.debris": ["Debris", "Detriti", "Débris", "Trümmer"],
-    "exp.title": ["Expedition journal", "Diario spedizioni", "Journal des expéditions", "Expeditionstagebuch"],
+    "exp.loot": ["Loot", "Bottino", "Butin", "Beute"],
+    "exp.debris": ["Debris", "Detriti", "Débris", "Trümmer"],
+    "exp.raidUnits": ["Ships and defences lost", "Navi e difese perse", "Vaisseaux et défenses perdus", "Verlorene Schiffe und Verteidigung"],
+    "exp.allAtHour": ["All at {when}", "Tutto alle {when}", "Tout à {when}", "Alles um {when}"],
+    "exp.allOnDay": ["All on {when}", "Tutto {when}", "Tout le {when}", "Alles am {when}"],
+    "exp.bySource": ["What each source brought", "Cosa ha portato ogni fonte", "Ce que chaque source a rapporté", "Was jede Quelle gebracht hat"],
+    "exp.dayOne": ["day", "giorno", "jour", "Tag"],
+    "exp.dayMany": ["days", "giorni", "jours", "Tage"],
+    "exp.artefactsWord": ["artefacts", "artefatti", 0, "Artefakte"],
+    "exp.discCount": ["missions", "missioni", 0, "Missionen"],
+    "exp.discAvg": ["per mission", "a missione", "par mission", "pro Mission"],
+    "exp.showAll": ["See everything", "Vedi tutto", "Tout voir", "Alles ansehen"],
+    "exp.emptyDiscovery": [
+      "No discovery missions yet: open their reports in the inbox, and they land here.",
+      "Ancora nessuna missione artefatti: apri i loro rapporti nella posta, ed entrano qui.",
+      "Aucune mission d'exploration : ouvrez leurs rapports dans la messagerie, ils arrivent ici.",
+      "Noch keine Erkundungsmissionen: Öffne ihre Berichte im Postfach, dann landen sie hier."
+    ],
+    "exp.title": ["Journal", "Diario", 0, "Tagebuch"],
     "exp.period.today": ["Today", "Oggi", "Aujourd'hui", "Heute"],
     "exp.period.yesterday": ["Yesterday", "Ieri", "Hier", "Gestern"],
     "exp.period.week": ["7 days", "7 giorni", "7 jours", "7 Tage"],
@@ -5152,7 +5172,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.emptyPeriod": ["Nothing in this period.", "Niente in questo periodo.", "Rien sur cette période.", "Nichts in diesem Zeitraum."],
     "exp.shipsFound": ["Ships found", "Navi trovate", "Vaisseaux trouvés", "Gefundene Schiffe"],
     "exp.lost": ["Ships lost", "Navi perse", "Vaisseaux perdus", "Verlorene Schiffe"],
-    "exp.net": ["Total (resources + fleet)", "Totale (risorse + flotta)", "Total (ressources + flotte)", "Gesamt (Ressourcen + Flotte)"],
     "exp.lfXp": ["LF experience", "Esperienza FV", "Expérience FV", "LF-Erfahrung"],
     "exp.outcomes": ["Outcomes", "Esiti", "Résultats", "Ergebnisse"],
     "exp.deep": ["In depth", "Approfondimenti", "En détail", "Im Detail"],
@@ -5173,7 +5192,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.byDay": ["Day by day", "Giorno per giorno", "Jour par jour", "Tag für Tag"],
     "exp.day": ["Day", "Giorno", "Jour", "Tag"],
     "exp.countShort": ["No.", "N.", "Nb", "Anz."],
-    "exp.dmShort": ["DM", "MO", "AM", 0],
     "exp.shipsShort": ["Ships (MSU)", "Navi (MSU)", "Vaisseaux (MSU)", "Schiffe (MSU)"],
     "exp.export": ["Export", "Esporta", "Exporter", "Exportieren"],
     "exp.exportHint": ["Download the journal as a JSON file (backup)", "Scarica il diario in un file JSON (backup)", "Télécharger le journal en JSON (sauvegarde)", "Tagebuch als JSON-Datei herunterladen (Backup)"],
@@ -5714,17 +5732,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.raidLost": ["Units lost", "Unità perse", "Unités perdues", "Verlorene Einheiten"],
     "exp.raidSufferedNote": ["attacks: {n}", "attacchi: {n}", "attaques : {n}", "Angriffe: {n}"],
     "exp.raidSuffered": ["Raids suffered", "Raid subiti", "Raids subis", "Erlittene Raids"],
-    "exp.raidNet": ["Raid net", "Netto raid", "Net raids", "Raids netto"],
     "exp.kind.expedition": ["Expeditions", "Spedizioni", "Expéditions", "Expeditionen"],
-    "exp.kind.discovery": ["Discovery missions", "Missioni artefatti", "Missions d'exploration", "Erkundungsmissionen"],
+    "exp.kind.discovery": ["Artefacts", "Artefatti", 0, "Artefakte"],
     "exp.kind.raid": ["Raids", "Raid", 0, 0],
     "exp.kind.total": ["Total", "Totale", 0, "Gesamt"],
-    "exp.totalNet": ["Net of everything", "Netto di tutto", "Net de tout", "Netto von allem"],
     "exp.totalOrion": ["Orion", 0, 0, 0],
     "exp.total": ["Total", "Totale", 0, "Gesamt"],
     "exp.totalMsu": ["Total MSU", "Totale MSU", 0, "Gesamt MSU"],
     "exp.artefacts": ["Artefacts", "Artefatti", 0, "Artefakte"],
-    "exp.artefactsAvg": ["Artefacts per mission", "Artefatti a missione", "Artefacts par mission", "Artefakte pro Mission"],
     "fleet.jumpgateKept": ["{count} ships stay here", "Restano qui {count} navi", "{count} vaisseaux restent ici", "{count} Schiffe bleiben hier"],
     "fleet.jumpgateOff": [
       "Jump gate reserve off: every ship can jump",
@@ -6382,7 +6397,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.say.alien": ["a fight with aliens", "scontro con gli alieni", "combat contre des aliens", "Kampf mit Aliens"],
     "msg.say.blackhole": ["the fleet was lost in a black hole", "la flotta è finita in un buco nero", "la flotte a disparu dans un trou noir", "die Flotte ging in einem Schwarzen Loch verloren"],
     "exp.heroCount": ["expeditions", "spedizioni", "expéditions", "Expeditionen"],
-    "exp.heroAvg": ["per expedition", "a spedizione", "par expédition", "pro Expedition"],
+    "exp.heroAvg": ["each", "l'una", "chacune", "pro Flug"],
     "exp.byHour": ["Hour by hour", "Ora per ora", "Heure par heure", "Stunde für Stunde"],
     "exp.focusAll": ["Whole period", "Tutto il periodo", "Toute la période", "Ganzer Zeitraum"],
     "exp.noneHere": ["Nothing here.", "Niente qui.", "Rien ici.", "Nichts hier."],
@@ -6442,10 +6457,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "exp.heroRes": ["Resources", "Risorse", "Ressources", "Ressourcen"],
     "exp.heroFleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
-    "exp.heroFound": ["found", "trovate", "trouvés", "gefunden"],
-    "exp.heroLostShort": ["lost", "perse", "perdus", "verloren"],
     "exp.heroDebris": ["of which debris at 16", "di cui detriti pos. 16", "dont débris en 16", "davon Trümmer auf 16"],
-    "exp.kind.orion": ["Orion anomalies", "Anomalie Orion", "Anomalies Orion", "Orion-Anomalien"],
+    "exp.kind.orion": ["Orion", 0, 0, 0],
     "orion.redeemHours": ["redeeming = {h} of production", "riscatto = {h} di produzione", "rachat = {h} de production", "Einlösen = {h} Produktion"],
     "orion.rewards": ["rewards {v} MSU", "ricompense {v} MSU", "récompenses {v} MSU", "Belohnungen {v} MSU"],
     "orion.freeWord": ["free", "gratis", "gratuit", "gratis"],
@@ -6531,8 +6544,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Ce que chaque type d'anomalie a rapporté par lithium dépensé, d'après les rachats de la période : à comparer avec l'estimation du scanner.",
       "Was jeder Anomalietyp pro ausgegebenem Lithium eingebracht hat, aus den Einlösungen des Zeitraums: zum Vergleich mit der Schätzung des Scanners."
     ],
-    "orion.legendUp": ["Rewards + ships received (MSU)", "Ricompense + navi ricevute (MSU)", "Récompenses + vaisseaux reçus (MSU)", "Belohnungen + erhaltene Schiffe (MSU)"],
-    "orion.legendDown": ["Costs: ships lost + fuel (MSU)", "Costi: navi perse + carburante (MSU)", "Coûts : vaisseaux perdus + carburant (MSU)", "Kosten: verlorene Schiffe + Treibstoff (MSU)"],
     "orion.other": ["Other", "Altro", "Autre", "Sonstiges"],
     "orion.anomalies": ["Anomalies appeared", "Anomalie apparse", "Anomalies apparues", "Erschienene Anomalien"],
     "orion.search": ["Search name or coordinates…", "Cerca nome o coordinate…", "Chercher nom ou coordonnées…", "Name oder Koordinaten suchen…"],
@@ -7172,7 +7183,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Terminé|Ensuite : cible du fleetsave (touchez Fleetsave), vaisseau principal, puis essaie Expédition.\nLe ? à côté de chaque zone la réexplique.",
       "Fertig|Nächste Schritte: Fleetsave-Ziel (Fleetsave antippen), Hauptschiff, dann Expedition ausprobieren.\nDas ? neben jedem Bereich erklärt ihn erneut."
     ],
-    "exp.raidDebris": ["of which debris", "di cui detriti", "dont débris", "davon Trümmer"],
     "exp.raidHeroCount": ["raids", "raid", 0, "Raids"],
     "exp.raidAvg": ["per raid", "a raid", "par raid", "pro Raid"],
     "exp.raidTargets": ["Best targets", "Bersagli migliori", "Meilleures cibles", "Beste Ziele"],
@@ -9286,15 +9296,15 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     return svgOnce(doc, `mark ${flag} ${size}`, () => drawMark(doc, flag, size));
   }
   function drawMark(doc, flag, size) {
-    const svg2 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg2.setAttribute("viewBox", "0 0 24 24");
-    svg2.setAttribute("width", String(size));
-    svg2.setAttribute("height", String(size));
-    svg2.setAttribute("fill", "currentColor");
-    svg2.setAttribute("aria-hidden", "true");
-    svg2.setAttribute("class", "fut-ico fut-mk-ico");
-    svg2.innerHTML = MARK_PATHS[flag];
-    return svg2;
+    const svg3 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg3.setAttribute("viewBox", "0 0 24 24");
+    svg3.setAttribute("width", String(size));
+    svg3.setAttribute("height", String(size));
+    svg3.setAttribute("fill", "currentColor");
+    svg3.setAttribute("aria-hidden", "true");
+    svg3.setAttribute("class", "fut-ico fut-mk-ico");
+    svg3.innerHTML = MARK_PATHS[flag];
+    return svg3;
   }
   var POP_ID = "fut-mk-pop";
   var MARKS_CSS = `
@@ -9355,7 +9365,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
   var all = (root, sel) => [...root.querySelectorAll(sel)];
   function everyRoot(doc) {
-    return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h5) => h5.shadowRoot).filter((r) => !!r)];
+    return [doc, ...[...doc.querySelectorAll('[id^="fut-"]')].map((h4) => h4.shadowRoot).filter((r) => !!r)];
   }
   function flagButton(o, id, name, marks = readMarks(o.store)) {
     const { doc, store, t } = o;
@@ -9861,12 +9871,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const box = anchor.getBoundingClientRect();
       const view2 = doc.defaultView;
       const w = card.offsetWidth;
-      const h5 = card.offsetHeight;
+      const h4 = card.offsetHeight;
       const vw = view2?.innerWidth ?? 1200;
       const vh = view2?.innerHeight ?? 800;
       const left = box.right + 10 + w <= vw - 8 ? box.right + 10 : Math.max(8, box.left - 10 - w);
       card.style.left = `${left}px`;
-      card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h5 - 8))}px`;
+      card.style.top = `${Math.max(8, Math.min(box.top - 8, vh - h4 - 8))}px`;
     };
     place3();
     let data = null;
@@ -10231,9 +10241,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       span.innerHTML = iconSvg(def.glyph.fleet, size);
       return span;
     }
-    const svg2 = icon(doc, def.glyph.core, size, "fut-tb-glyph");
-    if (def.glyph.turn) svg2.style.transform = `rotate(${def.glyph.turn}deg)`;
-    return svg2;
+    const svg3 = icon(doc, def.glyph.core, size, "fut-tb-glyph");
+    if (def.glyph.turn) svg3.style.transform = `rotate(${def.glyph.turn}deg)`;
+    return svg3;
   }
   var TOUCH_ID = "fut-touchbar";
   var placed = null;
@@ -11150,19 +11160,19 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function galaxyDrawn() {
     loadingSince = 0;
     if (last) {
-      const round = readRound(last.store);
-      const seen3 = round.on ? arrive(round, shownSystem(last.doc)) : round;
-      if (seen3 !== round) last.store.set(ROUND_KEY, seen3);
+      const round2 = readRound(last.store);
+      const seen3 = round2.on ? arrive(round2, shownSystem(last.doc)) : round2;
+      if (seen3 !== round2) last.store.set(ROUND_KEY, seen3);
     }
     refreshSide();
   }
   function nextInSide(doc, now = Date.now()) {
     if (loadingSince && now - loadingSince < LOAD_WAIT2) return true;
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
-    const round = last ? readRound(last.store) : null;
-    if (root && last && round?.on) {
+    const round2 = last ? readRound(last.store) : null;
+    if (root && last && round2?.on) {
       const here = shownSystem(doc);
-      let now2 = arrive(round, here);
+      let now2 = arrive(round2, here);
       let { next } = roundOf(last, now2).plan;
       if (!next) {
         now2 = beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now);
@@ -11227,8 +11237,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     x.addEventListener("click", () => closeSide(doc, store));
     head2.append(x);
     side.append(head2);
-    const round = readRound(store);
-    if (view2.player !== null && round.on) side.append(roundBar(o, round.tab, round));
+    const round2 = readRound(store);
+    if (view2.player !== null && round2.on) side.append(roundBar(o, round2.tab, round2));
     const scroll = el(doc, "div", "scroll");
     let under = [];
     if (view2.player !== null) under = playerSheet(o, side, scroll, title, view2.player, marks, positions, picker, here);
@@ -11290,15 +11300,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   var isAway = (names) => names.includes("vacation") || names.includes("banned");
   var listedPlayers = (o) => uni ?? o.store.get(UNIVERSE_PLAYERS_KEY, null);
-  function roundOf(o, round, list = listOf(o, round.tab)) {
+  function roundOf(o, round2, list = listOf(o, round2.tab)) {
     const byId = new Map(list.map((p) => [p.id, p]));
     const statuses = o.store.get(PLAYER_STATUS_KEY, {});
     const known = listedPlayers(o);
-    return { list, plan: planRound(round, list.map((p) => p.id), (id) => byId.get(id)?.planets ?? [], (id) => isAway(statusOf(id, statuses, known).names)) };
+    return { list, plan: planRound(round2, list.map((p) => p.id), (id) => byId.get(id)?.planets ?? [], (id) => isAway(statusOf(id, statuses, known).names)) };
   }
-  function roundBar(o, tab2, round, listed) {
+  function roundBar(o, tab2, round2, listed) {
     const { doc, store, t } = o;
-    const on = round.on && round.tab === tab2;
+    const on = round2.on && round2.tab === tab2;
     const save = (next) => {
       store.set(ROUND_KEY, next);
       openSide(o, {});
@@ -11312,8 +11322,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     sw.setAttribute("role", "switch");
     sw.checked = on;
     sw.addEventListener("change", () => {
-      if (!sw.checked) return save({ ...round, on: false });
-      const begun = beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now());
+      if (!sw.checked) return save({ ...round2, on: false });
+      const begun = beginRound(round2, tab2, listOf(o, tab2).map((p) => p.id), Date.now());
       const first2 = roundOf(o, begun).plan.next;
       save(first2 && first2.system === shownSystem(doc) ? visit(begun, first2) : begun);
     });
@@ -11322,7 +11332,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     line.append(label);
     box.append(line);
     if (!on) return box;
-    const { plan: plan2, list } = roundOf(o, round, listed);
+    const { plan: plan2, list } = roundOf(o, round2, listed);
     const nameOf = (id) => list.find((p) => p.id === id)?.name || `#${id}`;
     const count3 = el(doc, "span", "count");
     count3.append(el(doc, "b", "", String(plan2.done)), doc.createTextNode(` / ${plan2.stops.length}`));
@@ -11341,7 +11351,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const where = el(doc, "div", "where2");
     const text = el(doc, "span");
     const here = shownSystem(doc);
-    const now = stopAt(round, plan2.stops, here);
+    const now = stopAt(round2, plan2.stops, here);
     const stop = (key2, s) => text.append(doc.createTextNode(`${text.childNodes.length ? " · " : ""}${t(key2)} `), el(doc, "b", "", nameOf(s.player)), doc.createTextNode(` ${s.system}`));
     if (now) stop("round.now", now);
     if (plan2.next && plan2.next.player === now?.player) text.append(doc.createTextNode(` · ${t("round.then")} `), el(doc, "b", "", plan2.next.system));
@@ -11361,8 +11371,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const away = el(doc, "label");
     const check = el(doc, "input");
     check.type = "checkbox";
-    check.checked = round.skipAway;
-    check.addEventListener("change", () => save({ ...round, skipAway: check.checked }));
+    check.checked = round2.skipAway;
+    check.addEventListener("change", () => save({ ...round2, skipAway: check.checked }));
     away.append(el(doc, "span", "", t("round.skipAway")), check);
     opts.append(away);
     if (plan2.away) opts.append(el(doc, "p", "", t("round.away", { n: plan2.away })));
@@ -11425,9 +11435,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       scroll.append(el(doc, "p", "empty", t(view2.flagTab === "recent" ? "marks.noRecent" : "marks.noPlayers")));
       return;
     }
-    const round = readRound(o.store);
-    side.append(roundBar(o, view2.flagTab, round, list));
-    const at = round.on && round.tab === view2.flagTab ? stopAt(round, roundOf(o, round, list).plan.stops, here)?.player : void 0;
+    const round2 = readRound(o.store);
+    side.append(roundBar(o, view2.flagTab, round2, list));
+    const at = round2.on && round2.tab === view2.flagTab ? stopAt(round2, roundOf(o, round2, list).plan.stops, here)?.player : void 0;
     if (view2.flagTab !== "recent") {
       const bar = el(doc, "div", "sort");
       bar.setAttribute("role", "group");
@@ -12710,46 +12720,234 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     return changed;
   }
 
+  // src/modules/messages/journal-parts.ts
+  var RES32 = ["metal", "crystal", "deuterium"];
+  var PICS = {
+    expedition: '<path d="M22 44c-7 1-10 6-10 13 7 0 12-3 13-9z" fill="var(--hi)"/><path d="M20 32l-11 6 3-13 11-4zM32 44l-6 11 13-3 4-11z" fill="var(--lo)"/><path d="M18 34C22 18 36 7 57 7c0 21-11 35-27 39z" fill="var(--sp)"/><circle cx="40" cy="24" r="8" fill="var(--ink)"/><circle cx="37.5" cy="23" r="1.7" fill="var(--hi)"/><circle cx="43" cy="23" r="1.7" fill="var(--hi)"/><path d="M38 27c1.5 1.3 3 1.3 4.5 0" stroke="var(--hi)" stroke-width="1.5" fill="none" stroke-linecap="round"/>',
+    raid: '<path d="M32 6c14 0 23 9 23 22 0 8-4 13-9 16v9a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4v-9c-5-3-9-8-9-16C9 15 18 6 32 6z" fill="var(--sp)"/><path d="M9 24c14-5 32-5 46 0l-1-6C50 10 42 6 32 6S14 10 10 18z" fill="var(--lo)"/><path d="M15 29h15v5a7.5 7.5 0 0 1-15 0z" fill="var(--ink)"/><circle cx="42" cy="33" r="5" fill="var(--ink)"/><circle cx="43.5" cy="31.5" r="1.6" fill="var(--hi)"/><path d="M26 57v-7M32 57v-7M38 57v-7" stroke="var(--ink)" stroke-width="3"/>',
+    orion: '<circle cx="32" cy="32" r="19" fill="var(--sp)"/><path d="M14 38c10 5 27 4 36-3-2 9-9 16-18 16-8 0-15-5-18-13z" fill="var(--lo)"/><path d="M14 26C6 29 2 34 4 37c3 5 18 4 33-1s26-13 24-17c-1-3-6-3-13-2" fill="none" stroke="var(--hi)" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="25" r="2.5" fill="var(--ink)"/><circle cx="37" cy="25" r="2.5" fill="var(--ink)"/>',
+    discovery: '<path d="M22 8h20v7c0 4 12 9 12 22 0 12-9 20-22 20S10 49 10 37c0-13 12-18 12-22z" fill="var(--sp)"/><path d="M19 6h26v7H19zM11 40c12 5 30 5 42 0-2 11-10 17-21 17S13 51 11 40z" fill="var(--lo)"/><circle cx="26" cy="31" r="2.5" fill="var(--ink)"/><circle cx="38" cy="31" r="2.5" fill="var(--ink)"/><path d="M29 35c2 2 4 2 6 0" stroke="var(--ink)" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    total: '<path d="M14 6h34a5 5 0 0 1 5 5v42a5 5 0 0 1-5 5H14z" fill="var(--sp)"/><path d="M14 6h7v52h-7a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="var(--lo)"/><path d="M40 6h7v18l-3.5-3-3.5 3z" fill="var(--hi)"/><circle cx="31" cy="34" r="2.5" fill="var(--ink)"/><circle cx="43" cy="34" r="2.5" fill="var(--ink)"/><path d="M34 39c2 2 4 2 6 0" stroke="var(--ink)" stroke-width="2" fill="none" stroke-linecap="round"/>'
+  };
+  var KIND_COLORS = { ...SOURCE_COLORS, discovery: SPECIES_COLORS[0], total: STATE_COLORS.accent };
+  function h(tag, cls = "", text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== void 0) node.textContent = text;
+    return node;
+  }
+  var svg = (html, cls = "") => {
+    const span = h("span", `gi${cls ? ` ${cls}` : ""}`);
+    span.innerHTML = html;
+    return span;
+  };
+  function picture(kind, cls = "") {
+    const box = h("span", `pic${cls ? ` ${cls}` : ""}`);
+    box.style.setProperty("--sp", KIND_COLORS[kind]);
+    box.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${PICS[kind]}</svg>`;
+    return box;
+  }
+  function journalParts({ doc, t, locale, period, ships }) {
+    const fmt = (n) => formatUnits(n, locale);
+    const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
+    const count3 = (n) => n.toLocaleString(locale);
+    const pct = (share) => share.toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const msuWord = (n) => `${sign(n)} MSU`;
+    const single = period === "today" || period === "yesterday";
+    const day = (at) => new Date(at).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
+    const when = (start2) => single ? `${String(new Date(start2).getHours()).padStart(2, "0")}:00` : day(start2);
+    const section3 = (title, body, action, cls = "") => {
+      const box = h("section", `sec${cls ? ` ${cls}` : ""}`);
+      if (title) {
+        const head2 = h("div", "card-head");
+        head2.append(h("h3", "", title));
+        if (action) head2.append(action);
+        box.append(head2);
+      }
+      box.append(...body);
+      return box;
+    };
+    const words = (...pairs) => {
+      const p = h("p", "hero-sub");
+      pairs.forEach(([n, word], i) => p.append(i ? " · " : "", h("b", "", n), ` ${word}`));
+      return p;
+    };
+    const hero = (o) => {
+      const box = h("section", "sec hero");
+      const top = h("div", "hero-top");
+      const figure3 = h("div", "hero-net");
+      const v = h("b", `hero-v${o.value < 0 ? " neg" : ""}`, `${o.value > 0 ? "+" : ""}${o.unit ? count3(o.value) : sign(o.value)}`);
+      v.append(h("small", "", o.unit ?? "MSU"));
+      if (o.title) v.title = o.title;
+      figure3.append(v, o.sub);
+      top.append(picture(o.kind, "big"), figure3);
+      box.append(top);
+      if (o.res) {
+        const worth = { metal: o.res.metal, crystal: o.res.crystal * 1.5, deuterium: o.res.deuterium * 3 };
+        const all2 = RES32.reduce((a, k) => a + Math.abs(worth[k]), o.ships ?? 0);
+        const tiles = h("div", "res-tiles");
+        for (const k of RES32) {
+          const tile2 = h("div", `res-tile ${k[0]}`);
+          tile2.append(svg(resIconSvg(k, 16)), h("span", "rt-k", t(`msg.res.${k}`)), h("b", o.res[k] < 0 ? "neg" : "", sign(o.res[k])));
+          if (all2) tile2.title = `${t(`msg.res.${k}`)}: ${msuWord(worth[k])} (${Math.round(Math.abs(worth[k]) / all2 * 100)}%)`;
+          tiles.append(tile2);
+        }
+        box.append(tiles);
+      }
+      return box;
+    };
+    const lines = (list) => {
+      const box = h("section", "sec lines");
+      const max = Math.max(1, ...list.filter((l) => l.color).map((l) => Math.abs(l.value)));
+      for (const l of list) {
+        const row3 = h("div", "ln");
+        const name = h("span", "ln-k");
+        if (l.glyph) name.append(l.glyph);
+        name.append(l.name);
+        row3.append(name, h("b", l.value < 0 ? "neg" : "", l.text ?? sign(l.value)));
+        if (l.color) {
+          const track2 = h("span", "track");
+          const fill = h("i", l.value < 0 ? "loss" : "");
+          fill.style.width = `${Math.abs(l.value) / max * 100}%`;
+          fill.style.background = l.value < 0 ? "" : l.color;
+          if (l.value) track2.append(fill);
+          row3.append(track2);
+        }
+        if (l.note) row3.append(h("small", "ln-n", l.note));
+        if (l.title) row3.title = l.title;
+        box.append(row3);
+      }
+      return box;
+    };
+    const shipGrid = (units3, lost) => {
+      const list = h("div", `ships${lost ? " lost" : ""}`);
+      for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
+        const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
+        const tile2 = h("div", "ship");
+        tile2.title = name;
+        const info = h("div", "ship-info");
+        info.append(h("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${count3(n)}`), h("span", "ship-name", name));
+        tile2.append(shipIcon(doc, Number(id), name, "ship-img"), info);
+        list.append(tile2);
+      }
+      return list;
+    };
+    const timeline = (cols, focus, pick, lossWord) => {
+      const busy = cols.filter((c) => c.busy);
+      if (!busy.length) return [];
+      if (busy.length === 1 && period !== "all") {
+        const p = h("p", "when", t(single ? "exp.allAtHour" : "exp.allOnDay", { when: when(busy[0].start) }));
+        return [section3("", [p], void 0, "time")];
+      }
+      let all2;
+      if (focus !== null) {
+        all2 = h("button", "act ghost", t("exp.focusAll"));
+        all2.addEventListener("click", () => pick(null));
+      }
+      const wide = cols.length > 7;
+      const label = (c, i) => {
+        const d = new Date(c.start);
+        if (single) return d.getHours() % 6 === 0 ? String(d.getHours()) : "";
+        if (!wide) return d.toLocaleDateString(locale, { weekday: "short" });
+        return (cols.length - 1 - i) % 7 === 0 ? String(d.getDate()) : "";
+      };
+      const upOf = (c) => c.up.reduce((a, x) => a + x.msu, 0);
+      const maxUp = Math.max(0, ...cols.map(upOf));
+      const maxDown = Math.max(0, ...cols.map((c) => c.down));
+      const chart = h("div", `chart${wide ? " dense" : ""}`);
+      chart.style.setProperty("--n", String(cols.length));
+      chart.style.setProperty("--up", String(maxUp || (maxDown ? 0 : 1)));
+      chart.style.setProperty("--down", String(maxDown));
+      cols.forEach((c, i) => {
+        const on = focus === c.start;
+        const col = h("button", `col${on ? " on" : ""}${c.busy ? "" : " empty"}`);
+        col.type = "button";
+        col.dataset.key = `col-${c.start}`;
+        const parts = c.up.filter((x) => x.msu).map((x) => `${x.name} ${fmt(x.msu)}`);
+        if (c.down) parts.push(`${lossWord} −${fmt(c.down)}`);
+        col.title = [when(c.start), c.what, msuWord(c.net), ...parts].join(" · ");
+        col.setAttribute("aria-label", col.title);
+        col.setAttribute("aria-pressed", String(on));
+        if (!wide) col.append(h("span", `tot${c.net < 0 ? " neg" : ""}`, c.busy ? sign(c.net) : ""));
+        const stack = h("span", "stack");
+        stack.style.height = `${maxUp ? upOf(c) / maxUp * 100 : 0}%`;
+        for (const x of c.up) {
+          if (!x.msu) continue;
+          const seg = h("i");
+          seg.style.flexGrow = String(x.msu);
+          seg.style.background = x.color;
+          stack.append(seg);
+        }
+        const area = h("span", "area");
+        area.append(stack);
+        col.append(area);
+        if (maxDown) {
+          const loss = h("span", "loss");
+          if (c.down) {
+            const bar = h("i");
+            bar.style.height = `max(2px, ${c.down / maxDown * 100}%)`;
+            loss.append(bar);
+          }
+          col.append(loss);
+        }
+        col.append(h("span", "lbl", label(c, i)));
+        col.addEventListener("click", () => pick(on ? null : c.start));
+        chart.append(col);
+      });
+      const body = [chart];
+      if (maxDown) {
+        const legend = h("div", "chart-legend");
+        const sw = h("i");
+        sw.style.background = CHART_COLORS.down;
+        legend.append(sw, `${lossWord} (MSU)`);
+        body.push(legend);
+      }
+      return [section3(t(single ? "exp.byHour" : "exp.byDay"), body, all2, "time")];
+    };
+    const mixParts = (mix, shipsWord) => [
+      ...RES32.map((k) => ({ color: MIX_COLORS[k], name: t(`msg.res.${k}`), msu: mix[k] })),
+      ...mix.ships ? [{ color: MIX_COLORS.ships, name: shipsWord, msu: mix.ships }] : []
+    ];
+    const table = (heads, rows, cls = "") => {
+      const tbl = h("table", cls);
+      const hr = h("tr");
+      for (const x of heads) {
+        const th = h("th");
+        th.append(x);
+        hr.append(th);
+      }
+      tbl.append(hr);
+      for (const r of rows) {
+        const tr = h("tr", r.cls ?? "");
+        for (const c of r.cells) {
+          const td = h("td", typeof c === "object" && "text" in c && "cls" in c ? c.cls : "");
+          td.append(typeof c === "object" && "text" in c && "cls" in c ? c.text : c);
+          tr.append(td);
+        }
+        tbl.append(tr);
+      }
+      const scroll = h("div", "scroll");
+      scroll.append(tbl);
+      return scroll;
+    };
+    const resHead = (k) => {
+      const x = svg(resIconSvg(k, 14), `r-${k}`);
+      x.title = t(`msg.res.${k}`);
+      x.setAttribute("role", "img");
+      x.setAttribute("aria-label", x.title);
+      return x;
+    };
+    const cell = (n, cls = "") => ({ text: n ? sign(n) : "—", cls: n < 0 ? "neg" : cls });
+    const shareOf = (name, value, all2) => `${name}: ${msuWord(value)}${all2 ? ` (${Math.round(value / all2 * 100)}%)` : ""}`;
+    return { t, locale, single, shareOf, fmt, sign, count: count3, pct, msuWord, day, when, section: section3, words, hero, lines, shipGrid, timeline, mixParts, table, resHead, cell };
+  }
+
   // src/modules/messages/orion-view.ts
   var ORION_CSS = `
-.ohero .hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-.ohero .hero-v { font-size: 42px; }
-.hero-v.pos { color: var(--ok); }
-.ohero .hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
-.oyield { --y: var(--ok); display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--y) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--y) 60%, transparent); white-space: nowrap; }
-.oyield > * { align-self: center; }
-.ohero .oyield > b { padding-left: 11px; font: 700 23px/1 var(--mono); color: var(--y); }
-.oyield > span:not(.opay) { padding: 0 10px 0 6px; font-size: 11px; }
-.opay { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 11px; color: var(--link); }
-.oyield > span + .opay { border-left: 1.5px dashed color-mix(in srgb, var(--y) 60%, transparent); }
-.ohero .opay b { font: 700 17px/1 var(--mono); color: var(--text); }
-.oyield.low { --y: var(--muted); }
-.opill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--fut-t-round, 1)); background: var(--hover); white-space: nowrap; }
-.ohero .opill b { font: 700 15px/1 var(--mono); color: var(--text); }
-.oparts { display: grid; grid-template-columns: 1.1fr 0.9fr 1.6fr; }
-.oparts .hero-part:first-child { padding-left: 0; border-left: 0; }
-.ochips { display: flex; flex-wrap: wrap; gap: 3px 12px; min-height: 18px; }
-.ochip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.ochip svg, .ochip b { color: var(--k, var(--text-2)); }
-.ochip b { font: 700 14px/18px var(--mono); }
-.ochip.m { --k: var(--m); } .ochip.c { --k: var(--c); } .ochip.d { --k: var(--d); } .ochip.sh { --k: ${MIX_COLORS.ships}; } .ochip.lost { --k: var(--bad); }
-.ochip.sh b { color: var(--text-2); }
-@container (max-width: 640px) {
-  .oparts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
-  .oparts .hero-part:last-child { grid-column: 1 / -1; padding-left: 0; border-left: 0; }
-  .ohero .hero-v { font-size: 34px; }
-  .oyield > span:not(.opay) { padding-right: 7px; }
-  .opay { padding: 0 8px; }
-}
-.och { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; height: 200px; }
-.och.dense { gap: 3px; }
-.och .col { display: grid; grid-template-rows: 15px var(--up) var(--down) 14px; gap: 0; }
-.och .up { display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
-.och .down { display: flex; align-items: flex-start; justify-content: center; }
-.och .up i, .och .down i { display: block; width: 72%; max-width: 34px; }
-.och .up i { background: ${CHART_COLORS.up}; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; }
-.och .down i { background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
-.och .col.on .up i, .och .col.on .down i { box-shadow: 0 0 0 2px var(--accent); }
+.oyield { display: block; margin-top: 4px; }
+.oyield b { color: var(--ok); }
+.oyield.low b { color: var(--muted); }
+.oyield .gi { vertical-align: -3px; margin: 0 4px 0 0; color: var(--link); }
 .otypes { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(120px, 1fr) auto; gap: 6px 14px; align-items: center; font-size: 12px; }
 .otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .otypes .oc { color: var(--muted); white-space: nowrap; }
@@ -12789,8 +12987,6 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
   .otypes { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; }
   .otypes .on { grid-column: 1 / -1; margin-top: 6px; }
 }
-.olegend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
-.olegend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: calc(2px * var(--fut-t-round, 1)); vertical-align: -1px; }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
 .ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px ${themed("body")}; }
 .ofilters input { width: 200px; }
@@ -12810,12 +13006,6 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
   var orionState = () => ({ q: "", mode: "", kind: "", stars: "", status: "", sort: "date", desc: true, focus: null, armed: null });
-  function h(tag, cls = "", text) {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   var kindShort = (kind) => {
     const w = kind.trim().split(/[\s:]+/)[0] ?? "";
     return w.length > 4 ? w.slice(0, 3) : w;
@@ -12859,14 +13049,11 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
   var inRange = (events, from, to) => events.filter((e) => e.at >= from && e.at < to);
   var times = (x, locale) => ((x.gain + x.gotMsu) / (x.paid - x.back)).toLocaleString(locale, { maximumFractionDigits: 1 });
   function orionView(c) {
-    const { t, locale, now, period, state } = c;
-    const fmt = (n) => formatUnits(n, locale);
-    const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
+    const { locale, now, period, state, ui } = c;
+    const { t, fmt, sign, single } = ui;
     const { archive, events, shipOf } = orionData(c.doc, c.store, locale, now);
-    const out = [];
-    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return [h("p", "empty", t("orion.empty"))];
+    if (!Object.keys(archive.entries).length && !archive.fuel.length && !Object.keys(archive.rewards).length && !Object.keys(archive.battles).length) return null;
     const [pFrom, pTo] = periodRange(period, now);
-    const single = period === "today" || period === "yesterday";
     const starts = [];
     if (single) for (let i = 0; i < 24; i++) starts.push(new Date(pFrom).setHours(i, 0, 0, 0));
     else {
@@ -12880,147 +13067,46 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     if (state.focus !== null && !starts.includes(state.focus)) state.focus = null;
     const fi = state.focus !== null ? starts.indexOf(state.focus) : -1;
     const [from, to] = fi >= 0 ? [starts[fi], endOf(starts[fi], fi)] : [pFrom, pTo];
-    const label = (s, short) => {
-      const d = new Date(s);
-      if (single) return short ? d.getHours() % 3 === 0 ? String(d.getHours()) : "" : `${String(d.getHours()).padStart(2, "0")}:00`;
-      if (starts.length <= 7) return d.toLocaleDateString(locale, { weekday: "short", day: "2-digit" });
-      return short ? (starts.length - 1 - starts.indexOf(s)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
-    };
     const tot = orionTotals(inRange(events, from, to), shipOf);
     const net = balance(tot);
-    const hero = h("div", "card hero ohero");
-    const top = h("div", "hero-top");
-    const main2 = h("div", "hero-net");
-    main2.append(h("span", "hero-k", `${t("orion.balance")} · ${fi >= 0 ? label(from, false) : t(`exp.period.${period}`)}`));
-    const big = h("b", `hero-v${net < 0 ? " neg" : net > 0 ? " pos" : ""}`, sign(net));
-    big.append(h("small", "", "MSU"));
-    main2.title = t("orion.balanceHint");
-    main2.append(big);
-    const chip2 = (cls, glyph2, value, word = "", title = "") => {
-      const x = h("span", `ochip ${cls}`);
-      x.innerHTML = glyph2;
-      x.append(h("b", "", value));
-      if (word) x.append(` ${word}`);
-      x.title = title;
-      return x;
+    const inPeriod = (e) => {
+      const at = e.spawnedAt || e.firstSeen || 0;
+      return at >= from && at < to;
     };
-    const part = (k, value, chips, neg = false) => {
-      const p = h("div", "hero-part");
-      const v = h("b", `hero-pv${neg && value ? " neg" : ""}`, `${neg && value ? "−" : ""}${fmt(value)}`);
-      v.append(h("small", "", "MSU"));
-      const row3 = h("span", "ochips");
-      row3.append(...chips);
-      p.append(h("span", "hero-k", k), v, row3);
-      return p;
-    };
-    const strip = h("p", "hero-sub");
+    const all2 = anomalies(archive, now);
+    if (fi < 0 && !inRange(events, from, to).length && !all2.some(inPeriod)) return null;
+    const suffix = fi >= 0 ? ` · ${ui.when(from)}` : "";
+    const sub = ui.words([ui.count(tot.collections), t("orion.collectionsN")], [ui.count(tot.waves), t("orion.wavesN")]);
     const spent = tot.paid - tot.back;
     if (spent) {
-      const tag = h("span", `oyield${net < 0 ? " low" : ""}`);
-      if (spent > 0) tag.append(h("b", "", `×${times(tot, locale)}`), " ", h("span", "", t("orion.unitX")));
-      const cell = h("span", "opay");
-      cell.innerHTML = resIconSvg("lithium", 15);
-      cell.append(h("b", "", spent > 0 ? fmt(spent) : `+${fmt(-spent)}`));
-      tag.append(cell);
-      tag.title = `${t("orion.lithiumNet")} ${sign(spent)} (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`;
-      strip.append(tag);
+      const back = h("span", `oyield${net < 0 ? " low" : ""}`);
+      if (spent > 0) back.append(h("b", "", `×${times(tot, locale)}`), ` ${t("orion.unitX")} · `);
+      back.append(svg(resIconSvg("lithium", 14)), spent > 0 ? fmt(spent) : `+${fmt(-spent)}`);
+      back.title = `${t("orion.lithiumNet")} ${sign(spent)} (${t("orion.paid")} ${fmt(tot.paid)} · ${t("orion.back")} ${fmt(tot.back)})`;
+      sub.append(back);
     }
-    const count3 = (n, word) => {
-      const x = h("span", "opill");
-      x.append(h("b", "", n.toLocaleString(locale)), ` ${word}`);
-      return x;
-    };
-    strip.append(count3(tot.collections, t("orion.collectionsN")), count3(tot.waves, t("orion.wavesN")));
-    top.append(main2, strip);
-    const none = { metal: 0, crystal: 0, deuterium: 0 };
-    const mix = { metal: msu({ ...none, metal: tot.res.metal }), crystal: msu({ ...none, crystal: tot.res.crystal }), deuterium: msu({ ...none, deuterium: tot.res.deuterium }), ships: tot.gotMsu };
-    const mixTotal = tot.gain + tot.gotMsu;
-    const bar = h("div", "mix");
-    for (const k of ["metal", "crystal", "deuterium", "ships"]) {
-      if (!mix[k]) continue;
-      const seg = h("i");
-      const pct = mix[k] / mixTotal * 100;
-      seg.style.width = `${pct}%`;
-      seg.style.background = MIX_COLORS[k];
-      seg.title = `${k === "ships" ? t("orion.shipsGot") : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(pct)}%)`;
-      bar.append(seg);
-    }
-    const parts = h("div", "oparts");
-    const RES5 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
-    const fleet = iconSvg("fleetValue", 15);
-    parts.append(
-      part(t("orion.rewardsK"), tot.gain, RES5.filter(([k]) => tot.res[k]).map(([k, cls]) => chip2(cls, resIconSvg(k, 14), fmt(tot.res[k]), "", t(`msg.res.${k}`)))),
-      part(t("orion.shipsGot"), tot.gotMsu, tot.gotN ? [chip2("sh", fleet, fmt(tot.gotN), t("orion.shipsN"))] : []),
-      part(t("orion.costs"), tot.lostMsu + tot.fuelMsu, [
-        ...tot.battles || tot.lostN ? [chip2("lost", fleet, fmt(tot.lostMsu), `${fmt(tot.lostN)} ${t("orion.shipsN")} · ${tot.battles} ${t("orion.battlesN")}`, `${t("orion.lost")} (MSU)`)] : [],
-        ...tot.fuel ? [chip2("d", resIconSvg("deuterium", 14), fmt(tot.fuel), locale.startsWith("de") ? t("orion.fuel") : t("orion.fuel").toLowerCase(), `${t("orion.fuel")}: ${fmt(tot.fuelMsu)} MSU`)] : []
-      ], true)
-    );
-    hero.append(top);
-    if (mixTotal) hero.append(bar);
-    hero.append(parts);
-    out.push(hero);
+    const color = KIND_COLORS.orion;
+    const costs = `${t("orion.costs")}: ${ui.msuWord(-(tot.lostMsu + tot.fuelMsu))}`;
+    const made = [
+      { name: t("orion.rewardsK"), value: tot.gain, color },
+      { name: t("orion.shipsGot"), value: tot.gotMsu, color, title: ui.shareOf(t("orion.shipsGot"), tot.gotMsu, tot.gain + tot.gotMsu), ...tot.gotN ? { note: `${fmt(tot.gotN)} ${t("orion.shipsN")}` } : {} },
+      ...tot.battles || tot.lostN ? [{ name: t("orion.lost"), value: -tot.lostMsu, color, title: costs, note: `${fmt(tot.lostN)} ${t("orion.shipsN")} · ${ui.count(tot.battles)} ${t("orion.battlesN")}` }] : [],
+      ...tot.fuel ? [{ name: t("orion.fuel"), value: -tot.fuelMsu, color, title: costs, note: `${fmt(tot.fuel)} ${t("msg.res.deuterium")}` }] : []
+    ];
     const cols = starts.map((s, i) => {
       const x = orionTotals(inRange(events, s, endOf(s, i)), shipOf);
-      return { s, x, up: x.gain + x.gotMsu, down: x.lostMsu + x.fuelMsu };
+      return { start: s, up: ui.mixParts({ metal: x.res.metal, crystal: x.res.crystal * 1.5, deuterium: x.res.deuterium * 3, ships: x.gotMsu }, t("orion.shipsGot")), down: x.lostMsu + x.fuelMsu, net: balance(x), what: `${ui.count(x.collections)} ${t("orion.collectionsN")} · ${t("orion.rewardsK")} ${fmt(x.gain)}`, busy: x.gain + x.gotMsu + x.lostMsu + x.fuelMsu > 0 };
     });
-    const maxUp = Math.max(0, ...cols.map((x) => x.up));
-    const maxDown = Math.max(0, ...cols.map((x) => x.down));
-    const H = 165;
-    const upH = maxUp + maxDown ? Math.max(30, Math.round(H * maxUp / (maxUp + maxDown))) : H;
-    const downH = Math.max(0, H - upH);
-    const card = h("div", "card");
-    const head2 = h("div", "card-head");
-    head2.append(h("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
-    if (state.focus !== null) {
-      const all3 = h("button", "act ghost", t("exp.focusAll"));
-      all3.addEventListener("click", () => {
-        state.focus = null;
-        c.redraw();
-      });
-      head2.append(all3);
-    }
-    const legend = h("div", "olegend");
-    const key2 = (color, text) => {
-      const s = h("span");
-      const sw = h("i");
-      sw.style.background = color;
-      s.append(sw, text);
-      legend.append(s);
+    const pick = (start2) => {
+      state.focus = start2;
+      c.redraw();
     };
-    key2(CHART_COLORS.up, t("orion.legendUp"));
-    key2(CHART_COLORS.down, t("orion.legendDown"));
-    card.append(head2, legend);
-    const chart = h("div", `och${cols.length > 14 ? " dense" : ""}`);
-    chart.style.setProperty("--n", String(cols.length));
-    chart.style.setProperty("--up", `${upH}px`);
-    chart.style.setProperty("--down", `${downH}px`);
-    for (const col of cols) {
-      const b = h("button", `col${state.focus === col.s ? " on" : ""}`);
-      b.type = "button";
-      b.setAttribute("aria-pressed", String(state.focus === col.s));
-      b.title = [label(col.s, false), `${t("orion.rewardsK")}: ${fmt(col.x.gain)} MSU`, `${t("orion.shipsGot")}: ${fmt(col.x.gotMsu)} MSU`, `${t("orion.lost")}: ${fmt(col.x.lostMsu)} MSU`, `${t("orion.fuel")}: ${fmt(col.x.fuel)} D`, `${t("orion.balance")}: ${sign(balance(col.x))} MSU`].join("\n");
-      const up = h("span", "up");
-      const down = h("span", "down");
-      if (col.up > 0) {
-        const i = h("i");
-        i.style.height = `${Math.max(2, Math.round(upH * col.up / (maxUp || 1)))}px`;
-        up.append(i);
-      }
-      if (col.down > 0) {
-        const i = h("i");
-        i.style.height = `${Math.max(2, Math.round(downH * col.down / (maxDown || 1)))}px`;
-        down.append(i);
-      }
-      b.append(h("span", "tot", cols.length <= 14 && (col.up || col.down) ? sign(balance(col.x)) : ""), up, down, h("span", "lbl", label(col.s, true)));
-      b.addEventListener("click", () => {
-        state.focus = state.focus === col.s ? null : col.s;
-        c.redraw();
-      });
-      chart.append(b);
-    }
-    card.append(chart);
-    out.push(card);
+    const side = [
+      ui.hero({ kind: "orion", value: net, res: Object.fromEntries(RES32.map((k) => [k, tot.res[k]])), ships: tot.gotMsu, sub, title: t("orion.balanceHint") }),
+      ui.lines(made),
+      ...ui.timeline(cols, state.focus, pick, t("orion.costs"))
+    ];
+    const main2 = [];
     const names = new Map(anomalies(archive, now).map((e) => [e.id, e.name]));
     const byName = /* @__PURE__ */ new Map();
     for (const ev of inRange(events, from, to)) {
@@ -13032,57 +13118,35 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     if (types.length) {
       const rate = (x) => (x.gain + x.gotMsu) / (x.paid - x.back);
       types.sort((a, b) => rate(b.x) - rate(a.x));
-      const top2 = rate(types[0].x) || 1;
-      const card2 = h("div", "card");
-      const head3 = h("div", "card-head");
-      const title = h("h3", "", t("orion.byType"));
-      title.title = t("orion.byTypeHint");
-      head3.append(title);
-      card2.append(head3);
+      const top = rate(types[0].x) || 1;
       const list = h("div", "otypes");
       for (const r of types) {
         const n = balance(r.x);
-        const bar2 = h("span", `obar ot-${shareTier(rate(r.x) / top2)}`);
+        const bar = h("span", `obar ot-${shareTier(rate(r.x) / top)}`);
         const track2 = h("span");
         const fill = h("i");
-        fill.style.width = `${Math.max(2, Math.round(rate(r.x) / top2 * 100))}%`;
+        fill.style.width = `${Math.max(2, Math.round(rate(r.x) / top * 100))}%`;
         track2.append(fill);
-        bar2.append(track2, h("b", "otx", `×${times(r.x, locale)}`));
-        bar2.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
-        list.append(h("span", "on", r.name), h("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar2, h("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
+        bar.append(track2, h("b", "otx", `×${times(r.x, locale)}`));
+        bar.title = `${t("orion.unitX")}: ×${times(r.x, locale)}`;
+        list.append(h("span", "on", r.name), h("span", "oc", `${r.x.collections} ${t("orion.collectionsN")}`), bar, h("span", `ov${n < 0 ? " neg" : ""}`, `${sign(n)} MSU`));
       }
-      card2.append(list);
-      out.push(card2);
+      const box = ui.section(`${t("orion.byType")}${suffix}`, [list]);
+      box.querySelector("h3").title = t("orion.byTypeHint");
+      main2.push(box);
     }
     const got = Object.entries(tot.got);
     const lost = Object.entries(tot.lost);
-    if (got.length || lost.length || tot.other.length) {
-      const two = h("div", "two");
-      const a = h("div", "card");
-      a.append(h("h3", "", t("orion.shipsGot")));
-      a.append(got.length ? c.shipGrid(got, false) : h("p", "empty", t("exp.noneHere")));
-      if (tot.other.length) a.append(h("p", "oother", `${t("orion.other")}: ${otherSummary(tot.other, locale)}`));
-      const b = h("div", "card");
-      b.append(h("h3", "", t("orion.lost")));
-      b.append(lost.length ? c.shipGrid(lost, true) : h("p", "empty", t("exp.noneHere")));
-      two.append(a, b);
-      out.push(two);
-    }
-    const all2 = anomalies(archive, now);
+    main2.push(ui.section(`${t("orion.shipsGot")}${suffix}`, [got.length ? ui.shipGrid(got, false) : h("p", "none", t("exp.noneHere")), ...tot.other.length ? [h("p", "oother", `${t("orion.other")}: ${otherSummary(tot.other, locale)}`)] : []]));
+    if (lost.length) main2.push(ui.section(`${t("orion.lost")}${suffix}`, [ui.shipGrid(lost, true)]));
     const q2 = state.q.toLowerCase();
-    const rows = all2.filter((e) => {
-      const at = e.spawnedAt || e.firstSeen || 0;
-      return at >= from && at < to;
-    }).map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) })).filter((r) => (!q2 || `${r.name} ${r.coords}`.toLowerCase().includes(q2)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
+    const rows = all2.filter(inPeriod).map((e) => ({ ...e, status: shownStatus(e, events), date: e.spawnedAt || e.firstSeen || 0, x: orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf) })).filter((r) => (!q2 || `${r.name} ${r.coords}`.toLowerCase().includes(q2)) && (!state.mode || r.mode === state.mode) && (!state.kind || r.kind === state.kind) && (!state.stars || String(r.stars) === state.stars) && (!state.status || r.status === state.status));
     const yieldOf = (r) => r.x.paid - r.x.back > 0 ? (r.x.gain + r.x.gotMsu) / (r.x.paid - r.x.back) : null;
     const periodYield = (e) => {
       const x = orionTotals(inRange(events, from, to).filter((ev) => ev.entry === e.id), shipOf);
       return x.paid - x.back > 0 ? (x.gain + x.gotMsu) / (x.paid - x.back) : 0;
     };
-    const best = Math.max(0, ...all2.filter((e) => {
-      const at = e.spawnedAt || e.firstSeen || 0;
-      return at >= from && at < to;
-    }).map(periodYield));
+    const best = Math.max(0, ...all2.filter(inPeriod).map(periodYield));
     const yieldTag = (r) => {
       const y = yieldOf(r);
       if (y === null || !best) return "";
@@ -13144,8 +13208,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
       return state.desc ? -d : d;
     });
-    const tcard = h("div", "card");
-    tcard.append(h("h3", "", `${t("orion.anomalies")} · ${rows.length}`));
+    const tcard = ui.section(`${t("orion.anomalies")} · ${rows.length}${suffix}`, []);
     const filters = h("div", "ofilters");
     const search = h("input");
     search.type = "search";
@@ -13195,7 +13258,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     sortBy.append(sortSel);
     filters.append(sortBy, h("span", "", t("orion.rowsHint")));
     tcard.append(filters);
-    if (!rows.length) tcard.append(h("p", "empty", t("orion.noneInPeriod")));
+    if (!rows.length) tcard.append(h("p", "none", t("orion.noneInPeriod")));
     else {
       const delButton = (r) => {
         const del = h("button", `odel${state.armed === r.id ? " armed" : ""}`, state.armed === r.id ? t("orion.delConfirm") : void 0);
@@ -13254,20 +13317,20 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       scroll.append(table);
       const list = h("div", "olist");
       for (const r of rows) {
-        const card2 = h("div", "ocard");
+        const card = h("div", "ocard");
         const name = h("span", "oname", r.name || (r.inferred ? t("orion.inferred") : r.coords));
         if (r.name) name.title = r.name;
-        card2.append(statusIcon(r), name, yieldTag(r) || h("span"));
+        card.append(statusIcon(r), name, yieldTag(r) || h("span"));
         const meta = h("span", "ometa");
         const date = COLS2[0].show(r);
         for (const bit of [date, `[${r.coords}]`, COLS2[3].show(r), COLS2[4].show(r), r.waves && r.wave < r.waves ? `${t("orion.col.waves")} ${r.wave}/${r.waves}` : ""]) if (bit) meta.append(typeof bit === "string" ? h("span", "", bit) : bit);
-        card2.append(meta);
+        card.append(meta);
         const n = balance(r.x);
         if (r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu) {
           const net2 = h("b", `onet${r.status === "running" ? " open" : n < 0 ? " neg" : ""}`, sign(n));
           net2.append(h("small", "", "MSU"));
           net2.title = t("orion.balance");
-          card2.append(h("span"), net2);
+          card.append(h("span"), net2);
         }
         const figs = [
           [t("orion.col.paid"), r.x.paid ? fmt(r.x.paid) : ""],
@@ -13284,15 +13347,14 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
             pair.append(h("b", "", v));
             fig.append(i ? " · " : "", pair);
           });
-          card2.append(fig);
+          card.append(fig);
         }
-        if (!r.inferred) card2.append(delButton(r));
-        list.append(card2);
+        if (!r.inferred) card.append(delButton(r));
+        list.append(card);
       }
       tcard.append(scroll, list);
     }
-    out.push(tcard);
-    return out;
+    return { side, main: main2, wide: [tcard] };
   }
   function orionCsv(events, shipOf) {
     const days2 = [...new Set(events.map((e) => dayStart(e.at)))].sort((a, b) => a - b);
@@ -13904,19 +13966,19 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
 
   // src/core/body-picker.ts
   function bodyPicker(doc, o) {
-    const h5 = (tag, cls = "", text) => {
+    const h4 = (tag, cls = "", text) => {
       const n = doc.createElement(tag);
       if (cls) n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     const name = (b) => `${b.name}${b.moon ? ` (${o.moonWord})` : ""} [${b.coords}]`;
-    const wrap = h5("div", "bpick");
-    const button4 = h5("button", "bpick-btn");
+    const wrap = h4("div", "bpick");
+    const button4 = h4("button", "bpick-btn");
     button4.type = "button";
     button4.setAttribute("aria-haspopup", "listbox");
     button4.setAttribute("aria-expanded", "false");
-    const menu = h5("div", o.align === "left" ? "bmenu left" : "bmenu");
+    const menu = h4("div", o.align === "left" ? "bmenu left" : "bmenu");
     menu.setAttribute("role", "listbox");
     menu.hidden = true;
     let current3 = o.current;
@@ -13925,8 +13987,8 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       button4.replaceChildren();
       button4.setAttribute("aria-label", b ? name(b) : o.label);
       if (b?.moon) button4.append(icon(doc, "moon", 13));
-      if (b) button4.append(h5("b", "", b.name), h5("small", "mono", b.coords));
-      else button4.append(h5("b", "none", o.none ?? o.label));
+      if (b) button4.append(h4("b", "", b.name), h4("small", "mono", b.coords));
+      else button4.append(h4("b", "none", o.none ?? o.label));
       button4.append(icon(doc, "chevron", 14));
     };
     const set2 = (open2) => {
@@ -13943,8 +14005,8 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       o.onPick(id);
     };
     const cell = (b) => {
-      if (!b) return h5("span");
-      const item = h5("button", `${b.moon ? "moon" : "planet"}${b.id === current3 ? " on" : ""}`);
+      if (!b) return h4("span");
+      const item = h4("button", `${b.moon ? "moon" : "planet"}${b.id === current3 ? " on" : ""}`);
       item.type = "button";
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", String(b.id === current3));
@@ -13952,7 +14014,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       if (b.moon) {
         item.append(icon(doc, "moon", 14));
         item.title = name(b);
-      } else item.append(h5("span", "", b.name), h5("small", "mono", b.coords));
+      } else item.append(h4("span", "", b.name), h4("small", "mono", b.coords));
       item.disabled = o.enabled ? !o.enabled.has(b.id) : false;
       item.addEventListener("click", () => choose(b.id));
       return item;
@@ -13960,7 +14022,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     const drawMenu = () => {
       menu.replaceChildren();
       if (o.none !== void 0) {
-        const clear = h5("button", `clear${current3 === null ? " on" : ""}`, o.none);
+        const clear = h4("button", `clear${current3 === null ? " on" : ""}`, o.none);
         clear.type = "button";
         clear.setAttribute("role", "option");
         clear.setAttribute("aria-selected", String(current3 === null));
@@ -15047,164 +15109,6 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   .fut-sp-table { overflow-x: auto; }
   .fut-sp-row { min-width: 560px; }
 }
-`;
-  var JOURNAL_CSS = `
-:host { --panel-w: 860px; }
-.kpi .value { font-size: 18px; font-family: var(--mono); }
-.bar { display: flex; height: 12px; border-radius: calc(6px * var(--fut-t-round, 1)); overflow: hidden; background: var(--surface); gap: 2px; }
-.bar span { display: block; height: 100%; min-width: 2px; }
-.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 8px; font-size: 12px; }
-.legend div { display: flex; align-items: center; gap: 6px; }
-.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.legend .n { margin-left: auto; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
-.legend .pct { color: var(--muted); font-size: 11px; min-width: 38px; text-align: right; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-th { text-align: right; color: var(--muted); font-weight: 400; padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; }
-td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-td:first-child { font-family: var(--body); color: var(--text-2); }
-.scroll { overflow-x: auto; }
-.sizes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(" ")}
-.ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px 10px; }
-.ship { display: flex; align-items: center; gap: 6px; padding: 1px 0; min-width: 0; }
-.ship-img { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; background: var(--line-soft); }
-.ship-img-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; }
-.ship-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.ship-info b { font-size: 12px; font-variant-numeric: tabular-nums; }
-.ship-name { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-h4.lost { margin: 10px 0 6px; color: var(--bad); }
-.foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
-.acts { display: flex; gap: 6px; }
-@container (max-width: 560px) { .kpi .value { font-size: 15px; } }
-.gi { display: inline-flex; flex: none; }
-.hero { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
-.hero-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 28px; }
-.hero-net { display: flex; flex-direction: column; gap: 4px; }
-.hero-k { color: var(--muted); font-size: 12px; }
-.hero-v { font: 700 36px/1 var(--mono); color: var(--text); letter-spacing: -0.5px; }
-.hero-v.neg { color: var(--bad); }
-.hero-v small { margin-left: 6px; font: 400 14px var(--body); color: var(--muted); letter-spacing: 0; }
-.hero-sub { margin: 0 0 3px; color: var(--muted); font-size: 12px; }
-.hero-sub b { color: var(--text-2); font: 400 12px var(--mono); }
-.hero-sub b.neg { color: var(--bad); }
-.hero-top { align-items: flex-start; }
-.hero-part { display: flex; flex-direction: column; gap: 4px; padding-left: 20px; border-left: 1px solid var(--line); }
-.hero-pv { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; min-width: 0; font: 700 24px/1.2 var(--mono); color: var(--text); }
-.hero-pv.neg { color: var(--bad); }
-.hero-pv small { font: 400 12px var(--body); color: var(--muted); }
-.hero-note { color: var(--muted); font-size: 11px; }
-.hero-note b { color: var(--text-2); font: 400 11px var(--mono); }
-.hero-note b.neg { color: var(--bad); }
-.mix { display: flex; gap: 2px; height: 12px; border-radius: calc(3px * var(--fut-t-round, 1)); overflow: hidden; }
-.mix i { display: block; height: 100%; min-width: 3px; }
-.mix-keys { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; }
-.mix-key { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
-.mix-key b { font: 700 12px var(--mono); color: var(--text); }
-.mix-key.m .gi { color: var(--m); } .mix-key.c .gi { color: var(--c); } .mix-key.d .gi { color: var(--d); } .mix-key.dm .gi { color: var(--dm); } .mix-key.sh .gi { color: ${OUTCOME_COLORS.ship}; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.card-head h3 { margin: 0; }
-.chart { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; align-items: stretch; height: 190px; }
-.chart.dense { gap: 3px; height: 160px; }
-.col { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
-.col .tot { min-height: 15px; text-align: center; font: 700 11px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; }
-.col .area { flex: 1; display: flex; align-items: flex-end; min-height: 0; border-bottom: 1px solid var(--line); }
-.col .stack { display: flex; flex-direction: column-reverse; width: 100%; min-height: 0; border-radius: calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)) 0 0; overflow: hidden; }
-.col .stack i { display: block; flex: none; }
-.col.empty .area { border-bottom-color: var(--line-soft); }
-.col .lbl { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; }
-.col .lbl { display: flex; justify-content: center; min-width: 0; overflow: visible; }
-@media (hover: hover) and (pointer: fine) { .col:hover .stack { filter: brightness(1.15); } }
-.col:hover .lbl, .col:focus-visible .lbl { color: var(--text); }
-.col:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
-.col.on .stack { box-shadow: 0 0 0 2px var(--accent); }
-.chart.signed .area { flex: var(--up) 1 0; border-bottom-color: var(--muted); }
-.col .loss { flex: var(--down) 1 0; display: flex; align-items: flex-start; min-height: 0; margin-top: -4px; }
-.col .loss i { display: block; width: 100%; background: ${CHART_COLORS.down}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
-.col.on .loss i { box-shadow: 0 0 0 2px var(--accent); }
-.col .tot.neg { color: var(--bad); }
-.chart-legend { display: flex; align-items: center; gap: 5px; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
-.chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: calc(2px * var(--fut-t-round, 1)); }
-.col.on .lbl { color: var(--accent); font-weight: 700; }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 5px 10px; font-size: 12px; }
-.outs a.o-l { color: var(--link); text-decoration: none; font-variant-numeric: tabular-nums; }
-@media (hover: hover) and (pointer: fine) { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }
-.outs.raids { grid-template-columns: max-content minmax(40px, 1fr) auto auto; }
-.outs.raids .o-p { white-space: nowrap; }
-.outs .track { height: 8px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line-soft); overflow: hidden; }
-.outs .track i { display: block; height: 100%; border-radius: calc(2px * var(--fut-t-round, 1)); }
-.outs .o-n { text-align: right; font-family: var(--mono); color: var(--text); }
-.outs .o-p { text-align: right; font-family: var(--mono); color: var(--muted); font-size: 11px; }
-.sizes .sz { color: var(--rar); font-size: 12px; } .sizes .sz b { font-family: var(--mono); }
-.sizes .sz-p { margin-left: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.sizes { gap: 16px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
-th .gi { vertical-align: -2px; }
-th .gi:has(svg) { color: var(--muted); }
-td.hi { color: var(--text); }
-.deep table.rt { table-layout: fixed; }
-.deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
-.deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
-.deep .rt th:first-child { width: 34%; }
-.deep .rt td { padding: 7px 6px; font-size: 13px; color: var(--text); }
-.deep .rt td:first-child { font-weight: 500; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
-.deep .rt td b { font-weight: 500; }
-.deep .rt td small { display: inline-block; min-width: 48px; text-align: right; font-size: 11px; color: var(--label); }
-.deep .rt td.nil, .deep .rt tr.sub td.nil { color: var(--faint); }
-.deep .rt td.nil.pc { padding-right: 54px; }
-.deep .rt td .gi { vertical-align: -2px; }
-.deep .gi.r-metal { color: var(--m); } .deep .gi.r-crystal { color: var(--c); } .deep .gi.r-deuterium { color: var(--d); } .deep .gi.r-darkMatter { color: var(--dm); }
-.deep .rt td.hi { font-weight: 500; }
-.deep .rt tbody { border-top: 1px solid var(--line-strong); }
-.deep .rt tbody td { border-bottom: 0; }
-.deep .rt tr.sub td { padding-top: 3px; padding-bottom: 3px; font-size: 12px; color: var(--text-2); }
-.deep .rt tr.sub td:first-child { position: relative; padding-left: 30px; font-weight: 400; color: var(--text-2); }
-.deep .rt tr.sub td:first-child::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; border-left: 1px solid var(--line-hover); }
-.deep .rt tr.sub td:first-child::after { content: ""; position: absolute; left: 12px; top: 50%; width: 10px; border-top: 1px solid var(--line-hover); }
-.deep .rt tr.sub:last-child td { padding-bottom: 8px; }
-.deep .rt tr.sub:last-child td:first-child::before { bottom: calc(50% + 2.5px); }
-.deep .rt tr.sub:last-child td:first-child::after { top: calc(50% - 2.5px); }
-.deep .rt tbody.sum { border-top: 2px solid var(--line-hover); }
-.deep .rt tr.sum td { padding: 9px 6px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--text) 5%, transparent); }
-.deep .rt tr.sum td b { font-weight: 600; }
-.deep .rt > tr td { border-bottom: 1px solid var(--line-soft); }
-@container (max-width: 640px) {
-  .deep .rt th:first-child { width: 30%; }
-  .deep .rt td small { display: block; min-width: 0; }
-  .deep .rt td.nil.pc { padding-right: 6px; }
-  .deep .rt tr.sub td:first-child { padding-left: 20px; }
-  .deep .rt tr.sub td:first-child::before, .deep .rt tr.sub td:first-child::after { left: 6px; }
-  .deep .rt tr.sub td:first-child::after { width: 8px; }
-}
-.deep-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
-.total-top { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, calc(var(--n) * 130px)); align-items: end; gap: 12px 28px; }
-.total-parts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-.total-parts .hero-part { padding: 0 12px 0 16px; }
-.total-parts .hero-part.apart .hero-pv { color: var(--text-2); }
-.total-hero .hero-v small, .total-hero .hero-pv small { font: 400 12px var(--body); }
-.res-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-.res-tile { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 9px; background: var(--surface); box-shadow: inset 0 2px 0 var(--rc); }
-.res-tile.m { --rc: var(--m); } .res-tile.c { --rc: var(--c); } .res-tile.d { --rc: var(--d); }
-.rt-k { display: inline-flex; align-items: center; gap: 6px; color: var(--label); font-size: 12px; }
-.rt-k .gi { color: var(--rc); }
-.res-tile b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 22px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
-.res-tile b.neg { color: var(--bad); }
-table.totals td { font: var(--fut-t-display-stretch, condensed) 13px var(--display); font-variant-numeric: tabular-nums; }
-table.totals td:first-child { font: 12px var(--body); }
-table.totals td.art { color: var(--text-2); }
-@container (max-width: 640px) { .total-top { grid-template-columns: 1fr; } .total-parts .hero-part:first-child { padding-left: 0; border-left: 0; } .res-tile b { font-size: 18px; } }
-table.totals tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 700; color: var(--text); }
-table.totals tr.sum td.neg, .mix-key b.neg { color: var(--bad); }
-tr.on td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-td.spark-cell { width: 90px; }
-.spark { display: block; height: 7px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--accent); opacity: 0.55; }
-@container (max-width: 640px) {
-  .hero-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
-  .hero-top > .hero-part { padding-left: 16px; }
-  .hero-top > :nth-child(odd) { padding-left: 0; border-left: 0; }
-}
-@container (max-width: 640px) { .chart:not(.dense) .lbl { font-size: 10px; } .two { grid-template-columns: 1fr; } .hero-v { font-size: 28px; } .chart:not(.dense) .tot { font-size: 11px; } }
-
 .fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }
 `;
 
@@ -17281,8 +17185,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 
   // src/engines/account.ts
   var KEYS4 = ["metal", "crystal", "deuterium"];
-  var msu2 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-  var metalPackages = (cost, metalPerDay2) => metalPerDay2 > 0 ? msu2(cost) / metalPerDay2 : null;
+  var msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+  var metalPackages = (cost, metalPerDay2) => metalPerDay2 > 0 ? msu3(cost) / metalPerDay2 : null;
   var metalPerDay = (snapshot) => {
     const day = (snapshot?.bodies ?? []).reduce((s, b) => s + b.production.metal, 0) * 24;
     return day > 0 ? day : null;
@@ -17384,7 +17288,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const missing2 = entries.filter((e) => e.planetId && !known.has(e.planetId) || e.moonId && !known.has(e.moonId));
     const planets = rows.filter((r) => r.type === "planet");
     const minHours = (r) => {
-      const hours = KEYS4.map((k) => r.hoursToFull[k]).filter((h5) => h5 !== null);
+      const hours = KEYS4.map((k) => r.hoursToFull[k]).filter((h4) => h4 !== null);
       return hours.length ? Math.min(...hours) : null;
     };
     const full = planets.filter((r) => minHours(r) === 0 || r.fill !== null && KEYS4.some((k) => r.fill[k] >= 0.9));
@@ -17392,9 +17296,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const idle = planets.filter((r) => r.idle === true && (!ctx.todo || ctx.todo.has(r.id)) && !ctx.ready?.has(r.id));
     const stale = rows.filter((r) => r.ageMinutes > STALE_MINUTES);
     const ready = ctx.ready ? rows.filter((r) => ctx.ready.has(r.id)) : [];
-    const producing = planets.map((r) => msu2(r.perHour)).filter((v) => v > 0);
+    const producing = planets.map((r) => msu3(r.perHour)).filter((v) => v > 0);
     const average = producing.length ? producing.reduce((a, b) => a + b, 0) / producing.length : 0;
-    const stock2 = rows.filter((r) => !full.includes(r)).map((r) => ({ r, value: msu2(r.amount), perHour: msu2(r.perHour) || average })).filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS).sort((a, b) => b.value - a.value);
+    const stock2 = rows.filter((r) => !full.includes(r)).map((r) => ({ r, value: msu3(r.amount), perHour: msu3(r.perHour) || average })).filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS).sort((a, b) => b.value - a.value);
     const out = [];
     const push = (level2, key2, list, extra = {}) => {
       if (list.length) out.push({ level: level2, key: key2, count: list.length, names: list.map(label), moons: list.map((r) => r.type === "moon"), ...extra });
@@ -18481,7 +18385,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       [["1", t("fleet.typePlanet")], ["3", t("fleet.typeMoon")], ["2", t("fleet.typeDebris")]],
       String(saved?.type ?? 1)
     );
-    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h5) => [String(h5), t("fleet.save.hours", { n: h5 })]), String(saved?.hold ?? 0));
+    const [holdWrap, holdSel] = selectField(doc, t("fleet.save.hold"), HOLD_HOURS.map((h4) => [String(h4), t("fleet.save.hours", { n: h4 })]), String(saved?.hold ?? 0));
     const half = halfSpeedSteps(doc, getDispatcher());
     const [spdWrap, spdSel] = selectField(
       doc,
@@ -18757,11 +18661,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     ];
   }
   function secTitle(doc, glyph2, text) {
-    const h5 = el(doc, "h5", "fut-fsec");
+    const h4 = el(doc, "h5", "fut-fsec");
     const gi = el(doc, "span", "gi");
     gi.innerHTML = iconSvg(glyph2, 16);
-    h5.append(gi, doc.createTextNode(text));
-    return h5;
+    h4.append(gi, doc.createTextNode(text));
+    return h4;
   }
   function bodyRulesPanel(r) {
     const { doc, t } = r;
@@ -20002,13 +19906,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         ...isMoon(o.bodies, o.bodyId) ? [sw("gate", t("fleet.rule.gate"), t("fleet.rule.gateHint"), "gateOn", void 0, gateKept ? fmtN(gateKept) : unset)] : [],
         sw("food", t("fleet.foodShort"), t("fleet.foodHint"), "ignoreFood", () => applyFood(o.store))
       );
-      const round = el(doc, "span", "fut-fgroup");
-      round.setAttribute("role", "group");
-      round.setAttribute("aria-label", t("fleet.zone.round"));
+      const round2 = el(doc, "span", "fut-fgroup");
+      round2.setAttribute("role", "group");
+      round2.setAttribute("aria-label", t("fleet.zone.round"));
       const roundChips = el(doc, "span", "fut-fchips");
-      round.append(zone(t("fleet.zone.round"), "round"), roundChips);
+      round2.append(zone(t("fleet.zone.round"), "round"), roundChips);
       roundChips.append(sw("repeat", t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
-      rules.append(reserves, round);
+      rules.append(reserves, round2);
       roundChips.append(skipSwitch(o, rulesOut, redraw));
       const skipSlot = el(doc, "span", "fut-fskip");
       drawSkip = () => {
@@ -21672,8 +21576,8 @@ input.field { width: 190px; }
           const heads = on ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
           if (heads.length < 2) continue;
           const subs = el4("div", "subs");
-          heads.forEach((h5, i) => {
-            const a = el4("button", "subitem", h5.textContent ?? "");
+          heads.forEach((h4, i) => {
+            const a = el4("button", "subitem", h4.textContent ?? "");
             a.type = "button";
             a.addEventListener("click", () => {
               const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
@@ -21747,7 +21651,7 @@ input.field { width: 190px; }
     ],
     dashboard: [win(D, ".tabs"), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]')],
     planner: [win(P, ".kpis"), win(P, ".seg"), win(P, ".bring-all"), win(P, ".empty")],
-    journal: [win(J, ".tabs"), win(J, ".tabs", 1), win(J, ".card.hero"), win(J, ".card-head:not(.deep-head)"), win(J, ".deep-open")],
+    journal: [win(J, ".tabs"), win(J, ".tabs", 1), win(J, ".hero"), win(J, ".time"), win(J, ".deep-open")],
     galaxy: [
       q("#fut-galaxy-bar"),
       // The flag shows on the row under the pointer: a set one, else the name cell where it appears.
@@ -21835,10 +21739,10 @@ input.field { width: 190px; }
     card.setAttribute("aria-labelledby", "fut-invite-title");
     const top = doc.createElement("div");
     top.className = "top";
-    const h5 = doc.createElement("h3");
-    h5.id = "fut-invite-title";
-    h5.textContent = t("tour.inviteTitle");
-    top.append(icon(doc, "help", 18), h5);
+    const h4 = doc.createElement("h3");
+    h4.id = "fut-invite-title";
+    h4.textContent = t("tour.inviteTitle");
+    top.append(icon(doc, "help", 18), h4);
     const p = doc.createElement("p");
     p.textContent = t("tour.inviteText", { name: t(`tour.name.${id}`) });
     const acts = doc.createElement("div");
@@ -22013,10 +21917,10 @@ input.field { width: 190px; }
   }
   function gateClock(until, now) {
     const s = Math.max(0, Math.ceil((until - now) / 1e3));
-    const h5 = Math.floor(s / 3600);
+    const h4 = Math.floor(s / 3600);
     const m = Math.floor(s % 3600 / 60);
     const ss = String(s % 60).padStart(2, "0");
-    return h5 ? `${h5}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+    return h4 ? `${h4}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
 
   // src/modules/planet-menu/card.ts
@@ -22476,12 +22380,12 @@ input.field { width: 190px; }
     const box = anchor.getBoundingClientRect();
     const zoom = menuZoom(doc);
     const w = tip.offsetWidth * zoom;
-    const h5 = tip.offsetHeight * zoom;
+    const h4 = tip.offsetHeight * zoom;
     const vw = doc.defaultView?.innerWidth ?? 1200;
     const vh = doc.defaultView?.innerHeight ?? 800;
     const left = box.right + 10 + w > vw ? box.left - 10 - w : box.right + 10;
     tip.style.left = `${Math.max(4, left) / zoom}px`;
-    tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - h5 / 2, vh - h5 - 4)) / zoom}px`;
+    tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - h4 / 2, vh - h4 - 4)) / zoom}px`;
   }
   function showPlanTip(doc, anchor, mark2, o, where) {
     doc.getElementById(TIP_ID)?.remove();
@@ -22559,7 +22463,7 @@ input.field { width: 190px; }
     const { doc, t } = o;
     const bar = el3(doc, "div", "fut-toolbar");
     const fmt = (n) => formatUnits(n, o.locale);
-    const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+    const msu4 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
     const cell = (glyph2, label, value, unit, cls, title, onClick) => {
       const b = el3(doc, "button", "fut-cell");
       b.type = "button";
@@ -22576,7 +22480,7 @@ input.field { width: 190px; }
       else b.disabled = true;
       bar.append(b);
     };
-    const perDay = o.snapshot ? msu3(totals(o.snapshot, o.now).perHour) * 24 : null;
+    const perDay = o.snapshot ? msu4(totals(o.snapshot, o.now).perHour) * 24 : null;
     cell("dashboard", t("bar.prod"), perDay === null ? "—" : formatSigned(perDay, o.locale), perDay === null ? "" : t("bar.msuDay"), "", `${t("dash.title")}${perDay === null ? "" : ` · ${t("bar.dashHint")}`}`, o.onOpenDashboard);
     const count3 = o.planCount ?? 0;
     const gap = o.planGap;
@@ -23322,7 +23226,7 @@ input.field { width: 190px; }
   }
 
   // src/modules/dashboard/links.ts
-  var PICS = {
+  var PICS2 = {
     proxy: '<rect x="14" y="8" width="36" height="48" rx="8" fill="var(--sp)"/><rect x="19" y="13" width="26" height="15" rx="4" fill="var(--ink)"/><path d="M24 24c5-1 9-4 13-8 1 5-2 9-7 11l-3-1z" fill="var(--hi)"/><circle cx="26" cy="17.5" r="1" fill="var(--hi)"/><circle cx="40" cy="24" r="1" fill="var(--hi)"/><g fill="var(--lo)"><rect x="19" y="33" width="7" height="6" rx="2.5"/><rect x="28.5" y="33" width="7" height="6" rx="2.5"/><rect x="19" y="43" width="7" height="6" rx="2.5"/><rect x="28.5" y="43" width="7" height="6" rx="2.5"/></g><rect x="38" y="33" width="7" height="16" rx="3" fill="var(--hi)"/>',
     utils: '<path d="M22 30L16 13a4 4 0 0 1 7.5-2.700L29 30z" fill="var(--hi)"/><path d="M36 30V17a7 7 0 0 1-3-9l4 4h4l4-4a7 7 0 0 1-3 9v13z" fill="var(--lo)"/><path d="M12 28h36v20a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z" fill="var(--sp)"/><path d="M48 33h3a6 6 0 0 1 0 14h-3" fill="none" stroke="var(--sp)" stroke-width="4"/><circle cx="24" cy="40" r="2.2" fill="var(--ink)"/><circle cx="36" cy="40" r="2.2" fill="var(--ink)"/><path d="M27 45c1.5 2 4.5 2 6 0" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>',
     ovalue: '<path d="M10 28h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="var(--sp)"/><rect x="7" y="20" width="50" height="11" rx="4" fill="var(--lo)"/><path d="M27.5 20h9v36h-9z" fill="var(--hi)"/><path d="M32 20c-3-9-15-13-17-7-1 5 8 7 17 7zM32 20c3-9 15-13 17-7 1 5-8 7-17 7z" fill="none" stroke="var(--hi)" stroke-width="4" stroke-linejoin="round"/><circle cx="20" cy="41" r="2" fill="var(--ink)"/><circle cx="44" cy="41" r="2" fill="var(--ink)"/>',
@@ -23393,32 +23297,32 @@ input.field { width: 190px; }
 }
 `;
   function linksView(doc, t) {
-    const h5 = (tag, cls, text) => {
+    const h4 = (tag, cls, text) => {
       const n = doc.createElement(tag);
       n.className = cls;
       if (text !== void 0) n.textContent = text;
       return n;
     };
     return LINK_GROUPS.map((g) => {
-      const box = h5("section", "lk-g");
-      box.append(h5("h3", "", t(g.title)));
-      if (g.hint) box.append(h5("p", "lk-hint", t(g.hint)));
-      const list = h5("ul", `lk-row lk-${g.row}`);
+      const box = h4("section", "lk-g");
+      box.append(h4("h3", "", t(g.title)));
+      if (g.hint) box.append(h4("p", "lk-hint", t(g.hint)));
+      const list = h4("ul", `lk-row lk-${g.row}`);
       for (const l of g.links) {
-        const a = h5("a", "lk");
+        const a = h4("a", "lk");
         a.href = l.href;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         a.title = `${l.href} · ${t("links.newTab")}`;
         a.style.setProperty("--sp", l.color);
-        const pic = h5("span", "lk-pic");
-        pic.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${PICS[l.pic]}</svg>`;
-        const text = h5("span", "lk-t");
-        text.append(h5("b", "", l.name));
-        if (l.desc) text.append(h5("span", "lk-d", t(l.desc)));
-        text.append(h5("span", "lk-u", new URL(l.href).hostname));
+        const pic = h4("span", "lk-pic");
+        pic.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${PICS2[l.pic]}</svg>`;
+        const text = h4("span", "lk-t");
+        text.append(h4("b", "", l.name));
+        if (l.desc) text.append(h4("span", "lk-d", t(l.desc)));
+        text.append(h4("span", "lk-u", new URL(l.href).hostname));
         a.append(pic, text);
-        const li = h5("li", "");
+        const li = h4("li", "");
         li.append(a);
         list.append(li);
       }
@@ -23830,7 +23734,7 @@ td.pos { color: var(--ok); }
   }
   function dayFigures(snapshot) {
     if (!snapshot) return { prodDay: 0, fleet: 0 };
-    const prod = snapshot.bodies.reduce((s, b) => s + msu2(b.production), 0) * 24;
+    const prod = snapshot.bodies.reduce((s, b) => s + msu3(b.production), 0) * 24;
     return { prodDay: Math.round(prod), fleet: Math.round(fleetValueOf(snapshot.bodies).value) };
   }
   var SCRAP_MAX = 100;
@@ -24029,7 +23933,7 @@ td.pos { color: var(--ok); }
     };
     if (o.score) fact(o.score.points.toLocaleString(o.locale), t("dash.factPoints"));
     if (o.score?.rank != null) fact(`${o.score.rank}°`, t("dash.factRank", { of: o.score.of ?? "?" }));
-    fact(fmt(msu2(sum.stock)), t("dash.factStock"), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
+    fact(fmt(msu3(sum.stock)), t("dash.factStock"), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
     const fleet = fleetValueOf(ctx.bodies);
     let def = { value: 0, count: 0 };
     for (const b of ctx.bodies) {
@@ -24073,7 +23977,7 @@ td.pos { color: var(--ok); }
     scale.append(h2("span", "", "0"), h2("span", "", fmt(scaleTop / 2)), h2("span", "", fmt(scaleTop)));
     prod.append(scale);
     const total2 = h2("p", "prod-total");
-    total2.append(h2("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
+    total2.append(h2("b", "", `+${fmt(msu3(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu3(sum.perHour)) })}`));
     prod.append(total2);
     const bySpecies = /* @__PURE__ */ new Map();
     for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
@@ -24184,7 +24088,7 @@ td.pos { color: var(--ok); }
     research.append(grid2);
   }
   var SVG = "http://www.w3.org/2000/svg";
-  function svg(doc, tag, attrs) {
+  function svg2(doc, tag, attrs) {
     const node = doc.createElementNS(SVG, tag);
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
     return node;
@@ -24215,24 +24119,24 @@ td.pos { color: var(--ok); }
     }
     const x = (at) => L2 + (at - t0) / Math.max(1, t1 - t0) * (W - L2 - R);
     const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-    const chart = svg(doc, "svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${fmt(vs[0])} → ${fmt(vs.at(-1))}` });
+    const chart = svg2(doc, "svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${fmt(vs[0])} → ${fmt(vs.at(-1))}` });
     const ends = axisEnds(lo, hi, fmt, locale);
     for (const [i, v] of [lo, hi].entries()) {
-      chart.append(svg(doc, "line", { x1: L2, x2: W - R, y1: y(v), y2: y(v), class: "grid" }));
-      const tx = svg(doc, "text", { x: L2 - 6, y: y(v) + 4, "text-anchor": "end", class: "axis" });
+      chart.append(svg2(doc, "line", { x1: L2, x2: W - R, y1: y(v), y2: y(v), class: "grid" }));
+      const tx = svg2(doc, "text", { x: L2 - 6, y: y(v) + 4, "text-anchor": "end", class: "axis" });
       tx.textContent = ends[i];
       chart.append(tx);
     }
     const date = (at) => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
     for (const [at, anchor] of [[t0, "start"], [t1, "end"]]) {
-      const tx = svg(doc, "text", { x: x(at), y: H - 6, "text-anchor": anchor, class: "axis" });
+      const tx = svg2(doc, "text", { x: x(at), y: H - 6, "text-anchor": anchor, class: "axis" });
       tx.textContent = date(at);
       chart.append(tx);
     }
-    chart.append(svg(doc, "polyline", { points: pts.map((d) => `${x(d.at).toFixed(1)},${y(value(d)).toFixed(1)}`).join(" "), class: "line" }));
-    const cross = svg(doc, "line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" });
-    const dot = svg(doc, "circle", { r: 4, class: "dot", visibility: "hidden" });
-    const hit = svg(doc, "rect", { x: L2, y: 0, width: W - L2 - R, height: H, fill: "transparent" });
+    chart.append(svg2(doc, "polyline", { points: pts.map((d) => `${x(d.at).toFixed(1)},${y(value(d)).toFixed(1)}`).join(" "), class: "line" }));
+    const cross = svg2(doc, "line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" });
+    const dot = svg2(doc, "circle", { r: 4, class: "dot", visibility: "hidden" });
+    const hit = svg2(doc, "rect", { x: L2, y: 0, width: W - L2 - R, height: H, fill: "transparent" });
     chart.append(cross, dot, hit);
     const tip = h2("div", "tip");
     tip.hidden = true;
@@ -25003,7 +24907,7 @@ td.pos { color: var(--ok); }
       totalCells[0].textContent = ctx.fmt(total2.metal);
       totalCells[1].textContent = ctx.fmt(total2.crystal);
       totalCells[2].textContent = ctx.fmt(total2.deuterium);
-      msuCell.textContent = `${ctx.fmt(msu2(total2))} MSU`;
+      msuCell.textContent = `${ctx.fmt(msu3(total2))} MSU`;
       const fit = storageAfter(storeBody, ctx.o.now, total2);
       RES5.forEach((k, i) => {
         const f = fit[k];
@@ -25391,11 +25295,11 @@ td.pos { color: var(--ok); }
   // src/engines/phalanx.ts
   var phalanxRange = (level2, bonus = 0) => level2 > 0 ? Math.floor((level2 * level2 - 1) * (1 + bonus)) : 0;
   var discovererPhalanxBonus = (discoverer, enhancement = 0) => discoverer ? 0.2 * (1 + Math.max(0, enhancement)) : 0;
-  function phalanxSpans(system, range, systems, round) {
+  function phalanxSpans(system, range, systems, round2) {
     if (range * 2 + 1 >= systems) return [{ from: 1, to: systems }];
     const from = system - range;
     const to = system + range;
-    if (!round) return [{ from: Math.max(1, from), to: Math.min(systems, to) }];
+    if (!round2) return [{ from: Math.max(1, from), to: Math.min(systems, to) }];
     if (from < 1) return [{ from: from + systems, to: systems }, { from: 1, to }];
     if (to > systems) return [{ from, to: systems }, { from: 1, to: to - systems }];
     return [{ from, to }];
@@ -25703,9 +25607,9 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const { doc, t, locale } = o;
     const g = el(doc, "div", "fut-tp-grid");
     g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
-    const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
+    const band = (col) => col.short ? msu3(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
     g.append(el(doc, "span", "fut-tp-h"));
-    view2.heads.forEach((h5, i) => g.append(el(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h5)));
+    view2.heads.forEach((h4, i) => g.append(el(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h4)));
     const rows = RES2.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
     const cell = (value, cls) => {
       const c = el(doc, "span", `fut-tp-v ${cls}`, value ? formatUnits(value, locale) : "—");
@@ -25726,7 +25630,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     }
     g.append(el(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
     for (const col of view2.cols) {
-      const v = msu2(col.cost);
+      const v = msu3(col.cost);
       if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
       else g.append(cell(v, `${col.cls ?? ""} fut-tp-msu fut-tp-total`));
     }
@@ -25745,9 +25649,9 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     if (n === null || day === null) return null;
     const fmt = (x) => x < 0.05 ? `<${0.1.toLocaleString(o.locale)}` : x.toLocaleString(o.locale, { maximumFractionDigits: x < 10 ? 1 : 0, minimumFractionDigits: x < 10 ? 1 : 0 });
     const v = fmt(n);
-    let title = o.t("tech.packs", { msu: groupInt(Math.round(msu2(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
+    let title = o.t("tech.packs", { msu: groupInt(Math.round(msu3(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
     const c = chip(o.doc, ICON.pack, o.t("tech.packsShort", { n: v }), title, "fut-tp-pack");
-    const short = gap ? msu2(gap) : 0;
+    const short = gap ? msu3(gap) : 0;
     if (short > 0) {
       const m = fmt(short / day);
       c.lastElementChild?.append(" · ", el(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
@@ -26741,6 +26645,174 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     draw();
   }
 
+  // src/modules/messages/journal-style.ts
+  var figure2 = (size, line) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed("display")}`;
+  var round = (px) => `calc(${px}px * var(--fut-t-round, 1))`;
+  var JOURNAL_CSS = `
+:host { --panel-w: 860px; }
+.panel { gap: 0; padding: 0; height: min(680px, calc(100vh - 80px)); }
+.head + .tabs { margin-top: 0; }
+.backdrop[style*="scale"] .panel { height: auto; }
+.gi { display: inline-flex; flex: none; vertical-align: -3px; }
+.r-metal, .m .gi { color: var(--m); } .r-crystal, .c .gi { color: var(--c); } .r-deuterium, .d .gi { color: var(--d); } .r-darkMatter { color: var(--dm); }
+.pic { flex: none; display: inline-block; width: 24px; height: 24px; --lo: color-mix(in srgb, var(--sp) 62%, var(--bg)); --hi: color-mix(in srgb, var(--sp) 30%, ${themed("glare")}); --ink: var(--bg); }
+.pic svg { display: block; width: 100%; height: 100%; }
+.pic.big { width: 48px; height: 48px; }
+
+.kinds .tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; }
+.kinds .tab small { font: ${figure2(13, 16)}; color: var(--label); }
+.periods { gap: 4px; padding: 12px 12px 0; background: none; }
+.periods .tab { height: 28px; padding: 0 12px; border-radius: ${round(4)}; background: none; box-shadow: none; color: var(--on-band); font: 13px/1 var(--body); }
+.periods .tab:hover { background: var(--hover); }
+.periods .tab[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+
+.panel > .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 1fr auto; margin: 12px 12px 0; overflow-y: auto; overscroll-behavior: contain; background: ${themed("zone-fill")}; border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
+.side { position: sticky; top: 0; align-self: start; min-width: 0; }
+.main { min-width: 0; border-left: 1px solid var(--line); }
+.main:not(:last-child) { padding-bottom: 8px; }
+.wide { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); }
+.sec { padding: 16px; min-width: 0; }
+.side .sec + .sec { border-top: 1px solid var(--line); }
+.main .sec + .sec { padding-top: 8px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 24px; margin-bottom: 8px; }
+.card-head h3 { margin: 0; }
+.card-head .act { height: 24px; padding: 0 8px; }
+.none { margin: 0; color: var(--muted); }
+.nothing { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px; text-align: center; color: var(--text-2); }
+.nothing p { max-width: 380px; margin: 0; }
+.nothing .pic.big { width: 72px; height: 72px; }
+
+.hero-top { display: flex; align-items: center; gap: 12px; }
+.hero-net { min-width: 0; }
+.hero-v { display: block; font: ${figure2(32, 36)}; color: var(--text); white-space: nowrap; }
+.hero-v.neg { color: var(--bad); }
+.hero-v small { margin-left: 4px; font: 12px var(--body); color: var(--muted); }
+.hero-sub { margin: 0; color: var(--muted); font-size: 12px; }
+.hero-sub b { color: var(--text-2); font-weight: 400; }
+.res-tiles { display: grid; gap: 8px; margin-top: 16px; }
+.res-tile { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; line-height: 20px; color: var(--text-2); }
+.res-tile b, .ln b { font: ${figure2(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.res-tile b.neg, .ln b.neg { color: var(--bad); }
+
+.lines { display: grid; gap: 12px; }
+.ln { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+.ln-k { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-2); }
+.ln .track { grid-column: 1 / -1; }
+.ln-n { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+.track { display: block; height: 4px; border-radius: ${round(2)}; background: var(--line-soft); overflow: hidden; }
+.track i { display: block; height: 100%; min-width: 3px; border-radius: ${round(2)}; }
+.track i.loss { background: repeating-linear-gradient(135deg, var(--bad) 0 3px, transparent 3px 6px); }
+
+.when { margin: 0; color: var(--muted); font-size: 12px; }
+.chart { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; height: 88px; }
+.chart.dense { gap: 2px; height: 72px; }
+.col { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+.col .tot { height: 16px; display: flex; justify-content: center; font: ${figure2(11, 16)}; color: var(--text); white-space: nowrap; }
+.col .tot.neg { color: var(--bad); }
+.col .area { flex: var(--up) 1 0; display: flex; align-items: flex-end; min-height: 0; border-bottom: 1px solid var(--line-strong); }
+.col.empty .area { border-bottom-color: var(--line); }
+.col .stack { display: flex; flex-direction: column-reverse; width: 100%; border-radius: ${round(2)} ${round(2)} 0 0; overflow: hidden; }
+.col .stack i { display: block; flex: 0 1 0; }
+.col .loss { flex: var(--down) 1 0; min-height: 0; }
+.col .loss i { display: block; width: 100%; background: ${CHART_COLORS.down}; border-radius: 0 0 ${round(2)} ${round(2)}; }
+.col .lbl { height: 16px; display: flex; justify-content: center; color: var(--muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .col:hover { background: var(--hover); } .col:hover .lbl { color: var(--text); } }
+.col:focus-visible, .go:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; border-radius: ${round(2)}; }
+.col.on { background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.col.on .lbl { color: var(--accent); }
+.chart-legend { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.chart-legend i { width: 8px; height: 8px; border-radius: ${round(2)}; }
+
+.outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 8px 12px; color: var(--text-2); }
+.outs .track { height: 8px; border-radius: ${round(4)}; }
+.outs .o-n { text-align: right; font: ${figure2(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); }
+.outs .o-p { text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.outs.raids { grid-template-columns: max-content max-content minmax(40px, 1fr) auto; }
+.outs .o-x { color: var(--muted); font-size: 12px; }
+.outs a.o-l { color: var(--link); text-decoration: none; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }
+.sizes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
+${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(" ")}
+.sizes .sz { color: var(--rar); font-size: 12px; } .sizes .sz b { font-variant-numeric: tabular-nums; }
+.sizes .sz-p { margin-left: 4px; color: var(--muted); }
+.ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px 12px; }
+.ship { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ship-img { width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover; background: var(--line-soft); }
+.ship-img-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
+.ship-info { display: flex; flex-direction: column; min-width: 0; }
+.ship-info b { font: ${figure2(14, 16)}; font-variant-numeric: tabular-nums; }
+.ship-name { color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+table { width: 100%; border-collapse: collapse; }
+th { padding: 0 4px 4px; text-align: right; font-weight: 400; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { height: 28px; padding: 0 4px; text-align: right; font: ${figure2(14, 16)}; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-2); border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+th:first-child, td:first-child { padding-left: 0; text-align: left; } th:last-child, td:last-child { padding-right: 0; }
+td:first-child { font: 12px var(--body); color: var(--text-2); }
+td.neg { color: var(--bad); } td.hi { color: var(--text); font-weight: 600; }
+tr.on td { background: var(--accent-soft); }
+tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-strong); font-weight: 600; color: var(--text); } tr.sum td.neg { color: var(--bad); }
+.scroll { overflow-x: auto; }
+.sources td { height: 36px; font-size: 16px; }
+.go:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .go:active { transform: none; } }
+.go { transition: transform 140ms var(--ease-out); display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0; border: 0; background: none; color: var(--text-2); font: 13px var(--body); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .go:hover { color: var(--text); text-decoration: underline; } }
+.foot { display: flex; justify-content: flex-end; }
+.panel > .foot { margin: 0; padding: 12px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@container (max-width: 640px) {
+  .panel > .sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; overflow: visible; }
+  .side { position: static; }
+  .main { border-left: 0; border-top: 1px solid var(--line); }
+  .backdrop .kinds.tabs { padding: 4px 4px 0; gap: 2px; }
+  .backdrop .panel .kinds .tab { flex: 1 1 0; min-width: 0; height: 56px; padding: 0; display: grid; grid-template-columns: auto auto; grid-template-rows: 24px 16px; place-content: center; gap: 4px; font-size: 12px; }
+  .kinds .pic:not(:has(~ small)) { grid-column: 1 / -1; justify-self: center; }
+  .kinds .tab-k { grid-column: 1 / -1; grid-row: 2; line-height: 16px; text-align: center; }
+  .kinds .tab small { grid-row: 1; grid-column: 2; align-self: center; }
+  .backdrop .panel .periods .tab { flex: 1 0 auto; height: 40px; padding: 0 8px; }
+  .chart, .chart.dense { height: 104px; }
+  .go { height: 40px; }
+  .nothing { padding: 48px 24px; }
+}
+@container (min-width: 320px) and (max-width: 640px) { .res-tiles { grid-template-columns: repeat(3, auto); justify-content: space-between; } .res-tile { grid-template-columns: 16px auto; gap: 0 8px; } .res-tile .gi { grid-row: 1 / 3; } .res-tile .rt-k { font-size: 12px; line-height: 16px; } }
+.deep { grid-column: 1 / -1; }
+.deep table.rt { table-layout: fixed; }
+.deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
+.deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
+.deep .rt th:first-child { width: 34%; }
+.deep .rt td { padding: 7px 6px; font-size: 13px; color: var(--text); }
+.deep .rt td:first-child { font-weight: 500; color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+.deep .rt td b { font-weight: 500; }
+.deep .rt td small { display: inline-block; min-width: 48px; text-align: right; font-size: 11px; color: var(--label); }
+.deep .rt td.nil, .deep .rt tr.sub td.nil { color: var(--faint); }
+.deep .rt td.nil.pc { padding-right: 54px; }
+.deep .rt td .gi { vertical-align: -2px; }
+.deep .rt td.hi { font-weight: 500; }
+.deep .rt tbody { border-top: 1px solid var(--line-strong); }
+.deep .rt tbody td { border-bottom: 0; }
+.deep .rt tr.sub td { padding-top: 3px; padding-bottom: 3px; font-size: 12px; color: var(--text-2); }
+.deep .rt tr.sub td:first-child { position: relative; padding-left: 30px; font-weight: 400; color: var(--text-2); }
+.deep .rt tr.sub td:first-child::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; border-left: 1px solid var(--line-hover); }
+.deep .rt tr.sub td:first-child::after { content: ""; position: absolute; left: 12px; top: 50%; width: 10px; border-top: 1px solid var(--line-hover); }
+.deep .rt tr.sub:last-child td { padding-bottom: 8px; }
+.deep .rt tr.sub:last-child td:first-child::before { bottom: calc(50% + 2.5px); }
+.deep .rt tr.sub:last-child td:first-child::after { top: calc(50% - 2.5px); }
+.deep .rt tbody.sum { border-top: 2px solid var(--line-hover); }
+.deep .rt tr.sum td { padding: 9px 6px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.deep .rt tr.sum td b { font-weight: 600; }
+.deep .rt > tr td { border-bottom: 1px solid var(--line-soft); }
+@container (max-width: 640px) {
+  .deep .rt th:first-child { width: 30%; }
+  .deep .rt td small { display: block; min-width: 0; }
+  .deep .rt td.nil.pc { padding-right: 6px; }
+  .deep .rt tr.sub td:first-child { padding-left: 20px; }
+  .deep .rt tr.sub td:first-child::before, .deep .rt tr.sub td:first-child::after { left: 6px; }
+  .deep .rt tr.sub td:first-child::after { width: 8px; }
+}
+.deep-note { margin: 12px 0 0; font-size: 11px; color: var(--muted); }
+`;
+
   // src/modules/messages/journal-view.ts
   var JOURNAL_ID = "fut-journal";
   var PERIOD_KEY = "exp.period";
@@ -26748,12 +26820,6 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   var PERIODS = ["today", "yesterday", "week", "month", "all"];
   var ORDER = ["resource", "darkmatter", "ship", "item", "trader", "early", "late", "pirate", "alien", "blackhole", "nothing", "artefact", "lifeform", "unknown"];
   var keyHandler4 = null;
-  function h4(tag, cls = "", text) {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== void 0) node.textContent = text;
-    return node;
-  }
   function closeJournal(doc) {
     doc.getElementById(JOURNAL_ID)?.remove();
     if (keyHandler4) doc.removeEventListener("keydown", keyHandler4, true);
@@ -26765,15 +26831,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const host = doc.createElement("div");
     host.id = JOURNAL_ID;
     const root = host.attachShadow({ mode: "open" });
-    const style = h4("style");
+    const style = h("style");
     style.textContent = WINDOW_SHEET + JOURNAL_CSS + ORION_CSS;
-    const backdrop = h4("div", "backdrop");
-    const panel2 = h4("div", "panel");
+    const backdrop = h("div", "backdrop");
+    const panel2 = h("div", "panel");
     backdrop.append(panel2);
     root.append(style, backdrop);
     doc.body.append(host);
     followViewport(doc, backdrop, "cover");
-    const fmt = (n) => formatUnits(n, locale);
     const ships = store.get(SHIPS_INFO_KEY, {});
     let period = store.get(PERIOD_KEY, "week");
     if (!PERIODS.includes(period)) period = "week";
@@ -26782,41 +26847,26 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const orion = orionState();
     let focus = null;
     let deep = false;
-    const svg2 = (html) => {
-      const span = h4("span", "gi");
-      span.innerHTML = html;
-      return span;
-    };
-    const pct = (share) => share.toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    let ui = journalParts({ doc, t, locale, period, ships });
+    const pct = (share) => ui.pct(share);
+    const fmt = (n) => ui.fmt(n);
     const sizeLine = (sizes) => {
       const sized = sizes[0] + sizes[1] + sizes[2];
       if (!sized) return null;
-      const line = h4("div", "sizes");
+      const line = h("div", "sizes");
       for (const i of [2, 1, 0]) {
-        const sz = h4("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
-        sz.append(h4("b", "", sizes[i].toLocaleString(locale)), h4("span", "sz-p", pct(sizes[i] / sized)));
+        const sz = h("span", `sz rar-${i}`, `${t(`msg.size.${i}`)} `);
+        sz.append(h("b", "", sizes[i].toLocaleString(locale)), h("span", "sz-p", pct(sizes[i] / sized)));
         line.append(sz);
       }
       return line;
     };
-    const shipGrid = (units3, lost) => {
-      const list = h4("div", `ships${lost ? " lost" : ""}`);
-      for (const [id, n] of units3.sort((x, y) => Number(x[0]) - Number(y[0]))) {
-        const name = Number(id) >= 400 ? techName(Number(id), locale, {}, t) : shipName(Number(id), ships, t);
-        const tile2 = h4("div", "ship");
-        const info = h4("div", "ship-info");
-        info.append(h4("b", lost ? "neg" : "pos", `${lost ? "−" : "+"}${n.toLocaleString(locale)}`), h4("span", "ship-name", name));
-        tile2.append(shipIcon(doc, Number(id), name, "ship-img"), info);
-        list.append(tile2);
-      }
-      return list;
-    };
     const deepView = (entries) => {
       const b = breakdown(entries);
-      const card = h4("div", "card deep");
-      const head2 = h4("div", "card-head deep-head");
-      head2.append(h4("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
-      const back = h4("button", "act ghost deep-back", t("exp.deepBack"));
+      const card = h("section", "sec deep");
+      const head2 = h("div", "card-head deep-head");
+      head2.append(h("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
+      const back = h("button", "act ghost deep-back", t("exp.deepBack"));
       back.type = "button";
       back.addEventListener("click", () => {
         deep = false;
@@ -26828,16 +26878,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const SIZES2 = [2, 1, 0];
       const sum = (n) => n[0] + n[1] + n[2];
       const rarityHead = (first2) => {
-        const tr = h4("tr");
-        tr.append(h4("th", "", first2));
-        for (const i of SIZES2) tr.append(h4("th", `rar-${i}`, t(`msg.size.${i}`)));
-        tr.append(h4("th", "", t("exp.kind.total")));
+        const tr = h("tr");
+        tr.append(h("th", "", first2));
+        for (const i of SIZES2) tr.append(h("th", `rar-${i}`, t(`msg.size.${i}`)));
+        tr.append(h("th", "", t("exp.kind.total")));
         return tr;
       };
       const named = (label, res) => {
-        const c = h4("td");
+        const c = h("td");
         if (res) {
-          const ic = svg2(resIconSvg(res, 13));
+          const ic = svg(resIconSvg(res, 13));
           ic.classList.add(`r-${res}`);
           c.append(ic, " ");
         }
@@ -26845,18 +26895,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         return c;
       };
       const countRow = (cell, n, cls = "", count3 = sum(n), of = 0) => {
-        const tr = h4("tr", cls);
+        const tr = h("tr", cls);
         tr.append(cell);
         const all2 = sum(n);
         for (const i of SIZES2) {
-          const td = h4("td", n[i] ? "" : "nil pc");
-          if (n[i]) td.append(h4("b", "", n[i].toLocaleString(locale)), h4("small", "", pct(n[i] / all2)));
+          const td = h("td", n[i] ? "" : "nil pc");
+          if (n[i]) td.append(h("b", "", n[i].toLocaleString(locale)), h("small", "", pct(n[i] / all2)));
           else td.textContent = "—";
           tr.append(td);
         }
-        const total2 = h4("td", "hi");
-        total2.append(h4("b", "", count3.toLocaleString(locale)));
-        if (of) total2.append(h4("small", "", pct(count3 / of)));
+        const total2 = h("td", "hi");
+        total2.append(h("b", "", count3.toLocaleString(locale)));
+        if (of) total2.append(h("small", "", pct(count3 / of)));
         tr.append(total2);
         return tr;
       };
@@ -26878,26 +26928,26 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           blocks.push({ label: t(`msg.out.${k}`), n: [0, 0, 0], count: b.plain[k], subs: [] });
         }
       }
-      if (!blocks.length) card.append(h4("p", "empty", t("exp.deepEmpty")));
+      if (!blocks.length) card.append(h("p", "empty", t("exp.deepEmpty")));
       else {
-        card.append(h4("h4", "", t("exp.deepByOutcome")));
-        const table = h4("table", "rt");
-        const thead = h4("thead");
+        card.append(h("h4", "", t("exp.deepByOutcome")));
+        const table = h("table", "rt");
+        const thead = h("thead");
         thead.append(rarityHead(t("exp.deepOutcome")));
         table.append(thead);
         const totals2 = [0, 0, 0];
         const all2 = blocks.reduce((a, x) => a + (x.count ?? sum(x.n)), 0);
         for (const { label, n, count: count3, subs } of blocks) {
           for (const i of SIZES2) totals2[i] += n[i];
-          const body = h4("tbody");
+          const body = h("tbody");
           body.append(countRow(named(label), n, "", count3, all2));
           for (const [name, sn, res] of subs) body.append(countRow(named(name, res), sn, "sub", sum(sn), all2));
           table.append(body);
         }
-        const foot = h4("tbody", "sum");
+        const foot = h("tbody", "sum");
         foot.append(countRow(named(t("exp.kind.total")), totals2, "sum", all2, all2));
         table.append(foot);
-        const scroll = h4("div", "scroll");
+        const scroll = h("div", "scroll");
         scroll.append(table);
         card.append(scroll);
         const avgRows = [
@@ -26909,163 +26959,84 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         ];
         const shown3 = avgRows.filter(([, , r]) => r && sum(r.n));
         if (shown3.length) {
-          card.append(h4("h4", "", t("exp.deepAvg")));
-          const avg = h4("table", "rt");
-          const avgHead = h4("thead");
+          card.append(h("h4", "", t("exp.deepAvg")));
+          const avg = h("table", "rt");
+          const avgHead = h("thead");
           avgHead.append(rarityHead(""));
           avg.append(avgHead);
           for (const [label, res, r] of shown3) {
-            const tr = h4("tr");
+            const tr = h("tr");
             tr.append(named(label, res));
-            for (const i of SIZES2) tr.append(h4("td", r.n[i] ? "" : "nil", r.n[i] ? fmt(r.value[i] / r.n[i]) : "—"));
-            tr.append(h4("td", "hi", fmt(sum(r.value) / sum(r.n))));
+            for (const i of SIZES2) tr.append(h("td", r.n[i] ? "" : "nil", r.n[i] ? fmt(r.value[i] / r.n[i]) : "—"));
+            tr.append(h("td", "hi", fmt(sum(r.value) / sum(r.n))));
             avg.append(tr);
           }
-          const wrap = h4("div", "scroll");
+          const wrap = h("div", "scroll");
           wrap.append(avg);
           card.append(wrap);
         }
       }
       if (b.items.length) {
-        card.append(h4("h4", "", t("exp.deepItems")));
-        const list = h4("table");
+        card.append(h("h4", "", t("exp.deepItems")));
+        const list = h("table");
         for (const [name, n] of b.items) {
-          const tr = h4("tr");
-          tr.append(h4("td", "", name), h4("td", "hi", n.toLocaleString(locale)));
+          const tr = h("tr");
+          tr.append(h("td", "", name), h("td", "hi", n.toLocaleString(locale)));
           list.append(tr);
         }
         card.append(list);
       }
-      if (b.unsized) card.append(h4("p", "deep-note", t("exp.deepUnsized", { n: b.unsized.toLocaleString(locale) })));
-      return [card];
+      if (b.unsized) card.append(h("p", "deep-note", t("exp.deepUnsized", { n: b.unsized.toLocaleString(locale) })));
+      return card;
+    };
+    const pick = (start2) => {
+      focus = start2;
+      draw();
+    };
+    const pickedOf = (buckets) => {
+      const found = buckets.find((b) => b.start === focus) ?? null;
+      if (!found) focus = null;
+      return found;
+    };
+    const suffix = (picked2) => picked2 ? ` · ${ui.when(picked2.start)}` : "";
+    const outcomes = (s, title, action) => {
+      const rows = ORDER.filter((k) => s.outcomes[k]).sort((a, b) => (s.outcomes[b] ?? 0) - (s.outcomes[a] ?? 0));
+      const total2 = rows.reduce((a, k) => a + (s.outcomes[k] ?? 0), 0);
+      const top = Math.max(1, ...rows.map((k) => s.outcomes[k] ?? 0));
+      const list = h("div", "outs");
+      for (const k of rows) {
+        const n = s.outcomes[k] ?? 0;
+        list.append(h("span", "o-l", t(`msg.out.${k}`)), track2(n / top, OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown), h("b", "o-n", ui.count(n)), h("span", "o-p", pct(n / total2)));
+      }
+      const sizes = sizeLine(s.sizes);
+      return ui.section(title, [rows.length ? list : h("p", "none", t("exp.noneHere")), ...sizes ? [sizes] : []], action);
+    };
+    const track2 = (share, color) => {
+      const box = h("span", "track");
+      const fill = h("i");
+      fill.style.width = `${share * 100}%`;
+      fill.style.background = color;
+      box.append(fill);
+      return box;
     };
     const expeditionView = (entries, s) => {
-      const out = [];
-      const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const hero = h4("div", "card hero");
-      const top = h4("div", "hero-top");
-      const net = h4("div", "hero-net");
-      net.append(h4("span", "hero-k", `${t("exp.net")} · ${t(`exp.period.${period}`)}`));
-      const big = h4("b", `hero-v${s.netMsu < 0 ? " neg" : ""}`, sign(s.netMsu));
-      big.append(h4("small", "", "MSU"));
-      net.append(big);
-      const sub = h4("p", "hero-sub");
-      sub.append(
-        h4("b", "", s.count.toLocaleString(locale)),
-        ` ${t("exp.heroCount")} · `,
-        h4("b", "", s.count ? fmt(s.netMsu / s.count) : "—"),
-        ` ${t("exp.heroAvg")}`
-      );
-      net.append(sub);
-      const part = (label2, value, note) => {
-        const p = h4("div", "hero-part");
-        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
-        v.append(h4("small", "", "MSU"));
-        p.append(h4("span", "hero-k", label2), v);
-        if (note) p.append(note);
-        return p;
-      };
-      const resMsu = msu(s.res);
-      const fleetMsu = msu(s.shipsValue) - msu(s.lostValue);
-      const lostNote = h4("span", "hero-note");
-      lostNote.append(`${t("exp.heroFound")} `, h4("b", "", fmt(msu(s.shipsValue))));
-      if (msu(s.lostValue)) lostNote.append(` · ${t("exp.heroLostShort")} `, h4("b", "neg", `−${fmt(msu(s.lostValue))}`));
-      const debrisNote = s.debris ? h4("span", "hero-note") : void 0;
-      debrisNote?.append(`${t("exp.heroDebris")} `, h4("b", "", fmt(s.debris)));
-      top.append(net, part(t("exp.heroRes"), resMsu, debrisNote), part(t("exp.heroFleet"), fleetMsu, lostNote));
-      const mix = valueMix(s);
-      const mixTotal = mix.metal + mix.crystal + mix.deuterium + mix.ships;
-      const bar = h4("div", "mix");
-      for (const k of ["metal", "crystal", "deuterium", "ships"]) {
-        if (!mix[k]) continue;
-        const seg = h4("i");
-        seg.style.width = `${mix[k] / (mixTotal || 1) * 100}%`;
-        seg.style.background = MIX_COLORS[k];
-        seg.title = `${k === "ships" ? t("exp.shipsFound") : t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(mix[k] / (mixTotal || 1) * 100)}%)`;
-        bar.append(seg);
-      }
-      const keys = h4("div", "mix-keys");
-      const key2 = (glyph2, label2, value, cls) => {
-        const k = h4("span", `mix-key ${cls}`);
-        k.append(glyph2, h4("span", "mk-l", label2), h4("b", "", value));
-        keys.append(k);
-      };
-      key2(svg2(resIconSvg("metal", 15)), t("msg.res.metal"), fmt(s.res.metal), "m");
-      key2(svg2(resIconSvg("crystal", 15)), t("msg.res.crystal"), fmt(s.res.crystal), "c");
-      key2(svg2(resIconSvg("deuterium", 15)), t("msg.res.deuterium"), fmt(s.res.deuterium), "d");
-      key2(svg2(iconSvg("fleetValue", 15)), t("exp.shipsFound"), `${fmt(msu(s.shipsValue))} MSU`, "sh");
-      if (s.res.darkMatter) key2(svg2(resIconSvg("darkMatter", 15)), t("msg.res.darkMatter"), fmt(s.res.darkMatter), "dm");
-      hero.append(top);
-      if (mixTotal) hero.append(bar);
-      hero.append(keys);
-      out.push(hero);
-      const single = period === "today" || period === "yesterday";
       const [from] = periodRange(period, o.now);
-      const buckets = single ? hourSeries(entries, from) : daySeries(entries, o.now, period === "week" ? 7 : 30);
-      const label = (b, short) => {
-        const d = new Date(b.start);
-        if (single) return short ? d.getHours() % 3 === 0 ? String(d.getHours()) : "" : `${String(d.getHours()).padStart(2, "0")}:00`;
-        if (buckets.length <= 7) return d.toLocaleDateString(locale, { weekday: "short", day: "2-digit" });
-        return short ? (buckets.length - 1 - buckets.indexOf(b)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
-      };
-      if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
-      const chartCard = h4("div", "card");
-      const chartHead = h4("div", "card-head");
-      chartHead.append(h4("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
-      if (focus !== null) {
-        const all2 = h4("button", "act ghost", t("exp.focusAll"));
-        all2.addEventListener("click", () => {
-          focus = null;
-          draw();
-        });
-        chartHead.append(all2);
-      }
-      chartCard.append(chartHead);
-      const chart = h4("div", `chart${buckets.length > 14 ? " dense" : ""}`);
-      chart.style.setProperty("--n", String(buckets.length));
-      const max = Math.max(1, ...buckets.map((b) => {
-        const m = valueMix(b.stats);
-        return m.metal + m.crystal + m.deuterium + m.ships;
-      }));
-      const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.lost"));
-      for (const b of buckets) {
-        const m = valueMix(b.stats);
-        const tot = m.metal + m.crystal + m.deuterium + m.ships;
-        const col = h4("button", `col${focus === b.start ? " on" : ""}${b.stats.count ? "" : " empty"}`);
-        col.type = "button";
-        col.title = `${label(b, false)} · ${b.stats.count.toLocaleString(locale)} ${t("exp.heroCount")} · ${sign(b.stats.netMsu)} MSU`;
-        col.setAttribute("aria-pressed", String(focus === b.start));
-        if (buckets.length <= 14) col.append(h4("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, b.stats.count ? sign(b.stats.netMsu) : ""));
-        const stack = h4("span", "stack");
-        stack.style.height = `${Math.round(tot / max * 100)}%`;
-        for (const k of ["metal", "crystal", "deuterium", "ships"]) {
-          if (!m[k]) continue;
-          const seg = h4("i");
-          seg.style.height = `${m[k] / tot * 100}%`;
-          seg.style.background = MIX_COLORS[k];
-          stack.append(seg);
-        }
-        const area = h4("span", "area");
-        area.append(stack);
-        col.append(area, ...losses(msu(b.stats.lostValue)), h4("span", "lbl", label(b, true)));
-        col.addEventListener("click", () => {
-          focus = focus === b.start ? null : b.start;
-          draw();
-        });
-        chart.append(col);
-      }
-      chartCard.append(chart);
-      if (losses.legend) chartCard.append(losses.legend);
-      out.push(chartCard);
-      const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
-      const fs = picked2 ? picked2.stats : s;
-      const suffix = picked2 ? ` · ${label(picked2, false)}` : "";
-      const two = h4("div", "two");
-      const outs = h4("div", "card");
-      const outsHead = h4("div", "card-head");
-      outsHead.append(h4("h3", "", `${t("exp.outcomes")}${suffix}`));
+      const buckets = ui.single ? hourSeries(entries, from) : daySeries(entries, o.now, period === "week" ? 7 : 30);
+      const picked2 = pickedOf(buckets);
+      const found = msu(s.shipsValue);
+      const lost = msu(s.lostValue);
+      const fleet = lost ? `${t("exp.heroFleet")}: ${ui.msuWord(found - lost)}` : void 0;
+      const color = KIND_COLORS.expedition;
+      const made = [
+        { name: t("exp.heroRes"), value: msu(s.res), color, ...s.debris ? { note: `${t("exp.heroDebris")} ${fmt(s.debris)}` } : {} },
+        { name: t("exp.shipsFound"), value: found, color, title: [ui.shareOf(t("exp.shipsFound"), found, msu(s.res) + found), fleet].filter(Boolean).join(" · ") },
+        ...lost ? [{ name: t("exp.lost"), value: -lost, color, title: fleet }] : [],
+        ...s.res.darkMatter ? [{ name: t("msg.res.darkMatter"), value: 1, text: fmt(s.res.darkMatter), glyph: svg(resIconSvg("darkMatter", 16), "r-darkMatter") }] : []
+      ];
+      const cols = buckets.map((b) => ({ start: b.start, up: ui.mixParts(valueMix(b.stats), t("exp.shipsFound")), down: msu(b.stats.lostValue), net: b.stats.netMsu, what: `${ui.count(b.stats.count)} ${t("exp.heroCount")}`, busy: b.stats.count > 0 || b.stats.netMsu !== 0 }));
+      let more;
       if (s.sizes[0] + s.sizes[1] + s.sizes[2]) {
-        const more = h4("button", "act ghost deep-open", t("exp.deep"));
+        more = h("button", "act ghost deep-open", t("exp.deep"));
         more.type = "button";
         more.addEventListener("click", () => {
           deep = true;
@@ -27073,335 +27044,150 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           draw();
           root.querySelector(".deep-back")?.focus();
         });
-        outsHead.append(more);
       }
-      outs.append(outsHead);
-      const rows = ORDER.filter((k) => fs.outcomes[k]).sort((a, b) => (fs.outcomes[b] ?? 0) - (fs.outcomes[a] ?? 0));
-      const total2 = rows.reduce((a, k) => a + (fs.outcomes[k] ?? 0), 0);
-      const top1 = Math.max(1, ...rows.map((k) => fs.outcomes[k] ?? 0));
-      if (!rows.length) outs.append(h4("p", "empty", t("exp.noneHere")));
-      const list = h4("div", "outs");
-      for (const k of rows) {
-        const n = fs.outcomes[k] ?? 0;
-        const track2 = h4("span", "track");
-        const fill = h4("i");
-        fill.style.width = `${n / top1 * 100}%`;
-        fill.style.background = OUTCOME_COLORS[k] ?? OUTCOME_COLORS.unknown;
-        track2.append(fill);
-        list.append(h4("span", "o-l", t(`msg.out.${k}`)), track2, h4("span", "o-n", n.toLocaleString(locale)), h4("span", "o-p", pct(n / total2)));
+      const fs = picked2 ? picked2.stats : s;
+      const got = Object.entries(fs.shipsFound);
+      const gone = Object.entries(fs.lost);
+      const main2 = [outcomes(fs, `${t("exp.outcomes")}${suffix(picked2)}`, more)];
+      main2.push(ui.section(`${t("exp.shipsFound")}${suffix(picked2)}`, [got.length ? ui.shipGrid(got, false) : h("p", "none", t("exp.noneHere"))]));
+      if (gone.length) main2.push(ui.section(`${t("exp.lost")}${suffix(picked2)}`, [ui.shipGrid(gone, true)]));
+      if (!ui.single) {
+        main2.push(ui.section(t("exp.daysTable"), [ui.table(
+          [t("exp.day"), t("exp.countShort"), ...RES32.map(ui.resHead), ui.resHead("darkMatter"), t("exp.shipsShort"), "MSU"],
+          byDay(entries, 31).map(({ day, stats }) => ({ cls: focus === day ? "on" : "", cells: [ui.day(day), ui.count(stats.count), ...RES32.map((k) => ui.cell(stats.res[k], k[0])), ui.cell(stats.res.darkMatter, "dm"), ui.cell(msu(stats.shipsValue) - msu(stats.lostValue)), ui.cell(stats.netMsu, "hi")] }))
+        )]));
       }
-      if (rows.length) outs.append(list);
-      const sizes = sizeLine(fs.sizes);
-      if (sizes) outs.append(sizes);
-      const shipsCard = h4("div", "card");
-      shipsCard.append(h4("h3", "", `${t("exp.shipsFound")}${suffix}`));
-      const found = Object.entries(fs.shipsFound);
-      const lost = Object.entries(fs.lost);
-      if (found.length) shipsCard.append(shipGrid(found, false));
-      else shipsCard.append(h4("p", "empty", t("exp.noneHere")));
-      if (lost.length) {
-        shipsCard.append(h4("h4", "lost", t("exp.lost")));
-        shipsCard.append(shipGrid(lost, true));
-      }
-      two.append(outs, shipsCard);
-      out.push(two);
-      if (!single) {
-        const card = h4("div", "card");
-        card.append(h4("h3", "", t("exp.daysTable")));
-        const scroll = h4("div", "scroll");
-        const table = h4("table");
-        const hr = h4("tr");
-        const th = (content, title = "") => {
-          const c = h4("th");
-          c.append(content);
-          if (title) c.title = title;
-          hr.append(c);
-        };
-        th(t("exp.day"));
-        th(t("exp.countShort"));
-        th(svg2(resIconSvg("metal", 13)), t("msg.res.metal"));
-        th(svg2(resIconSvg("crystal", 13)), t("msg.res.crystal"));
-        th(svg2(resIconSvg("deuterium", 13)), t("msg.res.deuterium"));
-        th(svg2(resIconSvg("darkMatter", 13)), t("msg.res.darkMatter"));
-        th(svg2(iconSvg("fleetValue", 13)), t("exp.shipsShort"));
-        th("MSU");
-        th("");
-        table.append(hr);
-        const days2 = byDay(entries, 31);
-        const top2 = Math.max(1, ...days2.map((d) => d.stats.netMsu));
-        for (const { day, stats } of days2) {
-          const tr = h4("tr");
-          if (focus === day) tr.className = "on";
-          const spark = h4("td", "spark-cell");
-          const sp = h4("i", "spark");
-          sp.style.width = `${Math.max(0, stats.netMsu / top2 * 100)}%`;
-          spark.append(sp);
-          tr.append(
-            h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-            h4("td", "", String(stats.count)),
-            h4("td", "m", fmt(stats.res.metal)),
-            h4("td", "c", fmt(stats.res.crystal)),
-            h4("td", "d", fmt(stats.res.deuterium)),
-            h4("td", "dm", fmt(stats.res.darkMatter)),
-            h4("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
-            h4("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
-            spark
-          );
-          table.append(tr);
-        }
-        scroll.append(table);
-        card.append(scroll);
-        out.push(card);
-      }
-      return out;
+      return {
+        side: [
+          ui.hero({ kind: "expedition", value: s.netMsu, res: s.res, ships: found, sub: ui.words([ui.count(s.count), t("exp.heroCount")], [s.count ? fmt(s.netMsu / s.count) : "—", t("exp.heroAvg")]) }),
+          ui.lines(made),
+          ...ui.timeline(cols, focus, pick, t("exp.lost"))
+        ],
+        main: main2
+      };
     };
     const raidView = (entries) => {
-      const out = [];
       const r = raidStats(entries);
-      const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const hero = h4("div", "card hero");
-      const top = h4("div", "hero-top");
-      const net = h4("div", "hero-net");
-      net.append(h4("span", "hero-k", `${t("exp.raidNet")} · ${t(`exp.period.${period}`)}`));
-      const big = h4("b", `hero-v${r.netMsu < 0 ? " neg" : ""}`, sign(r.netMsu));
-      big.append(h4("small", "", "MSU"));
-      const sub = h4("p", "hero-sub");
-      const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
-      sub.append(h4("b", "", r.count.toLocaleString(locale)), ` ${t("exp.raidHeroCount")} · `, h4("b", "", r.count ? fmt(ownNet / r.count) : "—"), ` ${t("exp.raidAvg")}`);
-      net.append(big, sub);
-      const part = (label2, value, note) => {
-        const p = h4("div", "hero-part");
-        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, sign(value));
-        v.append(h4("small", "", "MSU"));
-        p.append(h4("span", "hero-k", label2), v);
-        if (note) p.append(note);
-        return p;
-      };
-      const debrisNote = msu(r.debris) ? h4("span", "hero-note") : void 0;
-      debrisNote?.append(`${t("exp.raidDebris")} `, h4("b", "", fmt(msu(r.debris))));
-      top.append(net, part(t("exp.raidLoot"), msu(r.res), debrisNote), part(t("exp.raidLost"), -msu(r.lostValue)));
-      if (r.suffered) top.append(part(t("exp.raidSuffered"), -msu(r.taken), h4("span", "hero-note", t("exp.raidSufferedNote", { n: r.suffered.toLocaleString(locale) }))));
-      const mix = { metal: r.res.metal, crystal: r.res.crystal * 1.5, deuterium: r.res.deuterium * 3 };
-      const mixTotal = mix.metal + mix.crystal + mix.deuterium;
-      const bar = h4("div", "mix");
-      for (const k of ["metal", "crystal", "deuterium"]) {
-        if (!mix[k]) continue;
-        const seg = h4("i");
-        seg.style.width = `${mix[k] / mixTotal * 100}%`;
-        seg.style.background = MIX_COLORS[k];
-        seg.title = `${t(`msg.res.${k}`)}: ${fmt(mix[k])} MSU (${Math.round(mix[k] / mixTotal * 100)}%)`;
-        bar.append(seg);
-      }
-      const keys = h4("div", "mix-keys");
-      for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const key2 = h4("span", `mix-key ${cls}`);
-        key2.append(svg2(resIconSvg(k, 15)), h4("span", "mk-l", t(`msg.res.${k}`)), h4("b", "", fmt(r.res[k])));
-        keys.append(key2);
-      }
-      hero.append(top);
-      if (mixTotal) hero.append(bar);
-      hero.append(keys);
-      out.push(hero);
-      const single = period === "today" || period === "yesterday";
       const [from] = periodRange(period, o.now);
-      const buckets = single ? raidHours(entries, from) : raidDays(entries, o.now, period === "week" ? 7 : 30);
-      const label = (start2, short) => {
-        const d = new Date(start2);
-        if (single) return short ? d.getHours() % 3 === 0 ? String(d.getHours()) : "" : `${String(d.getHours()).padStart(2, "0")}:00`;
-        if (buckets.length <= 7) return d.toLocaleDateString(locale, { weekday: "short", day: "2-digit" });
-        return short ? (buckets.length - 1 - buckets.findIndex((b) => b.start === start2)) % 5 === 0 ? String(d.getDate()) : "" : d.toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" });
-      };
-      if (focus !== null && !buckets.some((b) => b.start === focus)) focus = null;
-      const chartCard = h4("div", "card");
-      const chartHead = h4("div", "card-head");
-      chartHead.append(h4("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
-      if (focus !== null) {
-        const all2 = h4("button", "act ghost", t("exp.focusAll"));
-        all2.addEventListener("click", () => {
-          focus = null;
-          draw();
-        });
-        chartHead.append(all2);
-      }
-      chartCard.append(chartHead);
-      const chart = h4("div", `chart${buckets.length > 14 ? " dense" : ""}`);
-      chart.style.setProperty("--n", String(buckets.length));
-      const max = Math.max(1, ...buckets.map((b) => msu(b.stats.res)));
-      const losses = lossScale(chart, buckets.map((b) => msu(b.stats.lostValue)), max, t("exp.raidLost"));
-      for (const b of buckets) {
-        const tot = msu(b.stats.res);
-        const busy = b.stats.count || tot;
-        const col = h4("button", `col${focus === b.start ? " on" : ""}${busy ? "" : " empty"}`);
-        col.type = "button";
-        col.title = `${label(b.start, false)} · ${b.stats.count.toLocaleString(locale)} ${t("exp.raidHeroCount")} · ${sign(b.stats.netMsu)} MSU`;
-        col.setAttribute("aria-pressed", String(focus === b.start));
-        if (buckets.length <= 14) col.append(h4("span", `tot${b.stats.netMsu < 0 ? " neg" : ""}`, busy ? sign(b.stats.netMsu) : ""));
-        const stack = h4("span", "stack");
-        stack.style.height = `${Math.round(tot / max * 100)}%`;
-        const m = { metal: b.stats.res.metal, crystal: b.stats.res.crystal * 1.5, deuterium: b.stats.res.deuterium * 3 };
-        for (const k of ["metal", "crystal", "deuterium"]) {
-          if (!m[k]) continue;
-          const seg = h4("i");
-          seg.style.height = `${m[k] / tot * 100}%`;
-          seg.style.background = MIX_COLORS[k];
-          stack.append(seg);
-        }
-        const area = h4("span", "area");
-        area.append(stack);
-        col.append(area, ...losses(msu(b.stats.lostValue)), h4("span", "lbl", label(b.start, true)));
-        col.addEventListener("click", () => {
-          focus = focus === b.start ? null : b.start;
-          draw();
-        });
-        chart.append(col);
-      }
-      chartCard.append(chart);
-      if (losses.legend) chartCard.append(losses.legend);
-      out.push(chartCard);
-      const picked2 = focus !== null ? buckets.find((b) => b.start === focus) : null;
-      const span = picked2 ? entries.filter((e) => e.at >= picked2.start && e.at < picked2.start + (single ? 36e5 : 864e5)) : entries;
-      const suffix = picked2 ? ` · ${label(picked2.start, false)}` : "";
-      const two = h4("div", "two");
-      const targetsCard2 = h4("div", "card");
-      targetsCard2.append(h4("h3", "", `${t("exp.raidTargets")}${suffix}`));
+      const buckets = ui.single ? raidHours(entries, from) : raidDays(entries, o.now, period === "week" ? 7 : 30);
+      const picked2 = pickedOf(buckets);
+      const ownNet = r.netMsu + msu(r.taken) + r.sufferedLost;
+      const debris = msu(r.debris);
+      const both2 = `${t("exp.raidLoot")}: ${ui.msuWord(msu(r.res))}`;
+      const color = KIND_COLORS.raid;
+      const made = [
+        { name: t("exp.loot"), value: msu(r.res) - debris, color, title: both2 },
+        ...debris ? [{ name: t("exp.debris"), value: debris, color, title: both2 }] : [],
+        { name: t("exp.raidLost"), value: -msu(r.lostValue), color },
+        // Raids on the player: what they took (their losses are with the units lost).
+        ...r.suffered ? [{ name: t("exp.raidSuffered"), value: -msu(r.taken), color, note: t("exp.raidSufferedNote", { n: ui.count(r.suffered) }) }] : []
+      ];
+      const cols = buckets.map(({ start: start2, stats }) => ({ start: start2, up: ui.mixParts({ metal: stats.res.metal, crystal: stats.res.crystal * 1.5, deuterium: stats.res.deuterium * 3 }, ""), down: msu(stats.lostValue), net: stats.netMsu, what: `${ui.count(stats.count)} ${t("exp.raidHeroCount")}`, busy: stats.count > 0 || stats.suffered > 0 || msu(stats.res) > 0 }));
+      const next = picked2 ? buckets[buckets.indexOf(picked2) + 1]?.start ?? Infinity : Infinity;
+      const span = picked2 ? entries.filter((e) => e.at >= picked2.start && e.at < next) : entries;
       const targets = raidTargets(span).slice(0, 10);
-      if (!targets.length) targetsCard2.append(h4("p", "empty", t("exp.noneHere")));
-      const list = h4("div", "outs raids");
       const best = Math.max(1, ...targets.map((x) => x.msu));
+      const list = h("div", "outs raids");
       for (const x of targets) {
         const [g, sys] = x.coords.split(":");
-        const link = h4("a", "o-l", `[${x.coords}]`);
+        const link = h("a", "o-l", `[${x.coords}]`);
         link.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${sys}`;
-        const track2 = h4("span", "track");
-        const fill = h4("i");
-        fill.style.width = `${x.msu / best * 100}%`;
-        fill.style.background = "var(--m)";
-        track2.append(fill);
-        list.append(link, track2, h4("span", "o-n", `×${x.count.toLocaleString(locale)}`), h4("span", "o-p", `${fmt(x.msu)} MSU`));
+        list.append(link, h("span", "o-x", `×${ui.count(x.count)}`), track2(x.msu / best, color), h("b", "o-n", fmt(x.msu)));
       }
-      if (targets.length) targetsCard2.append(list);
-      const lostCard = h4("div", "card");
-      lostCard.append(h4("h3", "", `${t("exp.raidLost")}${suffix}`));
-      const lost = Object.entries(raidStats(span).lost);
-      lostCard.append(lost.length ? shipGrid(lost, true) : h4("p", "empty", t("exp.noneHere")));
-      two.append(targetsCard2, lostCard);
-      out.push(two);
-      if (!single) {
-        const card = h4("div", "card");
-        card.append(h4("h3", "", t("exp.daysTable")));
-        const scroll = h4("div", "scroll");
-        const table = h4("table");
-        const hr = h4("tr");
-        const th = (content, title = "") => {
-          const c = h4("th");
-          c.append(content);
-          if (title) c.title = title;
-          hr.append(c);
-        };
-        th(t("exp.day"));
-        th(t("exp.countShort"));
-        th(svg2(resIconSvg("metal", 13)), t("msg.res.metal"));
-        th(svg2(resIconSvg("crystal", 13)), t("msg.res.crystal"));
-        th(svg2(resIconSvg("deuterium", 13)), t("msg.res.deuterium"));
-        th(t("exp.raidDebris"));
-        th(t("exp.raidLost"));
-        th("MSU");
-        th("");
-        table.append(hr);
-        const days2 = buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse();
-        const most = Math.max(1, ...days2.map((d) => d.stats.netMsu));
-        for (const { start: start2, stats } of days2) {
-          const tr = h4("tr");
-          if (focus === start2) tr.className = "on";
-          const spark = h4("td", "spark-cell");
-          const sp = h4("i", "spark");
-          sp.style.width = `${Math.max(0, stats.netMsu / most * 100)}%`;
-          spark.append(sp);
-          const lostMsu = msu(stats.lostValue);
-          tr.append(
-            h4("td", "", new Date(start2).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-            h4("td", "", String(stats.count)),
-            h4("td", "m", fmt(stats.res.metal)),
-            h4("td", "c", fmt(stats.res.crystal)),
-            h4("td", "d", fmt(stats.res.deuterium)),
-            h4("td", "", fmt(msu(stats.debris))),
-            h4("td", lostMsu ? "neg" : "", lostMsu ? `−${fmt(lostMsu)}` : "—"),
-            h4("td", stats.netMsu < 0 ? "neg" : "hi", fmt(stats.netMsu)),
-            spark
-          );
-          table.append(tr);
-        }
-        scroll.append(table);
-        card.append(scroll);
-        out.push(card);
+      const gone = Object.entries(raidStats(span).lost);
+      const main2 = [
+        ui.section(`${t("exp.raidTargets")}${suffix(picked2)}`, [targets.length ? list : h("p", "none", t("exp.noneHere"))]),
+        ui.section(`${t("exp.raidUnits")}${suffix(picked2)}`, [gone.length ? ui.shipGrid(gone, true) : h("p", "none", t("exp.noneHere"))])
+      ];
+      if (!ui.single) {
+        main2.push(ui.section(t("exp.daysTable"), [ui.table(
+          [t("exp.day"), t("exp.countShort"), ...RES32.map(ui.resHead), t("exp.debris"), t("exp.raidLost"), "MSU"],
+          buckets.filter((b) => b.stats.count || b.stats.suffered || msu(b.stats.res)).reverse().map(({ start: start2, stats }) => ({ cls: focus === start2 ? "on" : "", cells: [ui.day(start2), ui.count(stats.count), ...RES32.map((k) => ui.cell(stats.res[k], k[0])), ui.cell(msu(stats.debris)), ui.cell(-msu(stats.lostValue)), ui.cell(stats.netMsu, "hi")] }))
+        )]));
       }
-      return out;
+      return {
+        side: [
+          ui.hero({ kind: "raid", value: r.netMsu, res: r.res, sub: ui.words([ui.count(r.count), t("exp.raidHeroCount")], [r.count ? fmt(ownNet / r.count) : "—", t("exp.raidAvg")]) }),
+          ui.lines(made),
+          ...ui.timeline(cols, focus, pick, t("exp.raidLost"))
+        ],
+        main: main2
+      };
     };
     const totalView = (journal, hasRaids, hasAnomalies) => {
       const range = periodRange(period, o.now);
       const orionMsu = hasAnomalies ? orionValues(doc, store, locale, o.now) : [];
       const { days: days2, sum } = dayTotals(Object.values(journal), orionMsu, range);
-      if (!days2.length) return [h4("p", "empty", Object.keys(journal).length || hasAnomalies ? t("exp.emptyPeriod") : t("exp.empty"))];
-      const sign = (n) => `${n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
-      const cols = [
-        { key: "expedition", label: t("exp.kind.expedition") },
-        ...hasRaids ? [{ key: "raid", label: t("exp.kind.raid") }] : [],
-        ...hasAnomalies ? [{ key: "orion", label: t("exp.totalOrion") }] : [],
-        { key: "artefacts", label: t("exp.artefacts") }
+      if (!days2.length) return null;
+      const sources = ["expedition", "raid", "orion"].filter((k) => k === "expedition" || (k === "raid" ? hasRaids : hasAnomalies));
+      const of = sourceTotals(Object.values(journal), orionMsu, range);
+      const made = [
+        ...sources.map((k) => ({ name: t(`exp.kind.${k}`), value: sum[k], color: KIND_COLORS[k], glyph: picture(k) })),
+        { name: t("exp.kind.discovery"), value: sum.artefacts, text: ui.count(sum.artefacts), glyph: picture("discovery") }
       ];
-      const hero = h4("div", "card hero total-hero");
-      const top = h4("div", "total-top");
-      const net = h4("div", "hero-net");
-      net.append(h4("span", "hero-k", `${t("exp.totalNet")} · ${t(`exp.period.${period}`)}`));
-      const big = h4("b", `hero-v${sum.total < 0 ? " neg" : ""}`, sign(sum.total));
-      big.append(h4("small", "", "MSU"));
-      net.append(big);
-      const parts = h4("div", "total-parts");
-      top.style.setProperty("--n", String(cols.length));
-      for (const c of cols) {
-        const p = h4("div", `hero-part${c.key === "artefacts" ? " apart" : ""}`);
-        const value = sum[c.key];
-        const v = h4("b", `hero-pv${value < 0 ? " neg" : ""}`, c.key === "artefacts" ? value.toLocaleString(locale) : sign(value));
-        if (c.key !== "artefacts") v.append(h4("small", "", "MSU"));
-        p.append(h4("span", "hero-k", c.label), v);
-        parts.append(p);
+      const main2 = [ui.section(t("exp.bySource"), [ui.table(
+        ["", ...RES32.map((k) => t(`msg.res.${k}`))],
+        sources.map((k) => {
+          const go = h("button", "go", t(`exp.kind.${k}`));
+          go.type = "button";
+          go.prepend(picture(k));
+          go.addEventListener("click", () => show3(k));
+          return { cells: [go, ...RES32.map((r) => ui.cell(of[k].res[r], r[0]))] };
+        }),
+        "sources"
+      )])];
+      if (days2.length > 1) {
+        const row3 = (first2, d, cls = "") => ({ cls, cells: [first2, ...sources.map((k) => ui.cell(d[k])), { text: d.artefacts ? ui.count(d.artefacts) : "—", cls: "art" }, ...RES32.map((k) => ui.cell(d.res[k], k[0])), ui.cell(d.total, "hi")] });
+        main2.push(ui.section(t("exp.byDay"), [ui.table(
+          [t("exp.day"), ...sources.map((k) => t(`exp.kind.${k}`)), t("exp.kind.discovery"), ...RES32.map(ui.resHead), t("exp.totalMsu")],
+          [...days2.map((d) => row3(ui.day(d.day), d)), row3(t("exp.total"), sum, "sum")],
+          "totals"
+        )]));
       }
-      top.append(net, parts);
-      hero.append(top);
-      const tiles = h4("div", "res-tiles");
-      for (const [k, cls] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) {
-        const tile2 = h4("div", `res-tile ${cls}`);
-        const name = h4("span", "rt-k");
-        name.append(svg2(resIconSvg(k, 16)), t(`msg.res.${k}`));
-        tile2.append(name, h4("b", sum.res[k] < 0 ? "neg" : "", sign(sum.res[k])));
-        tiles.append(tile2);
-      }
-      hero.append(tiles);
-      const card = h4("div", "card");
-      card.append(h4("h3", "", t("exp.byDay")));
-      const scroll = h4("div", "scroll");
-      const table = h4("table", "totals");
-      const hr = h4("tr");
-      for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h4("th", "", label));
-      table.append(hr);
-      const line = (first2, row3, cls = "") => {
-        const tr = h4("tr", cls);
-        tr.append(h4("td", "", first2));
-        for (const c of cols) {
-          const n = row3[c.key];
-          tr.append(h4("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
-        }
-        for (const [k, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]]) tr.append(h4("td", row3.res[k] < 0 ? "neg" : c, sign(row3.res[k])));
-        tr.append(h4("td", row3.total < 0 ? "neg" : "hi", sign(row3.total)));
-        return tr;
-      };
-      for (const d of days2) table.append(line(new Date(d.day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" }), d));
-      if (days2.length > 1) table.append(line(t("exp.total"), sum, "sum"));
-      scroll.append(table);
-      card.append(scroll);
-      return [hero, card];
+      return { side: [ui.hero({ kind: "total", value: sum.total, res: sum.res, sub: ui.words([ui.count(days2.length), t(days2.length === 1 ? "exp.dayOne" : "exp.dayMany")]) }), ui.lines(made)], main: main2 };
     };
+    const discoveryView = (entries, s) => {
+      const avg = s.discoveries ? (s.artefacts / s.discoveries).toLocaleString(locale, { maximumFractionDigits: 2 }) : "—";
+      const main2 = [outcomes(s, t("exp.outcomes"))];
+      const days2 = byDay(entries, 31);
+      if (days2.length > 1) {
+        main2.push(ui.section(t("exp.byDay"), [ui.table(
+          [t("exp.day"), t("exp.countShort"), t("exp.artefacts"), t("exp.lfXp")],
+          days2.map(({ day, stats }) => ({ cells: [ui.day(day), ui.count(stats.discoveries), { text: ui.count(stats.artefacts), cls: "hi" }, ui.count(stats.lfXp)] }))
+        )]));
+      }
+      return {
+        side: [
+          ui.hero({ kind: "discovery", value: s.artefacts, unit: t("exp.artefactsWord"), sub: ui.words([ui.count(s.discoveries), t("exp.discCount")], [avg, t("exp.discAvg")]) }),
+          ui.lines([{ name: t("exp.lfXp"), value: s.lfXp, text: ui.count(s.lfXp) }])
+        ],
+        main: main2
+      };
+    };
+    const emptyView = (some) => {
+      const box = h("div", "nothing");
+      box.append(picture(kind, "big"), h("p", "", some ? t("exp.emptyPeriod") : t(kind === "orion" ? "orion.empty" : kind === "discovery" ? "exp.emptyDiscovery" : "exp.empty")));
+      if (some && period !== "all") {
+        const all2 = h("button", "act ghost", t("exp.showAll"));
+        all2.addEventListener("click", () => {
+          store.set(PERIOD_KEY, period = "all");
+          draw();
+        });
+        box.append(all2);
+      }
+      return box;
+    };
+    const show3 = (k) => {
+      kind = k;
+      focus = null;
+      deep = false;
+      orion.focus = null;
+      store.set(KIND_KEY, k);
+      draw();
+    };
+    let drawn3 = "";
     const draw = () => {
+      ui = journalParts({ doc, t, locale, period, ships });
       const journal = store.get(JOURNAL_KEY, {});
       const inPeriod = entriesIn(journal, periodRange(period, o.now));
       const hasRaids = Object.values(journal).some((e) => e.kind === "raid");
@@ -27410,20 +27196,35 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (kind === "orion" && !hasAnomalies) kind = "expedition";
       const entries = inPeriod.filter((e) => e.kind === kind);
       const s = periodStats(entries);
-      const isDisc = kind === "discovery";
-      const head2 = h4("div", "head");
-      const titles = h4("div", "titles");
-      titles.append(h4("h2", "", t(kind === "orion" ? "orion.title" : "exp.title")));
-      const close = h4("button", "close");
+      const head2 = h("div", "head");
+      const titles = h("div", "titles");
+      titles.append(h("h2", "", t("exp.title")));
+      const close = h("button", "close");
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
       close.addEventListener("click", () => closeJournal(doc));
       head2.append(titles);
       if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
       head2.append(close);
-      const tabs = h4("div", "tabs");
+      const kinds = h("div", "tabs kinds");
+      for (const k of ["total", "expedition", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : [], "discovery"]) {
+        const b = h("button", "tab");
+        b.dataset.key = `kind-${k}`;
+        b.append(picture(k), h("span", "tab-k", t(`exp.kind.${k}`)));
+        if (k !== "total") {
+          const n = periodStats(inPeriod.filter((e) => e.kind === k));
+          const many = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
+          b.append(h("small", "", ui.count(many)));
+          b.setAttribute("aria-label", `${t(`exp.kind.${k}`)} · ${ui.count(many)}`);
+        }
+        b.setAttribute("aria-pressed", String(k === kind));
+        b.addEventListener("click", () => show3(k));
+        kinds.append(b);
+      }
+      const periods = h("div", "tabs periods");
       for (const p of PERIODS) {
-        const b = h4("button", "tab", t(`exp.period.${p}`));
+        const b = h("button", "tab", t(`exp.period.${p}`));
+        b.dataset.key = `period-${p}`;
         b.setAttribute("aria-pressed", String(p === period));
         b.addEventListener("click", () => {
           period = p;
@@ -27432,114 +27233,30 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           store.set(PERIOD_KEY, p);
           draw();
         });
-        tabs.append(b);
+        periods.append(b);
       }
-      const kinds = h4("div", "tabs");
-      for (const k of ["expedition", "discovery", ...hasRaids ? ["raid"] : [], ...hasAnomalies ? ["orion"] : [], "total"]) {
-        const n = periodStats(inPeriod.filter((e) => e.kind === k));
-        const count3 = k === "orion" ? orionCount(store, period, o.now) : k === "raid" ? raidStats(inPeriod).count : k === "discovery" ? n.discoveries : n.count;
-        const b = h4("button", "tab", k === "total" ? t("exp.kind.total") : `${t(`exp.kind.${k}`)} · ${count3.toLocaleString(locale)}`);
-        b.setAttribute("aria-pressed", String(k === kind));
-        b.addEventListener("click", () => {
-          kind = k;
-          focus = null;
-          deep = false;
-          orion.focus = null;
-          store.set(KIND_KEY, k);
-          draw();
-        });
-        kinds.append(b);
-      }
-      const parts = [head2, kinds, tabs];
-      if (kind === "orion") {
-        parts.push(...orionView({ doc, store, t, locale, now: o.now, period, state: orion, redraw: draw, shipGrid }));
-      } else if (kind === "total") {
-        parts.push(...totalView(journal, hasRaids, hasAnomalies));
-      } else if (!entries.length) {
-        parts.push(h4("p", "empty", Object.keys(journal).length ? t("exp.emptyPeriod") : t("exp.empty")));
-      } else if (kind === "expedition") {
-        parts.push(...deep ? deepView(entries) : expeditionView(entries, s));
-      } else if (kind === "raid") {
-        parts.push(...raidView(entries));
-      } else {
-        const kpis = h4("div", "kpis");
-        const kpi = (label, value, cls = "") => {
-          const box = h4("div", "kpi");
-          box.append(h4("span", "label", label), h4("span", `value ${cls}`, value));
-          kpis.append(box);
-        };
-        if (isDisc) {
-          kpi(t("exp.kind.discovery"), s.discoveries.toLocaleString(locale));
-          kpi(t("exp.artefacts"), s.artefacts.toLocaleString(locale), "pos");
-          kpi(t("exp.lfXp"), s.lfXp.toLocaleString(locale));
-          kpi(t("exp.artefactsAvg"), s.discoveries ? (s.artefacts / s.discoveries).toLocaleString(locale, { maximumFractionDigits: 2 }) : "—");
-        }
-        parts.push(kpis);
-        const outs = h4("div", "card");
-        outs.append(h4("h3", "", t("exp.outcomes")));
-        const total2 = Object.values(s.outcomes).reduce((a, b) => a + (b ?? 0), 0) || 1;
-        const bar = h4("div", "bar");
-        const legend = h4("div", "legend");
-        for (const key2 of ORDER) {
-          const n = s.outcomes[key2];
-          if (!n) continue;
-          const seg = h4("span");
-          seg.style.width = `${n / total2 * 100}%`;
-          seg.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
-          seg.title = `${t(`msg.out.${key2}`)}: ${n}`;
-          bar.append(seg);
-          const row3 = h4("div");
-          const dot = h4("span", "dot");
-          dot.style.background = OUTCOME_COLORS[key2] ?? OUTCOME_COLORS.unknown;
-          row3.append(dot, h4("span", "", t(`msg.out.${key2}`)), h4("span", "n", n.toLocaleString(locale)), h4("span", "pct", (n / total2).toLocaleString(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })));
-          legend.append(row3);
-        }
-        outs.append(bar, legend);
-        const sizes = sizeLine(s.sizes);
-        if (sizes) outs.append(sizes);
-        parts.push(outs);
-        const days2 = byDay(entries, 31);
-        if (days2.length > 1 || period !== "today") {
-          const card = h4("div", "card");
-          card.append(h4("h3", "", t("exp.byDay")));
-          const scroll = h4("div", "scroll");
-          const table = h4("table");
-          const hr = h4("tr");
-          const labels2 = isDisc ? [t("exp.day"), t("exp.countShort"), t("exp.artefacts"), t("exp.lfXp")] : [t("exp.day"), t("exp.countShort"), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.dmShort"), t("exp.shipsShort"), "MSU"];
-          for (const label of labels2) hr.append(h4("th", "", label));
-          table.append(hr);
-          for (const { day, stats } of days2) {
-            const tr = h4("tr");
-            if (isDisc) {
-              tr.append(
-                h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-                h4("td", "", stats.discoveries.toLocaleString(locale)),
-                h4("td", "pos", stats.artefacts.toLocaleString(locale)),
-                h4("td", "", stats.lfXp.toLocaleString(locale))
-              );
-              table.append(tr);
-              continue;
-            }
-            tr.append(
-              h4("td", "", new Date(day).toLocaleDateString(locale, { weekday: "short", day: "2-digit", month: "2-digit" })),
-              h4("td", "", String(stats.count)),
-              h4("td", "m", fmt(stats.res.metal)),
-              h4("td", "c", fmt(stats.res.crystal)),
-              h4("td", "d", fmt(stats.res.deuterium)),
-              h4("td", "dm", fmt(stats.res.darkMatter)),
-              h4("td", "pos", fmt(msu(stats.shipsValue) - msu(stats.lostValue))),
-              h4("td", stats.netMsu < 0 ? "neg" : "", fmt(stats.netMsu))
-            );
-            table.append(tr);
-          }
-          scroll.append(table);
-          card.append(scroll);
-          parts.push(card);
+      let view2 = null;
+      if (kind === "orion") view2 = orionView({ doc, store, locale, now: o.now, period, state: orion, redraw: draw, ui });
+      else if (kind === "total") view2 = totalView(journal, hasRaids, hasAnomalies);
+      else if (entries.length) view2 = kind === "raid" ? raidView(entries) : kind === "discovery" ? discoveryView(entries, s) : expeditionView(entries, s);
+      const sheet = h("div", "sheet");
+      if (deep && kind === "expedition" && entries.length) sheet.append(deepView(entries));
+      else if (!view2) sheet.append(emptyView(kind === "total" ? Object.keys(journal).length > 0 || hasAnomalies : kind === "orion" || Object.values(journal).some((e) => e.kind === kind)));
+      else {
+        const side = h("div", "side");
+        side.append(...view2.side);
+        const main2 = h("div", "main");
+        main2.append(...view2.main);
+        sheet.append(side, main2);
+        if (view2.wide) {
+          const wide = h("div", "wide");
+          wide.append(...view2.wide);
+          sheet.append(wide);
         }
       }
-      const foot = h4("div", "foot");
-      const acts = h4("div", "acts");
-      const exp = h4("button", "act", t("exp.export"));
+      const foot = h("div", "foot");
+      const acts = h("div", "acts");
+      const exp = h("button", "act", t("exp.export"));
       exp.title = t("exp.exportHint");
       exp.addEventListener("click", () => {
         const blob = new Blob([JSON.stringify({ app: "future", kind: "expedition-journal", exportedAt: o.now, entries: journal }, null, 1)], { type: "application/json" });
@@ -27551,7 +27268,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
       });
-      const clear = h4("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("exp.clear"));
+      const clear = h("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("exp.clear"));
       clear.addEventListener("click", () => {
         if (!confirmClear) {
           confirmClear = true;
@@ -27573,14 +27290,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
         };
-        const csv = h4("button", "act", t("orion.csv"));
+        const csv = h("button", "act", t("orion.csv"));
         csv.addEventListener("click", () => {
           const d = orionData(doc, store, locale, o.now);
           save("orion-anomalies-per-day.csv", orionCsv(d.events, d.shipOf), "text/csv");
         });
-        const json3 = h4("button", "act", t("orion.json"));
+        const json3 = h("button", "act", t("orion.json"));
         json3.addEventListener("click", () => save("orion-anomalies.json", JSON.stringify(loadOrion(store), null, 1), "application/json"));
-        const wipe = h4("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("orion.clear"));
+        const wipe = h("button", confirmClear ? "act danger" : "act ghost", confirmClear ? t("exp.clearConfirm") : t("orion.clear"));
         wipe.addEventListener("click", () => {
           if (!confirmClear) {
             confirmClear = true;
@@ -27594,8 +27311,13 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         acts.append(csv, json3, wipe);
       } else if (Object.keys(journal).length) acts.append(exp, clear);
       foot.append(acts);
-      parts.push(foot);
-      panel2.replaceChildren(...parts);
+      const place3 = `${kind} ${period} ${deep}`;
+      const top = drawn3 === place3 ? panel2.querySelector(".sheet")?.scrollTop ?? 0 : 0;
+      const key2 = root.activeElement?.dataset.key;
+      drawn3 = place3;
+      panel2.replaceChildren(head2, kinds, periods, sheet, foot);
+      sheet.scrollTop = top;
+      if (key2) root.querySelector(`[data-key="${key2}"]`)?.focus({ preventScroll: true });
       if (panel2.isConnected) revealActiveTabs(panel2);
     };
     backdrop.addEventListener("click", (e) => {
@@ -27606,29 +27328,6 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     doc.addEventListener("keydown", keyHandler4, true);
     draw();
-  }
-  function lossScale(chart, lost, maxUp, word) {
-    const maxDown = Math.max(0, ...lost);
-    if (!maxDown) return Object.assign(() => [], { legend: null });
-    const up = maxUp > 0 ? maxUp / (maxUp + maxDown) : 0.15;
-    chart.classList.add("signed");
-    chart.style.setProperty("--up", up.toFixed(3));
-    chart.style.setProperty("--down", (1 - up).toFixed(3));
-    const legend = document.createElement("div");
-    legend.className = "chart-legend";
-    const sw = document.createElement("i");
-    sw.style.background = CHART_COLORS.down;
-    legend.append(sw, `${word} (MSU)`);
-    return Object.assign((value) => {
-      const box = document.createElement("span");
-      box.className = "loss";
-      if (value > 0) {
-        const bar = document.createElement("i");
-        bar.style.height = `max(2px, ${Math.round(value / maxDown * 100)}%)`;
-        box.append(bar);
-      }
-      return [box];
-    }, { legend });
   }
 
   // src/data/highscore.ts
@@ -28402,7 +28101,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       i.setAttribute("icon-blue", "");
       return i;
     };
-    const svg2 = (html) => {
+    const svg3 = (html) => {
       const s = el(doc, "span");
       s.innerHTML = html;
       return s.firstElementChild ?? s;
@@ -28544,7 +28243,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     const rewardChips = (r) => {
       const out = [];
       for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
-        if (r[k]) out.push(chip2(cls, svg2(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
+        if (r[k]) out.push(chip2(cls, svg3(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
       for (const k of REWARD_KINDS) {
         const x = r[k];
         if (x && x.max) out.push(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(x), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
@@ -28558,8 +28257,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       const wrap = el(doc, "div", "fut-or-board");
       const by = sortBy();
       const own2 = by !== "lithium" && by !== "rarity";
-      const figure2 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
-      const max = Math.max(0, ...rows.map((r) => figure2(r) ?? 0));
+      const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
+      const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
       rows.forEach((r, i) => {
         const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}`);
         row3.type = "button";
@@ -28570,7 +28269,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         n.append(sub);
         const bar = el(doc, "span", "bar");
         const fill = el(doc, "i");
-        const f = figure2(r);
+        const f = figure3(r);
         bar.classList.toggle("hour", by === "hour");
         if (own2 && r.metric === null) bar.classList.add("none");
         fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
@@ -28581,7 +28280,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           const perM = by !== "hour" && f !== null && f < 1;
           main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
           if (perM) main2.append(el(doc, "em", "", "/1M"));
-          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg2(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg3(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
         }
         bar.append(fill, main2);
         if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
