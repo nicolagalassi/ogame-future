@@ -40,6 +40,8 @@ Informativa privacy: `docs/PRIVACY.md`.
    **2026-12-22: perso di nuovo.** Nicola porta `fixes` su main (1.35.12) e pubblica il modulo sotto, rifatto da capo.
    **2026-12-23:** Nicola porta su main anche la nuova lista bersagli (1.36.1); il modulo sotto è aggiornato a quella
    versione. Se la richiesta è già sul forum con la 1.35.12, nel thread va scritto che main è passato alla 1.36.1.
+   **2026-12-24:** Nicola porta su main tutto `fixes` (1.44.1); il modulo è aggiornato. Se la richiesta è già sul forum
+   con una versione precedente, nel thread vanno scritti il passaggio e le aree grigie 1 e 2 cambiate.
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
    è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -198,7 +200,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 ## Main congelato durante la revisione
 
-Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1) il codice su main resta quello inviato ai ToolDev: è la versione che
+Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
@@ -218,7 +220,7 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.36.1
+Current Version: 1.44.1
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future (presentation site: https://future.ovalue.net)
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
@@ -240,7 +242,7 @@ Planning and overview tools inside the game's own pages: a construction plan wit
 
 COMPLETE FEATURE LIST
 - Planet menu: each planet next to its moon, with resources, construction timers and fleets in flight; production total in MSU.
-- Dashboard: production, storage, queues, mines, facilities, lifeforms, ships, defences; best investments by payback; history; scrap merchant values.
+- Dashboard: production, storage, queues, mines, facilities, lifeforms, ships, defences; best investments by payback; history; scrap merchant values; a page of links to calculators and guides, opened in a new tab on the player's click.
 - Construction plan: "Plan" button on buildings and research; per-planet list of what is missing, with a button that prepares a transport of the missing resources.
 - Building, research and shipyard panels: costs for several levels, missing resources, end times, an amount field. Enter in that field presses the game's own build button once.
 - Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and resource reserves; jump gate helper; "Repeat" (gray area 3). The player always presses Send.
@@ -307,7 +309,7 @@ Each one can be changed or removed on its own if you do not approve it.
 13. Browser notification for a reminder the player set by hand; off by default.
 
 CHANGELOG
-Version 1.36.1. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
+Version 1.44.1. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -318,5 +320,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.36.1) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.44.1) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
 ```
