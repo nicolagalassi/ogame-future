@@ -162,7 +162,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 | # | Cosa | Dove | Precedente |
 |---|---|---|---|
-| 1 | Banner verticale spostato a destra della larghezza in più del menu pianeti (mai nascosto né coperto); se il giocatore ingrandisce il menu (1.37.0: +20% o +40%, spento all'inizio) si sposta di altri 45 o 90 px | `planet-menu/style.ts` | OGLight (margin-left sul banner) |
+| 1 | Banner verticale spostato a destra della larghezza in più del menu pianeti (mai nascosto né coperto); se il giocatore ingrandisce il menu (+10% o +20%, spento all'inizio) si sposta di altri 23 o 45 px | `planet-menu/style.ts` | OGLight (margin-left sul banner) |
 | 2 | Etichetta «Mercante» colorata finché l'offerta del giorno è da usare | `merchant/index.ts` | OGLight, **non verificato** |
 | 3 | «Ripeti»: dopo l'invio del giocatore apre il corpo successivo con lo stesso pulsante già applicato; l'invio resta un clic | `fleet/repeat.ts` | OGLight (raccolta / spedizione / fleetsave) |
 | 4 | Tabella spiate: un clic toglie la riga e cancella il rapporto nel gioco | `messages/spy-table.ts` | nessuno |
@@ -292,7 +292,7 @@ Open source (MIT). The published file is bundled but not minified; full source o
 
 GRAY AREAS (for your approval)
 Each one can be changed or removed on its own if you do not approve it.
-1. Vertical banner moved right by the planet menu's extra width (never hidden). Players with poor eyesight can enlarge the menu by 20% or 40% (off by default): the banner then moves by the extra 45 or 90 px.
+1. Vertical banner moved right by the planet menu's extra width (never hidden). Players with poor eyesight can enlarge the menu by 10% or 20% (off by default): the banner then moves by the extra 23 or 45 px.
 2. "Merchant" label coloured while the daily offer is unused.
 3. Fleet "Repeat": after the player sends, the next planet opens with the same button already applied; one click per send.
 4. Spy table: one click removes the row and presses the game's own delete button of that report.

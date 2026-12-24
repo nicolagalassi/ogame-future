@@ -17,7 +17,7 @@ export type SummaryView = 'bar' | 'deeds' | 'ribbon' | 'table';
 export const SUMMARY_VIEWS: SummaryView[] = ['bar', 'deeds', 'ribbon', 'table'];
 /** How large the whole menu is drawn. */
 export type MenuSize = 'normal' | 'large' | 'huge';
-export const MENU_SIZES: Record<MenuSize, number> = { normal: 1, large: 1.2, huge: 1.4 };
+export const MENU_SIZES: Record<MenuSize, number> = { normal: 1, large: 1.1, huge: 1.2 };
 
 /** The on/off extras. */
 export type MenuFlag = 'showStorage' | 'showAge' | 'showQueues' | 'showFlights' | 'showMoves' | 'showGate' | 'showFleet' | 'showPlan' | 'showTotals' | 'totalsTop' | 'contrast';

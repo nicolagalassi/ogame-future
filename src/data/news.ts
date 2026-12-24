@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.37.1',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Menu dei pianeti: le due grandezze in più sono più misurate, +10% e +20%.',
+        en: 'Planet menu: the two larger sizes are gentler, +10% and +20%.',
+        fr: 'Menu des planètes : les deux grandes tailles sont plus mesurées, +10 % et +20 %.',
+        de: 'Planetenmenü: Die zwei größeren Stufen sind dezenter, +10 % und +20 %.',
+      }],
+    ],
+  },
+  {
     version: '1.37.0',
     date: '2026-12-24',
     items: [
@@ -121,16 +133,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Future news: a short list, the last 10 versions, in the look of the game\'s messages. The ones you have not read yet stand out.',
       fr: 'Nouveautés de Future : une liste courte, les 10 dernières versions, avec l\'aspect des messages du jeu. Celles que tu n\'as pas encore lues ressortent.',
       de: 'Neues in Future: eine kurze Liste, die letzten 10 Versionen, im Aussehen der Spielnachrichten. Was du noch nicht gelesen hast, ist hervorgehoben.',
-    }]],
-  },
-  {
-    version: '1.35.15',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Orion, missioni in corso: rarità e cartellino hanno le stesse scritte su tutte le card, e la matita torna accanto al nome.',
-      en: 'Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.',
-      fr: 'Orion, missions en cours : la rareté et l\'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.',
-      de: 'Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen.',
     }]],
   },
 ];
