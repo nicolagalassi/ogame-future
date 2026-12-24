@@ -89,6 +89,46 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
+## Note di rilascio: dalla 1.36.1 alla 1.44.1
+
+### Italiano
+
+**Pagina flotta**
+- Ridisegnata: missioni sopra le navi, riserve e stiva sotto, metà dell'altezza di prima. Si accende solo la missione in uso.
+- Parte quello che vedi: le riserve restano a casa e non ci sono più attese tra un invio e l'altro.
+- Avviso quando il deuterio scende sotto la riserva. Il giro si ferma a slot pieni e dice chi era il prossimo.
+- Il tasto per escludere dal giro dice «Salta pianeta» o «Salta luna», secondo dove sei.
+
+**Diario e Dashboard**
+- Una forma sola per tutti: il risultato a sinistra, i dettagli a destra, in tutte le schede del Diario e in Riepilogo, Investimenti, Storico e Rottamatore.
+- La finestra della Dashboard non cambia più altezza tra una scheda e l'altra.
+- Diario breve: il guadagno di oggi, con raid e Orion se li vuoi.
+- Nuova scheda Link, con i calcolatori e le guide utili.
+
+**Menu dei pianeti e bersagli**
+- Riepilogo delle risorse in quattro forme, menu più grande del 10% o del 20% e alto contrasto, da Impostazioni.
+- Pianeti colonizzati su quelli possibili.
+- I bersagli si aprono da sopra i pianeti; si possono spostare o spegnere.
+- «Giro di tutti» passa da tutti i pianeti, anche da quelli visti da poco.
+
+**Sincronizzazione**
+- Un dato sparito da un dispositivo torna dagli altri, e niente si perde se la pagina si chiude a metà.
+- Più leggera: durante il giorno partono solo le novità.
+
+**Altro**
+- La voce Mercante ha un contorno quando l'import/export è disponibile.
+- I testi dicono pianeti e lune, come il gioco.
+
+### English (stores)
+
+```text
+Fleet page redesigned: missions above the ships, reserves and cargo space below, half the height. What you see is what leaves: reserves stay home, with no waiting between sends. A warning when deuterium drops below the reserve; a round stops when the fleet slots are full and names the next stop. "Skip planet" or "Skip moon", depending on where you are.
+Journal and dashboard: one layout for all, the result on the left and the details on the right; the dashboard window keeps its height. The short journal shows today's gain, with raids and Orion if you want them. A new Links tab with calculators and guides.
+Planet menu: four forms for the resource summary, a menu 10% or 20% larger and high contrast in Settings, planets colonised out of those possible. Targets open from above the planets, and can be moved or turned off. "Round of all" visits every planet, also those seen a moment ago.
+Sync: data lost on one device comes back from the others, nothing is lost if the page closes halfway, and during the day only what is new is sent.
+Other: the Merchant entry is outlined while import/export is available; texts say planets and moons, like the game.
+```
+
 ## Note di rilascio: dalla 1.35.12 alla 1.36.1
 
 ### Italiano
