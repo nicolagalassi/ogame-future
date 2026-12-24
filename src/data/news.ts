@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.40.3',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Sincronizza più leggera: una spedizione nuova manda circa 2 kB invece di tutto il Diario. Vale anche per Orion e per lo storico.',
+        en: 'Lighter sync: a new expedition sends about 2 kB instead of the whole Journal. The same goes for Orion and the history.',
+        fr: 'Synchro plus légère : une nouvelle expédition envoie environ 2 Ko au lieu de tout le Journal. Pareil pour Orion et l’historique.',
+        de: 'Leichterer Sync: Eine neue Expedition sendet etwa 2 kB statt des ganzen Journals. Das gilt auch für Orion und den Verlauf.',
+      }],
+      ['better', {
+        it: 'Un dispositivo con una versione più vecchia riceve le novità una volta al giorno: aggiorna Future ovunque.',
+        en: 'A device with an older version gets the news once a day: update Future everywhere.',
+        fr: 'Un appareil avec une version plus ancienne reçoit les nouveautés une fois par jour : mets Future à jour partout.',
+        de: 'Ein Gerät mit einer älteren Version erhält Neues einmal am Tag: Aktualisiere Future überall.',
+      }],
+    ],
+  },
+  {
     version: '1.40.2',
     date: '2026-12-24',
     items: [
@@ -141,16 +159,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Planet menu: under Production and Plan you read how many planets you have out of those allowed, and how many you can still colonise.',
       fr: 'Menu des planètes : sous Production et Plan, tu vois combien de planètes tu as sur celles possibles et combien il en reste à coloniser.',
       de: 'Planetenmenü: Unter Produktion und Plan steht, wie viele Planeten du von den möglichen hast und wie viele noch frei sind.',
-    }]],
-  },
-  {
-    version: '1.36.3',
-    date: '2026-12-24',
-    items: [['fix', {
-      it: 'Giro di tutti: passa da tutti i pianeti di ogni giocatore, anche quelli già visti da poco o nello stesso sistema di un altro bersaglio.',
-      en: 'Round of all: it goes through every planet of each player, also those seen lately or in the same system as another target.',
-      fr: 'Tour de tous : il passe par toutes les planètes de chaque joueur, même vues récemment ou dans le même système qu\'une autre cible.',
-      de: 'Runde durch alle: Sie geht durch alle Planeten jedes Spielers, auch kürzlich gesehene oder im selben System wie ein anderes Ziel.',
     }]],
   },
 ];

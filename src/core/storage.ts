@@ -62,6 +62,12 @@ export class Store {
   delete(key: string): void {
     this.kv.delete(`${this.namespace}:${key}`);
   }
+
+  /** The keys held of this universe and player, by their short name. */
+  keys(): string[] {
+    const mine = `${this.namespace}:`;
+    return this.kv.keys().filter((k) => k.startsWith(mine)).map((k) => k.slice(mine.length));
+  }
 }
 
 /** Reads universe and player id from the meta tags OGame puts on every game page. */
