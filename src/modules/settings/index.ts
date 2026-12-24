@@ -16,8 +16,9 @@ import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
 import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
-import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
-import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
+import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
+import { TOTALS_CSS } from '../planet-menu/style';
+import { DOCK_CSS, DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_SHOWS, DOCK_TARGETS, DOCK_TARGETS_KEY, dockJournal, dockTargets, shownPart, type DockJournal, type DockShow } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, EXPEDITION_SHIPS, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
@@ -83,6 +84,8 @@ export interface SettingsOptions {
   notes?: string[];
   /** Called after a choice about the journal card under the game menu, so it redraws. */
   onDockChange?: () => void;
+  /** The journal card drawn in each of its forms with the player's own day (dock/journalPreview). */
+  dockPreviews?: () => ((show: DockShow) => HTMLElement) | null;
   /** Called after an inbox choice, so the open inbox redraws. */
   onMailChange?: () => void;
   /** The player's planets and moons, for the fleet favourites. */
@@ -121,6 +124,9 @@ export interface SettingsOptions {
     join: (code: string) => Promise<SyncResult>;
     now: () => Promise<SyncResult>;
     leave: (wipe: boolean) => Promise<boolean>;
+    /** When a sync last deleted something here because another device did (0: nothing kept), and putting it back. */
+    removed?: () => number;
+    restore?: () => number;
   };
   /** The look of all of Future (src/themes): the one in use and what to do on a pick; without it the tab is not shown. */
   theme?: { current: ThemeId; onPick: (id: ThemeId) => void };
@@ -290,6 +296,19 @@ input.field { width: 190px; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
+/* A choice made by looking: each option is a small picture of what it gives. */
+.row .control.gallery { grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 12px/1.3 var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.shot .fut-dock-still { min-height: 77px; pointer-events: none; }
+.shot[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); font-weight: 700; }
+.shot:disabled { cursor: not-allowed; } .shot:disabled > .fut-dock-still, .shot:disabled > .shot-name { opacity: 0.45; }
+.shot-why { max-width: 150px; margin-top: -4px; font-size: 11px; font-weight: 400; }
+.shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shot:not(:disabled):active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
+@media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
+.sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
+.sum-preview .fut-totals { width: 225px; margin: 0; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
   border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
@@ -748,8 +767,20 @@ export function openSettings(o: SettingsOptions): void {
       const ph = state.phases;
       const phases = ph && !state.error ? t('dsync.phases', { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : '' }) : '';
       const boot = state.boot && state.boot.n ? t('dsync.boot', { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : '';
-      const desc = (state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t('dsync.lastNever')) + boot;
+      const desc = (state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error.replace(/\.$/, '') }).replace(/\.$/, boot ? '' : '.') : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t('dsync.lastNever')) + boot;
       rows.push(row(t('dsync.last'), desc, last));
+      const removed = sy.removed?.() ?? 0;
+      if (removed) {
+        const back = el('span', 'control');
+        button(back, t('dsync.restoreBtn'), () => {
+          sy.restore?.();
+          syncStatus = t('dsync.restored');
+          // Drawn from the next page, as after a sync that brought data.
+          setTimeout(() => location.reload(), RELOAD_AFTER);
+          draw();
+        });
+        rows.push(row(t('dsync.restore'), t('dsync.restoreHint', { date: new Date(removed).toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit' }) }), back));
+      }
       const leave = el('span', 'control');
       button(leave, t('dsync.leaveBtn'), () => {
         void sy.leave(false).then(() => { syncStatus = t('dsync.left'); }).finally(draw);
@@ -1096,7 +1127,22 @@ export function openSettings(o: SettingsOptions): void {
         partsBox.append(b);
       }
       const flagRow = (f: (typeof MENU_FLAGS)[number]) => row(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
+      /** The summary as it is on the page now, copied: what the choice above looks like, also where the window hides the menu. */
+      const summaryPreview = (): HTMLElement[] => {
+        const live = doc.querySelector('.fut-totals');
+        if (!live || !isOn(menu, 'showTotals')) return [];
+        const box = el('div', 'sum-preview');
+        box.inert = true;
+        box.setAttribute('aria-hidden', 'true');
+        const style = el('style');
+        style.textContent = TOTALS_CSS;
+        box.append(style, live.cloneNode(true));
+        return [box];
+      };
       body.append(
+        group(t('settings.readingGroup'), icon(doc, 'eye', 16)),
+        row(t('settings.size'), t('settings.sizeHint'), choice((Object.keys(MENU_SIZES) as MenuSize[]).map((v) => [v, t(`settings.size.${v}`)]), menu.size ?? 'normal', (v) => setMenu({ size: v }))),
+        ...MENU_FLAGS.filter((f) => f.group === 'reading').map(flagRow),
         group(t('settings.cardGroup'), icon(doc, 'planet', 16)),
         row(t('settings.card'), t('settings.cardHint'), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
         row(t('settings.cardParts'), t('settings.cardPartsHint'), partsBox),
@@ -1104,12 +1150,19 @@ export function openSettings(o: SettingsOptions): void {
         ...MENU_FLAGS.filter((f) => f.group === 'rows').map(flagRow),
         group(t('settings.totalsGroup'), icon(doc, 'chart', 16)),
         ...MENU_FLAGS.filter((f) => f.group === 'totals').map(flagRow),
+        row(t('settings.summary'), t('settings.summaryHint'), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? 'bar', (v) => setMenu({ summary: v }), !isOn(menu, 'showTotals'))),
+        ...summaryPreview(),
         row(t('settings.totalView'), t('settings.totalViewHint'), choice([['msu', 'MSU 3:2:1'], ['sum', '1:1:1']], menu.totalView ?? 'msu', (v) => setMenu({ totalView: v as MenuSettings['totalView'] }), !isOn(menu, 'showTotals'))),
       );
       // The journal card under the game menu: how it reads and what it counts.
-      const dock = dockJournal(store.get<Partial<DockJournal> | null>(DOCK_JOURNAL_KEY, null));
+      const dock = dockJournal(store.get<unknown>(DOCK_JOURNAL_KEY, null));
       const setDock = (next: Partial<DockJournal>) => {
         store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
+        o.onDockChange?.();
+      };
+      const journalOn = store.get<boolean>(DOCK_JOURNAL_ON_KEY, true);
+      const setPlace = (key: string, v: unknown) => {
+        store.set(key, v);
         o.onDockChange?.();
       };
       // Several sources at once; the last one left stays on.
@@ -1119,6 +1172,7 @@ export function openSettings(o: SettingsOptions): void {
         const on = dock.sources.includes(k);
         const b = el('button', 'seg', t(({ expedition: 'exp.kind.expedition', raid: 'exp.kind.raid', orion: 'exp.totalOrion' } as Record<Source, string>)[k]));
         b.type = 'button';
+        b.disabled = !journalOn;
         b.setAttribute('aria-pressed', String(on));
         if (on) b.prepend(icon(doc, 'check', 12));
         b.addEventListener('click', () => {
@@ -1129,11 +1183,38 @@ export function openSettings(o: SettingsOptions): void {
         });
         sources.append(b);
       }
+      // What the card says, picked by looking at it.
+      const shows = el('span', 'control gallery');
+      shows.setAttribute('role', 'group');
+      shows.setAttribute('aria-label', t('settings.dockShow'));
+      const preview = o.dockPreviews?.();
+      if (preview) {
+        const style = el('style');
+        style.textContent = DOCK_CSS;
+        shows.append(style);
+      }
+      for (const v of DOCK_SHOWS) {
+        const b = el('button', 'shot');
+        b.type = 'button';
+        // Where the gain came from needs two sources at least to say anything.
+        const alone = v === 'sources' && dock.sources.length < 2;
+        b.disabled = !journalOn || alone;
+        b.setAttribute('aria-pressed', String(v === shownPart(dock)));
+        if (preview) b.append(preview(v));
+        b.append(el('span', 'shot-name', t(`settings.dockShow.${v}`)));
+        if (alone) b.append(el('span', 'shot-why', t('settings.dockShowAlone')));
+        b.addEventListener('click', () => {
+          setDock({ show: v });
+          draw();
+        });
+        shows.append(b);
+      }
       body.append(
         group(t('settings.dockGroup'), icon(doc, 'chart', 16)),
-        row(t('settings.dockView'), t('settings.dockViewHint'), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }))),
+        row(t('settings.dockTargets'), t('settings.dockTargetsHint'), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, 'top')), (v) => setPlace(DOCK_TARGETS_KEY, v))),
+        row(t('settings.dockJournal'), t('settings.dockJournalHint'), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
+        row(t('settings.dockShow'), t('settings.dockShowHint'), shows),
         row(t('settings.dockSources'), t('settings.dockSourcesHint'), sources),
-        row(t('settings.dockRes'), t('settings.dockResHint'), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }))),
       );
       // Reminders: the bells set by hand also as the computer's notification (opt-in, see modules/reminders).
       const N = (doc.defaultView as (Window & { Notification?: typeof Notification }) | null)?.Notification;

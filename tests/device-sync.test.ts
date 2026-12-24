@@ -7,6 +7,9 @@ import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
 import { accountsHere, applyInbox, chooseAccount, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
+import { Store } from '../src/core/storage';
+import { noteErased } from '../src/engines/erased';
+import { removedAt, restoreRemoved } from '../src/data/device-sync';
 
 const GAME = 'https://s1-it.ogame.gameforge.com';
 const NS = 'future:s1-it.ogame.gameforge.com:42:';
@@ -315,13 +318,12 @@ describe('device sync', () => {
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r3']);
     expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 7, repeat: true });
     expect(inboxNames(pc.kv).length).toBeGreaterThan(0);
-    // Next page load: joined before Future reads anything; the PC's own expedition goes up on that page's sync.
+    // Next page load: joined before Future reads anything; the PC's own expedition went up already, with its news.
     await applyInbox(pc.kv);
     expect(inboxNames(pc.kv)).toEqual([]);
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['r1', 'r2', 'r3']);
     expect(pc.kv.get(`${NS}fleet.settings`, {})).toEqual({ speed: 3, repeat: true });
-    expect(syncDue(pc.kv, pc.now())).toBe(true);
-    await runSync({ ...pc, background: true }, 'page-load');
+    expect(syncDue(pc.kv, pc.now())).toBe(false);
     phone.tick(SYNC_EVERY);
     await runSync({ ...phone, background: true }, 'page-load');
     await applyInbox(phone.kv);
@@ -568,7 +570,7 @@ describe('a sync reads only the keys written since the last one', () => {
     expect(read.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(0);
     // Written through the store: marked, read, and sent.
     pc.kv.set(`${NS}fleet.settings`, { speed: 9 });
-    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(1);
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBeGreaterThan(0);
     pc.tick(SYNC_EVERY);
     expect((await runSync(pc, 'page-load')).sent).toBe(1);
     expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(0);
@@ -596,7 +598,7 @@ describe('a sync reads only the keys written since the last one', () => {
     down = true;
     pc.tick(SYNC_EVERY);
     expect((await runSync(d, 'page-load')).ok).toBe(false);
-    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(1);
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBeGreaterThan(0);
     down = false;
     pc.tick(SYNC_EVERY);
     expect((await runSync(d, 'page-load')).sent).toBe(1);
@@ -641,7 +643,7 @@ describe('a sync never holds the page and never starts over', () => {
     expect((await page.mod.runSync({ ...phone, kv: page.kv, background: true }, 'page-load')).sent).toBe(1);
   });
 
-  it('on a page load what came in is only written, never joined: this device\'s journal is not even read', async () => {
+  it('on a page load the news that came in are joined with one read and one write of this device\'s journal', async () => {
     const { raw, phone, pc } = await paired();
     phone.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, mine: { at: 3, kind: 'exp' } });
     pc.kv.set(`${NS}exp.journal`, { r1: { at: 1, kind: 'exp' }, theirs: { at: 2, kind: 'exp' } });
@@ -650,13 +652,14 @@ describe('a sync never holds the page and never starts over', () => {
     await runSync(pc, 'page-load');
     await runSync({ ...phone, background: true }, 'page-load');
     const read = vi.spyOn(raw, 'get');
+    const write = vi.spyOn(raw, 'set');
     await applyInbox(phone.kv, 40);
-    expect(read.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(0);
+    expect(read.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(1);
+    expect(write.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(1);
     read.mockRestore();
+    write.mockRestore();
     expect(Object.keys(phone.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['mine', 'r1', 'theirs']);
-    // This device's own record still goes up, and reaches the other one.
-    expect(syncDue(phone.kv, phone.now())).toBe(true);
-    await runSync({ ...phone, background: true }, 'page-load');
+    // This device's own record went up already, and reaches the other one.
     pc.tick(SYNC_EVERY);
     await runSync(pc, 'page-load');
     expect(Object.keys(pc.kv.get(`${NS}exp.journal`, {})).sort()).toEqual(['mine', 'r1', 'theirs']);
@@ -722,5 +725,230 @@ describe('a sync never holds the page and never starts over', () => {
     expect(sent).toBe(1);
     expect(pages).toBeGreaterThan(3);
     expect(pages).toBeLessThan(50);
+  });
+});
+
+describe('nothing is lost that the player did not delete (issues 477, 478)', () => {
+  const [J, H, A, F, M] = ['exp.journal', 'account.history', 'orion.archive', 'fleet.settings', 'marks'].map((k) => NS + k) as [string, string, string, string, string];
+  const rec = (at: number, more = {}) => ({ at, kind: 'exp', res: { metal: at }, ...more });
+  const day = (n: number) => ({ day: `2026-11-${String(n).padStart(2, '0')}`, at: n, points: n, rank: 1, prodDay: 1, fleet: 1 });
+  const anomaly = (id: string) => ({ id, status: 'running', collections: [], lastSeen: 1, endedAt: 0, firstSeen: 1, wave: 1 });
+  const archive = (ids: string[]) => ({ entries: Object.fromEntries(ids.map((id) => [id, anomaly(id)])), fuel: [], battles: {}, rewards: {} });
+  /** Two devices alike. `raw`: the browser's own store, where a value can vanish without Future's doing. */
+  async function pair(seed: Record<string, unknown>) {
+    const srv = server();
+    const make = () => {
+      const raw = new MemoryStore();
+      const d = device(srv);
+      return { ...d, raw, kv: markWrites(raw, d.now) };
+    };
+    const pc = make();
+    const phone = make();
+    for (const [k, v] of Object.entries(seed)) pc.kv.set(k, v);
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    return { pc, phone };
+  }
+  type Dev = Awaited<ReturnType<typeof pair>>['pc'];
+  const later = async (...ds: Dev[]) => {
+    for (let i = 0; i < 3; i++) {
+      for (const d of ds) {
+        d.tick(25 * 3_600_000);
+        await runSync(d, 'user-sync');
+      }
+    }
+  };
+  const idsOn = (d: Dev) => Object.keys(d.kv.get(J, {})).sort();
+
+  it('a value the browser lost comes back from the other device, and empties nobody', async () => {
+    const seed = { [J]: { a: rec(1), b: rec(2) }, [H]: [day(1), day(2)], [A]: archive(['x']), [F]: { speed: 7 }, [M]: { players: { p1: { c: 'red' } } } };
+    const { pc, phone } = await pair(seed);
+    for (const k of Object.keys(seed)) phone.raw.delete(k);
+    await later(phone, pc);
+    for (const d of [pc, phone]) for (const [k, v] of Object.entries(seed)) expect(d.kv.get(k, null)).toEqual(v);
+  });
+
+  it('lost and then written again: what was there joins what is new', async () => {
+    const { pc, phone } = await pair({ [J]: { a: rec(1), b: rec(2) }, [H]: [day(1), day(2)], [M]: { players: { p1: { c: 'red' } } } });
+    for (const k of [J, H, M]) phone.raw.delete(k);
+    phone.kv.set(J, { c: rec(3) });
+    phone.kv.set(H, [day(3)]);
+    phone.kv.set(M, { players: { p2: { c: 'blue' } } });
+    await later(phone, pc);
+    for (const d of [pc, phone]) {
+      expect(idsOn(d)).toEqual(['a', 'b', 'c']);
+      expect(d.kv.get<unknown[]>(H, [])).toHaveLength(3);
+      expect(d.kv.get(M, null)).toEqual({ players: { p1: { c: 'red' }, p2: { c: 'blue' } } });
+    }
+  });
+
+  it('the browser kept an older journal: the expeditions of its last write come back', async () => {
+    const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+    phone.kv.set(J, { a: rec(1), b: rec(2) });
+    await later(phone, pc);
+    phone.raw.set(J, { a: rec(1) });
+    await later(phone, pc);
+    expect([idsOn(pc), idsOn(phone)]).toEqual([['a', 'b'], ['a', 'b']]);
+  });
+
+  it('what the player deletes is deleted everywhere, with a copy to put back; what is logged later stays', async () => {
+    const { pc, phone } = await pair({ [J]: { a: rec(1), b: rec(2) }, [A]: archive(['x', 'y']) });
+    phone.tick(1000);
+    noteErased(new Store(phone.kv, NS.slice(0, -1)), 'exp.journal', phone.now());
+    phone.kv.set(J, {});
+    noteErased(new Store(phone.kv, NS.slice(0, -1)), 'orion.archive', phone.now(), ['y']);
+    phone.kv.set(A, archive(['x']));
+    pc.kv.set(J, { a: rec(1), b: rec(2), c: rec(pc.now() + 9) });
+    await later(phone, pc);
+    for (const d of [pc, phone]) {
+      expect(idsOn(d)).toEqual(['c']);
+      expect(Object.keys(d.kv.get(A, archive([])).entries)).toEqual(['x']);
+    }
+    expect(removedAt(phone.kv)).toBe(0);
+    expect(removedAt(pc.kv)).toBeGreaterThan(0);
+    expect(restoreRemoved(pc.kv)).toBe(2);
+    expect(removedAt(pc.kv)).toBe(0);
+    await later(pc, phone);
+    for (const d of [pc, phone]) {
+      expect(idsOn(d)).toEqual(['a', 'b', 'c']);
+      expect(Object.keys(d.kv.get(A, archive([])).entries).sort()).toEqual(['x', 'y']);
+    }
+  });
+
+  it('the same report read by two devices: the fuller one stays, whoever syncs first', async () => {
+    for (const fullOnPc of [true, false]) {
+      const { pc, phone } = await pair({ [J]: {} });
+      const full = rec(1, { ships: { 204: 5 } });
+      pc.kv.set(J, { a: fullOnPc ? full : rec(1) });
+      phone.kv.set(J, { a: fullOnPc ? rec(1) : full });
+      await later(pc, phone);
+      expect([pc.kv.get(J, {}), phone.kv.get(J, {})]).toEqual([{ a: full }, { a: full }]);
+    }
+  });
+
+  it('the same setting changed on two devices: the later choice stays, whoever syncs first', async () => {
+    for (const phoneFirst of [true, false]) {
+      const { pc, phone } = await pair({ [F]: { speed: 5 }, [`${NS}planetMenu.mode`]: 'auto' });
+      pc.kv.set(F, { speed: 7 });
+      pc.kv.set(`${NS}planetMenu.mode`, 'wide');
+      phone.tick(60_000);
+      phone.kv.set(F, { speed: 9 });
+      phone.kv.set(`${NS}planetMenu.mode`, 'narrow');
+      await later(...(phoneFirst ? [phone, pc] : [pc, phone]));
+      for (const d of [pc, phone]) {
+        expect(d.kv.get(F, null)).toEqual({ speed: 9 });
+        expect(d.kv.get(`${NS}planetMenu.mode`, null)).toBe('narrow');
+      }
+    }
+  });
+
+  describe('between two daily wholes only the news travel (engines/news-keys)', () => {
+    const many = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`r${i}`, rec(i + 1)]));
+    const minutes = async (d: Dev, background = false) => {
+      d.tick(6 * 60_000);
+      return runSync({ ...d, background }, background ? 'page-load' : 'user-sync');
+    };
+    const newsOn = (d: Dev) => d.kv.keys().filter((k) => k.includes(':synced.new.') && !k.startsWith('future:sync.'));
+
+    it('one expedition, one anomaly: a hundred times fewer bytes than the whole, there at the next sync', async () => {
+      const { pc, phone } = await pair({ [J]: { r0: rec(1) }, [A]: archive(['x']) });
+      const all = JSON.stringify(many).length;
+      await later(pc, phone);
+      pc.kv.set(J, many);
+      await later(pc, phone);
+      pc.kv.set(J, { ...many, new1: rec(pc.now()) });
+      pc.kv.set(A, archive(['x', 'y']));
+      await minutes(pc);
+      expect(loadSyncState(pc.kv)!.bytes!).toBeLessThan(all / 60);
+      await minutes(phone);
+      expect(phone.kv.get<Record<string, unknown>>(J, {}).new1).toBeDefined();
+      expect(Object.keys(phone.kv.get(A, archive([])).entries).sort()).toEqual(['x', 'y']);
+      // Told by one device, not repeated by the other.
+      await minutes(phone);
+      expect(newsOn(phone).filter((k) => JSON.stringify(phone.kv.get(k, null)).includes('new1'))).toHaveLength(1);
+    });
+
+    it('once a day the whole goes, for a Future that knows no news', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+      pc.kv.set(J, { a: rec(1), b: rec(2) });
+      await minutes(pc);
+      const wholeRev = loadSyncState(pc.kv)!.base[J]!.rev;
+      pc.tick(25 * 3_600_000);
+      await runSync(pc, 'user-sync');
+      expect(loadSyncState(pc.kv)!.base[J]!.rev).toBeGreaterThan(wholeRev);
+      expect(loadSyncState(pc.kv)!.base[J]!.ids).toEqual(['a', 'b']);
+      await minutes(phone);
+      expect(idsOn(phone)).toEqual(['a', 'b']);
+    });
+
+    it('a click does not do the whole daily look at once: a slice each sync, until it has gone round (issue 481)', async () => {
+      const notes = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`${NS}note.${i}`, { n: i }]));
+      const { pc } = await pair(notes);
+      pc.tick(25 * 3_600_000);
+      const read = vi.spyOn(pc.raw, 'get');
+      const looked = () => new Set(read.mock.calls.map(([k]) => k).filter((k) => k.startsWith(`${NS}note.`))).size;
+      const before = loadSyncState(pc.kv)!.full!;
+      // Written here meanwhile: it goes with the click all the same.
+      pc.kv.set(`${NS}note.29`, { n: 'new' });
+      expect(await runSync({ ...pc, slice: 0 }, 'user-sync')).toMatchObject({ ok: true, sent: 1 });
+      expect(looked()).toBeLessThan(4);
+      for (let i = 0; i < 60 && loadSyncState(pc.kv)!.full === before; i++) await runSync({ ...pc, slice: 0 }, 'user-sync');
+      expect(loadSyncState(pc.kv)!.full).toBeGreaterThan(before);
+      expect(looked()).toBe(30);
+    });
+
+    it('news that came while an older Future ran are joined after the update', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+      pc.kv.set(J, { a: rec(1), b: rec(2) });
+      await minutes(pc);
+      await minutes(phone);
+      // As the older one left it: the news kept, the journal without them.
+      phone.raw.set(J, { a: rec(1) });
+      phone.tick(25 * 3_600_000);
+      await runSync(phone, 'user-sync');
+      await applyInbox(phone.kv);
+      expect(idsOn(phone)).toEqual(['a', 'b']);
+    });
+
+    it('a report told and then lost by the browser is not taken off the server', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+      phone.kv.set(J, { a: rec(1), b: rec(2) });
+      await minutes(phone);
+      phone.raw.set(J, { a: rec(1) });
+      phone.kv.set(J, { a: rec(1), c: rec(3) });
+      await minutes(phone);
+      await minutes(pc);
+      expect(idsOn(pc)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('a journal emptied by the player is empty everywhere at the next sync, news included', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+      phone.kv.set(J, { a: rec(1), b: rec(2) });
+      await minutes(phone);
+      await minutes(pc);
+      noteErased(new Store(pc.kv, NS.slice(0, -1)), 'exp.journal', pc.now());
+      pc.kv.set(J, {});
+      await minutes(pc);
+      await minutes(phone);
+      await later(phone, pc);
+      expect([idsOn(pc), idsOn(phone)]).toEqual([[], []]);
+    });
+
+    it('left while the news are joined: the next page joins them again', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+      pc.kv.set(J, { a: rec(1), b: rec(2) });
+      await minutes(pc);
+      await minutes(phone, true);
+      const set = phone.raw.set.bind(phone.raw);
+      const stop = vi.spyOn(phone.raw, 'set').mockImplementation((k, v) => {
+        if (k === J) throw new Error('page left');
+        set(k, v);
+      });
+      await applyInbox(phone.kv).catch(() => undefined);
+      stop.mockRestore();
+      await minutes(phone);
+      await applyInbox(phone.kv);
+      expect(idsOn(phone)).toEqual(['a', 'b']);
+    });
   });
 });

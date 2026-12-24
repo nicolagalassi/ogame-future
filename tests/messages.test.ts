@@ -194,6 +194,9 @@ describe('expedition journal', () => {
     expect(lossCols).toHaveLength(1);
     expect(lossCols[0]!.querySelector('.tot')!.classList.contains('neg')).toBe(true);
     expect(root.querySelector('.chart-legend')!.textContent).toContain('Navi perse');
+    // How the inbox reads is chosen in the settings: the journal's foot has only its data.
+    expect(root.querySelector('.foot input')).toBeNull();
+    expect(root.querySelectorAll('.foot .act').length).toBeGreaterThan(1);
     // The key under the bars, not between the title and them.
     expect(root.querySelector('.chart')!.nextElementSibling!.classList.contains('chart-legend')).toBe(true);
     closeJournal(document);
@@ -307,7 +310,7 @@ describe('inbox page', () => {
     const root = document.getElementById('fut-journal')!.shadowRoot!;
     // The last 7 days (the tabs: kinds, Totale, then the periods).
     [...root.querySelectorAll<HTMLElement>('.tab')].find((b) => b.textContent === '7 giorni')!.click();
-    expect(root.textContent).toContain('Diario spedizioni');
+    expect(root.textContent).toContain('Diario');
     expect(root.textContent).toContain('Navi trovate');
     closeJournal(document);
     expect(document.getElementById('fut-journal')).toBeNull();
@@ -348,11 +351,15 @@ describe('raids in the journal', () => {
     openJournal({ doc: document, store, now: 1793891482000 + 3600_000, locale: 'it', t, kind: 'raid' });
     const root = document.getElementById('fut-journal')!.shadowRoot!;
     expect(root.querySelector('.hero .hero-sub')!.textContent).toContain('1 raid');
-    expect(root.querySelector('.hero')!.textContent).toContain('di cui detriti');
+    const made = [...root.querySelectorAll('.lines .ln')].map((x) => [x.querySelector('.ln-k')!.textContent, x.querySelector('b')!.textContent]);
+    expect(made).toEqual([['Bottino', '800k'], ['Detriti', '120k'], ['Unità perse', '−45,0k']]);
     expect(root.querySelector('.outs a.o-l')!.textContent).toBe('[2:418:8]');
     expect(root.querySelector('.ships.lost')).not.toBeNull();
+    // One day of the week holds it all: a line says which, no chart with a single bar.
+    expect(root.querySelector('.time')!.textContent).toMatch(/^Tutto [a-z]{3} \d\d\/\d\d$/);
+    // «Tutto» goes further back than its thirty days: there the chart stays, the ships lost under the line.
+    [...root.querySelectorAll<HTMLElement>('.periods .tab')].find((b) => b.textContent === 'Tutto')!.click();
     expect(root.querySelector('.chart')).not.toBeNull();
-    // The ships lost under the line, in the column of their day.
     expect(root.querySelector('.chart .loss i')).not.toBeNull();
     closeJournal(document);
   });
@@ -405,8 +412,8 @@ describe('raids in the journal', () => {
     // The Raid tab: what the raids suffered took, apart; the average of the player's own raids without it.
     openJournal({ doc: document, store, now: Number(at) * 1000 + 3600_000, locale: 'it', t, kind: 'raid' });
     const root = document.getElementById('fut-journal')!.shadowRoot!;
-    expect(root.querySelector('.hero')!.textContent).toContain('Raid subiti');
-    expect(root.querySelector('.hero')!.textContent).toContain('attacchi: 1');
+    expect(root.querySelector('.lines')!.textContent).toContain('Raid subiti');
+    expect(root.querySelector('.lines')!.textContent).toContain('attacchi: 1');
     expect(root.querySelector('.hero .hero-sub')!.textContent).toMatch(/1 raid · [\d,.]+k? a raid/);
     expect(root.querySelector('.ships.lost')!.textContent).toContain('Lanciamissili');
     closeJournal(document);
@@ -639,7 +646,7 @@ describe('journal as a statement', () => {
     store.set('exp.period', 'week');
     openJournal({ doc: document, store, now, locale: 'it', t });
     const root = document.getElementById('fut-journal')!.shadowRoot!;
-    expect(root.querySelector('.hero-v')!.textContent).toBe('100MSU');
+    expect(root.querySelector('.hero-v')!.textContent).toBe('+100MSU');
     const cols = root.querySelectorAll<HTMLButtonElement>('.col');
     expect(cols).toHaveLength(7);
     cols[5]!.click();
@@ -763,16 +770,17 @@ describe('journal: the day\'s total of every source', () => {
     expect(root.querySelector('.tab[aria-pressed="true"]')!.textContent).toBe('Totale');
     // No Orion here: expeditions 1,3k plus raids −1,5k.
     expect(root.querySelector('.hero-v')!.textContent).toBe('−200MSU');
-    const heads = [...root.querySelectorAll('table.totals th')].map((x) => x.textContent);
+    const heads = [...root.querySelectorAll('table.totals th')].map((x) => x.textContent || x.firstElementChild!.getAttribute('aria-label'));
     expect(heads).toEqual(['Giorno', 'Spedizioni', 'Raid', 'Artefatti', 'Metallo', 'Cristallo', 'Deuterio', 'Totale MSU']);
     // The total by resource under the net, one tile each: metal in the red (the fighter lost), crystal and deuterium.
     expect([...root.querySelectorAll('.hero .res-tile b')].map((b) => b.textContent)).toEqual(['−2,0k', '1,0k', '100']);
     expect(root.querySelector('.hero .res-tile b')!.classList.contains('neg')).toBe(true);
-    // The net and its parts on one grid row; artefacts set apart (no MSU); no note under the tiles (the columns say it).
-    expect(root.querySelector<HTMLElement>('.total-top')!.style.getPropertyValue('--n')).toBe('3');
-    expect([...root.querySelectorAll('.total-parts .hero-k')].map((x) => x.textContent)).toEqual(['Spedizioni', 'Raid', 'Artefatti']);
-    expect(root.querySelector('.total-parts .hero-part:last-child')!.classList.contains('apart')).toBe(true);
-    expect(root.querySelector('.hero-foot')).toBeNull();
+    // The sources on one scale; artefacts without a bar (they have no MSU).
+    expect([...root.querySelectorAll('.lines .ln-k')].map((x) => x.textContent)).toEqual(['Spedizioni', 'Raid', 'Artefatti']);
+    expect([...root.querySelectorAll('.lines .ln b')].map((x) => x.textContent)).toEqual(['1,3k', '−1,5k', '3']);
+    expect(root.querySelector('.lines .ln:last-child .track')).toBeNull();
+    // Each source by resource, its name opening its tab.
+    expect([...root.querySelectorAll('table.sources tr')].slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['Spedizioni', '1,0k', '—', '100'], ['Raid', '−3,0k', '1,0k', '—']]);
     // Artefacts in the table: neutral ink, a dash on a day without any.
     const rowsArt = () => [...root.querySelectorAll('table.totals tr')].slice(1).map((r) => r.children[3]!.textContent);
     expect(rowsArt()).toEqual(['3', '—', '3']);
@@ -783,6 +791,58 @@ describe('journal: the day\'s total of every source', () => {
     expect(rows[2]!.lastElementChild!.textContent).toBe('−200');
     expect(rows[0]!.children[2]!.classList.contains('neg')).toBe(true);
     closeJournal(document);
+  });
+
+  it('lays every tab out alike: one title, the result first, the period kept, the source names opening their tab', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'alike');
+    store.set(JOURNAL_KEY, Object.fromEntries(entries.map((e, i) => [String(i), e])));
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now: at(11, 22), locale: 'it', t, kind: 'total' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    for (const [tab, result, made] of [['Totale', '−200MSU', 3], ['Spedizioni', '+1,3kMSU', 2], ['Raid', '−1,5kMSU', 2], ['Artefatti', '+3artefatti', 1]] as const) {
+      [...root.querySelectorAll<HTMLElement>('.kinds .tab')].find((b) => b.querySelector('.tab-k')!.textContent === tab)!.click();
+      expect(root.querySelector('h2')!.textContent).toBe('Diario');
+      expect([...root.querySelector('.sheet')!.children].map((x) => x.className)).toEqual(['pair']);
+      expect([...root.querySelector('.pair')!.children].map((x) => x.className)).toEqual(['side', 'main']);
+      expect([...root.querySelector('.side')!.children].slice(0, 2).map((x) => x.className)).toEqual(['sec hero', 'sec lines']);
+      expect(root.querySelector('.hero-v')!.textContent).toBe(result);
+      expect(root.querySelectorAll('.lines .ln')).toHaveLength(made);
+      expect(root.querySelector('.periods [aria-pressed="true"]')!.textContent).toBe('7 giorni');
+    }
+    [...root.querySelectorAll<HTMLElement>('.kinds .tab')][0]!.click();
+    root.querySelectorAll<HTMLElement>('table.sources .go')[1]!.click();
+    expect(root.querySelector('.kinds [aria-pressed="true"]')!.getAttribute('aria-label')).toBe('Raid · 1');
+    expect(store.get('exp.kind', '')).toBe('raid');
+    closeJournal(document);
+  });
+
+  it('keeps the keyboard on the column clicked, and an empty period offers the whole of it', () => {
+    document.body.innerHTML = '';
+    const store = new Store(new MemoryStore(), 'keys');
+    store.set(JOURNAL_KEY, Object.fromEntries(entries.map((e, i) => [String(i), e])));
+    store.set('exp.period', 'week');
+    openJournal({ doc: document, store, now: at(11, 22), locale: 'it', t, kind: 'expedition' });
+    const root = document.getElementById('fut-journal')!.shadowRoot!;
+    const col = root.querySelectorAll<HTMLButtonElement>('.col')[6]!;
+    expect(col.title).toContain('Metallo 1,0k');
+    col.focus();
+    col.click();
+    expect((root.activeElement as HTMLElement).dataset.key).toBe(col.dataset.key);
+    expect(root.activeElement!.getAttribute('aria-pressed')).toBe('true');
+    closeJournal(document);
+    store.set('exp.period', 'today');
+    openJournal({ doc: document, store, now: at(20, 22), locale: 'it', t, kind: 'raid' });
+    const later = document.getElementById('fut-journal')!.shadowRoot!;
+    expect(later.querySelector('.nothing p')!.textContent).toBe('Niente in questo periodo.');
+    later.querySelector<HTMLButtonElement>('.nothing .act')!.click();
+    expect(later.querySelector('.hero-v')!.textContent).toBe('−1,5kMSU');
+    closeJournal(document);
+  });
+
+  it('the green ring on the API button lives in the inbox sheet', async () => {
+    const { MESSAGES_CSS } = await import('../src/modules/messages/style');
+    expect(MESSAGES_CSS).toContain('.fut-api-copied {');
   });
 });
 

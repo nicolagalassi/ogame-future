@@ -11,7 +11,7 @@ import { icon } from '../../core/icons';
 import type { AccountSnapshot, OwnBody } from '../../data/account-info';
 import type { PlanetListEntry } from '../../data/planet-list';
 import { activeItems, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
-import { formatUnits } from '../../core/format';
+import { formatSigned, formatUnits } from '../../core/format';
 import { estimateResources, storageFill, totals } from '../../engines/resources';
 import { fleetValue } from '../../engines/account';
 import type { PlanState } from '../../engines/planner';
@@ -23,8 +23,9 @@ import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
 import { gateClock, type GateTimers } from '../../engines/jumpgate';
-import { CARD_PARTS, isOn, type MenuSettings } from './prefs';
-import { buildCard, closeCard, watchPlanetCards, type CardLine } from './card';
+import { CARD_PARTS, isOn, MENU_SIZES, type MenuSettings } from './prefs';
+import { buildSummary } from './summary';
+import { buildCard, closeCard, menuZoom, TIP_ID, watchPlanetCards, type CardLine } from './card';
 import { gameCardSource, readGameCard, type GameCard } from '../../data/planet-list';
 
 export type { MenuSettings } from './prefs';
@@ -175,6 +176,7 @@ function fleetLine(doc: Document, planet: OwnBody | undefined, moon: OwnBody | u
   if (!p && !m) return null;
   const line = el(doc, 'span', 'fut-fleet');
   line.title = t('planetMenu.fleetHint');
+  line.dataset.words = `${t('planetMenu.fleet')}: ${[p ? formatUnits(p, locale) : '', m ? `${t('planetMenu.moon')} ${formatUnits(m, locale)}` : ''].filter(Boolean).join(' · ')}`;
   // The fleet symbol says what the number is, now that it shows only on hover.
   if (p || m) line.append(icon(doc, 'fleet', 12));
   if (p) line.append(el(doc, 'span', 'fut-fleet-p', formatUnits(p, locale)));
@@ -264,24 +266,24 @@ function startAgeClock(doc: Document): void {
     });
     doc.querySelectorAll<HTMLElement>('.fut-move[data-end] .t').forEach((left) => {
       const chip = left.closest<HTMLElement>('.fut-move')!;
-      left.textContent = (chip.dataset.short ? remainingShort : remaining)(Number(chip.dataset.end), Date.now());
+      left.textContent = (chip.dataset.short ? remainingShort : remaining)(Number(chip.dataset.end), Date.now(), chip.dataset.day);
     });
   }, 60_000);
 }
 
-export function remaining(end: number, now: number): string {
+export function remaining(end: number, now: number, day = 'd'): string {
   const min = Math.max(0, Math.round((end - now) / 60_000));
   if (min < 60) return `${min}m`;
   const hours = Math.floor(min / 60);
-  return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, '0')}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, '0')}m` : `${Math.floor(hours / 24)}${day} ${hours % 24}h`;
 }
 
 /** The time left in one unit, for a tight line: "23h", "52m", "3d". */
-export function remainingShort(end: number, now: number): string {
+export function remainingShort(end: number, now: number, day = 'd'): string {
   const min = Math.max(0, Math.round((end - now) / 60_000));
   if (min < 60) return `${min}m`;
   const hours = Math.floor(min / 60);
-  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}${day}`;
 }
 
 /**
@@ -303,13 +305,15 @@ function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, 
   const chip = el(doc, 'span', `fut-move${warn ? ' fut-move-warn' : ''}`);
   chip.dataset.end = String(end);
   if (compact) chip.dataset.short = '1';
-  chip.append(icon(doc, 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now)));
+  chip.dataset.day = o.t('dash.dayShort');
+  chip.append(icon(doc, 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now, o.t('dash.dayShort'))));
   const when = new Date(end).toLocaleString(o.locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = [o.t('move.chip', { to: move.to, time: when })];
   if (clash) lines.push(o.t('move.clash'));
   else if (move.problem) lines.push(move.problem);
   chip.title = lines.join('\n');
   chip.setAttribute('aria-label', lines.join('. '));
+  detailsOnTap(doc, chip, () => o.t('settings.moves'), () => [...lines, ...fleetWords(chip)]);
   box.append(chip);
   return box;
 }
@@ -398,7 +402,7 @@ function queueDots(doc: Document, items: QueueItem[], building: HTMLAnchorElemen
   if (!items.length && !building) return null;
   const box = el(doc, 'span', 'fut-queue');
   if (items.length) {
-    box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join('\n');
+    box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now, t('dash.dayShort'))}`).join('\n');
     for (const kind of new Set(items.map((i) => i.kind))) box.append(el(doc, 'span', `fut-q fut-q-${kind}`));
   } else {
     box.title = building?.getAttribute('title') || t('planetMenu.building');
@@ -413,7 +417,6 @@ function queueDots(doc: Document, items: QueueItem[], building: HTMLAnchorElemen
  * stock unknown). Hovering shows a card in the game's own style; a click opens the plan.
  */
 const PLAN_ICON = '<path d="M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"/><path d="M9 4.8h12v2.4H9zM9 10.8h12v2.4H9zM9 16.8h12v2.4H9z" opacity=".7"/>';
-const TIP_ID = 'fut-plan-tip';
 
 function planBadge(doc: Document, mark: PlanMark | undefined, o: PlanetMenuOptions, where: { id: number | null; name: string; coords: string; moon: boolean }): HTMLElement | null {
   if (!mark) return null;
@@ -440,6 +443,19 @@ function planBadge(doc: Document, mark: PlanMark | undefined, o: PlanetMenuOptio
     }
   });
   return b;
+}
+
+/** Beside its row, on the side with room, inside the screen. The card grows with the menu: its own lengths count as many times over. */
+function placeTip(doc: Document, tip: HTMLElement, anchor: HTMLElement): void {
+  const box = anchor.getBoundingClientRect();
+  const zoom = menuZoom(doc);
+  const w = tip.offsetWidth * zoom;
+  const h = tip.offsetHeight * zoom;
+  const vw = doc.defaultView?.innerWidth ?? 1200;
+  const vh = doc.defaultView?.innerHeight ?? 800;
+  const left = box.right + 10 + w > vw ? box.left - 10 - w : box.right + 10;
+  tip.style.left = `${Math.max(4, left) / zoom}px`;
+  tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - h / 2, vh - h - 4)) / zoom}px`;
 }
 
 /** The hover card: body, what is planned, where the resources stand, with the game's resource symbols. */
@@ -483,15 +499,7 @@ function showPlanTip(doc: Document, anchor: HTMLElement, mark: PlanMark, o: Plan
   }
   tip.append(head, title, list, status);
   doc.body.append(tip);
-  const box = anchor.getBoundingClientRect();
-  const view = doc.defaultView;
-  const w = tip.offsetWidth;
-  const hgt = tip.offsetHeight;
-  const vw = view?.innerWidth ?? 1200;
-  const vh = view?.innerHeight ?? 800;
-  const left = box.right + 10 + w > vw ? box.left - 10 - w : box.right + 10;
-  tip.style.left = `${Math.max(4, left)}px`;
-  tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - hgt / 2, vh - hgt - 4))}px`;
+  placeTip(doc, tip, anchor);
 }
 
 /** Removes everything Future added, so the menu can be redrawn without duplicates. */
@@ -514,6 +522,27 @@ function formatTime(at: number, locale: string): string {
 }
 
 /**
+ * The game's own colony counter («3/7 Planets», hidden to make room), as a thin line under the toolbar: its word for
+ * planets, the planets held out of those astrophysics allows, and how many are still to colonise.
+ */
+function colonyLine(o: PlanetMenuOptions, colonies: string): HTMLElement {
+  const { doc } = o;
+  const line = el(doc, 'div', 'fut-colonies');
+  const ico = el(doc, 'span', 'fut-cell-i');
+  ico.innerHTML = iconSvg('planet', 12);
+  const [figures, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
+  if (!figures) {
+    line.append(ico, el(doc, 'span', 'fut-cell-k', colonies));
+    return line;
+  }
+  line.title = o.t('bar.coloniesHint');
+  line.append(ico, el(doc, 'span', 'fut-cell-k', colonies.replace(figures, '').trim()), el(doc, 'b', '', `${used}/${most}`));
+  const free = Number(most) - Number(used);
+  if (free > 0) line.append(el(doc, 'span', 'fut-colonies-free', o.t('bar.coloniesFree', { n: free })));
+  return line;
+}
+
+/**
  * Toolbar: two lines that already say something and open their window (what the account produces
  * a day, what the construction plan still misses); sync and settings stacked on the right.
  * The journal and the targets live in the dock under the game's menu (../dock).
@@ -521,7 +550,6 @@ function formatTime(at: number, locale: string): string {
 function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   const { doc, t } = o;
   const bar = el(doc, 'div', 'fut-toolbar');
-  if (colonies) bar.title = colonies;
   const fmt = (n: number) => formatUnits(n, o.locale);
   const msu = (r: { metal: number; crystal: number; deuterium: number }) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
 
@@ -544,7 +572,7 @@ function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   };
 
   const perDay = o.snapshot ? msu(totals(o.snapshot, o.now).perHour) * 24 : null;
-  cell('dashboard', t('bar.prod'), perDay === null ? '—' : `+${fmt(perDay)}`, perDay === null ? '' : t('bar.msuDay'), '', `${t('dash.title')}${perDay === null ? '' : ` · ${t('bar.dashHint')}`}`, o.onOpenDashboard);
+  cell('dashboard', t('bar.prod'), perDay === null ? '—' : formatSigned(perDay, o.locale), perDay === null ? '' : t('bar.msuDay'), '', `${t('dash.title')}${perDay === null ? '' : ` · ${t('bar.dashHint')}`}`, o.onOpenDashboard);
 
   const count = o.planCount ?? 0;
   const gap = o.planGap;
@@ -583,6 +611,7 @@ function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   gear.setAttribute('aria-haspopup', 'dialog');
   side.append(sync, gear);
   bar.append(side);
+  if (colonies) bar.append(colonyLine(o, colonies));
   return bar;
 }
 
@@ -642,6 +671,7 @@ function showInfoTip(doc: Document, anchor: HTMLElement, title: string, lines: s
     e.preventDefault();
     setTouchNote(doc, null);
   });
+  noteOf.set(note, anchor);
   const text = el(doc, 'span', 'q');
   text.append(el(doc, 'b', '', title));
   for (const line of lines) text.append(el(doc, 'span', 'l', line));
@@ -656,27 +686,32 @@ function showInfoTip(doc: Document, anchor: HTMLElement, title: string, lines: s
   for (const line of lines) list.append(el(doc, 'li', '', line));
   tip.append(head, list);
   doc.body.append(tip);
-  const box = anchor.getBoundingClientRect();
-  const view = doc.defaultView;
-  const vw = view?.innerWidth ?? 1200;
-  const vh = view?.innerHeight ?? 800;
-  const left = box.right + 10 + tip.offsetWidth > vw ? box.left - 10 - tip.offsetWidth : box.right + 10;
-  tip.style.left = `${Math.max(4, left)}px`;
-  tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - tip.offsetHeight / 2, vh - tip.offsetHeight - 4))}px`;
-  const close = () => {
-    tip.remove();
+  placeTip(doc, tip, anchor);
+  const close = (e: Event) => {
     doc.removeEventListener('click', close, true);
+    // On the same spot the click is the anchor's own: it closes the card, instead of finding it gone and opening it again.
+    if (!anchor.contains(e.target as Node)) tip.remove();
   };
   // After this tap has finished: the next one, anywhere, closes it.
-  (view ?? globalThis).setTimeout(() => doc.addEventListener('click', close, true), 0);
+  (doc.defaultView ?? globalThis).setTimeout(() => doc.addEventListener('click', close, true), 0);
 }
 
-/** A tap on `node` (inside the planet's link) shows its details instead of opening the planet. */
+/** The spot a note on the touch bar was opened from. */
+const noteOf = new WeakMap<Element, HTMLElement>();
+/** What the ships on this row are worth, for the details: on a crowded touch screen the figure leaves the line. */
+const fleetWords = (node: HTMLElement): string[] => {
+  const line = node.closest('.fut-line3')?.querySelector<HTMLElement>('.fut-fleet');
+  return line?.dataset.words ? [line.dataset.words] : [];
+};
+
+/** A tap on `node` (inside the planet's link) shows its details instead of opening the planet; the next one closes them. */
 function detailsOnTap(doc: Document, node: HTMLElement, title: () => string, lines: () => string[]): void {
   node.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (doc.getElementById(TIP_ID)) return doc.getElementById(TIP_ID)?.remove();
+    const note = doc.querySelector('.fut-info-note');
+    if (note && noteOf.get(note) === node) return void setTouchNote(doc, null);
     showInfoTip(doc, node, title(), lines());
   });
 }
@@ -737,8 +772,26 @@ function flightChips(doc: Document, planet: BodyEvents | undefined, moon: BodyEv
   line.title = lines.join('\n');
   line.setAttribute('aria-label', lines.join('. '));
   line.setAttribute('role', 'button');
-  detailsOnTap(doc, line, () => [line.closest('a')?.querySelector('.planet-name')?.textContent?.trim(), o.t('flights.title')].filter(Boolean).join(' · '), () => lines);
+  detailsOnTap(doc, line, () => [line.closest('a')?.querySelector('.planet-name')?.textContent?.trim(), o.t('flights.title')].filter(Boolean).join(' · '), () => [...lines, ...fleetWords(line)]);
   return line;
+}
+
+/**
+ * The third line when it is too full (touch screens, where the fleet's worth stays on it): the moon's worth gives way,
+ * then the planet's, whole and never cut (the details on tap still say them); then the fleets in flight draw closer.
+ */
+function fitThird(doc: Document, third: HTMLElement): void {
+  const worth = third.querySelector<HTMLElement>(':scope > .fut-fleet');
+  const flights = third.querySelector<HTMLElement>(':scope > .fut-flights');
+  const parts = worth ? [worth.querySelector<HTMLElement>('.fut-fleet-p') && worth.querySelector<HTMLElement>('.fut-fleet-m'), worth].filter((x) => x !== null) : [];
+  parts.forEach((x) => (x.hidden = false));
+  if (flights) fitFlights(doc, flights);
+  const over = () => third.scrollWidth > third.clientWidth || !!flights?.querySelector('.fut-fl-more');
+  for (const x of parts) {
+    if (!over()) return;
+    x.hidden = true;
+    if (flights) fitFlights(doc, flights);
+  }
 }
 
 /**
@@ -800,7 +853,7 @@ function activityOf(entry: PlanetListEntry, moon: boolean, o: PlanetMenuOptions)
   if (ev?.spy != null) lines.push({ text: o.t('threat.spy', { time: clock(ev.spy, o.locale) }), tone: 'warn' });
   for (const f of ev?.own ?? []) lines.push({ text: o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) }) });
   const id = moon ? entry.moonId : entry.planetId;
-  for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now)}` });
+  for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now, o.t('dash.dayShort'))}` });
   const gate = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
   if (gate && gate > now) lines.push({ text: `${o.t('planetMenu.gateWait', { time: new Date(gate).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) })} · ${gateClock(gate, now)}` });
   const move = !moon && entry.planetId ? o.moves?.[String(entry.planetId)] : undefined;
@@ -875,6 +928,11 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   // (docs/OGLIGHT-RULES.md rule 16).
   doc.getElementById('planetbarcomponent')?.classList.add('fut-wide');
   doc.body.classList.add('fut-banner-shift', 'fut-on');
+  // Larger: the whole menu, its cards and the banner's shift all read this one figure (style.ts).
+  const zoom = MENU_SIZES[o.settings.size ?? 'normal'];
+  if (zoom === 1) doc.body.style.removeProperty('--fut-zoom');
+  else doc.body.style.setProperty('--fut-zoom', String(zoom));
+  doc.getElementById('planetbarcomponent')?.classList.toggle('fut-contrast', isOn(o.settings, 'contrast'));
   list.classList.add('fut-menu');
 
   const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
@@ -925,7 +983,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       }
       if (third.childElementCount) wrap.append(third);
       link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, isOn(o.settings, 'showStorage')));
-      if (flights) crowded.push(flights);
+      if (third.childElementCount) crowded.push(third);
       // The planet's fleet: on hover a veil over the whole planet, fading in from the planet's picture,
       // with the value on the right (pointer devices; touch screens keep the third line above). Only
       // when the planet itself has ships.
@@ -968,7 +1026,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     }
     // The plan, in a slim column at the row's outer end, on every row: a body with nothing planned
     // keeps an empty slot, so the column always shows where planned levels will appear.
-    {
+    if (isOn(o.settings, 'showPlan')) {
       const col = el(doc, 'span', 'fut-plancol');
       const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : undefined, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
       const moonName = entry.moonLink?.querySelector('img')?.getAttribute('alt') || entry.name;
@@ -991,7 +1049,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
     if (showGate && moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
   }
-  const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
+  const fit = () => crowded.forEach((line) => line.isConnected && fitThird(doc, line));
   fit();
   if (doc.fonts?.status === 'loading') void doc.fonts.ready.then(fit);
 
@@ -1001,51 +1059,13 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   list.before(toolbar(o, colonies));
 
   if (o.snapshot && isOn(o.settings, 'showTotals')) {
-    // A small table: what the whole account holds now and makes in a day; MSU sums the three.
-    const base = totals(o.snapshot, o.now);
-    const perHour = base.perHour;
-    // Resources travelling in the player's fleets are still the player's: counted in the stock.
-    const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
-    const stock = { metal: base.stock.metal + fly.metal, crystal: base.stock.crystal + fly.crystal, deuterium: base.stock.deuterium + fly.deuterium };
-    const msu = (r: { metal: number; crystal: number; deuterium: number }) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-    const box = el(doc, 'div', 'fut-totals');
-    box.setAttribute('role', 'table');
-    const row = (cls: string, cells: [string, string, string], glyph?: FleetIcon) => {
-      const r = el(doc, 'div', `fut-trow ${cls}`.trim());
-      r.setAttribute('role', 'row');
-      cells.forEach((text, i) => {
-        const c = el(doc, 'span', i ? 'fut-tnum' : 'fut-tname');
-        c.setAttribute('role', 'cell');
-        // No header row (the box stays compact): each figure says what it is on hover and to screen readers.
-        if (i && text) {
-          c.title = o.t(i === 1 ? 'totals.stock' : 'totals.day');
-          c.setAttribute('aria-label', `${c.title}: ${text}`);
-        }
-        // Each line's symbol (the same as the fleet page's), in that line's colour.
-        if (!i && glyph) {
-          const ico = el(doc, 'span', 'fut-tico');
-          ico.innerHTML = iconSvg(glyph, 13);
-          c.append(ico);
-        }
-        c.append(el(doc, 'span', 'fut-tlabel', text));
-        r.append(c);
-      });
-      box.append(r);
-    };
-    const line = (label: string, value: number, rate: number, cls: string, glyph: FleetIcon) => row(cls, [label, formatUnits(value, o.locale), `+${formatUnits(rate * 24, o.locale)}`], glyph);
-    line(o.t('res.metal'), stock.metal, perHour.metal, 'fut-m', 'metal');
-    line(o.t('res.crystal'), stock.crystal, perHour.crystal, 'fut-c', 'crystal');
-    line(o.t('res.deuterium'), stock.deuterium, perHour.deuterium, 'fut-d', 'deuterium');
-    const plain = (r: { metal: number; crystal: number; deuterium: number }) => r.metal + r.crystal + r.deuterium;
-    if (o.settings.totalView === 'sum') line(o.t('totals.sum'), plain(stock), plain(perHour), 'fut-msu', 'total');
-    else line('MSU', msu(stock), msu(perHour), 'fut-msu', 'total');
-    const flyTotal = o.settings.totalView === 'sum' ? plain(fly) : msu(fly);
-    if (flyTotal > 0) {
-      row('fut-flyrow', [o.t('totals.flying'), formatUnits(flyTotal, o.locale), ''], 'transport');
-      const r = box.lastElementChild as HTMLElement;
-      r.title = o.t('totals.flyingHint', { metal: formatUnits(fly.metal, o.locale), crystal: formatUnits(fly.crystal, o.locale), deuterium: formatUnits(fly.deuterium, o.locale) });
-    }
-    if (view.fleet) row('fut-fleetrow', [o.t('planetMenu.fleet'), formatUnits(o.snapshot.bodies.reduce((sum, b) => sum + fleetValue(b), 0), o.locale), ''], 'fleetValue');
-    list.after(box);
+    const top = isOn(o.settings, 'totalsTop');
+    const box = buildSummary({
+      doc, snapshot: o.snapshot, now: o.now, locale: o.locale, t: o.t, flying: o.flying ?? { metal: 0, crystal: 0, deuterium: 0 },
+      fleet: view.fleet ? o.snapshot.bodies.reduce((sum, b) => sum + fleetValue(b), 0) : null, totalView: o.settings.totalView ?? 'msu', view: o.settings.summary ?? 'bar',
+    });
+    box.classList.toggle('fut-totals-top', top);
+    if (top) list.before(box);
+    else list.after(box);
   }
 }

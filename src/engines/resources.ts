@@ -6,7 +6,8 @@ const KEYS = ['metal', 'crystal', 'deuterium'] as const;
  * Estimates what a body holds now from the last known amount plus production.
  * accountInfo production is per HOUR (OGLight shows it ×24 as daily; confirmed in game:
  * reading it per second made the numbers grow 3600 times too fast). Moons produce nothing. A known storage caps the
- * result, but never below what was already there (resources can exceed storage).
+ * result, but never below what was already there (resources can exceed storage). A resource the body burns faster than
+ * it makes (a fusion reactor's deuterium) goes down, to zero at most.
  */
 export function estimateResources(body: OwnBody, now: number): Resources {
   const seconds = Math.max(0, (now - body.resourcesAt) / 1000);
@@ -15,7 +16,7 @@ export function estimateResources(body: OwnBody, now: number): Resources {
     const start = body.resources[key];
     const grown = body.type === 'planet' ? start + (body.production[key] * seconds) / 3600 : start;
     const cap = effectiveStorage(body)[key];
-    out[key] = cap > 0 ? Math.max(start, Math.min(grown, cap)) : grown;
+    out[key] = grown < start ? Math.max(0, grown) : cap > 0 ? Math.max(start, Math.min(grown, cap)) : grown;
   }
   return out;
 }

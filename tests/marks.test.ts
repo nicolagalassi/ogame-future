@@ -185,6 +185,18 @@ describe('public API readers', () => {
 });
 
 describe('targets side bar', () => {
+  it('has only lists of players; whoever left the old links tab open finds the first list', () => {
+    const store = new Store(new MemoryStore(), 'lk');
+    store.set('marks.view', { open: true, flagTab: 'links', player: null });
+    const guard = new NetworkGuard(vi.fn(async () => new Response('')), 'http://localhost:3000');
+    openSide({ doc: document, store, guard, t, locale: 'it' }, {});
+    const root = document.getElementById(SIDE_ID)!.shadowRoot!;
+    const chips = [...root.querySelectorAll<HTMLElement>('.chips .chip')];
+    expect(chips.map((c) => c.getAttribute('aria-pressed')).indexOf('true')).toBe(0);
+    expect(chips.every((c) => c.querySelector('.n'))).toBe(true);
+    expect(root.querySelector('a[target="_blank"][href*="proxyforgame"]')).toBeNull();
+  });
+
   it('lists the flagged players, by rank when asked, with their status, ranks for all from one public file', async () => {
     expect(parseHighscoreXml('<?xml version="1.0"?><highscore category="1" type="0" timestamp="1"><player position="2" id="7" score="900"/><player position="18" id="5" score="20"/></highscore>', 4)).toEqual({ at: 4, ranks: { 7: [2, 900], 5: [18, 20] } });
     const store = new Store(new MemoryStore(), 'rk');
@@ -408,17 +420,18 @@ describe('the round of the whole list, in the side bar', () => {
     const { loads, root, count, fetchImpl } = setup();
     expect(nextInSide(document, 1)).toBe(false);
     root().querySelector<HTMLInputElement>('.round .sw')!.click();
-    expect(count()).toBe('0 / 3');
+    expect(count()).toBe('0 / 4');
     await new Promise((r) => setTimeout(r, 20));
     const asked = fetchImpl.mock.calls.length;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       nextInSide(document, 1000 + i * 10);
       nextInSide(document, 1001 + i * 10); // pressed again while it loads: let go
       galaxyDrawn();
     }
-    // 1:200 holds two targets: once. P7 is on vacation: left out. Then from the start.
-    expect(loads).toEqual([200, 300, 100, 200]);
-    expect(count()).toBe('2 / 3');
+    // 1:200 holds two targets: once for each. P7 is on vacation: left out. Then from the start, where 1:200 is
+    // already on screen: P5's turn with nothing to load, so the second press goes on.
+    expect(loads).toEqual([200, 300, 100, 200, 300]);
+    expect(count()).toBe('2 / 4');
     expect(root().querySelector('.ps .row.active .pname')?.textContent).toBe('P5');
     expect(fetchImpl.mock.calls.length).toBe(asked);
   });
@@ -430,9 +443,9 @@ describe('the round of the whole list, in the side bar', () => {
     galaxyDrawn();
     document.body.innerHTML = '<input id="galaxy_input" value="1"><input id="system_input" value="1"><div id="galaxyContent"></div>';
     restoreSide(o);
-    expect(count()).toBe('1 / 3');
+    expect(count()).toBe('1 / 4');
     openSide(o, { player: 5 });
-    expect(count()).toBe('1 / 3');
+    expect(count()).toBe('1 / 4');
     nextInSide(document, 9000);
     galaxyDrawn();
     expect(loads).toEqual([200, 300]);
@@ -476,15 +489,31 @@ describe('the round of the whole list, in the side bar', () => {
     expect(open()).toEqual([]);
   });
 
-  it('the settings: who is away comes back in, a time leaves out what was just read', () => {
+  it('the settings: who is away comes back in; a time to leave out what was just read is no longer there', () => {
     const { root, count } = setup();
     root().querySelector<HTMLInputElement>('.round .sw')!.click();
     root().querySelector<HTMLButtonElement>('.round .where2 button')!.click();
     root().querySelector<HTMLInputElement>('.round .opts input')!.click();
+    expect(count()).toBe('0 / 5');
+    expect(root().querySelector('.round .opts select')).toBeNull();
+  });
+
+  it('a system opened by hand still comes up; one shared by two players in a row moves the list, loading nothing', () => {
+    const { store, loads, root, count } = setup();
+    store.set('galaxy.players', { 5: card(5, ['1:200:4', '1:300:4']), 6: card(6, ['1:300:9', '1:400:4']) });
+    resetSideCache();
+    root().querySelector<HTMLInputElement>('.round .sw')!.click();
+    document.querySelector<HTMLInputElement>('#system_input')!.value = '400';
+    galaxyDrawn();
     expect(count()).toBe('0 / 4');
-    const select = root().querySelector<HTMLSelectElement>('.round .opts select')!;
-    select.value = '60';
-    select.dispatchEvent(new Event('change'));
-    expect(root().querySelector<HTMLSelectElement>('.round .opts select')!.value).toBe('60');
+    const who = [];
+    for (let i = 0; i < 4; i++) {
+      nextInSide(document, 1000 + i * 10);
+      if (i !== 2) galaxyDrawn();
+      who.push(root().querySelector('.ps .row.current .pname')?.textContent);
+    }
+    expect(loads).toEqual([200, 300, 400]);
+    expect(who).toEqual(['P5', 'P5', 'P6', 'P6']);
+    expect(count()).toBe('4 / 4');
   });
 });

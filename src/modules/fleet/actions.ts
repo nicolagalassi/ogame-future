@@ -62,13 +62,14 @@ export interface PrepareResult {
   loaded?: LoadedCargo;
 }
 
-/** What a preparation loaded and how: the reserve kept home and the order the resources fill the hold. */
+/** What a preparation loaded, and how to load it again when the fuel or the ships change. */
 export interface LoadedCargo {
-  reserve: Reserve;
-  order?: LoadOrder;
+  /** The same rule (reserve kept home, order, amounts picked) for another fuel and cargo room. */
+  load: (fuel: number, room: number) => Resources;
   cargo: Resources;
-  /** The fuel the load was made with: loaded again only when the game's fuel is another. */
-  fuel?: number;
+  /** The fuel and the ships the load was made with. */
+  fuel: number;
+  ships: string;
 }
 
 const TRANSPORT = 3;
@@ -133,6 +134,8 @@ function selectShips(fd: FleetDispatcher, ships: Record<number, number>): number
     }
   }
   ourSelection.set(fd, selectionKey(fd));
+  // Picked by hand under Trasporto / Schiera: only those two keep them (they note them again).
+  handPicked.delete(fd);
   return total;
 }
 
@@ -154,15 +157,30 @@ export function clearOurSelection(fd: FleetDispatcher): boolean {
   return true;
 }
 
-/** Loads cargo after ships, target and speed are set (fuel depends on all three). */
-/** Loads what is here above the reserve, after the fuel at the speed now set; returns what it loaded. */
-function loadCargo(fd: FleetDispatcher, profile: FleetProfile, order?: FleetSettings['loadOrder']): LoadedCargo {
+/** The cargo now on the form, with the rule that made it. */
+export function loadedAs(fd: FleetDispatcher, cargo: Resources, load: LoadedCargo['load']): LoadedCargo {
+  return { load, cargo, fuel: Math.ceil(Number(fd.getConsumption()) || 0), ships: selectionKey(fd) };
+}
+
+/** Fills the hold by `load`, once ships, target and speed are set (the fuel depends on all three). */
+function fillCargo(fd: FleetDispatcher, load: LoadedCargo['load']): LoadedCargo {
   const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
-  const load = cargoLoad(onPlanet(fd), profile.reserve, fuel, fd.getCargoCapacity(), order);
-  fd.cargoMetal = load.metal;
-  fd.cargoCrystal = load.crystal;
-  fd.cargoDeuterium = load.deuterium;
-  return { reserve: profile.reserve, order, cargo: load, fuel };
+  const cargo = load(fuel, fd.getCargoCapacity());
+  fd.cargoMetal = cargo.metal;
+  fd.cargoCrystal = cargo.crystal;
+  fd.cargoDeuterium = cargo.deuterium;
+  return loadedAs(fd, cargo, load);
+}
+
+/** Loads what is here above the reserve. */
+function loadCargo(fd: FleetDispatcher, profile: FleetProfile, order?: LoadOrder): LoadedCargo {
+  return fillCargo(fd, (fuel, room) => cargoLoad(onPlanet(fd), profile.reserve, fuel, room, order));
+}
+
+/** Nothing to prepare: the ships an earlier button of ours selected must not stay on the form, ready to go. */
+function nothing(fd: FleetDispatcher, reason: string): PrepareResult {
+  clearOurSelection(fd);
+  return { ok: false, reason, ships: 0, cargo: 0 };
 }
 
 const total = (r: Resources) => r.metal + r.crystal + r.deuterium;
@@ -178,15 +196,36 @@ export function reloadCargo(fd: FleetDispatcher, loaded: LoadedCargo): LoadedCar
   const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
   if (fuel === loaded.fuel) return loaded;
   if (!cargoUntouched(loaded.cargo, now, fd.deuteriumOnPlanet, fuel)) return null;
-  const next = loadCargo(fd, { reserve: loaded.reserve, save: null }, loaded.order);
+  const next = fillCargo(fd, loaded.load);
   fd.refresh();
   return next;
 }
 
-function finish(fd: FleetDispatcher, mission: number, ships: number, cargo: number): PrepareResult {
+/**
+ * The game empties the hold at every change of a ship's number on page 1, even when only its field is left as it
+ * was: a click there after «Luna» sent the cargo ships off empty. The same rule fills it again for the ships now
+ * picked; null when no ship is left. COMPLIANCE: only the form's cargo fields change; the player still sends.
+ */
+export function refillCargo(fd: FleetDispatcher, loaded: LoadedCargo): LoadedCargo | null {
+  return selectionKey(fd) ? fillCargo(fd, loaded.load) : null;
+}
+
+/**
+ * The game's own focus on «Avanti». While the page is still loading it waits for the first frame: asked before, the
+ * browser had to lay out the whole page at once and the game's check of the target was read ~100 ms later.
+ */
+function focusNext(fd: FleetDispatcher): void {
+  const win = pageWindow();
+  if (win.document?.readyState !== 'interactive' || !win.requestAnimationFrame) return fd.focusSubmitFleet1();
+  win.requestAnimationFrame(() => {
+    if (fd.currentPage === 'fleet1' && (!win.document.activeElement || win.document.activeElement === win.document.body)) fd.focusSubmitFleet1();
+  });
+}
+
+function finish(fd: FleetDispatcher, mission: number, ships: number, cargo: number, focus = true): PrepareResult {
   fd.mission = mission;
   fd.refresh();
-  fd.focusSubmitFleet1();
+  if (focus) focusNext(fd);
   return { ok: ships > 0, reason: ships > 0 ? undefined : 'fleet.err.noShips', ships, cargo };
 }
 
@@ -213,7 +252,7 @@ export function prepareTransport(
 ): PrepareResult {
   profile = { ...profile, reserve: reserveFor(profile.reserve, settings, 'collect', hold) };
   const amount = toMove(fd, profile);
-  if (amount <= 0) return { ok: false, reason: 'fleet.err.noResources', ships: 0, cargo: 0 };
+  if (amount <= 0) return nothing(fd, 'fleet.err.noResources');
   const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
   const count = selectShips(fd, ships);
   setTarget(fd, doc, target);
@@ -299,20 +338,13 @@ export function prepareDelivery(
   const profile: FleetProfile = { ...base, reserve: reserveFor(base.reserve, settings, 'plan', hold) };
   const free = deliveryLoad(onPlanet(fd), profile.reserve, 0, Number.MAX_SAFE_INTEGER, need);
   const amount = free.metal + free.crystal + free.deuterium;
-  if (amount <= 0) return { ok: false, reason: 'fleet.err.noResources', ships: 0, cargo: 0 };
+  if (amount <= 0) return nothing(fd, 'fleet.err.noResources');
   const count = selectShips(fd, cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip));
   setTarget(fd, doc, target);
   setSpeedBar(fd, doc, settings.transportSpeed);
   fd.mission = TRANSPORT;
-  let cargo = 0;
-  if (count > 0) {
-    const load = deliveryLoad(onPlanet(fd), profile.reserve, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity(), need);
-    fd.cargoMetal = load.metal;
-    fd.cargoCrystal = load.crystal;
-    fd.cargoDeuterium = load.deuterium;
-    cargo = load.metal + load.crystal + load.deuterium;
-  }
-  return finish(fd, TRANSPORT, count, cargo);
+  const loaded = count > 0 ? fillCargo(fd, (fuel, room) => deliveryLoad(onPlanet(fd), profile.reserve, fuel, room, need)) : undefined;
+  return { ...finish(fd, TRANSPORT, count, loaded ? total(loaded.cargo) : 0), loaded };
 }
 
 /** The most one expedition can bring back for this player: universe, class, its booster, lifeforms, items. */
@@ -353,14 +385,19 @@ export function prepareExpedition(
   const system = expeditionSystem(here.system, settings.expeditionSpread, { systems: universe.systems ?? 499, donut: universe.donutSystem ?? true }, rand);
   setTarget(fd, doc, { galaxy: here.galaxy, system, position: 16, type: 1 });
   setSpeedBar(fd, doc, 100);
-  fd.expeditionTime = 1;
+  setExpeditionTime(fd, 1);
+  return { ...finish(fd, EXPEDITION, count, 0), target, system, slots };
+}
+
+/** The hours of an expedition, on the dispatcher and in the select page 2 reads again. */
+function setExpeditionTime(fd: FleetDispatcher, hours: number): void {
+  fd.expeditionTime = hours;
   const $ = pageWindow().jQuery as ((s: string) => { val(v: string): unknown }) | undefined;
   try {
-    $?.('#expeditiontime').val('1');
+    $?.('#expeditiontime').val(String(hours));
   } catch {
     /* expeditionTime is already set on the dispatcher */
   }
-  return { ...finish(fd, EXPEDITION, count, 0), target, system, slots };
 }
 
 /** "Ripeti ultima flotta": the same ships (within what is here after the ships rule, unless the settings leave it aside), target, mission, speed. */
@@ -372,6 +409,9 @@ export function prepareLast(fd: FleetDispatcher, doc: Document, profile: FleetPr
   const count = selectShips(fd, ships);
   setTarget(fd, doc, last.target);
   setSpeedBar(fd, doc, last.speed);
+  // The same hours too: without them the game's own default (1) went.
+  if (last.hours !== undefined && last.mission === HOLD_MISSION) setHoldingTime(fd, doc, last.hours);
+  if (last.hours !== undefined && last.mission === EXPEDITION) setExpeditionTime(fd, last.hours);
   return finish(fd, last.mission, count, 0);
 }
 
@@ -408,6 +448,7 @@ export function prepareSend(
   cargoShips: number | readonly number[],
   keep: Record<string, number> = {},
   keepRes: Resources = { metal: 0, crystal: 0, deuterium: 0 },
+  focus = true,
 ): PrepareResult & { missing: number } {
   const order = [...new Set(typeof cargoShips === 'number' ? [cargoShips] : cargoShips)];
   // The resources reserve stays home: only what is above it can be picked (Nicola, 2026-11-26).
@@ -416,8 +457,9 @@ export function prepareSend(
   const wanted = pickedLoad(here, pick, 0, Number.MAX_SAFE_INTEGER);
   const amount = wanted.metal + wanted.crystal + wanted.deuterium;
   const picked = playerSelection(fd);
-  if (picked) handPicked.set(fd, picked);
-  const manual = { ...(picked ?? handPicked.get(fd) ?? {}) };
+  const hand = picked ?? handPicked.get(fd);
+  if (hand) handPicked.set(fd, hand);
+  const manual = { ...hand };
   // Hand-picked ships of a lit kind: at least that many of it; the others keep their room.
   const minimum: Record<number, number> = {};
   for (const id of order) {
@@ -427,23 +469,29 @@ export function prepareSend(
   const othersCapacity = Object.entries(manual).reduce((sum, [id, n]) => sum + n * shipCapacity(fd, Number(id)), 0);
   const have = shipsOnPlanet(fd);
   const stock = order.map((id) => ({ id, available: Math.max(0, (have[String(id)] ?? 0) - (keep[String(id)] ?? 0)), capacity: shipCapacity(fd, id) }));
-  if (!stock.some((x) => x.available > 0) && !Object.keys(manual).length) return { ok: false, reason: 'fleet.err.noCargoShip', ships: 0, cargo: 0, missing: 0 };
-  if (mission === 'transport' && amount <= 0) return { ok: false, reason: 'fleet.err.nothingPicked', ships: 0, cargo: 0, missing: 0 };
+  if (!stock.some((x) => x.available > 0) && !Object.keys(manual).length) return { ...keepManual(fd, 'fleet.err.noCargoShip'), missing: 0 };
+  if (mission === 'transport' && amount <= 0) return { ...keepManual(fd, 'fleet.err.nothingPicked'), missing: 0 };
   const mix = cargoMix(Math.max(0, amount - othersCapacity), order, stock, minimum);
   const count = selectShips(fd, { ...manual, ...mix.ships });
+  if (hand) handPicked.set(fd, hand);
   setTarget(fd, doc, target);
   setSpeedBar(fd, doc, settings.transportSpeed);
   const code = mission === 'transport' ? TRANSPORT : DEPLOY;
   fd.mission = code;
-  let cargo = 0;
-  if (count > 0) {
-    const load = pickedLoad(here, pick, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity());
-    fd.cargoMetal = load.metal;
-    fd.cargoCrystal = load.crystal;
-    fd.cargoDeuterium = load.deuterium;
-    cargo = load.metal + load.crystal + load.deuterium;
+  const loaded = count > 0 ? fillCargo(fd, (fuel, room) => pickedLoad(here, pick, fuel, room)) : undefined;
+  return { ...finish(fd, code, count, loaded ? total(loaded.cargo) : 0, focus), loaded, missing: mix.missing };
+}
+
+/** Trasporto / Schiera cannot go as asked: the cargo ships our tiles added go, the ships picked by hand stay. */
+export function keepManual(fd: FleetDispatcher, reason: string): PrepareResult {
+  const manual = handPicked.get(fd);
+  if (manual && selectionKey(fd) === ourSelection.get(fd)) {
+    selectShips(fd, manual);
+    handPicked.set(fd, manual);
+    fd.refresh();
+    return { ok: false, reason, ships: 0, cargo: 0 };
   }
-  return { ...finish(fd, code, count, cargo), missing: mix.missing };
+  return nothing(fd, reason);
 }
 
 /**
@@ -469,5 +517,6 @@ export function snapshotFleet(fd: FleetDispatcher): LastFleet {
     target: { galaxy: fd.targetPlanet.galaxy, system: fd.targetPlanet.system, position: fd.targetPlanet.position, type: fd.targetPlanet.type },
     mission: fd.mission,
     speed: Math.round(fd.speedPercent * 10),
+    ...(fd.mission === HOLD_MISSION ? { hours: Number(fd.holdingTime) || 0 } : fd.mission === EXPEDITION ? { hours: Number(fd.expeditionTime) || 1 } : {}),
   };
 }

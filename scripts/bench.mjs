@@ -11,6 +11,10 @@
 //                                                 (nothing cut, overlapping or out of the card, value always in one place)
 //     --lang it|en|fr|de   --shots-only  (cards) one language; the screenshots without the measure
 //   node scripts/bench.mjs news <dir>             the inbox's «Future» tab against the game's messages: every theme and language, measured and shot
+//   node scripts/bench.mjs menu <dir>             the planet menu on made-up accounts: every switch, 1 to 20 planets, figures from 0 to
+//                                                 the widest, every theme and language, measured and shot
+//   node scripts/bench.mjs journal <dir>          the journal on made-up data, no recording needed: every tab, period and width, with 0, 9 and
+//                                                 100 anomalies, scrolled to the top, the middle and the end: no zone over another
 //     --script <file>   userscript to run (default dist/future.user.js), «none» = the game alone
 //     --pages a,b       --device pc|phone   --n 10   --theme <id>   --light (the account's own data, not enlarged)
 //     --idle <s>        instead of the load: Future's work in <s> seconds on the page at rest
@@ -201,7 +205,7 @@ const loose = (url) => {
 async function replay({ script, device, theme, light, still = false, verdana = false }) {
   const profile = mkdtempSync(join(tmpdir(), 'future-bench-'));
   const chrome = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
-  const child = spawn(process.env.FUTDEV_CHROME ?? chrome, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', '--force-color-profile=srgb', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
+  const child = spawn(process.env.FUTDEV_CHROME ?? chrome, ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', '--force-color-profile=srgb', '--mute-audio', ...(device === 'phone' ? [] : ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4']), 'about:blank'], { stdio: 'ignore' });
   const gone = new Promise((r) => child.once('exit', r));
   let port = 0;
   for (let i = 0; i < 100 && !port; i++) {
@@ -564,6 +568,88 @@ async function inspectTargets(view) {
   return { faults: [...new Set(faults)], rows, ms };
 }
 
+/** Everything in the planet menu that answers to a pointer, a finger or a key, used for real: what it must do, and nothing else. */
+async function clicks(b, d, size) {
+  const phone = d === 'phone';
+  const faults = [];
+  const redraw = () => b.eval(`__lab.draw({ lang: 'it', n: 8, moons: 'all', figures: 'usual', settings: { showTotals: true, showFleet: true, summary: 'ribbon', size: '${size}' } }); __lab.state()`);
+  const at = (sel) => b.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  const press = async ([x, y]) => {
+    if (phone) {
+      await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else for (const type of ['mousePressed', 'mouseReleased']) await b.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await sleep(phone ? 120 : 30);
+  };
+  const key = async (k, code = k) => {
+    for (const type of ['keyDown', 'keyUp']) await b.send('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: { Tab: 9, Enter: 13, Escape: 27 }[k], ...(k === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+    await sleep(20);
+  };
+  const expect = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) faults.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
+  const R = '#planet-1000 ';
+  const table = [
+    [`${R}.planetPic`, 'open 1000'], [`${R}.planet-name`, 'open 1000'], [`${R}.planet-koords`, 'open 1000'], [`${R}a.planetlink .fut-c`, 'open 1000'], [`${R}a.planetlink .fut-age`, 'open 1000'], [`${R}a.planetlink .fut-queue`, 'open 1000'],
+    [`${R}.icon-moon`, 'open 1001'], [`${R}a.moonlink .fut-c`, 'open 1001'], [`${R}a.moonlink .fut-age`, 'open 1001'], [`${R}a.moonlink .fut-queue`, 'open 1001'],
+    [`${R}.fut-plan-p`, 'plan 1000'], [`${R}.fut-plan-m`, 'plan 1001'], ['.fut-toolbar .fut-cell', 'dashboard'], ['.fut-toolbar .fut-cell + .fut-cell', 'plan'], ['.fut-tool-sync', 'sync'], ['.fut-tool-settings', 'settings'],
+    ['#planet-1002 .fut-move', null], ['.fut-colonies', null], ['.fut-totals .fut-sum-head', null],
+  ];
+  for (const [sel, want] of table) {
+    await redraw();
+    const p = await at(sel);
+    if (!p) { faults.push(`${sel}: not on the page`); continue; }
+    await press(p);
+    const s = await b.eval('__lab.state()');
+    // A finger near a link counts as on it (the browser's own aim): the colony line is not judged on a phone.
+    if (!phone || sel !== '.fut-colonies') expect(`click ${sel}`, s.did, want ? [want] : []);
+    if (phone && want && s.card) faults.push(`tap ${sel}: the hover card opened under the finger`);
+  }
+  // Fleets in flight: the details open, the same place closes them, and the planet is not opened.
+  await redraw();
+  await press(await at(`${R}.fut-flights`));
+  let s = await b.eval('__lab.state()');
+  expect('fleets, first click', [s.did, s.tip || s.note], [[], true]);
+  await press(await at(`${R}.fut-flights`));
+  s = await b.eval('__lab.state()');
+  expect('fleets, second click', [s.did, s.tip || s.note], [[], false]);
+  if (phone) return faults;
+  // The ribbon turns to the daily figures and back.
+  const ribbon = () => b.eval(`document.querySelector('.fut-sum-turn').textContent`);
+  const stock = await ribbon();
+  await press(await at('.fut-sum-turn'));
+  const day = await ribbon();
+  await press(await at('.fut-sum-turn'));
+  expect('ribbon', [day.startsWith('+'), day !== stock, await ribbon()], [true, true, stock]);
+  // The mouse at rest opens the card, Escape closes it; away from the planet it closes by itself.
+  await redraw();
+  const [x, y] = await at(`${R}.planet-name`);
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  await sleep(260);
+  expect('card on hover', (await b.eval('__lab.state()')).card, true);
+  // Beside the row and inside the screen, at every size.
+  expect('card beside its row', await b.eval(`(() => { const c = document.getElementById('fut-planet-card').getBoundingClientRect(), r = document.querySelector('${R}').getBoundingClientRect(); return [Math.abs(r.left - 8 - c.right) < 2, c.top >= 0, c.bottom <= innerHeight]; })()`), [true, true, true]);
+  await key('Escape');
+  expect('card after Escape', (await b.eval('__lab.state()')).card, false);
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+  await sleep(300);
+  // The keyboard reaches every key of the menu, in the order it is drawn.
+  await redraw();
+  await b.eval(`document.querySelector('.fut-toolbar .fut-cell').focus()`);
+  const walk = [];
+  for (let i = 0; i < 9; i++) {
+    walk.push(await b.eval(`((e) => /fut-tool-(\\w+)/.exec(e.className)?.[1] ?? /(fut-cell|planetlink|moonlink|fut-plan-[pm]$)/.exec(e.className)?.[1] ?? e.className)(document.activeElement)`));
+    await key('Tab');
+  }
+  expect('Tab order', walk, ['fut-cell', 'fut-cell', 'sync', 'settings', 'planetlink', 'moonlink', 'fut-plan-p', 'fut-plan-m', 'planetlink']);
+  await b.eval(`document.querySelector('${R}.fut-plan-p').focus(); __lab.state()`);
+  expect('plan card on focus', (await b.eval('__lab.state()')).tip, true);
+  await key('Escape');
+  expect('plan card after Escape', (await b.eval('__lab.state()')).tip, false);
+  await key('Enter');
+  expect('plan from the keyboard', (await b.eval('__lab.state()')).did, ['plan 1000']);
+  return faults;
+}
+
 const pagesArg = opt('--pages', null)?.split(',');
 const device = opt('--device', null);
 const o = { script: opt('--script', join(ROOT, 'dist', 'future.user.js')), theme: opt('--theme', null), light: has('--light') };
@@ -619,7 +705,7 @@ if (cmd === 'run') {
         await shoot(p);
       }
       // Future's windows, each of its tabs (they live in shadow roots under <body>).
-      const windows = { settings: '.fut-tool-settings', dashboard: '.fut-toolbar .fut-cell:nth-of-type(1)', planner: '.fut-toolbar .fut-cell:nth-of-type(2)', journal: '#fut-dock .card:nth-of-type(1) .head', targets: '#fut-dock .card:nth-of-type(2) .head' };
+      const windows = { settings: '.fut-tool-settings', dashboard: '.fut-toolbar .fut-cell:nth-of-type(1)', planner: '.fut-toolbar .fut-cell:nth-of-type(2)', journal: '[data-fut-dock="journal"] .head', targets: '[data-fut-dock="targets"] .head' };
       await b.open('overview');
       const roots = "[...document.querySelectorAll('body > *')].flatMap((e) => (e.shadowRoot ? [e.shadowRoot] : /^fut-/.test(e.id) ? [e] : []))";
       const tabs = `${roots}.flatMap((r) => [...r.querySelectorAll('.tabs button, [role=tab], .item[data-section]')])`;
@@ -759,7 +845,108 @@ if (cmd === 'run') {
   console.log(`${views} views measured, ${found.length} faults`);
   for (const f of found.slice(0, 40)) console.log(f);
   process.exitCode = found.length || !views ? 1 : 0;
+} else if (cmd === 'menu') {
+  // The planet menu drawn by its own module inside the overview (scripts/menu-lab.ts): no page load between two looks.
+  const { build } = await import('esbuild');
+  const lab = (await build({ entryPoints: [join(ROOT, 'scripts', 'menu-lab.ts')], bundle: true, write: false, format: 'iife', globalName: '__lab', loader: { '.woff2': 'base64' } })).outputFiles[0].text;
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  const found = new Map();
+  let seen = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const { theme, d } = j;
+      const b = await replay({ ...o, light: true, theme, device: d, still: true, verdana: true });
+      const note = (list, where) => list.forEach((f) => { const k = f.replace(/«.*»/, ''); found.set(k, { n: (found.get(k)?.n ?? 0) + 1, where: found.get(k)?.where ?? where, f }); });
+      try {
+        await b.open('overview');
+        await b.load(1500);
+        await b.eval(`${lab}; globalThis.__lab = __lab; document.fonts.ready.then(() => 1)`);
+        if (theme === 'plancia') {
+          const r = await b.eval(`__lab.switches('it')`);
+          seen += r.seen;
+          note(r.faults, `${d} switches`);
+        }
+        if (theme === 'plancia') for (const size of ['normal', 'huge']) note(await clicks(b, d, size), `${d} clicks ${size}`);
+        const views = ['bar', 'deeds', 'ribbon', 'table'];
+        const sizes = ['normal', 'large', 'huge'];
+        const look = async (scene, shot) => {
+          note(await b.eval(`__lab.draw(${JSON.stringify(scene)}); __lab.inspect()`), `${d} ${theme} ${JSON.stringify(scene)}`);
+          seen++;
+          if (!shot) return;
+          const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
+          await writeFile(join(dir, `menu-${shot}-${d}-${theme}.png`), Buffer.from(data, 'base64'));
+        };
+        let i = 0;
+        for (const lg of lang ? [lang] : LANGS) for (const figures of ['zero', 'usual', 'wide']) for (const totalView of ['msu', 'sum']) for (const extra of [true, false]) {
+          const settings = { showTotals: true, showFleet: extra, showFlights: extra, showMoves: extra, totalView };
+          // Every size with every form of the summary; then each number of planets, going round the looks.
+          for (const size of sizes) for (const summary of views) {
+            const shot = lg === 'it' && figures === 'usual' && totalView === 'sum' && extra && `${size}-${summary}`;
+            await look({ lang: lg, n: 8, moons: 'half', figures, settings: { ...settings, size, summary } }, shot);
+          }
+          for (const n of [1, 8, 20]) for (const moons of ['all', 'none', 'half']) {
+            await look({ lang: lg, n, moons, figures, settings: { ...settings, size: sizes[i % 3], summary: views[i % 4], contrast: i % 2 === 1, totalsTop: i % 5 === 0, showPlan: i % 7 !== 0 } }, lg === 'it' && n === 8 && moons === 'all' && figures === 'usual' && totalView === 'sum' && extra && 'mixed');
+            i++;
+          }
+        }
+      } finally {
+        await b.close();
+      }
+    }
+  }));
+  console.log(`${seen} menus measured, ${found.size} kinds of fault`);
+  for (const [, x] of [...found].slice(0, 40)) console.log(`${x.n}× ${x.f}\n     ${x.where}`);
+  process.exitCode = found.size || !seen ? 1 : 0;
+} else if (cmd === 'journal') {
+  // The journal drawn by its own module in an empty page (scripts/journal-lab.ts): made-up data, nothing recorded.
+  const { build } = await import('esbuild');
+  const lab = (await build({ entryPoints: [join(ROOT, 'scripts', 'journal-lab.ts')], bundle: true, write: false, format: 'iife', globalName: '__lab', loader: { '.woff2': 'base64' } })).outputFiles[0].text;
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const SIZES = { pc: [[1440, 900], [1440, 600], [820, 900], [700, 900], [600, 900]], phone: [[390, 844], [360, 640]] };
+  const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  const found = new Map();
+  let seen = 0;
+  let bad = 0;
+  let moved = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const { theme, d } = j;
+      const b = await replay({ ...o, script: 'none', device: d });
+      try {
+        await b.eval(`document.write('<!doctype html><html lang="it"><head></head><body></body></html>'); document.close(); ${lab}; globalThis.__lab = __lab; 1`);
+        const shoot = async (name) => writeFile(join(dir, `journal-${name}-${d}-${theme}.png`), Buffer.from((await b.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        for (const [i, [width, height]] of SIZES[d].entries()) {
+          await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: d === 'phone' ? 2 : 1, mobile: d === 'phone' });
+          for (const lg of lang ? [lang] : theme === 'plancia' ? LANGS : ['it']) for (const kind of ['total', 'expedition', 'raid', 'orion', 'discovery']) for (const period of ['today', 'yesterday', 'week', 'month', 'all']) for (const anomalies of [0, 9, 100]) {
+            const scene = { lang: lg, theme, kind, period, anomalies };
+            await b.eval(`__lab.draw(${JSON.stringify(scene)}); document.fonts.ready.then(() => 1)`);
+            for (const share of [0, 0.5, 1]) {
+              const { room, faults } = await b.eval(`(() => { const room = __lab.scroll(${share}); return { room, faults: __lab.inspect('${kind}') }; })()`);
+              seen++;
+              if (room) moved++;
+              if (faults.length) bad++;
+              for (const f of faults) { const k = f.replace(/«.*»/, ''); found.set(k, { n: (found.get(k)?.n ?? 0) + 1, where: found.get(k)?.where ?? `${d} ${width}x${height} ${share} ${JSON.stringify(scene)}`, f }); }
+              if (lg === 'it' && i === 0 && period === 'today' && anomalies === 9) await shoot(`${kind}-${share * 100}`);
+            }
+          }
+        }
+        await b.eval(`__lab.draw(${JSON.stringify({ lang: 'it', theme, kind: 'expedition', period: 'week', anomalies: 0 })}); __lab.deep()`);
+        await shoot('deep');
+        await b.eval(`__lab.draw(${JSON.stringify({ lang: 'it', theme, kind: 'expedition', period: 'week', anomalies: 0, empty: true })}); 1`);
+        await shoot('empty');
+      } finally {
+        await b.close();
+      }
+    }
+  }));
+  console.log(`${seen} views measured (${moved} with something to scroll), ${bad} with a fault, ${found.size} kinds of fault`);
+  for (const [, x] of found) console.log(`${x.n}× ${x.f}\n     ${x.where}`);
+  // Nothing that scrolls: the measure would say nothing about scrolling.
+  process.exitCode = found.size || !moved ? 1 : 0;
 } else {
-  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir> | targets <dir>  (see the top of the file)');
+  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir> | targets <dir> | menu <dir> | journal <dir>  (see the top of the file)');
   process.exit(2);
 }

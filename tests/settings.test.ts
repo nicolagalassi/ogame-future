@@ -42,8 +42,12 @@ describe('settings window', () => {
   it('groups the planet menu: the card on hover, every extra on the rows with its switch, the totals', () => {
     const w = open(new Store(new MemoryStore(), 'x'));
     const groups = Array.from(w.root.querySelectorAll('.group'), (g) => g.textContent);
-    expect(groups.slice(0, 3)).toEqual(['Scheda del pianeta', 'Sulle righe dei pianeti', 'Sotto i pianeti']);
-    for (const name of ['Riempimento depositi', 'Età dei dati', 'Costruzioni in corso', 'Flotte in volo', 'Trasferimenti', 'Ricarica del portale', 'Valore della flotta']) {
+    expect(groups.slice(0, 4)).toEqual(['Leggibilità', 'Scheda del pianeta', 'Sulle righe dei pianeti', 'Riepilogo dell’account']);
+    w.seg('Molto grande', 'Grandezza del menu').click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ size: 'huge' }));
+    w.seg('Nastro', 'Forma del riepilogo').click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'ribbon' }));
+    for (const name of ['Riempimento depositi', 'Età dei dati', 'Costruzioni in corso', 'Flotte in volo', 'Trasferimenti', 'Ricarica del portale', 'Valore della flotta', 'Colonna del piano', 'Riepilogo sopra i pianeti', 'Alto contrasto']) {
       expect(w.root.querySelector(`.switch[aria-label="${name}"]`)).not.toBeNull();
     }
     w.root.querySelector<HTMLButtonElement>('.switch[aria-label="Età dei dati"]')!.click();
@@ -334,25 +338,47 @@ describe('expedition share calculator', () => {
     expect(w.root.querySelector('.status')!.textContent).toBe('fatto stats');
   });
 
-  it('sets how the journal card under the game menu reads, keeping at least one source', () => {
+  it('sets what the journal card says by its pictures, keeping at least one source', () => {
     const store = new Store(new MemoryStore(), 'dock');
+    // A choice made before the card changed.
+    store.set('dock.journal', { view: 'today', sources: ['expedition'], res: 'chips' });
     const onDockChange = vi.fn();
-    const w = open(store, { onDockChange, section: 'menu' });
-    w.seg('Per fonte', 'Vista').click();
-    expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['expedition'], res: 'chips' });
+    const drawn: string[] = [];
+    const dockPreviews = () => (show: string) => {
+      drawn.push(show);
+      return document.createElement('div');
+    };
+    const w = open(store, { onDockChange, dockPreviews, section: 'menu' });
+    const shot = (name: string) => [...w.root.querySelectorAll<HTMLButtonElement>('.shot')].find((b) => b.querySelector('.shot-name')!.textContent === name)!;
+    const sources = () => store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources;
+    expect(drawn).toEqual(['sources', 'resources', 'yesterday']);
+    expect(shot('Quali risorse').getAttribute('aria-pressed')).toBe('true');
+    // One source has nothing to split: that picture says why it cannot be picked.
+    expect(shot('Da dove arriva').disabled).toBe(true);
+    expect(shot('Da dove arriva').textContent).toContain('Con almeno due fonti');
     // The only source left cannot be switched off: pressed as usual, a click keeps it.
     w.seg('Spedizioni', 'Fonti').click();
-    expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['expedition']);
+    expect(sources()).toEqual(['expedition']);
     expect(w.seg('Spedizioni', 'Fonti').getAttribute('aria-pressed')).toBe('true');
     w.seg('Orion', 'Fonti').click();
     w.seg('Raid', 'Fonti').click();
-    expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['expedition', 'raid', 'orion']);
+    expect(sources()).toEqual(['expedition', 'raid', 'orion']);
+    shot('Da dove arriva').click();
+    expect(store.get('dock.journal', null)).toEqual({ show: 'sources', sources: ['expedition', 'raid', 'orion'] });
+    expect(shot('Da dove arriva').getAttribute('aria-pressed')).toBe('true');
     w.seg('Spedizioni', 'Fonti').click();
-    expect(store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources).toEqual(['raid', 'orion']);
+    expect(sources()).toEqual(['raid', 'orion']);
     expect(w.seg('Raid', 'Fonti').getAttribute('aria-pressed')).toBe('true');
-    w.seg('Nascoste', 'Risorse').click();
-    expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['raid', 'orion'], res: 'off' });
+    shot('Rispetto a ieri').click();
+    expect(store.get('dock.journal', null)).toEqual({ show: 'yesterday', sources: ['raid', 'orion'] });
     expect(onDockChange).toHaveBeenCalledTimes(5);
+    // Where the targets go, and the journal on or off: with it off its own choices rest.
+    w.seg('Sotto il menu', 'Bersagli').click();
+    expect(store.get('dock.targets', '')).toBe('menu');
+    w.root.querySelector<HTMLButtonElement>('.switch[aria-label="Diario"]')!.click();
+    expect(store.get('dock.journalOn', true)).toBe(false);
+    expect(shot('Quali risorse').disabled).toBe(true);
+    expect(onDockChange).toHaveBeenCalledTimes(7);
     closeSettings(document);
   });
 
@@ -382,9 +408,9 @@ describe('expedition share calculator', () => {
     w.root.querySelector<HTMLButtonElement>('.page .switch')!.click();
     expect(store.get(SPY_SHARED_KEY, true)).toBe(false);
     // A group's title brings all its rows.
-    search.value = 'diario sotto';
+    search.value = 'bersagli e diario';
     search.dispatchEvent(new Event('input'));
-    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Vista', 'Fonti', 'Risorse']);
+    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Bersagli', 'Diario', 'Cosa mostra', 'Fonti']);
     search.value = 'zzz nothing';
     search.dispatchEvent(new Event('input'));
     expect(w.root.querySelector('.empty')!.textContent).toBe('Nessuna impostazione con queste parole.');

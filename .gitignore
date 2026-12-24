@@ -11,6 +11,8 @@ scripts/InfoCompte-*.txt
 dist/extension/
 dist/*.zip
 site/dist/
+# local state of wrangler dev (requests, place of the connection): never publish
+.wrangler/
 
 # game pages recorded by scripts/bench.mjs (live session): never publish
 .bench/

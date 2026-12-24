@@ -1,10 +1,12 @@
 // Builds the presentation site into site/dist: one page per language from site/content.mjs, plus the files
 // in site/public. No dependencies: `node site/build.mjs`. Deployed as Cloudflare Worker static assets
 // (site/wrangler.jsonc), never by this script.
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LINKS, en, it } from './content.mjs';
+import { FILMS } from './films.mjs';
 import { SCENES } from './scenes.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -18,6 +20,8 @@ const I18N = {
 };
 /** Scans measured by site/capture.mjs: shot size in CSS pixels and each point as % of the shot. */
 const SCANS = JSON.parse(readFileSync(join(ROOT, 'scans.json'), 'utf8'));
+/** Films shot by site/film.mjs: size, length and when each caption starts, on a computer and on a phone. */
+const SHOT = JSON.parse(readFileSync(join(ROOT, 'films.json'), 'utf8'));
 /** Guide steps that only make sense beside a lit element in the game (welcome card, hand-over, closing card). */
 const SKIP = { board: [0, 9], fleet: [10] };
 /**
@@ -29,21 +33,21 @@ const PATCH = {
     ['tour.tech.0', 'Adds this building to the Plan', 'Adds the building you picked to the Plan'],
     ['tour.fleet.2', 'a tap opens it', 'a click opens it'],
     ['tour.fleet.3', 'Tap this mark on the cargo ship you use most', 'Click the mark on the cargo ship you use most'],
-    ['tour.fleet.4', 'What never leaves this body', 'What never leaves the body you are on'],
-    ['tour.fleet.5', 'Skip this body: the round skips it.', '«Skip this body» leaves the body you are on out of the round.'],
+    ['tour.fleet.4', 'What never leaves here', 'What never leaves the planet or moon you are on'],
+    ['tour.fleet.5', 'Skip planet (or Skip moon): the round skips it.', '«Skip planet» (or «Skip moon») leaves the one you are on out of the round.'],
     ['tour.fleet.7', "everything to this planet's moon", 'everything to the moon of the planet you are on'],
     ['tour.fleet.8', 'Here Future says what it prepared or what is missing.', 'The line under the mission buttons says what Future prepared or what is missing.'],
-    ['tour.settings.2', 'tap a body', 'click a body'],
+    ['tour.settings.2', 'tap a row', 'click a row'],
   ],
   it: [
     ['tour.tech.0', 'Aggiunge questa costruzione al Piano', 'Aggiunge al Piano la costruzione scelta'],
     ['tour.fleet.2', 'un tocco la apre', 'un clic la apre'],
     ['tour.fleet.3', 'Tocca questo simbolo sul cargo che usi di più', 'Fai clic sul simbolo del cargo che usi di più'],
-    ['tour.fleet.4', 'Cosa non parte mai da questo corpo', 'Cosa non parte mai dal corpo in cui sei'],
-    ['tour.fleet.5', 'Salta questo corpo: il giro lo salta.', '«Salta questo corpo» toglie dal giro il corpo in cui sei.'],
+    ['tour.fleet.4', 'Cosa non parte mai da qui', 'Cosa non parte mai dal pianeta o dalla luna in cui sei'],
+    ['tour.fleet.5', 'Salta pianeta (o Salta luna): il giro lo salta.', '«Salta pianeta» (o «Salta luna») toglie dal giro quello in cui sei.'],
     ['tour.fleet.7', 'tutto verso la luna di questo pianeta', 'tutto verso la luna del pianeta in cui sei'],
     ['tour.fleet.8', 'Qui Future dice cosa ha preparato o cosa manca.', 'La riga sotto i pulsanti delle missioni dice cosa ha preparato Future o cosa manca.'],
-    ['tour.settings.2', 'tocca un corpo', 'fai clic su un corpo'],
+    ['tour.settings.2', 'tocca una riga', 'fai clic su una riga'],
   ],
 };
 for (const [lang, rows] of Object.entries(PATCH)) {
@@ -55,18 +59,11 @@ for (const [lang, rows] of Object.entries(PATCH)) {
 /** Steps whose later lines talk to the player inside the tour: only their first paragraph is kept. */
 const FIRST_LINE = { fleet: [0] };
 
-/** Pixel sizes of the screenshots in public/img, so the page reserves their space before they load. */
-const IMG = {
-  dashboard: [1121, 1102], menu: [230, 818], planner: [793, 704], scrap: [1120, 751], journal: [860, 1114],
-  fleet: [664, 702], orion: [860, 1163], 'reserve-settings': [880, 760], galaxy: [1800, 914],
-  'theme-plancia': [1119, 515], 'theme-rame': [1119, 515], 'theme-nebula': [1119, 515], 'theme-neon': [1119, 515],
-};
-/** Narrow crops of each screenshot's focal zone, shown on phones instead of the whole window shrunk down. */
-const PHONE = {
-  dashboard: [772, 330], planner: [553, 263], fleet: [370, 259], scrap: [553, 525], journal: [832, 385], orion: [832, 385],
-  'reserve-settings': [660, 440], galaxy: [385, 760],
-  'theme-plancia': [790, 515], 'theme-rame': [790, 515], 'theme-nebula': [790, 515], 'theme-neon': [790, 515],
-};
+/** Pixel sizes of the home's screenshots, so the page reserves their space before they load: whole, and the part a phone shows. */
+const HOME = JSON.parse(readFileSync(join(ROOT, 'home.json'), 'utf8'));
+// The journal's photo is older and stays (scenes.mjs, HOME).
+const IMG = { journal: [860, 1114], ...Object.fromEntries(Object.entries(HOME).map(([k, v]) => [k, v.size])) };
+const PHONE = { journal: [832, 385], ...Object.fromEntries(Object.entries(HOME).filter(([, v]) => v.phone).map(([k, v]) => [k, v.phone])) };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -358,6 +355,34 @@ ${hint ? `        <p class="scan-hint">${esc(g.scan.hint)}</p>
       </div>`;
 }
 
+/**
+ * One film: its first frame as a still (all there is without JavaScript or with less motion asked for) and its
+ * captions. site.js puts the video over the still when it comes into view, at the still's own size: nothing moves.
+ */
+function filmBlock(t, film) {
+  const f = t.guide.film;
+  const text = f.texts[film.id];
+  const { pc, phone } = SHOT[film.id];
+  const keys = Object.keys(pc.chapters);
+  if (keys.join() !== Object.keys(text.steps).join() || keys.join() !== Object.keys(phone.chapters).join()) throw new Error(`film ${film.id}: ${t.lang} captions and film do not match`);
+  const src = (d) => `/film/${film.id}-${d}`;
+  const steps = keys
+    .map((k) => `<li data-pc="${pc.chapters[k]}" data-phone="${phone.chapters[k]}"><button type="button" class="film-pick" disabled>${esc(text.steps[k][0])}</button><p>${esc(text.steps[k][1])}</p></li>`)
+    .join('');
+  return `
+      <div class="film${pc.h > pc.w ? ' film-tall' : ''}" id="film-${film.id}" data-pc="${src('pc')}.mp4" data-phone="${src('phone')}.mp4" data-play="${esc(f.play)}" data-pause="${esc(f.pause)}">
+        <h3 class="film-title">${esc(text.title)}</h3>
+        <p class="film-lede">${esc(text.lede)}</p>
+        <div class="film-shot">
+          <picture>
+            <source media="(max-width: 760px)" srcset="${src('phone')}.webp" width="${phone.w}" height="${phone.h}">
+            <img src="${src('pc')}.webp" width="${pc.w}" height="${pc.h}" alt="${esc(text.alt)}" loading="lazy" decoding="async">
+          </picture>
+        </div>
+        <ol class="film-steps">${steps}</ol>
+      </div>`;
+}
+
 function guidePage(t, other) {
   const g = t.guide;
   const dict = I18N[t.lang];
@@ -374,6 +399,7 @@ function guidePage(t, other) {
       const intro = title0.includes(name(sec.id).toLowerCase()) ? steps.shift().paras : [];
       const scenes = SCENES.filter((sc) => sc.guide === sec.id && SCANS[sc.id]);
       const main = scenes.find((sc) => sc.tour !== false);
+      const films = FILMS.filter((x) => x.guide === sec.id && SHOT[x.id]).map((x) => filmBlock(t, x)).join('');
       let body;
       if (main) body = scanBlock(t, main, scanItems(t, main, steps), name(sec.id));
       else {
@@ -388,13 +414,13 @@ function guidePage(t, other) {
       // Further scans of the section (the planet card, the scrap merchant): their own title, their own points.
       // How to use a scan is said once per section, on its first one.
       for (const [i, sc] of scenes.filter((x) => x.tour === false).entries()) {
-        const sub = sc.title ? word(t.lang, sc.title) : '';
+        const sub = sc.heading?.[t.lang] ?? (sc.title ? word(t.lang, sc.title) : '');
         body += scanBlock(t, sc, scanItems(t, sc, steps), sub || name(sec.id), sub, !main && i === 0);
       }
       return `
     <section class="g-sec" id="${sec.id}" aria-labelledby="h-${sec.id}">
       <h2 id="h-${sec.id}">${esc(name(sec.id))}</h2>
-      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}${body}
+      <p class="g-where"><span>${esc(g.where)}</span> ${esc(sec.where)}</p>${intro.map((p) => `<p class="g-intro">${esc(p)}</p>`).join('')}${films}${body}
     </section>`;
     })
     .join('');
@@ -428,14 +454,16 @@ function notFound() {
 rmSync(OUT, { recursive: true, force: true });
 // Provenance sidecars (img/*.json, impeccable embed-prompt) stay in the repo and are not served.
 cpSync(join(ROOT, 'public'), OUT, { recursive: true, filter: (src) => !src.endsWith('.webp.json') });
-writeFileSync(join(OUT, 'index.html'), page(en, it));
+/** Every image, film, style and script is asked for with its own fingerprint: a new one never waits for old copies to expire. */
+const stamp = (html) => html.replace(/(["\s])(\/(?:img|film)\/[\w.-]+|\/site\.(?:css|js))(?=["\s])/g, (_, before, path) => `${before}${path}?v=${createHash('sha256').update(readFileSync(join(OUT, path))).digest('hex').slice(0, 10)}`);
+writeFileSync(join(OUT, 'index.html'), stamp(page(en, it)));
 mkdirSync(join(OUT, 'it'), { recursive: true });
-writeFileSync(join(OUT, 'it', 'index.html'), page(it, en));
+writeFileSync(join(OUT, 'it', 'index.html'), stamp(page(it, en)));
 for (const [t, other] of [[en, it], [it, en]]) {
   mkdirSync(join(OUT, t.guide.path), { recursive: true });
-  writeFileSync(join(OUT, t.guide.path, 'index.html'), guidePage(t, other));
+  writeFileSync(join(OUT, t.guide.path, 'index.html'), stamp(guidePage(t, other)));
 }
-writeFileSync(join(OUT, '404.html'), notFound());
+writeFileSync(join(OUT, '404.html'), stamp(notFound()));
 writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(
   join(OUT, 'sitemap.xml'),

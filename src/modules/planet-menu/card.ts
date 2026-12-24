@@ -17,6 +17,8 @@ import { resIconSvg } from '../../core/res-icons';
 import type { CardPart } from './prefs';
 
 export const CARD_ID = 'fut-planet-card';
+/** The small cards opened from a row: the plan, the fleets in flight, a relocation. */
+export const TIP_ID = 'fut-plan-tip';
 
 /** One line of what is going on at the body: a fleet, a construction, the gate, a relocation. */
 export interface CardLine {
@@ -165,12 +167,16 @@ export function closeCard(doc: Document): void {
   openFor = null;
 }
 
+/** How many times larger the player has the menu, its cards included (index.ts sets it on the page). */
+export const menuZoom = (doc: Document): number => Number(doc.body.style.getPropertyValue('--fut-zoom')) || 1;
+
 /** Left of the whole row (never over the moon or the banner), its top level with the row, inside the screen. */
 function place(doc: Document, card: HTMLElement, link: HTMLElement): void {
   const row = (link.closest('.smallplanet') ?? link).getBoundingClientRect();
   const vh = doc.defaultView?.innerHeight ?? 800;
-  card.style.left = `${Math.max(4, row.left - 8 - card.offsetWidth)}px`;
-  card.style.top = `${Math.max(4, Math.min(row.top - 6, vh - card.offsetHeight - 4))}px`;
+  const zoom = menuZoom(doc);
+  card.style.left = `${Math.max(4, row.left - 8 - card.offsetWidth * zoom) / zoom}px`;
+  card.style.top = `${Math.max(4, Math.min(row.top - 6, vh - card.offsetHeight * zoom - 4)) / zoom}px`;
 }
 
 function show(doc: Document, link: HTMLAnchorElement, instant = false): void {
@@ -231,7 +237,8 @@ export function watchPlanetCards(doc: Document, list: HTMLElement, build: typeof
   });
   list.addEventListener('focusin', (e) => {
     const link = target(e);
-    if (link && builder) show(doc, link, true);
+    // The keyboard only: a finger or a mouse button focuses the link too, on its way to opening the planet.
+    if (link && builder && link.matches(':focus-visible')) show(doc, link, true);
   });
   list.addEventListener('focusout', (e) => {
     const to = (e as FocusEvent).relatedTarget as Node | null;
@@ -240,6 +247,8 @@ export function watchPlanetCards(doc: Document, list: HTMLElement, build: typeof
   if (escBound) return;
   escBound = true;
   doc.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && doc.getElementById(CARD_ID)) closeCard(doc);
+    if (e.key !== 'Escape') return;
+    if (doc.getElementById(CARD_ID)) closeCard(doc);
+    doc.getElementById(TIP_ID)?.remove();
   });
 }

@@ -3,7 +3,11 @@ import { readCurrentResources, readPlanetList } from '../src/data/planet-list';
 import { dataAge, renderPlanetMenu } from '../src/modules/planet-menu';
 import { translator } from '../src/core/i18n';
 import { PLANET_LIST_HTML, SNAPSHOT } from './fixtures';
+import { estimateResources } from '../src/engines/resources';
+import { loadMenuSettings, saveMenuSettings, type MenuSettings } from '../src/modules/planet-menu/prefs';
+import { MemoryStore, Store } from '../src/core/storage';
 import { DOCK_ID, dockJournal, renderDock } from '../src/modules/dock';
+import { journalPreview } from '../src/modules/dock';
 import { loadMarks } from '../src/engines/marks';
 
 const t = translator('it');
@@ -36,7 +40,7 @@ describe('renderPlanetMenu', () => {
   it('the totals count the cargo in flight, with a line that says how much', () => {
     const go = (flying?: { metal: number; crystal: number; deuterium: number }) => {
       document.body.innerHTML = PLANET_LIST_HTML;
-      renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, flying, settings: { showTotals: true, totalView: 'sum' }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
+      renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, flying, settings: { showTotals: true, totalView: 'sum', summary: 'table' }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
       return document.querySelector('.fut-totals')!;
     };
     expect(go().querySelector('.fut-flyrow')).toBeNull();
@@ -69,7 +73,8 @@ describe('renderPlanetMenu', () => {
     expect(peeks[0]!.textContent).toMatch(/\d/);
     // The planet's own veil (whole planet, on hover): one after a redraw too.
     expect(document.querySelectorAll('#planet-1 a.planetlink > .fut-fleet-peek.fut-peek-planet')).toHaveLength(1);
-    // Totals: each line with its symbol (the resources as the board's pieces), the fleet included.
+    // Totals as a table: each line with its symbol (the resources as the board's pieces), the fleet included.
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot, settings: { showTotals: true, showFleet: true, summary: 'table' }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
     expect(document.querySelectorAll('.fut-totals .fut-tico svg').length).toBe(5);
   });
 
@@ -168,7 +173,7 @@ describe('renderPlanetMenu', () => {
     const onOpenPlanner = vi.fn();
     const onOpenDashboard = vi.fn();
     renderPlanetMenu({
-      doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true },
+      doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true, summary: 'table' },
       now: 0, locale: 'it', t, onSync: vi.fn(async () => true),
       onOpenDashboard, onOpenPlanner, planCount: 50, planGap: 1.2e9,
     });
@@ -205,60 +210,154 @@ describe('renderPlanetMenu', () => {
     renderDock(o);
     expect(document.querySelectorAll(`#${DOCK_ID}`)).toHaveLength(1);
     const dock = links.querySelector(`#${DOCK_ID}`)!;
-    // Today's gain with M/C/D under it, yesterday to compare; the counts in the heads.
-    expect(dock.querySelector('.jday.today .v')!.textContent).toBe('+40,0M');
-    expect([...dock.querySelectorAll('.res span')].map((s) => s.textContent)).toEqual(['M20,0M', 'C8,0M', 'D2,0M']);
-    expect(dock.querySelector('.jday.yesterday .v')!.textContent).toBe('—');
-    expect([...dock.querySelectorAll('.head .n')].map((n) => n.textContent)).toEqual(['25', '3']);
+    // Today's gain with its unit, the resources by name under it (a single source has nothing to split); the count of the lists in the head.
+    expect(dock.querySelector('.gain')!.textContent).toBe('+40,0M');
+    expect(dock.querySelector('.unit')!.textContent).toBe('MSU');
+    expect([...dock.querySelectorAll('.part')].map((s) => s.textContent)).toEqual(['Metallo20,0M', 'Cristallo8,0M', 'Deuterio2,0M']);
+    expect(dock.querySelector<HTMLElement>('.jday')!.title).toMatch(/^25 spedizioni[^]*Ieri: —$/);
+    expect([...dock.querySelectorAll('.head .n')].map((n) => n.textContent)).toEqual(['3']);
     expect([...dock.querySelectorAll('.flag')].map((f) => f.getAttribute('aria-label'))).toEqual(['Bersaglio: 2', 'Pericolo: 1']);
     dock.querySelector<HTMLButtonElement>('.jday')!.click();
     expect(onOpenJournal).toHaveBeenCalledOnce();
     dock.querySelector<HTMLButtonElement>('.flag')!.click();
     expect(onOpenTargets).toHaveBeenLastCalledWith({ flagTab: 'target' });
-    dock.querySelectorAll<HTMLButtonElement>('.head')[1]!.click();
+    dock.querySelectorAll<HTMLButtonElement>('.head')[0]!.click();
     expect(onOpenTargets).toHaveBeenLastCalledWith();
     links.remove();
   });
 
-  it('the dock journal reads as the player chose: by source, today only, resources in a column or hidden', () => {
+  const day = (exp: number, raid = 0, orion = 0, count = 25) => {
+    const r = (msu: number) => ({ msu, res: { metal: msu / 2, crystal: msu / 6, deuterium: msu / 12 } });
+    return { expedition: r(exp), raid: r(raid), orion: r(orion), artefacts: 0, count };
+  };
+  const journal = (today: ReturnType<typeof day>, yesterday: ReturnType<typeof day>, prefs: unknown, onOpenJournal = vi.fn()) => {
+    renderDock({ doc: document, t, locale: 'it', journal: { today, yesterday, prefs: dockJournal(prefs) }, marks: loadMarks(null), onOpenJournal, onOpenTargets: vi.fn() });
+    const card = document.querySelector<HTMLElement>(`#${DOCK_ID} [data-fut-dock="journal"]`)!;
+    const text = (sel: string) => [...card.querySelectorAll(sel)].map((x) => x.textContent);
+    return { card, gain: text('.gain')[0], parts: text('.part'), lost: card.querySelectorAll('.bar .lost').length, bars: card.querySelectorAll('.bar i').length };
+  };
+  const ALL = ['expedition', 'raid', 'orion'];
+
+  it('the journal card says one thing about today as the player chose, every figure with its name', () => {
     const links = document.createElement('div');
     links.id = 'links';
     document.body.append(links);
-    const r = (metal: number, crystal = 0, deuterium = 0) => ({ metal, crystal, deuterium });
-    const today = { expedition: { msu: 4e7, res: r(4e7) }, raid: { msu: -2e6, res: r(-2e6) }, orion: { msu: 0, res: r(0) }, artefacts: 0, count: 25 };
-    const yesterday = { expedition: { msu: 1e6, res: r(1e6) }, raid: { msu: 0, res: r(0) }, orion: { msu: 0, res: r(0) }, artefacts: 0, count: 3 };
-    const draw = (prefs: unknown) => {
-      renderDock({ doc: document, t, locale: 'it', journal: { today, yesterday, prefs: dockJournal(prefs as never) }, marks: loadMarks(null), onOpenJournal: vi.fn(), onOpenTargets: vi.fn() });
-      return links.querySelector(`#${DOCK_ID}`)!;
-    };
-    // By source: the chosen ones added up, then one line each; a source with nothing in it is a dash; no yesterday.
-    let dock = draw({ view: 'sources', sources: ['raid', 'expedition', 'orion'], res: 'chips' });
-    expect(dock.querySelector('.jday.today > .row .v')!.textContent).toBe('+38,0M');
-    expect([...dock.querySelectorAll('.src .row')].map((x) => x.textContent)).toEqual(['Spedizioni+40,0M', 'Raid−2,0M', 'Orion—']);
-    expect(dock.querySelector('.src .row:nth-child(2) .v')!.classList.contains('neg')).toBe(true);
-    expect(dock.querySelector('.jday.yesterday')).toBeNull();
-    expect([...dock.querySelectorAll('.res span')].map((x) => x.textContent)).toEqual(['M38,0M', 'C0', 'D0']);
-    // A single source: no line repeating the total.
-    dock = draw({ view: 'sources', sources: ['raid'], res: 'chips' });
-    expect(dock.querySelector('.src')).toBeNull();
-    expect(dock.querySelector('.jday.today > .row .v')!.textContent).toBe('−2,0M');
-    // Today only, resources one per line with their names.
-    dock = draw({ view: 'today', sources: ['expedition'], res: 'rows' });
-    expect(dock.querySelector('.src')).toBeNull();
-    expect(dock.querySelector('.jday.yesterday')).toBeNull();
-    expect(dock.querySelector('.res')!.classList.contains('rows')).toBe(true);
-    expect([...dock.querySelectorAll('.res span')].map((x) => x.textContent)).toEqual(['Metallo40,0M', 'Cristallo0', 'Deuterio0']);
-    // Standard with resources hidden: today and yesterday.
-    dock = draw({ view: 'standard', sources: ['expedition'], res: 'off' });
-    expect(dock.querySelector('.res')).toBeNull();
-    expect(dock.querySelector('.jday.yesterday .v')!.textContent).toBe('+1,0M');
+    // Where it came from: the chosen sources; one with nothing in it takes no room, a loss is striped and keeps its minus.
+    let c = journal(day(4e7, -2e6), day(1e6), { show: 'sources', sources: ALL });
+    expect(c.gain).toBe('+38,0M');
+    expect(c.parts).toEqual(['Spedizioni40,0M', 'Raid−2,0M']);
+    expect([c.bars, c.lost]).toEqual([2, 1]);
+    // A single source: the total is not printed twice, the resources stand in.
+    c = journal(day(4e7, -1.2e7), day(1e6), { show: 'sources', sources: ['raid'] });
+    expect(c.gain).toBe('−12,0M');
+    expect(c.card.querySelector('.gain')!.classList.contains('neg')).toBe(true);
+    expect(c.parts).toEqual(['Metallo−6,0M', 'Cristallo−2,0M', 'Deuterio−1,0M']);
+    // Beside yesterday: more, less, and from a loss.
+    expect(journal(day(4e7), day(1e7), { show: 'yesterday' }).parts).toEqual(['Ieri10,0M', 'In più30,0M']);
+    c = journal(day(1e7), day(4e7), { show: 'yesterday' });
+    expect(c.parts).toEqual(['Ieri40,0M', 'In meno30,0M']);
+    expect(c.lost).toBe(1);
+    expect(journal(day(1e7), day(-1e7), { show: 'yesterday' }).parts).toEqual(['Ieri−10,0M', 'In più20,0M']);
+    // Nothing yet today: a line saying so, or yesterday where it was asked for.
+    c = journal(day(0, 0, 0, 0), day(1e7), { show: 'resources' });
+    expect(c.gain).toBe('—');
+    expect(c.card.querySelector('.jday')!.textContent).toBe('Ancora niente oggi');
+    expect(journal(day(0, 0, 0, 0), day(1e7), { show: 'yesterday' }).parts).toEqual(['Ieri10,0M']);
     links.remove();
   });
 
+  it('whatever the journal card shows, every figure of the day is said on both its keys, which open the journal', () => {
+    const links = document.createElement('div');
+    links.id = 'links';
+    document.body.append(links);
+    const open = vi.fn();
+    for (const show of ['sources', 'resources', 'yesterday']) {
+      const { card } = journal(day(3.6e7, -1.2e7, 2.4e7), day(1.2e7), { show, sources: ALL }, open);
+      const keys = [...card.querySelectorAll('button')];
+      expect(keys).toHaveLength(2);
+      for (const k of keys) {
+        for (const part of ['25 spedizioni', 'Spedizioni: +36,0M', 'Raid: −12,0M', 'Orion: +24,0M', 'Metallo: +24,0M', 'Cristallo: +8,0M', 'Deuterio: +4,0M', 'Ieri: +12,0M']) expect(k.title).toContain(part);
+        k.click();
+      }
+      expect(card.querySelector('.parts')!.childElementCount).toBeLessThanOrEqual(3);
+    }
+    expect(open).toHaveBeenCalledTimes(6);
+    links.remove();
+  });
+
+  it('all 63 choices made before the card changed keep their sources and take the nearest form', () => {
+    const near = { standard: () => 'yesterday', today: (res: string) => (res === 'off' ? 'sources' : 'resources'), sources: () => 'sources' };
+    let n = 0;
+    for (const view of ['standard', 'today', 'sources'] as const)
+      for (const res of ['chips', 'rows', 'off'])
+        for (let bits = 1; bits < 8; bits++) {
+          const sources = ALL.filter((_, i) => bits & (1 << i));
+          expect(dockJournal({ view, sources, res })).toEqual({ show: near[view](res), sources });
+          n++;
+        }
+    expect(n).toBe(63);
+  });
+
+  it('the targets go over the planets, under the menu or nowhere; the journal can go too', () => {
+    draw(vi.fn());
+    const links = document.createElement('div');
+    links.id = 'links';
+    document.body.append(links);
+    const r = { msu: 0, res: { metal: 0, crystal: 0, deuterium: 0 } };
+    const none = { expedition: r, raid: r, orion: r, artefacts: 0, count: 0 };
+    const onOpenTargets = vi.fn();
+    const marks = loadMarks({ players: { 1: { flag: 'target', name: 'A', at: 0 }, 2: { flag: 'danger', name: 'B', at: 0 }, 3: { flag: 'danger', name: 'C', at: 0 } } });
+    const show = (targets?: 'top' | 'menu' | 'off', journalOn?: boolean, m = marks) =>
+      renderDock({ doc: document, t, locale: 'it', journal: { today: none, yesterday: none, prefs: dockJournal(null) }, marks: m, targets, journalOn, onOpenJournal: vi.fn(), onOpenTargets });
+    const line = () => document.querySelector('.fut-toolbar .fut-tgline');
+    const cards = () => [...document.querySelectorAll<HTMLElement>(`#${DOCK_ID} .card`)].map((c) => c.dataset.futDock);
+    show();
+    show();
+    expect(document.querySelectorAll('.fut-tgline')).toHaveLength(1);
+    expect(cards()).toEqual(['journal']);
+    expect([...line()!.querySelectorAll('.flag')].map((f) => f.getAttribute('aria-label'))).toEqual(['Bersaglio: 1', 'Pericolo: 2']);
+    line()!.querySelectorAll<HTMLButtonElement>('.flag')[1]!.click();
+    expect(onOpenTargets).toHaveBeenLastCalledWith({ flagTab: 'danger' });
+    line()!.querySelector<HTMLButtonElement>('.head')!.click();
+    expect(onOpenTargets).toHaveBeenLastCalledWith();
+    // The toolbar drawn again (a sync, a setting) loses the line: the next call puts it back.
+    line()!.remove();
+    show();
+    expect(line()).not.toBeNull();
+    // Nobody marked: the way in stays, with its name.
+    show('top', true, loadMarks(null));
+    expect(line()!.textContent).toBe('Bersagli');
+    show('menu');
+    expect(line()).toBeNull();
+    expect(cards()).toEqual(['targets', 'journal']);
+    show('off');
+    expect(line()).toBeNull();
+    expect(cards()).toEqual(['journal']);
+    show('off', false);
+    expect(document.getElementById(DOCK_ID)).toBeNull();
+    // No toolbar on the page: under the menu, so the lists are never lost.
+    document.querySelector('.fut-toolbar')!.remove();
+    show('top', false);
+    expect(cards()).toEqual(['targets']);
+    links.remove();
+  });
+
+  it('a preview of the journal card uses the day, or an example with nothing to split, and has nothing to press', () => {
+    const at = (today: ReturnType<typeof day>, sources: string[], show: 'sources' | 'resources') =>
+      journalPreview({ doc: document, t, locale: 'it', journal: { today, yesterday: day(1e6), prefs: dockJournal({ sources }) } }, show);
+    const own = at(day(4e7, 2e7), ALL, 'sources');
+    expect(own.querySelector('.gain')!.textContent).toBe('+60,0M');
+    expect(own.querySelector('button')).toBeNull();
+    expect(own.getAttribute('aria-hidden')).toBe('true');
+    expect(at(day(0, 0, 0, 0), ALL, 'resources').querySelectorAll('.part')).toHaveLength(3);
+    expect(at(day(4e7), ['expedition'], 'sources').querySelectorAll('.part')).toHaveLength(3);
+  });
+
   it('a stored dock choice that makes no sense falls back to the default', () => {
-    expect(dockJournal(null)).toEqual({ view: 'standard', sources: ['expedition'], res: 'chips' });
-    expect(dockJournal({ view: 'x' as never, sources: [], res: 'y' as never })).toEqual({ view: 'standard', sources: ['expedition'], res: 'chips' });
-    expect(dockJournal({ view: 'today', sources: ['orion', 'nope' as never, 'expedition'], res: 'off' })).toEqual({ view: 'today', sources: ['expedition', 'orion'], res: 'off' });
+    expect(dockJournal(null)).toEqual({ show: 'sources', sources: ['expedition'] });
+    expect(dockJournal({ show: 'x', sources: [], view: 'y' })).toEqual({ show: 'sources', sources: ['expedition'] });
+    expect(dockJournal({ show: 'resources', sources: ['orion', 'nope', 'expedition'], view: 'standard' })).toEqual({ show: 'resources', sources: ['expedition', 'orion'] });
+    expect(dockJournal({ sources: 'raid' })).toEqual({ show: 'sources', sources: ['expedition'] });
   });
 
   it('sync runs only from the button click', () => {
@@ -267,6 +366,23 @@ describe('renderPlanetMenu', () => {
     expect(onSync).not.toHaveBeenCalled();
     document.querySelector<HTMLButtonElement>('.fut-toolbar .fut-tool-sync')!.click();
     expect(onSync).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the planets held out of those allowed, and how many are still free', () => {
+    const line = (text: string) => {
+      document.body.innerHTML = PLANET_LIST_HTML;
+      document.getElementById('countColonies')?.remove();
+      if (text) document.getElementById('planetList')!.insertAdjacentHTML('beforebegin', `<div id="countColonies"><p class="textCenter"><span>${text}</span></p></div>`);
+      draw();
+      return document.querySelector('.fut-toolbar .fut-colonies')?.textContent ?? null;
+    };
+    expect(line('3/7</span> Pianeti<span>')).toBe('Pianeti3/74 da colonizzare');
+    // Full, or over the limit: nothing to colonise.
+    expect(line('16/16</span> Planets<span>')).toBe('Planets16/16');
+    expect(line('9/8</span> Planets<span>')).toBe('Planets9/8');
+    // A counter written another way is shown as the game wrote it; none at all, no line.
+    expect(line('nove pianeti')).toBe('nove pianeti');
+    expect(line('')).toBeNull();
   });
 
   it('the gear opens the settings window with the colony count', () => {
@@ -441,5 +557,145 @@ describe('fleets in flight on the planet menu', () => {
     expect(line.querySelector<HTMLElement>('.fut-fl-moon')!.hidden).toBe(true);
     // The tooltip still lists every fleet.
     expect(line.title.split('\n')).toHaveLength(6);
+  });
+});
+
+describe('what the menu grid found (scripts/bench.mjs menu)', () => {
+  const H = 3_600_000;
+  const render = (o: Partial<Parameters<typeof renderPlanetMenu>[0]> = {}) =>
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true), ...o });
+
+  it('an account that burns more than it makes reads «−», never «+-», and its stock goes down to zero', () => {
+    const [first, ...rest] = SNAPSHOT.bodies;
+    const burning = { ...first!, production: { metal: 0, crystal: 0, deuterium: -1_000_000 }, resources: { metal: 0, crystal: 0, deuterium: 1_500_000 } };
+    render({ snapshot: { ...SNAPSHOT, bodies: [burning, ...rest] }, settings: { showTotals: true, summary: 'table' } });
+    expect(document.querySelector('.fut-toolbar .fut-cell-v')!.textContent).toBe('−72,0M MSU/g');
+    expect(document.getElementById('planetbarcomponent')?.textContent ?? document.body.textContent).not.toContain('+-');
+    expect(document.querySelectorAll('.fut-totals .fut-d .fut-tnum')[1]!.textContent).toBe('−24,0M');
+    for (const cap of [0, 9_000_000]) {
+      const body = { ...burning, storage: { metal: 0, crystal: 0, deuterium: cap } };
+      expect(estimateResources(body, H).deuterium).toBe(500_000);
+      expect(estimateResources(body, 5 * H).deuterium).toBe(0);
+    }
+  });
+
+  it('a second click on the fleets in flight closes their details; a relocation shows its own', async () => {
+    const e = readPlanetList(document).find((x) => x.moonId)!;
+    render({
+      events: new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: H }] }]]),
+      moves: { [String(e.planetId)]: { to: '1:2:3', end: 5 * H, problem: null } } as never,
+    });
+    const tip = () => document.getElementById('fut-plan-tip');
+    const click = (sel: string) => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      e.element.querySelector(sel)!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(click('.fut-flights')).toBe(true);
+    expect(tip()).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 5));
+    click('.fut-flights');
+    expect(tip()).toBeNull();
+    // The planet stays closed: the click was for the relocation's details.
+    expect(click('.fut-move')).toBe(true);
+    expect(tip()!.textContent).toContain('1:2:3');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(tip()).toBeNull();
+  });
+
+  it('a finger on a planet does not open the card: only the mouse at rest and the keyboard do', () => {
+    render();
+    const link = document.querySelector<HTMLAnchorElement>('#planet-1 a.planetlink')!;
+    const matches = link.matches.bind(link);
+    let keyboard = false;
+    link.matches = (sel: string) => (sel === ':focus-visible' ? keyboard : matches(sel));
+    link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(document.getElementById('fut-planet-card')).toBeNull();
+    keyboard = true;
+    link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(document.getElementById('fut-planet-card')).not.toBeNull();
+  });
+
+  it('on a crowded third line the fleet\'s worth gives way, and the details still say it', () => {
+    const e = readPlanetList(document).find((x) => x.moonId)!;
+    const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('fut-line3') && this.querySelector('.fut-fleet:not([hidden])') ? 200 : 0;
+    });
+    render({
+      snapshot: { ...SNAPSHOT, bodies: SNAPSHOT.bodies.map((b) => ({ ...b, levels: { 203: 10 } })) }, settings: { showTotals: true, showFleet: true },
+      events: new Map([[`${e.coords}|p`, { attack: null, spy: null, own: [{ mission: 15, way: 'out' as const, count: 2, first: H }] }]]),
+    });
+    wide.mockRestore();
+    expect(e.element.querySelector<HTMLElement>('.fut-line3 > .fut-fleet')!.hidden).toBe(true);
+    expect(e.element.querySelector<HTMLElement>('.fut-fl')!.hidden).toBe(false);
+    e.element.querySelector('.fut-flights')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(document.getElementById('fut-plan-tip')!.textContent).toMatch(/Flotta: \d.* · Luna \d/);
+  });
+});
+
+describe('the account summary and the size of the menu', () => {
+  const flying = { metal: 1_000_000, crystal: 0, deuterium: 0 };
+  const render = (settings: Partial<MenuSettings>) =>
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: { ...SNAPSHOT, bodies: SNAPSHOT.bodies.map((b) => ({ ...b, levels: { 203: 10 } })) }, flying, settings: { showTotals: true, showFleet: true, ...settings }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
+  const box = () => document.querySelector<HTMLElement>('.fut-totals')!;
+
+  it('every form says the same: stock, daily production, total, in flight, fleet', () => {
+    for (const totalView of ['msu', 'sum'] as const) {
+      for (const summary of ['bar', 'deeds', 'ribbon', 'table'] as const) {
+        render({ summary, totalView });
+        expect(document.querySelectorAll('.fut-totals')).toHaveLength(1);
+        // Read as a screen reader or a pointer would: the figures on show and what they say of themselves.
+        const said = box().textContent + [...box().querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ');
+        const total = totalView === 'sum' ? '671M' : '1,3G';
+        for (const figure of ['332M', '38,1M', '301M', '+240', '+120', '+24', total, '1,0M']) expect(said, `${summary} ${totalView} ${figure}`).toContain(figure);
+        expect(box().querySelector('.fut-fleetrow')!.textContent).toMatch(/\d/);
+      }
+    }
+  });
+
+  it('the bar is split by what each resource counts for; the tiles say how full the storages are', () => {
+    render({ summary: 'bar', totalView: 'sum' });
+    const parts = [...box().querySelectorAll<HTMLElement>('.fut-sum-split span')].map((e) => Number(e.style.flexGrow));
+    expect(parts[0]!).toBeCloseTo(331.9 / 670.9, 2);
+    expect(parts.reduce((a, b) => a + b)).toBeCloseTo(1, 2);
+    render({ summary: 'deeds' });
+    expect(box().querySelector('.fut-sum-deed.fut-m')!.getAttribute('aria-label')).toContain('magazzini pieni al 96%');
+    // No capacity known: nothing claimed.
+    expect(box().querySelector('.fut-sum-deed.fut-c')!.getAttribute('aria-label')).not.toContain('magazzini');
+  });
+
+  it('a click turns the ribbon to the daily figures, and a redraw keeps it so', () => {
+    render({ summary: 'ribbon' });
+    const turn = () => box().querySelector<HTMLButtonElement>('.fut-sum-turn')!;
+    expect(turn().textContent).toBe('332M38,1M301M');
+    turn().click();
+    expect(turn().textContent).toBe('+240+120+24');
+    render({ summary: 'ribbon', showAge: false });
+    expect(turn().getAttribute('aria-pressed')).toBe('true');
+    turn().click();
+    expect(turn().textContent).toBe('332M38,1M301M');
+  });
+
+  it('goes over the planets, the plan column goes away, the contrast and the size come and go', () => {
+    render({ totalsTop: true, showPlan: false, contrast: true, size: 'huge' });
+    const bar = document.getElementById('planetbarcomponent');
+    expect(box().nextElementSibling?.id).toBe('planetList');
+    expect(document.querySelector('.fut-plancol')).toBeNull();
+    expect(document.body.style.getPropertyValue('--fut-zoom')).toBe('1.2');
+    if (bar) expect(bar.classList.contains('fut-contrast')).toBe(true);
+    render({});
+    expect(box().previousElementSibling?.id).toBe('planetList');
+    expect(document.querySelectorAll('.fut-plancol')).toHaveLength(2);
+    expect(document.body.style.getPropertyValue('--fut-zoom')).toBe('');
+  });
+
+  it('keeps the choices, and reads what makes no sense as the default', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    expect(loadMenuSettings(store)).toMatchObject({ summary: 'bar', size: 'normal', totalsTop: false, showPlan: true, contrast: false });
+    saveMenuSettings(store, { showTotals: true, summary: 'ribbon', size: 'large', totalsTop: true, showPlan: false, contrast: true });
+    expect(loadMenuSettings(store)).toMatchObject({ summary: 'ribbon', size: 'large', totalsTop: true, showPlan: false, contrast: true });
+    store.set('planetMenu.summary', 'pie');
+    store.set('planetMenu.size', 'toString');
+    expect(loadMenuSettings(store)).toMatchObject({ summary: 'bar', size: 'normal' });
   });
 });

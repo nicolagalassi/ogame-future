@@ -68,10 +68,15 @@ export function nextInRound(state: RepeatState, bodyId: number, list: BodyRef[],
     onlyWithMoon: state.mode === 'moon',
   };
   // One body at a time: the round ends on its first body even when that one is marked to skip.
+  // It also ends when it would step over that body: made the destination midway, it was never met again and
+  // the round had no end.
+  const place = (id: number) => list.findIndex((b) => b.planetId === id || b.moonId === id);
+  const steps = (from: number, to: number) => (place(to) - place(from) + list.length) % list.length || list.length;
+  const first = place(state.first) < 0 ? (list[0]?.planetId ?? state.first) : state.first;
   let at = bodyId;
   for (let n = 0; n <= list.length; n++) {
     const next = nextBody(list, at, opts);
-    if (next === null || next === state.first) return null;
+    if (next === null || steps(at, first) <= steps(at, next)) return null;
     if (!skipIds.includes(next)) return next;
     at = next;
   }

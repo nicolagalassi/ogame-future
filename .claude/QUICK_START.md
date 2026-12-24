@@ -21,7 +21,21 @@ node scripts/bench.mjs shots /tmp/after --theme neon   # every page, window and 
 ```
 
 - Orion's cards: `bench.mjs record scanner,orion` once, then `bench.mjs cards <dir>`: every number of rewards, language, theme and order, measured; it fails if something is cut, overlaps or the value moves.
+- The journal: `bench.mjs journal <dir>`, no recording needed (made-up data): every tab, period and width, scrolled; it fails if a zone lies over another.
 - `--script <file>` measures another version: keep a copy of the old `dist/future.user.js` before changing the code.
+
+## Photos and films of the site
+
+```bash
+FUTDEV_HEADLESS=1 npm run dev   # draws with the screen off too; logged in, with at least four flagged targets
+npm run site:shoot              # every photo and film again (~10 minutes), then puts back what Future remembered
+node site/film.mjs plan --device phone ; node site/capture.mjs settings   # or one at a time, never two at once
+npm run site:build && node site/check.mjs /tmp/site    # the built pages in a real browser, both languages, three widths
+```
+
+- Each stops by itself if another player's name or coordinates can be read, or if a click would land on the game's own button.
+- The journal and the bells keep their older photo: the dev account has no expeditions and no events.
+- Going online is a separate step, after Nicola has seen it: `npx wrangler deploy -c site/wrangler.jsonc`.
 
 ## Testing in the real game (dev browser)
 

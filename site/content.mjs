@@ -36,7 +36,7 @@ export const en = {
       h2: 'Every planet beside its moon',
       text:
         'The planet list becomes a menu: resources, construction timers and fleets in flight for each planet and its moon, and the production of the whole account in one figure at the top.',
-      shots: [{ img: 'menu', alt: 'Future\'s planet menu: each planet with its moon, resources and lifeform levels.' }],
+      shots: [{ img: 'menu', alt: 'Future\'s planet menu: each planet beside its moon with the resources on both, and the account\'s totals below.' }],
     },
     {
       id: 'scrap',
@@ -50,7 +50,7 @@ export const en = {
       h2: 'Know what to build next',
       text:
         'Press Plan on any building or research. Future lists what each planet still misses, counts what is already on the way, and prepares the transport that brings it, one button per planet. A level queued in the game but not yet paid keeps its resources aside: no transport carries them off.',
-      shots: [{ img: 'planner', alt: 'Construction plan: fifteen planets, the metal and crystal each still misses, and a Bring all button on each row.' }],
+      shots: [{ img: 'planner', alt: 'Construction plan: several planets, the metal and crystal each still misses, and a Bring all button on each row.' }],
     },
     {
       id: 'fleet',
@@ -59,7 +59,7 @@ export const en = {
         'Transport, Deploy, Expedition and Fleetsave fill in the game\'s own form. Every planet and moon has its own reserves of ships, resources and jump gate, and its own fleetsave: target, mission and speed. Pressing Send is always yours.',
       shots: [
         { tab: 'Fleet page', img: 'fleet', alt: 'The game\'s fleet page with Future\'s mission buttons, reserves and round options.' },
-        { tab: 'Reserves', img: 'reserve-settings', alt: 'Settings: the reserves of ships, resources and jump gate kept on each moon.' },
+        { tab: 'Reserves', img: 'reserve-settings', alt: 'Settings: the reserves of ships and resources kept on each planet and moon.' },
       ],
     },
     {
@@ -69,15 +69,21 @@ export const en = {
         'Open your reports as usual. Future keeps a journal of expeditions, discovery missions, raids and Project Orion anomalies, with daily totals, outcomes, and ships found or lost, without a single request to the server.',
       shots: [
         { tab: 'Expeditions', img: 'journal', alt: 'Expedition journal, 30 days: 165G MSU from 4,437 expeditions, day-by-day bars, outcomes and ships found.' },
-        { tab: 'Project Orion', img: 'orion', alt: 'Orion journal: balance of the anomalies over 30 days, ships received and lost, and the list of anomalies.' },
       ],
     },
     {
-      id: 'galaxy',
-      h2: 'Know who is out there',
+      id: 'orion',
+      h2: 'Which anomaly is worth the lithium',
       text:
-        'A card on every player name with rankings, planets and moons, your notes and marks, a list of targets, and a summary of each system you open.',
-      shots: [{ img: 'galaxy', alt: 'The galaxy page with Future\'s player card open on the left and the planet menu on the right.' }],
+        'On Project Orion\'s page Future ranks the anomalies you found by what they pay for the lithium they cost, per hour or in all. Every card shows its value, all its rewards, and whether you have the lithium to launch it. Launching is yours.',
+      shots: [{ img: 'orion', alt: 'Project Orion\'s scanner: Future\'s ranking of five anomalies, and below it the game\'s cards with their value beside the button.' }],
+    },
+    {
+      id: 'galaxy',
+      h2: 'Your targets, planet by planet',
+      text:
+        'Mark a player and they join your list, with estimated fleet, planets and when you last looked. «Round of all» takes you through the planets of the whole list with one key, one system per press. A click on a name opens the sheet: every planet and moon, debris, activity, your notes.',
+      shots: [{ img: 'galaxy', alt: 'A player\'s sheet in the targets bar beside the galaxy page: fleet, defence, planets and moons. Names and coordinates of other players are blurred.' }],
     },
     {
       id: 'looks',
@@ -103,6 +109,112 @@ export const en = {
     first_lede: 'Five things to do once, in this order. The Guide tab in Settings ticks them off as you go.',
     where: 'Where',
     link: 'How to use it',
+    film: {
+      play: 'Play the film',
+      pause: 'Pause the film',
+      texts: {
+        sheet: {
+          title: 'Everything about one target',
+          lede: 'Click a name in the list: its sheet opens in the same place.',
+          alt: 'The targets bar beside the galaxy page, open on a player\'s sheet: fleet, defence, planets and moons.',
+          steps: {
+            open: ['Open the sheet', 'Estimated fleet and defence, last spy report and last look, then every planet and moon.'],
+            go: ['Click a planet to go there', 'The galaxy opens on that system: one click, one system.'],
+            points: ['Points and ranks, folded away', 'They open when you want them, below the planets.'],
+            back: ['Back to the list', 'The arrow at the top. The list is where you left it.'],
+          },
+        },
+        dashboard: {
+          title: 'The whole account, tab by tab',
+          lede: 'Each tab answers one question. Filmed on the test account.',
+          alt: 'Future\'s dashboard over the game: production, best investments, things to check and running queues.',
+          steps: {
+            summary: ['Start from the summary', 'Production, best investments and what needs you now.'],
+            invest: ['What pays back first', 'Every step with its cost and the days it takes to repay itself.'],
+            mines: ['Every level in one table', 'Mines and storage of all planets, side by side.'],
+            lifeforms: ['Lifeforms too', 'Levels of buildings and research on each planet, side by side.'],
+          },
+        },
+        plan: {
+          title: 'From a building to the plan',
+          lede: 'Nothing is built and nothing is sent: the plan only keeps count.',
+          alt: 'The game\'s Metal Mine page with Future\'s level picker and Plan button.',
+          steps: {
+            pick: ['Pick the level', 'Cost, time and what is missing add up as you go.'],
+            add: ['Press Plan', 'Future remembers it for this planet.'],
+            window: ['Open the plan', 'Every planet with what it still misses, and the total for the account.'],
+            bring: ['Bring all', 'Prepares the transport with what is missing. Sending it stays yours.'],
+          },
+        },
+        fleet: {
+          title: 'A fleet ready in one key',
+          lede: 'Future fills in the game\'s form and stops there. The film stops there too.',
+          alt: 'The game\'s fleet page with Future\'s mission buttons above the ships.',
+          steps: {
+            page: ['The buttons above the ships', 'The letter in the corner is the key. On a phone, tap the button.'],
+            moon: ['L: everything to the moon', 'Cargo ships counted on the resources, destination and mission set.'],
+            expedition: ['X: an expedition', 'Cargo counted on what an expedition can bring back.'],
+            send: ['Next and Send are yours', 'Future never presses them.'],
+          },
+        },
+        reserves: {
+          title: 'Keep something at home',
+          lede: 'A reserve is what never leaves that planet or moon.',
+          alt: 'The game\'s fleet page with Future\'s reserves below the ships.',
+          steps: {
+            rules: ['Open Rules', 'Each planet and moon has its own.'],
+            value: ['Write what stays', 'Here 4,000 large cargos out of 5,000. It is saved at once.'],
+            chip: ['See it on the page', 'The reserve shows its value, and one click turns it off.'],
+            kept: ['Fleets leave without it', 'Everything to the moon now takes only the 1,000 cargos that are free.'],
+          },
+        },
+        fleetsave: {
+          title: 'Set your fleetsave once',
+          lede: 'Where the fleet goes when you log off, for each planet and moon.',
+          alt: 'The game\'s fleet page with the Fleetsave button still dashed: no target set.',
+          steps: {
+            open: ['Click Fleetsave', 'While it is dashed no target is set: the click opens its settings.'],
+            target: ['Choose the target', 'Mission, position and speed. Here position 16, at 10%.'],
+            back: ['Close the window', 'The button is no longer dashed.'],
+            ready: ['Then just press E', 'Ships and resources are ready. You press Next and Send.'],
+          },
+        },
+        orion: {
+          title: 'Which anomaly is worth it',
+          lede: 'Five anomalies really found by the scanner of the test account.',
+          alt: 'Project Orion\'s scanner with Future\'s ranking above the anomalies.',
+          steps: {
+            board: ['The ranking above the cards', 'Each anomaly with what it pays for the lithium it costs.'],
+            sort: ['Sort it your way', 'By lithium, by hour, by total value or by a single reward.'],
+            cards: ['The cards follow the order', 'The best one for you comes first.'],
+            worth: ['Value and time beside the button', 'Total, per hour, and whether you have the lithium to launch it.'],
+          },
+        },
+        themes: {
+          title: 'Change the look with a click',
+          lede: 'It applies at once, to every window.',
+          alt: 'Future\'s settings on the Look page, with its four themes.',
+          steps: {
+            plancia: ['Board', 'Night blue and pawn yellow.'],
+            rame: ['Copper', 'Graphite and warm copper.'],
+            nebula: ['Nebula', 'Slate with a violet light.'],
+            neon: ['Neon', 'Navy with cyan tabs.'],
+            back: ['Back to yours', 'Your choice stays for next time.'],
+          },
+        },
+        round: {
+          title: 'Every target, one key',
+          lede: '«Round of all» takes you through the planets of every player in the list. Filmed in the game; other players are blurred.',
+          alt: 'The targets list beside the galaxy page: four players with their estimated fleet, planets and last check.',
+          steps: {
+            list: ['Your targets in one list', 'Estimated fleet, planets and when you last looked, for each player. Sort by the one you need.'],
+            on: ['Turn on «Round of all»', 'Future lines up the planets of the whole list, player by player.'],
+            press: ['Press M for the next planet', 'One press opens one system. The player\'s planets open under their name, the one on screen lit.'],
+            next: ['Then the next player', 'When a player\'s planets are done, M goes on to the next. The count tells how many are left.'],
+          },
+        },
+      },
+    },
     scan: { hint: 'Click a number on the screenshot, or a title in the list: the point lights up with its explanation and the settings that tune it.', prev: 'Previous point', next: 'Next point', close: 'Close', of: 'of' },
     sections: [
       { id: 'board', img: 'menu', where: 'On every game page: the planet menu on the right, Production, Plan, the sync arrows and the gear above it, the journal and targets under the game\'s menu.' },
@@ -112,6 +224,7 @@ export const en = {
       { id: 'journal', img: 'journal', where: 'Click the journal under the game\'s menu, on the left.' },
       { id: 'orion', title: 'Project Orion', where: 'The game\'s Project Orion page, Scanner tab: the box above the anomalies found.' },
       { id: 'galaxy', img: 'galaxy', where: 'The game\'s Galaxy page.' },
+      { id: 'targets', title: 'Targets', where: 'Click Targets, under the game\'s menu on the left. On a phone, Targets in the bar at the bottom.' },
       { id: 'messages', where: 'The game\'s messages: combat, expedition and spy reports.' },
       { id: 'tech', where: 'Building and research pages, with one picked.' },
       { id: 'settings', img: 'reserve-settings', where: 'The gear above the planet menu.' },
@@ -221,7 +334,7 @@ export const it = {
       h2: 'Ogni pianeta accanto alla sua luna',
       text:
         'La lista dei pianeti diventa un menu: risorse, timer di costruzione e flotte in volo per ogni pianeta e la sua luna, e in alto la produzione di tutto l\'account in una cifra.',
-      shots: [{ img: 'menu', alt: 'Il menu pianeti di Future: ogni pianeta con la sua luna, le risorse e i livelli delle forme di vita.' }],
+      shots: [{ img: 'menu', alt: 'Il menu pianeti di Future: ogni pianeta accanto alla sua luna con le risorse di entrambi, e sotto i totali dell\'account.' }],
     },
     {
       id: 'scrap',
@@ -235,7 +348,7 @@ export const it = {
       h2: 'Sai cosa costruire dopo',
       text:
         'Premi Piano su qualunque edificio o ricerca. Future elenca cosa manca a ogni pianeta, conta quello che è già in viaggio e prepara il trasporto che lo porta, con un pulsante per pianeta. Un livello in coda nel gioco e non ancora pagato tiene da parte le sue risorse: nessun trasporto le porta via.',
-      shots: [{ img: 'planner', alt: 'Piano di costruzione: quindici pianeti, il metallo e il cristallo che mancano a ciascuno e un pulsante per portare tutto su ogni riga.' }],
+      shots: [{ img: 'planner', alt: 'Piano di costruzione: più pianeti, il metallo e il cristallo che mancano a ciascuno e un pulsante per portare tutto su ogni riga.' }],
     },
     {
       id: 'fleet',
@@ -244,7 +357,7 @@ export const it = {
         'Trasporto, Schieramento, Spedizione e Fleetsave compilano il modulo del gioco. Ogni pianeta e ogni luna ha le sue riserve di navi, risorse e portale di salto, e il suo fleetsave: bersaglio, missione e velocità. Premere Invia resta sempre tuo.',
       shots: [
         { tab: 'Pagina flotta', img: 'fleet', alt: 'La pagina flotta del gioco con i pulsanti di missione di Future, le riserve e le opzioni del giro.' },
-        { tab: 'Riserve', img: 'reserve-settings', alt: 'Impostazioni: le riserve di navi, risorse e portale di salto tenute su ogni luna.' },
+        { tab: 'Riserve', img: 'reserve-settings', alt: 'Impostazioni: le riserve di navi e risorse tenute su ogni pianeta e luna.' },
       ],
     },
     {
@@ -254,15 +367,21 @@ export const it = {
         'Apri i rapporti come sempre. Future tiene un diario di spedizioni, missioni di scoperta, raid e anomalie di Project Orion, con i totali di ogni giorno, gli esiti e le navi trovate o perse, senza una sola richiesta al server.',
       shots: [
         { tab: 'Spedizioni', img: 'journal', alt: 'Diario delle spedizioni, 30 giorni: 165G MSU da 4.437 spedizioni, barre giorno per giorno, esiti e navi trovate.' },
-        { tab: 'Project Orion', img: 'orion', alt: 'Diario di Orion: bilancio delle anomalie in 30 giorni, navi ricevute e perse, elenco delle anomalie.' },
       ],
     },
     {
-      id: 'galaxy',
-      h2: 'Sai chi c\'è intorno',
+      id: 'orion',
+      h2: 'Quale anomalia vale il litio',
       text:
-        'Una scheda su ogni nome di giocatore con classifiche, pianeti e lune, le tue note e i tuoi segni, una lista di bersagli e il riepilogo di ogni sistema che apri.',
-      shots: [{ img: 'galaxy', alt: 'La pagina galassia con la scheda giocatore di Future aperta a sinistra e il menu pianeti a destra.' }],
+        'Nella pagina di Project Orion, Future mette in classifica le anomalie che hai trovato: quanto rendono per il litio che costano, all\'ora o in tutto. Ogni card mostra il valore, tutte le ricompense e se hai il litio per lanciarla. Lanciarla resta a te.',
+      shots: [{ img: 'orion', alt: 'Lo scanner di Project Orion: la classifica di Future con cinque anomalie e, sotto, le card del gioco con il valore accanto al pulsante.' }],
+    },
+    {
+      id: 'galaxy',
+      h2: 'I tuoi bersagli, pianeta per pianeta',
+      text:
+        'Segna un giocatore ed entra nella tua lista, con flotta stimata, pianeti e quando l\'hai guardato. «Giro di tutti» ti porta sui pianeti di tutta la lista con un tasto, un sistema a ogni pressione. Un clic sul nome apre la scheda: tutti i pianeti e le lune, detriti, attività, le tue note.',
+      shots: [{ img: 'galaxy', alt: 'La scheda di un giocatore nella barra dei bersagli, accanto alla galassia: flotta, difese, pianeti e lune. Nomi e coordinate degli altri giocatori sono sfocati.' }],
     },
     {
       id: 'looks',
@@ -288,6 +407,112 @@ export const it = {
     first_lede: 'Cinque cose da fare una volta, in quest\'ordine. La scheda Guida delle Impostazioni le spunta man mano.',
     where: 'Dove',
     link: 'Come si usa',
+    film: {
+      play: 'Avvia il video',
+      pause: 'Metti in pausa il video',
+      texts: {
+        sheet: {
+          title: 'Tutto su un bersaglio',
+          lede: 'Clic su un nome della lista: la sua scheda si apre nello stesso posto.',
+          alt: 'La barra dei bersagli accanto alla galassia, aperta sulla scheda di un giocatore: flotta, difese, pianeti e lune.',
+          steps: {
+            open: ['Apri la scheda', 'Flotta e difese stimate, ultima spiata e ultimo controllo, poi tutti i pianeti e le lune.'],
+            go: ['Clic su un pianeta per andarci', 'La galassia si apre su quel sistema: un clic, un sistema.'],
+            points: ['Punti e classifiche a parte', 'Si aprono quando ti servono, sotto i pianeti.'],
+            back: ['Torna alla lista', 'Con la freccia in alto. La lista è dove l\'avevi lasciata.'],
+          },
+        },
+        dashboard: {
+          title: 'Tutto l\'account, scheda per scheda',
+          lede: 'Ogni scheda risponde a una domanda. Ripreso sull\'account di prova.',
+          alt: 'La Dashboard di Future sopra il gioco: produzione, investimenti migliori, cose da controllare e code in corso.',
+          steps: {
+            summary: ['Parti dal riepilogo', 'Produzione, investimenti migliori e cosa ha bisogno di te adesso.'],
+            invest: ['Cosa si ripaga prima', 'Ogni passo con il costo e i giorni che servono a ripagarlo.'],
+            mines: ['Tutti i livelli in una tabella', 'Miniere e depositi di tutti i pianeti, uno accanto all\'altro.'],
+            lifeforms: ['Anche le forme di vita', 'Livelli di edifici e ricerche di ogni pianeta, uno accanto all\'altro.'],
+          },
+        },
+        plan: {
+          title: 'Da una costruzione al Piano',
+          lede: 'Non si costruisce e non si invia niente: il Piano tiene solo il conto.',
+          alt: 'La pagina della Miniera di metallo del gioco con la scelta del livello e il pulsante Piano di Future.',
+          steps: {
+            pick: ['Scegli il livello', 'Costo, tempo e quello che manca si sommano man mano.'],
+            add: ['Premi Piano', 'Future se lo ricorda per questo pianeta.'],
+            window: ['Apri il Piano', 'Ogni pianeta con quello che gli manca, e il totale dell\'account.'],
+            bring: ['Porta tutto', 'Prepara il trasporto con quello che manca. Inviarlo resta a te.'],
+          },
+        },
+        fleet: {
+          title: 'Una flotta pronta con un tasto',
+          lede: 'Future compila il modulo del gioco e si ferma lì. Anche il video si ferma lì.',
+          alt: 'La pagina Flotta del gioco con i pulsanti di missione di Future sopra le navi.',
+          steps: {
+            page: ['I pulsanti sopra le navi', 'La lettera nell\'angolo è il tasto. Sul telefono tocchi il pulsante.'],
+            moon: ['L: tutto sulla luna', 'Cargo contati sulle risorse, destinazione e missione già scelte.'],
+            expedition: ['X: una spedizione', 'Cargo contati su quanto una spedizione può riportare.'],
+            send: ['Avanti e Invia sono tuoi', 'Future non li preme mai.'],
+          },
+        },
+        reserves: {
+          title: 'Lascia qualcosa a casa',
+          lede: 'Una riserva è quello che non parte mai da quel pianeta o da quella luna.',
+          alt: 'La pagina Flotta del gioco con le riserve di Future sotto le navi.',
+          steps: {
+            rules: ['Apri Regole', 'Ogni pianeta e ogni luna ha le sue.'],
+            value: ['Scrivi cosa resta', 'Qui 4.000 cargo pesanti su 5.000. Si salva subito.'],
+            chip: ['Lo vedi nella pagina', 'La riserva mostra il suo valore, e un clic la spegne.'],
+            kept: ['Le flotte partono senza', 'Tutto sulla luna ora usa solo i 1.000 cargo liberi.'],
+          },
+        },
+        fleetsave: {
+          title: 'Imposta il fleetsave una volta',
+          lede: 'Dove va la flotta quando esci dal gioco, per ogni pianeta e luna.',
+          alt: 'La pagina Flotta del gioco con il pulsante Fleetsave tratteggiato: nessun bersaglio impostato.',
+          steps: {
+            open: ['Clic su Fleetsave', 'Finché è tratteggiato non ha un bersaglio: il clic apre le sue impostazioni.'],
+            target: ['Scegli il bersaglio', 'Missione, posizione e velocità. Qui la posizione 16, al 10%.'],
+            back: ['Chiudi la finestra', 'Il pulsante non è più tratteggiato.'],
+            ready: ['Poi basta premere E', 'Navi e risorse sono pronte. Avanti e Invia li premi tu.'],
+          },
+        },
+        orion: {
+          title: 'Quale anomalia conviene',
+          lede: 'Cinque anomalie trovate davvero dallo scanner dell\'account di prova.',
+          alt: 'Lo scanner di Project Orion con la classifica di Future sopra le anomalie.',
+          steps: {
+            board: ['La classifica sopra le card', 'Ogni anomalia con quanto rende per il litio che costa.'],
+            sort: ['Ordinala come vuoi', 'Per litio, per ora, per valore totale o per una sola ricompensa.'],
+            cards: ['Le card seguono l\'ordine', 'La migliore per te viene prima.'],
+            worth: ['Valore e tempo accanto al pulsante', 'Totale, all\'ora, e se hai il litio per lanciarla.'],
+          },
+        },
+        themes: {
+          title: 'Cambia aspetto con un clic',
+          lede: 'Vale subito, per tutte le finestre.',
+          alt: 'Le impostazioni di Future alla pagina Aspetto, con i quattro temi.',
+          steps: {
+            plancia: ['Plancia', 'Blu notte e giallo pedina.'],
+            rame: ['Rame', 'Grafite e rame caldo.'],
+            nebula: ['Nebula', 'Ardesia con una luce viola.'],
+            neon: ['Neon', 'Blu scuro con schede ciano.'],
+            back: ['Torna al tuo', 'La scelta resta anche la prossima volta.'],
+          },
+        },
+        round: {
+          title: 'Tutti i bersagli con un tasto',
+          lede: '«Giro di tutti» ti porta sui pianeti di ogni giocatore della lista. Ripreso nel gioco; gli altri giocatori sono sfocati.',
+          alt: 'La lista dei bersagli accanto alla galassia: quattro giocatori con flotta stimata, pianeti e ultimo controllo.',
+          steps: {
+            list: ['I tuoi bersagli in una lista', 'Per ogni giocatore flotta stimata, pianeti e quando l\'hai guardato. Ordina per quello che ti serve.'],
+            on: ['Accendi «Giro di tutti»', 'Future mette in fila i pianeti di tutta la lista, giocatore per giocatore.'],
+            press: ['Premi M per il pianeta dopo', 'Una pressione apre un sistema. Sotto il nome si aprono i pianeti del giocatore, con quello a schermo acceso.'],
+            next: ['Poi il giocatore dopo', 'Finiti i pianeti di uno, M passa al successivo. Il contatore dice quanti ne mancano.'],
+          },
+        },
+      },
+    },
     scan: { hint: 'Fai clic su un numero nella schermata, o su un titolo della lista: il punto si illumina con la spiegazione e le impostazioni che lo regolano.', prev: 'Punto precedente', next: 'Punto successivo', close: 'Chiudi', of: 'di' },
     sections: [
       { id: 'board', img: 'menu', where: 'In ogni pagina del gioco: il menu pianeti a destra, sopra Produzione, Piano, le frecce per sincronizzare e l\'ingranaggio, sotto il menu del gioco il diario e i bersagli.' },
@@ -297,6 +522,7 @@ export const it = {
       { id: 'journal', img: 'journal', where: 'Clic sul diario sotto il menu del gioco, a sinistra.' },
       { id: 'orion', title: 'Project Orion', where: 'La pagina Project Orion del gioco, scheda Scanner: il riquadro sopra le anomalie trovate.' },
       { id: 'galaxy', img: 'galaxy', where: 'La pagina Galassia del gioco.' },
+      { id: 'targets', title: 'Bersagli', where: 'Clic su Bersagli, sotto il menu del gioco a sinistra. Sul telefono, Bersagli nella barra in basso.' },
       { id: 'messages', where: 'La posta del gioco: rapporti di combattimento, di spedizione e di spionaggio.' },
       { id: 'tech', where: 'Pagine di edifici e ricerche, con uno scelto.' },
       { id: 'settings', img: 'reserve-settings', where: 'L\'ingranaggio sopra il menu pianeti.' },

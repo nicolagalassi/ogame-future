@@ -17,7 +17,6 @@ import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet
  *   where the player picks mission and ships and presses Send, as OGLight's side panel does.
  */
 import { fleetOf, splitMilitary } from '../../engines/military';
-import { linksView } from './links';
 import { onTouchBar, TOUCH_ID } from '../shortcuts';
 import { highscoreHref } from '../../core/game-links';
 import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
@@ -35,7 +34,7 @@ import { PLAYER_STATUS_KEY, statusOf, type SeenStatuses } from '../../engines/pl
 import { ranksKey, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { asFlag, FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
 import { ageParts, gonePlanetsOf, nextCoords, planetsByPlayer, planetsOf, type PlanetLine, POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
-import { beginRound, FRESH_CHOICES, loadRound, planRound, ROUND_KEY, visit, type Round, type RoundPlan } from '../../engines/round';
+import { arrive, beginRound, goTo, loadRound, planRound, ROUND_KEY, stopAt, visit, type Round, type RoundPlan } from '../../engines/round';
 import { latestSpies, SPY_BOARD_KEY, spyKey, type SpyBoard, type SpyEntry } from '../../engines/raids';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
@@ -56,8 +55,8 @@ const HOUR = 3_600_000;
 
 interface View {
   open: boolean;
-  /** A flag's list, the players opened lately, or the useful links. */
-  flagTab: Flag | 'recent' | 'links';
+  /** A flag's list, or the players opened lately. */
+  flagTab: Flag | 'recent';
   /** Player whose sheet is open. */
   player: number | null;
   sort: Sort;
@@ -234,7 +233,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* The planets of the player the round is on, open under their line. */
 .ps .pl { border-radius: 0; background: var(--bg); }
 .ps .pl .cols { background: none; color: var(--label); }
-.ps .row.current { background: var(--hover); box-shadow: none; }
+/* In the list several players can share the system on screen: a line over each read as a stray divider. */
+.ps > .row.active { box-shadow: none; }
+.ps .row.current { background: var(--hover); }
 .ps .row.current .pname { font-size: 14px; }
 .row.away .cell-r { opacity: .55; }
 /* The sheet's first line: what an attacker asks before anything else. */
@@ -287,21 +288,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .round .opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
 .round .opts label { justify-content: space-between; color: var(--text-2); }
 .round .opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.round .opts select { flex: none; height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text); font: inherit; }
 .round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
 @media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
 /* Links tab: a heading per group, then one line per site (name, what it is, its address). */
-.links-tab { display: flex; flex-direction: column; gap: 4px; }
-.lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
-.lk li + li { border-top: 1px solid var(--line-soft); }
-.lk-a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; color: var(--text); text-decoration: none; }
-.lk-a:hover, .lk-a:focus-visible { background: var(--hover); }
-.lk-a:hover b, .lk-a:focus-visible b { color: var(--accent); }
-.lk-a b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lk-u { grid-row: 1; grid-column: 2; color: var(--quiet); font-size: 11px; }
-.lk-d { grid-column: 1 / -1; color: var(--label); font-size: 11px; }
 .idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
 .coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .coords:hover { background: var(--band-2); color: var(--accent-hi); } }
@@ -376,8 +366,9 @@ const fleetHref = (coords: string, type: 1 | 3) => {
 const readView = (o: SideOptions): View => {
   // Older saves may carry the planets tab's fields: only these three are read.
   const saved = o.store.get<Partial<View>>(VIEW_KEY, {});
-  // A tab of a retired flag (farm, trade) opens on the list its players went to.
-  const tab = saved.flagTab === 'recent' || saved.flagTab === 'links' ? saved.flagTab : asFlag(saved.flagTab ?? 'watch');
+  // A tab of a retired flag (farm, trade) opens on the list its players went to; the links' tab, now in the
+  // Dashboard, on the first list.
+  const tab = saved.flagTab === 'recent' ? saved.flagTab : asFlag(saved.flagTab ?? 'watch');
   return { open: saved.open ?? false, flagTab: tab, player: saved.player ?? null, sort: SORTS.find((x) => x === saved.sort) ?? 'fleet', points: saved.points ?? false };
 };
 const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
@@ -516,7 +507,7 @@ export function galaxyDrawn(): void {
   loadingSince = 0;
   if (last) {
     const round = readRound(last.store);
-    const seen = round.on ? visit(round, shownSystem(last.doc)) : round;
+    const seen = round.on ? arrive(round, shownSystem(last.doc)) : round;
     if (seen !== round) last.store.set(ROUND_KEY, seen);
   }
   refreshSide();
@@ -524,29 +515,33 @@ export function galaxyDrawn(): void {
 
 /**
  * M: the next coordinates of the open sheet after the system on screen, round the end; with the round of the whole
- * list on, that round's next system. One press, one system (AGENTS.md §1.1).
+ * list on, that round's next system. One press, one system at most (AGENTS.md §1.1): when the next player's planet is in
+ * the system already on screen, only the list moves on.
  */
 export function nextInSide(doc: Document, now = Date.now()): boolean {
   if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
   const root = doc.getElementById(SIDE_ID)?.shadowRoot;
   const round = last ? readRound(last.store) : null;
   if (root && last && round?.on) {
-    let now2 = visit(round, shownSystem(doc));
+    const here = shownSystem(doc);
+    let now2 = arrive(round, here);
     let { next } = roundOf(last, now2).plan;
     // Over: the next press begins it again, with the list as it is now.
     if (!next) {
-      now2 = visit(beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now), shownSystem(doc));
+      now2 = beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now);
       next = roundOf(last, now2).plan.next;
     }
-    if (now2 !== round) last.store.set(ROUND_KEY, now2);
+    const onScreen = next?.system === here;
+    if (next) now2 = onScreen ? visit(now2, next) : goTo(now2, next);
+    last.store.set(ROUND_KEY, now2);
     if (!next) return false;
     // Someone else's sheet would stay on screen while the galaxy shows this player: back to the list, on their planets.
     const view = readView(last);
     if (view.player !== null && view.player !== next.player) {
       last.store.set(VIEW_KEY, { ...view, player: null, flagTab: now2.tab });
       refreshSide();
-    }
-    if (showInGalaxy(doc, next.coords)) loadingSince = now;
+    } else if (onScreen) refreshSide();
+    if (!onScreen && showInGalaxy(doc, next.coords)) loadingSince = now;
     return true;
   }
   // The planets of the list only: those no longer the player's (listed apart) are not part of the round.
@@ -703,7 +698,13 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   sw.type = 'checkbox';
   sw.setAttribute('role', 'switch');
   sw.checked = on;
-  sw.addEventListener('change', () => save(sw.checked ? visit(beginRound(round, tab, listOf(o, tab).map((p) => p.id), Date.now()), shownSystem(doc)) : { ...round, on: false }));
+  sw.addEventListener('change', () => {
+    if (!sw.checked) return save({ ...round, on: false });
+    const begun = beginRound(round, tab, listOf(o, tab).map((p) => p.id), Date.now());
+    const first = roundOf(o, begun).plan.next;
+    // Already on the first one: M goes to the second.
+    save(first && first.system === shownSystem(doc) ? visit(begun, first) : begun);
+  });
   label.append(sw, h(doc, 'span', '', t('round.title')));
   label.title = t('round.hint');
   line.append(label);
@@ -728,7 +729,7 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   const where = h(doc, 'div', 'where2');
   const text = h(doc, 'span');
   const here = shownSystem(doc);
-  const now = plan.stops.find((s) => s.system === here);
+  const now = stopAt(round, plan.stops, here);
   const stop = (key: string, s: { player: number; system: string }) => text.append(doc.createTextNode(`${text.childNodes.length ? ' · ' : ''}${t(key)} `), h(doc, 'b', '', nameOf(s.player)), doc.createTextNode(` ${s.system}`));
   if (now) stop('round.now', now);
   // The same player again: the coordinates are enough, and they stay in sight.
@@ -749,19 +750,7 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   check.checked = round.skipAway;
   check.addEventListener('change', () => save({ ...round, skipAway: check.checked }));
   away.append(h(doc, 'span', '', t('round.skipAway')), check);
-  const fresh = h(doc, 'label');
-  const select = h(doc, 'select');
-  for (const min of FRESH_CHOICES) {
-    const c = h(doc, 'option', '', min === 0 ? t('round.fresh0') : min < 60 ? `${min} ${t('marks.unit.m')}` : `${min / 60} ${t('marks.unit.h')}`);
-    c.value = String(min);
-    c.selected = round.fresh === min;
-    select.append(c);
-  }
-  // Typing here must not reach the game's keys nor Future's shortcuts.
-  for (const ev of ['keydown', 'keyup', 'keypress'] as const) select.addEventListener(ev, (e) => e.stopPropagation());
-  select.addEventListener('change', () => save({ ...round, fresh: Number(select.value) }));
-  fresh.append(h(doc, 'span', '', t('round.fresh')), select);
-  opts.append(away, fresh);
+  opts.append(away);
   if (plan.away) opts.append(h(doc, 'p', '', t('round.away', { n: plan.away })));
   const unread = list.filter((p) => !p.read).length;
   if (unread) opts.append(h(doc, 'p', '', t('round.unread', { n: unread })));
@@ -786,28 +775,21 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const counts = Object.values(marks.players).reduce<Record<string, number>>((c, p) => ((c[p.flag] = (c[p.flag] ?? 0) + 1), c), {});
   const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
   const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
-  for (const f of [...FLAGS, 'recent', 'links'] as const) {
+  for (const f of [...FLAGS, 'recent'] as const) {
     // The PTRE list only with a team key, the OStats one only when connected, or while players still carry the flag.
     if (f === 'ptre' && !ptre && !counts.ptre) continue;
     if (f === 'ostats' && !osync && !counts.ostats) continue;
     const b = h(doc, 'button', 'chip');
     b.type = 'button';
-    b.title = t(f === 'recent' ? 'marks.recent' : f === 'links' ? 'marks.links' : `mark.flag.${f}`);
+    b.title = t(f === 'recent' ? 'marks.recent' : `mark.flag.${f}`);
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-pressed', String(view.flagTab === f));
-    if (f === 'links') b.append(icon(doc, 'link', 14));
-    else {
-      if (f !== 'recent') b.style.color = FLAG_COLORS[f];
-      b.append(f === 'recent' ? icon(doc, 'eye', 12) : markIcon(doc, f, 13), h(doc, 'span', 'n', String(f === 'recent' ? marks.recent.length : counts[f] ?? 0)));
-    }
+    if (f !== 'recent') b.style.color = FLAG_COLORS[f];
+    b.append(f === 'recent' ? icon(doc, 'eye', 12) : markIcon(doc, f, 13), h(doc, 'span', 'n', String(f === 'recent' ? marks.recent.length : counts[f] ?? 0)));
     b.addEventListener('click', () => go({ flagTab: f }));
     chips.append(b);
   }
   side.append(chips);
-  if (view.flagTab === 'links') {
-    scroll.append(linksView(doc, t));
-    return;
-  }
   // Ranks for the whole universe in public files (cached an hour; a failed one is not asked again before the
   // hour), statuses from players.xml (cached a day): the list is current without opening each player. The
   // total gives the rank; with economy, research, military and lifeform it gives each player's fleet points.
@@ -838,7 +820,7 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const round = readRound(o.store);
   side.append(roundBar(o, view.flagTab, round, list));
   // Whose planets the round is on: they open under that player's line, from what Future already holds (no request).
-  const at = round.on && round.tab === view.flagTab ? roundOf(o, round, list).plan.stops.find((s) => s.system === here)?.player : undefined;
+  const at = round.on && round.tab === view.flagTab ? stopAt(round, roundOf(o, round, list).plan.stops, here)?.player : undefined;
   if (view.flagTab !== 'recent') {
     const bar = h(doc, 'div', 'sort');
     bar.setAttribute('role', 'group');
@@ -861,7 +843,9 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   wrap.append(cols);
   list.forEach((p) => {
     const status = statusOf(p.id, statuses, uni);
-    const row = h(doc, 'div', `row${isAway(status.names) ? ' away' : ''}${here && p.planets.some((l) => l.coords.startsWith(`${here}:`)) ? ' active' : ''}`);
+    const onScreen = here !== null && p.planets.some((l) => l.coords.startsWith(`${here}:`));
+    const row = h(doc, 'div', `row${isAway(status.names) ? ' away' : ''}${onScreen ? ' active' : ''}`);
+    if (onScreen) row.title = t('marks.onScreen');
     const name = h(doc, 'button', 'pname', p.name || `#${p.id}`);
     name.type = 'button';
     name.title = t('marks.openSheet');

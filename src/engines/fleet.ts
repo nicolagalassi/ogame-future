@@ -782,6 +782,8 @@ export interface LastFleet {
   mission: number;
   /** 10..100 */
   speed: number;
+  /** Hours held at the target (Stazionamento) or spent out there (expedition). Absent: the game's own default. */
+  hours?: number;
 }
 
 export const LAST_FLEET_KEY = 'fleet.last';

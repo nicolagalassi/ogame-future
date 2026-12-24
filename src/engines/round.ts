@@ -1,6 +1,7 @@
 /**
  * The round of a whole target list: M goes through the planets of every player of one list, player by player in the
- * list's order and by coordinates within each, one system per press, each system once however many targets it holds.
+ * list's order and by coordinates within each, one system per press. Every system of every player, whenever it was last
+ * seen: one shared by two targets comes up in the turn of each (Nicola, 2026-12-24).
  * Pure functions over Future's own data: no DOM, no network. A press is the player's: nothing here moves by itself.
  */
 import type { PlanetLine } from './positions';
@@ -11,34 +12,48 @@ export interface Round {
   tab: string;
   /** The players in the order the list had when the round began: sorting or reading must not shuffle a round under way. */
   order: number[];
-  /** Systems ("g:s") shown since the round began. */
+  /** Stops ("player g:s") made since the round began. */
   done: string[];
+  /** The stop M asked the game for, until its system is drawn. */
+  going: string | null;
   start: number;
   /** Leave out who cannot be attacked: on vacation or banned. */
   skipAway: boolean;
-  /** Leave out what the galaxy showed less than this many minutes before the round began (0: nothing). */
-  fresh: number;
 }
 
 /** Kept on this device, like the positions it walks. */
 export const ROUND_KEY = 'marks.round';
-export const FRESH_CHOICES = [0, 15, 60, 360, 1440] as const;
 
 export const loadRound = (stored: Partial<Round> | null): Round => ({
-  on: stored?.on ?? false, tab: stored?.tab ?? '', order: stored?.order ?? [], done: stored?.done ?? [], start: stored?.start ?? 0,
-  skipAway: stored?.skipAway ?? true, fresh: stored?.fresh ?? 0,
+  on: stored?.on ?? false, tab: stored?.tab ?? '', order: stored?.order ?? [], done: stored?.done ?? [], going: stored?.going ?? null, start: stored?.start ?? 0,
+  skipAway: stored?.skipAway ?? true,
 });
 
-export const beginRound = (r: Round, tab: string, order: number[], now: number): Round => ({ ...r, on: true, tab, order, done: [], start: now });
-
-/** The system on screen counts as seen. The same round when it already did. */
-export const visit = (r: Round, system: string | null): Round => (!system || r.done.includes(system) ? r : { ...r, done: [...r.done, system] });
+export const beginRound = (r: Round, tab: string, order: number[], now: number): Round => ({ ...r, on: true, tab, order, done: [], going: null, start: now });
 
 export interface Stop {
   player: number;
   system: string;
   coords: string;
 }
+
+const keyOf = (s: Stop): string => `${s.player} ${s.system}`;
+
+/** M asked the game for this stop. */
+export const goTo = (r: Round, stop: Stop): Round => ({ ...r, going: keyOf(stop) });
+
+/** This stop is made. */
+export const visit = (r: Round, stop: Stop): Round => ({ ...r, done: [...r.done, keyOf(stop)], going: null });
+
+/** The galaxy drew a system: the stop asked for is made if it is that one. Any other was opened by hand and keeps its turn. */
+export const arrive = (r: Round, system: string | null): Round =>
+  (r.going && system && r.going.endsWith(` ${system}`) ? { ...r, done: [...r.done, r.going], going: null } : r);
+
+/** The stop on screen: of the players who share the system, the one whose turn came last. */
+export const stopAt = (r: Round, stops: readonly Stop[], system: string | null): Stop | undefined => {
+  const here = stops.filter((s) => s.system === system);
+  return here.reduce<Stop | undefined>((a, b) => (a && r.done.indexOf(keyOf(a)) >= r.done.indexOf(keyOf(b)) ? a : b), undefined);
+};
 
 export interface RoundPlan {
   stops: Stop[];
@@ -59,7 +74,6 @@ export function planRound(r: Round, players: readonly number[], planets: (id: nu
   const listed = new Set(players);
   const order = [...r.order.filter((id) => listed.has(id)), ...players.filter((id) => !r.order.includes(id))];
   const done = new Set(r.done);
-  const taken = new Set<string>();
   const stops: Stop[] = [];
   let left = 0;
   for (const player of order) {
@@ -67,16 +81,13 @@ export function planRound(r: Round, players: readonly number[], planets: (id: nu
       left++;
       continue;
     }
+    const taken = new Set<string>();
     for (const p of planets(player)) {
       const system = systemOf(p.coords);
       if (taken.has(system)) continue;
-      if (!done.has(system)) {
-        const before = p.seen ? r.start - p.seen.at : -1;
-        if (before >= 0 && before < r.fresh * 60_000) continue;
-      }
       taken.add(system);
       stops.push({ player, system, coords: p.coords });
     }
   }
-  return { stops, done: stops.filter((s) => done.has(s.system)).length, next: stops.find((s) => !done.has(s.system)) ?? null, away: left };
+  return { stops, done: stops.filter((s) => done.has(keyOf(s))).length, next: stops.find((s) => !done.has(keyOf(s))) ?? null, away: left };
 }

@@ -16,114 +16,136 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
-    version: '1.36.1',
-    date: '2026-12-23',
-    items: [['better', {
-      it: 'Giro di tutti: sotto il giocatore che stai guardando si apre la lista dei suoi pianeti, con quello a schermo in evidenza.',
-      en: 'Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.',
-      fr: 'Tour de tous : les planètes du joueur que tu regardes s\'ouvrent sous sa ligne, celle à l\'écran en évidence.',
-      de: 'Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben.',
-    }]],
+    version: '1.44.1',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Future parla come il gioco: pianeti e lune, ovunque. Nella pagina flotta il tasto dice «Salta pianeta» o «Salta luna», secondo dove sei.',
+        en: 'Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.',
+        fr: 'Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.',
+        de: 'Future spricht wie das Spiel: überall Planeten und Monde.',
+      }],
+    ],
   },
   {
-    version: '1.36.0',
-    date: '2026-12-23',
-    items: [['new', {
-      it: 'Bersagli, «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l\'altro. Vedi a che punto sei e puoi saltare chi è in vacanza.',
-      en: 'Targets, "Round of all": M goes through the planets of every player in the list, one after the other. You see how far you are and can skip players on vacation.',
-      fr: 'Cibles, « Tour de tous » : M parcourt les planètes de tous les joueurs de la liste, l\'un après l\'autre. Tu vois où tu en es et peux sauter les joueurs en vacances.',
-      de: 'Ziele, „Runde durch alle“: M geht die Planeten aller Spieler der Liste nacheinander durch. Du siehst, wie weit du bist, und kannst Urlauber auslassen.',
-    }], ['better', {
-      it: 'Bersagli rifatti per chi attacca: prima flotta, spiate e pianeti, i punti con un clic. I detriti si accendono solo se sono cambiati. Sul telefono la lista sta sotto la galassia, a grandezza leggibile.',
-      en: 'Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.',
-      fr: 'Cibles refaites pour les attaquants : flotte, espionnages et planètes d\'abord, les points en un clic. Les débris ne s\'allument que s\'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.',
-      de: 'Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie.',
-    }]],
+    version: '1.44.0',
+    date: '2026-12-24',
+    items: [
+      ['new', {
+        it: 'Dashboard ridisegnata: in Riepilogo, Investimenti, Storico e Rottamatore il risultato sta sempre a sinistra e i dettagli a destra, e la finestra non cambia più altezza.',
+        en: 'Dashboard redesigned: in Summary, Investments, History and Scrap the result is always on the left and the details on the right, and the window keeps its height.',
+        fr: 'Tableau de bord redessiné : dans Résumé, Investissements, Historique et Ferrailleur, le résultat est toujours à gauche et les détails à droite, et la fenêtre garde sa hauteur.',
+        de: 'Dashboard neu gestaltet: In Übersicht, Investitionen, Verlauf und Schrotthändler steht das Ergebnis immer links und die Details rechts, und das Fenster behält seine Höhe.',
+      }],
+    ],
   },
   {
-    version: '1.35.17',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Bersagli: scorrendo i sistemi velocemente i pianeti restano al loro posto. Quelli dubbi salvati prima tornano nella lista con un «?», da ricontrollare con M.',
-      en: 'Targets: moving through systems fast, planets stay where they belong. Doubtful ones saved before are back in the list with a "?", to be checked again with M.',
-      fr: 'Cibles : en parcourant vite les systèmes, les planètes restent à leur place. Les douteuses enregistrées avant reviennent dans la liste avec un « ? », à revérifier avec M.',
-      de: 'Ziele: Beim schnellen Blättern bleiben die Planeten an ihrem Platz. Zweifelhafte von früher stehen wieder mit „?“ in der Liste und können mit M erneut geprüft werden.',
-    }], ['fix', {
-      it: 'Bersagli: vacanza, inattività e ban visti in galassia compaiono subito nella lista e nella scheda del giocatore.',
-      en: 'Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player\'s sheet.',
-      fr: 'Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.',
-      de: 'Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte.',
-    }]],
+    version: '1.43.4',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Dashboard: niente più testi tagliati, numeri scritti tutti allo stesso modo e grafici leggibili anche sul telefono.',
+        en: 'Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.',
+        fr: 'Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.',
+        de: 'Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind.',
+      }],
+    ],
   },
   {
-    version: '1.35.16',
-    date: '2026-12-23',
-    items: [['better', {
-      it: 'Novità di Future: una lista corta, le ultime 10 versioni, con l\'aspetto dei messaggi del gioco. Quelle ancora da leggere sono in evidenza.',
-      en: 'Future news: a short list, the last 10 versions, in the look of the game\'s messages. The ones you have not read yet stand out.',
-      fr: 'Nouveautés de Future : une liste courte, les 10 dernières versions, avec l\'aspect des messages du jeu. Celles que tu n\'as pas encore lues ressortent.',
-      de: 'Neues in Future: eine kurze Liste, die letzten 10 Versionen, im Aussehen der Spielnachrichten. Was du noch nicht gelesen hast, ist hervorgehoben.',
-    }]],
+    version: '1.43.3',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Diario, scheda Orion: scorrendo, il riepilogo a sinistra non finisce più sopra la tabella delle anomalie.',
+        en: 'Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.',
+        fr: 'Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.',
+        de: 'Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien.',
+      }],
+    ],
   },
   {
-    version: '1.35.15',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Orion, missioni in corso: rarità e cartellino hanno le stesse scritte su tutte le card, e la matita torna accanto al nome.',
-      en: 'Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.',
-      fr: 'Orion, missions en cours : la rareté et l\'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.',
-      de: 'Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen.',
-    }]],
+    version: '1.43.2',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Mercante: quando l’import/export è disponibile, il tasto nel menu ha un contorno azzurro e si nota subito.',
+        en: 'Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.',
+        fr: 'Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.',
+        de: 'Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf.',
+      }],
+    ],
   },
   {
-    version: '1.35.14',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Orion: il valore di una missione (MSU, MSU/h e se puoi lanciarla) sta sempre nello stesso punto, in cifre grandi, e le ricompense si vedono tutte anche quando sono tante.',
-      en: 'Orion: what a mission is worth (MSU, MSU/h and whether you can launch it) is always in the same place, in large figures, and all the rewards show even when there are many.',
-      fr: 'Orion : la valeur d\'une mission (MSU, MSU/h et si vous pouvez la lancer) est toujours au même endroit, en grands chiffres, et toutes les récompenses se voient même quand il y en a beaucoup.',
-      de: 'Orion: Der Wert einer Mission (MSU, MSU/h und ob du sie starten kannst) steht immer an derselben Stelle, in großen Ziffern, und alle Belohnungen sind zu sehen, auch wenn es viele sind.',
-    }]],
+    version: '1.43.1',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta».',
+        en: 'Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».',
+        fr: 'Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».',
+        de: 'Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen».',
+      }],
+    ],
   },
   {
-    version: '1.35.13',
-    date: '2026-12-23',
-    items: [['better', {
-      it: 'Pagine più leggere, soprattutto sul telefono: Future fa meno lavoro a ogni pagina e non la ferma più a lungo mentre si disegna.',
-      en: 'Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.',
-      fr: 'Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.',
-      de: 'Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf.',
-    }]],
+    version: '1.43.0',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Pagina flotta ridisegnata: occupa circa la metà. Missioni sopra le navi, riserve e stiva sotto, il colore solo sulla missione in uso.',
+        en: 'Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.',
+        fr: 'Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.',
+        de: 'Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag.',
+      }],
+    ],
   },
   {
-    version: '1.35.12',
-    date: '2026-12-22',
-    items: [['fix', {
-      it: 'Sincronizzazione: al login il gioco non resta più fermo, i dati degli altri dispositivi si vedono già dalla pagina dopo e, se cambi pagina prima della fine, riprende da dove era.',
-      en: 'Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.',
-      fr: 'Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.',
-      de: 'Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war.',
-    }]],
+    version: '1.42.0',
+    date: '2026-12-24',
+    items: [
+      ['new', {
+        it: 'Flotta: un avviso ti dice quando una flotta porta il deuterio sotto la tua riserva, per esempio per il carburante.',
+        en: 'Fleet: a warning tells you when a fleet takes the deuterium below your reserve, for example because of the fuel.',
+        fr: 'Flotte : un avertissement signale quand une flotte fait passer le deutérium sous votre réserve, par exemple à cause du carburant.',
+        de: 'Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff.',
+      }],
+      ['better', {
+        it: 'Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il pianeta o la luna successiva.',
+        en: 'The round stops when all fleet slots are taken, and tells you which planet or moon was next.',
+        fr: 'Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.',
+        de: 'Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond.',
+      }],
+    ],
   },
   {
-    version: '1.35.11',
-    date: '2026-12-22',
-    items: [['better', {
-      it: 'Il benvenuto dice quando i dati escono dal browser: solo se attivi la sincronizzazione o un servizio di squadra.',
-      en: 'The welcome says when data leaves the browser: only if you turn on sync or a team service.',
-      fr: 'L\'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d\'équipe.',
-      de: 'Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest.',
-    }]],
+    version: '1.41.1',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Flotta: parte sempre quello che vedi. Cambiando risorse, navi o destinazione la flotta si prepara di nuovo, e il deuterio di riserva resta a casa a ogni velocità.',
+        en: 'Fleet: what you see is what leaves. Change resources, ships or destination and the fleet is prepared again, and the deuterium reserve stays home at any speed.',
+        fr: 'Flotte : ce que vous voyez est ce qui part. Si vous changez ressources, vaisseaux ou destination, la flotte est préparée à nouveau, et la réserve de deutérium reste sur place à toute vitesse.',
+        de: 'Flotte: Es startet immer das, was du siehst. Änderst du Rohstoffe, Schiffe oder Ziel, wird die Flotte neu vorbereitet, und die Deuterium-Reserve bleibt bei jedem Tempo zu Hause.',
+      }],
+      ['better', {
+        it: 'La flotta è pronta subito, anche con Ripeti, e «Ultima» ricorda le ore di stazionamento e di spedizione.',
+        en: 'The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.',
+        fr: 'La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.',
+        de: 'Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden.',
+      }],
+    ],
   },
   {
-    version: '1.35.10',
-    date: '2026-12-22',
-    items: [['fix', {
-      it: 'Classifica di Orion: la barra mostra il valore per cui stai ordinando (MSU/h di missione, metallo, navi…), non sempre gli MSU per litio.',
-      en: 'Orion ranking: the bar shows the figure you are sorting by (MSU per mission hour, metal, ships…), not always MSU per lithium.',
-      fr: 'Classement d\'Orion : la barre montre la valeur du tri choisi (MSU/h de mission, métal, vaisseaux…), pas toujours les MSU par lithium.',
-      de: 'Orion-Rangliste: Der Balken zeigt den Wert, nach dem du sortierst (MSU/h Mission, Metall, Schiffe…), nicht immer MSU pro Lithium.',
-    }]],
+    version: '1.41.0',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Il Diario è tutto nuovo: ogni scheda ha la stessa forma, il risultato a sinistra e i dettagli a destra, e la finestra non cambia più altezza.',
+        en: 'The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.',
+        fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
+        de: 'Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe.',
+      }],
+    ],
   },
 ];
 

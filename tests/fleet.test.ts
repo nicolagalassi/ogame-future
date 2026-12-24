@@ -21,6 +21,7 @@ import { readFuel, readShipSlots, originCoords, isFleetDispatch } from '../src/d
 import { enableOriginAutofill } from '../src/modules/fleet/index';
 import { prepareDelivery, prepareDeploy, prepareExpedition, prepareSend, prepareTransport } from '../src/modules/fleet/actions';
 import { applyFood } from '../src/modules/fleet/index';
+import { loadSettings, setPageSend } from '../src/modules/fleet/common';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hookSend, nextInRound, readRepeatParams, repeatUrl } from '../src/modules/fleet/repeat';
 import { DEFAULT_SETTINGS, fleetsaveMissions, liveFleetsave, TRAVEL_KEY, roundSkips, nearestSpeed, speedSteps, cargoLoad, cargoShipsFor, expeditionFleet, expeditionMax, expeditionTarget, nextBody, cargoCount, cargoMix, parseCoords, pickedLoad, resolveSend, validOrder } from '../src/engines/fleet';
@@ -896,7 +897,7 @@ describe('rules window', () => {
     // The whole tab is drawn again with the new state.
     const plan = [...root.querySelectorAll('.fut-fuses:not(.one) .fut-fuse:not(.head):not(.sect)')][4]!;
     expect(plan.querySelector('.switch')!.getAttribute('aria-checked')).toBe('false');
-    // «Dove vale Salta questo corpo»: expeditions on by default, fleetsave and collections one tap away.
+    // «Dove vale Salta pianeta o luna»: expeditions on by default, fleetsave and collections one tap away.
     const skipRows = () => [...root.querySelectorAll<HTMLButtonElement>('.fut-fuses.one .switch')];
     expect(skipRows().map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     skipRows()[1]!.click();
@@ -972,7 +973,7 @@ describe('plain Trasporto / Schiera', () => {
     const field = (c: string) => doc.querySelector<HTMLInputElement>(`.fut-fsend .fut-fin.${c}`)!;
     // From the planet, the destination starts on its moon.
     expect([field('g').value, field('s').value, field('p').value]).toEqual(['5', '185', '8']);
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendTarget).toEqual({ galaxy: 5, system: 185, position: 8, type: 3 });
+    expect(loadSettings(store).sendTarget).toEqual({ galaxy: 5, system: 185, position: 8, type: 3 });
     field('g').value = '4:12:6';
     field('g').dispatchEvent(new Event('input'));
     expect([field('g').value, field('s').value, field('p').value]).toEqual(['4', '12', '6']);
@@ -980,7 +981,7 @@ describe('plain Trasporto / Schiera', () => {
     const metal = doc.querySelector<HTMLInputElement>('.fut-fresin.metal input')!;
     metal.value = '2m';
     metal.dispatchEvent(new Event('input'));
-    const saved = () => store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS);
+    const saved = () => loadSettings(store);
     expect(saved().sendTarget).toEqual({ galaxy: 4, system: 12, position: 6, type: 3 });
     expect(saved().sendPick).toEqual({ metal: 2_000_000, crystal: null, deuterium: null });
     // Only the position: galaxy and system stay empty (= this body's).
@@ -1019,7 +1020,7 @@ describe('plain Trasporto / Schiera', () => {
     const bodies = [{ planetId: 1, moonId: 11, name: 'Casa', coords: '5:185:8' }];
     renderFleetTools({ doc, store, bodyId: 11, bodies, t: (k: string) => k, locale: 'it', href: 'https://x/game/index.php?page=ingame&component=fleetdispatch' });
     doc.querySelector<HTMLButtonElement>('.fut-fact[aria-label="fleet.btn.deploy"]')!.click();
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendTarget).toEqual({ galaxy: 5, system: 185, position: 8, type: 1 });
+    expect(loadSettings(store).sendTarget).toEqual({ galaxy: 5, system: 185, position: 8, type: 1 });
     await Promise.resolve();
     expect([fd.targetPlanet.type, fd.mission]).toEqual([1, 4]);
     expect(fd.selected).toEqual({});
@@ -1041,11 +1042,11 @@ describe('fleet page opened from the galaxy', () => {
     expect(doc.querySelector('.fut-fact[aria-label="fleet.btn.transport"]')!.getAttribute('aria-pressed')).toBe('true');
     doc.querySelector<HTMLButtonElement>('.fut-fresin.crystal .sym')!.click();
     expect(doc.querySelector<HTMLInputElement>('.fut-fresin.crystal input')!.value).toBe('50,000');
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendPick).toEqual({ metal: null, crystal: 50_000, deuterium: null });
+    expect(loadSettings(store).sendPick).toEqual({ metal: null, crystal: 50_000, deuterium: null });
     doc.querySelector<HTMLButtonElement>('.fut-fclear')!.click();
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendPick).toEqual({ metal: null, crystal: null, deuterium: null });
+    expect(loadSettings(store).sendPick).toEqual({ metal: null, crystal: null, deuterium: null });
     // A redraw (e.g. after a switch) does not apply the link again over the player's edits.
-    store.set('fleet.settings', { ...store.get('fleet.settings', {}), sendTarget: { galaxy: 1, system: 1, position: 1, type: 1 } });
+    setPageSend(store, { sendTarget: { galaxy: 1, system: 1, position: 1, type: 1 } });
     renderFleetTools({ doc, store, bodyId: 1, bodies, t: (k: string) => k, locale: 'en', href });
     expect(field('p')).toBe('1');
     delete (window as unknown as { fleetDispatcher?: unknown }).fleetDispatcher;
@@ -1057,7 +1058,7 @@ describe('plain Trasporto / Schiera on a new page', () => {
     const { renderFleetTools } = await import('../src/modules/fleet/index');
     const doc = fleetPage();
     const store = new Store(new MemoryStore(), 'fresh');
-    store.set('fleet.settings', { sendMode: 'transport', sendTarget: { galaxy: 1, system: 2, position: 3, type: 1 }, sendPick: { metal: 5, crystal: null, deuterium: null } });
+    setPageSend(store, { sendMode: 'transport', sendTarget: { galaxy: 1, system: 2, position: 3, type: 1 }, sendPick: { metal: 5, crystal: null, deuterium: null } });
     const o = { doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string) => k, locale: 'it', href: 'https://x/game/index.php?page=ingame&component=fleetdispatch' };
     // Same page, redrawn: kept.
     doc.documentElement.dataset.futSendPage = '1';
@@ -1066,7 +1067,7 @@ describe('plain Trasporto / Schiera on a new page', () => {
     // New page: clean.
     delete doc.documentElement.dataset.futSendPage;
     renderFleetTools(o);
-    const saved = store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS);
+    const saved = loadSettings(store);
     expect([saved.sendMode, saved.sendTarget, saved.sendPick]).toEqual([null, null, { metal: null, crystal: null, deuterium: null }]);
     expect(doc.querySelector('.fut-fsend')).toBeNull();
   });
@@ -1184,7 +1185,7 @@ describe('skip in the expedition round', () => {
     const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch&cp=11&futmode=expedition&futfirst=11';
     const o = { doc, store, bodyId: 11, bodies, t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'it', href, navigate: (u: string) => went.push(u) };
     renderFleetTools(o);
-    const tileEl = doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fskip .fut-fgo')!;
+    const tileEl = doc.querySelector<HTMLButtonElement>('.fut-fround .fut-fskip .fut-fgo')!;
     expect(tileEl.getAttribute('aria-label')).toBe('fleet.btn.skip → Terza ☾');
     // In the round's row, never among the actions above (it pushed the page down a row there).
     expect(doc.querySelector('.fut-facts .fut-fskip')).toBeNull();
@@ -1192,8 +1193,10 @@ describe('skip in the expedition round', () => {
     expect(went[0]).toContain('cp=13');
     expect(went[0]).toContain('futmode=expedition');
     // The switch on this body adds it to the list, pressing again takes it off.
-    const sw = () => [...doc.querySelectorAll<HTMLButtonElement>('.fut-freserves .fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
+    const sw = () => [...doc.querySelectorAll<HTMLButtonElement>('.fut-fround .fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHereMoon')!;
     expect(sw().getAttribute('aria-checked')).toBe('false');
+    // On a moon it says moon; on a planet, planet.
+    expect(sw().textContent).toBe('fleet.rule.skipShortMoon');
     sw().click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12, 11]);
     sw().click();
@@ -1293,12 +1296,12 @@ describe('fleet page without ships', () => {
     const strip = doc.querySelector('#fleet1 > .fut-freserves')!;
     expect(bar.nextElementSibling).toBe(strip);
     expect(strip.nextElementSibling?.id).toBe('warning');
-    const sw = [...strip.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
+    const sw = [...bar.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHereMoon')!;
     sw.click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12]);
     // Redrawn once, not twice; Salta goes round to the first moon.
     expect(doc.querySelectorAll('#fleet1 > .fut-freserves')).toHaveLength(1);
-    doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fgo')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fround .fut-fgo')!.click();
     expect(went[0]).toContain('cp=11');
   });
 });
@@ -1314,7 +1317,7 @@ describe('plain Trasporto: «Tutto», and no bar on page 2', () => {
     const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch&galaxy=4&system=234&position=9&type=1&mission=3';
     renderFleetTools({ doc, store, bodyId: 1, bodies: [{ planetId: 1, moonId: null, name: 'Casa', coords: '5:185:8' }], t: (k: string) => k, locale: 'en', href });
     doc.querySelector<HTMLButtonElement>('.fut-fsend .fut-fall')!.click();
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendPick).toEqual({ metal: 150_000, crystal: 50_000, deuterium: 20_000 });
+    expect(loadSettings(store).sendPick).toEqual({ metal: 150_000, crystal: 50_000, deuterium: 20_000 });
     expect(doc.querySelector<HTMLInputElement>('.fut-fresin.metal input')!.value).toBe('150,000');
   });
 
@@ -1856,7 +1859,7 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     tileOf(202).click();
     tileOf(203).click();
     await tick();
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendShips).toEqual([202, 203]);
+    expect(loadSettings(store).sendShips).toEqual([202, 203]);
     expect([tileOf(202).querySelector('.ord')?.textContent, tileOf(203).querySelector('.ord')?.textContent]).toEqual(['1', '2']);
     expect(tileOf(203).getAttribute('aria-pressed')).toBe('true');
     // 150k + 50k + deuterium 20k (less the fuel): small cargo first, large for the rest.
@@ -1903,7 +1906,7 @@ describe('cargo tiles, default mission and the planet list as destination', () =
     expect(probe.querySelector('.n')?.textContent).toBe('×4');
     probe.click();
     await tick();
-    expect(store.get<typeof DEFAULT_SETTINGS>('fleet.settings', DEFAULT_SETTINGS).sendShips).toEqual([210]);
+    expect(loadSettings(store).sendShips).toEqual([210]);
     expect(fd.selected).toEqual({ 210: 4 });
     expect(fd.mission).toBe(3);
     delete win.fleetDispatcher;
