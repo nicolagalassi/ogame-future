@@ -379,7 +379,7 @@ function bodyMatrix(
   const wrap = h('div', 'table-wrap');
   const table = h('table', 'matrix');
   const hr = h('tr');
-  hr.append(h('th', 'name', t('dash.colBody')));
+  hr.append(h('th', 'name', t(bodies.length && bodies.every((b) => b.type === 'moon') ? 'dash.moon' : 'dash.colBody')));
   for (const id of ids) {
     const th = h('th', 'num col');
     th.append(ctx.pic(id, 30) ?? h('span', 'col-name', ctx.name(id)));

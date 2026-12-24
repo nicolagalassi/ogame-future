@@ -613,7 +613,7 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
     }
     table.append(row);
   }
-  // Where «Salta questo corpo» holds: one switch per round (Nicola, 2026-12-08; before, expeditions only).
+  // Where «Salta pianeta o luna» holds: one switch per round (Nicola, 2026-12-08; before, expeditions only).
   const skips = el(doc, 'div', 'fut-fuses one');
   skips.setAttribute('role', 'table');
   skips.setAttribute('aria-label', t('fleet.skipUseTitle'));
@@ -627,7 +627,7 @@ function reserveOverview(r: BodyRulesOptions, moons: boolean, redraw: () => void
     cell.setAttribute('role', 'cell');
     const holds = settings.skipIn.includes(use);
     cell.append(
-      switchButton(doc, `${t('fleet.rule.skipHere')}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? 'fleet.skipUse.holds' : 'fleet.skipUse.free')),
+      switchButton(doc, `${t('fleet.rule.skip')}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? 'fleet.skipUse.holds' : 'fleet.skipUse.free')),
     );
     row.append(name, cell);
     skips.append(row);

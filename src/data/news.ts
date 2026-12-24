@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.44.1',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Future parla come il gioco: pianeti e lune, ovunque. Nella pagina flotta il tasto dice «Salta pianeta» o «Salta luna», secondo dove sei.',
+        en: 'Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.',
+        fr: 'Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.',
+        de: 'Future spricht wie das Spiel: überall Planeten und Monde.',
+      }],
+    ],
+  },
+  {
     version: '1.44.0',
     date: '2026-12-24',
     items: [
@@ -68,9 +80,9 @@ export const NEWS: NewsEntry[] = [
     date: '2026-12-24',
     items: [
       ['fix', {
-        it: 'Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta corpo».',
-        en: 'Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip body».',
-        fr: 'Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ce corps ».',
+        it: 'Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta».',
+        en: 'Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».',
+        fr: 'Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».',
         de: 'Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen».',
       }],
     ],
@@ -98,10 +110,10 @@ export const NEWS: NewsEntry[] = [
         de: 'Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff.',
       }],
       ['better', {
-        it: 'Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il corpo successivo.',
-        en: 'The round stops when all fleet slots are taken, and tells you which body was next.',
+        it: 'Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il pianeta o la luna successiva.',
+        en: 'The round stops when all fleet slots are taken, and tells you which planet or moon was next.',
         fr: 'Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.',
-        de: 'Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Himmelskörper.',
+        de: 'Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond.',
       }],
     ],
   },
@@ -132,18 +144,6 @@ export const NEWS: NewsEntry[] = [
         en: 'The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.',
         fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
         de: 'Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe.',
-      }],
-    ],
-  },
-  {
-    version: '1.40.4',
-    date: '2026-12-24',
-    items: [
-      ['fix', {
-        it: '«Sincronizza ora» non rilegge più tutti i dati in una volta: il controllo del giorno va avanti a pezzi, una pagina dopo l’altra.',
-        en: '“Sync now” no longer reads all your data again in one go: the daily check goes on in pieces, page after page.',
-        fr: '« Synchroniser » ne relit plus toutes les données d’un coup : le contrôle du jour avance par morceaux, page après page.',
-        de: '„Jetzt synchronisieren“ liest nicht mehr alle Daten auf einmal neu: Die tägliche Prüfung läuft stückweise, Seite für Seite.',
       }],
     ],
   },

@@ -1233,20 +1233,23 @@ function skipUsesText(t: FleetOptions['t'], uses: readonly SkipUse[]): string {
 }
 
 /**
- * "Salta questo corpo" for this planet or moon: the rounds chosen in Riserve («Dove vale», expeditions by
+ * "Salta pianeta" / "Salta luna" for the one you are on: the rounds chosen in Riserve («Dove vale», expeditions by
  * default) pass over it, empty or not (Ripeti, Salta). Only a list of bodies in Future's settings; nothing is sent.
  */
 function skipSwitch(o: FleetOptions, redraw: () => void): HTMLButtonElement {
   const { doc, t } = o;
   const skipped = loadSettings(o.store).skipBodies.includes(o.bodyId);
-  const b = ruleSwitch(doc, t('fleet.rule.skipShort'), skipped, () => {
+  // The game says planet or moon, never «body»: the button names the one you are on.
+  const moon = isMoon(o.bodies, o.bodyId);
+  const here = t(moon ? 'fleet.rule.skipHereMoon' : 'fleet.rule.skipHere');
+  const b = ruleSwitch(doc, t(moon ? 'fleet.rule.skipShortMoon' : 'fleet.rule.skipShort'), skipped, () => {
     const now = loadSettings(o.store);
     const others = now.skipBodies.filter((id) => id !== o.bodyId);
     o.store.set(SETTINGS_KEY, { ...now, skipBodies: skipped ? others : [...others, o.bodyId] });
     redraw();
   });
-  b.setAttribute('aria-label', t('fleet.rule.skipHere'));
-  b.title = `${t('fleet.rule.skipHere')}: ${skipped ? t('fleet.on') : t('fleet.off')}. ${t('fleet.rule.skipHint', { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) })}`;
+  b.setAttribute('aria-label', here);
+  b.title = `${here}: ${skipped ? t('fleet.on') : t('fleet.off')}. ${t('fleet.rule.skipHint', { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) })}`;
   return b;
 }
 
