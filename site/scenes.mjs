@@ -190,8 +190,8 @@ export const SCENES = [
       },
       2: { at: '.fut-frules-open' },
       3: { at: '.fut-mainship.on || .fut-mainship', tips: [['fleet.secondShip', 'settings.secondShipHint', 'settings.section.fleet']] },
-      4: { at: '.fut-freserves .fut-fgroup@0' },
-      5: { at: '.fut-freserves .fut-fgroup@1', tips: [['fleet.expeditionStay', 'settings.expStayHint', 'settings.section.expedition']] },
+      4: { at: '.fut-freserves' },
+      5: { at: '.fut-fround', tips: [['fleet.expeditionStay', 'settings.expStayHint', 'settings.section.expedition']] },
       6: {
         at: '.fut-facts > .fut-fzonebox:not(.fut-fsecond)',
         tips: [

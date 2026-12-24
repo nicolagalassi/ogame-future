@@ -170,7 +170,7 @@ describe('guides', () => {
   });
 
     it("a fleet zone's «?» shows that zone's step alone", () => {
-    document.body.innerHTML = '<div class="fut-fbar fut-freserves"><span class="fut-fgroup">R</span><span class="fut-fgroup">G</span></div>';
+    document.body.innerHTML = '<div class="fut-fbar"><span class="fut-fgroup fut-fround">G</span></div><div class="fut-fbar fut-freserves"><span class="fut-fgroup">R</span></div>';
     startGuide(deps(), 'fleet', [FLEET_ZONES.round]);
     expect(card().querySelector('h3')!.textContent).toBe('5 · Giro');
     expect(card().querySelector('.count')).toBeNull();

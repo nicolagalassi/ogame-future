@@ -218,11 +218,14 @@ function readout(doc: Document, text: string) {
     say(msg: string, err = false) {
       clear();
       info.textContent = msg;
+      // Two lines beside the round's switches: a longer one is read whole by pointing at it.
+      info.title = msg;
       info.classList.toggle('err', err);
     },
-    peek(node: HTMLElement, name: string, detail: string) {
+    /** `hover` false: what the pointer reads is the control's own title (it is far from this line, or on it). */
+    peek(node: HTMLElement, name: string, detail: string, hover = true) {
       const show = () => tip.replaceChildren(el(doc, 'b', '', name), doc.createTextNode(detail ? ` ${detail}` : ''));
-      node.addEventListener('mouseenter', show);
+      if (hover) node.addEventListener('mouseenter', show);
       node.addEventListener('focus', show);
       node.addEventListener('mouseleave', clear);
       node.addEventListener('blur', clear);
@@ -260,14 +263,12 @@ function tile(doc: Document, icon: IconName, label: string, onClick: () => void,
  * A reserve or round rule as a printed chip: its pip filled when on, its name, and what it keeps back.
  * A switch for assistive tech (role=switch); one click flips it.
  */
-function ruleSwitch(doc: Document, icon: IconName, label: string, on: boolean, onClick: () => void, value?: Node | string): HTMLButtonElement {
+function ruleSwitch(doc: Document, label: string, on: boolean, onClick: () => void, value?: Node | string): HTMLButtonElement {
   const b = el(doc, 'button', 'fut-fchip');
   b.type = 'button';
   b.setAttribute('role', 'switch');
   b.setAttribute('aria-checked', String(on));
-  const ico = el(doc, 'span', 'ico');
-  ico.innerHTML = iconSvg(icon, 14);
-  b.append(el(doc, 'i', 'pip'), ico, el(doc, 'b', '', label));
+  b.append(el(doc, 'i', 'pip'), el(doc, 'b', '', label));
   if (value !== undefined) {
     const v = el(doc, 'span', 'val');
     v.append(value);
@@ -1235,16 +1236,17 @@ function skipUsesText(t: FleetOptions['t'], uses: readonly SkipUse[]): string {
  * "Salta questo corpo" for this planet or moon: the rounds chosen in Riserve («Dove vale», expeditions by
  * default) pass over it, empty or not (Ripeti, Salta). Only a list of bodies in Future's settings; nothing is sent.
  */
-function skipSwitch(o: FleetOptions, out: ReturnType<typeof readout>, redraw: () => void): HTMLButtonElement {
+function skipSwitch(o: FleetOptions, redraw: () => void): HTMLButtonElement {
   const { doc, t } = o;
   const skipped = loadSettings(o.store).skipBodies.includes(o.bodyId);
-  const b = ruleSwitch(doc, 'skip', t('fleet.rule.skipHere'), skipped, () => {
+  const b = ruleSwitch(doc, t('fleet.rule.skipShort'), skipped, () => {
     const now = loadSettings(o.store);
     const others = now.skipBodies.filter((id) => id !== o.bodyId);
     o.store.set(SETTINGS_KEY, { ...now, skipBodies: skipped ? others : [...others, o.bodyId] });
     redraw();
   });
-  out.peek(b, `${t('fleet.rule.skip')}: ${skipped ? t('fleet.on') : t('fleet.off')}.`, t('fleet.rule.skipHint', { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) }));
+  b.setAttribute('aria-label', t('fleet.rule.skipHere'));
+  b.title = `${t('fleet.rule.skipHere')}: ${skipped ? t('fleet.on') : t('fleet.off')}. ${t('fleet.rule.skipHint', { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) })}`;
   return b;
 }
 
@@ -1585,6 +1587,7 @@ export function renderFleetTools(o: FleetOptions): void {
   const emptyHost = !anchor1 && !fleet2?.offsetParent ? (fleet1 ?? dispatch) : null;
   if (anchor1 || emptyHost) {
     const empty = !anchor1;
+    if (empty && !stopped.has(doc)) say(t('fleet.emptyHint'));
     // Main cargo ship, chosen on the ship itself (as in OGLight): the automatic transports (planet
     // → moon, collection, plan delivery) take it first. A click saves the choice and prepares the
     // running action again with it. COMPLIANCE: only the form changes, the player still sends.
@@ -1638,23 +1641,16 @@ export function renderFleetTools(o: FleetOptions): void {
     collect.dataset.mode = 'collect';
     collect.append(el(doc, 'i', 'more-mark'));
     out.peek(collect, t('fleet.btn.collect'), t('fleet.tip.collect'));
-    const zone = (text: string, key?: 'mission' | 'dest' | 'reserves' | 'round') => {
-      const z = el(doc, 'span', 'fut-fzone');
-      // The name repeats the group's label: hidden from screen readers; the «?» is not.
-      const name = el(doc, 'span', '', text);
-      name.setAttribute('aria-hidden', 'true');
-      z.append(name);
-      if (key && o.onHelp) {
-        const help = o.onHelp;
-        z.append(helpButton(doc, `${t('tour.zoneHelp')}: ${text}`, () => help(key), 'fut-fhelp'));
-      }
-      return z;
-    };
-    // Each zone: its name printed over its buttons.
+    /** The «?» of a zone, named after it. */
+    const zoneHelp = (text: string, key: 'mission' | 'dest' | 'reserves' | 'round') =>
+      o.onHelp ? [helpButton(doc, `${t('tour.zoneHelp')}: ${text}`, () => o.onHelp?.(key), 'fut-fhelp')] : [];
+    // Each zone: its buttons, which say what they do, and its «?» at the end.
     const zoneBox = (text: string, key: 'mission' | 'dest', cls = '') => {
       const box = el(doc, 'span', `fut-fzonebox ${cls}`.trim());
       const row = el(doc, 'span', 'fut-ftiles');
-      box.append(zone(text, key), row);
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', text);
+      box.append(row, ...zoneHelp(text, key));
       return { box, row };
     };
     const mission = zoneBox(t('fleet.zone.mission'), 'mission');
@@ -1695,18 +1691,17 @@ export function renderFleetTools(o: FleetOptions): void {
     });
 
     // Rules: what the actions keep back, one switch each.
-    const rules = el(doc, 'div', 'fut-frules');
-    rules.setAttribute('role', 'group');
-    rules.setAttribute('aria-label', t('fleet.rulesLabel'));
     type Flag = 'shipsOn' | 'resourcesOn' | 'gateOn' | 'ignoreFood' | 'repeat';
-    const rulesOut = readout(doc, t(empty ? 'fleet.emptyHint' : 'fleet.reservesHint'));
-    const sw = (ico: IconName, label: string, hint: string, key: Flag, after?: () => void, value?: Node | string) => {
-      const b = ruleSwitch(doc, ico, label, settings[key], () => {
+    const sw = (label: string, hint: string, key: Flag, after?: () => void, value?: Node | string) => {
+      const b = ruleSwitch(doc, label, settings[key], () => {
         o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key]: !loadSettings(o.store)[key] });
         after?.();
         redraw();
       }, value);
-      rulesOut.peek(b, `${label}: ${settings[key] ? t('fleet.on') : t('fleet.off')}.`, hint);
+      const state = `${label}: ${settings[key] ? t('fleet.on') : t('fleet.off')}.`;
+      b.title = `${state} ${hint}`;
+      // Ripeti sits on the message's own line: written there, its hint would cover it.
+      if (key !== 'repeat') out.peek(b, state, hint, false);
       return b;
     };
     // What each reserve keeps back, printed on its chip (set in this body's rules).
@@ -1729,22 +1724,24 @@ export function renderFleetTools(o: FleetOptions): void {
     // The label in its own column, the switches in theirs: on a narrow screen they wrap under each other,
     // not back under the label (Ignora cibo sat alone below «Riserve» on a phone).
     const reserveChips = el(doc, 'span', 'fut-fchips');
-    reserves.append(zone(t('fleet.zone.reserves'), 'reserves'), reserveChips);
+    const reservesName = el(doc, 'span', 'fut-fzone', t('fleet.zone.reserves'));
+    // The name repeats the group's label: hidden from screen readers; the «?» is not.
+    reservesName.setAttribute('aria-hidden', 'true');
+    reserves.append(reservesName, ...zoneHelp(t('fleet.zone.reserves'), 'reserves'), reserveChips);
     reserveChips.append(
-      sw('ships', t('fleet.rule.ships'), t('fleet.rule.shipsHint'), 'shipsOn', undefined, shipsKept ? fmtN(shipsKept) : unset),
-      sw('resources', t('fleet.rule.resources'), t('fleet.rule.resourcesHint'), 'resourcesOn', undefined, res.metal || res.crystal || res.deuterium ? resValue : unset),
-      ...(isMoon(o.bodies, o.bodyId) ? [sw('gate', t('fleet.rule.gate'), t('fleet.rule.gateHint'), 'gateOn', undefined, gateKept ? fmtN(gateKept) : unset)] : []),
-      sw('food', t('fleet.foodShort'), t('fleet.foodHint'), 'ignoreFood', () => applyFood(o.store)),
+      sw(t('fleet.rule.ships'), t('fleet.rule.shipsHint'), 'shipsOn', undefined, shipsKept ? fmtN(shipsKept) : unset),
+      sw(t('fleet.rule.resources'), t('fleet.rule.resourcesHint'), 'resourcesOn', undefined, res.metal || res.crystal || res.deuterium ? resValue : unset),
+      ...(isMoon(o.bodies, o.bodyId) ? [sw(t('fleet.rule.gate'), t('fleet.rule.gateHint'), 'gateOn', undefined, gateKept ? fmtN(gateKept) : unset)] : []),
+      sw(t('fleet.foodShort'), t('fleet.foodHint'), 'ignoreFood', () => applyFood(o.store)),
     );
-    const round = el(doc, 'span', 'fut-fgroup');
+    const round = el(doc, 'span', 'fut-fgroup fut-fround');
     round.setAttribute('role', 'group');
     round.setAttribute('aria-label', t('fleet.zone.round'));
     const roundChips = el(doc, 'span', 'fut-fchips');
-    round.append(zone(t('fleet.zone.round'), 'round'), roundChips);
-    roundChips.append(sw('repeat', t('fleet.repeatShort'), t('fleet.repeatHint'), 'repeat'));
-    rules.append(reserves, round);
+    round.append(roundChips, ...zoneHelp(t('fleet.zone.round'), 'round'));
+    roundChips.append(sw(t('fleet.repeatShort'), t('fleet.repeatHint'), 'repeat'));
     // This body only: the expedition round (Ripeti, Salta) passes over it.
-    roundChips.append(skipSwitch(o, rulesOut, redraw));
+    roundChips.append(skipSwitch(o, redraw));
     // "Salta → next body", only while a collection round is on: in the round's row, not among the actions
     // above, where it did not fit beside Impostazioni and pushed the whole page down a row (Nicola).
     const skipSlot = el(doc, 'span', 'fut-fskip');
@@ -1760,8 +1757,8 @@ export function renderFleetTools(o: FleetOptions): void {
         ico.innerHTML = iconSvg('skip', 14);
         b.append(ico, el(doc, 'b', '', t('fleet.btn.skip')), el(doc, 'span', 'val', to(next)));
         const key = k('fleet.skip');
+        b.title = `${label}${key ? ` [${keyLabel(key)}]` : ''}. ${t(empty ? 'fleet.tip.skipEmpty' : 'fleet.tip.skip')}`;
         if (key) {
-          b.title = `${label} [${keyLabel(key)}]`;
           const cap = el(doc, 'kbd', '', keyLabel(key));
           cap.setAttribute('aria-hidden', 'true');
           b.append(cap);
@@ -1770,7 +1767,6 @@ export function renderFleetTools(o: FleetOptions): void {
           e.preventDefault();
           skip();
         });
-        rulesOut.peek(b, label, t(empty ? 'fleet.tip.skipEmpty' : 'fleet.tip.skip'));
         skipTile = b;
       }
       skipSlot.replaceChildren(...(skipTile ? [skipTile] : []));
@@ -1799,13 +1795,13 @@ export function renderFleetTools(o: FleetOptions): void {
       return b;
     };
     const rulesTool = tool('rules', t('fleet.editRules', { body: shortLabel(o, o.bodyId) }), t('fleet.editRulesHint'), () => o.onOpenSettings?.('bodies'), 'fut-frules-open', t('fleet.rulesShort'));
-    rulesOut.peek(rulesTool, t('fleet.editRules', { body: shortLabel(o, o.bodyId) }), t('fleet.editRulesHint'));
     if (o.onOpenSettings) edit.append(tool('settings', t('fleet.general'), t('fleet.generalHint'), () => o.onOpenSettings?.('fleet'), '', t('fleet.general')));
 
     const top = el(doc, 'div', 'fut-frow');
     top.append(tiles, edit);
     const bottom = el(doc, 'div', 'fut-frow');
-    bottom.append(out.box);
+    // What is ready and the round it belongs to, on one line under the actions.
+    bottom.append(out.box, round);
     bar.append(top);
     if (settings.sendMode) {
       bar.append(sendPanel(o, out.peek, toggleCargo, sendChanged));
@@ -1819,18 +1815,18 @@ export function renderFleetTools(o: FleetOptions): void {
     else emptyHost?.prepend(bar);
     // A redraw (or a page opened by "Ripeti") keeps the mark on the action in use.
     markUsed(state.active?.mode ?? null);
-    // Reserves and the round live under the ships, apart from the actions: what is kept back is a
-    // different question from what to send. Same cleanup as the bar (class fut-fbar).
+    // The reserves live under the ships they hold back, between them and the game's «Avanti» (Nicola, 2026-12-24). Same cleanup as the bar (class fut-fbar).
     const strip = el(doc, 'div', 'fut-fbar fut-freserves');
     const stripRow = el(doc, 'div', 'fut-frow');
     // The cargo room of the ships picked now (recyclers included), counted as the player types.
     const cap = el(doc, 'span', 'fut-fcap');
     cap.setAttribute('role', 'status');
-    stripRow.append(rules, rulesTool);
-    // The cargo room sits on the explanation's line, on the right: in the rules' row it pushed them onto two lines.
-    const foot = el(doc, 'div', 'fut-frow fut-ffoot');
-    foot.append(rulesOut.box, cap);
-    strip.append(stripRow, foot);
+    // Room and rules as one tail: with many reserves printed it goes to a second line whole, and always there,
+    // so picking a ship never moves the page.
+    const tail = el(doc, 'span', 'fut-ftail');
+    tail.append(cap, rulesTool);
+    stripRow.append(reserves, tail);
+    strip.append(stripRow);
     // No ships: the rules right under the bar, whatever the game draws further down.
     const below = anchor1 ? fleet1?.querySelector('#allornone') : null;
     if (below) below.before(strip);
