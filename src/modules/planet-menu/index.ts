@@ -266,24 +266,24 @@ function startAgeClock(doc: Document): void {
     });
     doc.querySelectorAll<HTMLElement>('.fut-move[data-end] .t').forEach((left) => {
       const chip = left.closest<HTMLElement>('.fut-move')!;
-      left.textContent = (chip.dataset.short ? remainingShort : remaining)(Number(chip.dataset.end), Date.now());
+      left.textContent = (chip.dataset.short ? remainingShort : remaining)(Number(chip.dataset.end), Date.now(), chip.dataset.day);
     });
   }, 60_000);
 }
 
-export function remaining(end: number, now: number): string {
+export function remaining(end: number, now: number, day = 'd'): string {
   const min = Math.max(0, Math.round((end - now) / 60_000));
   if (min < 60) return `${min}m`;
   const hours = Math.floor(min / 60);
-  return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, '0')}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, '0')}m` : `${Math.floor(hours / 24)}${day} ${hours % 24}h`;
 }
 
 /** The time left in one unit, for a tight line: "23h", "52m", "3d". */
-export function remainingShort(end: number, now: number): string {
+export function remainingShort(end: number, now: number, day = 'd'): string {
   const min = Math.max(0, Math.round((end - now) / 60_000));
   if (min < 60) return `${min}m`;
   const hours = Math.floor(min / 60);
-  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}${day}`;
 }
 
 /**
@@ -305,7 +305,8 @@ function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, 
   const chip = el(doc, 'span', `fut-move${warn ? ' fut-move-warn' : ''}`);
   chip.dataset.end = String(end);
   if (compact) chip.dataset.short = '1';
-  chip.append(icon(doc, 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now)));
+  chip.dataset.day = o.t('dash.dayShort');
+  chip.append(icon(doc, 'swap', 11), el(doc, 'span', 't', (compact ? remainingShort : remaining)(end, o.now, o.t('dash.dayShort'))));
   const when = new Date(end).toLocaleString(o.locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = [o.t('move.chip', { to: move.to, time: when })];
   if (clash) lines.push(o.t('move.clash'));
@@ -401,7 +402,7 @@ function queueDots(doc: Document, items: QueueItem[], building: HTMLAnchorElemen
   if (!items.length && !building) return null;
   const box = el(doc, 'span', 'fut-queue');
   if (items.length) {
-    box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join('\n');
+    box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now, t('dash.dayShort'))}`).join('\n');
     for (const kind of new Set(items.map((i) => i.kind))) box.append(el(doc, 'span', `fut-q fut-q-${kind}`));
   } else {
     box.title = building?.getAttribute('title') || t('planetMenu.building');
@@ -852,7 +853,7 @@ function activityOf(entry: PlanetListEntry, moon: boolean, o: PlanetMenuOptions)
   if (ev?.spy != null) lines.push({ text: o.t('threat.spy', { time: clock(ev.spy, o.locale) }), tone: 'warn' });
   for (const f of ev?.own ?? []) lines.push({ text: o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) }) });
   const id = moon ? entry.moonId : entry.planetId;
-  for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now)}` });
+  for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now, o.t('dash.dayShort'))}` });
   const gate = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
   if (gate && gate > now) lines.push({ text: `${o.t('planetMenu.gateWait', { time: new Date(gate).toLocaleTimeString(o.locale, { hour: '2-digit', minute: '2-digit' }) })} · ${gateClock(gate, now)}` });
   const move = !moon && entry.planetId ? o.moves?.[String(entry.planetId)] : undefined;

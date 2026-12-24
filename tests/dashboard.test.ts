@@ -4,7 +4,7 @@ import { readPlanetList } from '../src/data/planet-list';
 import { readScore, watchScore } from '../src/data/score';
 import { accountAlerts, bodyRows, summarize } from '../src/engines/account';
 import { formatUnits } from '../src/core/format';
-import { axisEnds, closeDashboard, groupSteps, isDashboardOpen, openDashboard, scrapReturn, TABS } from '../src/modules/dashboard';
+import { axisEnds, bestLevel, closeDashboard, groupSteps, isDashboardOpen, openDashboard, scrapReturn, TABS } from '../src/modules/dashboard';
 import { lfResearch, techName } from '../src/data/tech-names';
 import { translator } from '../src/core/i18n';
 import { PLANET_LIST_HTML, SNAPSHOT } from './fixtures';
@@ -430,5 +430,64 @@ describe('the links tab', () => {
     expect(root().querySelector('.tab-body')!.innerHTML).not.toMatch(/url\(/);
     expect(fetched).not.toHaveBeenCalled();
     fetched.mockRestore();
+  });
+});
+
+describe('figures written one way', () => {
+  const root = () => document.getElementById('fut-dashboard')!.shadowRoot!;
+  const show = (over: Partial<Parameters<typeof openDashboard>[0]>, tab: string) => {
+    openDashboard({ doc: document, snapshot: SNAPSHOT, entries: readPlanetList(document), score: null, now: 0, locale: 'it', t, ...over });
+    root().querySelector<HTMLButtonElement>(`.tab[data-tab="${tab}"]`)!.click();
+  };
+  afterEach(() => closeDashboard(document));
+
+  it('groups thousands under 10,000 too, and one kind of minus', () => {
+    show({ score: { points: 9876, rank: 1180, of: 2553, at: 0 } }, 'summary');
+    expect(root().querySelector('.facts')!.textContent).toContain('9.876 punti');
+    expect(root().querySelector('.facts')!.textContent).toContain('1.180° su 2.553');
+    const day = 86_400_000;
+    const history = [0, 1].map((i) => ({ at: i * day, day: `1970-01-0${i + 1}`, points: 50_000 - i * 4200, rank: 1177 + i * 3, prodDay: 10, fleet: 10 }));
+    show({ history, now: day }, 'history');
+    const kpi = root().querySelector('.kpi')!.textContent!;
+    expect(kpi).toContain('Ultimo giorno');
+    expect(kpi).toContain('−4.200');
+    expect(kpi).not.toContain('-');
+    expect(root().querySelector('table.history')!.textContent).toContain('1.180');
+  });
+
+  it('days left in the player\'s language', async () => {
+    const { remaining, remainingShort } = await import('../src/modules/planet-menu');
+    expect(remaining(500 * 3_600_000, 0, 'g')).toBe('20g 20h');
+    expect(remainingShort(500 * 3_600_000, 0, 'g')).toBe('20g');
+  });
+
+  it('with no income the scale still holds the next rung', () => {
+    const idle = { ...SNAPSHOT, bodies: SNAPSHOT.bodies.map((b) => ({ ...b, production: { ...b.production, metal: 0, crystal: 0, deuterium: 0 } })) };
+    show({ snapshot: idle }, 'summary');
+    const rung = [...root().querySelectorAll('.prod')].find((p) => p.querySelector('.next'))!;
+    expect(rung).toBeTruthy();
+    expect(root().querySelector('.scale')!.textContent).not.toBe('02550');
+    expect(rung.querySelector('.track i.gh')).toBeTruthy();
+  });
+
+  it('marks the best level only when it stands out', () => {
+    expect(bestLevel([10, 10, 9])).toBe(-1);
+    expect(bestLevel([10, 9, 9])).toBe(10);
+    expect(bestLevel([7, 7])).toBe(-1);
+    expect(bestLevel([0, 0])).toBe(-1);
+    expect(bestLevel([])).toBe(-1);
+  });
+
+  it('the note on guessed research stays off the buildings page', () => {
+    show({}, 'lifeforms');
+    root().querySelector<HTMLButtonElement>('[data-scope="buildings"]')!.click();
+    expect(root().textContent).not.toContain(t('dash.lfHint'));
+  });
+
+  it('no sentence ends with two full stops', async () => {
+    for (const lang of ['it', 'en', 'fr', 'de']) {
+      const words = (await import(`../src/i18n/${lang}.json`)).default as Record<string, string>;
+      expect(Object.entries(words).filter(([, v]) => /[^.]\.\.$/.test(v)).map(([k]) => k)).toEqual([]);
+    }
   });
 });

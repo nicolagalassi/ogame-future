@@ -44,7 +44,7 @@ export const DASHBOARD_CSS = `
 .alert.quiet { box-shadow: none; }
 .alert.quiet strong { color: var(--label); font-size: 13px; }
 .alert-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; color: var(--label); font-size: 12px; }
-.alert-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert-list li { overflow-wrap: anywhere; }
 .alert-list b { color: var(--text-2); font-weight: 600; }
 .alert-list .more { color: var(--muted); }
 /* A relocation: its name and the reminder bell on one line, then the way, the arrival, the warning. */
@@ -114,7 +114,7 @@ td.queue { white-space: nowrap; }
 span.pic { display: inline-block !important; }
 .tech-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tech-label span:not(.pic) { overflow: hidden; text-overflow: ellipsis; }
-.matrix .col-name { display: block; font-size: 10px; font-weight: 600; color: var(--muted); text-decoration: none; overflow-wrap: normal; hyphens: auto; }
+.matrix .col-name { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: none; overflow-wrap: normal; hyphens: auto; }
 @media (hover: hover) and (pointer: fine) { .matrix a.col-name:hover { color: var(--text); } }
 .matrix th.col.on .col-name { color: var(--accent); }
 .matrix th.col.on { box-shadow: inset 0 -2px 0 var(--accent); }
@@ -130,7 +130,7 @@ td.guess { font-style: italic; opacity: 0.7; }
 /* Lifeforms: technology and species in two columns that stay put; the planets share the rest of the width
    evenly, their names printed upright so a column needs only its figures' width. Every planet fits a PC window;
    past ~22 planets, or on a phone, the planets scroll under the two fixed columns. */
-.matrix.lf { --name-w: 220px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
+.matrix.lf { --name-w: 240px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
 .matrix.lf col.name-col { width: var(--name-w); }
 .matrix.lf col.sp-col { width: var(--sp-w); }
 .matrix.lf th.sp, .matrix.lf td.sp { position: sticky; left: var(--name-w); z-index: 1; background: var(--raised); box-shadow: inset -1px 0 0 var(--line); text-align: left; }
@@ -152,6 +152,8 @@ ${SPECIES_COLORS.map((c, i) => `.sp-${i + 1} { --sp: ${c}; }`).join(' ')}
   .matrix.lf td.sp { padding: 0 3px; }
   .matrix.lf .sp-chip { display: block; width: 4px; height: 18px; padding: 0; font-size: 0; background: var(--sp); box-shadow: none; }
   .matrix.lf .tech-label { gap: 6px; }
+  /* A long name goes on two lines: cut short, two technologies would read the same. */
+  .matrix.lf .tech-label span:not(.pic) { white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
 }
 
 /* Research: one tile per technology, its picture over its level. */
@@ -240,6 +242,8 @@ h3:has(> .head-toggle)::before { white-space: pre; }
   .inv-row > .inv-n { grid-area: n; align-self: start; padding-top: 5px; }
   .inv-row > .inv-what { grid-area: what; }
   .inv-row > .roi { grid-area: roi; }
+  .inv-row:not(.inv-head) > .roi { font-size: 18px; }
+  .inv-name strong { overflow-wrap: anywhere; }
   .inv-row > .inv-where { grid-area: where; }
   .inv-row > .inv-cost { grid-area: cost; display: flex; flex-wrap: wrap; gap: 4px 16px; }
   .inv-res { justify-content: flex-start; }
@@ -292,8 +296,8 @@ h3:has(> .head-toggle)::before { white-space: pre; }
 /* «Tutta la flotta» and «Automatico (…)» are choices, not empty pickers: written like a chosen body. */
 .scrap-bar .bpick-btn b.none { font-weight: 600; color: var(--text); margin-right: auto; }
 table.scrap { width: 100%; font-size: 14px; }
-table.scrap th { padding: 4px 8px 6px; font-size: 13px; }
-table.scrap td { padding: 3px 8px; }
+table.scrap th { padding: 4px 5px 6px; font-size: 13px; }
+table.scrap td { padding: 3px 5px; }
 table.scrap td.num { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px var(--display); font-variant-numeric: tabular-nums; }
 table.scrap .field.qty { width: 92px; height: 30px; font-size: 14px; }
 table.scrap .unit-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -324,7 +328,7 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
   .scrap-cols > .table-wrap table.scrap, .scrap-cols > .table-wrap:only-child table.scrap { width: 100%; table-layout: fixed; }
   table.scrap th:nth-child(2) { width: 64px; }
   table.scrap th:nth-child(3) { width: 78px; }
-  table.scrap .unit-label span { min-width: 0; white-space: normal; line-height: 1.2; text-align: left; }
+  table.scrap .unit-label span { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; text-align: left; }
 }
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -339,6 +343,8 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid { stroke: var(--line-soft); stroke-width: 1; }
 .chart .axis { fill: var(--muted); font: 11px var(--mono); }
+/* The chart is drawn 520 wide and shrinks with its card: on a phone its figures are drawn larger, to land at 11px. */
+@container (max-width: 560px) { .chart .axis { font-size: 20px; } }
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .cross { stroke: var(--faint); stroke-width: 1; }
 .chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
@@ -356,7 +362,7 @@ td.pos { color: var(--ok); }
 .qbody.moon .name a { font-weight: 400; color: var(--text-2); }
 .qline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "what left bell" "tape end bell"; column-gap: 8px; row-gap: 3px; align-items: center; padding: 5px 0; }
 .qline + .qline { border-top: 1px solid var(--line-soft); }
-.qwhat { grid-area: what; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 12px; }
+.qwhat { grid-area: what; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); font-size: 12px; }
 .qwhat b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); margin-right: 2px; }
 .qleft { grid-area: left; text-align: right; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qend { grid-area: end; text-align: right; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }

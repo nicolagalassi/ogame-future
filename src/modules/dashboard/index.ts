@@ -15,7 +15,7 @@ import type { AccountSnapshot, OwnBody } from '../../data/account-info';
 import { maxTemperatureOf, type PlanetListEntry } from '../../data/planet-list';
 import type { Store } from '../../core/storage';
 import type { Score } from '../../data/score';
-import { formatEnd, formatUnits } from '../../core/format';
+import { formatEnd, formatUnits, groupInt } from '../../core/format';
 import { accountAlerts, bodyRows, msu, summarize, withSeenLevels, type AlertContext } from '../../engines/account';
 import { estimateResources, storageAfter } from '../../engines/resources';
 import { lessReserved, PLAN_KEY, planLines, planLineText, QUEUED_KEY, readyItems, reservedFor, type Plan, type PlanItem, type Queued } from '../../engines/planner';
@@ -134,7 +134,7 @@ const niceCeil = (v: number): number => {
   const p = 10 ** Math.floor(Math.log10(v));
   return [1, 2, 5, 10].map((k) => k * p).find((x) => x >= v) ?? 10 * p;
 };
-const count = (n: number): string => (n < 1e6 ? n.toLocaleString(numLocale) : formatUnits(n, numLocale));
+const count = (n: number): string => (n < 1e6 ? groupInt(n, numLocale) : formatUnits(n, numLocale));
 
 /** Value of a set of units (ships or defences): their cost, the three resources summed 1:1:1. */
 export function unitsValue(b: OwnBody, ids: readonly number[]): { value: number; count: number } {
@@ -333,6 +333,12 @@ function levelCell(v: number, max: number, fmt?: (v: number) => string): HTMLTab
   return cell;
 }
 
+/** The level to mark as the account's best: only when at most half of the bodies have it, else the mark says nothing (-1). */
+export function bestLevel(values: readonly number[]): number {
+  const top = Math.max(0, ...values);
+  return top && values.filter((v) => v === top).length * 2 <= values.length ? top : -1;
+}
+
 /** A table with one row per body and one column per technology. */
 function bodyMatrix(
   ctx: Ctx,
@@ -355,12 +361,7 @@ function bodyMatrix(
   const thead = h('thead');
   thead.append(hr);
   table.append(thead);
-  // Blue = the account's best level, only when some body is behind it.
-  const max = new Map(ids.map((id) => {
-    const values = bodies.map((b) => level(b, id));
-    const top = Math.max(0, ...values);
-    return [id, values.every((v) => v === top) ? -1 : top];
-  }));
+  const max = new Map(ids.map((id) => [id, bestLevel(bodies.map((b) => level(b, id)))]));
   const tbody = h('tbody');
   for (const b of bodies) {
     const tr = h('tr', b.type);
@@ -404,8 +405,8 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     if (title) f.title = title;
     facts.append(f);
   };
-  if (o.score) fact(o.score.points.toLocaleString(o.locale), t('dash.factPoints'));
-  if (o.score?.rank != null) fact(`${o.score.rank}°`, t('dash.factRank', { of: o.score.of ?? '?' }));
+  if (o.score) fact(groupInt(o.score.points, o.locale), t('dash.factPoints'));
+  if (o.score?.rank != null) fact(`${groupInt(o.score.rank, o.locale)}°`, t('dash.factRank', { of: o.score.of == null ? '?' : groupInt(o.score.of, o.locale) }));
   fact(fmt(msu(sum.stock)), t('dash.factStock'), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
   const fleet = fleetValueOf(ctx.bodies);
   let def = { value: 0, count: 0 };
@@ -424,7 +425,9 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
   // an outline where the next investment would take it.
   const next = groupSteps(order)[0];
   const nextGain = next ? next.steps.reduce((g, st) => ({ metal: g.metal + st.gain.metal, crystal: g.crystal + st.gain.crystal, deuterium: g.deuterium + st.gain.deuterium }), { metal: 0, crystal: 0, deuterium: 0 }) : null;
-  const scaleTop = niceCeil(Math.max(1, sum.perHour.metal, sum.perHour.crystal, sum.perHour.deuterium) * 24 * 1.15);
+  const RES3 = ['metal', 'crystal', 'deuterium'] as const;
+  // Room for the next rung too: with no income (every mine off, vacation) it alone sets the scale.
+  const scaleTop = niceCeil(Math.max(1, ...RES3.flatMap((k) => [sum.perHour[k] * 24 * 1.15, (sum.perHour[k] + (nextGain?.[k] ?? 0)) * 24])));
   const CELLS = 20;
   const cellOf = (perDay: number) => Math.min(CELLS - 1, Math.max(0, Math.ceil((perDay / scaleTop) * CELLS) - 1));
   const bar = (label: string, perHour: number, gainHour: number, cls: string) => {
@@ -477,7 +480,7 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
     const list = h('ul', 'alert-list');
     const way = h('li');
     way.append(h('b', '', `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
-    const when = h('li', '', t('dash.moveWhen', { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
+    const when = h('li', '', t('dash.moveWhen', { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now, t('dash.dayShort')) }));
     when.title = new Date(m.end).toLocaleString(o.locale);
     list.append(way, when);
     if (m.warn) {
@@ -544,7 +547,7 @@ function summaryTab(parent: HTMLElement, ctx: Ctx): void {
         label.append(h('b', `q-${item.kind}`, kind));
         if (what) label.append(document.createTextNode(` ${what}`));
         label.title = what ? `${kind}: ${what}` : kind;
-        const left = h('span', 'qleft', remaining(item.end, o.now));
+        const left = h('span', 'qleft', remaining(item.end, o.now, t('dash.dayShort')));
         const end = h('span', 'qend', formatEnd(item.end, o.now, o.locale));
         end.title = new Date(item.end).toLocaleString(o.locale);
         const over = hoursLeft(item) > span;
@@ -673,10 +676,10 @@ function historyTab(parent: HTMLElement, ctx: Ctx): void {
   for (const span of [1, 7, 30]) {
     const c = changeOver(days, span);
     const box = h('div', 'kpi');
-    box.append(h('span', 'label', t('dash.historySpan', { n: span })));
-    box.append(h('span', `value ${c && c.points < 0 ? 'neg' : ''}`, c ? signed(c.points, (n) => n.toLocaleString(locale)) : '—'));
+    box.append(h('span', 'label', t(span === 1 ? 'dash.historySpan.one' : 'dash.historySpan', { n: span })));
+    box.append(h('span', `value ${c && c.points < 0 ? 'neg' : ''}`, c ? signed(c.points, (n) => groupInt(n, locale)) : '—'));
     const rank = c?.rank ? t(c.rank > 0 ? 'dash.historyUp' : 'dash.historyDown', { n: Math.abs(c.rank) }) : '';
-    box.append(h('span', 'note', c ? [t('dash.historyPerDay', { v: fmt(c.perDay) }), rank, c.days !== span ? t('dash.historyReal', { n: c.days }) : ''].filter(Boolean).join(' · ') : t('dash.historyFew')));
+    box.append(h('span', 'note', c ? [t('dash.historyPerDay', { v: signed(c.perDay, fmt) }), rank, c.days !== span ? t('dash.historyReal', { n: c.days }) : ''].filter(Boolean).join(' · ') : t('dash.historyFew')));
     kpis.append(box);
   }
   parent.append(kpis);
@@ -705,9 +708,9 @@ function historyTab(parent: HTMLElement, ctx: Ctx): void {
     const rankMove = prev && d.rank !== null && prev.rank !== null ? prev.rank - d.rank : 0;
     tr.append(
       h('td', '', new Date(d.at).toLocaleDateString(locale)),
-      h('td', 'mono', d.points.toLocaleString(locale)),
-      h('td', `mono ${delta < 0 ? 'neg' : delta > 0 ? 'pos' : ''}`, prev ? signed(delta, (n) => n.toLocaleString(locale)) : ''),
-      h('td', 'mono', d.rank === null ? '—' : `${d.rank.toLocaleString(locale)}${rankMove ? ` (${rankMove > 0 ? '↑' : '↓'}${Math.abs(rankMove)})` : ''}`),
+      h('td', 'mono', groupInt(d.points, locale)),
+      h('td', `mono ${delta < 0 ? 'neg' : delta > 0 ? 'pos' : ''}`, prev ? signed(delta, (n) => groupInt(n, locale)) : ''),
+      h('td', 'mono', d.rank === null ? '—' : `${groupInt(d.rank, locale)}${rankMove ? ` (${rankMove > 0 ? '↑' : '↓'}${Math.abs(rankMove)})` : ''}`),
       h('td', 'mono', d.prodDay ? `+${fmt(d.prodDay)}` : '—'),
       h('td', 'mono', d.fleet ? fmt(d.fleet) : '—'),
     );
@@ -1186,7 +1189,8 @@ function lifeformsTab(parent: HTMLElement, ctx: Ctx): void {
     { key: 'buildings', label: t('dash.lfBuildings') },
     { key: 'research', label: t('dash.lfResearch') },
   ], lfScope, (k) => { lfScope = k; });
-  s.append(h('p', 'hint', t('dash.lfHint')));
+  // Said only where a guess is on the page: buildings are always read exactly.
+  if (lfScope === 'research' && [...active.values()].some((a) => a.r.some((x) => x.guessed))) s.append(h('p', 'hint', t('dash.lfHint')));
   // Rows = technologies active on at least one planet, columns = planets.
   const table = (pick: (p: OwnBody) => ActiveTech[]) => {
     const ids = [...new Set(planets.flatMap((p) => pick(p).filter((a) => a.level > 0).map((a) => a.id)))].sort(
@@ -1237,7 +1241,7 @@ function lifeformsTab(parent: HTMLElement, ctx: Ctx): void {
       tr.append(cell, spCell);
       const on = planets.map((p) => pick(p).find((a) => a.id === id));
       const values = on.flatMap((a) => (a ? [a.level] : []));
-      const max = values.length > 1 && values.some((v) => v !== Math.max(...values)) ? Math.max(...values) : -1;
+      const max = bestLevel(values);
       on.forEach((a) => {
         const cell = levelCell(a?.level ?? 0, max);
         if (a?.guessed) {
