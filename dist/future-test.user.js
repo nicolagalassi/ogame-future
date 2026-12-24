@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.40.0
+// @version      1.40.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1755,8 +1755,8 @@ h3::before { content: ${themed("heading-mark")}; color: var(--accent); }
 .card { padding: 12px 14px; background: ${themed("zone-fill")}; min-width: 0; }
 .sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
 .sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
-input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(--accent); }
-input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
+[aria-checked="true"] > .sw-track { background: var(--accent); }
+[aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
 .hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed("zone-fill")}; }
@@ -1771,8 +1771,6 @@ input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { tra
 .act, .tab, .close, .seg button { transition: transform 140ms var(--ease-out); }
 .act:active, .tab:active, .close:active, .seg button:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .act:active, .tab:active, .close:active, .seg button:active { transform: none; } }
-input.sw { position: absolute; opacity: 0; pointer-events: none; }
-input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .bpick { position: relative; display: inline-block; }
 .bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
@@ -3519,6 +3517,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.40.1",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "L’opzione che chiude il testo del gioco nella posta non è più nel Diario: la trovi in Impostazioni, Posta e spiate.",
+          en: "The option that folds the game’s text in the inbox is no longer in the Journal: find it in Settings, Inbox and spying.",
+          fr: "L’option qui replie le texte du jeu dans la messagerie n’est plus dans le Journal : elle est dans Réglages, « Messagerie et espionnage ».",
+          de: "Die Option, die den Spieltext im Postfach einklappt, ist nicht mehr im Tagebuch: Sie steht in den Einstellungen unter „Posteingang und Spionage“."
+        }]
+      ]
+    },
+    {
       version: "1.40.0",
       date: "2026-12-24",
       items: [
@@ -3634,16 +3644,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.",
         fr: "Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.",
         de: "Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile."
-      }]]
-    },
-    {
-      version: "1.36.1",
-      date: "2026-12-23",
-      items: [["better", {
-        it: "Giro di tutti: sotto il giocatore che stai guardando si apre la lista dei suoi pianeti, con quello a schermo in evidenza.",
-        en: "Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.",
-        fr: "Tour de tous : les planètes du joueur que tu regardes s'ouvrent sous sa ligne, celle à l'écran en évidence.",
-        de: "Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben."
       }]]
     }
   ];
@@ -4624,7 +4624,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.countShort": "N.",
     "exp.dmShort": "MO",
     "exp.shipsShort": "Navi (MSU)",
-    "exp.fold": "Nella posta, nascondi il testo del gioco sotto il riepilogo",
     "exp.export": "Esporta",
     "exp.exportHint": "Scarica il diario in un file JSON (backup)",
     "exp.clear": "Svuota",
@@ -6233,7 +6232,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.countShort": "No.",
     "exp.dmShort": "DM",
     "exp.shipsShort": "Ships (MSU)",
-    "exp.fold": "In the inbox, fold the game's text under the summary",
     "exp.export": "Export",
     "exp.exportHint": "Download the journal as a JSON file (backup)",
     "exp.clear": "Clear",
@@ -7842,7 +7840,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.countShort": "Nb",
     "exp.dmShort": "AM",
     "exp.shipsShort": "Vaisseaux (MSU)",
-    "exp.fold": "Dans la messagerie, replier le texte du jeu sous le résumé",
     "exp.export": "Exporter",
     "exp.exportHint": "Télécharger le journal en JSON (sauvegarde)",
     "exp.clear": "Vider",
@@ -9451,7 +9448,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.countShort": "Anz.",
     "exp.dmShort": "DM",
     "exp.shipsShort": "Schiffe (MSU)",
-    "exp.fold": "Im Postfach den Spieltext unter der Zusammenfassung einklappen",
     "exp.export": "Exportieren",
     "exp.exportHint": "Tagebuch als JSON-Datei herunterladen (Backup)",
     "exp.clear": "Leeren",
@@ -17797,8 +17793,7 @@ ${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(" ")}
 .ship-info b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .ship-name { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 h4.lost { margin: 10px 0 6px; color: var(--bad); }
-.foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-.opt { position: relative; min-height: 24px; display: flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .acts { display: flex; gap: 6px; }
 @container (max-width: 560px) { .kpi .value { font-size: 15px; } }
 .gi { display: inline-flex; flex: none; }
@@ -30177,9 +30172,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       } else {
         const kpis = h4("div", "kpis");
         const kpi = (label, value, cls = "") => {
-          const box2 = h4("div", "kpi");
-          box2.append(h4("span", "label", label), h4("span", `value ${cls}`, value));
-          kpis.append(box2);
+          const box = h4("div", "kpi");
+          box.append(h4("span", "label", label), h4("span", `value ${cls}`, value));
+          kpis.append(box);
         };
         if (isDisc) {
           kpi(t("exp.kind.discovery"), s.discoveries.toLocaleString(locale));
@@ -30251,14 +30246,6 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         }
       }
       const foot = h4("div", "foot");
-      const opt = h4("label", "opt");
-      const box = h4("input");
-      box.type = "checkbox";
-      box.className = "sw";
-      box.setAttribute("role", "switch");
-      box.checked = store.get(FOLD_KEY2, true);
-      box.addEventListener("change", () => store.set(FOLD_KEY2, box.checked));
-      opt.append(box, h4("i", "sw-track"), document.createTextNode(t("exp.fold")));
       const acts = h4("div", "acts");
       const exp = h4("button", "act", t("exp.export"));
       exp.title = t("exp.exportHint");
@@ -30313,7 +30300,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         acts.append(csv, json3, wipe);
       } else if (Object.keys(journal).length) acts.append(exp, clear);
-      foot.append(opt, acts);
+      foot.append(acts);
       parts.push(foot);
       panel2.replaceChildren(...parts);
       if (panel2.isConnected) revealActiveTabs(panel2);

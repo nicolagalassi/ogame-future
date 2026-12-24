@@ -254,8 +254,8 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 /* On/off switch: a track with a knob, lit and to the right when on (a checked input before it, or aria-checked on its button). */
 .sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
 .sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
-input:checked + .sw-track, [aria-checked="true"] > .sw-track { background: var(--accent); }
-input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
+[aria-checked="true"] > .sw-track { background: var(--accent); }
+[aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }
 .hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .empty { margin: 0; padding: 16px; text-align: center; color: var(--muted); background: ${themed('zone-fill')}; }
@@ -274,8 +274,6 @@ input:checked + .sw-track::after, [aria-checked="true"] > .sw-track::after { tra
 .act:active, .tab:active, .close:active, .seg button:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .act:active, .tab:active, .close:active, .seg button:active { transform: none; } }
 /* A checkbox drawn as the switch: the input stays for keyboard and screen readers, the track shows. */
-input.sw { position: absolute; opacity: 0; pointer-events: none; }
-input.sw:focus-visible + .sw-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Planet / moon picker (core/body-picker.ts): the chosen body on a button, a list with each planet and its moon beside it. */
 .bpick { position: relative; display: inline-block; }

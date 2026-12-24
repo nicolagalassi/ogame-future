@@ -194,6 +194,9 @@ describe('expedition journal', () => {
     expect(lossCols).toHaveLength(1);
     expect(lossCols[0]!.querySelector('.tot')!.classList.contains('neg')).toBe(true);
     expect(root.querySelector('.chart-legend')!.textContent).toContain('Navi perse');
+    // How the inbox reads is chosen in the settings: the journal's foot has only its data.
+    expect(root.querySelector('.foot input')).toBeNull();
+    expect(root.querySelectorAll('.foot .act').length).toBeGreaterThan(1);
     // The key under the bars, not between the title and them.
     expect(root.querySelector('.chart')!.nextElementSibling!.classList.contains('chart-legend')).toBe(true);
     closeJournal(document);
