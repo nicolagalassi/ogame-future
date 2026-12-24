@@ -50,6 +50,8 @@ describe('Orion: anomalies known only from the inbox', () => {
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.getAttribute('title') === t('orion.inferred'))).toBe(true);
     expect(root.querySelector('table.otable .odel')).toBeNull();
+    // The anomalies in a zone below the result's own row, where the result stops (issue 501; measured by bench.mjs journal).
+    expect([...root.querySelector('.sheet')!.children].map((x) => x.className)).toEqual(['pair', 'wide']);
     closeJournal(document);
   });
 });

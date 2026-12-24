@@ -21,6 +21,7 @@ node scripts/bench.mjs shots /tmp/after --theme neon   # every page, window and 
 ```
 
 - Orion's cards: `bench.mjs record scanner,orion` once, then `bench.mjs cards <dir>`: every number of rewards, language, theme and order, measured; it fails if something is cut, overlaps or the value moves.
+- The journal: `bench.mjs journal <dir>`, no recording needed (made-up data): every tab, period and width, scrolled; it fails if a zone lies over another.
 - `--script <file>` measures another version: keep a copy of the old `dist/future.user.js` before changing the code.
 
 ## Photos and films of the site

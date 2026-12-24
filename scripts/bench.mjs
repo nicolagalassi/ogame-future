@@ -13,6 +13,8 @@
 //   node scripts/bench.mjs news <dir>             the inbox's «Future» tab against the game's messages: every theme and language, measured and shot
 //   node scripts/bench.mjs menu <dir>             the planet menu on made-up accounts: every switch, 1 to 20 planets, figures from 0 to
 //                                                 the widest, every theme and language, measured and shot
+//   node scripts/bench.mjs journal <dir>          the journal on made-up data, no recording needed: every tab, period and width, with 0, 9 and
+//                                                 100 anomalies, scrolled to the top, the middle and the end: no zone over another
 //     --script <file>   userscript to run (default dist/future.user.js), «none» = the game alone
 //     --pages a,b       --device pc|phone   --n 10   --theme <id>   --light (the account's own data, not enlarged)
 //     --idle <s>        instead of the load: Future's work in <s> seconds on the page at rest
@@ -897,7 +899,54 @@ if (cmd === 'run') {
   console.log(`${seen} menus measured, ${found.size} kinds of fault`);
   for (const [, x] of [...found].slice(0, 40)) console.log(`${x.n}× ${x.f}\n     ${x.where}`);
   process.exitCode = found.size || !seen ? 1 : 0;
+} else if (cmd === 'journal') {
+  // The journal drawn by its own module in an empty page (scripts/journal-lab.ts): made-up data, nothing recorded.
+  const { build } = await import('esbuild');
+  const lab = (await build({ entryPoints: [join(ROOT, 'scripts', 'journal-lab.ts')], bundle: true, write: false, format: 'iife', globalName: '__lab', loader: { '.woff2': 'base64' } })).outputFiles[0].text;
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const SIZES = { pc: [[1440, 900], [1440, 600], [820, 900], [700, 900], [600, 900]], phone: [[390, 844], [360, 640]] };
+  const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  const found = new Map();
+  let seen = 0;
+  let bad = 0;
+  let moved = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let j = jobs.shift(); j; j = jobs.shift()) {
+      const { theme, d } = j;
+      const b = await replay({ ...o, script: 'none', device: d });
+      try {
+        await b.eval(`document.write('<!doctype html><html lang="it"><head></head><body></body></html>'); document.close(); ${lab}; globalThis.__lab = __lab; 1`);
+        const shoot = async (name) => writeFile(join(dir, `journal-${name}-${d}-${theme}.png`), Buffer.from((await b.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        for (const [i, [width, height]] of SIZES[d].entries()) {
+          await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: d === 'phone' ? 2 : 1, mobile: d === 'phone' });
+          for (const lg of lang ? [lang] : theme === 'plancia' ? LANGS : ['it']) for (const kind of ['total', 'expedition', 'raid', 'orion', 'discovery']) for (const period of ['today', 'yesterday', 'week', 'month', 'all']) for (const anomalies of [0, 9, 100]) {
+            const scene = { lang: lg, theme, kind, period, anomalies };
+            await b.eval(`__lab.draw(${JSON.stringify(scene)}); document.fonts.ready.then(() => 1)`);
+            for (const share of [0, 0.5, 1]) {
+              const { room, faults } = await b.eval(`(() => { const room = __lab.scroll(${share}); return { room, faults: __lab.inspect('${kind}') }; })()`);
+              seen++;
+              if (room) moved++;
+              if (faults.length) bad++;
+              for (const f of faults) { const k = f.replace(/«.*»/, ''); found.set(k, { n: (found.get(k)?.n ?? 0) + 1, where: found.get(k)?.where ?? `${d} ${width}x${height} ${share} ${JSON.stringify(scene)}`, f }); }
+              if (lg === 'it' && i === 0 && period === 'today' && anomalies === 9) await shoot(`${kind}-${share * 100}`);
+            }
+          }
+        }
+        await b.eval(`__lab.draw(${JSON.stringify({ lang: 'it', theme, kind: 'expedition', period: 'week', anomalies: 0 })}); __lab.deep()`);
+        await shoot('deep');
+        await b.eval(`__lab.draw(${JSON.stringify({ lang: 'it', theme, kind: 'expedition', period: 'week', anomalies: 0, empty: true })}); 1`);
+        await shoot('empty');
+      } finally {
+        await b.close();
+      }
+    }
+  }));
+  console.log(`${seen} views measured (${moved} with something to scroll), ${bad} with a fault, ${found.size} kinds of fault`);
+  for (const [, x] of found) console.log(`${x.n}× ${x.f}\n     ${x.where}`);
+  // Nothing that scrolls: the measure would say nothing about scrolling.
+  process.exitCode = found.size || !moved ? 1 : 0;
 } else {
-  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir> | targets <dir> | menu <dir>  (see the top of the file)');
+  console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir> | targets <dir> | menu <dir> | journal <dir>  (see the top of the file)');
   process.exit(2);
 }
