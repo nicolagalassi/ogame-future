@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.37.0
+// @version      1.37.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.37.1",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "Menu dei pianeti: le due grandezze in più sono più misurate, +10% e +20%.",
+          en: "Planet menu: the two larger sizes are gentler, +10% and +20%.",
+          fr: "Menu des planètes : les deux grandes tailles sont plus mesurées, +10 % et +20 %.",
+          de: "Planetenmenü: Die zwei größeren Stufen sind dezenter, +10 % und +20 %."
+        }]
+      ]
+    },
+    {
       version: "1.37.0",
       date: "2026-12-24",
       items: [
@@ -3623,16 +3635,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Future news: a short list, the last 10 versions, in the look of the game's messages. The ones you have not read yet stand out.",
         fr: "Nouveautés de Future : une liste courte, les 10 dernières versions, avec l'aspect des messages du jeu. Celles que tu n'as pas encore lues ressortent.",
         de: "Neues in Future: eine kurze Liste, die letzten 10 Versionen, im Aussehen der Spielnachrichten. Was du noch nicht gelesen hast, ist hervorgehoben."
-      }]]
-    },
-    {
-      version: "1.35.15",
-      date: "2026-12-23",
-      items: [["fix", {
-        it: "Orion, missioni in corso: rarità e cartellino hanno le stesse scritte su tutte le card, e la matita torna accanto al nome.",
-        en: "Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.",
-        fr: "Orion, missions en cours : la rareté et l'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.",
-        de: "Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen."
       }]]
     }
   ];
@@ -19079,7 +19081,7 @@ ${key2}`;
   var CARD_MODES = ["future", "game", "off"];
   var CARD_PARTS = ["activity", "mines", "facilities", "lifeform", "links"];
   var SUMMARY_VIEWS = ["bar", "deeds", "ribbon", "table"];
-  var MENU_SIZES = { normal: 1, large: 1.2, huge: 1.4 };
+  var MENU_SIZES = { normal: 1, large: 1.1, huge: 1.2 };
   var MENU_FLAGS = [
     { flag: "showStorage", key: "planetMenu.storage", on: true, group: "rows", label: "settings.storage" },
     { flag: "showAge", key: "planetMenu.age", on: true, group: "rows", label: "settings.age" },

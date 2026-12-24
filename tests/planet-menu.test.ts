@@ -586,7 +586,7 @@ describe('the account summary and the size of the menu', () => {
     const bar = document.getElementById('planetbarcomponent');
     expect(box().nextElementSibling?.id).toBe('planetList');
     expect(document.querySelector('.fut-plancol')).toBeNull();
-    expect(document.body.style.getPropertyValue('--fut-zoom')).toBe('1.4');
+    expect(document.body.style.getPropertyValue('--fut-zoom')).toBe('1.2');
     if (bar) expect(bar.classList.contains('fut-contrast')).toBe(true);
     render({});
     expect(box().previousElementSibling?.id).toBe('planetList');
