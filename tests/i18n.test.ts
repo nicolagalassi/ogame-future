@@ -4,7 +4,6 @@ import en from '../src/i18n/en.json';
 import fr from '../src/i18n/fr.json';
 import de from '../src/i18n/de.json';
 import { detectLocale, translator } from '../src/core/i18n';
-// @ts-expect-error a build script, plain JavaScript
 import { withoutSame } from '../scripts/same-text.mjs';
 
 describe('i18n', () => {
